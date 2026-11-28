@@ -27,17 +27,13 @@ function findPermissionMenu(lines: readonly string[]): ScreenMenu | null {
   }
 
   const rows: BoxedRow[] = [];
-  let sawClosingBar = false;
+  let lastRow = -1;
   let wrapped: string[] = [];
   let first = footer;
 
   for (let index = footer - 1; index >= 0; index--) {
     const line = lines[index] ?? '';
     const option = BOXED_OPTION.exec(line);
-
-    if (rows.length === 0 && line === BAR) {
-      sawClosingBar = true;
-    }
 
     if (option !== null) {
       const printed = option.groups?.['number'];
@@ -53,8 +49,11 @@ function findPermissionMenu(lines: readonly string[]): ScreenMenu | null {
 
       wrapped = [];
       first = index;
+      lastRow = Math.max(lastRow, index);
     } else if (isWrappedRow(line)) {
       wrapped.unshift(line.slice(BAR.length).trim());
+
+      lastRow = Math.max(lastRow, index);
     } else if ((line !== '' && line !== BAR) || rows.length > 0) {
       break;
     }
@@ -62,13 +61,13 @@ function findPermissionMenu(lines: readonly string[]): ScreenMenu | null {
 
   const highlighted = rows.findIndex((row) => row.isUnderCursor);
 
-  // A live prompt's box ends with a bar row under its last option, and its footer counts the
+  // A live prompt's box ends with a bar row directly under its last option, and its footer counts the
   // options and names the one under the cursor.
   if (
     rows.length < 2 ||
     highlighted === -1 ||
     rows.filter((row) => row.isUnderCursor).length !== 1 ||
-    !sawClosingBar ||
+    lines[lastRow + 1] !== BAR ||
     !isCountedBy(lines[footer] ?? '', rows.length, highlighted) ||
     !isNumberedInOrder(rows)
   ) {

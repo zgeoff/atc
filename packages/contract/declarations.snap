@@ -1082,6 +1082,7 @@ export declare const DAEMON_CONTRACT: {
                 text: z.ZodString;
                 options: z.ZodReadonly<z.ZodArray<z.ZodObject<{
                     option: z.ZodNumber;
+                    number: z.ZodOptional<z.ZodNumber>;
                     label: z.ZodString;
                     checked: z.ZodNullable<z.ZodBoolean>;
                     highlighted: z.ZodBoolean;
@@ -1105,6 +1106,7 @@ export declare const DAEMON_CONTRACT: {
                 text: z.ZodString;
                 options: z.ZodReadonly<z.ZodArray<z.ZodObject<{
                     option: z.ZodNumber;
+                    number: z.ZodOptional<z.ZodNumber>;
                     label: z.ZodString;
                     checked: z.ZodNullable<z.ZodBoolean>;
                     highlighted: z.ZodBoolean;
@@ -3340,6 +3342,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
                 text: z.ZodString;
                 options: z.ZodReadonly<z.ZodArray<z.ZodObject<{
                     option: z.ZodNumber;
+                    number: z.ZodOptional<z.ZodNumber>;
                     label: z.ZodString;
                     checked: z.ZodNullable<z.ZodBoolean>;
                     highlighted: z.ZodBoolean;
@@ -3359,6 +3362,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
                 text: z.ZodString;
                 options: z.ZodReadonly<z.ZodArray<z.ZodObject<{
                     option: z.ZodNumber;
+                    number: z.ZodOptional<z.ZodNumber>;
                     label: z.ZodString;
                     checked: z.ZodNullable<z.ZodBoolean>;
                     highlighted: z.ZodBoolean;
@@ -4746,6 +4750,7 @@ export declare const FLEET_CONTRACT: {
                 text: import("zod").ZodString;
                 options: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
                     option: import("zod").ZodNumber;
+                    number: import("zod").ZodOptional<import("zod").ZodNumber>;
                     label: import("zod").ZodString;
                     checked: import("zod").ZodNullable<import("zod").ZodBoolean>;
                     highlighted: import("zod").ZodBoolean;
@@ -4766,6 +4771,7 @@ export declare const FLEET_CONTRACT: {
                 text: import("zod").ZodString;
                 options: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
                     option: import("zod").ZodNumber;
+                    number: import("zod").ZodOptional<import("zod").ZodNumber>;
                     label: import("zod").ZodString;
                     checked: import("zod").ZodNullable<import("zod").ZodBoolean>;
                     highlighted: import("zod").ZodBoolean;
@@ -5597,6 +5603,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                 text: import("zod").ZodString;
                 options: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
                     option: import("zod").ZodNumber;
+                    number: import("zod").ZodOptional<import("zod").ZodNumber>;
                     label: import("zod").ZodString;
                     checked: import("zod").ZodNullable<import("zod").ZodBoolean>;
                     highlighted: import("zod").ZodBoolean;
@@ -5616,6 +5623,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                 text: import("zod").ZodString;
                 options: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
                     option: import("zod").ZodNumber;
+                    number: import("zod").ZodOptional<import("zod").ZodNumber>;
                     label: import("zod").ZodString;
                     checked: import("zod").ZodNullable<import("zod").ZodBoolean>;
                     highlighted: import("zod").ZodBoolean;
@@ -6912,6 +6920,7 @@ export declare const MENU_VIEW_SCHEMA: z.ZodObject<{
     text: z.ZodString;
     options: z.ZodReadonly<z.ZodArray<z.ZodObject<{
         option: z.ZodNumber;
+        number: z.ZodOptional<z.ZodNumber>;
         label: z.ZodString;
         checked: z.ZodNullable<z.ZodBoolean>;
         highlighted: z.ZodBoolean;

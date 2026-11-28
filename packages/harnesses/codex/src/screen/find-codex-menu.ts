@@ -1,6 +1,6 @@
 import type { ScreenMenu, ScreenMenuOption } from '@atc/plugin-api';
 
-const FOOTER = /^\s*Press enter to confirm or esc to cancel$/u;
+const FOOTER = /^ {2}Press enter to confirm or esc to cancel$/u;
 const OPTION_START = /^(?<pointer>› |  )(?<number>\d+)\.\s+/u;
 const CONTINUATION = /^ {4,}\S/u;
 
@@ -66,8 +66,8 @@ export function findCodexMenu(screen: string): ScreenMenu | null {
 // The approval questions that Codex's own strings hold; ordinary output never draws them exactly.
 const QUESTION = new RegExp(
   [
-    String.raw`^\s*Would you like to (?:run the following command|grant these permissions|make the following edits|send input to the existing terminal|send input to terminal \d+)\?$`,
-    String.raw`^\s*Do you want to approve network access to "[^"\s]+"\?$`,
+    String.raw`^ {2}Would you like to (?:run the following command|grant these permissions|make the following edits|send input to the existing terminal|send input to terminal \d+)\?$`,
+    String.raw`^ {2}Do you want to approve network access to "[^"\s]+"\?$`,
   ].join('|'),
   'u',
 );
@@ -98,9 +98,11 @@ function collectText(lines: readonly string[], first: number): string | null {
   return null;
 }
 
-// Codex draws the approval under the history entry that names the command, which starts with `•`,
-// or at the top of an empty screen, so any other row above the question means it is quoted. A long
-// command is clipped out of the header, which leaves that entry as its only text.
+// Codex draws the approval under the history entry that names the command, which starts with `•`
+// and a verb such as `Running`, or at the top of an empty screen, so any other row above the
+// question, or an entry that opens with prose, means it is quoted.
+const HISTORY_HEADER = /^• [A-Z][a-z]+(?:ing|ed)\b/u;
+
 function collectHistoryEntry(lines: readonly string[], question: number): string[] | null {
   const entry: string[] = [];
 
@@ -110,7 +112,7 @@ function collectHistoryEntry(lines: readonly string[], question: number): string
     entry.unshift(line);
 
     if (line.startsWith('•')) {
-      return entry;
+      return HISTORY_HEADER.test(line) ? entry : null;
     }
 
     if (line !== '') {

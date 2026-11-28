@@ -173,10 +173,11 @@ A client reads the menu an agent waits on from the screen model, and picks one o
 and its label. The agent's adapter reads the menu from the screen text, so only an agent whose
 adapter reads menus takes a choice. The adapters of Claude Code, Codex and Grok read menus, and each
 returns the same shape: the text above the options, and for each option its label, its box, the
-number the agent prints beside it when there is one, and whether the cursor sits on it. The option
-numbers a client sees count from 1 in the order the menu lists its options, whatever numbers the
-agent prints. Each adapter also gives the keys that move the cursor up and down, confirm the option
-and dismiss the menu, so the daemon drives any agent's menu the same way.
+number the agent prints beside it when there is one, and whether the cursor sits on it. The `option`
+a client picks counts from 1 in the order the menu lists its options, whatever numbers the agent
+prints, and each option the agent numbers also carries that printed `number`. Each adapter also
+gives the keys that move the cursor up and down, confirm the option and dismiss the menu, so the
+daemon drives any agent's menu the same way.
 
 - **Claude Code** reads the menu as the last `❯` cursor on the screen and the option lines beside
   it, with the text above them up to the dialog's border. Claude Code also draws each prompt with
@@ -188,26 +189,28 @@ and dismiss the menu, so the daemon drives any agent's menu the same way.
   it, and Escape dismisses the prompt. The reader reports a menu only when the footer
   `Press enter to confirm or esc to cancel` is the last line on the screen and one of Codex's
   approval questions sits above the options: run a command, grant permissions, make edits, send
-  input to a terminal, or approve network access to a host. The question sits directly under the
-  history entry that starts with `•`, or opens the screen, and the options are numbered from 1 in
-  order. A numbered list in ordinary output, or an approval quoted in the transcript under a line of
-  text, is no menu. An option that wraps onto further rows reads as one option. The text of the menu
-  runs from the history entry that starts with `•` down to the options, wrapped rows of a command
-  included, with each row's own leading spaces, so two commands whose long header Codex clips, or
-  whose quoted argument differs by a space, never read as the same menu.
+  input to a terminal, or approve network access to a host. The question, indented by two spaces,
+  sits directly under the history entry that starts with `•` and a verb such as `Running`, or opens
+  the screen, and the options are numbered from 1 in order. A numbered list in ordinary output, or
+  an approval quoted in the transcript under a line of text, is no menu. An option that wraps onto
+  further rows reads as one option. The text of the menu runs from the history entry that starts
+  with `•` down to the options, wrapped rows of a command included, with each row's own leading
+  spaces, so two commands whose long header Codex clips, or whose quoted argument differs by a
+  space, never read as the same menu.
 - **Grok** draws a permission prompt in a box, with `(●)` on the option under the cursor and `(○)`
   on the others, and a number before the marker on every option but the last. The reader reports a
   menu only when the last non-blank row is the footer, whose count names the option under the cursor
-  and the number of options, under a box that ends with a bare box row below its last option.
-  Exactly one option sits under the cursor, and the printed numbers run one after another. An option
-  that wraps onto a second row reads as one option. Arrow keys move the cursor, Down reaches the
-  last option, and Up stops at the first. Enter confirms the option under the cursor. Grok has no
-  key that dismisses the prompt, since Escape shows its scrollback and Ctrl+c cancels the turn, so
-  Escape on a Grok menu is refused with `unsupported`. The folder-trust dialog has no cursor and no
-  numbers: each option is a label with a key letter at the right. The reader needs the question
-  `Do you trust the contents of this directory?`, then only the folder path and Grok's warning, then
-  the option rows one under another, then Grok's version line and nothing else. The daemon picks an
-  option by pressing its letter, with no arrow keys, and a choice returns that letter as `pressed`.
+  and the number of options, under a box that ends with a bare box row directly under its last
+  option. Exactly one option sits under the cursor, and the printed numbers run one after another.
+  An option that wraps onto a second row reads as one option. Arrow keys move the cursor, Down
+  reaches the last option, and Up stops at the first. Enter confirms the option under the cursor.
+  Grok has no key that dismisses the prompt, since Escape shows its scrollback and Ctrl+c cancels
+  the turn, so Escape on a Grok menu is refused with `unsupported`. The folder-trust dialog has no
+  cursor and no numbers: each option is a label with a key letter at the right. The reader needs the
+  question `Do you trust the contents of this directory?`, then only the folder path and Grok's
+  warning, then the option rows one under another, then Grok's version line and nothing else. The
+  daemon picks an option by pressing its letter, with no arrow keys, and a choice returns that
+  letter as `pressed`.
 
 Claude Code draws a long list, such as the new MCP servers list, a few rows at a time, and marks the
 first and last rows with `↑` and `↓` in the cursor's column when options sit out of view. A taller

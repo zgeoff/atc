@@ -47,7 +47,10 @@ async function setupTest() {
             id: LOCAL_TARGET.id,
             kind: LOCAL_TARGET.provider,
             identity: buildTargetIdentity(LOCAL_TARGET.provider, LOCAL_TARGET.options),
-            provider: buildStubMemoryProvider({ kind: 'local-pty', onStart: claude.start }),
+            provider: buildStubMemoryProvider({
+              kind: 'local-pty',
+              onStart: claude.start,
+            }),
           }),
         ],
         menuTiming,
@@ -79,7 +82,9 @@ async function setupTest() {
     // The stand-in draws its footer last, so a screen that shows it holds the
     // whole menu and never a half-drawn one.
     await waitFor(async () => {
-      const screen = await daemon.client.sendRequest('session.screen', { session });
+      const screen = await daemon.client.sendRequest('session.screen', {
+        session,
+      });
 
       expect(screen['text']).toInclude(footer);
     });
@@ -178,7 +183,12 @@ test('it moves the cursor up to an option above it', async () => {
 
   const shown = await ctx.spawnMenu({
     menus: [
-      { kind: 'plain', text: ['Pick a colour'], options: ['Amber', 'Teal', 'Plum'], cursor: 2 },
+      {
+        kind: 'plain',
+        text: ['Pick a colour'],
+        options: ['Amber', 'Teal', 'Plum'],
+        cursor: 2,
+      },
     ],
   });
 
@@ -226,7 +236,12 @@ test('it ticks a box and returns the menu with its new token', async () => {
       options: [
         { option: 1, label: 'kettle-notes', checked: true, highlighted: false },
         { option: 2, label: 'quarry-files', checked: false, highlighted: true },
-        { option: 3, label: 'Enable selected', checked: null, highlighted: false },
+        {
+          option: 3,
+          label: 'Enable selected',
+          checked: null,
+          highlighted: false,
+        },
       ],
       menuToken: expect.toBeString(),
     },
@@ -265,7 +280,12 @@ test('it returns the menu as Enter leaves it when Enter lands well after the cur
       options: [
         { option: 1, label: 'kettle-notes', checked: true, highlighted: false },
         { option: 2, label: 'quarry-files', checked: true, highlighted: true },
-        { option: 3, label: 'Enable selected', checked: null, highlighted: false },
+        {
+          option: 3,
+          label: 'Enable selected',
+          checked: null,
+          highlighted: false,
+        },
       ],
       menuToken: expect.toBeString(),
     },
@@ -437,7 +457,9 @@ test('it reads a long list it has read whole before without pressing a key', asy
 
   const keys = ctx.claude.log.length;
 
-  const read = await ctx.daemon.client.sendRequest('session.menu', { session: shown.session });
+  const read = await ctx.daemon.client.sendRequest('session.menu', {
+    session: shown.session,
+  });
 
   expect(getRecord(read, 'menu')).toStrictEqual(shown.menu);
   expect(ctx.claude.log).toHaveLength(keys);
@@ -529,13 +551,23 @@ test('it ticks a box below the screen and returns the whole list with its new to
       text: '7 new MCP servers found in this project',
       options: [
         { option: 1, label: 'kettle-notes', checked: true, highlighted: false },
-        { option: 2, label: 'orchard-search', checked: true, highlighted: false },
+        {
+          option: 2,
+          label: 'orchard-search',
+          checked: true,
+          highlighted: false,
+        },
         { option: 3, label: 'quarry-files', checked: true, highlighted: false },
         { option: 4, label: 'lantern-docs', checked: true, highlighted: false },
         { option: 5, label: 'meadow-index', checked: true, highlighted: false },
         { option: 6, label: 'willow-cache', checked: true, highlighted: false },
         { option: 7, label: 'harbor-queue', checked: false, highlighted: true },
-        { option: 8, label: 'Enable selected', checked: null, highlighted: false },
+        {
+          option: 8,
+          label: 'Enable selected',
+          checked: null,
+          highlighted: false,
+        },
       ],
       menuToken: expect.toBeString(),
     },
@@ -549,7 +581,11 @@ test('it returns the whole of a long menu a choice opens, with a token the next 
 
   const shown = await ctx.spawnMenu({
     menus: [
-      { kind: 'numbered', text: ['Do you trust this folder?'], options: ['Yes', 'No'] },
+      {
+        kind: 'numbered',
+        text: ['Do you trust this folder?'],
+        options: ['Yes', 'No'],
+      },
       {
         kind: 'boxes',
         text: ['6 new MCP servers found in this project'],
@@ -597,7 +633,11 @@ test('it returns the menu the screen shows, marked partial, when the read of the
   // so the read's down arrow from the fifth row seems ignored.
   const shown = await ctx.spawnMenu({
     menus: [
-      { kind: 'numbered', text: ['Do you trust this folder?'], options: ['Yes', 'No'] },
+      {
+        kind: 'numbered',
+        text: ['Do you trust this folder?'],
+        options: ['Yes', 'No'],
+      },
       {
         kind: 'plain',
         text: ['Pick a mirror for the parcel index'],
@@ -632,10 +672,30 @@ test('it returns the menu the screen shows, marked partial, when the read of the
     menu: {
       text: 'Pick a mirror for the parcel index',
       options: [
-        { option: 1, label: 'harbor-mirror', checked: null, highlighted: false },
-        { option: 2, label: 'harbor-mirror', checked: null, highlighted: false },
-        { option: 3, label: 'harbor-mirror', checked: null, highlighted: false },
-        { option: 4, label: 'harbor-mirror', checked: null, highlighted: false },
+        {
+          option: 1,
+          label: 'harbor-mirror',
+          checked: null,
+          highlighted: false,
+        },
+        {
+          option: 2,
+          label: 'harbor-mirror',
+          checked: null,
+          highlighted: false,
+        },
+        {
+          option: 3,
+          label: 'harbor-mirror',
+          checked: null,
+          highlighted: false,
+        },
+        {
+          option: 4,
+          label: 'harbor-mirror',
+          checked: null,
+          highlighted: false,
+        },
         { option: 5, label: 'harbor-mirror', checked: null, highlighted: true },
       ],
       menuToken: expect.toBeString(),
@@ -709,7 +769,10 @@ test('it reads afresh a long list after input from outside a menu read or choice
     ],
   });
 
-  await ctx.daemon.client.sendRequest('session.input', { session: shown.session, data: 'x' });
+  await ctx.daemon.client.sendRequest('session.input', {
+    session: shown.session,
+    data: 'x',
+  });
 
   await waitFor(() => {
     expect(ctx.claude.log.at(-1)).toStrictEqual({ key: 'x' });
@@ -717,7 +780,9 @@ test('it reads afresh a long list after input from outside a menu read or choice
 
   await ctx.claude.switchMenu();
 
-  const read = await ctx.daemon.client.sendRequest('session.menu', { session: shown.session });
+  const read = await ctx.daemon.client.sendRequest('session.menu', {
+    session: shown.session,
+  });
 
   expect(getRecord(read, 'menu')['options']).toStrictEqual([
     { option: 1, label: 'Amber', checked: null, highlighted: true },
@@ -766,7 +831,9 @@ test('it reads afresh a long menu that opens again with the same text after clos
     expect(screen['text']).toInclude('Enter to confirm');
   });
 
-  const read = await ctx.daemon.client.sendRequest('session.menu', { session: shown.session });
+  const read = await ctx.daemon.client.sendRequest('session.menu', {
+    session: shown.session,
+  });
 
   expect(getRecord(read, 'menu')['options']).toStrictEqual([
     { option: 1, label: 'Amber', checked: null, highlighted: true },
@@ -782,7 +849,13 @@ test('it refuses a label that differs from the option and sends nothing', async 
   const ctx = await setupTest();
 
   const shown = await ctx.spawnMenu({
-    menus: [{ kind: 'numbered', text: ['Do you want to proceed?'], options: ['Yes', 'No'] }],
+    menus: [
+      {
+        kind: 'numbered',
+        text: ['Do you want to proceed?'],
+        options: ['Yes', 'No'],
+      },
+    ],
   });
 
   const chosen = ctx.daemon.client.sendRequest('session.choose', {
@@ -800,7 +873,13 @@ test('it refuses an option the menu does not have and sends nothing', async () =
   const ctx = await setupTest();
 
   const shown = await ctx.spawnMenu({
-    menus: [{ kind: 'numbered', text: ['Do you want to proceed?'], options: ['Yes', 'No'] }],
+    menus: [
+      {
+        kind: 'numbered',
+        text: ['Do you want to proceed?'],
+        options: ['Yes', 'No'],
+      },
+    ],
   });
 
   const chosen = ctx.daemon.client.sendRequest('session.choose', {
@@ -819,15 +898,25 @@ test('it refuses a choice on a menu that changed since the read and sends nothin
 
   const shown = await ctx.spawnMenu({
     menus: [
-      { kind: 'numbered', text: ['Trust this folder?'], options: ['No, exit', 'Yes'] },
-      { kind: 'numbered', text: ['Allow external imports?'], options: ['No, exit', 'Yes'] },
+      {
+        kind: 'numbered',
+        text: ['Trust this folder?'],
+        options: ['No, exit', 'Yes'],
+      },
+      {
+        kind: 'numbered',
+        text: ['Allow external imports?'],
+        options: ['No, exit', 'Yes'],
+      },
     ],
   });
 
   await ctx.claude.switchMenu();
 
   await waitFor(async () => {
-    const answer = await ctx.daemon.client.sendRequest('session.menu', { session: shown.session });
+    const answer = await ctx.daemon.client.sendRequest('session.menu', {
+      session: shown.session,
+    });
 
     expect(getRecord(answer, 'menu')['text']).toBe('Allow external imports?');
   });
@@ -881,7 +970,9 @@ test('it refuses Escape on a menu that changed since the read and sends nothing'
   await ctx.claude.switchMenu();
 
   await waitFor(async () => {
-    const answer = await ctx.daemon.client.sendRequest('session.menu', { session: shown.session });
+    const answer = await ctx.daemon.client.sendRequest('session.menu', {
+      session: shown.session,
+    });
 
     expect(getRecord(answer, 'menu')['text']).toBe('Pick a shape');
   });
@@ -900,7 +991,13 @@ test('it waits out the hold of a menu that has just opened before it picks', asy
   const ctx = await setupTest();
 
   const shown = await ctx.spawnMenu({
-    menus: [{ kind: 'plain', text: ['Trust this folder?'], options: ['No, exit', 'Yes'] }],
+    menus: [
+      {
+        kind: 'plain',
+        text: ['Trust this folder?'],
+        options: ['No, exit', 'Yes'],
+      },
+    ],
     holdMs: 150,
   });
 
@@ -919,7 +1016,13 @@ test('it refuses a choice of the option under the cursor once the session exits 
   const ctx = await setupTest();
 
   const shown = await ctx.spawnMenu({
-    menus: [{ kind: 'plain', text: ['Trust this folder?'], options: ['No, exit', 'Yes'] }],
+    menus: [
+      {
+        kind: 'plain',
+        text: ['Trust this folder?'],
+        options: ['No, exit', 'Yes'],
+      },
+    ],
   });
 
   const chosen = ctx.daemon.client.sendRequest('session.choose', {
@@ -931,7 +1034,9 @@ test('it refuses a choice of the option under the cursor once the session exits 
 
   // The daemon starts each request in the order it reads them, so the choice
   // is in its quiet wait once a later request has its answer.
-  await ctx.daemon.client.sendRequest('session.get', { session: shown.session });
+  await ctx.daemon.client.sendRequest('session.get', {
+    session: shown.session,
+  });
 
   ctx.claude.exit();
 
@@ -943,7 +1048,13 @@ test('it refuses Escape once the session exits during the quiet wait', async () 
   const ctx = await setupTest();
 
   const shown = await ctx.spawnMenu({
-    menus: [{ kind: 'plain', text: ['Trust this folder?'], options: ['No, exit', 'Yes'] }],
+    menus: [
+      {
+        kind: 'plain',
+        text: ['Trust this folder?'],
+        options: ['No, exit', 'Yes'],
+      },
+    ],
   });
 
   const chosen = ctx.daemon.client.sendRequest('session.choose', {
@@ -954,7 +1065,9 @@ test('it refuses Escape once the session exits during the quiet wait', async () 
 
   // The daemon starts each request in the order it reads them, so the choice
   // is in its quiet wait once a later request has its answer.
-  await ctx.daemon.client.sendRequest('session.get', { session: shown.session });
+  await ctx.daemon.client.sendRequest('session.get', {
+    session: shown.session,
+  });
 
   ctx.claude.exit();
 
@@ -985,19 +1098,34 @@ test('it reads a Codex permission prompt through atc_terminal_choose', async () 
     'Press enter',
   );
 
-  const read = await ctx.mcp.sendToolCall('atc_terminal_choose', { session: shown.session });
+  const read = await ctx.mcp.sendToolCall('atc_terminal_choose', {
+    session: shown.session,
+  });
 
   expect(shown.menu).toStrictEqual({
     text: 'Would you like to run the following command?\n$ touch /tmp/demo-outside.txt',
     options: [
-      { option: 1, label: 'Yes, go ahead', checked: null, highlighted: true },
+      {
+        option: 1,
+        number: 1,
+        label: 'Yes, go ahead',
+        checked: null,
+        highlighted: true,
+      },
       {
         option: 2,
+        number: 2,
         label: 'Yes, and remember this for touch commands',
         checked: null,
         highlighted: false,
       },
-      { option: 3, label: 'No, and explain', checked: null, highlighted: false },
+      {
+        option: 3,
+        number: 3,
+        label: 'No, and explain',
+        checked: null,
+        highlighted: false,
+      },
     ],
     menuToken: expect.stringMatching(/^[0-9a-f]{16}$/u),
   });
@@ -1102,7 +1230,9 @@ test('it reads a Grok permission prompt with its cursor on the second option', a
     'Esc:scrollback',
   );
 
-  const read = await ctx.mcp.sendToolCall('atc_terminal_choose', { session: shown.session });
+  const read = await ctx.mcp.sendToolCall('atc_terminal_choose', {
+    session: shown.session,
+  });
 
   expect(read.structured).toStrictEqual({ menu: shown.menu });
 
@@ -1111,12 +1241,25 @@ test('it reads a Grok permission prompt with its cursor on the second option', a
     options: [
       {
         option: 1,
+        number: 2,
         label: 'Yes, allow edits in demo/ until this run ends',
         checked: null,
         highlighted: false,
       },
-      { option: 2, label: 'Yes, apply it', checked: null, highlighted: true },
-      { option: 3, label: 'No, decline and add a note', checked: null, highlighted: false },
+      {
+        option: 2,
+        number: 3,
+        label: 'Yes, apply it',
+        checked: null,
+        highlighted: true,
+      },
+      {
+        option: 3,
+        number: 4,
+        label: 'No, decline and add a note',
+        checked: null,
+        highlighted: false,
+      },
       {
         option: 4,
         label: 'Yes, and stop asking for every tool (blanket mode)',
@@ -1299,7 +1442,9 @@ test('it reads the folder-trust dialog of Grok as options with no cursor', async
     'Grok Build',
   );
 
-  const read = await ctx.mcp.sendToolCall('atc_terminal_choose', { session: shown.session });
+  const read = await ctx.mcp.sendToolCall('atc_terminal_choose', {
+    session: shown.session,
+  });
 
   expect(read.structured).toStrictEqual({ menu: shown.menu });
 

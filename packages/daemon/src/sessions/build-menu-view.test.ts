@@ -65,7 +65,7 @@ test('it gives a menu the same token wherever its cursor sits', () => {
   expect(second.menuToken).toBe(first.menuToken);
 });
 
-test('it numbers options by their place in the list whatever numbers the agent printed', () => {
+test('it numbers options by their place in the list and keeps the numbers the agent printed', () => {
   const view = buildMenuView({
     text: 'Allow the edit?',
     options: [
@@ -78,9 +78,9 @@ test('it numbers options by their place in the list whatever numbers the agent p
   });
 
   expect(view.options).toStrictEqual([
-    { option: 1, label: 'Yes, for this session', checked: null, highlighted: false },
-    { option: 2, label: 'Yes', checked: null, highlighted: true },
-    { option: 3, label: 'No', checked: null, highlighted: false },
+    { option: 1, number: 2, label: 'Yes, for this session', checked: null, highlighted: false },
+    { option: 2, number: 3, label: 'Yes', checked: null, highlighted: true },
+    { option: 3, number: 4, label: 'No', checked: null, highlighted: false },
     { option: 4, label: 'Yes, and stop asking', checked: null, highlighted: false },
   ]);
 });

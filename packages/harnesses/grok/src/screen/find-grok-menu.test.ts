@@ -280,6 +280,24 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     null,
   ],
   [
+    'a quoted permission box whose box row sits apart from its last option',
+    [
+      '  Here is a quoted permission box:',
+      '  ┃',
+      '  ┃  ›  Allow Edit to /home/dev/demo/notes.txt?',
+      '  ┃',
+      '  ┃  2 (○) Yes, later',
+      '  ┃  3 (●) Yes, now',
+      '  ┃  4 (○) No, decline',
+      '  ┃    (○) Always',
+      '',
+      '  ┃',
+      '',
+      '  2/4:select  │  Tab:next option  │  Ctrl+c:cancel  │  Esc:scrollback',
+    ],
+    null,
+  ],
+  [
     'a permission box quoted whole with a footer that counts four options',
     [
       '  ┃',

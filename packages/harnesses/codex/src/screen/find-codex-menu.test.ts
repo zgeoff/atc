@@ -274,6 +274,39 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     null,
   ],
   [
+    'an approval under a history entry that opens with prose',
+    [
+      '• Here is a quoted approval:',
+      '  Would you like to run the following command?',
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and explain (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ],
+    null,
+  ],
+  [
+    'an approval question that starts at the left edge',
+    [
+      '• Running touch /tmp/demo-outside.txt',
+      'Would you like to run the following command?',
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and explain (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ],
+    null,
+  ],
+  [
+    'an approval whose footer starts at the left edge',
+    [
+      '• Running touch /tmp/demo-outside.txt',
+      '  Would you like to run the following command?',
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and explain (esc)',
+      'Press enter to confirm or esc to cancel',
+    ],
+    null,
+  ],
+  [
     'a numbered list with a repeated option number under an approval question',
     [
       '• Running touch /tmp/demo-outside.txt',

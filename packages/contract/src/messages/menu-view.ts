@@ -11,6 +11,9 @@ export type MenuView = z.output<typeof MENU_VIEW_SCHEMA>;
 function buildMenuOptionSchema() {
   return z.object({
     option: z.number(),
+
+    // the number the agent prints beside the option, when it prints one
+    number: z.number().optional(),
     label: z.string(),
     checked: z.boolean().nullable(),
     highlighted: z.boolean(),
