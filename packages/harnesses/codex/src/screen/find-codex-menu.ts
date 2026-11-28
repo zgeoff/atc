@@ -13,7 +13,8 @@ export function findCodexMenu(screen: string): ScreenMenu | null {
   const lines = screen.split('\n').map((line) => line.trimEnd());
   const footer = lines.findLastIndex((line) => FOOTER.test(line));
 
-  if (footer === -1) {
+  // The prompt owns the bottom of the screen, so text under a footer means the footer is quoted.
+  if (footer === -1 || lines.slice(footer + 1).some((line) => line !== '')) {
     return null;
   }
 
@@ -56,8 +57,13 @@ export function findCodexMenu(screen: string): ScreenMenu | null {
 }
 
 // The approval questions that Codex's own strings hold; ordinary output never draws them exactly.
-const QUESTION =
-  /^\s*Would you like to (?:run the following command|grant these permissions|make the following edits|send input to the existing terminal)\?$/u;
+const QUESTION = new RegExp(
+  [
+    String.raw`^\s*Would you like to (?:run the following command|grant these permissions|make the following edits|send input to the existing terminal|send input to terminal \d+)\?$`,
+    String.raw`^\s*Do you want to approve network access to "[^"\s]+"\?$`,
+  ].join('|'),
+  'u',
+);
 
 function collectText(lines: readonly string[], first: number): string | null {
   const block: string[] = [];
@@ -72,11 +78,29 @@ function collectText(lines: readonly string[], first: number): string | null {
     block.unshift(line.replace(/^ {1,2}/u, ''));
 
     if (QUESTION.test(line)) {
-      return block.join('\n').trim();
+      return [...collectHistoryEntry(lines, index), ...block].join('\n').trim();
     }
   }
 
   return null;
+}
+
+// A long command is clipped out of the approval header, so the history entry above it, which starts
+// with `•` and names the command, is the one text that tells two such prompts apart.
+function collectHistoryEntry(lines: readonly string[], question: number): string[] {
+  const entry: string[] = [];
+
+  for (let index = question - 1; index >= 0; index--) {
+    const line = lines[index] ?? '';
+
+    entry.unshift(line.replace(/^ {1,2}/u, ''));
+
+    if (line.startsWith('•')) {
+      return entry;
+    }
+  }
+
+  return [];
 }
 
 const OPTION_KEY = /^(?<label>.*?)(?:\s+\((?<key>[a-z]+)\))?$/u;

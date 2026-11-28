@@ -119,7 +119,12 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
       '                       No, leave                    n',
     ],
     {
-      text: 'Do you trust the contents of this directory?',
+      text: [
+        'Do you trust the contents of this directory?',
+        '',
+        'Grok Build may run or modify contents in this directory,',
+        'posing security risks.',
+      ].join('\n'),
       options: [
         { label: 'Yes, trust it', checked: null, key: 'y' },
         { label: 'No, leave', checked: null, key: 'n' },

@@ -19,6 +19,7 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     ],
     {
       text: [
+        '• Running touch /tmp/demo-outside.txt',
         'Would you like to run the following command?',
         'Environment: local',
         'Reason: May I run the requested touch command outside the read-only sandbox?',
@@ -53,6 +54,7 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     ],
     {
       text: [
+        '• Running touch /tmp/demo-outside.txt',
         'Would you like to run the following command?',
         'Environment: local',
         'Reason: May I run the requested touch command outside the read-only sandbox?',
@@ -88,7 +90,7 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
       '  Press enter to confirm or esc to cancel',
     ],
     {
-      text: 'Would you like to run the following command?\n\n$ touch /tmp/demo-outside.txt',
+      text: '• Running touch /tmp/demo-outside.txt\n\n\nWould you like to run the following command?\n\n$ touch /tmp/demo-outside.txt',
       options: [
         { label: 'Yes, go ahead', checked: null, key: 'y' },
         { label: 'No, and explain', checked: null, key: 'esc' },
@@ -126,7 +128,7 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
       '  Press enter to confirm or esc to cancel',
     ],
     {
-      text: 'Would you like to run the following command?\n$ touch /tmp/demo-outside.txt',
+      text: '• Running touch /tmp/demo-outside.txt\nWould you like to run the following command?\n$ touch /tmp/demo-outside.txt',
       options: [
         { label: 'Yes, go ahead', checked: null, key: 'y' },
         {
@@ -153,6 +155,7 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     ],
     {
       text: [
+        '• Running grep -rn needle /tmp/demo-a /tmp/demo-b',
         'Would you like to run the following command?',
         '$ grep -rn needle /tmp/demo-a /tmp/demo-b /tmp/demo-c /tmp/demo-d',
         '/tmp/demo-e /tmp/demo-f',
@@ -163,6 +166,57 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
       ],
       highlighted: 0,
     },
+  ],
+  [
+    'a network-access approval',
+    [
+      '• Running curl https://demo.example.test',
+      '  Do you want to approve network access to "demo.example.test"?',
+      '› 1. Yes, just this once (y)',
+      '  2. No, and tell Codex what to do differently (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ],
+    {
+      text: [
+        '• Running curl https://demo.example.test',
+        'Do you want to approve network access to "demo.example.test"?',
+      ].join('\n'),
+      options: [
+        { label: 'Yes, just this once', checked: null, key: 'y' },
+        { label: 'No, and tell Codex what to do differently', checked: null, key: 'esc' },
+      ],
+      highlighted: 0,
+    },
+  ],
+  [
+    'a prompt to send input to a numbered terminal',
+    [
+      '• Waiting for terminal 12',
+      '  Would you like to send input to terminal 12?',
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and explain (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ],
+    {
+      text: '• Waiting for terminal 12\nWould you like to send input to terminal 12?',
+      options: [
+        { label: 'Yes, go ahead', checked: null, key: 'y' },
+        { label: 'No, and explain', checked: null, key: 'esc' },
+      ],
+      highlighted: 0,
+    },
+  ],
+  [
+    'a quoted example approval that ordinary text follows',
+    [
+      '  Would you like to run the following command?',
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and explain (esc)',
+      '  Press enter to confirm or esc to cancel',
+      '• Here is the example above.',
+      '› write the next step',
+    ],
+    null,
   ],
   [
     'a numbered example list with a cursor mark and no confirm footer',
@@ -275,6 +329,21 @@ test('it gives two commands that differ only above a long run of identical rows 
       '  Would you like to run the following command?',
       `  $ echo ${name}`,
       ...Array.from({ length: 30 }, () => '&& echo same'),
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and give a different instruction (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ].join('\n'),
+  );
+
+  expect(findCodexMenu(oak ?? '')?.text).not.toBe(findCodexMenu(ash ?? '')?.text);
+});
+
+test('it gives two commands whose header is clipped to the same lines different text', () => {
+  const [oak, ash] = ['oak', 'ash'].map((name) =>
+    [
+      `• Running rm -rf /tmp/demo-${name}`,
+      '  Would you like to run the following command?',
+      '  … +14 lines',
       '› 1. Yes, go ahead (y)',
       '  2. No, and give a different instruction (esc)',
       '  Press enter to confirm or esc to cancel',

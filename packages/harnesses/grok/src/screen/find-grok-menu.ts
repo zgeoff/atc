@@ -111,11 +111,14 @@ function findKeyedMenu(lines: readonly string[]): ScreenMenu | null {
   }
 
   const options: ScreenMenuOption[] = [];
+  let firstOption = -1;
 
-  for (const line of lines.slice(question + 1)) {
-    const groups = KEYED_OPTION.exec(line)?.groups;
+  for (const [index, line] of lines.entries()) {
+    const groups = index > question ? KEYED_OPTION.exec(line)?.groups : undefined;
 
     if (groups !== undefined) {
+      firstOption = firstOption === -1 ? index : firstOption;
+
       options.push({ label: groups['label'] ?? '', checked: null, key: groups['key'] ?? '' });
     }
   }
@@ -124,5 +127,6 @@ function findKeyedMenu(lines: readonly string[]): ScreenMenu | null {
     return null;
   }
 
-  return { text: lines[question] ?? '', options, highlighted: -1 };
+  // the warning between the question and the options is part of what the choice answers
+  return { text: lines.slice(question, firstOption).join('\n').trim(), options, highlighted: -1 };
 }

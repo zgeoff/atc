@@ -155,12 +155,14 @@ line is submitted. While a line waits out a pause its agent needs, the daemon qu
 other input and writes it after the line's submit key.
 
 A session that is `blocked` with the wait reason `permission` refuses a submitted line with
-`permission_pending`, whatever its agent, as long as the agent's adapter reads menus. A permission
-menu confirms its highlighted option on the carriage return that ends the line, and the refusal
-points at `atc_terminal_choose`, which [answers the prompt](#answering-a-menu) instead. A session
-whose adapter reads no menu takes the line, because nothing else could answer its prompt. The
-refusal starts only when the agent reports the prompt, which Claude Code does some seconds after the
-prompt opens, so a line submitted inside that window is not refused.
+`permission_pending`, whatever its agent, as long as the agent's adapter reads menus. A line that
+waits behind another line, or behind a pause, is checked again before each write, so a prompt that
+opens in the meantime stops it before its Enter. A permission menu confirms its highlighted option
+on the carriage return that ends the line, and the refusal points at `atc_terminal_choose`, which
+[answers the prompt](#answering-a-menu) instead. A session whose adapter reads no menu takes the
+line, because nothing else could answer its prompt. The refusal starts only when the agent reports
+the prompt, which Claude Code does some seconds after the prompt opens, so a line submitted inside
+that window is not refused.
 
 A submitted line's answer means the daemon wrote the line and its submit key, not that the agent
 took it. A headless session takes the line as the prompt of its next turn.
@@ -184,10 +186,13 @@ the same way.
 - **Codex** draws numbered options with `›` on the one under the cursor and the key that picks each
   at the end of its line, such as `(y)`. Arrow keys move the cursor, Enter confirms the option under
   it, and Escape dismisses the prompt. The reader reports a menu only when the footer
-  `Press enter to confirm or esc to …` sits under the options, so a numbered list in ordinary output
-  is no menu. An option that wraps onto further rows reads as one option. The text of the menu runs
-  from the history entry that starts with `•` down to the options, wrapped rows of a command
-  included, so two commands never read as the same menu.
+  `Press enter to confirm or esc to cancel` is the last line on the screen and one of Codex's
+  approval questions sits above the options: run a command, grant permissions, make edits, send
+  input to a terminal, or approve network access to a host. A numbered list in ordinary output, or
+  an approval quoted in the transcript, is no menu. An option that wraps onto further rows reads as
+  one option. The text of the menu runs from the history entry that starts with `•` down to the
+  options, wrapped rows of a command included, so two commands whose long header Codex clips never
+  read as the same menu.
 - **Grok** draws a permission prompt in a box, with `(●)` on the option under the cursor and `(○)`
   on the others, and a number before the marker on every option but the last. The reader reports a
   menu only when the footer with `Tab:next option` sits under the box, and it reads an option that

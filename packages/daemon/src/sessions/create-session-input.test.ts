@@ -270,6 +270,42 @@ test('it refuses a line while a permission prompt is pending', async () => {
   expect(harness.written).toBeEmpty();
 });
 
+test('it refuses a queued line when a permission prompt opens before its turn', async () => {
+  const ctx = await setupTest({
+    adapter: {
+      ...buildStubHarnessAdapter(),
+      findMenu: () => null,
+      planLineInput: (text) => [text, { pauseMs: 50 }, '\r'],
+    },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const first = ctx.input.writeSessionLine(session.id, 'first line');
+  const second = ctx.input.writeSessionLine(session.id, 'second line');
+
+  session.state = 'blocked';
+  session.kind = 'permission';
+
+  const [harness] = ctx.provider.harnesses;
+
+  invariant(harness);
+
+  const firstResult = await first;
+  const secondResult = await second;
+
+  expect(firstResult).toBe('permission_pending');
+  expect(secondResult).toBe('permission_pending');
+  expect(harness.written).not.toContain('\r');
+  expect(harness.written).not.toContain('second line');
+});
+
 test('it takes a line while a permission prompt is pending for an agent that reads no menu', async () => {
   const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
 

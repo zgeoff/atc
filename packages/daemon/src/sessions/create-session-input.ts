@@ -159,11 +159,12 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
       // Typed text would confirm the option the permission prompt has highlighted. Attaching or a
       // screen check can change state while the prompt is still open, so only the flag is reliable.
       // An agent whose adapter reads no menu has no tool that answers the prompt, so it takes the line.
-      if (
+      const isPermissionPending = () =>
         session.state === 'blocked' &&
         session.kind === 'permission' &&
-        manager.findSessionAdapter(session)?.findMenu !== undefined
-      ) {
+        manager.findSessionAdapter(session)?.findMenu !== undefined;
+
+      if (isPermissionPending()) {
         return Promise.resolve('permission_pending');
       }
 
@@ -183,9 +184,10 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
           pty.write(data);
         },
         isLive: () => manager.sessions.find((x) => x.id === sessionID)?.pty === pty,
+        isPermissionPending,
       };
 
-      const typed = Promise.withResolvers<'ok' | 'dead'>();
+      const typed = Promise.withResolvers<'ok' | 'dead' | 'permission_pending'>();
 
       runtime.input.schedule(() => {
         const result = writeLineSteps(steps, terminal, (delayMs) => Bun.sleep(delayMs));
