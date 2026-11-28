@@ -598,3 +598,11 @@ test.each(
     ).toSatisfyAll((procedureScope) => procedureScope === scope);
   },
 );
+
+test('it says that an agent whose Escape dismisses no menu refuses key escape', () => {
+  const tool = MCP_TOOLS.find((candidate) => candidate.name === 'atc_terminal_choose');
+
+  invariant(tool !== undefined, 'the choose tool is missing');
+
+  expect(tool.description).toInclude('refuses key escape with unsupported and presses nothing');
+});
