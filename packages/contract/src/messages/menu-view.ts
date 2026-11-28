@@ -13,7 +13,7 @@ function buildMenuOptionSchema() {
     option: z.number(),
 
     // the number the agent prints beside the option, when it prints one
-    number: z.number().optional(),
+    printed: z.number().int().optional(),
     label: z.string(),
     checked: z.boolean().nullable(),
     highlighted: z.boolean(),

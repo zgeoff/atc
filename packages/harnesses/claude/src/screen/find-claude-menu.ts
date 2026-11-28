@@ -92,7 +92,7 @@ interface ParsedOptions {
   readonly highlighted: number;
 }
 
-const NUMBERED = /^\d+\.\s+(?<label>.*)$/u;
+const NUMBERED = /^(?<printed>\d+)\.\s+(?<label>.*)$/u;
 const BOX = /^\[(?<box>.)\]\s+(?<label>.*)$/u;
 
 function parseOptions(rows: readonly string[], pointerRow: number): ParsedOptions | null {
@@ -111,20 +111,25 @@ function parseOptions(rows: readonly string[], pointerRow: number): ParsedOption
 }
 
 function parseNumberedOptions(rows: readonly string[], pointerRow: number): ParsedOptions | null {
-  const labels: string[] = [];
+  const options: { label: string; printed: number; checked: null }[] = [];
   let highlighted = -1;
 
   for (const [index, row] of rows.entries()) {
     const numbered = NUMBERED.exec(row.trimStart());
+    const last = options.at(-1);
 
     if (numbered !== null) {
-      labels.push((numbered.groups?.['label'] ?? '').trim());
-    } else if (labels.length > 0) {
-      labels[labels.length - 1] = `${labels.at(-1) ?? ''} ${row.trim()}`;
+      options.push({
+        label: (numbered.groups?.['label'] ?? '').trim(),
+        printed: Number(numbered.groups?.['printed']),
+        checked: null,
+      });
+    } else if (last !== undefined) {
+      last.label = `${last.label} ${row.trim()}`;
     }
 
     if (index === pointerRow) {
-      highlighted = labels.length - 1;
+      highlighted = options.length - 1;
     }
   }
 
@@ -132,7 +137,7 @@ function parseNumberedOptions(rows: readonly string[], pointerRow: number): Pars
     return null;
   }
 
-  return { options: labels.map((label) => ({ label, checked: null })), highlighted };
+  return { options, highlighted };
 }
 
 function parseBoxOption(row: string): ScreenMenuOption {

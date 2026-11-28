@@ -41,7 +41,7 @@ function findPermissionMenu(lines: readonly string[]): ScreenMenu | null {
       rows.unshift({
         option: {
           label: [option.groups?.['label'] ?? '', ...wrapped].join(' '),
-          ...(printed === undefined ? {} : { number: Number(printed) }),
+          ...(printed === undefined ? {} : { printed: Number(printed) }),
           checked: null,
         },
         isUnderCursor: option.groups?.['mark'] === '●',
@@ -105,19 +105,21 @@ function isWrappedRow(line: string): boolean {
 
 // Grok numbers the options it numbers one after another and leaves the last one bare.
 function isNumberedInOrder(rows: readonly BoxedRow[]): boolean {
-  const hasBareLast = rows.at(-1)?.option.number === undefined;
+  const hasBareLast = rows.at(-1)?.option.printed === undefined;
   const end = hasBareLast ? -1 : rows.length;
   const numbered = rows.slice(0, end);
-  const start = numbered[0]?.option.number;
+  const start = numbered[0]?.option.printed;
 
-  return start !== undefined && numbered.every((row, index) => row.option.number === start + index);
+  return (
+    start !== undefined && numbered.every((row, index) => row.option.printed === start + index)
+  );
 }
 
 function isRangeOf(footer: string, rows: readonly BoxedRow[]): boolean {
   const groups = PERMISSION_FOOTER.exec(footer)?.groups;
 
   const numbers = rows.flatMap((row) =>
-    row.option.number === undefined ? [] : [row.option.number],
+    row.option.printed === undefined ? [] : [row.option.printed],
   );
 
   return Number(groups?.['first']) === numbers[0] && Number(groups?.['last']) === numbers.at(-1);

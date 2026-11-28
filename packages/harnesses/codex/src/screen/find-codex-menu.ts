@@ -131,7 +131,7 @@ function parseOption(row: OptionRow): ScreenMenuOption {
 
   return {
     label: groups?.['label'] ?? row.text,
-    number: row.number,
+    printed: row.number,
     checked: null,
     ...(key === undefined ? {} : { key }),
   };

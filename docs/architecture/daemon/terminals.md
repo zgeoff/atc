@@ -173,11 +173,13 @@ A client reads the menu an agent waits on from the screen model, and picks one o
 and its label. The agent's adapter reads the menu from the screen text, so only an agent whose
 adapter reads menus takes a choice. The adapters of Claude Code, Codex and Grok read menus, and each
 returns the same shape: the text above the options, and for each option its label, its box, the
-number the agent prints beside it when there is one, and whether the cursor sits on it. The `option`
-a client picks counts from 1 in the order the menu lists its options, whatever numbers the agent
-prints, and each option the agent numbers also carries that printed `number`. Each adapter also
-gives the keys that move the cursor up and down, confirm the option and dismiss the menu, so the
-daemon drives any agent's menu the same way.
+number the agent prints beside it when there is one, and whether the cursor sits on it. Each adapter
+also gives the keys that move the cursor up and down, confirm the option and dismiss the menu, so
+the daemon drives any agent's menu the same way.
+
+The `option` a client picks counts from 1 in the order the menu lists its options, whatever numbers
+the agent prints. Each option the agent numbers carries the number it prints as `printed`, such as
+Claude Code's and Codex's `1.` or Grok's `2`.
 
 Codex and Grok report the session as blocked at every prompt they draw, so the daemon reads their
 menus only while the session is `blocked`. A prompt quoted in the agent's output can match the

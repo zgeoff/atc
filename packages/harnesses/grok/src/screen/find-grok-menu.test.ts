@@ -20,9 +20,9 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     {
       text: 'Allow Edit to /home/dev/demo/notes.txt?',
       options: [
-        { label: 'Yes, allow edits in demo/ until this run ends', number: 2, checked: null },
-        { label: 'Yes, apply it', number: 3, checked: null },
-        { label: 'No, decline and add a note', number: 4, checked: null },
+        { label: 'Yes, allow edits in demo/ until this run ends', printed: 2, checked: null },
+        { label: 'Yes, apply it', printed: 3, checked: null },
+        { label: 'No, decline and add a note', printed: 4, checked: null },
         { label: 'Yes, and stop asking for every tool (blanket mode)', checked: null },
       ],
       highlighted: 1,
@@ -45,9 +45,9 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     {
       text: 'Allow Edit to /home/dev/demo/notes.txt?',
       options: [
-        { label: 'Yes, allow edits in demo/ until this run ends', number: 2, checked: null },
-        { label: 'Yes, apply it', number: 3, checked: null },
-        { label: 'No, decline and add a note', number: 4, checked: null },
+        { label: 'Yes, allow edits in demo/ until this run ends', printed: 2, checked: null },
+        { label: 'Yes, apply it', printed: 3, checked: null },
+        { label: 'No, decline and add a note', printed: 4, checked: null },
         { label: 'Yes, and stop asking for every tool (blanket mode)', checked: null },
       ],
       highlighted: 0,
@@ -70,9 +70,9 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     {
       text: 'Allow Edit to /home/dev/demo/notes.txt?',
       options: [
-        { label: 'Yes, allow edits in demo/ until this run ends', number: 2, checked: null },
-        { label: 'Yes, apply it', number: 3, checked: null },
-        { label: 'No, decline and add a note', number: 4, checked: null },
+        { label: 'Yes, allow edits in demo/ until this run ends', printed: 2, checked: null },
+        { label: 'Yes, apply it', printed: 3, checked: null },
+        { label: 'No, decline and add a note', printed: 4, checked: null },
         { label: 'Yes, and stop asking for every tool (blanket mode)', checked: null },
       ],
       highlighted: 2,
@@ -95,9 +95,9 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     {
       text: 'Allow Edit to /home/dev/demo/notes.txt?',
       options: [
-        { label: 'Yes, allow edits in demo/ until this run ends', number: 2, checked: null },
-        { label: 'Yes, apply it', number: 3, checked: null },
-        { label: 'No, decline and add a note', number: 4, checked: null },
+        { label: 'Yes, allow edits in demo/ until this run ends', printed: 2, checked: null },
+        { label: 'Yes, apply it', printed: 3, checked: null },
+        { label: 'No, decline and add a note', printed: 4, checked: null },
         { label: 'Yes, and stop asking for every tool (blanket mode)', checked: null },
       ],
       highlighted: 3,
@@ -123,11 +123,11 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
       options: [
         {
           label: 'Yes, allow edits in demo/ until this run ends and keep the folder open',
-          number: 2,
+          printed: 2,
           checked: null,
         },
-        { label: 'Yes, apply it', number: 3, checked: null },
-        { label: 'No, decline and add a note', number: 4, checked: null },
+        { label: 'Yes, apply it', printed: 3, checked: null },
+        { label: 'No, decline and add a note', printed: 4, checked: null },
         { label: 'Yes, and stop asking for every tool (blanket mode)', checked: null },
       ],
       highlighted: 1,

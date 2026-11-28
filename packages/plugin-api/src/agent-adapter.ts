@@ -214,7 +214,7 @@ export interface ScreenMenuOption {
 
   // The number the agent prints beside the option, when it prints one. The daemon numbers options
   // by their place in the list, so this stays what the screen shows.
-  readonly number?: number;
+  readonly printed?: number;
 
   readonly checked: boolean | null;
 

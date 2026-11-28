@@ -18,7 +18,7 @@ export function buildMenuView(menu: ScreenMenu): MenuView {
     text: menu.text,
     options: menu.options.map((option, index) => ({
       option: index + 1,
-      ...(option.number === undefined ? {} : { number: option.number }),
+      ...(option.printed === undefined ? {} : { printed: option.printed }),
       label: option.label,
       checked: option.checked,
       highlighted: index === menu.highlighted,

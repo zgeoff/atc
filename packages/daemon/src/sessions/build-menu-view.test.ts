@@ -69,18 +69,18 @@ test('it numbers options by their place in the list and keeps the numbers the ag
   const view = buildMenuView({
     text: 'Allow the edit?',
     options: [
-      { label: 'Yes, for this session', number: 2, checked: null },
-      { label: 'Yes', number: 3, checked: null },
-      { label: 'No', number: 4, checked: null },
+      { label: 'Yes, for this session', printed: 2, checked: null },
+      { label: 'Yes', printed: 3, checked: null },
+      { label: 'No', printed: 4, checked: null },
       { label: 'Yes, and stop asking', checked: null },
     ],
     highlighted: 1,
   });
 
   expect(view.options).toStrictEqual([
-    { option: 1, number: 2, label: 'Yes, for this session', checked: null, highlighted: false },
-    { option: 2, number: 3, label: 'Yes', checked: null, highlighted: true },
-    { option: 3, number: 4, label: 'No', checked: null, highlighted: false },
+    { option: 1, printed: 2, label: 'Yes, for this session', checked: null, highlighted: false },
+    { option: 2, printed: 3, label: 'Yes', checked: null, highlighted: true },
+    { option: 3, printed: 4, label: 'No', checked: null, highlighted: false },
     { option: 4, label: 'Yes, and stop asking', checked: null, highlighted: false },
   ]);
 });

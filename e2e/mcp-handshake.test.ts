@@ -747,6 +747,10 @@ test('it lists the fleet tools', async () => {
                             "description": "The number a choice gives, counted from 1",
                             "type": "number",
                           },
+                          "printed": {
+                            "description": "The number the agent prints beside the option, which can differ from option; absent when it prints none. A choice gives option, never this number",
+                            "type": "integer",
+                          },
                         },
                         "required": [
                           "option",

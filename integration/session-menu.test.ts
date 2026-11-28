@@ -113,14 +113,15 @@ test('it reads the text and options of the menu a session waits on', async () =>
   expect(shown.menu).toStrictEqual({
     text: 'Bash command\n\n  rm -rf build\n\nDo you want to proceed?',
     options: [
-      { option: 1, label: 'Yes', checked: null, highlighted: true },
+      { option: 1, printed: 1, label: 'Yes', checked: null, highlighted: true },
       {
         option: 2,
+        printed: 2,
         label: "Yes, and don't ask again for rm commands",
         checked: null,
         highlighted: false,
       },
-      { option: 3, label: 'No', checked: null, highlighted: false },
+      { option: 3, printed: 3, label: 'No', checked: null, highlighted: false },
     ],
     menuToken: expect.stringMatching(/^[0-9a-f]{16}$/u),
   });
@@ -1107,21 +1108,21 @@ test('it reads a Codex permission prompt through atc_terminal_choose', async () 
     options: [
       {
         option: 1,
-        number: 1,
+        printed: 1,
         label: 'Yes, go ahead',
         checked: null,
         highlighted: true,
       },
       {
         option: 2,
-        number: 2,
+        printed: 2,
         label: 'Yes, and remember this for touch commands',
         checked: null,
         highlighted: false,
       },
       {
         option: 3,
-        number: 3,
+        printed: 3,
         label: 'No, and explain',
         checked: null,
         highlighted: false,
@@ -1307,21 +1308,21 @@ test('it reads a Grok permission prompt with its cursor on the second option', a
     options: [
       {
         option: 1,
-        number: 2,
+        printed: 2,
         label: 'Yes, allow edits in demo/ until this run ends',
         checked: null,
         highlighted: false,
       },
       {
         option: 2,
-        number: 3,
+        printed: 3,
         label: 'Yes, apply it',
         checked: null,
         highlighted: true,
       },
       {
         option: 3,
-        number: 4,
+        printed: 4,
         label: 'No, decline and add a note',
         checked: null,
         highlighted: false,

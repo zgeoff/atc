@@ -26,6 +26,11 @@ const MENU_OUTPUT: Readonly<Record<string, unknown>> = {
         type: 'object',
         properties: {
           option: { type: 'number', description: 'The number a choice gives, counted from 1' },
+          printed: {
+            type: 'integer',
+            description:
+              'The number the agent prints beside the option, which can differ from option; absent when it prints none. A choice gives option, never this number',
+          },
           label: { type: 'string', description: 'The text a choice gives as label' },
           checked: {
             type: ['boolean', 'null'],
