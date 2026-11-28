@@ -179,6 +179,12 @@ prints, and each option the agent numbers also carries that printed `number`. Ea
 gives the keys that move the cursor up and down, confirm the option and dismiss the menu, so the
 daemon drives any agent's menu the same way.
 
+Codex and Grok report the session as blocked at every prompt they draw, so the daemon reads their
+menus only while the session is `blocked`. A prompt quoted in the agent's output can match the
+reader's text, but the agent never reports it. On a session that is not blocked, a read returns no
+menu, and a choice is refused with `menu_changed` before the daemon presses a key. Claude Code
+reports `idle` while some of its own dialogs are open, so the daemon reads its menus in any state.
+
 - **Claude Code** reads the menu as the last `❯` cursor on the screen and the option lines beside
   it, with the text above them up to the dialog's border. Claude Code also draws each prompt with
   `❯`, in the prompt box and in the conversation, a prompt a plugin delivers included. It puts that
@@ -191,12 +197,12 @@ daemon drives any agent's menu the same way.
   approval questions sits above the options: run a command, grant permissions, make edits, send
   input to a terminal, or approve network access to a host. The question, indented by two spaces,
   sits directly under the history entry that starts with `•` and a verb such as `Running`, or opens
-  the screen, and the options are numbered from 1 in order. A numbered list in ordinary output, or
-  an approval quoted in the transcript under a line of text, is no menu. An option that wraps onto
-  further rows reads as one option. The text of the menu runs from the history entry that starts
-  with `•` down to the options, wrapped rows of a command included, with each row's own leading
-  spaces, so two commands whose long header Codex clips, or whose quoted argument differs by a
-  space, never read as the same menu.
+  the screen, and the options are numbered from 1 in order. A numbered list in ordinary output is no
+  menu, and neither is an approval quoted in the transcript under a line of text or under a history
+  entry that ends in a colon. An option that wraps onto further rows reads as one option. The text
+  of the menu runs from the history entry that starts with `•` down to the options, wrapped rows of
+  a command included, with each row's own leading spaces, so two commands whose long header Codex
+  clips, or whose quoted argument differs by a space, never read as the same menu.
 - **Grok** draws a permission prompt in a box, with `(●)` on the option under the cursor and `(○)`
   on the others, and a number before the marker on every option but the last. The reader reports a
   menu only when the last non-blank row is the footer, under a box that ends with a bare box row

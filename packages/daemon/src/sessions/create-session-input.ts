@@ -1,5 +1,6 @@
 import type { MenuKeys, ScreenMenu } from '@atc/plugin-api';
 import { STANDARD_MENU_KEYS, planTypedLineInput } from '@atc/plugin-api';
+import type { SessionState } from '@atc/protocol';
 import type { MenuView, SessionID } from '@atcx/contract';
 import type { Clock } from '@zgeoff/std';
 import { applyMenuChoice } from './apply-menu-choice';
@@ -50,6 +51,11 @@ export interface SessionInput {
   ) => Promise<MenuChoiceResult | 'missing' | 'dead' | 'unsupported'>;
 }
 
+interface MenuAdapter {
+  readonly findMenu: (text: string, rows?: number) => ScreenMenu | null;
+  readonly promptsReportBlocked: boolean;
+}
+
 export function createSessionInput(deps: SessionInputDeps): SessionInput {
   const manager = deps.manager;
   const clock = deps.clock;
@@ -67,17 +73,16 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
     return runtime;
   };
 
-  const buildMenuTerminal = (
-    id: SessionID,
-    findMenu: (text: string, rows?: number) => ScreenMenu | null,
-    keys: MenuKeys,
-  ): MenuTerminal => {
+  const buildMenuTerminal = (id: SessionID, adapter: MenuAdapter, keys: MenuKeys): MenuTerminal => {
     const runtime = getRuntime(id);
     const pty = manager.sessions.find((x) => x.id === id)?.pty ?? null;
+    const findMenu = adapter.findMenu;
 
     return {
       readScreenMenu: async () => {
-        if (runtime.screen === null) {
+        const session = manager.sessions.find((x) => x.id === id);
+
+        if (runtime.screen === null || !isMenuLive(adapter, session?.state ?? 'exited')) {
           return null;
         }
 
@@ -231,7 +236,11 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
         return 'no_screen';
       }
 
-      const terminal = buildMenuTerminal(id, findMenu, adapter.menuKeys ?? STANDARD_MENU_KEYS);
+      const terminal = buildMenuTerminal(
+        id,
+        { findMenu, promptsReportBlocked: adapter.promptsReportBlocked === true },
+        adapter.menuKeys ?? STANDARD_MENU_KEYS,
+      );
 
       const known = await readKnownMenu(terminal);
 
@@ -276,7 +285,12 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
 
       manager.requireExecution(session, 'input');
 
-      const terminal = buildMenuTerminal(id, findMenu, adapter.menuKeys ?? STANDARD_MENU_KEYS);
+      const terminal = buildMenuTerminal(
+        id,
+        { findMenu, promptsReportBlocked: adapter.promptsReportBlocked === true },
+        adapter.menuKeys ?? STANDARD_MENU_KEYS,
+      );
+
       const applied = Promise.withResolvers<MenuChoiceResult>();
 
       runtime.input.schedule(async () => {
@@ -289,4 +303,8 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
       return applied.promise;
     },
   };
+}
+
+function isMenuLive(adapter: MenuAdapter, state: SessionState): boolean {
+  return !adapter.promptsReportBlocked || state === 'blocked';
 }

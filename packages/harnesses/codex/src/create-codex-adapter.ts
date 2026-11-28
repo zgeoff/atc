@@ -243,6 +243,7 @@ export function createCodexAdapter(
     screenDetector: null,
 
     findMenu: findCodexMenu,
+    promptsReportBlocked: true,
     menuKeys: STANDARD_MENU_KEYS,
 
     profile: {

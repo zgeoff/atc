@@ -98,10 +98,10 @@ function collectText(lines: readonly string[], first: number): string | null {
   return null;
 }
 
-// Codex draws the approval under the history entry that names the command, which starts with `•`
-// and a verb such as `Running`, or at the top of an empty screen, so any other row above the
-// question, or an entry that opens with prose, means it is quoted.
-const HISTORY_HEADER = /^• [A-Z][a-z]+(?:ing|ed)\b/u;
+// Codex draws the approval under the history entry that names the command, or at the top of an
+// empty screen. Any other row above the question, or an entry that opens with prose or ends in a
+// colon to introduce what follows, means it is quoted.
+const HISTORY_HEADER = /^• [A-Z][a-z]+(?:ing|ed)\b.*[^:]$/u;
 
 function collectHistoryEntry(lines: readonly string[], question: number): string[] | null {
   const entry: string[] = [];

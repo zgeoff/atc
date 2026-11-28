@@ -1,6 +1,7 @@
 import type { Clock } from '@zgeoff/std';
 import { machineTypes, systemClock } from '@zgeoff/std';
 import { createActor, enqueueActions, raise, setup } from 'xstate';
+import { buildStatusSequence } from './build-status-sequence';
 import type { StubMemoryHarness } from './build-stub-memory-provider';
 
 interface StubMenu {
@@ -15,6 +16,10 @@ interface StubMenu {
   readonly style?: 'codex' | 'grok' | 'grok-trust';
 
   readonly keys?: readonly string[];
+
+  // Codex and Grok report blocked over OSC 7501 with each prompt they draw. An idle report draws
+  // the same screen as one the agent no longer waits on, such as a prompt quoted in its output.
+  readonly status?: 'blocked' | 'idle';
 }
 
 interface StubMenuScenario {
@@ -161,7 +166,15 @@ function runStubMenuSession(
   };
 
   const drawView = (view: MenuView) => {
-    emitLater(renderMenu(view.menu, view.cursor, view.top, view.checked));
+    emitLater(
+      `${renderMenuStatus(view.menu)}${renderMenu(view.menu, view.cursor, view.top, view.checked)}`,
+    );
+  };
+
+  const drawOutcome = (menu: StubMenu, outcome: string) => {
+    const status = menu.style === undefined ? '' : buildStatusSequence('state=working');
+
+    emitLater(`${status}${outcome}\r\n`);
   };
 
   const machine = setup({
@@ -204,7 +217,7 @@ function runStubMenuSession(
           if (plan.outcome === undefined) {
             drawView(plan.view);
           } else {
-            emitLater(`${plan.outcome}\r\n`);
+            drawOutcome(plan.view.menu, plan.outcome);
           }
         });
       }),
@@ -298,6 +311,16 @@ function runStubMenuSession(
   return (menu) => {
     actor.send({ type: 'OPEN', menu });
   };
+}
+
+function renderMenuStatus(menu: StubMenu): string {
+  if (menu.style === undefined) {
+    return '';
+  }
+
+  const body = menu.status === 'idle' ? 'state=idle' : 'state=blocked:kind=permission';
+
+  return buildStatusSequence(body);
 }
 
 function renderMenu(

@@ -285,6 +285,18 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     null,
   ],
   [
+    'an approval quoted whole under a history heading that ends in a colon',
+    [
+      '• Printed an example:',
+      '  Would you like to run the following command?',
+      '  $ touch /tmp/demo-outside.txt',
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and explain (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ],
+    null,
+  ],
+  [
     'an approval question that starts at the left edge',
     [
       '• Running touch /tmp/demo-outside.txt',

@@ -63,6 +63,7 @@ export function createGrokAdapter(
     screenDetector: null,
 
     findMenu: findGrokMenu,
+    promptsReportBlocked: true,
 
     // Esc in Grok's prompt shows the scrollback, and Ctrl+c cancels the whole turn, so atc has no
     // key that dismisses the prompt.

@@ -309,5 +309,10 @@ export interface AgentAdapter {
 
   readonly findMenu?: (screen: string, rows?: number) => ScreenMenu | null;
 
+  // true where the agent reports blocked at every prompt it draws, so the daemon
+  // reads a menu only while the session is blocked: a prompt quoted in the agent's output can match
+  // the reader's text, but the agent never reports it.
+  readonly promptsReportBlocked?: boolean;
+
   readonly menuKeys?: MenuKeys;
 }

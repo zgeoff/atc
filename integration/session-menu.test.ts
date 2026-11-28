@@ -1206,6 +1206,72 @@ test('it dismisses a Codex permission prompt on Escape', async () => {
   expect(ctx.claude.log).toStrictEqual([{ key: 'escape' }, { dismissed: true }]);
 });
 
+test('it refuses a choice on a Codex approval the session is no longer blocked on and sends nothing', async () => {
+  const ctx = await setupTest();
+
+  const approval = {
+    kind: 'numbered',
+    style: 'codex',
+    text: ['Would you like to run the following command?', '$ touch /tmp/demo-outside.txt'],
+    options: ['Yes, go ahead', 'No, and explain'],
+    keys: ['y', 'esc'],
+  } as const;
+
+  const shown = await ctx.spawnMenu(
+    { menus: [approval, { ...approval, status: 'idle' }] },
+    'codex',
+    'Press enter',
+  );
+
+  await ctx.claude.switchMenu();
+
+  await waitFor(async () => {
+    const got = await ctx.daemon.client.sendRequest('session.get', { session: shown.session });
+
+    expect(getRecord(got, 'session')['state']).toBe('idle');
+  });
+
+  const chosen = await ctx.mcp.sendToolCall('atc_terminal_choose', {
+    session: shown.session,
+    menuToken: shown.menu['menuToken'],
+    option: 2,
+    label: 'No, and explain',
+  });
+
+  expect(chosen.structured).toMatchObject({ code: 'menu_changed' });
+  expect(ctx.claude.log).toStrictEqual([]);
+});
+
+test('it reads no menu on a Codex session that is not blocked, though its screen shows an approval', async () => {
+  const ctx = await setupTest();
+
+  const approval = {
+    kind: 'numbered',
+    style: 'codex',
+    text: ['Would you like to run the following command?', '$ touch /tmp/demo-outside.txt'],
+    options: ['Yes, go ahead', 'No, and explain'],
+    keys: ['y', 'esc'],
+  } as const;
+
+  const shown = await ctx.spawnMenu(
+    { menus: [approval, { ...approval, status: 'idle' }] },
+    'codex',
+    'Press enter',
+  );
+
+  await ctx.claude.switchMenu();
+
+  await waitFor(async () => {
+    const got = await ctx.daemon.client.sendRequest('session.get', { session: shown.session });
+
+    expect(getRecord(got, 'session')['state']).toBe('idle');
+  });
+
+  const read = await ctx.mcp.sendToolCall('atc_terminal_choose', { session: shown.session });
+
+  expect(read.structured).toStrictEqual({ menu: null });
+});
+
 test('it reads a Grok permission prompt with its cursor on the second option', async () => {
   const ctx = await setupTest();
 
