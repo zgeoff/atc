@@ -32,6 +32,11 @@ export async function applyMenuChoice(
 
   const first = await readWholeMenuView(terminal, waits);
 
+  // An agent with no dismiss key refuses Escape whatever the menu is, so a stale token never hides it.
+  if ('key' in choice) {
+    requireDismissKey(terminal.keys.cancel, first);
+  }
+
   requireMatchingMenu(first, choice);
 
   // a menu that has just opened takes keys and keeps its cursor only once the agent stops printing
@@ -42,15 +47,7 @@ export async function applyMenuChoice(
   const menu = quiet.menu;
 
   if ('key' in choice) {
-    if (terminal.keys.cancel === null) {
-      throw new AtcError(
-        'unsupported',
-        'this agent has no key that dismisses a menu without picking an option, so atc cannot press Escape on it',
-        { menu },
-      );
-    }
-
-    sendKeyFromScreen(terminal, terminal.keys.cancel);
+    sendKeyFromScreen(terminal, requireDismissKey(terminal.keys.cancel, menu));
 
     const dismissed = await waitForSettledMenu(terminal, quiet.screen, waits);
 
@@ -96,6 +93,18 @@ async function readWholeMenuView(
   const menu = await readWholeMenu(terminal, waits);
 
   return menu === null ? null : buildMenuView(menu);
+}
+
+function requireDismissKey(key: string | null, menu: MenuView | null): string {
+  if (key === null) {
+    throw new AtcError(
+      'unsupported',
+      'this agent has no key that dismisses a menu without picking an option, so atc cannot press Escape on it',
+      { menu },
+    );
+  }
+
+  return key;
 }
 
 function requireMatchingMenu(menu: MenuView | null, choice: MenuChoice): MenuView {

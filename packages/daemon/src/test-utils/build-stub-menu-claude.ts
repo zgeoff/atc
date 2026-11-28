@@ -367,9 +367,7 @@ function renderForeignMenu(
       (label, index) => `                       ${label.padEnd(30)}${menu.keys?.[index] ?? ''}`,
     );
 
-    return [...text, '', ...rows, '', '                                  Grok Build  1.0.92'].join(
-      '\r\n',
-    );
+    return [...text, '', ...rows, '', '', '  Grok Build  1.0.92 [stable]'].join('\r\n');
   }
 
   const rows = menu.options.map((label, index) => {
@@ -385,7 +383,7 @@ function renderForeignMenu(
     ...rows,
     '  ┃',
     '',
-    '  2/4:select  │  Tab:next option  │  Ctrl+c:cancel  │  Esc:scrollback',
+    `  ${cursor + 1}/${menu.options.length}:select  │  Tab:next option  │  Ctrl+c:cancel  │  Esc:scrollback`,
   ].join('\r\n');
 }
 

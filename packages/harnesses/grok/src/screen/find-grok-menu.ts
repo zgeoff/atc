@@ -7,11 +7,14 @@ export function findGrokMenu(screen: string): ScreenMenu | null {
 }
 
 const BAR = '┃';
-const PERMISSION_FOOTER = /^\d+\/\d+:select\s+│\s+Tab:next option\s+│\s+Ctrl\+c:cancel/u;
-const BOXED_OPTION = /^┃\s+(?:\d+\s+)?\((?<mark>[○●])\)\s+(?<label>.*?)\s*$/u;
+
+const PERMISSION_FOOTER =
+  /^(?<current>\d+)\/(?<total>\d+):select\s+│\s+Tab:next option\s+│\s+Ctrl\+c:cancel\s+│\s+Esc:scrollback$/u;
+
+const BOXED_OPTION = /^┃\s+(?:(?<number>\d+)\s+)?\((?<mark>[○●])\)\s+(?<label>.*?)\s*$/u;
 
 interface BoxedRow {
-  readonly label: string;
+  readonly option: ScreenMenuOption;
   readonly isUnderCursor: boolean;
 }
 
@@ -37,8 +40,14 @@ function findPermissionMenu(lines: readonly string[]): ScreenMenu | null {
     }
 
     if (option !== null) {
+      const printed = option.groups?.['number'];
+
       rows.unshift({
-        label: [option.groups?.['label'] ?? '', ...wrapped].join(' '),
+        option: {
+          label: [option.groups?.['label'] ?? '', ...wrapped].join(' '),
+          ...(printed === undefined ? {} : { number: Number(printed) }),
+          checked: null,
+        },
         isUnderCursor: option.groups?.['mark'] === '●',
       });
 
@@ -53,8 +62,16 @@ function findPermissionMenu(lines: readonly string[]): ScreenMenu | null {
 
   const highlighted = rows.findIndex((row) => row.isUnderCursor);
 
-  // A live prompt's box ends with a bar row under its last option; a quoted copy loses it.
-  if (rows.length < 2 || highlighted === -1 || !sawClosingBar) {
+  // A live prompt's box ends with a bar row under its last option, and its footer counts the
+  // options and names the one under the cursor.
+  if (
+    rows.length < 2 ||
+    highlighted === -1 ||
+    rows.filter((row) => row.isUnderCursor).length !== 1 ||
+    !sawClosingBar ||
+    !isCountedBy(lines[footer] ?? '', rows.length, highlighted) ||
+    !isNumberedInOrder(rows)
+  ) {
     return null;
   }
 
@@ -66,7 +83,7 @@ function findPermissionMenu(lines: readonly string[]): ScreenMenu | null {
 
   return {
     text,
-    options: rows.map((row) => ({ label: row.label, checked: null })),
+    options: rows.map((row) => row.option),
     highlighted,
   };
 }
@@ -85,6 +102,22 @@ function isWrappedRow(line: string): boolean {
     inner.trim() !== '' &&
     inner.length - inner.trimStart().length >= WRAPPED_INDENT
   );
+}
+
+function isCountedBy(footer: string, count: number, highlighted: number): boolean {
+  const groups = PERMISSION_FOOTER.exec(footer)?.groups;
+
+  return Number(groups?.['current']) === highlighted + 1 && Number(groups?.['total']) === count;
+}
+
+// Grok numbers the options it numbers one after another and leaves the last one bare.
+function isNumberedInOrder(rows: readonly BoxedRow[]): boolean {
+  const hasBareLast = rows.at(-1)?.option.number === undefined;
+  const end = hasBareLast ? -1 : rows.length;
+  const numbered = rows.slice(0, end);
+  const start = numbered[0]?.option.number;
+
+  return start !== undefined && numbered.every((row, index) => row.option.number === start + index);
 }
 
 const QUESTION = /^›\s+\S/u;
@@ -112,9 +145,15 @@ function collectBoxText(lines: readonly string[], first: number): string | null 
 }
 
 const TRUST_QUESTION = /^Do you trust the contents of this directory\?$/u;
-const VERSION_LINE = /^Grok Build\s+\d\S*$/u;
+
+const TRUST_HEADER =
+  /^(?:|[/~]\S.*|Grok Build may run or modify contents in this directory,|posing security risks\.)$/u;
+
+const VERSION_LINE = /^Grok Build\s+\d\S*(?:\s+\[[a-z]+\])?$/u;
 const KEYED_OPTION = /^(?<label>\S.*?\S)\s{3,}(?<key>[a-z])$/u;
 
+// The dialog is the question, the folder path and a warning, the option rows one under another, and
+// Grok's version line, with nothing else between or after them.
 function findKeyedMenu(lines: readonly string[]): ScreenMenu | null {
   const question = lines.findLastIndex((line) => TRUST_QUESTION.test(line));
 
@@ -122,29 +161,49 @@ function findKeyedMenu(lines: readonly string[]): ScreenMenu | null {
     return null;
   }
 
+  const header = lines.slice(question + 1, firstOptionAfter(lines, question));
   const options: ScreenMenuOption[] = [];
-  let firstOption = -1;
 
-  for (const [index, line] of lines.entries()) {
-    const groups = index > question ? KEYED_OPTION.exec(line)?.groups : undefined;
+  for (const line of lines.slice(question + 1 + header.length)) {
+    const groups = KEYED_OPTION.exec(line)?.groups;
 
-    if (groups !== undefined) {
-      firstOption = firstOption === -1 ? index : firstOption;
-
-      options.push({ label: groups['label'] ?? '', checked: null, key: groups['key'] ?? '' });
+    if (groups === undefined) {
+      break;
     }
+
+    options.push({
+      label: groups['label'] ?? '',
+      checked: null,
+      key: groups['key'] ?? '',
+    });
   }
 
-  // The dialog owns the bottom of the screen: only blank rows and Grok's version line may follow
-  // its last option, and a quoted copy has no version line.
   const trailing = lines
-    .slice(lines.findLastIndex((line) => KEYED_OPTION.test(line)) + 1)
+    .slice(question + 1 + header.length + options.length)
     .filter((line) => line !== '');
 
-  if (options.length < 2 || trailing.length !== 1 || !VERSION_LINE.test(trailing[0] ?? '')) {
+  if (
+    options.length < 2 ||
+    !header.every((line) => TRUST_HEADER.test(line)) ||
+    trailing.length !== 1 ||
+    !VERSION_LINE.test(trailing[0] ?? '')
+  ) {
     return null;
   }
 
   // the warning between the question and the options is part of what the choice answers
-  return { text: lines.slice(question, firstOption).join('\n').trim(), options, highlighted: -1 };
+  return {
+    text: lines
+      .slice(question, question + 1 + header.length)
+      .join('\n')
+      .trim(),
+    options,
+    highlighted: -1,
+  };
+}
+
+function firstOptionAfter(lines: readonly string[], question: number): number {
+  const index = lines.findIndex((line, row) => row > question && KEYED_OPTION.test(line));
+
+  return index === -1 ? lines.length : index;
 }

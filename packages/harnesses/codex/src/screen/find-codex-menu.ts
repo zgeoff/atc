@@ -1,10 +1,11 @@
 import type { ScreenMenu, ScreenMenuOption } from '@atc/plugin-api';
 
 const FOOTER = /^\s*Press enter to confirm or esc to cancel$/u;
-const OPTION_START = /^(?<pointer>› |  )\d+\.\s+/u;
+const OPTION_START = /^(?<pointer>› |  )(?<number>\d+)\.\s+/u;
 const CONTINUATION = /^ {4,}\S/u;
 
 interface OptionRow {
+  readonly number: number;
   readonly text: string;
   readonly isUnderCursor: boolean;
 }
@@ -28,6 +29,7 @@ export function findCodexMenu(screen: string): ScreenMenu | null {
 
     if (start !== null) {
       rows.unshift({
+        number: Number(start.groups?.['number']),
         text: [line.slice(start[0].length), ...wrapped].join(' '),
         isUnderCursor: start.groups?.['pointer'] === '› ',
       });
@@ -43,7 +45,12 @@ export function findCodexMenu(screen: string): ScreenMenu | null {
 
   const highlighted = rows.findIndex((row) => row.isUnderCursor);
 
-  if (rows.length < 2 || highlighted === -1) {
+  // Codex numbers its options from 1 in order, so a list that does not is not its prompt.
+  if (
+    rows.length < 2 ||
+    highlighted === -1 ||
+    rows.some((row, index) => row.number !== index + 1)
+  ) {
     return null;
   }
 
@@ -53,7 +60,7 @@ export function findCodexMenu(screen: string): ScreenMenu | null {
     return null;
   }
 
-  return { text, options: rows.map((row) => parseOption(row.text)), highlighted };
+  return { text, options: rows.map((row) => parseOption(row)), highlighted };
 }
 
 // The approval questions that Codex's own strings hold; ordinary output never draws them exactly.
@@ -65,6 +72,10 @@ const QUESTION = new RegExp(
   'u',
 );
 
+// The rows Codex indents by two spaces. A row of a command keeps its own spaces, because a quoted
+// argument that gains a leading space is a different command.
+const INDENTED_HEADER = /^ {2}(?=Would you like|Do you want|Environment: |Reason: |\$ )/u;
+
 function collectText(lines: readonly string[], first: number): string | null {
   const block: string[] = [];
 
@@ -75,28 +86,35 @@ function collectText(lines: readonly string[], first: number): string | null {
       return null;
     }
 
-    block.unshift(line.replace(/^ {1,2}/u, ''));
+    block.unshift(line.replace(INDENTED_HEADER, ''));
 
     if (QUESTION.test(line)) {
-      return [...collectHistoryEntry(lines, index), ...block].join('\n').trim();
+      const entry = collectHistoryEntry(lines, index);
+
+      return entry === null ? null : [...entry, ...block].join('\n').trim();
     }
   }
 
   return null;
 }
 
-// A long command is clipped out of the approval header, so the history entry above it, which starts
-// with `•` and names the command, is the one text that tells two such prompts apart.
-function collectHistoryEntry(lines: readonly string[], question: number): string[] {
+// Codex draws the approval under the history entry that names the command, which starts with `•`,
+// or at the top of an empty screen, so any other row above the question means it is quoted. A long
+// command is clipped out of the header, which leaves that entry as its only text.
+function collectHistoryEntry(lines: readonly string[], question: number): string[] | null {
   const entry: string[] = [];
 
   for (let index = question - 1; index >= 0; index--) {
     const line = lines[index] ?? '';
 
-    entry.unshift(line.replace(/^ {1,2}/u, ''));
+    entry.unshift(line);
 
     if (line.startsWith('•')) {
       return entry;
+    }
+
+    if (line !== '') {
+      return null;
     }
   }
 
@@ -105,9 +123,14 @@ function collectHistoryEntry(lines: readonly string[], question: number): string
 
 const OPTION_KEY = /^(?<label>.*?)(?:\s+\((?<key>[a-z]+)\))?$/u;
 
-function parseOption(text: string): ScreenMenuOption {
-  const groups = OPTION_KEY.exec(text)?.groups;
+function parseOption(row: OptionRow): ScreenMenuOption {
+  const groups = OPTION_KEY.exec(row.text)?.groups;
   const key = groups?.['key'];
 
-  return { label: groups?.['label'] ?? text, checked: null, ...(key === undefined ? {} : { key }) };
+  return {
+    label: groups?.['label'] ?? row.text,
+    number: row.number,
+    checked: null,
+    ...(key === undefined ? {} : { key }),
+  };
 }

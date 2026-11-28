@@ -212,6 +212,10 @@ export interface ScreenMenuScroll {
 export interface ScreenMenuOption {
   readonly label: string;
 
+  // The number the agent prints beside the option, when it prints one. The daemon numbers options
+  // by their place in the list, so this stays what the screen shows.
+  readonly number?: number;
+
   readonly checked: boolean | null;
 
   // A menu with no cursor takes no arrow keys or Enter, so the key is the only way to pick.

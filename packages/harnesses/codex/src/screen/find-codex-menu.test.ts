@@ -26,14 +26,15 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
         '$ touch /tmp/demo-outside.txt',
       ].join('\n'),
       options: [
-        { label: 'Yes, go ahead', checked: null, key: 'y' },
+        { label: 'Yes, go ahead', number: 1, checked: null, key: 'y' },
         {
           label:
             'Yes, and remember this for commands that start with `touch /tmp/demo-outside.txt`',
+          number: 2,
           checked: null,
           key: 'p',
         },
-        { label: 'No, and give a different instruction', checked: null, key: 'esc' },
+        { label: 'No, and give a different instruction', number: 3, checked: null, key: 'esc' },
       ],
       highlighted: 0,
     },
@@ -61,14 +62,15 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
         '$ touch /tmp/demo-outside.txt',
       ].join('\n'),
       options: [
-        { label: 'Yes, go ahead', checked: null, key: 'y' },
+        { label: 'Yes, go ahead', number: 1, checked: null, key: 'y' },
         {
           label:
             'Yes, and remember this for commands that start with `touch /tmp/demo-outside.txt`',
+          number: 2,
           checked: null,
           key: 'p',
         },
-        { label: 'No, and give a different instruction', checked: null, key: 'esc' },
+        { label: 'No, and give a different instruction', number: 3, checked: null, key: 'esc' },
       ],
       highlighted: 2,
     },
@@ -92,8 +94,8 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     {
       text: '• Running touch /tmp/demo-outside.txt\n\n\nWould you like to run the following command?\n\n$ touch /tmp/demo-outside.txt',
       options: [
-        { label: 'Yes, go ahead', checked: null, key: 'y' },
-        { label: 'No, and explain', checked: null, key: 'esc' },
+        { label: 'Yes, go ahead', number: 1, checked: null, key: 'y' },
+        { label: 'No, and explain', number: 2, checked: null, key: 'esc' },
       ],
       highlighted: 0,
     },
@@ -109,8 +111,8 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     {
       text: 'Would you like to grant these permissions?',
       options: [
-        { label: 'alder', checked: null },
-        { label: 'birch', checked: null },
+        { label: 'alder', number: 1, checked: null },
+        { label: 'birch', number: 2, checked: null },
       ],
       highlighted: 0,
     },
@@ -130,14 +132,15 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     {
       text: '• Running touch /tmp/demo-outside.txt\nWould you like to run the following command?\n$ touch /tmp/demo-outside.txt',
       options: [
-        { label: 'Yes, go ahead', checked: null, key: 'y' },
+        { label: 'Yes, go ahead', number: 1, checked: null, key: 'y' },
         {
           label:
             'Yes, and remember this for every command that starts with `touch /tmp/demo-outside.txt` in this folder',
+          number: 2,
           checked: null,
           key: 'p',
         },
-        { label: 'No, and give a different instruction', checked: null, key: 'esc' },
+        { label: 'No, and give a different instruction', number: 3, checked: null, key: 'esc' },
       ],
       highlighted: 0,
     },
@@ -161,8 +164,8 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
         '/tmp/demo-e /tmp/demo-f',
       ].join('\n'),
       options: [
-        { label: 'Yes, go ahead', checked: null, key: 'y' },
-        { label: 'No, and give a different instruction', checked: null, key: 'esc' },
+        { label: 'Yes, go ahead', number: 1, checked: null, key: 'y' },
+        { label: 'No, and give a different instruction', number: 2, checked: null, key: 'esc' },
       ],
       highlighted: 0,
     },
@@ -182,8 +185,13 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
         'Do you want to approve network access to "demo.example.test"?',
       ].join('\n'),
       options: [
-        { label: 'Yes, just this once', checked: null, key: 'y' },
-        { label: 'No, and tell Codex what to do differently', checked: null, key: 'esc' },
+        { label: 'Yes, just this once', number: 1, checked: null, key: 'y' },
+        {
+          label: 'No, and tell Codex what to do differently',
+          number: 2,
+          checked: null,
+          key: 'esc',
+        },
       ],
       highlighted: 0,
     },
@@ -200,11 +208,92 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     {
       text: '• Waiting for terminal 12\nWould you like to send input to terminal 12?',
       options: [
-        { label: 'Yes, go ahead', checked: null, key: 'y' },
-        { label: 'No, and explain', checked: null, key: 'esc' },
+        { label: 'Yes, go ahead', number: 1, checked: null, key: 'y' },
+        { label: 'No, and explain', number: 2, checked: null, key: 'esc' },
       ],
       highlighted: 0,
     },
+  ],
+  [
+    'an approval to make edits',
+    [
+      '• Edited notes.txt (+1 -0)',
+      '  Would you like to make the following edits?',
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and explain (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ],
+    {
+      text: '• Edited notes.txt (+1 -0)\nWould you like to make the following edits?',
+      options: [
+        { label: 'Yes, go ahead', number: 1, checked: null, key: 'y' },
+        { label: 'No, and explain', number: 2, checked: null, key: 'esc' },
+      ],
+      highlighted: 0,
+    },
+  ],
+  [
+    'a prompt to send input to the existing terminal',
+    [
+      '• Waiting for the terminal',
+      '  Would you like to send input to the existing terminal?',
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and explain (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ],
+    {
+      text: '• Waiting for the terminal\nWould you like to send input to the existing terminal?',
+      options: [
+        { label: 'Yes, go ahead', number: 1, checked: null, key: 'y' },
+        { label: 'No, and explain', number: 2, checked: null, key: 'esc' },
+      ],
+      highlighted: 0,
+    },
+  ],
+  [
+    'an approval question quoted under a line of ordinary text',
+    [
+      '  Here is the approval example:',
+      '  Would you like to run the following command?',
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and explain (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ],
+    null,
+  ],
+  [
+    'an approval question under ordinary text with a history entry far above it',
+    [
+      '• Running touch /tmp/demo-outside.txt',
+      '  Here is the approval example:',
+      '  Would you like to run the following command?',
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and explain (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ],
+    null,
+  ],
+  [
+    'a numbered list with a repeated option number under an approval question',
+    [
+      '• Running touch /tmp/demo-outside.txt',
+      '  Would you like to run the following command?',
+      '› 1. Yes, go ahead (y)',
+      '  1. No, and explain (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ],
+    null,
+  ],
+  [
+    'a numbered list that skips an option number under an approval question',
+    [
+      '• Running touch /tmp/demo-outside.txt',
+      '  Would you like to run the following command?',
+      '› 1. Yes, go ahead (y)',
+      '  3. No, and explain (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ],
+    null,
   ],
   [
     'a quoted example approval that ordinary text follows',
@@ -351,4 +440,19 @@ test('it gives two commands whose header is clipped to the same lines different 
   );
 
   expect(findCodexMenu(oak ?? '')?.text).not.toBe(findCodexMenu(ash ?? '')?.text);
+});
+
+test('it gives two commands that differ only by a space before a quoted argument different text', () => {
+  const [plain, spaced] = ["b'", " b'"].map((row) =>
+    [
+      '  Would you like to run the following command?',
+      "  $ printf 'a",
+      row,
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and give a different instruction (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ].join('\n'),
+  );
+
+  expect(findCodexMenu(plain ?? '')?.text).not.toBe(findCodexMenu(spaced ?? '')?.text);
 });

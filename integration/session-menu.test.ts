@@ -1244,6 +1244,36 @@ test('it refuses Escape on a Grok menu and sends nothing', async () => {
   expect(ctx.claude.log).toStrictEqual([]);
 });
 
+test('it refuses Escape on a Grok menu with unsupported when the token is from an earlier menu', async () => {
+  const ctx = await setupTest();
+
+  const shown = await ctx.spawnMenu(
+    {
+      menus: [
+        {
+          kind: 'numbered',
+          style: 'grok',
+          text: ['Allow Edit to /home/dev/demo/notes.txt?'],
+          options: ['Yes, apply it', 'No, decline and add a note'],
+          cursor: 0,
+        },
+      ],
+    },
+    'grok',
+    'Esc:scrollback',
+  );
+
+  const chosen = await ctx.mcp.sendToolCall('atc_terminal_choose', {
+    session: shown.session,
+    menuToken: '0000000000000000',
+    key: 'escape',
+  });
+
+  expect(chosen.isError).toBe(true);
+  expect(chosen.structured).toMatchObject({ code: 'unsupported' });
+  expect(ctx.claude.log).toStrictEqual([]);
+});
+
 test('it reads the folder-trust dialog of Grok as options with no cursor', async () => {
   const ctx = await setupTest();
 
@@ -1253,8 +1283,14 @@ test('it reads the folder-trust dialog of Grok as options with no cursor', async
         {
           kind: 'plain',
           style: 'grok-trust',
-          text: ['Do you trust the contents of this directory?'],
-          options: ['Yes, trust it', 'No, leave'],
+          text: [
+            'Do you trust the contents of this directory?',
+            '/home/dev/demo',
+            '',
+            'Grok Build may run or modify contents in this directory,',
+            'posing security risks.',
+          ],
+          options: ['Yes, proceed', 'No, quit'],
           keys: ['y', 'n'],
         },
       ],
@@ -1268,10 +1304,16 @@ test('it reads the folder-trust dialog of Grok as options with no cursor', async
   expect(read.structured).toStrictEqual({ menu: shown.menu });
 
   expect(shown.menu).toStrictEqual({
-    text: 'Do you trust the contents of this directory?',
+    text: [
+      'Do you trust the contents of this directory?',
+      '/home/dev/demo',
+      '',
+      'Grok Build may run or modify contents in this directory,',
+      'posing security risks.',
+    ].join('\n'),
     options: [
-      { option: 1, label: 'Yes, trust it', checked: null, highlighted: false },
-      { option: 2, label: 'No, leave', checked: null, highlighted: false },
+      { option: 1, label: 'Yes, proceed', checked: null, highlighted: false },
+      { option: 2, label: 'No, quit', checked: null, highlighted: false },
     ],
     menuToken: expect.stringMatching(/^[0-9a-f]{16}$/u),
   });
@@ -1286,8 +1328,14 @@ test('it answers the folder-trust dialog of Grok with the key of the option', as
         {
           kind: 'plain',
           style: 'grok-trust',
-          text: ['Do you trust the contents of this directory?'],
-          options: ['Yes, trust it', 'No, leave'],
+          text: [
+            'Do you trust the contents of this directory?',
+            '/home/dev/demo',
+            '',
+            'Grok Build may run or modify contents in this directory,',
+            'posing security risks.',
+          ],
+          options: ['Yes, proceed', 'No, quit'],
           keys: ['y', 'n'],
         },
       ],
@@ -1300,9 +1348,9 @@ test('it answers the folder-trust dialog of Grok with the key of the option', as
     session: shown.session,
     menuToken: shown.menu['menuToken'],
     option: 1,
-    label: 'Yes, trust it',
+    label: 'Yes, proceed',
   });
 
   expect(chosen.structured).toStrictEqual({ pressed: 'y', menu: null });
-  expect(ctx.claude.log).toStrictEqual([{ key: 'y' }, { picked: 'Yes, trust it' }]);
+  expect(ctx.claude.log).toStrictEqual([{ key: 'y' }, { picked: 'Yes, proceed' }]);
 });

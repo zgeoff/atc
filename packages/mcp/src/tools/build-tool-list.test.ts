@@ -97,6 +97,19 @@ test('it mentions no agent id the host has not registered in any description', (
   expect(descriptions).toInclude('zai (not installed)');
 });
 
+test('it names no agent in the description of a terminal tool', () => {
+  const terminal = buildToolList(new Set(), [{ id: 'claude', installed: true }]).filter((tool) =>
+    tool.name.startsWith('atc_terminal_'),
+  );
+
+  const text = JSON.stringify(
+    terminal.map((tool) => [tool.description, tool.inputSchema, tool.outputSchema]),
+  ).toLowerCase();
+
+  expect(terminal.map((tool) => tool.name)).toContain('atc_terminal_choose');
+  expect(['claude', 'grok', 'codex', 'gemini'].filter((id) => text.includes(id))).toStrictEqual([]);
+});
+
 test('it builds the same schemas whichever agents the host registers', () => {
   const unnamed = buildToolList(new Set(), null);
   const named = buildToolList(new Set(), [{ id: 'claude', installed: true }]);
