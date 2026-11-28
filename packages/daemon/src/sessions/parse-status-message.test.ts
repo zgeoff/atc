@@ -88,11 +88,12 @@ test('#parseStatusMessage reads a report whose pairs hold whitespace around keys
   });
 });
 
-test.each([
-  ['an app over 32 bytes', `state=idle:app=${'a'.repeat(33)}`],
-  ['an app with a slash', 'state=idle:app=a/b'],
-])('#parseStatusMessage treats %s as no app', (_name, body) => {
-  expect(parseStatusMessage(body)).toStrictEqual({
+test('#parseStatusMessage refuses an app over 32 bytes', () => {
+  expect(parseStatusMessage(`state=idle:app=${'a'.repeat(33)}`)).toBeNull();
+});
+
+test('#parseStatusMessage treats an app with a slash as no app', () => {
+  expect(parseStatusMessage('state=idle:app=a/b')).toStrictEqual({
     kind: 'report',
     record: buildStatusRecord({ state: 'idle', app: null }),
   });

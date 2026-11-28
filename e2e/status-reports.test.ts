@@ -19,7 +19,7 @@ test('it answers a status query before a client replies to the other query of th
           bin: 'bash',
           args: [
             '-c',
-            String.raw`stty raw -echo; trap 'if [ -z "$asked" ]; then asked=1; printf "\033]7501;?\033\\\033[c"; first=$(dd bs=1 count=10 2>/dev/null | od -An -c | tr -d " \n"); printf "FIRST:%s\n" "$first"; fi' WINCH; while :; do sleep 30 & wait $!; done`,
+            String.raw`stty raw -echo; trap 'if [ -z "$asked" ]; then asked=1; printf "\033]7501;?\033\134\033[c"; first=$(dd bs=1 count=10 2>/dev/null | od -An -c | tr -d " \n"); printf "FIRST:%s\n" "$first"; fi' WINCH; while :; do sleep 30 & wait $!; done`,
           ],
         }),
       }),

@@ -38,6 +38,11 @@ export function parseStatusMessage(body: string): StatusMessage | null {
   }
 
   const app = parseApp(pairs.get('app'));
+
+  if (app === undefined) {
+    return null;
+  }
+
   const hasKind = state === 'blocked';
   const hasProgress = state === 'working' || state === 'blocked';
 
@@ -173,9 +178,20 @@ function isReportedState(value: string): value is ReportedState {
   return REPORTED_STATES.has(value);
 }
 
-// A name outside the grammar counts as absent, and the report stands.
-function parseApp(value: string | undefined): string | null {
-  return value !== undefined && NAME_PATTERN.test(value) ? value : null;
+const MAX_APP_BYTES = 32;
+
+// An app name over its limit refuses the report whole, like any other limit; a name outside the
+// grammar counts as absent, and the report stands. Undefined means refused, and null means no app.
+function parseApp(value: string | undefined): string | null | undefined {
+  if (value === undefined) {
+    return null;
+  }
+
+  if (value.length > MAX_APP_BYTES) {
+    return undefined;
+  }
+
+  return NAME_PATTERN.test(value) ? value : null;
 }
 
 function parseKind(value: string | undefined): StatusRecord['kind'] {

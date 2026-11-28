@@ -65,7 +65,7 @@ async function setupTest(config: SetupTestConfig = {}) {
         status.readOutput(session, data);
       },
       onProcessEnded: (session) => {
-        runtimes.get(session.id)?.statusRecords.dropUnfinished();
+        runtimes.get(session.id)?.endProcess();
       },
     },
   });

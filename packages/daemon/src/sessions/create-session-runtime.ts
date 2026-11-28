@@ -64,6 +64,9 @@ export interface SessionRuntime {
 
   readonly resetBoot: (dims: Dims) => void;
 
+  // The agent's process ended: its unfinished status records go.
+  readonly endProcess: () => void;
+
   readonly dispose: () => void;
 
   readonly stopHeadlessRun: () => void;
@@ -129,6 +132,10 @@ export function createSessionRuntime(): SessionRuntime {
 
       runtime.harnessState = undefined;
       runtime.wholeMenu = null;
+    },
+
+    endProcess: () => {
+      runtime.statusRecords.dropUnfinished();
     },
 
     dispose: () => {
