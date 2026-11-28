@@ -5,7 +5,7 @@ import type { Session } from './session';
 import { updateSessionSurfaceState } from './update-session-surface-state';
 
 function setupTest() {
-  const session = buildMockSession({ kind: 'headless', state: 'working' });
+  const session = buildMockSession({ mode: 'headless', state: 'working' });
 
   const registry: { sessions: Session[]; watchedIDs: Set<SessionID> } = {
     sessions: [session],

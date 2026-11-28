@@ -10,7 +10,7 @@ export function buildMockSession(overrides: Partial<Session> = {}): Session {
     id,
     name: faker.word.noun(),
     cwd,
-    kind: 'pty',
+    mode: 'pty',
     pty: null,
     state: 'exited',
     lastMsg: '',

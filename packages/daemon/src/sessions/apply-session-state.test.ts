@@ -7,24 +7,24 @@ test('it sets the state and the cause of a blocked session', () => {
 
   applySessionState(session, 'blocked', 'permission');
 
-  expect([session.state, session.blockedKind]).toStrictEqual(['blocked', 'permission']);
+  expect([session.state, session.kind]).toStrictEqual(['blocked', 'permission']);
 });
 
 test('it drops the cause and the progress when the state changes', () => {
-  const session = buildMockSession({ state: 'blocked', blockedKind: 'question', progress: 40 });
+  const session = buildMockSession({ state: 'blocked', kind: 'question', progress: 40 });
 
   applySessionState(session, 'working');
 
   expect(session).toMatchObject({ state: 'working' });
-  expect(session).not.toContainKeys(['blockedKind', 'progress']);
+  expect(session).not.toContainKeys(['kind', 'progress']);
 });
 
 test('it leaves a blocked session with no cause when the report names none', () => {
-  const session = buildMockSession({ state: 'blocked', blockedKind: 'permission' });
+  const session = buildMockSession({ state: 'blocked', kind: 'permission' });
 
   applySessionState(session, 'blocked');
 
-  expect(session).not.toContainKey('blockedKind');
+  expect(session).not.toContainKey('kind');
 });
 
 test('it ignores a cause on a state other than blocked', () => {
@@ -32,5 +32,5 @@ test('it ignores a cause on a state other than blocked', () => {
 
   applySessionState(session, 'error', 'auth');
 
-  expect(session).not.toContainKey('blockedKind');
+  expect(session).not.toContainKey('kind');
 });

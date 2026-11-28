@@ -127,7 +127,7 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
         id: entry.sessionID,
         name: entry.name,
         cwd: entry.cwd,
-        kind: 'headless',
+        mode: 'headless',
         pty: null,
         state: exited ? 'exited' : 'done',
         lastMsg,

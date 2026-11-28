@@ -137,7 +137,7 @@ test('it never revives a restored entry whose agent id is unregistered as anothe
     id: toSessionID('s-z-1'),
     name: 'glm work',
     cwd: ctx.directory,
-    kind: 'headless',
+    mode: 'headless',
     state: 'working',
     lastMsg: "no adapter for 'zai'",
     agentSessionID: toAgentSessionID('z-1'),
@@ -168,7 +168,7 @@ test("it tags the harness of a resumed local session with its ID after the daemo
   const session = buildMockSession({
     id: toSessionID('s-c-2'),
     cwd: ctx.directory,
-    kind: 'headless',
+    mode: 'headless',
     state: 'working',
     lastMsg: 'waiting to restore',
     agentSessionID: toAgentSessionID('c-2'),
@@ -201,7 +201,7 @@ test("it tags the message bridge of a resumed local session with its ID after th
   const session = buildMockSession({
     id: toSessionID('s-c-2'),
     cwd: ctx.directory,
-    kind: 'headless',
+    mode: 'headless',
     state: 'working',
     lastMsg: 'waiting to restore',
     agentSessionID: toAgentSessionID('c-2'),
@@ -233,7 +233,7 @@ test('it starts a harness that resumes the agent session of a session without a 
   const session = buildMockSession({
     id: toSessionID('s-c-1'),
     cwd: ctx.directory,
-    kind: 'headless',
+    mode: 'headless',
     state: 'working',
     lastMsg: 'waiting to restore',
     agentSessionID: toAgentSessionID('c-1'),
@@ -273,7 +273,7 @@ test('it starts a harness that resumes the agent session of a session without a 
 
   expect(provider.harnesses[0]?.spec.env['ATC_SOCKET']).toBe(join(ctx.directory, 'reporter.sock'));
   expect(provider.harnesses[0]?.spec.onRelay).toBeFunction();
-  expect(adopted).toMatchObject({ kind: 'pty', state: 'working', lastMsg: 'revived' });
+  expect(adopted).toMatchObject({ mode: 'pty', state: 'working', lastMsg: 'revived' });
   expect(adopted?.pty).toBe(provider.harnesses[0]);
   expect(ctx.callbacks.onBoot).toHaveBeenCalledExactlyOnceWith(session, 100, 30);
 });
@@ -290,7 +290,7 @@ test('it revives as running a restored session that a stop ended before its firs
   const session = buildMockSession({
     id: toSessionID('s-idle'),
     cwd: ctx.directory,
-    kind: 'headless',
+    mode: 'headless',
     state: 'done',
     lastMsg: 'waiting to restore',
     agentSessionID: toAgentSessionID('c-idle'),
@@ -306,7 +306,7 @@ test('it revives as running a restored session that a stop ended before its firs
 
   const adopted = await ctx.adopter.adoptTerminal(session.id, 80, 24);
 
-  expect([adopted?.kind, adopted?.state, adopted?.lastMsg]).toStrictEqual([
+  expect([adopted?.mode, adopted?.state, adopted?.lastMsg]).toStrictEqual([
     'pty',
     'working',
     'revived',
@@ -334,7 +334,7 @@ test('it keeps the agent home the remote host resolves for the revived harness o
   const session = buildMockSession({
     id: toSessionID('s-g-1'),
     cwd: '/root/work',
-    kind: 'headless',
+    mode: 'headless',
     state: 'working',
     lastMsg: 'waiting to restore',
     agentSessionID: toAgentSessionID('g-1'),
@@ -379,7 +379,7 @@ test('it reads the fates of the other sleeping sessions on a host once a revive 
   const revived = buildMockSession({
     id: toSessionID('s-revived'),
     cwd: '/root/work',
-    kind: 'headless',
+    mode: 'headless',
     state: 'exited',
     lastMsg: 'asleep',
     agentSessionID: toAgentSessionID('g-1'),
@@ -393,7 +393,7 @@ test('it reads the fates of the other sleeping sessions on a host once a revive 
   const sibling = buildMockSession({
     id: toSessionID('s-sibling'),
     cwd: '/root/work',
-    kind: 'headless',
+    mode: 'headless',
     state: 'exited',
     lastMsg: 'asleep',
     agentSessionID: toAgentSessionID('g-2'),
@@ -434,7 +434,7 @@ test('it keeps the stored agent home when an unbrokered remote revive attaches t
   const session = buildMockSession({
     id: toSessionID('s-g-1'),
     cwd: '/root/work',
-    kind: 'headless',
+    mode: 'headless',
     state: 'working',
     lastMsg: 'waiting to restore',
     agentSessionID: toAgentSessionID('g-1'),
@@ -475,7 +475,7 @@ test('it restores the saved state of an agent the host kept running when the own
   const session = buildMockSession({
     id: toSessionID('s-early'),
     cwd: ctx.directory,
-    kind: 'headless',
+    mode: 'headless',
     state: 'working',
     lastMsg: 'waiting to restore',
     agentSessionID: toAgentSessionID('c-early'),
@@ -512,7 +512,7 @@ test('it starts nothing for a session without an agent session id', async () => 
   const session = buildMockSession({
     id: toSessionID('s-c-1'),
     cwd: ctx.directory,
-    kind: 'headless',
+    mode: 'headless',
     state: 'working',
     agent: 'claude',
     target: 'local',
@@ -579,7 +579,7 @@ test('it starts nothing when the caller withdraws the revive', async () => {
   const session = buildMockSession({
     id: toSessionID('s-c-1'),
     cwd: ctx.directory,
-    kind: 'headless',
+    mode: 'headless',
     state: 'working',
     agentSessionID: toAgentSessionID('c-1'),
     agent: 'claude',
@@ -607,7 +607,7 @@ test('it starts one bridge and one terminal when a second revive lands while the
   const session = buildMockSession({
     id: toSessionID('s-c-1'),
     cwd: ctx.directory,
-    kind: 'headless',
+    mode: 'headless',
     state: 'working',
     agentSessionID: toAgentSessionID('c-1'),
     agent: 'claude',
@@ -658,7 +658,7 @@ test('it stops the message bridge when the revived terminal fails to start', asy
   const session = buildMockSession({
     id: toSessionID('s-c-1'),
     cwd: ctx.directory,
-    kind: 'headless',
+    mode: 'headless',
     state: 'working',
     agentSessionID: toAgentSessionID('c-1'),
     agent: 'claude',
@@ -694,7 +694,7 @@ test('it revives a session with the plugin folders its spawn kept', async () => 
   const session = buildMockSession({
     id: toSessionID('s-c-1'),
     cwd: ctx.directory,
-    kind: 'headless',
+    mode: 'headless',
     state: 'working',
     agentSessionID: toAgentSessionID('c-1'),
     agent: 'claude',
@@ -761,7 +761,7 @@ test("it refuses to revive a session whose agent's configured plugin folder is g
   const session = buildMockSession({
     id: toSessionID('s-c-1'),
     cwd: ctx.directory,
-    kind: 'headless',
+    mode: 'headless',
     state: 'working',
     agentSessionID: toAgentSessionID('c-1'),
     agent: 'claude',
@@ -825,7 +825,7 @@ test("it refuses to revive a session on a remote target once its agent's config 
   const session = buildMockSession({
     id: toSessionID('s-c-1'),
     cwd: '/work',
-    kind: 'headless',
+    mode: 'headless',
     state: 'working',
     agentSessionID: toAgentSessionID('c-1'),
     agent: 'claude',
@@ -861,7 +861,7 @@ test('it pins the adapter that revives the session once its terminal starts', as
   const session = buildMockSession({
     id: toSessionID('s-c-1'),
     cwd: ctx.directory,
-    kind: 'headless',
+    mode: 'headless',
     state: 'working',
     agentSessionID: toAgentSessionID('c-1'),
     agent: 'claude',
@@ -891,7 +891,7 @@ test('it keeps the adapter pin of a session whose revive the caller withdraws', 
   const session = buildMockSession({
     id: toSessionID('s-c-1'),
     cwd: ctx.directory,
-    kind: 'headless',
+    mode: 'headless',
     state: 'working',
     agentSessionID: toAgentSessionID('c-1'),
     agent: 'claude',
@@ -920,7 +920,7 @@ test('it leaves no pin for a session that leaves the registry while its revive i
   const session = buildMockSession({
     id: toSessionID('s-c-1'),
     cwd: ctx.directory,
-    kind: 'headless',
+    mode: 'headless',
     state: 'working',
     agentSessionID: toAgentSessionID('c-1'),
     agent: 'claude',
@@ -965,7 +965,7 @@ test('it keeps the adapter pin of a session whose brokered harness refuses to st
   const session = buildMockSession({
     id: toSessionID('s-g-1'),
     cwd: ctx.directory,
-    kind: 'headless',
+    mode: 'headless',
     state: 'working',
     agentSessionID: toAgentSessionID('g-1'),
     agent: 'glm',

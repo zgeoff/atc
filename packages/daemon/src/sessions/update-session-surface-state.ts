@@ -25,7 +25,7 @@ export function updateSessionSurfaceState(
 ): void {
   const session = deps.registry.sessions.find((x) => x.id === update.id);
 
-  if (!session || session.kind !== 'headless') {
+  if (!session || session.mode !== 'headless') {
     return;
   }
 

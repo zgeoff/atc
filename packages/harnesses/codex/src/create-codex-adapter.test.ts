@@ -228,7 +228,7 @@ test('it plans one event for a hook line and records no thread before a session 
     events: [
       {
         kind: 'blocked',
-        blockedKind: 'permission',
+        blocked: { kind: 'permission' },
         agentSessionID: toAgentSessionID('c-1'),
         message: 'waiting for approval: shell',
         detail: 'waiting for approval: shell',

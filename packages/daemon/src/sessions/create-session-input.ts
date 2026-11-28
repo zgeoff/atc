@@ -106,7 +106,7 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
       return 'missing';
     }
 
-    if (session.kind === 'headless') {
+    if (session.mode === 'headless') {
       manager.requireExecution(session, 'headless');
 
       if (session.state === 'exited') {
@@ -148,7 +148,7 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
     writeSessionLine: (sessionID, text) => {
       const session = manager.sessions.find((x) => x.id === sessionID);
 
-      if (session === undefined || session.kind === 'headless' || session.pty === null) {
+      if (session === undefined || session.mode === 'headless' || session.pty === null) {
         return Promise.resolve(writeSessionInput(sessionID, text));
       }
 
@@ -156,7 +156,7 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
 
       // Typed text would confirm the option the permission prompt has highlighted. Attaching or a
       // screen check can change state while the prompt is still open, so only the flag is reliable.
-      if (session.state === 'blocked' && session.blockedKind === 'permission') {
+      if (session.state === 'blocked' && session.kind === 'permission') {
         return Promise.resolve('permission_pending');
       }
 
@@ -259,7 +259,7 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
       const runtime = getRuntime(id);
       const screen = runtime.screen;
 
-      if (session.kind === 'headless' || session.pty === null || screen === null) {
+      if (session.mode === 'headless' || session.pty === null || screen === null) {
         return Promise.resolve('dead');
       }
 

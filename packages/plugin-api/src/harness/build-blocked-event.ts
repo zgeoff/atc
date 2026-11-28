@@ -4,12 +4,12 @@ import type { AdapterEvent } from '@atc/protocol';
 export function buildBlockedEvent(
   base: Readonly<AdapterEvent>,
   message: string | undefined,
-  blockedKind?: AdapterEvent['blockedKind'],
+  kind?: NonNullable<AdapterEvent['blocked']>['kind'],
 ): AdapterEvent {
   return {
     ...base,
     kind: 'blocked',
-    ...(blockedKind === undefined ? {} : { blockedKind }),
+    ...(kind === undefined ? {} : { blocked: { kind } }),
     ...(message === undefined || message === ''
       ? {}
       : { message, detail: truncateDetail(message) }),

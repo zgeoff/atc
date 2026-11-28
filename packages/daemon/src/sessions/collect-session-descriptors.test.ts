@@ -299,9 +299,9 @@ test('it lists the cause of a blocked session and its progress', () => {
     [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider: null })],
     [
       buildMockSession({
-        kind: 'headless',
+        mode: 'headless',
         state: 'blocked',
-        blockedKind: 'permission',
+        kind: 'permission',
         progress: 40,
       }),
     ],
@@ -319,7 +319,7 @@ test('it lists no cause for a session that is not blocked', () => {
 
   const [descriptor] = ctx.createAndCollect(
     [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider: null })],
-    [buildMockSession({ kind: 'headless', state: 'working', blockedKind: 'permission' })],
+    [buildMockSession({ mode: 'headless', state: 'working', kind: 'permission' })],
   );
 
   expect(descriptor).not.toContainKeys(['kind', 'progress']);

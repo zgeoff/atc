@@ -174,7 +174,7 @@ export function createSessionHarnesses(deps: SessionHarnessesDeps): SessionHarne
 
         // a session mid-handoff keeps its headless state, since its terminal
         // dying is expected there
-        if (session.kind === 'pty' && session.state !== 'exited') {
+        if (session.mode === 'pty' && session.state !== 'exited') {
           applySessionState(session, 'exited');
 
           session.lastMsg = transition.takesDetail

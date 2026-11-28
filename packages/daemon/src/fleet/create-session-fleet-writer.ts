@@ -61,7 +61,7 @@ export function createSessionFleetWriter(deps: SessionFleetWriterDeps): SessionF
 
     for (const session of registry.sessions) {
       const live =
-        session.pty !== null || (session.kind === 'headless' && session.state !== 'exited');
+        session.pty !== null || (session.mode === 'headless' && session.state !== 'exited');
 
       fleet.push({
         sessionID: session.id,

@@ -13,13 +13,13 @@ export interface Session {
   id: SessionID;
   name: string;
   cwd: string;
-  kind: 'pty' | 'headless';
+  mode: 'pty' | 'headless';
 
   pty: HarnessHandle | null;
   state: SessionState;
 
   // what the session waits for while it is blocked; unset when the cause is unknown
-  blockedKind?: 'permission' | 'question' | 'auth';
+  kind?: 'permission' | 'question' | 'auth';
   progress?: number;
   lastMsg: string;
   lastDetail?: string;

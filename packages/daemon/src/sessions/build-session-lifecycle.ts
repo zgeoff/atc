@@ -8,12 +8,12 @@ interface LifecycleFacts {
 
   readonly suspended: boolean;
   readonly hasHarness: boolean;
-  readonly kind: 'pty' | 'headless';
+  readonly mode: 'pty' | 'headless';
   readonly state: SessionState;
 }
 
 export function buildSessionLifecycle(facts: Readonly<LifecycleFacts>): SessionLifecycle {
-  const running = facts.hasHarness || (facts.kind === 'headless' && facts.state !== 'exited');
+  const running = facts.hasHarness || (facts.mode === 'headless' && facts.state !== 'exited');
   let harness: SessionLifecycle['harness'] = 'exited';
 
   if (running) {

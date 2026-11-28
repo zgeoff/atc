@@ -25,8 +25,7 @@ export function updateSessionAttention(
   const isRaise = state === 'blocked' && session.state !== 'exited';
 
   // A wait that a hook named is the agent's to end, so the screen never lowers it.
-  const isLower =
-    state !== 'blocked' && session.state === 'blocked' && session.blockedKind === undefined;
+  const isLower = state !== 'blocked' && session.state === 'blocked' && session.kind === undefined;
 
   if (!isRaise && !isLower) {
     return false;

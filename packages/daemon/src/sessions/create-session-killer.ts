@@ -51,7 +51,7 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
     const dropped: Session[] = [];
 
     for (const child of registry.collectChildren(session.id)) {
-      const live = child.pty !== null || (child.kind === 'headless' && child.state !== 'exited');
+      const live = child.pty !== null || (child.mode === 'headless' && child.state !== 'exited');
 
       if (
         live ||
@@ -113,7 +113,7 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
       pty.kill();
 
       session.pty = null;
-    } else if (session.kind !== 'headless' || session.state === 'exited') {
+    } else if (session.mode !== 'headless' || session.state === 'exited') {
       return;
     }
 
@@ -193,7 +193,7 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
           }
         }
       } else if (stopOnly) {
-        if (session.kind !== 'headless' || session.state === 'exited') {
+        if (session.mode !== 'headless' || session.state === 'exited') {
           return 'unchanged';
         }
 

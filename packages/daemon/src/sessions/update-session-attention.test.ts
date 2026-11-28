@@ -54,11 +54,11 @@ test('it never lowers a wait that a hook named', () => {
   const ctx = setupTest();
 
   ctx.session.state = 'blocked';
-  ctx.session.blockedKind = 'permission';
+  ctx.session.kind = 'permission';
 
   const changed = ctx.update('working', 'working');
 
-  expect([changed, ctx.session.state, ctx.session.blockedKind]).toStrictEqual([
+  expect([changed, ctx.session.state, ctx.session.kind]).toStrictEqual([
     false,
     'blocked',
     'permission',

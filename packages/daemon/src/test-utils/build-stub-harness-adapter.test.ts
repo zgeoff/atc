@@ -43,7 +43,7 @@ test('it plans every spawn as the stub harness and records it with its session',
 
 test('it reads a hook as the events the config table holds for its name', () => {
   const adapter = buildStubHarnessAdapter({
-    hooks: { Notification: [{ kind: 'blocked', blockedKind: 'permission' }] },
+    hooks: { Notification: [{ kind: 'blocked', blocked: { kind: 'permission' } }] },
   });
 
   expect(
@@ -52,7 +52,7 @@ test('it reads a hook as the events the config table holds for its name', () => 
       undefined,
       { files: buildHostFiles(runLocalCommand, 'host-1'), agentHome: null },
     ).events,
-  ).toStrictEqual([{ kind: 'blocked', blockedKind: 'permission' }]);
+  ).toStrictEqual([{ kind: 'blocked', blocked: { kind: 'permission' } }]);
 });
 
 test('it reads a hook the config table lacks as one heartbeat', () => {

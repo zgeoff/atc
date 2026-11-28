@@ -194,7 +194,7 @@ test('it reads a permission prompt as blocked and records it', () => {
     events: [
       {
         kind: 'blocked',
-        blockedKind: 'permission',
+        blocked: { kind: 'permission' },
         agentSessionID: toAgentSessionID('g1'),
         message: 'allow edit?',
         detail: 'allow edit?',

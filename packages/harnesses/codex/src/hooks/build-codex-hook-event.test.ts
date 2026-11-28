@@ -80,7 +80,7 @@ test('it reads a permission request as blocked, naming the tool', () => {
     }),
   ).toStrictEqual({
     kind: 'blocked',
-    blockedKind: 'permission',
+    blocked: { kind: 'permission' },
     agentSessionID: toAgentSessionID('c-1'),
     message: 'waiting for approval: shell',
     detail: 'waiting for approval: shell',
@@ -126,7 +126,7 @@ test('it treats wrong-typed hook payload fields as absent instead of throwing', 
     }),
   ).toStrictEqual({
     kind: 'blocked',
-    blockedKind: 'permission',
+    blocked: { kind: 'permission' },
     message: 'waiting for approval',
     detail: 'waiting for approval',
   });

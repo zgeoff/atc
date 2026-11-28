@@ -136,7 +136,7 @@ test('it marks a session exited and reports its process ended when its harness e
   const session = buildMockSession({
     id: toSessionID('s-1'),
     state: 'working',
-    kind: 'pty',
+    mode: 'pty',
   });
 
   const harness = ctx.provider.spawnHarness({
@@ -168,7 +168,7 @@ test('it marks a session asleep and suspended and writes the fleet without repor
   const session = buildMockSession({
     id: toSessionID('s-1'),
     state: 'working',
-    kind: 'pty',
+    mode: 'pty',
   });
 
   const harness = ctx.provider.spawnHarness({
@@ -202,7 +202,7 @@ test.each([
   'it records the end of a harness whose host reports %s as unconfirmed: %p',
   (reason, unconfirmed) => {
     const ctx = setupTest();
-    const session = buildMockSession({ id: toSessionID('s-1'), state: 'working', kind: 'pty' });
+    const session = buildMockSession({ id: toSessionID('s-1'), state: 'working', mode: 'pty' });
 
     const harness = ctx.provider.spawnHarness({
       session: 's-1',
@@ -226,7 +226,7 @@ test.each([
 
 test('it clears an unconfirmed end once a new harness attaches to the session', () => {
   const ctx = setupTest();
-  const session = buildMockSession({ id: toSessionID('s-1'), state: 'working', kind: 'pty' });
+  const session = buildMockSession({ id: toSessionID('s-1'), state: 'working', mode: 'pty' });
 
   const lost = ctx.provider.spawnHarness({
     session: 's-1',

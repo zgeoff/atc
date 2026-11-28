@@ -6,8 +6,9 @@ export interface AdapterEvent {
   agentSessionID?: AgentSessionID;
   message?: string;
 
-  // what a blocked event waits for; set only on a blocked event
-  blockedKind?: 'permission' | 'question' | 'auth';
+  // what a blocked event waits for; set only on a blocked event, and absent when the cause is
+  // unknown
+  blocked?: { kind: 'permission' | 'question' | 'auth' };
 
   // set only on a heartbeat: the agent shows its prompt again, which ends a wait that the owner
   // dismissed

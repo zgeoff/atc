@@ -120,7 +120,7 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
   const applyAdapterEvent = (session: Session, ev: Readonly<AdapterEvent>): void => {
     // A headless session has no terminal, so its hooks alone set its state. The lifecycle reports
     // of a terminal that is gone must not touch it.
-    if (session.kind === 'headless' && ['started', 'ended', 'heartbeat'].includes(ev.kind)) {
+    if (session.mode === 'headless' && ['started', 'ended', 'heartbeat'].includes(ev.kind)) {
       return;
     }
 
@@ -176,7 +176,7 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
         return false;
       })
       .with('blocked', () => {
-        applySessionState(session, 'blocked', ev.blockedKind);
+        applySessionState(session, 'blocked', ev.blocked?.kind);
 
         session.lastMsg = ev.message ?? 'needs input';
 

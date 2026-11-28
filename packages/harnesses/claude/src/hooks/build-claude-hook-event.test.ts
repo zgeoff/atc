@@ -66,7 +66,7 @@ test('it blocks on a permission prompt notification as waiting for a permission'
   ).toStrictEqual({
     kind: 'blocked',
     agentSessionID: toAgentSessionID('c-1'),
-    blockedKind: 'permission',
+    blocked: { kind: 'permission' },
     message: 'Claude needs your permission to use Bash',
     detail: 'Claude needs your permission to use Bash',
   });

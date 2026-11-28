@@ -36,9 +36,7 @@ function collectDescriptor(
     name: session.name,
     cwd: session.cwd,
     state,
-    ...(session.blockedKind === undefined || state !== 'blocked'
-      ? {}
-      : { kind: session.blockedKind }),
+    ...(session.kind === undefined || state !== 'blocked' ? {} : { kind: session.kind }),
     ...(session.progress === undefined || (state !== 'working' && state !== 'blocked')
       ? {}
       : { progress: session.progress }),
@@ -54,8 +52,8 @@ function collectDescriptor(
     repoRoot: session.repoRoot,
     namedBy: session.namedBy,
     createdAt: session.createdAt,
-    mode: session.kind,
-    alive: session.pty !== null || (session.kind === 'headless' && session.state !== 'exited'),
+    mode: session.mode,
+    alive: session.pty !== null || (session.mode === 'headless' && session.state !== 'exited'),
     canEject: (registry.findSessionAdapter(session)?.headlessRunner ?? null) !== null,
     ...(session.parent === null ? {} : { parent: session.parent }),
     locator: { daemonID: store.daemonID, targetID: session.target },
@@ -81,7 +79,7 @@ function buildLifecycle(session: Session): SessionLifecycle {
     attachment: session.attachment,
     suspended: session.suspended,
     hasHarness: session.pty !== null,
-    kind: session.kind,
+    mode: session.mode,
     state: session.state,
   });
 }

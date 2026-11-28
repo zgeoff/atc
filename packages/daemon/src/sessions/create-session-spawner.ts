@@ -255,7 +255,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
           id,
           name: pickSpawnName(spawn, directory),
           cwd: directory,
-          kind: 'pty',
+          mode: 'pty',
           pty,
           state: 'working',
           lastMsg: initialMsg,

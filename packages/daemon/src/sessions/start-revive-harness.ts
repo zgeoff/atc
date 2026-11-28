@@ -67,7 +67,7 @@ export function startReviveHarness(
 
   session.bridgeEpoch = binding.epoch;
   session.pty = pty;
-  session.kind = 'pty';
+  session.mode = 'pty';
   session.lastMsg = 'revived';
 
   // A new agent process runs no turn, so a restored session keeps the done state the restore gave

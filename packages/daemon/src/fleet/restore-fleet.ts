@@ -97,7 +97,7 @@ export async function restoreFleet(params: RestoreFleetParams): Promise<RestoreF
         isSameSession(session, entry) &&
         (session.id === entry.sessionID || isOnEntryTarget(session, entry)) &&
         (session.pty !== null ||
-          (session.kind === 'headless' &&
+          (session.mode === 'headless' &&
             session.state !== 'exited' &&
             !manager.isUnrestored(session.id))),
     );

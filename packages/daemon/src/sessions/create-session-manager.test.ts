@@ -1031,7 +1031,7 @@ test('it keeps a session blocked on a permission prompt after attach', async () 
   const ctx = await setupTest();
 
   const events: Readonly<Record<string, AdapterEvent>> = {
-    Notification: { kind: 'blocked', blockedKind: 'permission', message: 'Allow the edit?' },
+    Notification: { kind: 'blocked', blocked: { kind: 'permission' }, message: 'Allow the edit?' },
   };
 
   const manager = createSessionManager({
@@ -1070,11 +1070,11 @@ test('it keeps a session blocked on a permission prompt after attach', async () 
 
   expect({
     state: session.state,
-    blockedKind: session.blockedKind,
+    kind: session.kind,
     lastMsg: session.lastMsg,
   }).toStrictEqual({
     state: 'blocked',
-    blockedKind: 'permission',
+    kind: 'permission',
     lastMsg: 'Allow the edit?',
   });
 });
@@ -1171,7 +1171,7 @@ test('it leaves a blocked session blocked when it is acknowledged', async () => 
   const ctx = await setupTest();
 
   const events: Readonly<Record<string, AdapterEvent>> = {
-    Notification: { kind: 'blocked', blockedKind: 'permission', message: 'Allow the edit?' },
+    Notification: { kind: 'blocked', blocked: { kind: 'permission' }, message: 'Allow the edit?' },
   };
 
   const manager = createSessionManager({
@@ -1301,7 +1301,11 @@ test('it leaves a turn that ends under the focused session idle', async () => {
 test.each([
   { hook: 'UserPromptSubmit', event: { kind: 'working' }, state: 'working' },
   { hook: 'Stop', event: { kind: 'done' }, state: 'done' },
-  { hook: 'Permission', event: { kind: 'blocked', blockedKind: 'permission' }, state: 'blocked' },
+  {
+    hook: 'Permission',
+    event: { kind: 'blocked', blocked: { kind: 'permission' } },
+    state: 'blocked',
+  },
   { hook: 'StopFailure', event: { kind: 'error', message: 'Rate limited' }, state: 'error' },
 ] as const)('it sets a headless session to $state on its $hook hook', async (row) => {
   const ctx = await setupTest();
@@ -1334,7 +1338,7 @@ test.each([
   });
 
   session.pty = null;
-  session.kind = 'headless';
+  session.mode = 'headless';
 
   manager.applyHook({ atcId: session.id, event: row.hook, payload: {} });
 
@@ -1454,7 +1458,7 @@ test('it shows a permission notification that follows a failed turn', async () =
       message: 'API Error: weekly limit reached',
       detail: 'API Error: weekly limit reached',
     },
-    Notification: { kind: 'blocked', blockedKind: 'permission', message: 'Allow the edit?' },
+    Notification: { kind: 'blocked', blocked: { kind: 'permission' }, message: 'Allow the edit?' },
   };
 
   const manager = createSessionManager({

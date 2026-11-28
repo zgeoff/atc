@@ -9,7 +9,7 @@ test('it reports a harness that holds a terminal as running', () => {
       attachment: 'local',
       suspended: false,
       hasHarness: true,
-      kind: 'pty',
+      mode: 'pty',
       state: 'blocked',
     }),
   ).toStrictEqual({ desired: 'run', vm: 'none', harness: 'running', attachment: 'local' });
@@ -23,7 +23,7 @@ test('it reports a live headless run as a running harness', () => {
       attachment: 'local',
       suspended: false,
       hasHarness: false,
-      kind: 'headless',
+      mode: 'headless',
       state: 'working',
     }),
   ).toStrictEqual({ desired: 'run', vm: 'none', harness: 'running', attachment: 'local' });
@@ -37,7 +37,7 @@ test('it reports a harness kept inside a sleeping host as suspended', () => {
       attachment: 'detached',
       suspended: true,
       hasHarness: false,
-      kind: 'pty',
+      mode: 'pty',
       state: 'exited',
     }),
   ).toStrictEqual({ desired: 'sleep', vm: 'asleep', harness: 'suspended', attachment: 'detached' });
@@ -51,7 +51,7 @@ test('it reports a harness whose host never went to sleep as exited', () => {
       attachment: 'detached',
       suspended: false,
       hasHarness: false,
-      kind: 'pty',
+      mode: 'pty',
       state: 'exited',
     }),
   ).toStrictEqual({ desired: 'sleep', vm: 'awake', harness: 'exited', attachment: 'detached' });
@@ -65,7 +65,7 @@ test('it reports a harness that ended on the daemon machine as exited', () => {
       attachment: 'local',
       suspended: false,
       hasHarness: false,
-      kind: 'pty',
+      mode: 'pty',
       state: 'exited',
     }),
   ).toStrictEqual({ desired: 'run', vm: 'none', harness: 'exited', attachment: 'local' });

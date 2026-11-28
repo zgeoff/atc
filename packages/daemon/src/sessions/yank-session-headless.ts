@@ -21,7 +21,7 @@ export function yankSessionHeadless(deps: YankSessionHeadlessDeps, id: SessionID
   const pty = session.pty;
 
   session.pty = null;
-  session.kind = 'headless';
+  session.mode = 'headless';
 
   applySessionState(session, 'working');
 
