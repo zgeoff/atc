@@ -45,7 +45,13 @@ test.each([
     'an id over 128 bytes',
     `state=idle:id=${Array.from({ length: 7 }, () => 'a'.repeat(30)).join('/')}`,
   ],
-  ['an app over 32 bytes', `state=idle:app=${'a'.repeat(33)}`],
+  ['an id with a comma and an equals sign', 'state=idle:id=a,b=c'],
+  ['an id segment with a character outside the grammar', 'state=idle:id=a=b'],
+  ['a key over 16 bytes', `state=idle:${'a'.repeat(17)}=1`],
+  ['a clear with a msg that holds a control character', `state=clear:msg=${encode('a\nb')}`],
+  ['a clear with a title that is not base64', 'state=clear:title=YQ='],
+  ['a msg with padding that is not a whole group', 'state=idle:msg=YQ='],
+  ['a msg whose length cannot be base64', 'state=idle:msg=YQQQQ'],
   ['a msg with a control character', `state=idle:msg=${encode('one\ntwo')}`],
   ['a title with a control character', `state=idle:title=${encode('a\u001Bb')}`],
   ['a msg that is not UTF-8', `state=idle:msg=${Buffer.from([0xff, 0xfe]).toString('base64')}`],
@@ -53,7 +59,6 @@ test.each([
   ['a title over 192 decoded bytes', `state=idle:title=${encode('a'.repeat(193))}`],
   ['a title over 256 encoded bytes', `state=idle:title=${'A'.repeat(257)}`],
   ['a msg over 2732 encoded bytes', `state=idle:msg=${'A'.repeat(2733)}`],
-  ['a body over 4096 bytes', `state=idle:app=a:${'x=y:'.repeat(1100)}`],
 ])('#parseStatusMessage refuses %s', (_name, body) => {
   expect(parseStatusMessage(body)).toBeNull();
 });
@@ -68,13 +73,37 @@ test('#parseStatusMessage keeps a msg at its decoded limit', () => {
 });
 
 test('#parseStatusMessage skips a pair that is malformed', () => {
-  const body = 'state=working:novalue:Bad=x:toolongkeytoolongkey=1:app=has space:progress=7';
+  const body = 'state=working:novalue:Bad=x:=1:note=a b:progress=7';
 
   expect(parseStatusMessage(body)).toStrictEqual({
     kind: 'report',
     record: buildStatusRecord({ progress: 7 }),
   });
 });
+
+test('#parseStatusMessage reads a report whose pairs hold whitespace around keys and values', () => {
+  expect(parseStatusMessage('state = working : progress = 7 ')).toStrictEqual({
+    kind: 'report',
+    record: buildStatusRecord({ state: 'working', progress: 7 }),
+  });
+});
+
+test.each([
+  ['an app over 32 bytes', `state=idle:app=${'a'.repeat(33)}`],
+  ['an app with a slash', 'state=idle:app=a/b'],
+])('#parseStatusMessage treats %s as no app', (_name, body) => {
+  expect(parseStatusMessage(body)).toStrictEqual({
+    kind: 'report',
+    record: buildStatusRecord({ state: 'idle', app: null }),
+  });
+});
+
+test.each(['YQ', 'YQ==', 'YWI', 'YWI='])(
+  '#parseStatusMessage reads base64 %s with its padding as it stands',
+  (encoded) => {
+    expect(parseStatusMessage(`state=idle:msg=${encoded}`)).toMatchObject({ kind: 'report' });
+  },
+);
 
 test('#parseStatusMessage ignores an unknown key', () => {
   expect(parseStatusMessage('state=idle:colour=red')).toStrictEqual({

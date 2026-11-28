@@ -3,9 +3,22 @@ import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
 import { parseStatusMessage } from './parse-status-message';
 import type { Session } from './session';
+import type { StatusRecord } from './types';
 
 // The answer to a program's query. It always ends in ST, which every program accepts.
 const QUERY_ANSWER = '\u001B]7501;?\u001B\\';
+
+// The root record that stands in for a working or waiting agent whose record is gone: nothing
+// reports that it still works or waits.
+const IDLE_ROOT: StatusRecord = {
+  state: 'idle',
+  id: '',
+  kind: null,
+  progress: null,
+  app: null,
+  title: null,
+  message: null,
+};
 
 interface SessionStatusDeps {
   readonly manager: Pick<SessionManager, 'findSessionAdapter' | 'updateStatus' | 'sessions'>;
@@ -19,8 +32,6 @@ export interface SessionStatus {
 
   // Takes the session's state from its root record again.
   readonly reapply: (sessionID: SessionID) => void;
-
-  readonly dropUnfinished: (sessionID: SessionID) => void;
 }
 
 export function createSessionStatus(deps: SessionStatusDeps): SessionStatus {
@@ -41,6 +52,17 @@ export function createSessionStatus(deps: SessionStatusDeps): SessionStatus {
     }
   };
 
+  // A record that is gone cannot say the agent still works or waits. A finished or failed turn
+  // stays as it was.
+  const applyLostRoot = (session: Session, runtime: SessionRuntime): void => {
+    if (
+      (session.state === 'working' || session.state === 'blocked') &&
+      !isScreenInCharge(session, runtime)
+    ) {
+      manager.updateStatus(session.id, IDLE_ROOT);
+    }
+  };
+
   return {
     readOutput: (session, data) => {
       const runtime = deps.findRuntime(session.id);
@@ -49,6 +71,7 @@ export function createSessionStatus(deps: SessionStatusDeps): SessionStatus {
         return;
       }
 
+      const hadRoot = runtime.statusRecords.findRoot() !== null;
       let isRootAffected = false;
 
       for (const scan of runtime.statusScanner.write(data)) {
@@ -72,6 +95,8 @@ export function createSessionStatus(deps: SessionStatusDeps): SessionStatus {
 
         if (message.kind === 'clear') {
           runtime.statusRecords.clear(message.id);
+
+          isRootAffected ||= message.id === '';
         } else {
           runtime.statusRecords.set(message.record);
 
@@ -79,7 +104,11 @@ export function createSessionStatus(deps: SessionStatusDeps): SessionStatus {
         }
       }
 
-      if (isRootAffected) {
+      if (runtime.statusRecords.findRoot() === null) {
+        if (hadRoot) {
+          applyLostRoot(session, runtime);
+        }
+      } else if (isRootAffected) {
         applyRoot(session, runtime);
       }
     },
@@ -91,10 +120,6 @@ export function createSessionStatus(deps: SessionStatusDeps): SessionStatus {
       if (session?.isStatusReporting === true && runtime !== undefined) {
         applyRoot(session, runtime);
       }
-    },
-
-    dropUnfinished: (sessionID) => {
-      deps.findRuntime(sessionID)?.statusRecords.dropUnfinished();
     },
   };
 }

@@ -1,6 +1,5 @@
 import type { ReportedState, StatusMessage, StatusRecord } from './types';
 
-export const MAX_SEQUENCE_BYTES = 4096;
 const MAX_ENCODED_TITLE_BYTES = 256;
 const MAX_DECODED_TITLE_BYTES = 192;
 const MAX_ENCODED_MESSAGE_BYTES = 2732;
@@ -13,15 +12,20 @@ export function parseStatusMessage(body: string): StatusMessage | null {
     return { kind: 'query' };
   }
 
-  if (Buffer.byteLength(body, 'utf8') > MAX_SEQUENCE_BYTES) {
+  const pairs = collectPairs(body);
+
+  if (pairs === null) {
     return null;
   }
 
-  const pairs = collectPairs(body);
   const state = pairs.get('state');
   const id = parseID(pairs.get('id'));
+  const title = parseText(pairs.get('title'), MAX_ENCODED_TITLE_BYTES, MAX_DECODED_TITLE_BYTES);
+  const message = parseText(pairs.get('msg'), MAX_ENCODED_MESSAGE_BYTES, MAX_DECODED_MESSAGE_BYTES);
 
-  if (state === undefined || id === null) {
+  // A report that breaks a limit or carries text that does not decode is refused whole, a clear
+  // included.
+  if (state === undefined || id === null || title === undefined || message === undefined) {
     return null;
   }
 
@@ -34,13 +38,6 @@ export function parseStatusMessage(body: string): StatusMessage | null {
   }
 
   const app = parseApp(pairs.get('app'));
-  const title = parseText(pairs.get('title'), MAX_ENCODED_TITLE_BYTES, MAX_DECODED_TITLE_BYTES);
-  const message = parseText(pairs.get('msg'), MAX_ENCODED_MESSAGE_BYTES, MAX_DECODED_MESSAGE_BYTES);
-
-  if (app === undefined || title === undefined || message === undefined) {
-    return null;
-  }
-
   const hasKind = state === 'blocked';
   const hasProgress = state === 'working' || state === 'blocked';
 
@@ -61,7 +58,8 @@ const MAX_KEY_BYTES = 16;
 const KEY_PATTERN = /^[a-z]+$/u;
 const VALUE_PATTERN = /^[\w.,+/=-]*$/u;
 
-function collectPairs(body: string): Map<string, string> {
+// Skips a malformed pair and returns null for a key over the limit, which refuses the report.
+function collectPairs(body: string): Map<string, string> | null {
   const pairs = new Map<string, string>();
 
   for (const pair of body.split(':')) {
@@ -71,11 +69,15 @@ function collectPairs(body: string): Map<string, string> {
       continue;
     }
 
-    const key = pair.slice(0, separator);
-    const value = pair.slice(separator + 1);
+    const key = pair.slice(0, separator).trim();
+    const value = pair.slice(separator + 1).trim();
 
-    if (!KEY_PATTERN.test(key) || key.length > MAX_KEY_BYTES || !VALUE_PATTERN.test(value)) {
+    if (!KEY_PATTERN.test(key) || !VALUE_PATTERN.test(value)) {
       continue;
+    }
+
+    if (key.length > MAX_KEY_BYTES) {
+      return null;
     }
 
     pairs.set(key, value);
@@ -84,9 +86,9 @@ function collectPairs(body: string): Map<string, string> {
   return pairs;
 }
 
-const MAX_ID_SEGMENT_BYTES = 32;
 const MAX_ID_SEGMENTS = 8;
 const MAX_ID_BYTES = 128;
+const NAME_PATTERN = /^[\w.+-]{1,32}$/u;
 
 // An id names a record. A report with a bad id is refused whole, since reading it as the root
 // record would overwrite the agent's own.
@@ -102,29 +104,10 @@ function parseID(value: string | undefined): string | null {
     path !== '' &&
     value.length <= MAX_ID_BYTES &&
     segments.length <= MAX_ID_SEGMENTS &&
-    segments.every((segment) => segment !== '' && segment.length <= MAX_ID_SEGMENT_BYTES);
+    segments.every((segment) => NAME_PATTERN.test(segment));
 
   return isValid ? path : null;
 }
-
-const REPORTED_STATES = new Set(['idle', 'working', 'done', 'blocked', 'error']);
-
-function isReportedState(value: string): value is ReportedState {
-  return REPORTED_STATES.has(value);
-}
-
-const MAX_APP_BYTES = 32;
-
-// Returns undefined for a value the protocol refuses, and null for no value.
-function parseApp(value: string | undefined): string | null | undefined {
-  if (value === undefined || value === '') {
-    return null;
-  }
-
-  return value.length <= MAX_APP_BYTES ? value : undefined;
-}
-
-const BASE64_PATTERN = /^[A-Za-z0-9+/]*={0,2}$/u;
 
 // A control character, or a line or paragraph separator.
 const CONTROL_PATTERN = /[\p{Cc}\p{Zl}\p{Zp}]/u;
@@ -144,11 +127,7 @@ function parseText(
     return null;
   }
 
-  if (
-    value.length > maxEncodedBytes ||
-    !BASE64_PATTERN.test(value) ||
-    value.replaceAll('=', '').length % 4 === 1
-  ) {
+  if (value.length > maxEncodedBytes || !isBase64(value)) {
     return undefined;
   }
 
@@ -173,6 +152,30 @@ function parseText(
   const text = decoded.replaceAll(INVISIBLE_PATTERN, '');
 
   return text === '' ? null : text;
+}
+
+const BASE64_PATTERN = /^[A-Za-z0-9+/]*={0,2}$/u;
+
+// Padding is optional, but a padded value must be a whole number of 4-character groups.
+function isBase64(value: string): boolean {
+  if (!BASE64_PATTERN.test(value)) {
+    return false;
+  }
+
+  const digitCount = value.replaceAll('=', '').length;
+
+  return digitCount % 4 !== 1 && (digitCount === value.length || value.length % 4 === 0);
+}
+
+const REPORTED_STATES = new Set(['idle', 'working', 'done', 'blocked', 'error']);
+
+function isReportedState(value: string): value is ReportedState {
+  return REPORTED_STATES.has(value);
+}
+
+// A name outside the grammar counts as absent, and the report stands.
+function parseApp(value: string | undefined): string | null {
+  return value !== undefined && NAME_PATTERN.test(value) ? value : null;
 }
 
 function parseKind(value: string | undefined): StatusRecord['kind'] {

@@ -222,6 +222,9 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     clock,
     findRuntime,
     recordNeedsInput: hooks.recordScreenNeedsInput,
+    reapplyStatus: (sessionID) => {
+      status.reapply(sessionID);
+    },
     onDetectSkipped: opts.onDetectSkipped,
   });
 

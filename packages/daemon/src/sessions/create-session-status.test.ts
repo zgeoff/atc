@@ -4,6 +4,7 @@ import type { AgentAdapter } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
 import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { toAgentSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -35,6 +36,7 @@ async function setupTest(config: SetupTestConfig = {}) {
 
   const runtimes = new Map<SessionID, SessionRuntime>();
 
+  const emittedKinds: string[] = [];
   const provider = buildStubMemoryProvider({ kind: 'local-pty' });
 
   const adapter = {
@@ -50,6 +52,8 @@ async function setupTest(config: SetupTestConfig = {}) {
     targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
     events: {
       onEvent: (kind, session) => {
+        emittedKinds.push(kind);
+
         if (kind === 'added') {
           runtimes.set(session.id, createSessionRuntime());
         }
@@ -59,6 +63,9 @@ async function setupTest(config: SetupTestConfig = {}) {
       },
       onOutput: (session, data) => {
         status.readOutput(session, data);
+      },
+      onProcessEnded: (session) => {
+        runtimes.get(session.id)?.statusRecords.dropUnfinished();
       },
     },
   });
@@ -81,7 +88,7 @@ async function setupTest(config: SetupTestConfig = {}) {
 
   invariant(harness);
 
-  return { manager, status, session, harness, runtimes };
+  return { manager, status, session, harness, runtimes, emittedKinds };
 }
 
 test('it takes the state, kind and message of a session from its reports', async () => {
@@ -110,13 +117,60 @@ test('it takes the progress from a report and drops it with the next state', asy
   expect([during, ctx.session.progress]).toStrictEqual([40, undefined]);
 });
 
-test('it keeps the last message when a report has none', async () => {
+test('it replaces the message with its own when a report has none', async () => {
   const ctx = await setupTest();
 
   ctx.harness.emitData(report(`state=working:msg=${encode('Thinking')}`));
   ctx.harness.emitData(report('state=done'));
 
-  expect([ctx.session.state, ctx.session.lastMsg]).toStrictEqual(['done', 'Thinking']);
+  expect([ctx.session.state, ctx.session.lastMsg]).toStrictEqual(['done', 'turn done']);
+});
+
+test('it leaves no kind or old message after a blocked report is followed by an idle one', async () => {
+  const ctx = await setupTest();
+
+  ctx.harness.emitData(report(`state=blocked:kind=permission:msg=${encode('approve Bash')}`));
+  ctx.harness.emitData(report('state=idle'));
+
+  expect([ctx.session.state, ctx.session.kind, ctx.session.lastMsg]).toStrictEqual([
+    'idle',
+    undefined,
+    'waiting for a prompt',
+  ]);
+});
+
+test('it makes a session idle with no kind when the clear removes its blocked root', async () => {
+  const ctx = await setupTest();
+
+  ctx.harness.emitData(report(`state=blocked:kind=question:msg=${encode('pick one')}`));
+  ctx.harness.emitData(report('state=clear'));
+
+  expect([ctx.session.state, ctx.session.kind, ctx.session.lastMsg]).toStrictEqual([
+    'idle',
+    undefined,
+    'waiting for a prompt',
+  ]);
+});
+
+test('it keeps a finished turn when the clear removes its done root', async () => {
+  const ctx = await setupTest();
+
+  ctx.harness.emitData(report('state=done'));
+  ctx.harness.emitData(report('state=clear'));
+
+  expect(ctx.session.state).toBe('done');
+});
+
+test('it makes a working session idle when the record limit evicts its root', async () => {
+  const ctx = await setupTest();
+
+  ctx.harness.emitData(report('state=working'));
+
+  for (let index = 0; index < 256; index += 1) {
+    ctx.harness.emitData(report(`state=working:id=child${index}`));
+  }
+
+  expect(ctx.session.state).toBe('idle');
 });
 
 test('it ignores a report that the protocol refuses', async () => {
@@ -166,7 +220,7 @@ test('it keeps a child record that the root does not hold', async () => {
   ]);
 });
 
-test('it drops every record on a full reset and keeps the state', async () => {
+test('it drops every record on a full reset and makes a working session idle', async () => {
   const ctx = await setupTest();
 
   ctx.harness.emitData(report('state=working'));
@@ -175,7 +229,7 @@ test('it drops every record on a full reset and keeps the state', async () => {
   expect([
     ctx.runtimes.get(ctx.session.id)?.statusRecords.findRoot(),
     ctx.session.state,
-  ]).toStrictEqual([null, 'working']);
+  ]).toStrictEqual([null, 'idle']);
 });
 
 test('it ends the working and blocked records when the process ends', async () => {
@@ -184,7 +238,7 @@ test('it ends the working and blocked records when the process ends', async () =
   ctx.harness.emitData(report('state=working'));
   ctx.harness.emitData(report('state=done:id=a'));
   ctx.harness.emitData(report('state=blocked:id=b'));
-  ctx.status.dropUnfinished(ctx.session.id);
+  ctx.harness.emitExit({ exitCode: 0 });
 
   const runtime = ctx.runtimes.get(ctx.session.id);
 
@@ -198,7 +252,6 @@ test('it reads each state of a Claude Code turn in order', async () => {
   const ctx = await setupTest();
 
   const seen: unknown[] = [];
-  const initialMessage = ctx.session.lastMsg;
 
   const send = (body: string): void => {
     ctx.harness.emitData(report(body));
@@ -221,18 +274,22 @@ test('it reads each state of a Claude Code turn in order', async () => {
   send('state=done:app=claude-code');
   send('state=clear');
 
+  ctx.harness.emitExit({ exitCode: 0 });
+  seen.push([ctx.session.state, ctx.session.kind, ctx.session.lastMsg]);
+
   expect(seen).toStrictEqual([
-    ['idle', undefined, initialMessage],
+    ['idle', undefined, 'waiting for a prompt'],
     ['working', undefined, 'Writing current date into stamp.txt'],
     ['blocked', 'permission', 'approve Bash: uname -a | tee uname.txt'],
-    ['idle', undefined, 'approve Bash: uname -a | tee uname.txt'],
+    ['idle', undefined, 'waiting for a prompt'],
     ['working', undefined, 'Thinking'],
     ['done', undefined, 'Turn complete'],
     ['working', undefined, '1 shell still running'],
     ['working', undefined, '1 shell still running'],
     ['working', undefined, '1 shell still running'],
-    ['done', undefined, '1 shell still running'],
-    ['done', undefined, '1 shell still running'],
+    ['done', undefined, 'turn done'],
+    ['done', undefined, 'turn done'],
+    ['exited', undefined, 'process exited'],
   ]);
 });
 
@@ -279,4 +336,42 @@ test('it keeps the hooks in charge of a session that never reports', async () =>
   ctx.manager.applyHook({ atcId: ctx.session.id, event: 'Stop', payload: {} });
 
   expect(ctx.session.state).toBe('done');
+});
+
+test('it keeps the message of the last report when the session-ended hook arrives', async () => {
+  const ctx = await setupTest({ hooks: { SessionEnd: [{ kind: 'ended' }] } });
+
+  ctx.harness.emitData(report(`state=working:msg=${encode('Thinking')}`));
+  ctx.manager.applyHook({ atcId: ctx.session.id, event: 'SessionEnd', payload: {} });
+
+  expect(ctx.session.lastMsg).toBe('Thinking');
+});
+
+test('it announces a change that a hook makes only to the detail of a session that reports', async () => {
+  const ctx = await setupTest({
+    hooks: { PreToolUse: [{ kind: 'working', detail: 'Bash: ls' }] },
+  });
+
+  ctx.harness.emitData(report('state=working'));
+
+  const before = ctx.emittedKinds.length;
+
+  ctx.manager.applyHook({ atcId: ctx.session.id, event: 'PreToolUse', payload: {} });
+
+  expect([ctx.session.lastDetail, ctx.emittedKinds.slice(before)]).toStrictEqual([
+    'Bash: ls',
+    ['state'],
+  ]);
+});
+
+test('it lets the hooks set the state again once a reporting terminal hands off to headless', async () => {
+  const ctx = await setupTest({ hooks: { Notification: [{ kind: 'blocked' }] } });
+
+  ctx.session.agentSessionID = toAgentSessionID('agent-session');
+
+  ctx.harness.emitData(report('state=working'));
+  ctx.manager.yankHeadless(ctx.session.id);
+  ctx.manager.applyHook({ atcId: ctx.session.id, event: 'Notification', payload: {} });
+
+  expect(ctx.session.state).toBe('blocked');
 });

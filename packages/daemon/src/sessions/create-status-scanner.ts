@@ -1,5 +1,3 @@
-import { MAX_SEQUENCE_BYTES } from './parse-status-message';
-
 // A sequence holds the body of an OSC 7501 sequence, the text after `7501;`. A reset is a full
 // reset, which ends every record.
 type StatusScan = { readonly kind: 'sequence'; readonly body: string } | { readonly kind: 'reset' };
@@ -26,6 +24,10 @@ const BEL = '\u0007';
 const ST_C1 = '\u009C';
 const PREFIX = '7501;';
 
+// The limit counts the whole sequence, from ESC ] through the terminator.
+const MAX_SEQUENCE_BYTES = 4096;
+const INTRODUCER_BYTES = 2;
+
 // Finds the OSC 7501 sequences in a chunk of PTY output. It reads the chunk as it arrives, in
 // the output path, because the screen model parses on a later tick and an answer to a query
 // must reach the program before any client sees the chunk.
@@ -34,10 +36,18 @@ export function createStatusScanner(): StatusScanner {
   let body = '';
   let isCollecting = false;
   let isOversize = false;
+  let sequenceBytes = 0;
   const scans: StatusScan[] = [];
 
-  const finishOSC = (): void => {
-    if (isCollecting && !isOversize && body.startsWith(PREFIX)) {
+  const finishOSC = (terminator: string): void => {
+    const totalBytes = sequenceBytes + Buffer.byteLength(terminator, 'utf8');
+
+    if (
+      isCollecting &&
+      !isOversize &&
+      totalBytes <= MAX_SEQUENCE_BYTES &&
+      body.startsWith(PREFIX)
+    ) {
       scans.push({ kind: 'sequence', body: body.slice(PREFIX.length) });
     }
 
@@ -69,10 +79,11 @@ export function createStatusScanner(): StatusScanner {
 
     if (parser === 'osc-escape') {
       if (char === '\\') {
-        finishOSC();
+        finishOSC(`${ESC}\\`);
       } else {
         // any other byte after ESC cancels the string and starts a new sequence
         abortOSC();
+        advance(ESC);
         advance(char);
       }
 
@@ -93,6 +104,7 @@ export function createStatusScanner(): StatusScanner {
       parser = 'ground';
 
       if (char !== '\\') {
+        advance(ESC);
         advance(char);
       }
 
@@ -118,7 +130,7 @@ export function createStatusScanner(): StatusScanner {
 
   const advanceOSC = (char: string): void => {
     if (char === BEL || char === ST_C1) {
-      finishOSC();
+      finishOSC(char);
 
       return;
     }
@@ -133,6 +145,8 @@ export function createStatusScanner(): StatusScanner {
       return;
     }
 
+    sequenceBytes += Buffer.byteLength(char, 'utf8');
+
     if (body.length < PREFIX.length) {
       body += char;
 
@@ -145,9 +159,9 @@ export function createStatusScanner(): StatusScanner {
       return;
     }
 
-    // a character is at least one byte, so this many characters is over the limit
-    if (body.length > PREFIX.length + MAX_SEQUENCE_BYTES) {
+    if (isOversize || sequenceBytes >= MAX_SEQUENCE_BYTES) {
       isOversize = true;
+      body = '';
 
       return;
     }
@@ -165,6 +179,7 @@ export function createStatusScanner(): StatusScanner {
       body = '';
       isCollecting = true;
       isOversize = false;
+      sequenceBytes = INTRODUCER_BYTES;
     } else if (char === 'P' || char === 'X' || char === '^' || char === '_') {
       parser = 'string';
     } else if (char === 'c') {

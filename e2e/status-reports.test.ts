@@ -1,13 +1,15 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { startTestDaemon } from '@atc/app/test-utils/start-test-daemon';
 import { isRecord } from '@atc/core';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
+import { createSessionEmulator } from '@atc/tui';
 import type { DaemonEvent } from '@atcx/contract';
 import { waitFor } from '@zgeoff/testing';
 
-// The stand-in agent waits for a client to attach, then writes a status query and a
-// device-attributes query in one chunk, and prints the first ten bytes it reads back.
+// The stand-in agent writes a status query and a device-attributes query in one chunk once a
+// client has attached and resized it, then prints the first ten bytes it reads back. The client
+// is the TUI's own emulator, which answers the device-attributes query as soon as it parses it.
 test('it answers a status query before a client replies to the other query of the same chunk', async () => {
   const daemon = await startTestDaemon({
     prefix: 'atc-status-probe-',
@@ -17,11 +19,26 @@ test('it answers a status query before a client replies to the other query of th
           bin: 'bash',
           args: [
             '-c',
-            String.raw`sleep 1; stty raw -echo; printf '\033]7501;?\033\\\033[c'; first=$(dd bs=1 count=10 2>/dev/null | od -An -c | tr -d ' \n'); printf 'FIRST:%s\n' "$first"; sleep 30`,
+            String.raw`stty raw -echo; trap 'if [ -z "$asked" ]; then asked=1; printf "\033]7501;?\033\\\033[c"; first=$(dd bs=1 count=10 2>/dev/null | od -An -c | tr -d " \n"); printf "FIRST:%s\n" "$first"; fi' WINCH; while :; do sleep 30 & wait $!; done`,
           ],
         }),
       }),
     }),
+  });
+
+  const emulator = createSessionEmulator({
+    cols: 70,
+    rows: 14,
+    readFacts: () => ({
+      depth: 'truecolor',
+      background: { red: 0, green: 0, blue: 0 },
+      foreground: { red: 255, green: 255, blue: 255 },
+      kittyKeyboard: false,
+    }),
+  });
+
+  onTestFinished(() => {
+    emulator.dispose();
   });
 
   const spawned = await daemon.client.sendRequest('session.spawn', {
@@ -31,20 +48,21 @@ test('it answers a status query before a client replies to the other query of th
   });
 
   const id = getRecord(spawned, 'session')['id'];
+  const recordEvent = daemon.client.onEvent;
 
-  await daemon.client.sendRequest('session.attach', { session: id, cols: 60, rows: 12 });
+  daemon.client.onEvent = (daemonEvent) => {
+    recordEvent?.(daemonEvent);
 
-  await waitFor(() => {
-    expect(daemon.events).toSatisfyAny(
-      (daemonEvent: DaemonEvent) =>
-        daemonEvent.ev === 'SessionOutput' &&
-        typeof daemonEvent.data === 'string' &&
-        daemonEvent.data.includes('\u001B[c'),
-    );
+    if (daemonEvent.ev === 'SessionOutput' && typeof daemonEvent.data === 'string') {
+      void emulator.write(daemonEvent.data);
+    }
+  };
+
+  emulator.onReply((bytes) => {
+    void daemon.client.sendRequest('session.input', { session: id, data: bytes });
   });
 
-  // the client's answer to the device-attributes query
-  await daemon.client.sendRequest('session.input', { session: id, data: '\u001B[?62;c' });
+  await daemon.client.sendRequest('session.attach', { session: id, cols: 70, rows: 14 });
 
   await waitFor(() => {
     expect(daemon.events).toSatisfyAny(

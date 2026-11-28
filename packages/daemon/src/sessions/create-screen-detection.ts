@@ -16,6 +16,8 @@ interface ScreenDetectionDeps {
 
   readonly recordNeedsInput: (sessionID: SessionID, message: string) => Promise<boolean>;
 
+  readonly reapplyStatus: (sessionID: SessionID) => void;
+
   readonly onDetectSkipped?: ((sessionID: SessionID) => void) | undefined;
 }
 
@@ -33,6 +35,7 @@ export function createScreenDetection(deps: ScreenDetectionDeps): ScreenDetectio
   const clock = deps.clock;
   const findRuntime = deps.findRuntime;
   const recordNeedsInput = deps.recordNeedsInput;
+  const reapplyStatus = deps.reapplyStatus;
   const onDetectSkipped = deps.onDetectSkipped;
 
   const findDetector = (sessionID: SessionID) => {
@@ -105,6 +108,16 @@ export function createScreenDetection(deps: ScreenDetectionDeps): ScreenDetectio
     runtime: SessionRuntime,
     message: string,
   ): boolean => {
+    // A session that reports takes its state from its root record once the dialog is gone.
+    if (runtime.statusRecords.findRoot() !== null) {
+      runtime.needsYouFromScreen = false;
+      runtime.doneMsgUnderScreen = null;
+
+      reapplyStatus(sessionID);
+
+      return true;
+    }
+
     const isLowered =
       runtime.doneMsgUnderScreen === null
         ? manager.updateAttention(sessionID, 'working', message)

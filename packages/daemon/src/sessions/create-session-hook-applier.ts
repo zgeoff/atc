@@ -153,8 +153,9 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
       }
     }
 
-    if (ev.detail !== undefined) {
+    if (ev.detail !== undefined && session.lastDetail !== ev.detail) {
       session.lastDetail = ev.detail;
+      dirty = true;
     }
 
     if (ev.nameSource !== undefined) {
@@ -243,6 +244,11 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
       // closes the superseded session while its process stays interactive.
       // Exited is reserved for a gone terminal; onExit owns that transition.
       .with('ended', () => {
+        // A live terminal that reports keeps the message of its last report.
+        if (isReporting && session.pty !== null) {
+          return false;
+        }
+
         if (session.pty === null) {
           applySessionState(session, 'exited');
         }

@@ -1,4 +1,5 @@
 import type { SessionID } from '@atcx/contract';
+import { match } from 'ts-pattern';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
 import { applySessionState } from './apply-session-state';
 import type { SessionRegistry } from './create-session-registry';
@@ -26,12 +27,13 @@ export function updateSessionStatus(
   // A turn that ends under the owner's eyes leaves nothing unseen.
   const state = root.state === 'done' && deps.registry.watchedIDs.has(id) ? 'idle' : root.state;
   const kind = state === 'blocked' ? root.kind : null;
+  const message = root.message ?? pickMessage(root.state);
 
   const isChange =
     session.state !== state ||
     (session.kind ?? null) !== kind ||
     (session.progress ?? null) !== root.progress ||
-    (root.message !== null && session.lastMsg !== root.message);
+    session.lastMsg !== message;
 
   if (!isChange) {
     return false;
@@ -43,12 +45,21 @@ export function updateSessionStatus(
     session.progress = root.progress;
   }
 
-  if (root.message !== null) {
-    session.lastMsg = root.message;
-  }
+  session.lastMsg = message;
 
   deps.callbacks.onEvent('state', session);
   deps.fleet.emitChange();
 
   return true;
+}
+
+// What a report that carries no msg says about its state. Each report replaces the one before it
+// whole, so an old msg never stays beside a newer state.
+function pickMessage(state: StatusRecord['state']): string {
+  return match(state)
+    .with('working', () => 'working')
+    .with('blocked', () => 'needs input')
+    .with('error', () => 'turn failed')
+    .with('done', () => 'turn done')
+    .otherwise(() => 'waiting for a prompt');
 }

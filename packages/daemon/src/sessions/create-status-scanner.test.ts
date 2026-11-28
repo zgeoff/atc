@@ -84,3 +84,43 @@ test('it forgets an open sequence after a reset call', () => {
 
   expect(scanner.write('le\u0007')).toStrictEqual([]);
 });
+
+test('it reads a probe that follows an OSC the program never ended', () => {
+  const scanner = createStatusScanner();
+
+  expect(scanner.write(`\u001B]0;title\u001B]7501;?\u0007`)).toStrictEqual([
+    { kind: 'sequence', body: '?' },
+  ]);
+});
+
+test('it reads a reset that follows an OSC the program never ended', () => {
+  const scanner = createStatusScanner();
+
+  expect(scanner.write(`\u001B]0;title\u001Bc`)).toStrictEqual([{ kind: 'reset' }]);
+});
+
+test('it reads a probe that follows a string the program never ended', () => {
+  const scanner = createStatusScanner();
+
+  expect(scanner.write(`\u001BPq\u001B]7501;?\u0007`)).toStrictEqual([
+    { kind: 'sequence', body: '?' },
+  ]);
+});
+
+test('it keeps a sequence of exactly 4096 bytes and drops one of 4097', () => {
+  const scanner = createStatusScanner();
+  const fits = 'A'.repeat(4096 - 2 - 5 - 1);
+
+  expect(scanner.write(`\u001B]7501;${fits}\u0007`)).toStrictEqual([
+    { kind: 'sequence', body: fits },
+  ]);
+
+  expect(scanner.write(`\u001B]7501;${fits}A\u0007`)).toStrictEqual([]);
+});
+
+test('it counts the two bytes of an ESC backslash terminator toward the limit', () => {
+  const scanner = createStatusScanner();
+  const body = 'A'.repeat(4096 - 2 - 5 - 1);
+
+  expect(scanner.write(`\u001B]7501;${body}\u001B\\`)).toStrictEqual([]);
+});

@@ -11,6 +11,7 @@ import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
+import { buildStatusRecord } from '../test-utils/build-status-record';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { createScreenDetection } from './create-screen-detection';
@@ -75,11 +76,14 @@ async function setupTest(config: SetupTestConfig) {
     Promise.resolve(true),
   );
 
+  const reapplyStatus = mock<(sessionID: SessionID) => void>();
+
   const detection = createScreenDetection({
     manager,
     clock,
     findRuntime: (id) => runtimes.get(id),
     recordNeedsInput,
+    reapplyStatus,
     onDetectSkipped,
   });
 
@@ -92,6 +96,7 @@ async function setupTest(config: SetupTestConfig) {
     detection,
     onDetectSkipped,
     recordNeedsInput,
+    reapplyStatus,
   };
 }
 
@@ -588,4 +593,53 @@ test('it keeps reading the screen before the agent starts for a session that rep
   await waitFor(() => {
     expect(session.state).toBe('blocked');
   });
+});
+
+test('it hands a session that reports back to its root record once the start-up dialog closes', async () => {
+  const detectAttention = mock<(screen: string) => 'blocked' | 'working' | null>();
+
+  detectAttention.mockReturnValueOnce('blocked');
+  detectAttention.mockReturnValueOnce('working');
+
+  const ctx = await setupTest({
+    adapters: [
+      {
+        ...buildStubHarnessAdapter(),
+        screenDetector: { detectAttention, untilAgentStart: true },
+      },
+    ],
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const [harness] = ctx.provider.harnesses;
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(harness);
+  invariant(runtime);
+
+  session.isStatusReporting = true;
+
+  runtime.statusRecords.set(buildStatusRecord({ state: 'idle' }));
+  harness.emitData('Trust this folder?');
+  ctx.clock.advance(300);
+
+  await waitFor(() => {
+    expect(session.state).toBe('blocked');
+  });
+
+  harness.emitData('Starting up');
+  ctx.clock.advance(300);
+
+  await waitFor(() => {
+    expect(ctx.reapplyStatus).toHaveBeenCalledWith(session.id);
+  });
+
+  expect(session.state).toBe('blocked');
 });
