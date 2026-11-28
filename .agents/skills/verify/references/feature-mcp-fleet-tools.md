@@ -17,8 +17,9 @@ lines in order, and check each value in End state when its command returns.
 - Replace `<session_id>` with `data.structuredContent.id` from the spawn call.
 - The stand-in claude reports a permission prompt as soon as it starts, so the session is `blocked`
   with kind `permission`, and the daemon refuses a typed line with `permission_pending`. That
-  refusal is the expected result of the type call, not a failed line. The stand-in draws no menu, so
-  `atc_terminal_choose` has nothing to answer and the line never reaches the terminal.
+  refusal is the expected result of the type call, so don't treat it as a failed line. The line
+  never reaches the terminal. The stand-in draws no menu, so `atc_terminal_choose` has nothing to
+  answer.
 
 ## Journey
 
