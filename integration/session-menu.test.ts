@@ -1090,7 +1090,7 @@ test('it reads a Grok permission prompt with its cursor on the second option', a
           text: ['Allow Edit to /home/dev/demo/notes.txt?'],
           options: [
             'Yes, allow edits in demo/ until this run ends',
-            'Yes',
+            'Yes, apply it',
             'No, decline and add a note',
             'Yes, and stop asking for every tool (blanket mode)',
           ],
@@ -1106,22 +1106,26 @@ test('it reads a Grok permission prompt with its cursor on the second option', a
 
   expect(read.structured).toStrictEqual({ menu: shown.menu });
 
-  expect(shown.menu['options']).toStrictEqual([
-    {
-      option: 1,
-      label: 'Yes, allow edits in demo/ until this run ends',
-      checked: null,
-      highlighted: false,
-    },
-    { option: 2, label: 'Yes', checked: null, highlighted: true },
-    { option: 3, label: 'No, decline and add a note', checked: null, highlighted: false },
-    {
-      option: 4,
-      label: 'Yes, and stop asking for every tool (blanket mode)',
-      checked: null,
-      highlighted: false,
-    },
-  ]);
+  expect(shown.menu).toStrictEqual({
+    text: 'Allow Edit to /home/dev/demo/notes.txt?',
+    options: [
+      {
+        option: 1,
+        label: 'Yes, allow edits in demo/ until this run ends',
+        checked: null,
+        highlighted: false,
+      },
+      { option: 2, label: 'Yes, apply it', checked: null, highlighted: true },
+      { option: 3, label: 'No, decline and add a note', checked: null, highlighted: false },
+      {
+        option: 4,
+        label: 'Yes, and stop asking for every tool (blanket mode)',
+        checked: null,
+        highlighted: false,
+      },
+    ],
+    menuToken: expect.stringMatching(/^[0-9a-f]{16}$/u),
+  });
 });
 
 test('it answers a Grok permission prompt by moving onto its option with no number', async () => {
@@ -1136,7 +1140,7 @@ test('it answers a Grok permission prompt by moving onto its option with no numb
           text: ['Allow Edit to /home/dev/demo/notes.txt?'],
           options: [
             'Yes, allow edits in demo/ until this run ends',
-            'Yes',
+            'Yes, apply it',
             'No, decline and add a note',
             'Yes, and stop asking for every tool (blanket mode)',
           ],
@@ -1177,7 +1181,7 @@ test('it answers a Grok permission prompt by moving up to its first option', asy
           text: ['Allow Edit to /home/dev/demo/notes.txt?'],
           options: [
             'Yes, allow edits in demo/ until this run ends',
-            'Yes',
+            'Yes, apply it',
             'No, decline and add a note',
             'Yes, and stop asking for every tool (blanket mode)',
           ],
@@ -1217,7 +1221,7 @@ test('it refuses Escape on a Grok menu and sends nothing', async () => {
           text: ['Allow Edit to /home/dev/demo/notes.txt?'],
           options: [
             'Yes, allow edits in demo/ until this run ends',
-            'Yes',
+            'Yes, apply it',
             'No, decline and add a note',
             'Yes, and stop asking for every tool (blanket mode)',
           ],
@@ -1263,10 +1267,14 @@ test('it reads the folder-trust dialog of Grok as options with no cursor', async
 
   expect(read.structured).toStrictEqual({ menu: shown.menu });
 
-  expect(shown.menu['options']).toStrictEqual([
-    { option: 1, label: 'Yes, trust it', checked: null, highlighted: false },
-    { option: 2, label: 'No, leave', checked: null, highlighted: false },
-  ]);
+  expect(shown.menu).toStrictEqual({
+    text: 'Do you trust the contents of this directory?',
+    options: [
+      { option: 1, label: 'Yes, trust it', checked: null, highlighted: false },
+      { option: 2, label: 'No, leave', checked: null, highlighted: false },
+    ],
+    menuToken: expect.stringMatching(/^[0-9a-f]{16}$/u),
+  });
 });
 
 test('it answers the folder-trust dialog of Grok with the key of the option', async () => {

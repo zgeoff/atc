@@ -98,9 +98,14 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
   ],
   [
     'a list of options with no key letters',
-    ['  Pick a model', '› 1. alder', '  2. birch', '  Press enter to confirm or esc to go back'],
+    [
+      '  Would you like to pick a model?',
+      '› 1. alder',
+      '  2. birch',
+      '  Press enter to confirm or esc to go back',
+    ],
     {
-      text: 'Pick a model',
+      text: 'Would you like to pick a model?',
       options: [
         { label: 'alder', checked: null },
         { label: 'birch', checked: null },
@@ -165,6 +170,16 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     null,
   ],
   [
+    'a numbered example with a cursor mark under a footer sentence in prose',
+    [
+      '  Steps:',
+      '› 1. open the file',
+      '  2. save it',
+      '  Press enter to confirm or esc to read more',
+    ],
+    null,
+  ],
+  [
     'a screen of prose with a numbered list in it',
     ['Steps:', '  1. open the file', '  2. save it', '  Press enter to confirm or esc to cancel'],
     null,
@@ -202,4 +217,19 @@ test('it gives two commands that differ only past a wrapped row different text',
   );
 
   expect(second?.text).not.toBe(first?.text);
+});
+
+test('it gives two commands that differ only above a long run of identical rows different text', () => {
+  const [oak, ash] = ['oak', 'ash'].map((name) =>
+    [
+      '  Would you like to run the following command?',
+      `  $ echo ${name}`,
+      ...Array.from({ length: 30 }, () => '&& echo same'),
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and give a different instruction (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ].join('\n'),
+  );
+
+  expect(findCodexMenu(oak ?? '')?.text).not.toBe(findCodexMenu(ash ?? '')?.text);
 });

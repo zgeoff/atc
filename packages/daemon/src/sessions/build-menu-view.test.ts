@@ -20,6 +20,8 @@ test('it gives a menu whose options changed key letters another token', () => {
     highlighted: -1,
   });
 
+  expect(before.menuToken).toMatch(/^[0-9a-f]{16}$/u);
+  expect(after).toStrictEqual({ ...before, menuToken: after.menuToken });
   expect(after.menuToken).not.toBe(before.menuToken);
 });
 

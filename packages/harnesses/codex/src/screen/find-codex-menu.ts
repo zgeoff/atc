@@ -46,29 +46,35 @@ export function findCodexMenu(screen: string): ScreenMenu | null {
     return null;
   }
 
-  return {
-    text: collectText(lines, first),
-    options: rows.map((row) => parseOption(row.text)),
-    highlighted,
-  };
+  const text = collectText(lines, first);
+
+  if (text === null) {
+    return null;
+  }
+
+  return { text, options: rows.map((row) => parseOption(row.text)), highlighted };
 }
 
-const MAX_TEXT_LINES = 24;
+const QUESTION = /^\s*Would you like to \S/u;
 
-function collectText(lines: readonly string[], first: number): string {
+function collectText(lines: readonly string[], first: number): string | null {
   const block: string[] = [];
 
-  for (let index = first - 1; index >= 0 && block.length < MAX_TEXT_LINES; index--) {
+  for (let index = first - 1; index >= 0; index--) {
     const line = lines[index] ?? '';
 
     if (line.startsWith('•')) {
-      break;
+      return null;
     }
 
     block.unshift(line.replace(/^ {1,2}/u, ''));
+
+    if (QUESTION.test(line)) {
+      return block.join('\n').trim();
+    }
   }
 
-  return block.join('\n').trim();
+  return null;
 }
 
 const OPTION_KEY = /^(?<label>.*?)(?:\s+\((?<key>[a-z]+)\))?$/u;

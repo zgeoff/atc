@@ -7,7 +7,7 @@ export function findGrokMenu(screen: string): ScreenMenu | null {
 }
 
 const BAR = '┃';
-const PERMISSION_FOOTER = /Tab:next option/u;
+const PERMISSION_FOOTER = /^\d+\/\d+:select\s+│\s+Tab:next option\s+│\s+Ctrl\+c:cancel/u;
 const BOXED_OPTION = /^┃\s+(?:\d+\s+)?\((?<mark>[○●])\)\s+(?<label>.*?)\s*$/u;
 
 interface BoxedRow {
@@ -51,8 +51,14 @@ function findPermissionMenu(lines: readonly string[]): ScreenMenu | null {
     return null;
   }
 
+  const text = collectBoxText(lines, first);
+
+  if (text === null) {
+    return null;
+  }
+
   return {
-    text: collectBoxText(lines, first),
+    text,
     options: rows.map((row) => ({ label: row.label, checked: null })),
     highlighted,
   };
@@ -70,22 +76,28 @@ function isWrappedRow(line: string): boolean {
   );
 }
 
-const MAX_TEXT_LINES = 24;
+const QUESTION = /^›\s+\S/u;
 
-function collectBoxText(lines: readonly string[], first: number): string {
+function collectBoxText(lines: readonly string[], first: number): string | null {
   const text: string[] = [];
 
-  for (let index = first - 1; index >= 0 && text.length < MAX_TEXT_LINES; index--) {
+  for (let index = first - 1; index >= 0; index--) {
     const line = lines[index] ?? '';
 
     if (!line.startsWith(BAR)) {
-      break;
+      return null;
     }
 
-    text.unshift(line.slice(BAR.length).replace(/^\s*›?\s*/u, ''));
+    const inner = line.slice(BAR.length).trim();
+
+    text.unshift(inner.replace(/^›\s*/u, ''));
+
+    if (QUESTION.test(inner)) {
+      return text.join('\n').trim();
+    }
   }
 
-  return text.join('\n').trim();
+  return null;
 }
 
 const TRUST_QUESTION = /^Do you trust the contents of this directory\?$/u;
