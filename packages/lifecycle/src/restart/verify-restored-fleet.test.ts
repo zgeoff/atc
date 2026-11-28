@@ -34,11 +34,11 @@ test('it reports the last answered list when the deadline overtakes a later list
     { agents: [buildMockListedAgent({ id: 'claude' })] },
     {
       sessions: [
-        buildMockSessionDescriptor({ id: toSessionID('s-good'), kind: 'pty', alive: true }),
+        buildMockSessionDescriptor({ id: toSessionID('s-good'), mode: 'pty', alive: true }),
         buildMockSessionDescriptor({
           id: toSessionID('s-booting'),
           agent: 'claude',
-          kind: 'headless',
+          mode: 'headless',
           alive: false,
           state: 'working',
           lastMsg: 'booting',
@@ -99,11 +99,11 @@ test('it fails a row at once when its agent is not in the config', async () => {
     { agents: [buildMockListedAgent({ id: 'claude' })] },
     {
       sessions: [
-        buildMockSessionDescriptor({ id: toSessionID('s-good'), kind: 'pty', alive: true }),
+        buildMockSessionDescriptor({ id: toSessionID('s-good'), mode: 'pty', alive: true }),
         buildMockSessionDescriptor({
           id: toSessionID('s-dropped'),
           agent: 'dropped-backend',
-          kind: 'headless',
+          mode: 'headless',
           alive: false,
           state: 'working',
           lastMsg: "no adapter for 'dropped-backend'",
@@ -160,7 +160,7 @@ test('it fails a stored row that only a session with another id shares an agent 
         buildMockSessionDescriptor({
           id: toSessionID('s-other'),
           agentSessionID: toAgentSessionID('a-1'),
-          kind: 'pty',
+          mode: 'pty',
           alive: true,
         }),
       ],
@@ -189,11 +189,11 @@ test('it fails a row at once with its refusal when its restore was refused for g
     { agents: [buildMockListedAgent({ id: 'claude' })] },
     {
       sessions: [
-        buildMockSessionDescriptor({ id: toSessionID('s-good'), kind: 'pty', alive: true }),
+        buildMockSessionDescriptor({ id: toSessionID('s-good'), mode: 'pty', alive: true }),
         buildMockSessionDescriptor({
           id: toSessionID('s-refused'),
           agent: 'claude',
-          kind: 'headless',
+          mode: 'headless',
           alive: false,
           state: 'working',
           lastMsg: 'the auth profiles host s-refused uses changed since it was bound',
@@ -245,7 +245,7 @@ test('it keeps waiting on a row whose agent is in the config but not installed y
         buildMockSessionDescriptor({
           id: toSessionID('s-installing'),
           agent: 'codex',
-          kind: 'headless',
+          mode: 'headless',
           alive: false,
           state: 'working',
           lastMsg: 'installing',
@@ -270,7 +270,7 @@ test('it keeps waiting on a row whose agent is in the config but not installed y
       buildMockSessionDescriptor({
         id: toSessionID('s-installing'),
         agent: 'codex',
-        kind: 'pty',
+        mode: 'pty',
         alive: true,
       }),
     ],
@@ -295,7 +295,7 @@ test('it keeps waiting on every row when the daemon refuses the agent list', asy
       buildMockSessionDescriptor({
         id: toSessionID('s-dropped'),
         agent: 'dropped-backend',
-        kind: 'headless',
+        mode: 'headless',
         alive: false,
         state: 'working',
         lastMsg: "no adapter for 'dropped-backend'",
@@ -348,7 +348,7 @@ test('it keeps waiting on every row when the agent list answer holds no agents',
         buildMockSessionDescriptor({
           id: toSessionID('s-booting'),
           agent: 'claude',
-          kind: 'headless',
+          mode: 'headless',
           alive: false,
           state: 'working',
           lastMsg: 'booting',
@@ -370,7 +370,7 @@ test('it keeps waiting on every row when the agent list answer holds no agents',
 
   ctx.daemon.lists.push({
     sessions: [
-      buildMockSessionDescriptor({ id: toSessionID('s-booting'), kind: 'pty', alive: true }),
+      buildMockSessionDescriptor({ id: toSessionID('s-booting'), mode: 'pty', alive: true }),
     ],
   });
 
@@ -399,7 +399,7 @@ test('it lists the rows within the deadline when the agent list gets no answer',
   });
 
   ctx.daemon.lists.push({
-    sessions: [buildMockSessionDescriptor({ id: toSessionID('s-good'), kind: 'pty', alive: true })],
+    sessions: [buildMockSessionDescriptor({ id: toSessionID('s-good'), mode: 'pty', alive: true })],
   });
 
   clock.advance(5000);

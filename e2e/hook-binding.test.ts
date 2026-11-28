@@ -43,7 +43,7 @@ test('it keeps a live terminal alive when its session reports an end', async () 
 
   const listed = await ctx.daemon.client.sendRequest('session.list');
 
-  expect(ended).toMatchObject({ session: { alive: true, kind: 'pty', state: 'blocked' } });
+  expect(ended).toMatchObject({ session: { alive: true, mode: 'pty', state: 'blocked' } });
 
   expect(listed).toMatchObject({
     sessions: [{ alive: true, state: 'blocked', lastMsg: 'session ended' }],
@@ -85,7 +85,7 @@ test('it stops showing a live terminal as ended once a new session starts in it'
   const record = await ctx.daemon.client.sendRequest('session.get', { session: id });
 
   expect(restarted).toMatchObject({
-    session: { alive: true, kind: 'pty', state: 'done', lastMsg: 'started' },
+    session: { alive: true, mode: 'pty', state: 'done', lastMsg: 'started' },
   });
 
   expect(record).toMatchObject({

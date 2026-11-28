@@ -16,7 +16,7 @@ type DefaultedKey =
   | 'repoRoot'
   | 'namedBy'
   | 'createdAt'
-  | 'kind'
+  | 'mode'
   | 'alive'
   | 'canEject'
   | 'locator'
@@ -40,7 +40,7 @@ export function buildMockSessionDescriptor(
       repoRoot: cwd,
       namedBy: 'user',
       createdAt: faker.date.past().getTime(),
-      kind: 'pty',
+      mode: 'pty',
       alive: true,
       canEject: false,
       locator: { daemonID: toDaemonID(faker.string.uuid()), targetID: 'local' },

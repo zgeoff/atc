@@ -141,7 +141,7 @@ test('it lists the fleet tools', async () => {
               "openWorldHint": false,
               "readOnlyHint": true,
             },
-            "description": "List the sessions atc hosts, or every daemon's sessions under the gateway, with each one's id, name, directory, agent, state, blockedKind, progress and pinned flag, and the parent of each sub-session. For one session's pending prompt and last reply, use atc_session_get. state is idle (the agent waits for a prompt and has nothing unseen), working (the agent is working), blocked (the agent waits for a person, such as at a permission prompt; blockedKind says what for, permission, question or auth, and is absent when atc does not know), done (a turn ended and no one has looked yet; opening the session in the terminal UI or atc_session_mark_read moves it to idle), error (the last turn failed; it stays until the next prompt, and lastMsg holds the failure) or exited (no live process: it ended, or it sleeps inside a suspended host). The list keeps the order atc holds the sessions in and does not put pinned sessions first. A remote client sees only the sessions whose whole tree it reaches. Under the gateway, daemons holds each daemon's state, so a daemon that is down never reads as one with no sessions.",
+            "description": "List the sessions atc hosts, or every daemon's sessions under the gateway, with each one's id, name, directory, agent, state, kind, progress and pinned flag, and the parent of each sub-session. For one session's pending prompt and last reply, use atc_session_get. state is idle (the agent waits for a prompt and has nothing unseen), working (the agent is working), blocked (the agent waits for a person, such as at a permission prompt; kind says what for, permission, question or auth, and is absent when atc does not know), done (a turn ended and no one has looked yet; opening the session in the terminal UI or atc_session_mark_read moves it to idle), error (the last turn failed; it stays until the next prompt, and lastMsg holds the failure) or exited (no live process: it ended, or it sleeps inside a suspended host). The list keeps the order atc holds the sessions in and does not put pinned sessions first. A remote client sees only the sessions whose whole tree it reaches. Under the gateway, daemons holds each daemon's state, so a daemon that is down never reads as one with no sessions.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -184,10 +184,6 @@ test('it lists the fleet tools', async () => {
                         "description": "whether atc holds a live process for the session",
                         "type": "boolean",
                       },
-                      "blockedKind": {
-                        "description": "permission, question or auth while state is blocked and atc knows the cause; absent in every other state. A later daemon may add a value",
-                        "type": "string",
-                      },
                       "createdAt": {
                         "description": "when atc created the session, in epoch milliseconds",
                         "type": "number",
@@ -219,7 +215,7 @@ test('it lists the fleet tools', async () => {
                         "type": "string",
                       },
                       "kind": {
-                        "description": "pty for a terminal session, headless for a headless one",
+                        "description": "permission, question or auth while state is blocked and atc knows the cause; absent in every other state. A later daemon may add a value",
                         "type": "string",
                       },
                       "lastMsg": {
@@ -233,6 +229,10 @@ test('it lists the fleet tools', async () => {
                       "locator": {
                         "description": "the daemon and target the session runs on",
                         "type": "object",
+                      },
+                      "mode": {
+                        "description": "pty for a terminal session, headless for a headless one",
+                        "type": "string",
                       },
                       "model": {
                         "description": "the model the spawn asked for; absent when the agent's default runs",
@@ -278,7 +278,7 @@ test('it lists the fleet tools', async () => {
                       "state",
                       "pinned",
                       "alive",
-                      "kind",
+                      "mode",
                       "lastMsg",
                       "createdAt",
                       "locator",
@@ -527,10 +527,6 @@ test('it lists the fleet tools', async () => {
                   "description": "whether atc holds a live process for the session",
                   "type": "boolean",
                 },
-                "blockedKind": {
-                  "description": "permission, question or auth while state is blocked and atc knows the cause; absent in every other state. A later daemon may add a value",
-                  "type": "string",
-                },
                 "createdAt": {
                   "description": "when atc created the session, in epoch milliseconds",
                   "type": "number",
@@ -562,7 +558,7 @@ test('it lists the fleet tools', async () => {
                   "type": "string",
                 },
                 "kind": {
-                  "description": "pty for a terminal session, headless for a headless one",
+                  "description": "permission, question or auth while state is blocked and atc knows the cause; absent in every other state. A later daemon may add a value",
                   "type": "string",
                 },
                 "lastMsg": {
@@ -576,6 +572,10 @@ test('it lists the fleet tools', async () => {
                 "locator": {
                   "description": "the daemon and target the session runs on",
                   "type": "object",
+                },
+                "mode": {
+                  "description": "pty for a terminal session, headless for a headless one",
+                  "type": "string",
                 },
                 "model": {
                   "description": "the model the spawn asked for; absent when the agent's default runs",
@@ -628,7 +628,7 @@ test('it lists the fleet tools', async () => {
                 "state",
                 "pinned",
                 "alive",
-                "kind",
+                "mode",
                 "lastMsg",
                 "createdAt",
                 "locator",
@@ -1813,10 +1813,6 @@ test('it lists the fleet tools', async () => {
                       "description": "whether atc holds a live process for the session",
                       "type": "boolean",
                     },
-                    "blockedKind": {
-                      "description": "permission, question or auth while state is blocked and atc knows the cause; absent in every other state. A later daemon may add a value",
-                      "type": "string",
-                    },
                     "createdAt": {
                       "description": "when atc created the session, in epoch milliseconds",
                       "type": "number",
@@ -1848,7 +1844,7 @@ test('it lists the fleet tools', async () => {
                       "type": "string",
                     },
                     "kind": {
-                      "description": "pty for a terminal session, headless for a headless one",
+                      "description": "permission, question or auth while state is blocked and atc knows the cause; absent in every other state. A later daemon may add a value",
                       "type": "string",
                     },
                     "lastAttachedAt": {
@@ -1876,6 +1872,10 @@ test('it lists the fleet tools', async () => {
                     "locator": {
                       "description": "the daemon and target the session runs on",
                       "type": "object",
+                    },
+                    "mode": {
+                      "description": "pty for a terminal session, headless for a headless one",
+                      "type": "string",
                     },
                     "model": {
                       "description": "the model the spawn asked for; absent when the agent's default runs",
@@ -1921,7 +1921,7 @@ test('it lists the fleet tools', async () => {
                     "state",
                     "pinned",
                     "alive",
-                    "kind",
+                    "mode",
                     "lastMsg",
                     "createdAt",
                     "locator",

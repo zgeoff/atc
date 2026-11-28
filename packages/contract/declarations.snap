@@ -656,7 +656,7 @@ export declare const DAEMON_CONTRACT: {
                     idle: "idle";
                     working: "working";
                 }>;
-                blockedKind: z.ZodOptional<z.ZodEnum<{
+                kind: z.ZodOptional<z.ZodEnum<{
                     auth: "auth";
                     permission: "permission";
                     question: "question";
@@ -676,7 +676,7 @@ export declare const DAEMON_CONTRACT: {
                     user: "user";
                 }>;
                 createdAt: z.ZodNumber;
-                kind: z.ZodEnum<{
+                mode: z.ZodEnum<{
                     headless: "headless";
                     pty: "pty";
                 }>;
@@ -788,7 +788,7 @@ export declare const DAEMON_CONTRACT: {
                     idle: "idle";
                     working: "working";
                 }>;
-                blockedKind: z.ZodOptional<z.ZodEnum<{
+                kind: z.ZodOptional<z.ZodEnum<{
                     auth: "auth";
                     permission: "permission";
                     question: "question";
@@ -808,7 +808,7 @@ export declare const DAEMON_CONTRACT: {
                     user: "user";
                 }>;
                 createdAt: z.ZodNumber;
-                kind: z.ZodEnum<{
+                mode: z.ZodEnum<{
                     headless: "headless";
                     pty: "pty";
                 }>;
@@ -1111,7 +1111,7 @@ export declare const DAEMON_CONTRACT: {
                     idle: "idle";
                     working: "working";
                 }>;
-                blockedKind: z.ZodOptional<z.ZodEnum<{
+                kind: z.ZodOptional<z.ZodEnum<{
                     auth: "auth";
                     permission: "permission";
                     question: "question";
@@ -1131,7 +1131,7 @@ export declare const DAEMON_CONTRACT: {
                     user: "user";
                 }>;
                 createdAt: z.ZodNumber;
-                kind: z.ZodEnum<{
+                mode: z.ZodEnum<{
                     headless: "headless";
                     pty: "pty";
                 }>;
@@ -1443,7 +1443,7 @@ export declare const DAEMON_CONTRACT: {
                 name: string;
                 cwd: string;
                 state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
-                blockedKind?: "auth" | "permission" | "question" | undefined;
+                kind?: "auth" | "permission" | "question" | undefined;
                 progress?: number | undefined;
                 lastMsg: string;
                 lastDetail?: string | undefined;
@@ -1455,7 +1455,7 @@ export declare const DAEMON_CONTRACT: {
                 repoRoot: string;
                 namedBy: "agent" | "auto" | "user";
                 createdAt: number;
-                kind: "headless" | "pty";
+                mode: "headless" | "pty";
                 alive: boolean;
                 canEject: boolean;
                 parent?: string | undefined;
@@ -1495,7 +1495,7 @@ export declare const DAEMON_CONTRACT: {
                 name: string;
                 cwd: string;
                 state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
-                blockedKind?: "auth" | "permission" | "question" | undefined;
+                kind?: "auth" | "permission" | "question" | undefined;
                 progress?: number | undefined;
                 lastMsg: string;
                 lastDetail?: string | undefined;
@@ -1507,7 +1507,7 @@ export declare const DAEMON_CONTRACT: {
                 repoRoot: string;
                 namedBy: "agent" | "auto" | "user";
                 createdAt: number;
-                kind: "headless" | "pty";
+                mode: "headless" | "pty";
                 alive: boolean;
                 canEject: boolean;
                 parent?: string | undefined;
@@ -1547,7 +1547,7 @@ export declare const DAEMON_CONTRACT: {
                 name: string;
                 cwd: string;
                 state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
-                blockedKind?: "auth" | "permission" | "question" | undefined;
+                kind?: "auth" | "permission" | "question" | undefined;
                 progress?: number | undefined;
                 lastMsg: string;
                 lastDetail?: string | undefined;
@@ -1559,7 +1559,7 @@ export declare const DAEMON_CONTRACT: {
                 repoRoot: string;
                 namedBy: "agent" | "auto" | "user";
                 createdAt: number;
-                kind: "headless" | "pty";
+                mode: "headless" | "pty";
                 alive: boolean;
                 canEject: boolean;
                 parent?: string | undefined;
@@ -1599,7 +1599,7 @@ export declare const DAEMON_CONTRACT: {
                 name: string;
                 cwd: string;
                 state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
-                blockedKind?: "auth" | "permission" | "question" | undefined;
+                kind?: "auth" | "permission" | "question" | undefined;
                 progress?: number | undefined;
                 lastMsg: string;
                 lastDetail?: string | undefined;
@@ -1611,7 +1611,7 @@ export declare const DAEMON_CONTRACT: {
                 repoRoot: string;
                 namedBy: "agent" | "auto" | "user";
                 createdAt: number;
-                kind: "headless" | "pty";
+                mode: "headless" | "pty";
                 alive: boolean;
                 canEject: boolean;
                 parent?: string | undefined;
@@ -1779,7 +1779,7 @@ export declare const DAEMON_CONTRACT: {
                 name: string;
                 cwd: string;
                 state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
-                blockedKind?: "auth" | "permission" | "question" | undefined;
+                kind?: "auth" | "permission" | "question" | undefined;
                 progress?: number | undefined;
                 lastMsg: string;
                 lastDetail?: string | undefined;
@@ -1791,7 +1791,7 @@ export declare const DAEMON_CONTRACT: {
                 repoRoot: string;
                 namedBy: "agent" | "auto" | "user";
                 createdAt: number;
-                kind: "headless" | "pty";
+                mode: "headless" | "pty";
                 alive: boolean;
                 canEject: boolean;
                 parent?: import("../index.js").SessionID | undefined;
@@ -1831,7 +1831,7 @@ export declare const DAEMON_CONTRACT: {
                 name: string;
                 cwd: string;
                 state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
-                blockedKind?: "auth" | "permission" | "question" | undefined;
+                kind?: "auth" | "permission" | "question" | undefined;
                 progress?: number | undefined;
                 lastMsg: string;
                 lastDetail?: string | undefined;
@@ -1843,7 +1843,7 @@ export declare const DAEMON_CONTRACT: {
                 repoRoot: string;
                 namedBy: "agent" | "auto" | "user";
                 createdAt: number;
-                kind: "headless" | "pty";
+                mode: "headless" | "pty";
                 alive: boolean;
                 canEject: boolean;
                 parent?: import("../index.js").SessionID | undefined;
@@ -1883,7 +1883,7 @@ export declare const DAEMON_CONTRACT: {
                 name: string;
                 cwd: string;
                 state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
-                blockedKind?: "auth" | "permission" | "question" | undefined;
+                kind?: "auth" | "permission" | "question" | undefined;
                 progress?: number | undefined;
                 lastMsg: string;
                 lastDetail?: string | undefined;
@@ -1895,7 +1895,7 @@ export declare const DAEMON_CONTRACT: {
                 repoRoot: string;
                 namedBy: "agent" | "auto" | "user";
                 createdAt: number;
-                kind: "headless" | "pty";
+                mode: "headless" | "pty";
                 alive: boolean;
                 canEject: boolean;
                 parent?: import("../index.js").SessionID | undefined;
@@ -1935,7 +1935,7 @@ export declare const DAEMON_CONTRACT: {
                 name: string;
                 cwd: string;
                 state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
-                blockedKind?: "auth" | "permission" | "question" | undefined;
+                kind?: "auth" | "permission" | "question" | undefined;
                 progress?: number | undefined;
                 lastMsg: string;
                 lastDetail?: string | undefined;
@@ -1947,7 +1947,7 @@ export declare const DAEMON_CONTRACT: {
                 repoRoot: string;
                 namedBy: "agent" | "auto" | "user";
                 createdAt: number;
-                kind: "headless" | "pty";
+                mode: "headless" | "pty";
                 alive: boolean;
                 canEject: boolean;
                 parent?: import("../index.js").SessionID | undefined;
@@ -2419,7 +2419,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
             idle: "idle";
             working: "working";
         }>;
-        blockedKind: z.ZodOptional<z.ZodEnum<{
+        kind: z.ZodOptional<z.ZodEnum<{
             auth: "auth";
             permission: "permission";
             question: "question";
@@ -2439,7 +2439,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
             user: "user";
         }>;
         createdAt: z.ZodNumber;
-        kind: z.ZodEnum<{
+        mode: z.ZodEnum<{
             headless: "headless";
             pty: "pty";
         }>;
@@ -2507,7 +2507,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
             idle: "idle";
             working: "working";
         }>;
-        blockedKind: z.ZodOptional<z.ZodEnum<{
+        kind: z.ZodOptional<z.ZodEnum<{
             auth: "auth";
             permission: "permission";
             question: "question";
@@ -2527,7 +2527,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
             user: "user";
         }>;
         createdAt: z.ZodNumber;
-        kind: z.ZodEnum<{
+        mode: z.ZodEnum<{
             headless: "headless";
             pty: "pty";
         }>;
@@ -2595,7 +2595,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
             idle: "idle";
             working: "working";
         }>;
-        blockedKind: z.ZodOptional<z.ZodEnum<{
+        kind: z.ZodOptional<z.ZodEnum<{
             auth: "auth";
             permission: "permission";
             question: "question";
@@ -2615,7 +2615,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
             user: "user";
         }>;
         createdAt: z.ZodNumber;
-        kind: z.ZodEnum<{
+        mode: z.ZodEnum<{
             headless: "headless";
             pty: "pty";
         }>;
@@ -2683,7 +2683,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
             idle: "idle";
             working: "working";
         }>;
-        blockedKind: z.ZodOptional<z.ZodEnum<{
+        kind: z.ZodOptional<z.ZodEnum<{
             auth: "auth";
             permission: "permission";
             question: "question";
@@ -2703,7 +2703,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
             user: "user";
         }>;
         createdAt: z.ZodNumber;
-        kind: z.ZodEnum<{
+        mode: z.ZodEnum<{
             headless: "headless";
             pty: "pty";
         }>;
@@ -3382,7 +3382,7 @@ export declare const DAEMON_SHAPES: {
                 idle: "idle";
                 working: "working";
             }>;
-            blockedKind: z.ZodOptional<z.ZodEnum<{
+            kind: z.ZodOptional<z.ZodEnum<{
                 auth: "auth";
                 permission: "permission";
                 question: "question";
@@ -3402,7 +3402,7 @@ export declare const DAEMON_SHAPES: {
                 user: "user";
             }>;
             createdAt: z.ZodNumber;
-            kind: z.ZodEnum<{
+            mode: z.ZodEnum<{
                 headless: "headless";
                 pty: "pty";
             }>;
@@ -3470,7 +3470,7 @@ export declare const DAEMON_SHAPES: {
                 idle: "idle";
                 working: "working";
             }>;
-            blockedKind: z.ZodOptional<z.ZodEnum<{
+            kind: z.ZodOptional<z.ZodEnum<{
                 auth: "auth";
                 permission: "permission";
                 question: "question";
@@ -3490,7 +3490,7 @@ export declare const DAEMON_SHAPES: {
                 user: "user";
             }>;
             createdAt: z.ZodNumber;
-            kind: z.ZodEnum<{
+            mode: z.ZodEnum<{
                 headless: "headless";
                 pty: "pty";
             }>;
@@ -3559,7 +3559,7 @@ export declare const DAEMON_SHAPES: {
                 idle: "idle";
                 working: "working";
             }>;
-            blockedKind: z.ZodOptional<z.ZodEnum<{
+            kind: z.ZodOptional<z.ZodEnum<{
                 auth: "auth";
                 permission: "permission";
                 question: "question";
@@ -3579,7 +3579,7 @@ export declare const DAEMON_SHAPES: {
                 user: "user";
             }>;
             createdAt: z.ZodNumber;
-            kind: z.ZodEnum<{
+            mode: z.ZodEnum<{
                 headless: "headless";
                 pty: "pty";
             }>;
@@ -4047,7 +4047,7 @@ export declare const FLEET_CONTRACT: {
                     idle: "idle";
                     working: "working";
                 }>;
-                blockedKind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                kind: import("zod").ZodOptional<import("zod").ZodEnum<{
                     auth: "auth";
                     permission: "permission";
                     question: "question";
@@ -4067,7 +4067,7 @@ export declare const FLEET_CONTRACT: {
                     user: "user";
                 }>;
                 createdAt: import("zod").ZodNumber;
-                kind: import("zod").ZodEnum<{
+                mode: import("zod").ZodEnum<{
                     headless: "headless";
                     pty: "pty";
                 }>;
@@ -4150,7 +4150,7 @@ export declare const FLEET_CONTRACT: {
                     idle: "idle";
                     working: "working";
                 }>;
-                blockedKind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                kind: import("zod").ZodOptional<import("zod").ZodEnum<{
                     auth: "auth";
                     permission: "permission";
                     question: "question";
@@ -4170,7 +4170,7 @@ export declare const FLEET_CONTRACT: {
                     user: "user";
                 }>;
                 createdAt: import("zod").ZodNumber;
-                kind: import("zod").ZodEnum<{
+                mode: import("zod").ZodEnum<{
                     headless: "headless";
                     pty: "pty";
                 }>;
@@ -4282,7 +4282,7 @@ export declare const FLEET_CONTRACT: {
                     idle: "idle";
                     working: "working";
                 }>;
-                blockedKind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                kind: import("zod").ZodOptional<import("zod").ZodEnum<{
                     auth: "auth";
                     permission: "permission";
                     question: "question";
@@ -4302,7 +4302,7 @@ export declare const FLEET_CONTRACT: {
                     user: "user";
                 }>;
                 createdAt: import("zod").ZodNumber;
-                kind: import("zod").ZodEnum<{
+                mode: import("zod").ZodEnum<{
                     headless: "headless";
                     pty: "pty";
                 }>;
@@ -4865,7 +4865,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                     idle: "idle";
                     working: "working";
                 }>;
-                blockedKind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                kind: import("zod").ZodOptional<import("zod").ZodEnum<{
                     auth: "auth";
                     permission: "permission";
                     question: "question";
@@ -4885,7 +4885,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                     user: "user";
                 }>;
                 createdAt: import("zod").ZodNumber;
-                kind: import("zod").ZodEnum<{
+                mode: import("zod").ZodEnum<{
                     headless: "headless";
                     pty: "pty";
                 }>;
@@ -4955,7 +4955,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                     idle: "idle";
                     working: "working";
                 }>;
-                blockedKind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                kind: import("zod").ZodOptional<import("zod").ZodEnum<{
                     auth: "auth";
                     permission: "permission";
                     question: "question";
@@ -4975,7 +4975,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                     user: "user";
                 }>;
                 createdAt: import("zod").ZodNumber;
-                kind: import("zod").ZodEnum<{
+                mode: import("zod").ZodEnum<{
                     headless: "headless";
                     pty: "pty";
                 }>;
@@ -5086,7 +5086,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                     idle: "idle";
                     working: "working";
                 }>;
-                blockedKind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                kind: import("zod").ZodOptional<import("zod").ZodEnum<{
                     auth: "auth";
                     permission: "permission";
                     question: "question";
@@ -5106,7 +5106,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                     user: "user";
                 }>;
                 createdAt: import("zod").ZodNumber;
-                kind: import("zod").ZodEnum<{
+                mode: import("zod").ZodEnum<{
                     headless: "headless";
                     pty: "pty";
                 }>;
@@ -5605,7 +5605,7 @@ export declare const GATEWAY_SHAPES: {
                 idle: "idle";
                 working: "working";
             }>;
-            blockedKind: z.ZodOptional<z.ZodEnum<{
+            kind: z.ZodOptional<z.ZodEnum<{
                 auth: "auth";
                 permission: "permission";
                 question: "question";
@@ -5625,7 +5625,7 @@ export declare const GATEWAY_SHAPES: {
                 user: "user";
             }>;
             createdAt: z.ZodNumber;
-            kind: z.ZodEnum<{
+            mode: z.ZodEnum<{
                 headless: "headless";
                 pty: "pty";
             }>;
@@ -5705,7 +5705,7 @@ export declare const GATEWAY_SHAPES: {
                 idle: "idle";
                 working: "working";
             }>;
-            blockedKind: z.ZodOptional<z.ZodEnum<{
+            kind: z.ZodOptional<z.ZodEnum<{
                 auth: "auth";
                 permission: "permission";
                 question: "question";
@@ -5725,7 +5725,7 @@ export declare const GATEWAY_SHAPES: {
                 user: "user";
             }>;
             createdAt: z.ZodNumber;
-            kind: z.ZodEnum<{
+            mode: z.ZodEnum<{
                 headless: "headless";
                 pty: "pty";
             }>;
@@ -5795,7 +5795,7 @@ export declare const GATEWAY_SHAPES: {
                 idle: "idle";
                 working: "working";
             }>;
-            blockedKind: z.ZodOptional<z.ZodEnum<{
+            kind: z.ZodOptional<z.ZodEnum<{
                 auth: "auth";
                 permission: "permission";
                 question: "question";
@@ -5815,7 +5815,7 @@ export declare const GATEWAY_SHAPES: {
                 user: "user";
             }>;
             createdAt: z.ZodNumber;
-            kind: z.ZodEnum<{
+            mode: z.ZodEnum<{
                 headless: "headless";
                 pty: "pty";
             }>;
@@ -6573,7 +6573,7 @@ export declare const SPAWN_ANSWER_SCHEMA: z.ZodObject<{
             idle: "idle";
             working: "working";
         }>;
-        blockedKind: z.ZodOptional<z.ZodEnum<{
+        kind: z.ZodOptional<z.ZodEnum<{
             auth: "auth";
             permission: "permission";
             question: "question";
@@ -6593,7 +6593,7 @@ export declare const SPAWN_ANSWER_SCHEMA: z.ZodObject<{
             user: "user";
         }>;
         createdAt: z.ZodNumber;
-        kind: z.ZodEnum<{
+        mode: z.ZodEnum<{
             headless: "headless";
             pty: "pty";
         }>;
@@ -6676,7 +6676,7 @@ export * from './build-optional-string-array.js';
 import type { z } from 'zod';
 import type { SESSION_DESCRIPTOR_FIELDS_SCHEMA } from './session-descriptor-fields-schema.js';
 type DescriptorFields = z.output<typeof SESSION_DESCRIPTOR_FIELDS_SCHEMA>;
-export declare function checkSessionDescriptor(descriptor: Pick<DescriptorFields, 'state' | 'blockedKind' | 'progress'>, ctx: z.RefinementCtx): void;
+export declare function checkSessionDescriptor(descriptor: Pick<DescriptorFields, 'state' | 'kind' | 'progress'>, ctx: z.RefinementCtx): void;
 export {};
 
 // sessions/fleet-entry-view-schema.d.ts
@@ -6779,7 +6779,7 @@ export declare const SESSION_DESCRIPTOR_FIELDS_SCHEMA: z.ZodObject<{
         idle: "idle";
         working: "working";
     }>;
-    blockedKind: z.ZodOptional<z.ZodEnum<{
+    kind: z.ZodOptional<z.ZodEnum<{
         auth: "auth";
         permission: "permission";
         question: "question";
@@ -6799,7 +6799,7 @@ export declare const SESSION_DESCRIPTOR_FIELDS_SCHEMA: z.ZodObject<{
         user: "user";
     }>;
     createdAt: z.ZodNumber;
-    kind: z.ZodEnum<{
+    mode: z.ZodEnum<{
         headless: "headless";
         pty: "pty";
     }>;
@@ -6868,7 +6868,7 @@ export declare const SESSION_DESCRIPTOR_SCHEMA: z.ZodObject<{
         idle: "idle";
         working: "working";
     }>;
-    blockedKind: z.ZodOptional<z.ZodEnum<{
+    kind: z.ZodOptional<z.ZodEnum<{
         auth: "auth";
         permission: "permission";
         question: "question";
@@ -6888,7 +6888,7 @@ export declare const SESSION_DESCRIPTOR_SCHEMA: z.ZodObject<{
         user: "user";
     }>;
     createdAt: z.ZodNumber;
-    kind: z.ZodEnum<{
+    mode: z.ZodEnum<{
         headless: "headless";
         pty: "pty";
     }>;

@@ -14,7 +14,7 @@ function setupTest() {
     repoRoot: '/srv/work/bakery',
     namedBy: 'user',
     createdAt: 1,
-    kind: 'pty',
+    mode: 'pty',
     alive: true,
     canEject: false,
     locator: { daemonID: 'a1b2c3d4-0000-4000-8000-000000000002', targetID: 'box' },
@@ -80,10 +80,10 @@ test('it rejects a host id that is not text', () => {
 });
 
 test.each([
-  { state: 'blocked', blockedKind: 'permission' },
-  { state: 'blocked', blockedKind: 'question' },
-  { state: 'blocked', blockedKind: 'auth' },
-])('it accepts a $state session that waits on $blockedKind', (row) => {
+  { state: 'blocked', kind: 'permission' },
+  { state: 'blocked', kind: 'question' },
+  { state: 'blocked', kind: 'auth' },
+])('it accepts a $state session that waits on $kind', (row) => {
   const ctx = setupTest();
   const result = SESSION_DESCRIPTOR_SCHEMA.safeParse({ ...ctx.descriptor, ...row });
 
@@ -98,7 +98,7 @@ test.each(['idle', 'working', 'done', 'error', 'exited'])(
     const result = SESSION_DESCRIPTOR_SCHEMA.safeParse({
       ...ctx.descriptor,
       state,
-      blockedKind: 'permission',
+      kind: 'permission',
     });
 
     expect(result.success).toBe(false);
@@ -111,7 +111,7 @@ test('it rejects a wait reason the protocol does not name', () => {
   const result = SESSION_DESCRIPTOR_SCHEMA.safeParse({
     ...ctx.descriptor,
     state: 'blocked',
-    blockedKind: 'idle',
+    kind: 'idle',
   });
 
   expect(result.success).toBe(false);

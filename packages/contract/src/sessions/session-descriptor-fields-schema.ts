@@ -29,10 +29,9 @@ export const SESSION_DESCRIPTOR_FIELDS_SCHEMA = z.object({
   cwd: z.string(),
   state: z.enum(['idle', 'working', 'blocked', 'done', 'error', 'exited']),
 
-  // named blockedKind because kind already says whether the session is a pty or headless
   // what a blocked session waits for; absent in every other state, and when the daemon
   // does not know the cause
-  blockedKind: z.enum(['permission', 'question', 'auth']).optional(),
+  kind: z.enum(['permission', 'question', 'auth']).optional(),
 
   // how far the work has come, as a whole percent; absent when the agent reports none
   progress: z.number().int().min(0).max(100).optional(),
@@ -53,7 +52,7 @@ export const SESSION_DESCRIPTOR_FIELDS_SCHEMA = z.object({
   repoRoot: z.string(),
   namedBy: z.enum(['user', 'auto', 'agent']),
   createdAt: z.number(),
-  kind: z.enum(['pty', 'headless']),
+  mode: z.enum(['pty', 'headless']),
   alive: z.boolean(),
 
   // whether this session's agent can run a headless turn, so a client can

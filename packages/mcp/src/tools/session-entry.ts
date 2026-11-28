@@ -11,7 +11,7 @@ export const SESSION_ENTRY_PROPERTIES: Readonly<Record<string, unknown>> = {
     description:
       'idle, working, blocked, done, error or exited; the atc_sessions_list description holds their meanings, and a later daemon may add a value',
   },
-  blockedKind: {
+  kind: {
     type: 'string',
     description:
       'permission, question or auth while state is blocked and atc knows the cause; absent in every other state. A later daemon may add a value',
@@ -28,7 +28,7 @@ export const SESSION_ENTRY_PROPERTIES: Readonly<Record<string, unknown>> = {
     description:
       'the id of the session this one is a sub-session of; absent on a top-level session',
   },
-  kind: {
+  mode: {
     type: 'string',
     description: 'pty for a terminal session, headless for a headless one',
   },
@@ -91,7 +91,7 @@ export const SESSION_ENTRY: Readonly<Record<string, unknown>> = {
     'state',
     'pinned',
     'alive',
-    'kind',
+    'mode',
     'lastMsg',
     'createdAt',
     'locator',

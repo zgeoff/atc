@@ -182,7 +182,7 @@ test('it starts the terminal of a session whose host is rebound', async () => {
 
   expect(code).toBe(0);
   expect(io.print).toHaveBeenCalledExactlyOnceWith(`started a terminal for session ${id}`);
-  expect(getRecord(got, 'session')).toMatchObject({ kind: 'pty', alive: true });
+  expect(getRecord(got, 'session')).toMatchObject({ mode: 'pty', alive: true });
 });
 
 test('it prints the refusal with its code and exits 1 when the host still needs a rebind', async () => {

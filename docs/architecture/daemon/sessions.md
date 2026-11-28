@@ -3,7 +3,7 @@
 A session is one agent CLI the daemon hosts, under an atc session id that the daemon mints at spawn
 and keeps for the session's whole life. The session core holds what every agent shares: the state,
 the name, the parent link and the lifecycle. Everything that differs between agents comes from the
-session's [adapter](../agents/adapters.md). A session's `kind` is `pty`, a terminal, or `headless`,
+session's [adapter](../agents/adapters.md). A session's `mode` is `pty`, a terminal, or `headless`,
 a structured Agent SDK run with no terminal.
 
 [Fleet and restore](./fleet-and-restore.md) covers how a session survives a daemon restart, and
@@ -41,7 +41,7 @@ The words are those of the
 | --------- | -------------------------------------------------------------------------------- |
 | `idle`    | The agent waits for a prompt, and nothing is unseen.                             |
 | `working` | A turn runs.                                                                     |
-| `blocked` | The agent waits for the owner. `blockedKind` says for what, when atc knows.      |
+| `blocked` | The agent waits for the owner. `kind` says for what, when atc knows.             |
 | `done`    | A turn finished, and the owner has not looked yet.                               |
 | `error`   | A turn failed. The error text is the session's message and its detail.           |
 | `exited`  | The harness is not running, a harness suspended inside a sleeping host included. |
@@ -51,7 +51,7 @@ The words are those of the
 | `UserPromptSubmit`                  | `working`                                             |
 | `Stop`                              | `done`, or `idle` when the owner has the session open |
 | `StopFailure`                       | `error`, with the failure as the detail               |
-| `Notification`, a permission prompt | `blocked`, with `blockedKind` `permission`            |
+| `Notification`, a permission prompt | `blocked`, with `kind` `permission`                   |
 | every other `Notification`          | none: the report only carries the agent session id    |
 
 A permission prompt from Codex's `PermissionRequest` and from Grok's permission notification set the
@@ -68,11 +68,11 @@ session stays `error` until the next prompt, whether or not the owner has seen i
 nor marking read changes them. The overlay sorts `blocked` sessions first, then `error`, which is
 the whole of atc's attention routing.
 
-A permission prompt from a hook sets `blockedKind` to `permission`. While that holds, the daemon
-refuses to type a line into the session, since the carriage return would approve the action
+A permission prompt from a hook sets `kind` to `permission`. While that holds, the daemon refuses to
+type a line into the session, since the carriage return would approve the action
 ([terminals](./terminals.md#submitting-a-line)). A wait that the screen found, such as the
-folder-trust dialog, sets no `blockedKind` and refuses no line. A state change drops `blockedKind`
-and `progress`, so a later report starts from none.
+folder-trust dialog, sets no `kind` and refuses no line. A state change drops `kind` and `progress`,
+so a later report starts from none.
 
 An idle notice, which Claude Code sends while the agent waits at its prompt, sets no state in any
 session but a `blocked` one. There it ends a prompt the owner dismissed, and the session moves to

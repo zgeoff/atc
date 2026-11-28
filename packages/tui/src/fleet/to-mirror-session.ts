@@ -19,7 +19,7 @@ export interface MirrorSession {
   state: SessionViewState;
   lastMsg: string;
   createdAt: number;
-  kind: 'pty' | 'headless';
+  mode: 'pty' | 'headless';
   alive: boolean;
   resumable: boolean;
   canEject: boolean;
@@ -76,7 +76,7 @@ export function toMirrorSession(value: unknown, daemon: DaemonName): MirrorSessi
     state: parseSessionState(record.state),
     lastMsg: record.lastMsg,
     createdAt: record.createdAt,
-    kind: record['kind'] === 'headless' ? 'headless' : 'pty',
+    mode: record['mode'] === 'headless' ? 'headless' : 'pty',
     alive: record.alive,
     resumable: typeof record['agentSessionID'] === 'string',
     canEject: record['canEject'] === true,

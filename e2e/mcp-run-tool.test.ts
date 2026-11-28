@@ -1250,7 +1250,7 @@ test('it starts a stopped local session again with its agent session resumed', a
   ]);
 
   expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
-    sessions: [{ id, alive: true, kind: 'pty' }],
+    sessions: [{ id, alive: true, mode: 'pty' }],
   });
 });
 
@@ -2061,7 +2061,7 @@ test('it adopts a session whose restore was refused once its host is rebound', a
   const got = await daemon.client.sendRequest('session.get', { session: id });
 
   expect(adopted.structured).toStrictEqual({ adopted: true });
-  expect(getRecord(got, 'session')).toMatchObject({ kind: 'pty', alive: true });
+  expect(getRecord(got, 'session')).toMatchObject({ mode: 'pty', alive: true });
 });
 
 test('it refuses a rebind from a remote client acting as a principal and binds nothing', async () => {

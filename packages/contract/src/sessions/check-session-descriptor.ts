@@ -4,14 +4,14 @@ import type { SESSION_DESCRIPTOR_FIELDS_SCHEMA } from './session-descriptor-fiel
 type DescriptorFields = z.output<typeof SESSION_DESCRIPTOR_FIELDS_SCHEMA>;
 
 export function checkSessionDescriptor(
-  descriptor: Pick<DescriptorFields, 'state' | 'blockedKind' | 'progress'>,
+  descriptor: Pick<DescriptorFields, 'state' | 'kind' | 'progress'>,
   ctx: z.RefinementCtx,
 ): void {
-  if (descriptor.blockedKind !== undefined && descriptor.state !== 'blocked') {
+  if (descriptor.kind !== undefined && descriptor.state !== 'blocked') {
     ctx.addIssue({
       code: 'custom',
-      message: 'blockedKind belongs to a blocked session',
-      path: ['blockedKind'],
+      message: 'kind belongs to a blocked session',
+      path: ['kind'],
     });
   }
 

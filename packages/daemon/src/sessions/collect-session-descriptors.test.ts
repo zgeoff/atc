@@ -307,7 +307,7 @@ test('it lists the cause of a blocked session and its progress', () => {
     ],
   );
 
-  expect([descriptor?.state, descriptor?.blockedKind, descriptor?.progress]).toStrictEqual([
+  expect([descriptor?.state, descriptor?.kind, descriptor?.progress]).toStrictEqual([
     'blocked',
     'permission',
     40,
@@ -322,5 +322,5 @@ test('it lists no cause for a session that is not blocked', () => {
     [buildMockSession({ kind: 'headless', state: 'working', blockedKind: 'permission' })],
   );
 
-  expect(descriptor).not.toContainKeys(['blockedKind', 'progress']);
+  expect(descriptor).not.toContainKeys(['kind', 'progress']);
 });

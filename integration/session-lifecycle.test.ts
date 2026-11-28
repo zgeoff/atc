@@ -27,7 +27,7 @@ test('it spawns a session and broadcasts SessionAdded to every client', async ()
   });
 
   expect(ok).toStrictEqual({
-    session: expect.objectContaining({ kind: 'pty', alive: true }),
+    session: expect.objectContaining({ mode: 'pty', alive: true }),
   });
 
   expect(added).toMatchObject({

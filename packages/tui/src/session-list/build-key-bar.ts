@@ -41,7 +41,7 @@ function pickKeys(selected: Readonly<OverlaySessionView> | undefined): KeyBarIte
     ];
   }
 
-  const isHeadlessLive = selected.kind === 'headless' && selected.alive;
+  const isHeadlessLive = selected.mode === 'headless' && selected.alive;
   const isLive = selected.alive;
 
   return [

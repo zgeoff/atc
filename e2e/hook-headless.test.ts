@@ -191,7 +191,7 @@ test('it lists an ejected session as a running headless session', async () => {
 
   const listed = await ctx.daemon.client.sendRequest('session.list');
 
-  expect(listed['sessions']).toMatchObject([{ kind: 'headless', alive: true, state: 'working' }]);
+  expect(listed['sessions']).toMatchObject([{ mode: 'headless', alive: true, state: 'working' }]);
 });
 
 test('it starts the headless run of an ejected workspace session without its workspace credential', async () => {
@@ -613,7 +613,7 @@ test('it adopts a headless session back into a terminal', async () => {
   expect(adopted).toStrictEqual({});
 
   expect(listed).toMatchObject({
-    sessions: [{ id: sessionID, kind: 'pty', alive: true, state: 'working' }],
+    sessions: [{ id: sessionID, mode: 'pty', alive: true, state: 'working' }],
   });
 });
 
@@ -669,7 +669,7 @@ test('it stops the headless run of a session whose adopt is refused while its te
 
   expect(adopted).rejects.toMatchObject({ code: 'unsupported_operation' });
   expect(headless.runs.map((run) => run.stopped)).toStrictEqual([true]);
-  expect(listed['sessions']).toMatchObject([{ id: sessionID, kind: 'headless' }]);
+  expect(listed['sessions']).toMatchObject([{ id: sessionID, mode: 'headless' }]);
 });
 
 test('it keeps the headless run of a session whose adopt is refused for a plugin folder that is gone', async () => {
@@ -758,7 +758,7 @@ test('it keeps the headless run of a session whose adopt is refused for a plugin
   expect(headless.runs.map((run) => run.stopped)).toStrictEqual([false]);
 
   expect(listed['sessions']).toMatchObject([
-    { id: sessionID, kind: 'headless', alive: true, state: 'working' },
+    { id: sessionID, mode: 'headless', alive: true, state: 'working' },
   ]);
 });
 
@@ -848,7 +848,7 @@ test("it keeps the headless run of a session whose adopt is refused for a plugin
   expect(headless.runs.map((run) => run.stopped)).toStrictEqual([false]);
 
   expect(listed['sessions']).toMatchObject([
-    { id: sessionID, kind: 'headless', alive: true, state: 'working' },
+    { id: sessionID, mode: 'headless', alive: true, state: 'working' },
   ]);
 });
 
@@ -928,7 +928,7 @@ test('it keeps the terminal of a session whose eject is refused for a plugin fol
     message: `plugin folder '${join(home.path, 'plugins', 'band')}' does not exist`,
   });
 
-  expect(listed['sessions']).toMatchObject([{ id: sessionID, kind: 'pty', alive: true }]);
+  expect(listed['sessions']).toMatchObject([{ id: sessionID, mode: 'pty', alive: true }]);
 });
 
 test('it refuses the next headless turn from session input once its plugin folder is gone', async () => {

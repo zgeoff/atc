@@ -20,7 +20,7 @@ export function buildMockMirrorSession(
       state: 'working',
       lastMsg: faker.lorem.sentence(),
       createdAt: faker.date.past().getTime(),
-      kind: 'pty',
+      mode: 'pty',
       alive: true,
       resumable: false,
       canEject: false,

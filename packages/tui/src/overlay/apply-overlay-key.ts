@@ -281,7 +281,7 @@ function applyActionKey(buf: Buffer, deps: OverlayKeyDeps) {
     return;
   }
 
-  if (ch === 'H' && sel !== undefined && sel.kind === 'pty' && sel.alive && sel.canEject) {
+  if (ch === 'H' && sel !== undefined && sel.mode === 'pty' && sel.alive && sel.canEject) {
     deps.service.send({ type: 'EJECT', key: toSessionKey(sel) });
 
     return;
@@ -293,7 +293,7 @@ function applyActionKey(buf: Buffer, deps: OverlayKeyDeps) {
     return;
   }
 
-  if (ch === 'P' && sel !== undefined && sel.resumable && (sel.kind === 'headless' || !sel.alive)) {
+  if (ch === 'P' && sel !== undefined && sel.resumable && (sel.mode === 'headless' || !sel.alive)) {
     void deps.actions.adoptSession(toSessionKey(sel));
 
     return;

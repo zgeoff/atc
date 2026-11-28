@@ -12,7 +12,7 @@ test('it prefers the most urgent needs-you session over any done session', () =>
       lastAttachedAt: 1,
       createdAt: 1,
       alive: true,
-      kind: 'pty',
+      mode: 'pty',
     },
     {
       daemon: null,
@@ -23,7 +23,7 @@ test('it prefers the most urgent needs-you session over any done session', () =>
       lastAttachedAt: 2,
       createdAt: 2,
       alive: true,
-      kind: 'pty',
+      mode: 'pty',
     },
   ] as const;
 
@@ -43,7 +43,7 @@ test('it falls back to the terminal session whose turn finished most recently', 
       lastAttachedAt: 1,
       createdAt: 1,
       alive: true,
-      kind: 'pty',
+      mode: 'pty',
     },
     {
       daemon: null,
@@ -54,7 +54,7 @@ test('it falls back to the terminal session whose turn finished most recently', 
       lastAttachedAt: 2,
       createdAt: 2,
       alive: true,
-      kind: 'pty',
+      mode: 'pty',
     },
     {
       daemon: null,
@@ -65,7 +65,7 @@ test('it falls back to the terminal session whose turn finished most recently', 
       lastAttachedAt: 3,
       createdAt: 3,
       alive: true,
-      kind: 'pty',
+      mode: 'pty',
     },
   ] as const;
 
@@ -90,7 +90,7 @@ test('it ranks done sessions without a recorded finish time last', () => {
       lastAttachedAt: 1,
       createdAt: 1,
       alive: true,
-      kind: 'pty',
+      mode: 'pty',
     },
     {
       daemon: null,
@@ -101,7 +101,7 @@ test('it ranks done sessions without a recorded finish time last', () => {
       lastAttachedAt: 2,
       createdAt: 2,
       alive: true,
-      kind: 'pty',
+      mode: 'pty',
     },
   ] as const;
 
@@ -121,7 +121,7 @@ test('it skips headless and dead sessions in the done fallback', () => {
       lastAttachedAt: 1,
       createdAt: 1,
       alive: true,
-      kind: 'headless',
+      mode: 'headless',
     },
     {
       daemon: null,
@@ -132,7 +132,7 @@ test('it skips headless and dead sessions in the done fallback', () => {
       lastAttachedAt: 2,
       createdAt: 2,
       alive: false,
-      kind: 'pty',
+      mode: 'pty',
     },
     {
       daemon: null,
@@ -143,7 +143,7 @@ test('it skips headless and dead sessions in the done fallback', () => {
       lastAttachedAt: 3,
       createdAt: 3,
       alive: true,
-      kind: 'pty',
+      mode: 'pty',
     },
   ] as const;
 
@@ -169,7 +169,7 @@ test('it prefers a pinned needs-you session on the next daemon over an unpinned 
       lastAttachedAt: 2,
       createdAt: 2,
       alive: true,
-      kind: 'pty',
+      mode: 'pty',
     },
     {
       daemon: 'box',
@@ -180,7 +180,7 @@ test('it prefers a pinned needs-you session on the next daemon over an unpinned 
       lastAttachedAt: 1,
       createdAt: 1,
       alive: true,
-      kind: 'pty',
+      mode: 'pty',
     },
   ] as const;
 
@@ -200,7 +200,7 @@ test('it picks nothing when no session needs you and none are done', () => {
       lastAttachedAt: 1,
       createdAt: 1,
       alive: true,
-      kind: 'pty',
+      mode: 'pty',
     },
   ] as const;
 

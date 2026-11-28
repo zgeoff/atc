@@ -38,7 +38,7 @@ function collectDescriptor(
     state,
     ...(session.blockedKind === undefined || state !== 'blocked'
       ? {}
-      : { blockedKind: session.blockedKind }),
+      : { kind: session.blockedKind }),
     ...(session.progress === undefined || (state !== 'working' && state !== 'blocked')
       ? {}
       : { progress: session.progress }),
@@ -54,7 +54,7 @@ function collectDescriptor(
     repoRoot: session.repoRoot,
     namedBy: session.namedBy,
     createdAt: session.createdAt,
-    kind: session.kind,
+    mode: session.kind,
     alive: session.pty !== null || (session.kind === 'headless' && session.state !== 'exited'),
     canEject: (registry.findSessionAdapter(session)?.headlessRunner ?? null) !== null,
     ...(session.parent === null ? {} : { parent: session.parent }),

@@ -342,7 +342,7 @@ test('it restores a cloud session that was mid-turn at a daemon restart and deli
   await waitFor(async () => {
     const listed = await client.sendRequest('session.list');
 
-    expect(listed['sessions']).toPartiallyContain({ id, alive: true, kind: 'pty' });
+    expect(listed['sessions']).toPartiallyContain({ id, alive: true, mode: 'pty' });
   });
 
   const wake = await client.sendRequest('session.message', { session: id, text: 'wake up' });
@@ -795,7 +795,7 @@ test('it restores an imp session after a daemon restart when a local spawn resum
   await waitFor(async () => {
     const listed = await client.sendRequest('session.list');
 
-    expect(listed['sessions']).toPartiallyContain({ id: remoteID, alive: true, kind: 'pty' });
+    expect(listed['sessions']).toPartiallyContain({ id: remoteID, alive: true, mode: 'pty' });
   });
 });
 
@@ -1134,7 +1134,7 @@ test('it keeps the guest-folder copy current for a harness restored after the im
   await waitFor(async () => {
     const listed = await client.sendRequest('session.list');
 
-    expect(listed['sessions']).toPartiallyContain({ id, alive: true, kind: 'pty' });
+    expect(listed['sessions']).toPartiallyContain({ id, alive: true, mode: 'pty' });
   });
 
   const added = await client.sendRequest('session.scope.add', {

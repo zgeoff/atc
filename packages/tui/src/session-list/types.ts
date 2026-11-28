@@ -16,7 +16,7 @@ export interface OverlaySessionView {
   readonly id: string;
   readonly parent: string | null;
   readonly alive: boolean;
-  readonly kind: 'pty' | 'headless';
+  readonly mode: 'pty' | 'headless';
   readonly resumable: boolean;
   readonly canEject: boolean;
 
