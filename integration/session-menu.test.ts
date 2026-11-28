@@ -5,6 +5,7 @@ import { getRecord } from '@atc/core/test-utils/get-record';
 import { buildMockExecutionTarget } from '@atc/daemon/test-utils/build-mock-execution-target';
 import { buildStubMemoryProvider } from '@atc/daemon/test-utils/build-stub-memory-provider';
 import { buildStubMenuClaude } from '@atc/daemon/test-utils/build-stub-menu-claude';
+import { startInProcessMCP } from '@atc/mcp/test-utils/start-in-process-mcp';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
 import { buildTargetIdentity } from '@atc/store';
 import { waitFor } from '@zgeoff/testing';
@@ -20,7 +21,11 @@ async function setupTest() {
       // The provider runs no binary, but the adapters refuse an agent whose
       // binary the host lacks, so each names one every host has.
       const config = parseConfig(SHIPPED_HARNESS_PLUGINS, {
-        agents: { claude: { bin: process.execPath }, grok: { bin: process.execPath } },
+        agents: {
+          claude: { bin: process.execPath },
+          codex: { bin: process.execPath },
+          grok: { bin: process.execPath },
+        },
       });
 
       // The stand-in draws in the daemon's own process, so no other process's
@@ -50,12 +55,21 @@ async function setupTest() {
     },
   });
 
-  const spawnMenu = async (scenario: Parameters<typeof claude.load>[0]) => {
+  const mcp = await startInProcessMCP({
+    socketPath: daemon.socketPath,
+    build: daemon.build,
+  });
+
+  const spawnMenu = async (
+    scenario: Parameters<typeof claude.load>[0],
+    agent = 'claude',
+    footer = 'Enter to confirm',
+  ) => {
     claude.load(scenario);
 
     const spawned = await daemon.client.sendRequest('session.spawn', {
       cwd: daemon.directory,
-      agent: 'claude',
+      agent,
       cols: 80,
       rows: 24,
     });
@@ -67,7 +81,7 @@ async function setupTest() {
     await waitFor(async () => {
       const screen = await daemon.client.sendRequest('session.screen', { session });
 
-      expect(screen['text']).toInclude('Enter to confirm');
+      expect(screen['text']).toInclude(footer);
     });
 
     const read = await daemon.client.sendRequest('session.menu', { session });
@@ -75,7 +89,7 @@ async function setupTest() {
     return { session, menu: getRecord(read, 'menu') };
   };
 
-  return { daemon, claude, spawnMenu };
+  return { daemon, claude, mcp, spawnMenu };
 }
 
 test('it reads the text and options of the menu a session waits on', async () => {
@@ -948,19 +962,328 @@ test('it refuses Escape once the session exits during the quiet wait', async () 
   expect(ctx.claude.log).toStrictEqual([]);
 });
 
-test('it refuses a menu read for an agent whose adapter reads no menus', async () => {
+test('it reads a Codex permission prompt through atc_terminal_choose', async () => {
   const ctx = await setupTest();
 
-  const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
-    cwd: ctx.daemon.directory,
-    agent: 'grok',
-    cols: 80,
-    rows: 24,
+  const shown = await ctx.spawnMenu(
+    {
+      menus: [
+        {
+          kind: 'numbered',
+          style: 'codex',
+          text: ['Would you like to run the following command?', '$ touch /tmp/demo-outside.txt'],
+          options: [
+            'Yes, proceed',
+            "Yes, and don't ask again for touch commands",
+            'No, and say why',
+          ],
+          keys: ['y', 'p', 'esc'],
+        },
+      ],
+    },
+    'codex',
+    'Press enter',
+  );
+
+  const read = await ctx.mcp.sendToolCall('atc_terminal_choose', { session: shown.session });
+
+  expect(shown.menu).toStrictEqual({
+    text: 'Would you like to run the following command?\n$ touch /tmp/demo-outside.txt',
+    options: [
+      { option: 1, label: 'Yes, proceed', checked: null, highlighted: true },
+      {
+        option: 2,
+        label: "Yes, and don't ask again for touch commands",
+        checked: null,
+        highlighted: false,
+      },
+      { option: 3, label: 'No, and say why', checked: null, highlighted: false },
+    ],
+    menuToken: expect.stringMatching(/^[0-9a-f]{16}$/u),
   });
 
-  const session = String(getRecord(spawned, 'session')['id']);
+  expect(read.text).toInclude(String(shown.menu['menuToken']));
+});
 
-  expect(ctx.daemon.client.sendRequest('session.menu', { session })).rejects.toMatchObject({
-    code: 'unsupported',
+test('it answers a Codex permission prompt with the arrow keys and Enter', async () => {
+  const ctx = await setupTest();
+
+  const shown = await ctx.spawnMenu(
+    {
+      menus: [
+        {
+          kind: 'numbered',
+          style: 'codex',
+          text: ['Would you like to run the following command?', '$ touch /tmp/demo-outside.txt'],
+          options: [
+            'Yes, proceed',
+            "Yes, and don't ask again for touch commands",
+            'No, and say why',
+          ],
+          keys: ['y', 'p', 'esc'],
+        },
+      ],
+    },
+    'codex',
+    'Press enter',
+  );
+
+  const chosen = await ctx.mcp.sendToolCall('atc_terminal_choose', {
+    session: shown.session,
+    menuToken: shown.menu['menuToken'],
+    option: 3,
+    label: 'No, and say why',
   });
+
+  expect(chosen.isError).toBeUndefined();
+
+  expect(ctx.claude.log).toStrictEqual([
+    { key: 'down' },
+    { key: 'down' },
+    { key: 'enter' },
+    { picked: 'No, and say why' },
+  ]);
+});
+
+test('it dismisses a Codex permission prompt on Escape', async () => {
+  const ctx = await setupTest();
+
+  const shown = await ctx.spawnMenu(
+    {
+      menus: [
+        {
+          kind: 'numbered',
+          style: 'codex',
+          text: ['Would you like to run the following command?', '$ touch /tmp/demo-outside.txt'],
+          options: [
+            'Yes, proceed',
+            "Yes, and don't ask again for touch commands",
+            'No, and say why',
+          ],
+          keys: ['y', 'p', 'esc'],
+        },
+      ],
+    },
+    'codex',
+    'Press enter',
+  );
+
+  const chosen = await ctx.mcp.sendToolCall('atc_terminal_choose', {
+    session: shown.session,
+    menuToken: shown.menu['menuToken'],
+    key: 'escape',
+  });
+
+  expect(chosen.isError).toBeUndefined();
+  expect(ctx.claude.log).toStrictEqual([{ key: 'escape' }, { dismissed: true }]);
+});
+
+test('it reads a Grok permission prompt with its cursor on the second option', async () => {
+  const ctx = await setupTest();
+
+  const shown = await ctx.spawnMenu(
+    {
+      menus: [
+        {
+          kind: 'numbered',
+          style: 'grok',
+          text: ['Allow Edit to /home/dev/demo/notes.txt?'],
+          options: [
+            'Yes, allow edits in demo/ for this session',
+            'Yes',
+            'No, reject (type to add feedback)',
+            "Yes, and don't ask again for anything (always-approve mode)",
+          ],
+          cursor: 1,
+        },
+      ],
+    },
+    'grok',
+    'Esc:scrollback',
+  );
+
+  expect(shown.menu['options']).toStrictEqual([
+    {
+      option: 1,
+      label: 'Yes, allow edits in demo/ for this session',
+      checked: null,
+      highlighted: false,
+    },
+    { option: 2, label: 'Yes', checked: null, highlighted: true },
+    { option: 3, label: 'No, reject (type to add feedback)', checked: null, highlighted: false },
+    {
+      option: 4,
+      label: "Yes, and don't ask again for anything (always-approve mode)",
+      checked: null,
+      highlighted: false,
+    },
+  ]);
+});
+
+test('it answers a Grok permission prompt by moving onto its option with no number', async () => {
+  const ctx = await setupTest();
+
+  const shown = await ctx.spawnMenu(
+    {
+      menus: [
+        {
+          kind: 'numbered',
+          style: 'grok',
+          text: ['Allow Edit to /home/dev/demo/notes.txt?'],
+          options: [
+            'Yes, allow edits in demo/ for this session',
+            'Yes',
+            'No, reject (type to add feedback)',
+            "Yes, and don't ask again for anything (always-approve mode)",
+          ],
+          cursor: 1,
+        },
+      ],
+    },
+    'grok',
+    'Esc:scrollback',
+  );
+
+  const chosen = await ctx.mcp.sendToolCall('atc_terminal_choose', {
+    session: shown.session,
+    menuToken: shown.menu['menuToken'],
+    option: 4,
+    label: "Yes, and don't ask again for anything (always-approve mode)",
+  });
+
+  expect(chosen.isError).toBeUndefined();
+
+  expect(ctx.claude.log).toStrictEqual([
+    { key: 'down' },
+    { key: 'down' },
+    { key: 'enter' },
+    { picked: "Yes, and don't ask again for anything (always-approve mode)" },
+  ]);
+});
+
+test('it answers a Grok permission prompt by moving up to its first option', async () => {
+  const ctx = await setupTest();
+
+  const shown = await ctx.spawnMenu(
+    {
+      menus: [
+        {
+          kind: 'numbered',
+          style: 'grok',
+          text: ['Allow Edit to /home/dev/demo/notes.txt?'],
+          options: [
+            'Yes, allow edits in demo/ for this session',
+            'Yes',
+            'No, reject (type to add feedback)',
+            "Yes, and don't ask again for anything (always-approve mode)",
+          ],
+          cursor: 1,
+        },
+      ],
+    },
+    'grok',
+    'Esc:scrollback',
+  );
+
+  await ctx.mcp.sendToolCall('atc_terminal_choose', {
+    session: shown.session,
+    menuToken: shown.menu['menuToken'],
+    option: 1,
+    label: 'Yes, allow edits in demo/ for this session',
+  });
+
+  expect(ctx.claude.log).toStrictEqual([
+    { key: 'up' },
+    { key: 'enter' },
+    { picked: 'Yes, allow edits in demo/ for this session' },
+  ]);
+});
+
+test('it refuses Escape on a Grok menu and sends nothing', async () => {
+  const ctx = await setupTest();
+
+  const shown = await ctx.spawnMenu(
+    {
+      menus: [
+        {
+          kind: 'numbered',
+          style: 'grok',
+          text: ['Allow Edit to /home/dev/demo/notes.txt?'],
+          options: [
+            'Yes, allow edits in demo/ for this session',
+            'Yes',
+            'No, reject (type to add feedback)',
+            "Yes, and don't ask again for anything (always-approve mode)",
+          ],
+          cursor: 1,
+        },
+      ],
+    },
+    'grok',
+    'Esc:scrollback',
+  );
+
+  const chosen = await ctx.mcp.sendToolCall('atc_terminal_choose', {
+    session: shown.session,
+    menuToken: shown.menu['menuToken'],
+    key: 'escape',
+  });
+
+  expect(chosen.isError).toBe(true);
+  expect(chosen.text).toInclude('unsupported');
+  expect(ctx.claude.log).toStrictEqual([]);
+});
+
+test('it reads the folder-trust dialog of Grok as options with no cursor', async () => {
+  const ctx = await setupTest();
+
+  const shown = await ctx.spawnMenu(
+    {
+      menus: [
+        {
+          kind: 'plain',
+          style: 'grok-trust',
+          text: ['Do you trust the contents of this directory?'],
+          options: ['Yes, proceed', 'No, quit'],
+          keys: ['y', 'n'],
+        },
+      ],
+    },
+    'grok',
+    'Grok Build',
+  );
+
+  expect(shown.menu['options']).toStrictEqual([
+    { option: 1, label: 'Yes, proceed', checked: null, highlighted: false },
+    { option: 2, label: 'No, quit', checked: null, highlighted: false },
+  ]);
+});
+
+test('it answers the folder-trust dialog of Grok with the key of the option', async () => {
+  const ctx = await setupTest();
+
+  const shown = await ctx.spawnMenu(
+    {
+      menus: [
+        {
+          kind: 'plain',
+          style: 'grok-trust',
+          text: ['Do you trust the contents of this directory?'],
+          options: ['Yes, proceed', 'No, quit'],
+          keys: ['y', 'n'],
+        },
+      ],
+    },
+    'grok',
+    'Grok Build',
+  );
+
+  await ctx.mcp.sendToolCall('atc_terminal_choose', {
+    session: shown.session,
+    menuToken: shown.menu['menuToken'],
+    option: 1,
+    label: 'Yes, proceed',
+  });
+
+  expect(ctx.claude.log).toStrictEqual([{ key: 'y' }, { picked: 'Yes, proceed' }]);
 });
