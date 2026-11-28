@@ -117,6 +117,8 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
       '',
       '                       Yes, trust it                y',
       '                       No, leave                    n',
+      '',
+      '                                  Grok Build  1.0.92',
     ],
     {
       text: [
@@ -178,6 +180,41 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
       '  Yes, trust it                y',
       '  No, leave                    n',
       '  That is how the dialog looks.',
+    ],
+    null,
+  ],
+  [
+    'a quoted trust dialog that ends the screen with no version line',
+    [
+      '  Do you trust the contents of this directory?',
+      '',
+      '  Yes, trust it                y',
+      '  No, leave                    n',
+    ],
+    null,
+  ],
+  [
+    'a quoted trust dialog followed by ordinary text and then the version line',
+    [
+      '  Do you trust the contents of this directory?',
+      '',
+      '  Yes, trust it                y',
+      '  No, leave                    n',
+      '  That is how the dialog looks.',
+      '',
+      '  Grok Build  1.0.92',
+    ],
+    null,
+  ],
+  [
+    'a quoted permission prompt whose last option has no box row after it',
+    [
+      '  ┃  ›  Allow Edit to /home/dev/demo/notes.txt?',
+      '  ┃',
+      '  ┃  2 (○) Yes, later',
+      '  ┃  3 (●) Yes, now',
+      '',
+      '  2/4:select  │  Tab:next option  │  Ctrl+c:cancel  │  Esc:scrollback',
     ],
     null,
   ],

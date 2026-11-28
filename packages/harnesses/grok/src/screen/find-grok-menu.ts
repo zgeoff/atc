@@ -24,12 +24,17 @@ function findPermissionMenu(lines: readonly string[]): ScreenMenu | null {
   }
 
   const rows: BoxedRow[] = [];
+  let sawClosingBar = false;
   let wrapped: string[] = [];
   let first = footer;
 
   for (let index = footer - 1; index >= 0; index--) {
     const line = lines[index] ?? '';
     const option = BOXED_OPTION.exec(line);
+
+    if (rows.length === 0 && line === BAR) {
+      sawClosingBar = true;
+    }
 
     if (option !== null) {
       rows.unshift({
@@ -48,7 +53,8 @@ function findPermissionMenu(lines: readonly string[]): ScreenMenu | null {
 
   const highlighted = rows.findIndex((row) => row.isUnderCursor);
 
-  if (rows.length < 2 || highlighted === -1) {
+  // A live prompt's box ends with a bar row under its last option; a quoted copy loses it.
+  if (rows.length < 2 || highlighted === -1 || !sawClosingBar) {
     return null;
   }
 
@@ -106,6 +112,7 @@ function collectBoxText(lines: readonly string[], first: number): string | null 
 }
 
 const TRUST_QUESTION = /^Do you trust the contents of this directory\?$/u;
+const VERSION_LINE = /^Grok Build\s+\d\S*$/u;
 const KEYED_OPTION = /^(?<label>\S.*?\S)\s{3,}(?<key>[a-z])$/u;
 
 function findKeyedMenu(lines: readonly string[]): ScreenMenu | null {
@@ -128,14 +135,13 @@ function findKeyedMenu(lines: readonly string[]): ScreenMenu | null {
     }
   }
 
-  // The dialog owns the bottom of the screen, so text under its last option means it is quoted.
-  if (
-    options.length < 2 ||
-    hasTextAfter(
-      lines,
-      lines.findLastIndex((line) => KEYED_OPTION.test(line)),
-    )
-  ) {
+  // The dialog owns the bottom of the screen: only blank rows and Grok's version line may follow
+  // its last option, and a quoted copy has no version line.
+  const trailing = lines
+    .slice(lines.findLastIndex((line) => KEYED_OPTION.test(line)) + 1)
+    .filter((line) => line !== '');
+
+  if (options.length < 2 || trailing.length !== 1 || !VERSION_LINE.test(trailing[0] ?? '')) {
     return null;
   }
 
