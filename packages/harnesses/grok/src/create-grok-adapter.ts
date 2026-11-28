@@ -8,10 +8,16 @@ import type {
   LineInputStep,
   TerminalInputModes,
 } from '@atc/plugin-api';
-import { formatResumeCommand, makeAgentEnvFileSyncer, planPastedLineInput } from '@atc/plugin-api';
+import {
+  STANDARD_MENU_KEYS,
+  formatResumeCommand,
+  makeAgentEnvFileSyncer,
+  planPastedLineInput,
+} from '@atc/plugin-api';
 import type { AgentSessionID, SpawnOptionSpec } from '@atcx/contract';
 import { loadGrokName } from './load-grok-name';
 import { planGrokHookEvents } from './plan-grok-hook-events';
+import { findGrokMenu } from './screen/find-grok-menu';
 
 export interface GrokAdapter extends AgentAdapter {
   readonly hookAgent: AgentID;
@@ -55,6 +61,12 @@ export function createGrokAdapter(
     headlessRunner: null,
 
     screenDetector: null,
+
+    findMenu: findGrokMenu,
+
+    // Esc in Grok's prompt shows the scrollback, and Ctrl+c cancels the whole turn, so atc has no
+    // key that dismisses the prompt.
+    menuKeys: { ...STANDARD_MENU_KEYS, cancel: null },
 
     profile: {
       label: entry.label,

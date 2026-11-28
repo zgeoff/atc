@@ -1,5 +1,5 @@
-import type { ScreenMenu } from '@atc/plugin-api';
-import { planTypedLineInput } from '@atc/plugin-api';
+import type { MenuKeys, ScreenMenu } from '@atc/plugin-api';
+import { STANDARD_MENU_KEYS, planTypedLineInput } from '@atc/plugin-api';
 import type { MenuView, SessionID } from '@atcx/contract';
 import type { Clock } from '@zgeoff/std';
 import { applyMenuChoice } from './apply-menu-choice';
@@ -70,6 +70,7 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
   const buildMenuTerminal = (
     id: SessionID,
     findMenu: (text: string, rows?: number) => ScreenMenu | null,
+    keys: MenuKeys,
   ): MenuTerminal => {
     const runtime = getRuntime(id);
     const pty = manager.sessions.find((x) => x.id === id)?.pty ?? null;
@@ -88,6 +89,7 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
       write: (data) => {
         pty?.write(data);
       },
+      keys,
       isLive: () => pty !== null && manager.sessions.find((x) => x.id === id)?.pty === pty,
       findWholeMenu: () => runtime.wholeMenu,
       recordWholeMenu: (menu) => {
@@ -156,7 +158,12 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
 
       // Typed text would confirm the option the permission prompt has highlighted. Attaching or a
       // screen check can change state while the prompt is still open, so only the flag is reliable.
-      if (session.state === 'blocked' && session.kind === 'permission') {
+      // An agent whose adapter reads no menu has no tool that answers the prompt, so it takes the line.
+      if (
+        session.state === 'blocked' &&
+        session.kind === 'permission' &&
+        manager.findSessionAdapter(session)?.findMenu !== undefined
+      ) {
         return Promise.resolve('permission_pending');
       }
 
@@ -208,9 +215,10 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
         return 'missing';
       }
 
-      const findMenu = manager.findSessionAdapter(session)?.findMenu;
+      const adapter = manager.findSessionAdapter(session);
+      const findMenu = adapter?.findMenu;
 
-      if (findMenu === undefined) {
+      if (adapter === null || findMenu === undefined) {
         return 'unsupported';
       }
 
@@ -221,7 +229,7 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
         return 'no_screen';
       }
 
-      const terminal = buildMenuTerminal(id, findMenu);
+      const terminal = buildMenuTerminal(id, findMenu, adapter.menuKeys ?? STANDARD_MENU_KEYS);
 
       const known = await readKnownMenu(terminal);
 
@@ -250,9 +258,10 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
         return Promise.resolve('missing');
       }
 
-      const findMenu = manager.findSessionAdapter(session)?.findMenu;
+      const adapter = manager.findSessionAdapter(session);
+      const findMenu = adapter?.findMenu;
 
-      if (findMenu === undefined) {
+      if (adapter === null || findMenu === undefined) {
         return Promise.resolve('unsupported');
       }
 
@@ -265,7 +274,7 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
 
       manager.requireExecution(session, 'input');
 
-      const terminal = buildMenuTerminal(id, findMenu);
+      const terminal = buildMenuTerminal(id, findMenu, adapter.menuKeys ?? STANDARD_MENU_KEYS);
       const applied = Promise.withResolvers<MenuChoiceResult>();
 
       runtime.input.schedule(async () => {

@@ -199,7 +199,7 @@ function requireInputResult(
     .with('permission_pending', () => {
       throw new AtcError(
         'permission_pending',
-        `session '${sessionID}' is waiting on a permission prompt, where typed text picks the highlighted option; answer the prompt's menu with session.choose or in the atc TUI`,
+        `session '${sessionID}' is waiting on a permission prompt, where typed text picks the highlighted option; answer the prompt's menu with atc_terminal_choose or in the atc TUI`,
       );
     })
     .with('missing', () => {

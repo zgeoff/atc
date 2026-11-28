@@ -194,6 +194,7 @@ export interface ScreenMenu {
   readonly text: string;
   readonly options: readonly ScreenMenuOption[];
 
+  // -1 on a menu with no cursor, whose options are picked by their key.
   readonly highlighted: number;
 
   readonly scroll?: ScreenMenuScroll;
@@ -211,6 +212,18 @@ export interface ScreenMenuOption {
   readonly label: string;
 
   readonly checked: boolean | null;
+
+  // the key that picks this option on a menu with no cursor
+  readonly key?: string;
+}
+
+export interface MenuKeys {
+  readonly up: string;
+  readonly down: string;
+  readonly confirm: string;
+
+  // null when the agent has no key that dismisses a menu without picking an option
+  readonly cancel: string | null;
 }
 
 export type LineInputStep = string | { readonly pauseMs: number };
@@ -289,4 +302,6 @@ export interface AgentAdapter {
   readonly planLineInput?: (text: string, modes: TerminalInputModes) => readonly LineInputStep[];
 
   readonly findMenu?: (screen: string, rows?: number) => ScreenMenu | null;
+
+  readonly menuKeys?: MenuKeys;
 }

@@ -247,7 +247,7 @@ test('it types a line as the agent plans it', async () => {
 });
 
 test('it refuses a line while a permission prompt is pending', async () => {
-  const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
+  const ctx = await setupTest({ adapter: { ...buildStubHarnessAdapter(), findMenu: () => null } });
 
   const session = await ctx.manager.spawn({
     cwd: ctx.directory,
@@ -268,6 +268,30 @@ test('it refuses a line while a permission prompt is pending', async () => {
 
   expect(written).toBe('permission_pending');
   expect(harness.written).toBeEmpty();
+});
+
+test('it takes a line while a permission prompt is pending for an agent that reads no menu', async () => {
+  const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  session.state = 'blocked';
+  session.kind = 'permission';
+
+  const written = await ctx.input.writeSessionLine(session.id, 'fix the build');
+
+  const [harness] = ctx.provider.harnesses;
+
+  invariant(harness);
+
+  expect(written).toBe('ok');
+  expect(harness.written).toStrictEqual(['fix the build\n']);
 });
 
 test('it refuses a line for a session the manager does not hold', async () => {

@@ -27,6 +27,7 @@ import type {
   TerminalInputModes,
 } from '@atc/plugin-api';
 import {
+  STANDARD_MENU_KEYS,
   buildArgsWithoutFlags,
   buildAuthRevisionFolder,
   probeTranscriptResumable,
@@ -383,6 +384,7 @@ export function createClaudeAdapter(
     parseTranscriptLine: parseClaudeTranscriptLine,
     planLineInput: planClaudeLineInput,
     findMenu: findClaudeMenu,
+    menuKeys: STANDARD_MENU_KEYS,
     loadName: (source, namedBy, sessionHost) => loadClaudeName(source, namedBy, sessionHost.files),
     canResume: probeTranscriptResumable,
     profile: {

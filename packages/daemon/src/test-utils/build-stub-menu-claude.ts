@@ -11,6 +11,12 @@ interface StubMenu {
   readonly submit?: string;
   readonly cursor?: number;
   readonly window?: number;
+
+  // how the menu is drawn and answered: Claude Code's by default
+  readonly style?: 'codex' | 'grok' | 'grok-trust';
+
+  // the key that picks each option, drawn by Codex and read by Grok's trust dialog
+  readonly keys?: readonly string[];
 }
 
 interface StubMenuScenario {
@@ -300,6 +306,10 @@ function renderMenu(
   top: number,
   checked: readonly boolean[],
 ): string {
+  if (menu.style !== undefined) {
+    return renderForeignMenu(menu, menu.style, cursor);
+  }
+
   const size = menu.window ?? menu.options.length;
   const shown = menu.options.slice(top, top + size);
 
@@ -336,6 +346,50 @@ function renderMenu(
   ].join('\r\n');
 }
 
+function renderForeignMenu(
+  menu: StubMenu,
+  style: 'codex' | 'grok' | 'grok-trust',
+  cursor: number,
+): string {
+  const text = menu.text.map((line) => `  ${line}`);
+
+  if (style === 'codex') {
+    const rows = menu.options.map(
+      (label, index) =>
+        `${index === cursor ? '› ' : '  '}${index + 1}. ${label} (${menu.keys?.[index] ?? ''})`,
+    );
+
+    return [...text, ...rows, '  Press enter to confirm or esc to cancel'].join('\r\n');
+  }
+
+  if (style === 'grok-trust') {
+    const rows = menu.options.map(
+      (label, index) => `                       ${label.padEnd(30)}${menu.keys?.[index] ?? ''}`,
+    );
+
+    return [...text, '', ...rows, '', '                                  Grok Build  1.0.92'].join(
+      '\r\n',
+    );
+  }
+
+  // Grok numbers its options from 2 and leaves its last one with no number.
+  const rows = menu.options.map((label, index) => {
+    const number = index === menu.options.length - 1 ? ' ' : String(index + 2);
+
+    return `  ┃  ${number} ${index === cursor ? '(●)' : '(○)'} ${label}`;
+  });
+
+  return [
+    '  ┃',
+    ...menu.text.map((line) => `  ┃  ›  ${line}`),
+    '  ┃',
+    ...rows,
+    '  ┃',
+    '',
+    '  2/4:select  │  Tab:next option  │  Ctrl+c:cancel  │  Esc:scrollback',
+  ].join('\r\n');
+}
+
 interface RowMarks {
   readonly above: boolean;
   readonly below: boolean;
@@ -363,6 +417,18 @@ function planKey(view: MenuView, data: string, scenario: StubMenuScenario): KeyP
   const menu = view.menu;
   const items = menu.options.length + (menu.submit === undefined ? 0 : 1);
 
+  if (menu.style === 'grok-trust') {
+    const picked = menu.keys?.indexOf(data) ?? -1;
+
+    return picked === -1
+      ? null
+      : {
+          view,
+          logged: [{ picked: menu.options[picked] ?? '' }],
+          outcome: `Picked: ${menu.options[picked] ?? ''}`,
+        };
+  }
+
   if ((data === '\u001B[A' || data === '\u001B[B') && menu.window !== undefined) {
     const moved =
       data === '\u001B[A'
@@ -381,7 +447,10 @@ function planKey(view: MenuView, data: string, scenario: StubMenuScenario): KeyP
   }
 
   if (data === '\u001B') {
-    return { view, logged: [{ dismissed: true }], outcome: 'Dismissed' };
+    // Grok's Esc shows its scrollback and dismisses nothing.
+    return menu.style === 'grok'
+      ? null
+      : { view, logged: [{ dismissed: true }], outcome: 'Dismissed' };
   }
 
   if (data !== '\r') {

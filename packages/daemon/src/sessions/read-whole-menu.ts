@@ -1,7 +1,6 @@
 import type { ScreenMenu, ScreenMenuOption } from '@atc/plugin-api';
 import { AtcError } from '@atcx/contract/light';
 import { expandScreenMenu } from './expand-screen-menu';
-import { MENU_KEYS } from './menu-terminal';
 import type { MenuTerminal, MenuWaits } from './menu-terminal';
 import { readKnownMenu } from './read-known-menu';
 import { sendMenuKey } from './send-menu-key';
@@ -71,7 +70,7 @@ async function readScrolledMenu(
   let ups = 0;
 
   while (now.highlighted !== 0 || now.scroll?.above === true) {
-    now = await sendStep(now, MENU_KEYS.up);
+    now = await sendStep(now, terminal.keys.up);
 
     ups++;
   }
@@ -88,7 +87,7 @@ async function readScrolledMenu(
       break;
     }
 
-    now = await sendStep(now, MENU_KEYS.down);
+    now = await sendStep(now, terminal.keys.down);
 
     const moved = splitScreenMenu(now).list;
 
@@ -115,7 +114,7 @@ async function readScrolledMenu(
   const target = start.highlighted < startList ? ups : list.length + start.highlighted - startList;
 
   while (at !== target) {
-    const key = at < target ? MENU_KEYS.down : MENU_KEYS.up;
+    const key = at < target ? terminal.keys.down : terminal.keys.up;
 
     now = await sendStep(now, key);
 
