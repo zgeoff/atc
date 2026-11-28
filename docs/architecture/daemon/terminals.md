@@ -158,11 +158,11 @@ A session that is `blocked` with the wait reason `permission` refuses a submitte
 `permission_pending`, whatever its agent, as long as the agent's adapter reads menus. A line that
 waits behind another line, or behind a pause, is checked again before each write, so a prompt that
 opens in the meantime stops it before its Enter. A permission menu confirms its highlighted option
-on the carriage return that ends the line, and the refusal points at `atc_terminal_choose`, which
-[answers the prompt](#answering-a-menu) instead. A session whose adapter reads no menu takes the
-line, because nothing else could answer its prompt. The refusal starts only when the agent reports
-the prompt, which Claude Code does some seconds after the prompt opens, so a line submitted inside
-that window is not refused.
+on the carriage return that ends the line, and the refusal points at the
+[`atc_terminal_choose` tool](../remote/mcp.md#tools), which [answers the prompt](#answering-a-menu)
+instead. A session whose adapter reads no menu takes the line, because nothing else could answer its
+prompt. The refusal starts only when the agent reports the prompt, which Claude Code does some
+seconds after the prompt opens, so a line submitted inside that window is not refused.
 
 A submitted line's answer means the daemon wrote the line and its submit key, not that the agent
 took it. A headless session takes the line as the prompt of its next turn.
@@ -175,7 +175,8 @@ adapter reads menus takes a choice. The adapters of Claude Code, Codex and Grok 
 returns the same shape: the text above the options, and for each option its label, its box, the
 number the agent prints beside it when there is one, and whether the cursor sits on it. Each adapter
 also gives the keys that move the cursor up and down, confirm the option and dismiss the menu, so
-the daemon drives any agent's menu the same way.
+the daemon drives any agent's menu the same way. The [contract](../protocol/contract.md) holds the
+error codes this section names, such as `menu_changed`.
 
 The `option` a client picks counts from 1 in the order the menu lists its options, whatever numbers
 the agent prints. Each option the agent numbers carries the number it prints as `printed`, such as
