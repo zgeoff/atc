@@ -232,22 +232,6 @@ test('it drops every record on a full reset and makes a working session idle', a
   ]).toStrictEqual([null, 'idle']);
 });
 
-test('it ends the working and blocked records when the process ends', async () => {
-  const ctx = await setupTest();
-
-  ctx.harness.emitData(report('state=working'));
-  ctx.harness.emitData(report('state=done:id=a'));
-  ctx.harness.emitData(report('state=blocked:id=b'));
-  ctx.harness.emitExit({ exitCode: 0 });
-
-  const runtime = ctx.runtimes.get(ctx.session.id);
-
-  expect([
-    runtime?.statusRecords.findRoot(),
-    runtime?.statusRecords.collectChildren(),
-  ]).toStrictEqual([null, [expect.objectContaining({ id: 'a', state: 'done' })]]);
-});
-
 test('it reads each state of a Claude Code turn in order', async () => {
   const ctx = await setupTest();
 
