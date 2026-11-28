@@ -362,8 +362,8 @@ test("it takes a remote session's hook reports from a socket that serves that se
 
     expect(listed).toMatchObject({
       sessions: [
-        { id: firstID, state: 'running' },
-        { id: secondID, state: 'needs_you', lastMsg: 'own' },
+        { id: firstID, state: 'working' },
+        { id: secondID, state: 'blocked', lastMsg: 'own' },
       ],
     });
   });
@@ -435,7 +435,7 @@ test('it keeps a nested harness inside a remote session from rebinding that sess
     const listed = await daemon.client.sendRequest('session.list');
 
     expect(listed).toMatchObject({
-      sessions: [{ id, state: 'needs_you', lastMsg: 'own', agentSessionID: 'agent-remote-1' }],
+      sessions: [{ id, state: 'blocked', lastMsg: 'own', agentSessionID: 'agent-remote-1' }],
     });
   });
 });
@@ -731,7 +731,7 @@ test('it revives a slept remote session whose transcript only its imp holds', as
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(listed).toMatchObject({ sessions: [{ id, state: 'running', lastMsg: 'revived' }] });
+  expect(listed).toMatchObject({ sessions: [{ id, state: 'working', lastMsg: 'revived' }] });
 });
 
 test('it refuses a remote Claude spawn when the atc the target names is missing from the host', async () => {

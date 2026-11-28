@@ -4,6 +4,7 @@ import type { Migration } from 'kysely/migration';
 import { createSessionOwners } from './create-session-owners';
 import { readTableColumns } from './read-table-columns';
 import type { StateStoreSchema } from './state-store-schema';
+import { updateEventKindsToStateWords } from './update-event-kinds-to-state-words';
 import { updateFleetAgentSessionIDToShared } from './update-fleet-agent-session-id-to-shared';
 import { updateFleetKeyToSessionID } from './update-fleet-key-to-session-id';
 import { updateSpawnHistoryKeyToTarget } from './update-spawn-history-key-to-target';
@@ -509,6 +510,11 @@ export const MIGRATIONS: Record<string, Migration> = {
   '043_add_fleet_trusted_root': {
     async up(db: Kysely<StateStoreSchema>) {
       await db.schema.alterTable('fleet').addColumn('trusted_root', 'text').execute();
+    },
+  },
+  '044_rename_event_state_kinds': {
+    async up(db: Kysely<StateStoreSchema>) {
+      await updateEventKindsToStateWords(db);
     },
   },
 };

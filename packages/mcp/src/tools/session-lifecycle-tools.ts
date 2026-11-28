@@ -190,7 +190,8 @@ export const SESSION_LIFECYCLE_TOOLS: readonly MCPToolDefinition[] = [
     name: 'atc_session_mark_read',
     annotations: TOOL_ANNOTATIONS.additive,
     scope: 'message',
-    description: "Clear a session's unread flag. Nothing else changes.",
+    description:
+      'Mark a finished session as seen: a session in state done moves to idle. A session in any other state keeps its state, so this never answers a blocked session or clears an error. Nothing else changes.',
     inputSchema: SESSION_INPUT,
   },
 ];

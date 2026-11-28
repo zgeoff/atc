@@ -69,7 +69,7 @@ test('it persists a sub-session link by the parent atc session id', async () => 
       agentSessionID: toAgentSessionID('c-parent'),
       agent: 'claude',
       kind: 'headless',
-      state: 'running',
+      state: 'working',
       target: 'local',
       targetIdentity: buildTargetIdentity('local-pty', {}),
       lastAttachedAt: 1000,
@@ -81,7 +81,7 @@ test('it persists a sub-session link by the parent atc session id', async () => 
       agentSessionID: toAgentSessionID('c-child'),
       agent: 'claude',
       kind: 'headless',
-      state: 'running',
+      state: 'working',
       parent: toSessionID('s-c-parent'),
       target: 'local',
       targetIdentity: buildTargetIdentity('local-pty', {}),
@@ -134,7 +134,7 @@ test('it stores a sub-session under a sub-session that resumed their parent agen
     name: 'worker',
     agentSessionID: toAgentSessionID('c-child'),
     kind: 'headless',
-    state: 'running',
+    state: 'working',
     parent: parent.id,
     target: 'local',
     targetIdentity: buildTargetIdentity('local-pty', {}),
@@ -149,7 +149,7 @@ test('it stores a sub-session under a sub-session that resumed their parent agen
     name: 'wrangler',
     agentSessionID: toAgentSessionID('c-parent'),
     kind: 'headless',
-    state: 'running',
+    state: 'working',
     target: 'local',
     targetIdentity: buildTargetIdentity('local-pty', {}),
   });
@@ -179,7 +179,7 @@ test('it persists a session the agent has not yet given a session id', async () 
       cwd: '/work/proj',
       agent: 'claude',
       kind: 'headless',
-      state: 'running',
+      state: 'working',
       target: 'local',
       targetIdentity: buildTargetIdentity('local-pty', {}),
       lastAttachedAt: 1000,
@@ -213,7 +213,7 @@ test('it persists the agent home the session launched with', async () => {
       cwd: '/work/proj',
       agent: 'codex',
       kind: 'headless',
-      state: 'running',
+      state: 'working',
       target: 'local',
       targetIdentity: buildTargetIdentity('local-pty', {}),
       lastAttachedAt: 1000,
@@ -249,7 +249,7 @@ test('it persists the clone root the session trusts in its guest config', async 
       cwd: '/work/kiln',
       agent: 'claude',
       kind: 'headless',
-      state: 'running',
+      state: 'working',
       target: 'local',
       targetIdentity: buildTargetIdentity('local-pty', {}),
       lastAttachedAt: 1000,
@@ -387,8 +387,8 @@ test('it writes the state counts and the most urgent session name to the status 
   const ctx = await setupTest();
 
   ctx.registry.sessions.push(
-    buildMockSession({ name: 'busy', state: 'running' }),
-    buildMockSession({ name: 'blocked', state: 'needs_you' }),
+    buildMockSession({ name: 'busy', state: 'working' }),
+    buildMockSession({ name: 'blocked', state: 'blocked' }),
     buildMockSession({ name: 'gone', state: 'exited' }),
   );
 
@@ -397,9 +397,11 @@ test('it writes the state counts and the most urgent session name to the status 
   const status = await readFile(ctx.statusPath, 'utf8');
 
   expect(JSON.parse(status)).toStrictEqual({
-    needs_you: 1,
-    running: 1,
+    idle: 0,
+    working: 1,
+    blocked: 1,
     done: 0,
+    error: 0,
     exited: 1,
     urgent: 'blocked',
   });
@@ -408,21 +410,23 @@ test('it writes the state counts and the most urgent session name to the status 
 test('it replaces the status file through a temporary file and a rename', async () => {
   const ctx = await setupTest();
 
-  writeFileSync(ctx.statusPath, '{"needs_you":2}');
+  writeFileSync(ctx.statusPath, '{"blocked":2}');
   linkSync(ctx.statusPath, join(ctx.directory, 'status.before'));
 
-  ctx.registry.sessions.push(buildMockSession({ name: 'busy', state: 'running' }));
+  ctx.registry.sessions.push(buildMockSession({ name: 'busy', state: 'working' }));
   ctx.writer.writeStatus();
 
   const before = await readFile(join(ctx.directory, 'status.before'), 'utf8');
   const status = await readFile(ctx.statusPath, 'utf8');
 
-  expect(before).toBe('{"needs_you":2}');
+  expect(before).toBe('{"blocked":2}');
 
   expect(JSON.parse(status)).toStrictEqual({
-    needs_you: 0,
-    running: 1,
+    idle: 0,
+    working: 1,
+    blocked: 0,
     done: 0,
+    error: 0,
     exited: 0,
     urgent: null,
   });
@@ -433,15 +437,17 @@ test('it replaces the status file through a temporary file and a rename', async 
 test('it writes no urgent session to the status file when none needs the user', async () => {
   const ctx = await setupTest();
 
-  ctx.registry.sessions.push(buildMockSession({ name: 'busy', state: 'running' }));
+  ctx.registry.sessions.push(buildMockSession({ name: 'busy', state: 'working' }));
   ctx.writer.writeStatus();
 
   const status = await readFile(ctx.statusPath, 'utf8');
 
   expect(JSON.parse(status)).toStrictEqual({
-    needs_you: 0,
-    running: 1,
+    idle: 0,
+    working: 1,
+    blocked: 0,
     done: 0,
+    error: 0,
     exited: 0,
     urgent: null,
   });

@@ -17,14 +17,12 @@ export interface Session {
 
   pty: HarnessHandle | null;
   state: SessionState;
-  unread: boolean;
+
+  // what the session waits for while it is blocked; unset when the cause is unknown
+  blockedKind?: 'permission' | 'question' | 'auth';
+  progress?: number;
   lastMsg: string;
   lastDetail?: string;
-
-  permissionPending?: boolean;
-
-  // Kept out of the fleet row, since a revive brings the session back done.
-  turnFailed?: boolean;
   agentSessionID?: AgentSessionID;
   agent: AgentID;
   transcriptSource?: string;
@@ -92,5 +90,5 @@ export interface Session {
 
   // The state a restored session takes when its revive reattaches to an agent the host kept
   // running. A revive that starts a new agent leaves the session done.
-  reattachedState?: 'running' | 'needs_you' | 'done';
+  reattachedState?: 'working' | 'blocked' | 'done' | 'error';
 }

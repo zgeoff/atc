@@ -63,7 +63,6 @@ export function createFleetMirror(
         }
 
         existing.state = session.state;
-        existing.unread = session.unread;
         existing.lastMsg = session.lastMsg;
         existing.kind = session.kind;
         existing.alive = session.alive;

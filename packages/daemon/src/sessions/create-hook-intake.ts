@@ -288,7 +288,7 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
                 : { session_id: session.agentSessionID }),
             },
           },
-          { kind: 'needs-input', message, detail: message },
+          { kind: 'blocked', message, detail: message },
         );
 
         return true;

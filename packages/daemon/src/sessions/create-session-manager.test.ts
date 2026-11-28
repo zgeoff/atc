@@ -433,7 +433,7 @@ test("it keeps a finished turn's last message as the session result", async () =
     statusPath: ctx.statusPath,
     adapters: [
       buildMockAgentAdapter({
-        planHookEvents: () => ({ events: [{ kind: 'turn-done', result: 'all green' }] }),
+        planHookEvents: () => ({ events: [{ kind: 'done', result: 'all green' }] }),
       }),
     ],
     targets: [
@@ -594,7 +594,7 @@ test('it truncates a stored result past 16 KiB', async () => {
     statusPath: ctx.statusPath,
     adapters: [
       buildMockAgentAdapter({
-        planHookEvents: () => ({ events: [{ kind: 'turn-done', result: 'x'.repeat(20_000) }] }),
+        planHookEvents: () => ({ events: [{ kind: 'done', result: 'x'.repeat(20_000) }] }),
       }),
     ],
     targets: [
@@ -705,7 +705,7 @@ test('it keeps a crashed sibling restorable as live when another session finishe
     statusPath: ctx.statusPath,
     adapters: [
       buildMockAgentAdapter({
-        planHookEvents: () => ({ events: [{ kind: 'turn-done', result: 'all green' }] }),
+        planHookEvents: () => ({ events: [{ kind: 'done', result: 'all green' }] }),
       }),
     ],
     targets: [
@@ -976,15 +976,14 @@ test("it reports a session's harness as running while a failed spawn's kill of i
   expect(ended).toBeFalse();
 });
 
-test('it moves a session whose turn failed to done on attach and keeps the error text', async () => {
+test('it keeps a failed turn as an error on attach, with the error text', async () => {
   const ctx = await setupTest();
 
   const events: Readonly<Record<string, AdapterEvent>> = {
     StopFailure: {
-      kind: 'needs-input',
+      kind: 'error',
       message: 'API Error: weekly limit reached',
-      permissionPending: false,
-      turnFailed: true,
+      detail: 'API Error: weekly limit reached',
     },
   };
 
@@ -1023,16 +1022,16 @@ test('it moves a session whose turn failed to done on attach and keeps the error
   manager.attach(session.id);
 
   expect({ state: session.state, lastMsg: session.lastMsg }).toStrictEqual({
-    state: 'done',
+    state: 'error',
     lastMsg: 'API Error: weekly limit reached',
   });
 });
 
-test('it moves a session waiting on a prompt to running on attach', async () => {
+test('it keeps a session blocked on a permission prompt after attach', async () => {
   const ctx = await setupTest();
 
   const events: Readonly<Record<string, AdapterEvent>> = {
-    Notification: { kind: 'needs-input', message: 'Allow the edit?', permissionPending: true },
+    Notification: { kind: 'blocked', blockedKind: 'permission', message: 'Allow the edit?' },
   };
 
   const manager = createSessionManager({
@@ -1069,22 +1068,22 @@ test('it moves a session waiting on a prompt to running on attach', async () => 
   manager.applyHook({ atcId: session.id, event: 'Notification', payload: {} });
   manager.attach(session.id);
 
-  expect({ state: session.state, lastMsg: session.lastMsg }).toStrictEqual({
-    state: 'running',
-    lastMsg: 'attached',
+  expect({
+    state: session.state,
+    blockedKind: session.blockedKind,
+    lastMsg: session.lastMsg,
+  }).toStrictEqual({
+    state: 'blocked',
+    blockedKind: 'permission',
+    lastMsg: 'Allow the edit?',
   });
 });
 
-test('it moves a session to running on attach when the screen raised a prompt after a failed turn cleared', async () => {
+test('it moves a finished turn to idle on attach', async () => {
   const ctx = await setupTest();
 
   const events: Readonly<Record<string, AdapterEvent>> = {
-    StopFailure: {
-      kind: 'needs-input',
-      message: 'API Error: weekly limit reached',
-      permissionPending: false,
-      turnFailed: true,
-    },
+    Stop: { kind: 'done' },
   };
 
   const manager = createSessionManager({
@@ -1118,34 +1117,198 @@ test('it moves a session to running on attach when the screen raised a prompt af
     rows: 24,
   });
 
-  manager.applyHook({ atcId: session.id, event: 'StopFailure', payload: {} });
-  manager.updateAttention(session.id, 'done', 'turn done');
-  manager.updateAttention(session.id, 'needs_you', 'Allow the edit?');
+  manager.applyHook({ atcId: session.id, event: 'Stop', payload: {} });
   manager.attach(session.id);
 
-  expect({ state: session.state, lastMsg: session.lastMsg }).toStrictEqual({
-    state: 'running',
-    lastMsg: 'attached',
-  });
+  expect(session.state).toBe('idle');
 });
 
-test('it keeps the error text of a failed turn through a later idle notification', async () => {
+test('it moves a finished turn to idle when the session is acknowledged', async () => {
+  const ctx = await setupTest();
+
+  const events: Readonly<Record<string, AdapterEvent>> = {
+    Stop: { kind: 'done' },
+  };
+
+  const manager = createSessionManager({
+    fallback: buildMockAgentAdapter(),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [
+      buildMockAgentAdapter({
+        planHookEvents: (hook) => ({ events: [events[hook.event] ?? { kind: 'heartbeat' }] }),
+      }),
+    ],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: ctx.local,
+      }),
+    ],
+  });
+
+  registerTestCleanup(() => {
+    manager.detachAll();
+  });
+
+  const session = await manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: 'go',
+    cols: 80,
+    rows: 24,
+  });
+
+  manager.applyHook({ atcId: session.id, event: 'Stop', payload: {} });
+  manager.ack(session.id);
+
+  expect(session.state).toBe('idle');
+});
+
+test('it leaves a blocked session blocked when it is acknowledged', async () => {
+  const ctx = await setupTest();
+
+  const events: Readonly<Record<string, AdapterEvent>> = {
+    Notification: { kind: 'blocked', blockedKind: 'permission', message: 'Allow the edit?' },
+  };
+
+  const manager = createSessionManager({
+    fallback: buildMockAgentAdapter(),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [
+      buildMockAgentAdapter({
+        planHookEvents: (hook) => ({ events: [events[hook.event] ?? { kind: 'heartbeat' }] }),
+      }),
+    ],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: ctx.local,
+      }),
+    ],
+  });
+
+  registerTestCleanup(() => {
+    manager.detachAll();
+  });
+
+  const session = await manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: 'go',
+    cols: 80,
+    rows: 24,
+  });
+
+  manager.applyHook({ atcId: session.id, event: 'Notification', payload: {} });
+  manager.ack(session.id);
+
+  expect(session.state).toBe('blocked');
+});
+
+test('it leaves a finished turn done while the owner is not looking', async () => {
+  const ctx = await setupTest();
+
+  const events: Readonly<Record<string, AdapterEvent>> = {
+    Stop: { kind: 'done' },
+  };
+
+  const manager = createSessionManager({
+    fallback: buildMockAgentAdapter(),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [
+      buildMockAgentAdapter({
+        planHookEvents: (hook) => ({ events: [events[hook.event] ?? { kind: 'heartbeat' }] }),
+      }),
+    ],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: ctx.local,
+      }),
+    ],
+  });
+
+  registerTestCleanup(() => {
+    manager.detachAll();
+  });
+
+  const session = await manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: 'go',
+    cols: 80,
+    rows: 24,
+  });
+
+  manager.applyHook({ atcId: session.id, event: 'Stop', payload: {} });
+
+  expect(session.state).toBe('done');
+});
+
+test('it leaves a turn that ends under the focused session idle', async () => {
+  const ctx = await setupTest();
+
+  const events: Readonly<Record<string, AdapterEvent>> = {
+    Stop: { kind: 'done' },
+  };
+
+  const manager = createSessionManager({
+    fallback: buildMockAgentAdapter(),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [
+      buildMockAgentAdapter({
+        planHookEvents: (hook) => ({ events: [events[hook.event] ?? { kind: 'heartbeat' }] }),
+      }),
+    ],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: ctx.local,
+      }),
+    ],
+  });
+
+  registerTestCleanup(() => {
+    manager.detachAll();
+  });
+
+  const session = await manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: 'go',
+    cols: 80,
+    rows: 24,
+  });
+
+  manager.focusedId = session.id;
+
+  manager.applyHook({ atcId: session.id, event: 'Stop', payload: {} });
+
+  expect(session.state).toBe('idle');
+});
+
+test('it keeps the error text of a failed turn through a later notice that sets no state', async () => {
   const ctx = await setupTest();
 
   const events: Readonly<Record<string, AdapterEvent>> = {
     StopFailure: {
-      kind: 'needs-input',
+      kind: 'error',
       message: 'API Error: weekly limit reached',
       detail: 'API Error: weekly limit reached',
-      permissionPending: false,
-      turnFailed: true,
     },
-    Notification: {
-      kind: 'needs-input',
-      message: 'Claude is waiting for your input',
-      detail: 'Claude is waiting for your input',
-      permissionPending: false,
-    },
+    Notification: { kind: 'heartbeat' },
   };
 
   const manager = createSessionManager({
@@ -1187,7 +1350,7 @@ test('it keeps the error text of a failed turn through a later idle notification
     lastMsg: session.lastMsg,
     lastDetail: session.lastDetail,
   }).toStrictEqual({
-    state: 'needs_you',
+    state: 'error',
     lastMsg: 'API Error: weekly limit reached',
     lastDetail: 'API Error: weekly limit reached',
   });
@@ -1198,12 +1361,11 @@ test('it shows a permission notification that follows a failed turn', async () =
 
   const events: Readonly<Record<string, AdapterEvent>> = {
     StopFailure: {
-      kind: 'needs-input',
+      kind: 'error',
       message: 'API Error: weekly limit reached',
-      permissionPending: false,
-      turnFailed: true,
+      detail: 'API Error: weekly limit reached',
     },
-    Notification: { kind: 'needs-input', message: 'Allow the edit?', permissionPending: true },
+    Notification: { kind: 'blocked', blockedKind: 'permission', message: 'Allow the edit?' },
   };
 
   const manager = createSessionManager({
@@ -1241,27 +1403,21 @@ test('it shows a permission notification that follows a failed turn', async () =
   manager.applyHook({ atcId: session.id, event: 'Notification', payload: {} });
 
   expect({ state: session.state, lastMsg: session.lastMsg }).toStrictEqual({
-    state: 'needs_you',
+    state: 'blocked',
     lastMsg: 'Allow the edit?',
   });
 });
 
-test('it shows an idle notification once a prompt after a failed turn has been submitted', async () => {
+test('it moves a failed session to working when the next prompt is submitted', async () => {
   const ctx = await setupTest();
 
   const events: Readonly<Record<string, AdapterEvent>> = {
     StopFailure: {
-      kind: 'needs-input',
+      kind: 'error',
       message: 'API Error: weekly limit reached',
-      permissionPending: false,
-      turnFailed: true,
+      detail: 'API Error: weekly limit reached',
     },
-    UserPromptSubmit: { kind: 'prompt-submitted', message: 'try again' },
-    Notification: {
-      kind: 'needs-input',
-      message: 'Claude is waiting for your input',
-      permissionPending: false,
-    },
+    UserPromptSubmit: { kind: 'working', message: 'try again' },
   };
 
   const manager = createSessionManager({
@@ -1297,10 +1453,9 @@ test('it shows an idle notification once a prompt after a failed turn has been s
 
   manager.applyHook({ atcId: session.id, event: 'StopFailure', payload: {} });
   manager.applyHook({ atcId: session.id, event: 'UserPromptSubmit', payload: {} });
-  manager.applyHook({ atcId: session.id, event: 'Notification', payload: {} });
 
   expect({ state: session.state, lastMsg: session.lastMsg }).toStrictEqual({
-    state: 'needs_you',
-    lastMsg: 'Claude is waiting for your input',
+    state: 'working',
+    lastMsg: 'try again',
   });
 });

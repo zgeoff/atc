@@ -3,8 +3,8 @@ import { findLifecycleGap } from './find-lifecycle-gap.ts';
 
 test('it finds no gap in an added, changed and exited session', () => {
   const events = [
-    { ev: 'SessionAdded', state: 'running' },
-    { ev: 'SessionState', state: 'needs_you' },
+    { ev: 'SessionAdded', state: 'working' },
+    { ev: 'SessionState', state: 'blocked' },
     { ev: 'SessionState', state: 'exited' },
   ];
 
@@ -16,23 +16,23 @@ test.each([
   {
     missing: 'a state change',
     events: [
-      { ev: 'SessionAdded', state: 'running' },
+      { ev: 'SessionAdded', state: 'working' },
       { ev: 'SessionState', state: 'exited' },
     ],
   },
   {
     missing: 'the exit',
     events: [
-      { ev: 'SessionAdded', state: 'running' },
-      { ev: 'SessionState', state: 'needs_you' },
+      { ev: 'SessionAdded', state: 'working' },
+      { ev: 'SessionState', state: 'blocked' },
     ],
   },
   {
     missing: 'an exit after the state change',
     events: [
       { ev: 'SessionState', state: 'exited' },
-      { ev: 'SessionAdded', state: 'running' },
-      { ev: 'SessionState', state: 'running' },
+      { ev: 'SessionAdded', state: 'working' },
+      { ev: 'SessionState', state: 'working' },
     ],
   },
 ])('it finds a gap when the events lack $missing', (row) => {

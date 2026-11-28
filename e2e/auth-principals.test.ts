@@ -1515,7 +1515,7 @@ test('it keeps the events of a hidden session from the full trail of a principal
         at: expect.toBeNumber(),
         session: shown,
         name: expect.toBeString(),
-        kind: 'needs-input',
+        kind: 'blocked',
         detail: 'local detail',
       },
     ],
@@ -1609,7 +1609,7 @@ test('it keeps the events of a hidden session from the trail a principal reads f
         at: expect.toBeNumber(),
         session: shown,
         name: expect.toBeString(),
-        kind: 'needs-input',
+        kind: 'blocked',
         detail: 'local detail',
       },
     ],
@@ -4964,7 +4964,7 @@ test('it lists a principal its sessions in the order it gets when no hidden sess
     expect(owner).toMatchObject({
       sessions: expect.toIncludeAllPartialMembers([
         { id: pinnedHidden, pinned: true },
-        { id: needyHidden, state: 'needs_you' },
+        { id: needyHidden, state: 'blocked' },
       ]),
     });
   });

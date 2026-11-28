@@ -75,7 +75,7 @@ Ping your phone when an agent needs you:
 
 ```sh
 atc events |
-  jq --unbuffered -r 'select(.ev == "SessionState" and .session.state == "needs_you") | .session.name' |
+  jq --unbuffered -r 'select(.ev == "SessionState" and .session.state == "blocked") | .session.name' |
   while read -r name; do ntfy publish me "$name is waiting on you"; done
 ```
 
@@ -94,7 +94,7 @@ const listed = await local.session.list({});
 const orchestrator = listed.sessions.find((session) => session.name === 'orchestrator');
 
 for await (const event of cloud.events()) {
-  if (event.ev !== 'SessionState' || event.session.state !== 'needs_you') {
+  if (event.ev !== 'SessionState' || event.session.state !== 'blocked') {
     continue;
   }
 

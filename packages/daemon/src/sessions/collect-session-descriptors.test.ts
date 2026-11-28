@@ -291,3 +291,36 @@ test('it reports canDestroyHost false for a session on a provider that cannot de
 
   expect(descriptor?.canDestroyHost).toBe(false);
 });
+
+test('it lists the cause of a blocked session and its progress', () => {
+  const ctx = setupTest();
+
+  const [descriptor] = ctx.createAndCollect(
+    [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider: null })],
+    [
+      buildMockSession({
+        kind: 'headless',
+        state: 'blocked',
+        blockedKind: 'permission',
+        progress: 40,
+      }),
+    ],
+  );
+
+  expect([descriptor?.state, descriptor?.blockedKind, descriptor?.progress]).toStrictEqual([
+    'blocked',
+    'permission',
+    40,
+  ]);
+});
+
+test('it lists no cause for a session that is not blocked', () => {
+  const ctx = setupTest();
+
+  const [descriptor] = ctx.createAndCollect(
+    [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider: null })],
+    [buildMockSession({ kind: 'headless', state: 'working', blockedKind: 'permission' })],
+  );
+
+  expect(descriptor).not.toContainKeys(['blockedKind', 'progress']);
+});

@@ -1,14 +1,14 @@
 import type { AdapterEvent } from '@atc/protocol';
 import type { HookEvent } from '@atc/protocol/session';
 import { match } from 'ts-pattern';
+import { buildDoneEvent } from './build-done-event';
+import { buildErrorEvent } from './build-error-event';
 import { buildHeartbeatEvent } from './build-heartbeat-event';
-import { buildNeedsInputEvent } from './build-needs-input-event';
-import { buildPromptSubmittedEvent } from './build-prompt-submitted-event';
-import { buildTurnDoneEvent } from './build-turn-done-event';
+import { buildWorkingEvent } from './build-working-event';
 
 export type ClaudeStyleHook =
   | 'SessionStart'
-  | 'NeedsInput'
+  | 'Notification'
   | 'Stop'
   | 'TurnFailed'
   | 'UserPromptSubmit'
@@ -26,7 +26,9 @@ export interface ClaudeStyleHookRules<P extends ClaudeStyleHookPayload> {
   readonly hooks: Readonly<Record<string, ClaudeStyleHook>>;
 
   readonly parsePayload: (payload: unknown) => P;
-  readonly buildNeedsInput: (base: Readonly<AdapterEvent>, payload: P) => AdapterEvent;
+
+  // a notification that is no permission prompt sets no state, so it returns a heartbeat
+  readonly buildNotification: (base: Readonly<AdapterEvent>, payload: P) => AdapterEvent;
   readonly buildSources: (payload: P) => Pick<AdapterEvent, 'nameSource' | 'transcriptSource'>;
 }
 
@@ -45,14 +47,10 @@ export function buildClaudeStyleHookEvent<P extends ClaudeStyleHookPayload>(
 
   return match(hook)
     .with('SessionStart', (): AdapterEvent => ({ ...named, kind: 'started' }))
-    .with('NeedsInput', () => rules.buildNeedsInput(base, payload))
-    .with('Stop', () => buildTurnDoneEvent(named, payload.last_assistant_message))
-    .with('TurnFailed', () => ({
-      ...buildNeedsInputEvent(named, pickTurnFailureMessage(payload)),
-      permissionPending: false,
-      turnFailed: true,
-    }))
-    .with('UserPromptSubmit', () => buildPromptSubmittedEvent(named, payload.prompt))
+    .with('Notification', () => rules.buildNotification(base, payload))
+    .with('Stop', () => buildDoneEvent(named, payload.last_assistant_message))
+    .with('TurnFailed', () => buildErrorEvent(named, pickTurnFailureMessage(payload)))
+    .with('UserPromptSubmit', () => buildWorkingEvent(named, payload.prompt))
     .with('SessionEnd', (): AdapterEvent => ({ ...base, kind: 'ended' }))
     .exhaustive();
 }

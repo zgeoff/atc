@@ -20,7 +20,7 @@ test('it judges the folder-trust dialog as waiting on the owner', () => {
         ' Enter to confirm · Esc to cancel',
       ].join('\n'),
     ),
-  ).toBe('needs-input');
+  ).toBe('blocked');
 });
 
 test('it judges an empty prompt box as working', () => {
@@ -107,7 +107,7 @@ test('it judges a permission prompt below a delivered plugin prompt as waiting o
         ' Esc to cancel · Tab to amend',
       ].join('\n'),
     ),
-  ).toBe('needs-input');
+  ).toBe('blocked');
 });
 
 test('it judges a screen that has drawn nothing yet as working', () => {

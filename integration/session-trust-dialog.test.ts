@@ -12,7 +12,7 @@ function setupTest() {
   return startStubAgentDaemon();
 }
 
-test('it shows a Claude session at the folder-trust dialog as needs_you with a pending text', async () => {
+test('it shows a Claude session at the folder-trust dialog as blocked with a pending text', async () => {
   const ctx = await setupTest();
 
   ctx.agents.holdStart('claude');
@@ -51,7 +51,7 @@ test('it shows a Claude session at the folder-trust dialog as needs_you with a p
   const read = await waitFor(async () => {
     const answer = await ctx.daemon.client.sendRequest('session.get', { session: id });
 
-    expect(getRecord(answer, 'session')['state']).toBe('needs_you');
+    expect(getRecord(answer, 'session')['state']).toBe('blocked');
 
     return answer;
   });
@@ -92,7 +92,7 @@ test('it records one needs-input event for the folder-trust dialog and runs on o
   await waitFor(async () => {
     const answer = await ctx.daemon.client.sendRequest('session.get', { session: id });
 
-    expect(getRecord(answer, 'session')['state']).toBe('needs_you');
+    expect(getRecord(answer, 'session')['state']).toBe('blocked');
   });
 
   stub.harness.emitData('\u001B[2J\u001B[H ✻ Welcome to Claude Code!\r\n');
@@ -106,7 +106,7 @@ test('it records one needs-input event for the folder-trust dialog and runs on o
   const read = await waitFor(async () => {
     const answer = await ctx.daemon.client.sendRequest('session.get', { session: id });
 
-    expect(getRecord(answer, 'session')['state']).toBe('running');
+    expect(getRecord(answer, 'session')['state']).toBe('working');
 
     return answer;
   });
@@ -116,7 +116,7 @@ test('it records one needs-input event for the folder-trust dialog and runs on o
   expect(read).toMatchObject({ pending: null });
 
   expect(getRecords(trail, 'events').map((event) => event['kind'])).toStrictEqual([
-    'needs-input',
+    'blocked',
     'started',
   ]);
 });

@@ -103,6 +103,7 @@ test('it reports SessionStart and then a permission notification through the rep
       payload: {
         hook_event_name: 'Notification',
         session_id: 'fake-1',
+        notification_type: 'permission_prompt',
         message: 'needs permission',
       },
     },

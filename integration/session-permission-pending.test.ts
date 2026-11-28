@@ -44,7 +44,24 @@ async function setupTest() {
     });
   };
 
-  return { daemon, sessionID, sendNotification };
+  // A notice that is no permission prompt sets no state, so a later report that does show tells
+  // when the daemon has read it.
+  const sendNoticeThatSetsNoState = async (type: string, message: string) => {
+    await daemon.sendHookLines({
+      atcId: sessionID,
+      agent: 'claude',
+      event: 'Notification',
+      payload: { message, notification_type: type, session_id: 'agent-session-notice' },
+    });
+
+    await waitFor(async () => {
+      const listed = await daemon.client.sendRequest('session.list');
+
+      expect(JSON.stringify(listed)).toInclude('agent-session-notice');
+    });
+  };
+
+  return { daemon, sessionID, sendNotification, sendNoticeThatSetsNoState };
 }
 
 test('it refuses a submitted line while a permission prompt is pending', async () => {
@@ -82,7 +99,7 @@ test('it takes a submitted line again once the session moves on', async () => {
 test('it takes a submitted line while an idle notification is pending', async () => {
   const ctx = await setupTest();
 
-  await ctx.sendNotification('idle_prompt', 'Claude is waiting for your input');
+  await ctx.sendNoticeThatSetsNoState('idle_prompt', 'Claude is waiting for your input');
 
   const submitted = await ctx.daemon.client.sendRequest('session.submit', {
     session: ctx.sessionID,
@@ -132,7 +149,7 @@ test('it keeps refusing a submitted line after a notification of another type', 
   const ctx = await setupTest();
 
   await ctx.sendNotification('permission_prompt', 'Claude needs your permission to use Bash');
-  await ctx.sendNotification('agent_completed', 'A background agent finished');
+  await ctx.sendNoticeThatSetsNoState('agent_completed', 'A background agent finished');
 
   expect(
     ctx.daemon.client.sendRequest('session.submit', { session: ctx.sessionID, text: 'no' }),
@@ -150,27 +167,18 @@ test('it keeps refusing a submitted line after a client attaches', async () => {
     rows: 24,
   });
 
-  await waitFor(async () => {
-    const listed = await ctx.daemon.client.sendRequest('session.list');
-
-    expect(JSON.stringify(listed)).not.toInclude('needs_you');
-  });
-
   expect(
     ctx.daemon.client.sendRequest('session.submit', { session: ctx.sessionID, text: 'no' }),
   ).rejects.toMatchObject({ code: 'permission_pending' });
 });
 
-test('it takes a submitted line again after an idle notice', async () => {
+test('it keeps refusing a submitted line after an idle notice, which sets no state', async () => {
   const ctx = await setupTest();
 
   await ctx.sendNotification('permission_prompt', 'Claude needs your permission to use Bash');
-  await ctx.sendNotification('idle_prompt', 'Claude is waiting for your input');
+  await ctx.sendNoticeThatSetsNoState('idle_prompt', 'Claude is waiting for your input');
 
-  const submitted = await ctx.daemon.client.sendRequest('session.submit', {
-    session: ctx.sessionID,
-    text: 'go',
-  });
-
-  expect(submitted).toStrictEqual({});
+  expect(
+    ctx.daemon.client.sendRequest('session.submit', { session: ctx.sessionID, text: 'no' }),
+  ).rejects.toMatchObject({ code: 'permission_pending' });
 });

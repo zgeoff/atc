@@ -17,7 +17,6 @@ export interface MirrorSession {
   lastAttachedAt: number;
   repoRoot: string;
   state: SessionViewState;
-  unread: boolean;
   lastMsg: string;
   createdAt: number;
   kind: 'pty' | 'headless';
@@ -50,7 +49,6 @@ const REQUIRED_MIRROR_FIELDS_SCHEMA = z.looseObject({
   name: z.string(),
   cwd: z.string(),
   state: z.string(),
-  unread: z.boolean(),
   lastMsg: z.string(),
   createdAt: z.number(),
   alive: z.boolean(),
@@ -76,7 +74,6 @@ export function toMirrorSession(value: unknown, daemon: DaemonName): MirrorSessi
       typeof record['lastAttachedAt'] === 'number' ? record['lastAttachedAt'] : record.createdAt,
     repoRoot: typeof record['repoRoot'] === 'string' ? record['repoRoot'] : record.cwd,
     state: parseSessionState(record.state),
-    unread: record.unread,
     lastMsg: record.lastMsg,
     createdAt: record.createdAt,
     kind: record['kind'] === 'headless' ? 'headless' : 'pty',
@@ -103,7 +100,14 @@ function getTargetID(locator: unknown): string {
   return 'local';
 }
 
-const SESSION_STATES: readonly SessionState[] = ['running', 'needs_you', 'done', 'exited'];
+const SESSION_STATES: readonly SessionState[] = [
+  'idle',
+  'working',
+  'blocked',
+  'done',
+  'error',
+  'exited',
+];
 
 // A state that a newer daemon adds shows as unknown.
 function parseSessionState(state: string): SessionViewState {

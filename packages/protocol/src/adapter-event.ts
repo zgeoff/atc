@@ -1,13 +1,13 @@
 import type { AgentSessionID } from '@atcx/contract';
 
 export interface AdapterEvent {
-  kind: 'started' | 'needs-input' | 'turn-done' | 'prompt-submitted' | 'ended' | 'heartbeat';
+  // a heartbeat carries a report that sets no state and leaves no row in the event trail
+  kind: 'started' | 'working' | 'done' | 'blocked' | 'error' | 'ended' | 'heartbeat';
   agentSessionID?: AgentSessionID;
   message?: string;
 
-  permissionPending?: boolean;
-
-  turnFailed?: boolean;
+  // what a blocked event waits for; set only on a blocked event
+  blockedKind?: 'permission' | 'question' | 'auth';
 
   detail?: string;
 

@@ -191,7 +191,7 @@ test('it lists an ejected session as a running headless session', async () => {
 
   const listed = await ctx.daemon.client.sendRequest('session.list');
 
-  expect(listed['sessions']).toMatchObject([{ kind: 'headless', alive: true, state: 'running' }]);
+  expect(listed['sessions']).toMatchObject([{ kind: 'headless', alive: true, state: 'working' }]);
 });
 
 test('it starts the headless run of an ejected workspace session without its workspace credential', async () => {
@@ -268,7 +268,7 @@ test('it reports a finished headless turn as done', async () => {
   });
 });
 
-test('it reports a stuck headless turn as needs_you', async () => {
+test('it reports a failed headless turn as an error', async () => {
   const ctx = await setupTest();
 
   const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
@@ -287,7 +287,7 @@ test('it reports a stuck headless turn as needs_you', async () => {
 
   const run = await ctx.waitForRun(0);
 
-  run.events.onNeedsYou('stuck on a decision');
+  run.events.onFailed('stuck on a decision');
 
   await waitFor(() => {
     expect(
@@ -296,7 +296,7 @@ test('it reports a stuck headless turn as needs_you', async () => {
         .map((event) => event.session),
     ).toPartiallyContain({
       id: sessionID,
-      state: 'needs_you',
+      state: 'error',
       lastMsg: 'stuck on a decision',
     });
   });
@@ -400,7 +400,7 @@ test("it records a headless turn's prompt in the event trail", async () => {
   });
 
   expect(started['events']).toStrictEqual([
-    expect.objectContaining({ session: sessionID, kind: 'prompt-submitted', detail: 'keep going' }),
+    expect.objectContaining({ session: sessionID, kind: 'working', detail: 'keep going' }),
   ]);
 });
 
@@ -441,7 +441,7 @@ test("it records a headless turn's finish in the event trail", async () => {
   });
 
   expect(finished['events']).toStrictEqual([
-    expect.objectContaining({ session: sessionID, kind: 'turn-done', detail: 'all green' }),
+    expect.objectContaining({ session: sessionID, kind: 'done', detail: 'all green' }),
   ]);
 });
 
@@ -474,7 +474,7 @@ test('it records a stuck headless turn as needs-input in the event trail', async
 
   const run = await ctx.waitForRun(0);
 
-  run.events.onNeedsYou('stuck on a decision');
+  run.events.onFailed('stuck on a decision');
 
   const stuck = await ctx.daemon.client.sendRequest('events.read', {
     cursor: started['cursor'],
@@ -484,7 +484,7 @@ test('it records a stuck headless turn as needs-input in the event trail', async
   expect(stuck['events']).toStrictEqual([
     expect.objectContaining({
       session: sessionID,
-      kind: 'needs-input',
+      kind: 'error',
       detail: 'stuck on a decision',
     }),
   ]);
@@ -613,7 +613,7 @@ test('it adopts a headless session back into a terminal', async () => {
   expect(adopted).toStrictEqual({});
 
   expect(listed).toMatchObject({
-    sessions: [{ id: sessionID, kind: 'pty', alive: true, state: 'running' }],
+    sessions: [{ id: sessionID, kind: 'pty', alive: true, state: 'working' }],
   });
 });
 
@@ -758,7 +758,7 @@ test('it keeps the headless run of a session whose adopt is refused for a plugin
   expect(headless.runs.map((run) => run.stopped)).toStrictEqual([false]);
 
   expect(listed['sessions']).toMatchObject([
-    { id: sessionID, kind: 'headless', alive: true, state: 'running' },
+    { id: sessionID, kind: 'headless', alive: true, state: 'working' },
   ]);
 });
 
@@ -848,7 +848,7 @@ test("it keeps the headless run of a session whose adopt is refused for a plugin
   expect(headless.runs.map((run) => run.stopped)).toStrictEqual([false]);
 
   expect(listed['sessions']).toMatchObject([
-    { id: sessionID, kind: 'headless', alive: true, state: 'running' },
+    { id: sessionID, kind: 'headless', alive: true, state: 'working' },
   ]);
 });
 

@@ -3,6 +3,7 @@ import type { ExecutionCapability, HarnessHandle } from '@atc/plugin-api';
 import type { SessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
+import { applySessionState } from './apply-session-state';
 import type { SessionRegistry } from './create-session-registry';
 import type { Session } from './session';
 import type { SessionCallbacks } from './session-callbacks';
@@ -92,7 +93,9 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
     session.pty.detach();
 
     session.pty = null;
-    session.state = 'exited';
+
+    applySessionState(session, 'exited');
+
     session.lastMsg = 'asleep';
     session.desired = 'sleep';
     session.attachment = 'detached';
@@ -114,7 +117,8 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
       return;
     }
 
-    session.state = 'exited';
+    applySessionState(session, 'exited');
+
     session.lastMsg = 'killed';
     session.desired = 'stop';
 

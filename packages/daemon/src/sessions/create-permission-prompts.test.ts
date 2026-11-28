@@ -19,13 +19,13 @@ function setupTest() {
   return { emitted, permissions };
 }
 
-test('it opens a request when a session enters needs_you', () => {
+test('it opens a request when a session enters blocked', () => {
   const ctx = setupTest();
-  const session = buildMockSession({ id: toSessionID('s-1'), state: 'running' });
+  const session = buildMockSession({ id: toSessionID('s-1'), state: 'working' });
 
   ctx.permissions.recordSessionEvent('added', session);
 
-  session.state = 'needs_you';
+  session.state = 'blocked';
   session.lastMsg = 'Allow the edit?';
 
   ctx.permissions.recordSessionEvent('state', session);
@@ -35,9 +35,9 @@ test('it opens a request when a session enters needs_you', () => {
   ]);
 });
 
-test('it opens one request while a session stays in needs_you', () => {
+test('it opens one request while a session stays in blocked', () => {
   const ctx = setupTest();
-  const session = buildMockSession({ id: toSessionID('s-1'), state: 'needs_you' });
+  const session = buildMockSession({ id: toSessionID('s-1'), state: 'blocked' });
 
   ctx.permissions.recordSessionEvent('state', session);
   ctx.permissions.recordSessionEvent('state', session);
@@ -45,13 +45,13 @@ test('it opens one request while a session stays in needs_you', () => {
   expect(ctx.emitted).toHaveLength(1);
 });
 
-test('it dismisses the pending request when a session leaves needs_you', () => {
+test('it dismisses the pending request when a session leaves blocked', () => {
   const ctx = setupTest();
-  const session = buildMockSession({ id: toSessionID('s-1'), state: 'needs_you' });
+  const session = buildMockSession({ id: toSessionID('s-1'), state: 'blocked' });
 
   ctx.permissions.recordSessionEvent('state', session);
 
-  session.state = 'running';
+  session.state = 'working';
 
   ctx.permissions.recordSessionEvent('state', session);
 
@@ -60,7 +60,7 @@ test('it dismisses the pending request when a session leaves needs_you', () => {
 
 test('it dismisses the pending request of a removed session', () => {
   const ctx = setupTest();
-  const session = buildMockSession({ id: toSessionID('s-1'), state: 'needs_you' });
+  const session = buildMockSession({ id: toSessionID('s-1'), state: 'blocked' });
 
   ctx.permissions.recordSessionEvent('state', session);
   ctx.permissions.recordSessionEvent('removed', session);
@@ -73,7 +73,7 @@ test('it finds the session of an open request', () => {
 
   ctx.permissions.recordSessionEvent(
     'state',
-    buildMockSession({ id: toSessionID('s-1'), state: 'needs_you' }),
+    buildMockSession({ id: toSessionID('s-1'), state: 'blocked' }),
   );
 
   const [requested] = ctx.emitted;

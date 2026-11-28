@@ -156,7 +156,7 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
 
       // Typed text would confirm the option the permission prompt has highlighted. Attaching or a
       // screen check can change state while the prompt is still open, so only the flag is reliable.
-      if (session.permissionPending === true) {
+      if (session.state === 'blocked' && session.blockedKind === 'permission') {
         return Promise.resolve('permission_pending');
       }
 

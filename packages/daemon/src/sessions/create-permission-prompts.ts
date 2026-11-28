@@ -60,11 +60,11 @@ export function createPermissionPrompts(deps: PermissionPromptsDeps): Permission
 
       lastStates.set(session.id, session.state);
 
-      if (session.state === 'needs_you' && previous !== 'needs_you') {
+      if (session.state === 'blocked' && previous !== 'blocked') {
         registry.open(session.id, session.lastMsg, false);
       }
 
-      if (previous === 'needs_you' && session.state !== 'needs_you') {
+      if (previous === 'blocked' && session.state !== 'blocked') {
         registry.answerAll(session.id, 'dismissed');
       }
     },

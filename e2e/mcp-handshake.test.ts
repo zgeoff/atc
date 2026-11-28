@@ -141,7 +141,7 @@ test('it lists the fleet tools', async () => {
               "openWorldHint": false,
               "readOnlyHint": true,
             },
-            "description": "List the sessions atc hosts, or every daemon's sessions under the gateway, with each one's id, name, directory, agent, state, unread and pinned flags, and the parent of each sub-session. For one session's pending prompt and last reply, use atc_session_get. state is running (the agent is working), needs_you (the agent asked for a person, such as a permission prompt), done (the turn ended; it waits for the next prompt) or exited (no live process: it ended, or it sleeps inside a suspended host). The list keeps the order atc holds the sessions in and does not put pinned sessions first. A remote client sees only the sessions whose whole tree it reaches. Under the gateway, daemons holds each daemon's state, so a daemon that is down never reads as one with no sessions.",
+            "description": "List the sessions atc hosts, or every daemon's sessions under the gateway, with each one's id, name, directory, agent, state, blockedKind, progress and pinned flag, and the parent of each sub-session. For one session's pending prompt and last reply, use atc_session_get. state is idle (the agent waits for a prompt and has nothing unseen), working (the agent is working), blocked (the agent waits for a person, such as at a permission prompt; blockedKind says what for, permission, question or auth, and is absent when atc does not know), done (a turn ended and no one has looked yet; opening the session in the terminal UI or atc_session_mark_read moves it to idle), error (the last turn failed; it stays until the next prompt, and lastMsg holds the failure) or exited (no live process: it ended, or it sleeps inside a suspended host). The list keeps the order atc holds the sessions in and does not put pinned sessions first. A remote client sees only the sessions whose whole tree it reaches. Under the gateway, daemons holds each daemon's state, so a daemon that is down never reads as one with no sessions.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -183,6 +183,10 @@ test('it lists the fleet tools', async () => {
                       "alive": {
                         "description": "whether atc holds a live process for the session",
                         "type": "boolean",
+                      },
+                      "blockedKind": {
+                        "description": "permission, question or auth while state is blocked and atc knows the cause; absent in every other state. A later daemon may add a value",
+                        "type": "string",
                       },
                       "createdAt": {
                         "description": "when atc created the session, in epoch milliseconds",
@@ -253,13 +257,13 @@ test('it lists the fleet tools', async () => {
                         },
                         "type": "array",
                       },
-                      "state": {
-                        "description": "running, needs_you, done or exited; the atc_sessions_list description holds their meanings, and a later daemon may add a value",
-                        "type": "string",
+                      "progress": {
+                        "description": "how far the work has come, as a whole percent from 0 to 100; absent when the agent reports none",
+                        "type": "number",
                       },
-                      "unread": {
-                        "description": "whether the session has news no one has read",
-                        "type": "boolean",
+                      "state": {
+                        "description": "idle, working, blocked, done, error or exited; the atc_sessions_list description holds their meanings, and a later daemon may add a value",
+                        "type": "string",
                       },
                       "workspace": {
                         "description": "the repository and commit atc checked out for the session; absent without a workspace source",
@@ -272,7 +276,6 @@ test('it lists the fleet tools', async () => {
                       "cwd",
                       "agent",
                       "state",
-                      "unread",
                       "pinned",
                       "alive",
                       "kind",
@@ -524,6 +527,10 @@ test('it lists the fleet tools', async () => {
                   "description": "whether atc holds a live process for the session",
                   "type": "boolean",
                 },
+                "blockedKind": {
+                  "description": "permission, question or auth while state is blocked and atc knows the cause; absent in every other state. A later daemon may add a value",
+                  "type": "string",
+                },
                 "createdAt": {
                   "description": "when atc created the session, in epoch milliseconds",
                   "type": "number",
@@ -593,13 +600,13 @@ test('it lists the fleet tools', async () => {
                   },
                   "type": "array",
                 },
-                "state": {
-                  "description": "running, needs_you, done or exited; the atc_sessions_list description holds their meanings, and a later daemon may add a value",
-                  "type": "string",
+                "progress": {
+                  "description": "how far the work has come, as a whole percent from 0 to 100; absent when the agent reports none",
+                  "type": "number",
                 },
-                "unread": {
-                  "description": "whether the session has news no one has read",
-                  "type": "boolean",
+                "state": {
+                  "description": "idle, working, blocked, done, error or exited; the atc_sessions_list description holds their meanings, and a later daemon may add a value",
+                  "type": "string",
                 },
                 "warnings": {
                   "description": "what the workspace left behind, such as uncommitted changes; absent when there is none, and on a retry with the same idempotencyKey",
@@ -619,7 +626,6 @@ test('it lists the fleet tools', async () => {
                 "cwd",
                 "agent",
                 "state",
-                "unread",
                 "pinned",
                 "alive",
                 "kind",
@@ -1159,7 +1165,7 @@ test('it lists the fleet tools', async () => {
               "openWorldHint": false,
               "readOnlyHint": false,
             },
-            "description": "Clear a session's unread flag. Nothing else changes.",
+            "description": "Mark a finished session as seen: a session in state done moves to idle. A session in any other state keeps its state, so this never answers a blocked session or clears an error. Nothing else changes.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -1744,7 +1750,7 @@ test('it lists the fleet tools', async () => {
               "openWorldHint": false,
               "readOnlyHint": true,
             },
-            "description": "Read one session: its entry as atc_sessions_list shows it, the prompt it was spawned with, when atc last recorded activity for it, pending (an object with the agent's notification text while it is needs_you, such as "Claude needs your permission"; never a menu's options), result (the final reply of its latest finished turn) and sessionRecord (the scope atc recorded for it). atc_terminal_choose reads and answers a Claude Code menu, such as a permission prompt; a person answers any other agent's menu in the TUI. An unknown session, or one a remote client cannot reach, is refused with no_such_session.",
+            "description": "Read one session: its entry as atc_sessions_list shows it, the prompt it was spawned with, when atc last recorded activity for it, pending (an object with the agent's notification text while it is blocked, such as "Claude needs your permission"; never a menu's options), result (the final reply of its latest finished turn) and sessionRecord (the scope atc recorded for it). atc_terminal_choose reads and answers a Claude Code menu, such as a permission prompt; a person answers any other agent's menu in the TUI. An unknown session, or one a remote client cannot reach, is refused with no_such_session.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -1767,7 +1773,7 @@ test('it lists the fleet tools', async () => {
                   "type": "number",
                 },
                 "pending": {
-                  "description": "while the session is needs_you, { message } with the agent's notification text, such as "Claude needs your permission"; never a menu's options; else null",
+                  "description": "while the session is blocked, { message } with the agent's notification text, such as "Claude needs your permission"; never a menu's options; else null",
                   "properties": {
                     "message": {
                       "type": "string",
@@ -1806,6 +1812,10 @@ test('it lists the fleet tools', async () => {
                     "alive": {
                       "description": "whether atc holds a live process for the session",
                       "type": "boolean",
+                    },
+                    "blockedKind": {
+                      "description": "permission, question or auth while state is blocked and atc knows the cause; absent in every other state. A later daemon may add a value",
+                      "type": "string",
                     },
                     "createdAt": {
                       "description": "when atc created the session, in epoch milliseconds",
@@ -1890,13 +1900,13 @@ test('it lists the fleet tools', async () => {
                       },
                       "type": "array",
                     },
-                    "state": {
-                      "description": "running, needs_you, done or exited; the atc_sessions_list description holds their meanings, and a later daemon may add a value",
-                      "type": "string",
+                    "progress": {
+                      "description": "how far the work has come, as a whole percent from 0 to 100; absent when the agent reports none",
+                      "type": "number",
                     },
-                    "unread": {
-                      "description": "whether the session has news no one has read",
-                      "type": "boolean",
+                    "state": {
+                      "description": "idle, working, blocked, done, error or exited; the atc_sessions_list description holds their meanings, and a later daemon may add a value",
+                      "type": "string",
                     },
                     "workspace": {
                       "description": "the repository and commit atc checked out for the session; absent without a workspace source",
@@ -1909,7 +1919,6 @@ test('it lists the fleet tools', async () => {
                     "cwd",
                     "agent",
                     "state",
-                    "unread",
                     "pinned",
                     "alive",
                     "kind",
@@ -2040,7 +2049,7 @@ test('it lists the fleet tools', async () => {
               "openWorldHint": false,
               "readOnlyHint": true,
             },
-            "description": "Read the fleet's event feed: the one call to catch up on session state changes, the notes sessions send, and the progress of messages you sent, oldest first. To wait on one message, use atc_message_get; for a session's conversation itself, use atc_transcript_read. It holds session events (started, prompt-submitted, needs-input, turn-done, ended), message events (message-queued, message-delivered, message-answered with the full answer, cut at 64 KiB, message-unanswered, each with the message id), answer notice events under the sending session (notice-queued, notice-delivered, with the message id), notes (note, with its label and full text, cut at 64 KiB) and daemon restarts (daemon-restarted, with the restart's result). Only a local caller reading the whole fleet gets daemon restarts: a remote client, a read under the gateway and a read limited to one session never do. Pass the returned cursor on the next call; more true means the page stopped early, so read again at once. Without a cursor it returns the latest events, and more never counts the older ones. waitMs holds the call until an event arrives, up to 30000; use it instead of polling. session limits the read to one session; previewOnly true returns 600-character previews of notes and answers instead. atc deletes events older than 30 days, except the newest event of each session. A partial read says so: complete false or textError on a note or an answer, and, under the gateway, unavailable, started or truncated, with their meanings in the output schema.",
+            "description": "Read the fleet's event feed: the one call to catch up on session state changes, the notes sessions send, and the progress of messages you sent, oldest first. To wait on one message, use atc_message_get; for a session's conversation itself, use atc_transcript_read. It holds session events (started, working, blocked, done, error, ended), message events (message-queued, message-delivered, message-answered with the full answer, cut at 64 KiB, message-unanswered, each with the message id), answer notice events under the sending session (notice-queued, notice-delivered, with the message id), notes (note, with its label and full text, cut at 64 KiB) and daemon restarts (daemon-restarted, with the restart's result). Only a local caller reading the whole fleet gets daemon restarts: a remote client, a read under the gateway and a read limited to one session never do. Pass the returned cursor on the next call; more true means the page stopped early, so read again at once. Without a cursor it returns the latest events, and more never counts the older ones. waitMs holds the call until an event arrives, up to 30000; use it instead of polling. session limits the read to one session; previewOnly true returns 600-character previews of notes and answers instead. atc deletes events older than 30 days, except the newest event of each session. A partial read says so: complete false or textError on a note or an answer, and, under the gateway, unavailable, started or truncated, with their meanings in the output schema.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,

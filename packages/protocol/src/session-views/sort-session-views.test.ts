@@ -4,14 +4,14 @@ import { sortSessionViews } from './sort-session-views';
 
 test('it leads with pinned sessions in most-recently-attached order', () => {
   const fleet = [
-    buildMockSortableSessionView({ id: 'busy', state: 'running', lastAttachedAt: 9 }),
+    buildMockSortableSessionView({ id: 'busy', state: 'working', lastAttachedAt: 9 }),
     buildMockSortableSessionView({
       id: 'pinned-old',
-      state: 'running',
+      state: 'working',
       pinned: true,
       lastAttachedAt: 1,
     }),
-    buildMockSortableSessionView({ id: 'urgent', state: 'needs_you', lastAttachedAt: 5 }),
+    buildMockSortableSessionView({ id: 'urgent', state: 'blocked', lastAttachedAt: 5 }),
     buildMockSortableSessionView({
       id: 'pinned-new',
       state: 'done',
@@ -25,13 +25,29 @@ test('it leads with pinned sessions in most-recently-attached order', () => {
   expect(ids).toStrictEqual(['pinned-new', 'pinned-old', 'urgent', 'busy']);
 });
 
+test('it orders every state: blocked, error, done, working, idle, exited, unknown', () => {
+  const fleet = [
+    buildMockSortableSessionView({ id: 'unknown', state: 'unknown' }),
+    buildMockSortableSessionView({ id: 'exited', state: 'exited' }),
+    buildMockSortableSessionView({ id: 'idle', state: 'idle' }),
+    buildMockSortableSessionView({ id: 'working', state: 'working' }),
+    buildMockSortableSessionView({ id: 'done', state: 'done' }),
+    buildMockSortableSessionView({ id: 'error', state: 'error' }),
+    buildMockSortableSessionView({ id: 'blocked', state: 'blocked' }),
+  ];
+
+  const ids = sortSessionViews(fleet).map((session) => session.id);
+
+  expect(ids).toStrictEqual(['blocked', 'error', 'done', 'working', 'idle', 'exited', 'unknown']);
+});
+
 test('it orders unpinned sessions by urgency, then most recently attached', () => {
   const fleet = [
     buildMockSortableSessionView({ id: 'dead', state: 'exited', lastAttachedAt: 9 }),
-    buildMockSortableSessionView({ id: 'busy-stale', state: 'running', lastAttachedAt: 1 }),
-    buildMockSortableSessionView({ id: 'busy-fresh', state: 'running', lastAttachedAt: 8 }),
+    buildMockSortableSessionView({ id: 'busy-stale', state: 'working', lastAttachedAt: 1 }),
+    buildMockSortableSessionView({ id: 'busy-fresh', state: 'working', lastAttachedAt: 8 }),
     buildMockSortableSessionView({ id: 'finished', state: 'done', lastAttachedAt: 2 }),
-    buildMockSortableSessionView({ id: 'urgent', state: 'needs_you', lastAttachedAt: 3 }),
+    buildMockSortableSessionView({ id: 'urgent', state: 'blocked', lastAttachedAt: 3 }),
   ];
 
   const ids = sortSessionViews(fleet).map((session) => session.id);
@@ -41,14 +57,14 @@ test('it orders unpinned sessions by urgency, then most recently attached', () =
 
 test('it lists a sub-session directly under its parent', () => {
   const fleet = [
-    buildMockSortableSessionView({ id: 'other', state: 'running', lastAttachedAt: 9 }),
+    buildMockSortableSessionView({ id: 'other', state: 'working', lastAttachedAt: 9 }),
     buildMockSortableSessionView({
       id: 'worker',
       parent: 'wrangler',
-      state: 'running',
+      state: 'working',
       lastAttachedAt: 8,
     }),
-    buildMockSortableSessionView({ id: 'wrangler', state: 'running', lastAttachedAt: 1 }),
+    buildMockSortableSessionView({ id: 'wrangler', state: 'working', lastAttachedAt: 1 }),
   ];
 
   const ids = sortSessionViews(fleet).map((session) => session.id);
@@ -62,10 +78,10 @@ test('it never moves a parent for the attention of its sub-sessions', () => {
     buildMockSortableSessionView({
       id: 'worker',
       parent: 'wrangler',
-      state: 'needs_you',
+      state: 'blocked',
       lastAttachedAt: 8,
     }),
-    buildMockSortableSessionView({ id: 'wrangler', state: 'running', lastAttachedAt: 1 }),
+    buildMockSortableSessionView({ id: 'wrangler', state: 'working', lastAttachedAt: 1 }),
   ];
 
   const ids = sortSessionViews(fleet).map((session) => session.id);
@@ -75,17 +91,17 @@ test('it never moves a parent for the attention of its sub-sessions', () => {
 
 test('it orders sub-sessions by urgency among their siblings', () => {
   const fleet = [
-    buildMockSortableSessionView({ id: 'wrangler', state: 'running', lastAttachedAt: 1 }),
+    buildMockSortableSessionView({ id: 'wrangler', state: 'working', lastAttachedAt: 1 }),
     buildMockSortableSessionView({
       id: 'idle',
       parent: 'wrangler',
-      state: 'running',
+      state: 'working',
       lastAttachedAt: 3,
     }),
     buildMockSortableSessionView({
       id: 'urgent',
       parent: 'wrangler',
-      state: 'needs_you',
+      state: 'blocked',
       lastAttachedAt: 2,
     }),
     buildMockSortableSessionView({
@@ -103,11 +119,11 @@ test('it orders sub-sessions by urgency among their siblings', () => {
 
 test('it ranks a sub-session whose parent is not listed as a top-level row', () => {
   const fleet = [
-    buildMockSortableSessionView({ id: 'busy', state: 'running', lastAttachedAt: 9 }),
+    buildMockSortableSessionView({ id: 'busy', state: 'working', lastAttachedAt: 9 }),
     buildMockSortableSessionView({
       id: 'orphan',
       parent: 'gone',
-      state: 'needs_you',
+      state: 'blocked',
       lastAttachedAt: 1,
     }),
   ];
@@ -119,16 +135,16 @@ test('it ranks a sub-session whose parent is not listed as a top-level row', () 
 
 test('it keeps a pinned parent and its sub-sessions together at the top', () => {
   const fleet = [
-    buildMockSortableSessionView({ id: 'urgent', state: 'needs_you', lastAttachedAt: 9 }),
+    buildMockSortableSessionView({ id: 'urgent', state: 'blocked', lastAttachedAt: 9 }),
     buildMockSortableSessionView({
       id: 'worker',
       parent: 'wrangler',
-      state: 'running',
+      state: 'working',
       lastAttachedAt: 8,
     }),
     buildMockSortableSessionView({
       id: 'wrangler',
-      state: 'running',
+      state: 'working',
       pinned: true,
       lastAttachedAt: 1,
     }),
@@ -162,7 +178,7 @@ test.each([
   },
 ] as const)('it lists every session once, with $title', (row) => {
   const fleet = Object.entries(row.parents).map(([id, parent], index) =>
-    buildMockSortableSessionView({ id, parent, state: 'running', lastAttachedAt: 9 - index }),
+    buildMockSortableSessionView({ id, parent, state: 'working', lastAttachedAt: 9 - index }),
   );
 
   const ids = sortSessionViews(fleet).map((session) => session.id);

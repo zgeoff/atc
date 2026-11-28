@@ -15,7 +15,7 @@ import type {
 import type { TrailEntry } from '../events/trail-entry';
 import type { StateStoreSchema } from '../sqlite/state-store-schema';
 
-const ATTENTION_KINDS = ['turn-done', 'needs-input', 'prompt-submitted'] as const;
+const ATTENTION_KINDS = ['working', 'blocked', 'done', 'error'] as const;
 
 export type AttentionKind = (typeof ATTENTION_KINDS)[number];
 

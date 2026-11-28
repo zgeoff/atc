@@ -37,7 +37,7 @@ export async function restartDaemon(
   }
 
   const interrupted = (plan.sessions ?? [])
-    .filter((session) => session.state === 'running')
+    .filter((session) => session.state === 'working')
     .map((session) => ({ name: session.name, id: session.id }));
 
   const snapshot =

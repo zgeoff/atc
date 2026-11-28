@@ -451,7 +451,7 @@ test('it refuses a session without kill each tool that stops, forgets, rebinds o
     'unauthorized',
   ]);
 
-  expect(listed['sessions']).toPartiallyContain({ id: worker, state: 'running' });
+  expect(listed['sessions']).toPartiallyContain({ id: worker, state: 'working' });
 });
 
 test("it lets a session with kill add to its sub-session's scope", async () => {

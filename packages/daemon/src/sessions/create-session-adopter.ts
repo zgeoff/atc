@@ -5,6 +5,7 @@ import { AtcError } from '@atcx/contract/light';
 import type { AuthSetup } from '../auth/create-auth-setup';
 import type { HarnessAuthSetup, HarnessPlan } from '../auth/types';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
+import { applySessionState } from './apply-session-state';
 import { buildHarnessEnv } from './build-harness-env';
 import { buildRecordSubject } from './build-record-subject';
 import type { HarnessFates } from './create-harness-fates';
@@ -146,7 +147,8 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
       // every path that starts no harness must write that state before the adopt answers.
       try {
         if (session.pty === null) {
-          session.state = 'exited';
+          applySessionState(session, 'exited');
+
           session.lastMsg = 'killed';
           session.desired = 'stop';
 
@@ -419,7 +421,7 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
         return;
       }
 
-      session.state = reattachedState;
+      applySessionState(session, reattachedState);
 
       callbacks.onEvent('state', session);
       fleet.emitChange();

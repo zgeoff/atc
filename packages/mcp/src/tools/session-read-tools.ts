@@ -197,7 +197,7 @@ const SESSION_GET_OUTPUT: Readonly<Record<string, unknown>> = {
     pending: {
       type: ['object', 'null'],
       description:
-        'while the session is needs_you, { message } with the agent\'s notification text, such as "Claude needs your permission"; never a menu\'s options; else null',
+        'while the session is blocked, { message } with the agent\'s notification text, such as "Claude needs your permission"; never a menu\'s options; else null',
       properties: { message: { type: 'string' } },
     },
     result: {
@@ -256,7 +256,7 @@ export const SESSION_READ_TOOLS: readonly MCPToolDefinition[] = [
     annotations: TOOL_ANNOTATIONS.readOnly,
     scope: 'read',
     description:
-      "Read one session: its entry as atc_sessions_list shows it, the prompt it was spawned with, when atc last recorded activity for it, pending (an object with the agent's notification text while it is needs_you, such as \"Claude needs your permission\"; never a menu's options), result (the final reply of its latest finished turn) and sessionRecord (the scope atc recorded for it). atc_terminal_choose reads and answers a Claude Code menu, such as a permission prompt; a person answers any other agent's menu in the TUI. An unknown session, or one a remote client cannot reach, is refused with no_such_session.",
+      "Read one session: its entry as atc_sessions_list shows it, the prompt it was spawned with, when atc last recorded activity for it, pending (an object with the agent's notification text while it is blocked, such as \"Claude needs your permission\"; never a menu's options), result (the final reply of its latest finished turn) and sessionRecord (the scope atc recorded for it). atc_terminal_choose reads and answers a Claude Code menu, such as a permission prompt; a person answers any other agent's menu in the TUI. An unknown session, or one a remote client cannot reach, is refused with no_such_session.",
     inputSchema: SESSION_INPUT,
     outputSchema: SESSION_GET_OUTPUT,
   },
@@ -274,7 +274,7 @@ export const SESSION_READ_TOOLS: readonly MCPToolDefinition[] = [
     annotations: TOOL_ANNOTATIONS.readOnly,
     scope: 'read',
     description:
-      "Read the fleet's event feed: the one call to catch up on session state changes, the notes sessions send, and the progress of messages you sent, oldest first. To wait on one message, use atc_message_get; for a session's conversation itself, use atc_transcript_read. It holds session events (started, prompt-submitted, needs-input, turn-done, ended), message events (message-queued, message-delivered, message-answered with the full answer, cut at 64 KiB, message-unanswered, each with the message id), answer notice events under the sending session (notice-queued, notice-delivered, with the message id), notes (note, with its label and full text, cut at 64 KiB) and daemon restarts (daemon-restarted, with the restart's result). Only a local caller reading the whole fleet gets daemon restarts: a remote client, a read under the gateway and a read limited to one session never do. Pass the returned cursor on the next call; more true means the page stopped early, so read again at once. Without a cursor it returns the latest events, and more never counts the older ones. waitMs holds the call until an event arrives, up to 30000; use it instead of polling. session limits the read to one session; previewOnly true returns 600-character previews of notes and answers instead. atc deletes events older than 30 days, except the newest event of each session. A partial read says so: complete false or textError on a note or an answer, and, under the gateway, unavailable, started or truncated, with their meanings in the output schema.",
+      "Read the fleet's event feed: the one call to catch up on session state changes, the notes sessions send, and the progress of messages you sent, oldest first. To wait on one message, use atc_message_get; for a session's conversation itself, use atc_transcript_read. It holds session events (started, working, blocked, done, error, ended), message events (message-queued, message-delivered, message-answered with the full answer, cut at 64 KiB, message-unanswered, each with the message id), answer notice events under the sending session (notice-queued, notice-delivered, with the message id), notes (note, with its label and full text, cut at 64 KiB) and daemon restarts (daemon-restarted, with the restart's result). Only a local caller reading the whole fleet gets daemon restarts: a remote client, a read under the gateway and a read limited to one session never do. Pass the returned cursor on the next call; more true means the page stopped early, so read again at once. Without a cursor it returns the latest events, and more never counts the older ones. waitMs holds the call until an event arrives, up to 30000; use it instead of polling. session limits the read to one session; previewOnly true returns 600-character previews of notes and answers instead. atc deletes events older than 30 days, except the newest event of each session. A partial read says so: complete false or textError on a note or an answer, and, under the gateway, unavailable, started or truncated, with their meanings in the output schema.",
     inputSchema: EVENTS_READ_INPUT,
     outputSchema: EVENTS_OUTPUT,
   },

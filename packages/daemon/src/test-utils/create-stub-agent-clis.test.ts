@@ -75,6 +75,7 @@ test('it reports a Claude start and its permission prompt under the agent its ho
       payload: {
         hook_event_name: 'Notification',
         session_id: 'fake-1',
+        notification_type: 'permission_prompt',
         message: 'needs permission',
       },
     },

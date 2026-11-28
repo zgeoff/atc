@@ -44,7 +44,7 @@ test('it backs up a running daemon to a file that a fresh daemon restores with e
 
   await waitForEvent(events, {
     ev: 'SessionState',
-    session: { name: 'kept running', state: 'needs_you' },
+    session: { name: 'kept running', state: 'blocked' },
   });
 
   ctx.source.agents.useOwnID();
@@ -58,7 +58,7 @@ test('it backs up a running daemon to a file that a fresh daemon restores with e
 
   await waitForEvent(events, {
     ev: 'SessionState',
-    session: { name: 'killed before the backup', state: 'needs_you' },
+    session: { name: 'killed before the backup', state: 'blocked' },
   });
 
   await client.sendRequest('session.kill', {

@@ -220,7 +220,7 @@ test('it spawns an agent whose binary is missing here on the imp target', async 
   expect(getRecord(spawned, 'session')).toMatchObject({
     agent: 'claude',
     locator: { targetID: 'box' },
-    state: 'running',
+    state: 'working',
   });
 });
 

@@ -10,7 +10,7 @@ test('it reports a harness that holds a terminal as running', () => {
       suspended: false,
       hasHarness: true,
       kind: 'pty',
-      state: 'needs_you',
+      state: 'blocked',
     }),
   ).toStrictEqual({ desired: 'run', vm: 'none', harness: 'running', attachment: 'local' });
 });
@@ -24,7 +24,7 @@ test('it reports a live headless run as a running harness', () => {
       suspended: false,
       hasHarness: false,
       kind: 'headless',
-      state: 'running',
+      state: 'working',
     }),
   ).toStrictEqual({ desired: 'run', vm: 'none', harness: 'running', attachment: 'local' });
 });

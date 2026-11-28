@@ -28,7 +28,15 @@ test('it prints the user statusline command and nothing else', async () => {
 
   writeFileSync(
     paths.statusFile,
-    JSON.stringify({ needs_you: 2, running: 1, done: 0, exited: 0, urgent: 'auth-bug' }),
+    JSON.stringify({
+      idle: 0,
+      working: 1,
+      blocked: 2,
+      done: 0,
+      error: 0,
+      exited: 0,
+      urgent: 'auth-bug',
+    }),
   );
 
   const subprocess = await run([process.execPath, readSourceEntry('atc'), 'statusline'], {

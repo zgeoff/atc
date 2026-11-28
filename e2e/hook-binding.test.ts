@@ -25,7 +25,12 @@ test('it keeps a live terminal alive when its session reports an end', async () 
   const ctx = await setupTest();
 
   ctx.agents.loadEvents('claude', [
-    { hook_event_name: 'Notification', session_id: 'fake-1', message: 'needs permission' },
+    {
+      hook_event_name: 'Notification',
+      session_id: 'fake-1',
+      notification_type: 'permission_prompt',
+      message: 'needs permission',
+    },
     { hook_event_name: 'SessionEnd', session_id: 'fake-1' },
   ]);
 
@@ -38,10 +43,10 @@ test('it keeps a live terminal alive when its session reports an end', async () 
 
   const listed = await ctx.daemon.client.sendRequest('session.list');
 
-  expect(ended).toMatchObject({ session: { alive: true, kind: 'pty', state: 'needs_you' } });
+  expect(ended).toMatchObject({ session: { alive: true, kind: 'pty', state: 'blocked' } });
 
   expect(listed).toMatchObject({
-    sessions: [{ alive: true, state: 'needs_you', lastMsg: 'session ended' }],
+    sessions: [{ alive: true, state: 'blocked', lastMsg: 'session ended' }],
   });
 });
 
@@ -147,7 +152,7 @@ test('it ignores a grok hook event that names a subagent', async () => {
 
   const listed = await ctx.daemon.client.sendRequest('session.list');
 
-  expect(listed).toMatchObject({ sessions: [{ id, state: 'running', agent: 'grok' }] });
+  expect(listed).toMatchObject({ sessions: [{ id, state: 'working', agent: 'grok' }] });
 });
 
 test('it keeps a gone terminal exited when a late end and start arrive', async () => {
@@ -221,7 +226,7 @@ test('it keeps a grok session needing you when an idle notification follows a pe
 
   const id = getString(getRecord(ok, 'session'), 'id');
 
-  await waitForEvent(ctx.daemon.events, { ev: 'SessionState', session: { state: 'needs_you' } });
+  await waitForEvent(ctx.daemon.events, { ev: 'SessionState', session: { state: 'blocked' } });
 
   updateEnv('ATC_SESSION_ID', id);
   updateEnv('ATC_SOCKET', ctx.daemon.reporterSocketPath);
@@ -248,7 +253,7 @@ test('it keeps a grok session needing you when an idle notification follows a pe
 
   const listed = await ctx.daemon.client.sendRequest('session.list');
 
-  expect(listed).toMatchObject({ sessions: [{ id, state: 'needs_you', agent: 'grok' }] });
+  expect(listed).toMatchObject({ sessions: [{ id, state: 'blocked', agent: 'grok' }] });
 });
 
 test('it keeps a nested codex harness from rebinding or answering for the claude session it runs in', async () => {
@@ -262,7 +267,7 @@ test('it keeps a nested codex harness from rebinding or answering for the claude
 
   const id = getString(getRecord(spawned, 'session'), 'id');
 
-  await waitForEvent(ctx.daemon.events, { ev: 'SessionState', session: { state: 'needs_you' } });
+  await waitForEvent(ctx.daemon.events, { ev: 'SessionState', session: { state: 'blocked' } });
 
   void runTap(id, ctx.daemon.build, {
     socketPath: ctx.daemon.socketPath,
@@ -321,7 +326,7 @@ test('it keeps a nested codex harness from rebinding or answering for the claude
   const message = await ctx.daemon.client.sendRequest('message.get', { message: messageID });
 
   expect(record).toMatchObject({
-    session: { agentSessionID: 'fake-1', state: 'needs_you', lastMsg: 'needs permission' },
+    session: { agentSessionID: 'fake-1', state: 'blocked', lastMsg: 'needs permission' },
     result: null,
   });
 
@@ -340,7 +345,7 @@ test('it drops a hook line without an agent at a session whose own hooks carry o
 
   const id = getString(getRecord(spawned, 'session'), 'id');
 
-  await waitForEvent(ctx.daemon.events, { ev: 'SessionState', session: { state: 'needs_you' } });
+  await waitForEvent(ctx.daemon.events, { ev: 'SessionState', session: { state: 'blocked' } });
 
   updateEnv('ATC_SESSION_ID', id);
   updateEnv('ATC_SOCKET', ctx.daemon.reporterSocketPath);
@@ -364,7 +369,7 @@ test('it drops a hook line without an agent at a session whose own hooks carry o
   const record = await ctx.daemon.client.sendRequest('session.get', { session: id });
 
   expect(record).toMatchObject({
-    session: { agentSessionID: 'fake-1', state: 'needs_you' },
+    session: { agentSessionID: 'fake-1', state: 'blocked' },
     result: null,
   });
 });
@@ -384,7 +389,7 @@ test.each(['resume', 'clear', 'compact'])(
 
     await waitForEvent(ctx.daemon.events, {
       ev: 'SessionState',
-      session: { state: 'needs_you' },
+      session: { state: 'blocked' },
     });
 
     updateEnv('ATC_SESSION_ID', id);

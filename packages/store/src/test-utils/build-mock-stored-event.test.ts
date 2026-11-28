@@ -8,7 +8,7 @@ test('it builds a default stored event', () => {
     at: expect.toBeNumber(),
     atcID: expect.toBeString(),
     agentSessionID: null,
-    kind: 'turn-done',
+    kind: 'done',
     detail: null,
   });
 });

@@ -26,7 +26,7 @@ test('it reads a notification hook as needing input', () => {
       undefined,
       { files: buildHostFiles(runLocalCommand, 'host-1'), agentHome: null },
     ),
-  ).toStrictEqual({ events: [{ kind: 'needs-input' }] });
+  ).toStrictEqual({ events: [{ kind: 'blocked' }] });
 });
 
 test.each(['UserPromptSubmit', 'Stop', 'SessionStart'])(
@@ -42,7 +42,7 @@ test.each(['UserPromptSubmit', 'Stop', 'SessionStart'])(
         undefined,
         { files: buildHostFiles(runLocalCommand, 'host-1'), agentHome: null },
       ),
-    ).toStrictEqual({ events: [{ kind: 'prompt-submitted' }] });
+    ).toStrictEqual({ events: [{ kind: 'working' }] });
   },
 );
 

@@ -79,7 +79,7 @@ export function buildListPanel(input: Readonly<PanelInput>, size: Size): PanelPl
     left: Math.floor((size.cols - width) / 2),
     top: Math.max(0, Math.floor((size.rows - 1 - height) / 2)),
     width,
-    isSpinning: sessions.some((row) => row.session.state === 'running'),
+    isSpinning: sessions.some((row) => row.session.state === 'working'),
     nextAgeChangeAtMs:
       plan.age > 0
         ? findEarliestAgeChange(content.lineSessions.slice(window.start, window.end), input.nowMs)

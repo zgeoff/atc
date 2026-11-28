@@ -270,7 +270,7 @@ test('it lists the four event types through the gateway for webhook delivery', a
 test('it delivers a signed event from a session on the second daemon under its gateway id', async () => {
   const ctx = await setupTest();
 
-  ctx.planHookEvents.mockReturnValue({ events: [{ kind: 'turn-done' }] });
+  ctx.planHookEvents.mockReturnValue({ events: [{ kind: 'done' }] });
 
   const chatGPT = await ctx.auth.admin.clients.add('ChatGPT', [
     'https://chatgpt.com/connector_platform_oauth_redirect',
@@ -357,7 +357,7 @@ test('it delivers a signed event from a session on the second daemon under its g
 test('it delivers the events of both daemons after the merged cursor a subscriber read before them', async () => {
   const ctx = await setupTest();
 
-  ctx.planHookEvents.mockReturnValue({ events: [{ kind: 'turn-done' }] });
+  ctx.planHookEvents.mockReturnValue({ events: [{ kind: 'done' }] });
 
   const chatGPT = await ctx.auth.admin.clients.add('ChatGPT', [
     'https://chatgpt.com/connector_platform_oauth_redirect',
@@ -447,7 +447,7 @@ test('it delivers the events of both daemons after the merged cursor a subscribe
 test('it retries a refused delivery through the gateway with the same webhook-id', async () => {
   const ctx = await setupTest();
 
-  ctx.planHookEvents.mockReturnValue({ events: [{ kind: 'turn-done' }] });
+  ctx.planHookEvents.mockReturnValue({ events: [{ kind: 'done' }] });
 
   const chatGPT = await ctx.auth.admin.clients.add('ChatGPT', [
     'https://chatgpt.com/connector_platform_oauth_redirect',
@@ -521,7 +521,7 @@ test('it retries a refused delivery through the gateway with the same webhook-id
 test('it removes a subscription through the gateway whose endpoint answers 410, and delivers it nothing more', async () => {
   const ctx = await setupTest();
 
-  ctx.planHookEvents.mockReturnValue({ events: [{ kind: 'turn-done' }] });
+  ctx.planHookEvents.mockReturnValue({ events: [{ kind: 'done' }] });
 
   const chatGPT = await ctx.auth.admin.clients.add('ChatGPT', [
     'https://chatgpt.com/connector_platform_oauth_redirect',

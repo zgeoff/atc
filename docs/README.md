@@ -24,7 +24,7 @@ How atc is built: the parts, what each one owns, and what holds whatever a calle
   it, protocol mismatches, the listeners and stopping
 - [Restarting the daemon](architecture/daemon/restart.md) — the restart worker, the unit path and
   the plain path, verifying the fleet, and one restart at a time
-- [Sessions](architecture/daemon/sessions.md) — attention from hooks, names, the lifecycle layers,
+- [Sessions](architecture/daemon/sessions.md) — state from hooks, names, the lifecycle layers,
   sub-sessions, ending a session and the headless handoff
 - [Fleet and restore](architecture/daemon/fleet-and-restore.md) — the state store, the fleet rows,
   the staggered restore and what each failure costs

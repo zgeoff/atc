@@ -27,8 +27,14 @@ export const SESSION_DESCRIPTOR_SCHEMA = z.object({
   id: z.string().transform((id) => toSessionID(id)),
   name: z.string(),
   cwd: z.string(),
-  state: z.enum(['running', 'needs_you', 'done', 'exited']),
-  unread: z.boolean(),
+  state: z.enum(['idle', 'working', 'blocked', 'done', 'error', 'exited']),
+
+  // what a blocked session waits for; absent in every other state, and when the daemon
+  // does not know the cause
+  blockedKind: z.enum(['permission', 'question', 'auth']).optional(),
+
+  // how far the work has come, as a whole percent; absent when the agent reports none
+  progress: z.number().int().min(0).max(100).optional(),
   lastMsg: z.string(),
   lastDetail: z.string().optional(),
 

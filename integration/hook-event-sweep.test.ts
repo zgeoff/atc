@@ -21,7 +21,7 @@ async function setupTest() {
               kind:
                 new Map<string, AdapterEvent['kind']>([
                   ['SessionStart', 'started'],
-                  ['Stop', 'turn-done'],
+                  ['Stop', 'done'],
                 ]).get(hook.event) ?? 'heartbeat',
             },
           ],
@@ -80,7 +80,7 @@ test('it removes expired trail rows when it starts', async () => {
   const rows = await ctx.store.readTrailRows();
 
   expect(rows.map((row) => ({ at: row.at, kind: row.kind }))).toStrictEqual([
-    { at: Date.parse('2026-02-10T00:00:00.000Z'), kind: 'turn-done' },
+    { at: Date.parse('2026-02-10T00:00:00.000Z'), kind: 'done' },
   ]);
 });
 
@@ -118,7 +118,7 @@ test('it removes expired trail rows on the sweep timer', async () => {
     const rows = await ctx.store.readTrailRows();
 
     expect(rows.map((row) => ({ at: row.at, kind: row.kind }))).toStrictEqual([
-      { at: Date.parse('2026-02-10T00:00:00.000Z'), kind: 'turn-done' },
+      { at: Date.parse('2026-02-10T00:00:00.000Z'), kind: 'done' },
     ]);
   });
 });
@@ -164,7 +164,7 @@ test('it reads the events a sweep keeps after a cursor from before the sweep', a
   const after = await ctx.daemon.client.sendRequest('events.read', { cursor: before['cursor'] });
 
   expect(after).toMatchObject({
-    events: [{ kind: 'turn-done', at: Date.parse('2026-02-10T00:00:00.000Z') }],
+    events: [{ kind: 'done', at: Date.parse('2026-02-10T00:00:00.000Z') }],
     more: false,
   });
 });

@@ -19,7 +19,7 @@ test('it binds a Claude session that reports its start through the stand-in', as
 
   const changed = await waitForEvent(stub.daemon.events, {
     ev: 'SessionState',
-    session: { state: 'needs_you' },
+    session: { state: 'blocked' },
   });
 
   expect(changed).toMatchObject({
@@ -57,7 +57,7 @@ test('it refuses a message to a started session without a tap once the grace it 
 
   const id = getString(getRecord(ok, 'session'), 'id');
 
-  await waitForEvent(stub.daemon.events, { ev: 'SessionState', session: { state: 'needs_you' } });
+  await waitForEvent(stub.daemon.events, { ev: 'SessionState', session: { state: 'blocked' } });
 
   expect(
     stub.daemon.client.sendRequest('session.message', { session: id, text: 'hello' }),
@@ -76,7 +76,7 @@ test('it registers the agents the config builds from the stand-in executables', 
     rows: 24,
   });
 
-  await waitForEvent(stub.daemon.events, { ev: 'SessionState', session: { state: 'needs_you' } });
+  await waitForEvent(stub.daemon.events, { ev: 'SessionState', session: { state: 'blocked' } });
 
   expect(stub.agents.sessions.map((session) => session.kind)).toStrictEqual(['grok']);
 });

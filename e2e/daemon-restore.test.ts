@@ -70,7 +70,7 @@ test('it restores the fleet cold after a daemon crash', async () => {
   await client.sendHello('atc/test');
   await client.sendRequest('session.spawn', { cwd: ctx.home, cols: 80, rows: 24 });
 
-  await waitForEvent(events, { ev: 'SessionState', session: { state: 'needs_you' } });
+  await waitForEvent(events, { ev: 'SessionState', session: { state: 'blocked' } });
 
   await daemon.restart('SIGKILL');
 
@@ -163,7 +163,7 @@ test('it restores a killed session as exited across a daemon restart', async () 
 
   const id = getString(getRecord(ok, 'session'), 'id');
 
-  await waitForEvent(events, { ev: 'SessionState', session: { state: 'needs_you' } });
+  await waitForEvent(events, { ev: 'SessionState', session: { state: 'blocked' } });
 
   await client.sendRequest('session.kill', { session: id });
 
@@ -495,7 +495,7 @@ test('it restores a grok session via grok --resume, not claude --resume', async 
     rows: 24,
   });
 
-  await waitForEvent(events, { ev: 'SessionState', session: { state: 'needs_you' } });
+  await waitForEvent(events, { ev: 'SessionState', session: { state: 'blocked' } });
 
   await daemon.restart('SIGKILL');
 

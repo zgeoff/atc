@@ -9,7 +9,6 @@ type DefaultedKey =
   | 'name'
   | 'cwd'
   | 'state'
-  | 'unread'
   | 'lastMsg'
   | 'agent'
   | 'pinned'
@@ -33,8 +32,7 @@ export function buildMockSessionDescriptor(
       id: toSessionID(faker.string.uuid()),
       name: faker.word.noun(),
       cwd,
-      state: 'running',
-      unread: false,
+      state: 'working',
       lastMsg: faker.lorem.sentence(),
       agent: 'claude',
       pinned: false,

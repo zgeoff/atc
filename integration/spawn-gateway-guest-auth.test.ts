@@ -288,7 +288,7 @@ test('it revives a suspended session after a rebind as a fresh guest process whe
 
   expect(running).toContain(join(session, 'auth-r2', 'settings.json'));
   expect(running).not.toContain(join(session, 'auth-r1', 'settings.json'));
-  expect(listed).toMatchObject({ sessions: [{ id, state: 'running' }] });
+  expect(listed).toMatchObject({ sessions: [{ id, state: 'working' }] });
 });
 
 test('it refuses to revive a revoked session and starts no harness under its old settings', async () => {

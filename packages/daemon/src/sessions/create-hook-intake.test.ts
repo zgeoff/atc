@@ -135,7 +135,7 @@ async function setupTest(config: SetupTestConfig) {
 }
 
 test('it records a hook line in the trail under the event its adapter planned', async () => {
-  const ctx = await setupTest({ hooks: { Stop: [{ kind: 'turn-done' }] } });
+  const ctx = await setupTest({ hooks: { Stop: [{ kind: 'done' }] } });
 
   const session = await ctx.manager.spawn({
     cwd: ctx.directory,
@@ -150,7 +150,7 @@ test('it records a hook line in the trail under the event its adapter planned', 
   await waitFor(async () => {
     const rows = await ctx.store.readLatestEvents(10, null);
 
-    expect(rows).toMatchObject([{ atcID: session.id, kind: 'turn-done' }]);
+    expect(rows).toMatchObject([{ atcID: session.id, kind: 'done' }]);
   });
 });
 
@@ -408,7 +408,7 @@ test('it records a wait the screen shows in the trail as a needs-input event', a
   expect(written).toBeTrue();
 
   expect(rows).toMatchObject([
-    { atcID: session.id, kind: 'needs-input', detail: 'waiting at a prompt' },
+    { atcID: session.id, kind: 'blocked', detail: 'waiting at a prompt' },
   ]);
 });
 
@@ -445,11 +445,11 @@ test('it records a headless turn in the trail under a synthetic event', async ()
     rows: 24,
   });
 
-  ctx.hooks.recordHeadlessTurnEvent(session.id, { kind: 'turn-done' });
+  ctx.hooks.recordHeadlessTurnEvent(session.id, { kind: 'done' });
 
   await waitFor(async () => {
     const rows = await ctx.store.readLatestEvents(10, null);
 
-    expect(rows).toMatchObject([{ atcID: session.id, kind: 'turn-done' }]);
+    expect(rows).toMatchObject([{ atcID: session.id, kind: 'done' }]);
   });
 });

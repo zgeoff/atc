@@ -8,7 +8,7 @@ export function buildMockStoredEvent(overrides: Partial<StoredEvent> = {}): Stor
     at: faker.date.past().getTime(),
     atcID: toSessionID(faker.string.uuid()),
     agentSessionID: null,
-    kind: 'turn-done',
+    kind: 'done',
     detail: null,
     ...overrides,
   };

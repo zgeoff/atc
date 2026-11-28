@@ -31,7 +31,7 @@ test('it spawns a session and broadcasts SessionAdded to every client', async ()
   });
 
   expect(added).toMatchObject({
-    session: { id: getRecord(ok, 'session')['id'], cwd: ctx.home, state: 'running' },
+    session: { id: getRecord(ok, 'session')['id'], cwd: ctx.home, state: 'working' },
   });
 });
 
@@ -42,7 +42,7 @@ test('it turns hook notifications into SessionState broadcasts', async () => {
 
   const changed = await waitForEvent(ctx.daemon.events, {
     ev: 'SessionState',
-    session: { state: 'needs_you' },
+    session: { state: 'blocked' },
   });
 
   const listed = await ctx.daemon.client.sendRequest('session.list');
@@ -50,7 +50,7 @@ test('it turns hook notifications into SessionState broadcasts', async () => {
   expect(changed).toMatchObject({ session: { lastMsg: 'needs permission' } });
 
   expect(listed).toMatchObject({
-    sessions: [{ state: 'needs_you', lastMsg: 'needs permission', agentSessionID: 'fake-1' }],
+    sessions: [{ state: 'blocked', lastMsg: 'needs permission', agentSessionID: 'fake-1' }],
   });
 });
 
@@ -297,7 +297,7 @@ test("it reports a session's pending prompt through session.get while it needs y
 
   const id = getString(getRecord(ok, 'session'), 'id');
 
-  await waitForEvent(ctx.daemon.events, { ev: 'SessionState', session: { state: 'needs_you' } });
+  await waitForEvent(ctx.daemon.events, { ev: 'SessionState', session: { state: 'blocked' } });
 
   const record = await ctx.daemon.client.sendRequest('session.get', { session: id });
 
@@ -305,7 +305,7 @@ test("it reports a session's pending prompt through session.get while it needs y
     prompt: 'fix the auth bug',
     pending: { message: 'needs permission' },
     result: null,
-    session: { state: 'needs_you' },
+    session: { state: 'blocked' },
   });
 
   expect(record['lastActivityAt']).toBeWithin(start, Date.now() + 1);

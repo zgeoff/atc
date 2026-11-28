@@ -25,7 +25,7 @@ function setupTest() {
   };
 }
 
-test('it flags a turn that ends in an API error as needing the user, with the error text', async () => {
+test('it reports a turn that ends in an API error as an error, with the error text', async () => {
   const ctx = setupTest();
 
   writeFileSync(ctx.configPath, JSON.stringify({ agents: { claude: { bin: ctx.claude } } }));
@@ -62,10 +62,10 @@ test('it flags a turn that ends in an API error as needing the user, with the er
     events,
     {
       ev: 'SessionState',
-      session: { state: 'needs_you', lastMsg: "API Error: You've hit your weekly limit" },
+      session: { state: 'error', lastMsg: "API Error: You've hit your weekly limit" },
     },
     { timeoutMs: 12_000 },
   );
 
-  expect(failed).toMatchObject({ session: { state: 'needs_you' } });
+  expect(failed).toMatchObject({ session: { state: 'error' } });
 }, 15_000);

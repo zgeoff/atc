@@ -157,7 +157,7 @@ test('it lists a running session and starts its harness on the local target', as
   });
 
   expect(ctx.registry.sessions).toMatchObject([
-    { name: 'work', cwd: ctx.directory, state: 'running' },
+    { name: 'work', cwd: ctx.directory, state: 'working' },
   ]);
 
   expect(provider.harnesses).toHaveLength(1);
@@ -765,7 +765,7 @@ test('it gives a sub-session on a target without host lifecycle a host of its ow
   ctx.registry.sessions.push(
     buildMockSession({
       id: toSessionID('s-parent'),
-      state: 'running',
+      state: 'working',
       target: 'local',
       targetIdentity: 'local-pty:test',
       hostKey: toSessionID('s-parent'),
@@ -803,7 +803,7 @@ test("it runs a sub-session on its parent's host on a target with host lifecycle
   ctx.registry.sessions.push(
     buildMockSession({
       id: toSessionID('s-parent'),
-      state: 'running',
+      state: 'working',
       target: 'imp',
       targetIdentity: 'imp:test',
       hostKey: toSessionID('s-parent-host'),

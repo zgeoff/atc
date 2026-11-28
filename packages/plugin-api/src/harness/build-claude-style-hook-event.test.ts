@@ -9,7 +9,7 @@ test('it starts the session with its name and transcript sources', () => {
     {
       hooks: { Begin: 'SessionStart' },
       parsePayload: (payload) => z.object({ session_id: z.string() }).parse(payload),
-      buildNeedsInput: (base) => ({ ...base, kind: 'needs-input' }),
+      buildNotification: (base) => ({ ...base, kind: 'blocked' }),
       buildSources: () => ({ nameSource: '/name', transcriptSource: '/transcript' }),
     },
   );
@@ -22,19 +22,19 @@ test('it starts the session with its name and transcript sources', () => {
   });
 });
 
-test("it builds a needs-input event by the harness's own rule, without the sources", () => {
+test("it builds a blocked event by the harness's own rule, without the sources", () => {
   const event = buildClaudeStyleHookEvent(
     { atcId: toSessionID('s1'), event: 'Ask', payload: { session_id: 'c-1' } },
     {
-      hooks: { Ask: 'NeedsInput' },
+      hooks: { Ask: 'Notification' },
       parsePayload: (payload) => z.object({ session_id: z.string() }).parse(payload),
-      buildNeedsInput: (base) => ({ ...base, kind: 'needs-input', message: 'waiting' }),
+      buildNotification: (base) => ({ ...base, kind: 'blocked', message: 'waiting' }),
       buildSources: () => ({ nameSource: '/name' }),
     },
   );
 
   expect(event).toStrictEqual({
-    kind: 'needs-input',
+    kind: 'blocked',
     agentSessionID: toAgentSessionID('c-1'),
     message: 'waiting',
   });
@@ -46,13 +46,13 @@ test("it finishes a turn with the turn's last message and the sources", () => {
     {
       hooks: { Stop: 'Stop' },
       parsePayload: (payload) => z.object({ last_assistant_message: z.string() }).parse(payload),
-      buildNeedsInput: (base) => ({ ...base, kind: 'needs-input' }),
+      buildNotification: (base) => ({ ...base, kind: 'blocked' }),
       buildSources: () => ({ nameSource: '/name' }),
     },
   );
 
   expect(event).toStrictEqual({
-    kind: 'turn-done',
+    kind: 'done',
     nameSource: '/name',
     detail: 'done',
     result: 'done',
@@ -65,13 +65,13 @@ test('it previews a submitted prompt with the sources', () => {
     {
       hooks: { UserPromptSubmit: 'UserPromptSubmit' },
       parsePayload: (payload) => z.object({ prompt: z.string() }).parse(payload),
-      buildNeedsInput: (base) => ({ ...base, kind: 'needs-input' }),
+      buildNotification: (base) => ({ ...base, kind: 'blocked' }),
       buildSources: () => ({ nameSource: '/name' }),
     },
   );
 
   expect(event).toStrictEqual({
-    kind: 'prompt-submitted',
+    kind: 'working',
     nameSource: '/name',
     message: 'go',
     detail: 'go',
@@ -84,7 +84,7 @@ test('it ends the session without the sources', () => {
     {
       hooks: { SessionEnd: 'SessionEnd' },
       parsePayload: (payload) => z.object({ session_id: z.string() }).parse(payload),
-      buildNeedsInput: (base) => ({ ...base, kind: 'needs-input' }),
+      buildNotification: (base) => ({ ...base, kind: 'blocked' }),
       buildSources: () => ({ nameSource: '/name' }),
     },
   );
@@ -98,7 +98,7 @@ test('it reads an event the harness does not register as a heartbeat', () => {
     {
       hooks: { Stop: 'Stop' },
       parsePayload: (payload) => z.object({ session_id: z.string() }).parse(payload),
-      buildNeedsInput: (base) => ({ ...base, kind: 'needs-input' }),
+      buildNotification: (base) => ({ ...base, kind: 'blocked' }),
       buildSources: () => ({ nameSource: '/name' }),
     },
   );
@@ -144,21 +144,15 @@ test.each([
             error: z.string(),
           })
           .parse(payload),
-      buildNeedsInput: (base) => ({ ...base, kind: 'needs-input' }),
+      buildNotification: (base) => ({ ...base, kind: 'blocked' }),
       buildSources: () => ({}),
     },
   );
 
-  expect(event).toStrictEqual({
-    kind: 'needs-input',
-    message: row.message,
-    detail: row.message,
-    permissionPending: false,
-    turnFailed: true,
-  });
+  expect(event).toStrictEqual({ kind: 'error', message: row.message, detail: row.message });
 });
 
-test('it flags a failed turn with no message when every error field is blank', () => {
+test('it reports a failed turn with no message when every error field is blank', () => {
   const event = buildClaudeStyleHookEvent(
     {
       atcId: toSessionID('s1'),
@@ -175,14 +169,10 @@ test('it flags a failed turn with no message when every error field is blank', (
             error: z.string(),
           })
           .parse(payload),
-      buildNeedsInput: (base) => ({ ...base, kind: 'needs-input' }),
+      buildNotification: (base) => ({ ...base, kind: 'blocked' }),
       buildSources: () => ({}),
     },
   );
 
-  expect(event).toStrictEqual({
-    kind: 'needs-input',
-    permissionPending: false,
-    turnFailed: true,
-  });
+  expect(event).toStrictEqual({ kind: 'error' });
 });

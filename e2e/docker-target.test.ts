@@ -132,7 +132,7 @@ test('it runs a session in containers, wakes it after a kill, and forgets it wit
 
   const sessionID = getString(getRecord(spawned, 'session'), 'id');
 
-  await waitForEvent(ctx.events, { ev: 'SessionState', session: { state: 'needs_you' } });
+  await waitForEvent(ctx.events, { ev: 'SessionState', session: { state: 'blocked' } });
 
   const harness = await ctx.readHarness();
   const running = await ctx.listContainers();
@@ -198,7 +198,7 @@ test('it starts the resume command in a new container when the harness container
 
   const sessionID = getString(getRecord(spawned, 'session'), 'id');
 
-  await waitForEvent(ctx.events, { ev: 'SessionState', session: { state: 'needs_you' } });
+  await waitForEvent(ctx.events, { ev: 'SessionState', session: { state: 'blocked' } });
 
   const harness = await ctx.readHarness();
 

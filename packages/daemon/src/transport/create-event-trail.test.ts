@@ -67,7 +67,7 @@ test('it reads the latest events under the session that recorded them', async ()
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     1000,
   );
 
@@ -90,19 +90,19 @@ test('it reads the events after a cursor and tells whether more follow', async (
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     1000,
   );
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     2000,
   );
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     3000,
   );
 
@@ -131,7 +131,7 @@ test('it holds a read until the trail grows', async () => {
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     1000,
   );
 
@@ -173,7 +173,7 @@ test('it reads none of the events of a session whose target the access may not u
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     1000,
   );
 
@@ -264,7 +264,7 @@ test('it reads no restart under an access that reaches every session', async () 
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     2_000_000,
   );
 
@@ -276,7 +276,7 @@ test('it reads no restart under an access that reaches every session', async () 
     access: buildTargetAccessFromGrants([{ target: 'local', targetIdentity: 'local-pty:test' }]),
   });
 
-  expect(page.events.map((event) => event.kind)).toStrictEqual(['turn-done']);
+  expect(page.events.map((event) => event.kind)).toStrictEqual(['done']);
 });
 
 test('it reads a note by its trail id with the session that sent it', async () => {

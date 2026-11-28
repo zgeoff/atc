@@ -67,7 +67,7 @@ export function createStatusScheduler(deps: StatusSchedulerDeps): () => void {
 
       const focused = deps.findFocused();
       const visible = deps.listVisible();
-      const urgent = sortSessionViews(visible).find((session) => session.state === 'needs_you');
+      const urgent = sortSessionViews(visible).find((session) => session.state === 'blocked');
 
       drawStatusBar({
         counts: countSessionStates(visible),

@@ -126,7 +126,7 @@ async function runStaging(
     return (
       isSettled(sessions, orchestrator, 'done') &&
       isSettled(sessions, docs, 'done') &&
-      isSettled(sessions, builderAPI, 'running')
+      isSettled(sessions, builderAPI, 'working')
     );
   });
 

@@ -26,7 +26,7 @@ export function pickTabTarget<T extends TabCandidate>(
     daemons.map((daemon) => sortSessionViews(list.filter((session) => session.daemon === daemon))),
   );
 
-  const needy = sorted.find((session) => session.state === 'needs_you' && session.alive);
+  const needy = sorted.find((session) => session.state === 'blocked' && session.alive);
 
   if (needy !== undefined) {
     return needy;

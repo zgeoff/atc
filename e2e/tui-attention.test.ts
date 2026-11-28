@@ -11,7 +11,7 @@ function setupTest() {
   return startTUIHarness({ createStateDB: createMigratedStateDB });
 }
 
-test('it clears the need state when attaching a needy session', async () => {
+test('it keeps a blocked session blocked when attaching it', async () => {
   const ctx = setupTest();
 
   ctx.boot();
@@ -28,44 +28,52 @@ test('it clears the need state when attaching a needy session', async () => {
 
   ctx.write(KEYS.enter);
 
+  await ctx.waitForGone('╭─ ');
+
+  expect(readFileSync(ctx.paths.statusFile, 'utf8')).toInclude('"blocked":1');
+});
+
+test('it moves a finished session to idle when attaching it', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(
+    join(ctx.home, 'fake-claude-events.jsonl'),
+    `${JSON.stringify({ hook_event_name: 'Stop', session_id: 'fake-1' })}\n`,
+  );
+
+  ctx.boot();
+
+  await ctx.waitFor('n  new');
+
+  await spawnClaudeSession(ctx, 'finishedtest');
+
+  await waitFor(() => {
+    expect(readFileSync(ctx.paths.statusFile, 'utf8')).toInclude('"done":1');
+  });
+
+  ctx.reset();
+  ctx.write(KEYS.ctrlSpace);
+
+  await ctx.waitFor('╭─ ');
+
+  ctx.write(KEYS.enter);
+
   await waitFor(
     () => {
-      expect(readFileSync(ctx.paths.statusFile, 'utf8')).toInclude('"needs_you":0');
+      expect(readFileSync(ctx.paths.statusFile, 'utf8')).toInclude('"idle":1');
     },
     { timeoutMs: 3000 },
   );
 });
 
-test('it attaches and acks the session that needs you on tab', async () => {
+test('it attaches the session that needs you on tab', async () => {
   const ctx = setupTest();
-  const statusPath = ctx.paths.statusFile;
 
   ctx.boot();
 
   await ctx.waitFor('n  new');
 
   await spawnClaudeSession(ctx, 'needy');
-
-  ctx.reset();
-  ctx.write(KEYS.ctrlSpace);
-
-  await ctx.waitFor('◆ 1 need you');
-  await ctx.waitFor('╭─ ');
-
-  ctx.write(KEYS.enter);
-
-  await ctx.waitForGone('╭─ ');
-
-  ctx.reset();
-  ctx.write(KEYS.ctrlSpace);
-
-  await ctx.waitFor('╭─ ');
-
-  await spawnClaudeSession(ctx, 'urgent');
-
-  await waitFor(() => {
-    expect(readFileSync(statusPath, 'utf8')).toInclude('"needs_you":1');
-  });
 
   ctx.reset();
   ctx.write(KEYS.ctrlSpace);
@@ -78,13 +86,8 @@ test('it attaches and acks the session that needs you on tab', async () => {
   ctx.reset();
   ctx.write(KEYS.tab);
 
-  // The attach jiggle repaints the fake, whose marker only reaches the
-  // screen while attached, and only attaching urgent acks the one need left.
+  // The attach jiggle repaints the fake, whose marker only reaches the screen while attached.
   await ctx.waitFor('FAKE_CLAUDE_UP');
-
-  await waitFor(() => {
-    expect(readFileSync(statusPath, 'utf8')).toInclude('"needs_you":0');
-  });
 }, 15_000);
 
 test('it tab-jumps to a finished session when none need you', async () => {

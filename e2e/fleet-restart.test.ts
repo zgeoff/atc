@@ -158,7 +158,7 @@ test('it sends no message to the sessions it restores after a restart', async ()
 
       await seed.recordEvent(
         { atcId: toSessionID('s-a'), event: 'UserPromptSubmit', payload: { session_id: 'a-a' } },
-        { kind: 'prompt-submitted' },
+        { kind: 'working' },
       );
 
       await seed.stop();

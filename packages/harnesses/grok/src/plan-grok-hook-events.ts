@@ -1,9 +1,10 @@
 import { join } from 'node:path';
 import {
+  buildBlockedEvent,
+  buildDoneEvent,
+  buildErrorEvent,
   buildHeartbeatEvent,
-  buildNeedsInputEvent,
-  buildPromptSubmittedEvent,
-  buildTurnDoneEvent,
+  buildWorkingEvent,
 } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
 import type { HookEvent } from '@atc/protocol/session';
@@ -23,6 +24,7 @@ const GROK_HOOK_PAYLOAD_SCHEMA = z.object({
   notificationType: buildOptionalString(),
   message: buildOptionalString(),
   reason: buildOptionalString(),
+  error: buildOptionalString(),
   lastAssistantMessage: buildOptionalString(),
 });
 
@@ -30,14 +32,7 @@ type GrokHookPayload = z.infer<typeof GROK_HOOK_PAYLOAD_SCHEMA>;
 
 const GROK_HOOK_STATE_SCHEMA = z.object({
   latestPromptID: z.string().optional(),
-  lastKind: z.enum([
-    'started',
-    'needs-input',
-    'turn-done',
-    'prompt-submitted',
-    'ended',
-    'heartbeat',
-  ]),
+  lastKind: z.enum(['started', 'blocked', 'done', 'working', 'error', 'ended', 'heartbeat']),
 });
 
 type GrokHookState = z.infer<typeof GROK_HOOK_STATE_SCHEMA>;
@@ -116,15 +111,20 @@ function buildGrokEvent(options: BuildGrokEventOptions): AdapterEvent {
 
   return match(options.hook)
     .with('SessionStart', (): AdapterEvent => ({ ...named, kind: 'started' }))
-    .with('UserPromptSubmit', () => buildPromptSubmittedEvent(named, options.payload.prompt))
+    .with('UserPromptSubmit', () => buildWorkingEvent(named, options.payload.prompt))
     .with('Notification', () => buildNotificationEvent(base, named, options.payload, options.state))
     .with('Stop', () =>
       options.payload.reason !== 'end_turn' || stale
         ? base
-        : buildTurnDoneEvent(named, options.payload.lastAssistantMessage),
+        : buildDoneEvent(named, options.payload.lastAssistantMessage),
     )
-    .with('StopFailure', 'StopCancelled', () =>
-      stale ? base : buildTurnDoneEvent(named, options.payload.lastAssistantMessage),
+    .with('StopFailure', () =>
+      stale
+        ? base
+        : buildErrorEvent(named, options.payload.lastAssistantMessage ?? options.payload.error),
+    )
+    .with('StopCancelled', () =>
+      stale ? base : buildDoneEvent(named, options.payload.lastAssistantMessage),
     )
     .with('SessionEnd', (): AdapterEvent => ({ ...base, kind: 'ended' }))
     .exhaustive();
@@ -141,14 +141,14 @@ function buildNotificationEvent(
   state: GrokHookState | undefined,
 ): AdapterEvent {
   return match(payload.notificationType)
-    .with('permission_prompt', () => buildNeedsInputEvent(base, payload.message))
+    .with('permission_prompt', () => buildBlockedEvent(base, payload.message))
     .with('idle_prompt', (): AdapterEvent => ({
       ...named,
-      kind: state?.lastKind === 'needs-input' ? 'heartbeat' : 'turn-done',
+      kind: state?.lastKind === 'blocked' || state?.lastKind === 'error' ? 'heartbeat' : 'done',
     }))
     .otherwise(() => ({ ...base }));
 }
 
 function isStateKind(kind: AdapterEvent['kind']): boolean {
-  return kind === 'needs-input' || kind === 'prompt-submitted' || kind === 'turn-done';
+  return kind === 'blocked' || kind === 'working' || kind === 'done' || kind === 'error';
 }

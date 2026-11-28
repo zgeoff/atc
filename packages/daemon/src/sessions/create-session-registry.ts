@@ -195,14 +195,16 @@ export function createSessionRegistry(deps: SessionRegistryDeps): SessionRegistr
       callbacks.onEvent('removed', session);
     },
 
-    // A daemon knows every state it holds, so the status file keeps the four counts it always had.
+    // A daemon knows every state it holds, so the status file leaves out the count of unknown ones.
     countStates: () => {
       const counts = countSessionStates(registry.sessions);
 
       return {
-        needs_you: counts.needs_you,
-        running: counts.running,
+        idle: counts.idle,
+        working: counts.working,
+        blocked: counts.blocked,
         done: counts.done,
+        error: counts.error,
         exited: counts.exited,
       };
     },

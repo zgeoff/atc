@@ -13,7 +13,6 @@ export function buildMockSession(overrides: Partial<Session> = {}): Session {
     kind: 'pty',
     pty: null,
     state: 'exited',
-    unread: false,
     lastMsg: '',
     agent: 'claude',
     pinned: false,

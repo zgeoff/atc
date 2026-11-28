@@ -406,7 +406,7 @@ test('it keeps a session running when its host refuses to sleep', async () => {
     sessions: [
       expect.objectContaining({
         id,
-        state: 'running',
+        state: 'working',
         alive: true,
         lifecycle: { desired: 'run', vm: 'awake', harness: 'running', attachment: 'attached' },
       }),

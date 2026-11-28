@@ -110,19 +110,19 @@ test('it plans hook events from the state the previous line left, naming session
       event: 'Notification',
       payload: { sessionId: 'g1', cwd: '/tmp', notificationType: 'idle_prompt' },
     },
-    { lastKind: 'prompt-submitted', latestPromptID: 'p1' },
+    { lastKind: 'working', latestPromptID: 'p1' },
     { files: buildHostFiles(runLocalCommand, 'host-1'), agentHome: null },
   );
 
   expect(plan).toStrictEqual({
     events: [
       {
-        kind: 'turn-done',
+        kind: 'done',
         agentSessionID: toAgentSessionID('g1'),
         nameSource: join(ctx.directory, 'sessions', '%2Ftmp', 'g1', 'summary.json'),
       },
     ],
-    next: { lastKind: 'turn-done', latestPromptID: 'p1' },
+    next: { lastKind: 'done', latestPromptID: 'p1' },
   });
 });
 
@@ -140,13 +140,13 @@ test('it plans the name source under the home of the session host', () => {
       event: 'Notification',
       payload: { sessionId: 'g1', cwd: '/work', notificationType: 'idle_prompt' },
     },
-    { lastKind: 'prompt-submitted', latestPromptID: 'p1' },
+    { lastKind: 'working', latestPromptID: 'p1' },
     { files: buildHostFiles(runLocalCommand, 'host-1'), agentHome: '/home/runner/.grok' },
   );
 
   expect(plan.events).toStrictEqual([
     {
-      kind: 'turn-done',
+      kind: 'done',
       agentSessionID: toAgentSessionID('g1'),
       nameSource: '/home/runner/.grok/sessions/%2Fwork/g1/summary.json',
     },

@@ -122,9 +122,9 @@ test('it lists every restored session under the session id its row holds', async
 });
 
 test.each([
-  { saved: 'a finished turn', kinds: ['prompt-submitted', 'turn-done'] },
-  { saved: 'a permission prompt', kinds: ['prompt-submitted', 'needs-input'] },
-  { saved: 'a turn still under way', kinds: ['prompt-submitted'] },
+  { saved: 'a finished turn', kinds: ['working', 'done'] },
+  { saved: 'a permission prompt', kinds: ['working', 'blocked'] },
+  { saved: 'a turn still under way', kinds: ['working'] },
   { saved: 'no turn', kinds: ['started'] },
 ] as const)('it revives a session saved after $saved as done', async (row) => {
   const ctx = await setupTest();
@@ -1997,7 +1997,7 @@ test('it restores a listed legacy session when its imp becomes reachable on a la
   expect(refused).toBe("target 'cloud' binding unverified");
 
   expect(manager.sessions).toMatchObject([
-    { id: entry.sessionID, targetIdentity: identity, state: 'running' },
+    { id: entry.sessionID, targetIdentity: identity, state: 'working' },
   ]);
 
   expect(manager.sessions).toBeArrayOfSize(1);
@@ -2531,9 +2531,10 @@ test('it retries a refused local session while a remote session queued before it
 });
 
 test.each([
-  { saved: 'a turn still under way', kinds: ['prompt-submitted'], state: 'running' },
-  { saved: 'a pending prompt', kinds: ['prompt-submitted', 'needs-input'], state: 'needs_you' },
-  { saved: 'a finished turn', kinds: ['prompt-submitted', 'turn-done'], state: 'done' },
+  { saved: 'a turn still under way', kinds: ['working'], state: 'working' },
+  { saved: 'a pending prompt', kinds: ['working', 'blocked'], state: 'blocked' },
+  { saved: 'a failed turn', kinds: ['working', 'error'], state: 'error' },
+  { saved: 'a finished turn', kinds: ['working', 'done'], state: 'done' },
   { saved: 'no turn', kinds: ['started'], state: 'done' },
 ] as const)(
   'it revives a remote session saved after $saved in state $state when its host kept the agent running',
@@ -2619,7 +2620,7 @@ test('it revives a remote session saved mid-turn as done when its host starts a 
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-busy'), event: 'Hook', payload: { session_id: 'c-busy' } },
-    { kind: 'prompt-submitted' },
+    { kind: 'working' },
   );
 
   const restored = await restoreFleet({

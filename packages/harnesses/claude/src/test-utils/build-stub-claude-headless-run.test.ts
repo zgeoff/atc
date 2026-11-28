@@ -5,16 +5,16 @@ test('it fires none of the event hooks', () => {
   const runner = buildStubClaudeHeadlessRun();
   const onOutput = mock(() => {});
   const onDone = mock(() => {});
-  const onNeedsYou = mock(() => {});
+  const onFailed = mock(() => {});
 
   runner(
     { cwd: '/work', prompt: 'go', reporterSocket: '/run/atc/atc.sock', claudeBin: 'claude' },
-    { onOutput, onDone, onNeedsYou },
+    { onOutput, onDone, onFailed },
   );
 
   expect(onOutput).not.toHaveBeenCalled();
   expect(onDone).not.toHaveBeenCalled();
-  expect(onNeedsYou).not.toHaveBeenCalled();
+  expect(onFailed).not.toHaveBeenCalled();
 });
 
 test('it returns a handle whose stop returns without throwing', () => {
@@ -22,7 +22,7 @@ test('it returns a handle whose stop returns without throwing', () => {
 
   const handle = runner(
     { cwd: '/work', prompt: 'go', reporterSocket: '/run/atc/atc.sock', claudeBin: 'claude' },
-    { onOutput: () => {}, onDone: () => {}, onNeedsYou: () => {} },
+    { onOutput: () => {}, onDone: () => {}, onFailed: () => {} },
   );
 
   expect(() => {

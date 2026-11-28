@@ -1,6 +1,7 @@
 import type { HarnessHandle } from '@atc/plugin-api';
 import type { AuthSetup } from '../auth/create-auth-setup';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
+import { applySessionState } from './apply-session-state';
 import { buildHarnessEnv } from './build-harness-env';
 import type { SessionHarnesses } from './create-session-harnesses';
 import type { SessionRegistry } from './create-session-registry';
@@ -70,11 +71,11 @@ export function startReviveHarness(
   session.lastMsg = 'revived';
 
   // A new agent process runs no turn, so a restored session keeps the done state the restore gave
-  // it. Forcing running would show a spinner for a turn that never runs.
+  // it. Forcing working would show a spinner for a turn that never runs.
   const isRestored = registry.unrestored.delete(session.id);
 
   if (!isRestored || session.state === 'exited') {
-    session.state = 'running';
+    applySessionState(session, 'working');
   }
 
   if (plan.admission === null) {

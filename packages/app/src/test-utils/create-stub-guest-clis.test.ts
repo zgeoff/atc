@@ -79,7 +79,7 @@ test('it reports a Notification carrying the text for notify', async () => {
   });
 
   expect(readFileSync(log, 'utf8')).toBe(
-    'args:hook-report --agent claude\nsession:s-own\nstdin:{"hook_event_name":"Notification","message":"needs you"}\n',
+    'args:hook-report --agent claude\nsession:s-own\nstdin:{"hook_event_name":"Notification","notification_type":"permission_prompt","message":"needs you"}\n',
   );
 });
 

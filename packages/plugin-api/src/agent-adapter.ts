@@ -119,7 +119,7 @@ export interface AgentHomeLocation {
   readonly folder: string;
 }
 
-type AttentionJudgment = 'needs-input' | 'working';
+type AttentionJudgment = 'blocked' | 'working';
 
 interface ScreenDetector {
   readonly detectAttention: (screen: string) => AttentionJudgment | null;
@@ -153,7 +153,7 @@ export interface HeadlessRunEvents {
   readonly onOutput: (text: string) => void;
 
   readonly onDone: (result: string) => void;
-  readonly onNeedsYou: (message: string) => void;
+  readonly onFailed: (message: string) => void;
 }
 
 export interface HeadlessRunHandle {

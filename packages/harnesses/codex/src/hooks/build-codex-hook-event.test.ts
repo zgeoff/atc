@@ -31,7 +31,7 @@ test('it reads a prompt submit as a submitted prompt', () => {
       payload: { session_id: 'c-1', prompt: 'do the thing' },
     }),
   ).toStrictEqual({
-    kind: 'prompt-submitted',
+    kind: 'working',
     agentSessionID: toAgentSessionID('c-1'),
     nameSource: 'c-1',
     message: 'do the thing',
@@ -47,7 +47,7 @@ test('it reads a stop as a finished turn', () => {
       payload: { session_id: 'c-1', last_assistant_message: 'pong' },
     }),
   ).toStrictEqual({
-    kind: 'turn-done',
+    kind: 'done',
     agentSessionID: toAgentSessionID('c-1'),
     nameSource: 'c-1',
     detail: 'pong',
@@ -63,7 +63,7 @@ test('it carries the whole last assistant message of a finished turn as its resu
       payload: { session_id: 'c-1', last_assistant_message: 'x'.repeat(700) },
     }),
   ).toStrictEqual({
-    kind: 'turn-done',
+    kind: 'done',
     agentSessionID: toAgentSessionID('c-1'),
     nameSource: 'c-1',
     detail: `${'x'.repeat(599)}…`,
@@ -71,7 +71,7 @@ test('it carries the whole last assistant message of a finished turn as its resu
   });
 });
 
-test('it reads a permission request as needs-input naming the tool', () => {
+test('it reads a permission request as blocked, naming the tool', () => {
   expect(
     buildCodexHookEvent({
       atcId: toSessionID('s1'),
@@ -79,7 +79,7 @@ test('it reads a permission request as needs-input naming the tool', () => {
       payload: { session_id: 'c-1', tool_name: 'shell' },
     }),
   ).toStrictEqual({
-    kind: 'needs-input',
+    kind: 'blocked',
     agentSessionID: toAgentSessionID('c-1'),
     message: 'waiting for approval: shell',
     detail: 'waiting for approval: shell',
@@ -113,7 +113,7 @@ test('it maps a non-object hook payload to a bare event instead of throwing', ()
       event: 'Stop',
       payload: 'garbage',
     }),
-  ).toStrictEqual({ kind: 'turn-done' });
+  ).toStrictEqual({ kind: 'done' });
 });
 
 test('it treats wrong-typed hook payload fields as absent instead of throwing', () => {
@@ -124,7 +124,7 @@ test('it treats wrong-typed hook payload fields as absent instead of throwing', 
       payload: { session_id: null, tool_name: 7 },
     }),
   ).toStrictEqual({
-    kind: 'needs-input',
+    kind: 'blocked',
     message: 'waiting for approval',
     detail: 'waiting for approval',
   });

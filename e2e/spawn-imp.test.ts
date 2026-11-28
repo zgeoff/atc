@@ -233,7 +233,7 @@ test('it keeps a session running and takes its lease back when another owner lea
   expect(ctx.port.findState(String(imp))).toBe('running');
 
   expect(ctx.client.sendRequest('session.list')).resolves.toMatchObject({
-    sessions: [{ id, state: 'running', alive: true }],
+    sessions: [{ id, state: 'working', alive: true }],
   });
 });
 
@@ -298,13 +298,13 @@ test('it starts a remote harness with only the variables atc sets, never the dae
   expect<Readonly<Record<string, unknown>>>(request.env).toStrictEqual({
     ATC_BRIDGE: '1',
     ATC_OUTBOX: expect.stringMatching(
-      new RegExp(`^${ctx.directory}/g/run/[0-9a-f]{16}\\.outbox$`, 'u'),
+      new RegExp(`^${ctx.directory}/g/run/[\\da-z]{10}\\.outbox$`, 'u'),
     ),
     ATC_SESSION_ID: getRecord(spawned, 'session')['id'],
     ATC_SESSION_RECORD: join(ctx.directory, 'g', 'records', `${spawnedID}.json`),
     AUTO_MODE_SCOPE_FILE: join(ctx.directory, 'g', 'records', `${spawnedID}.scope.json`),
     ATC_SOCKET: expect.stringMatching(
-      new RegExp(`^${ctx.directory}/g/run/[0-9a-f]{16}\\.sock$`, 'u'),
+      new RegExp(`^${ctx.directory}/g/run/[\\da-z]{10}\\.sock$`, 'u'),
     ),
     OTEL_RESOURCE_ATTRIBUTES: `atc.session.id=${spawnedID}`,
     LANG: 'C.UTF-8',
@@ -457,7 +457,7 @@ test('it revives a slept session inside the same process by waking its imp', asy
     sessions: [
       {
         id,
-        state: 'running',
+        state: 'working',
         lifecycle: { desired: 'run', vm: 'awake', harness: 'running', attachment: 'attached' },
       },
     ],
@@ -534,7 +534,7 @@ test('it lists a session as reattaching while its connection is lost and as atta
   });
 
   expect(ctx.client.sendRequest('session.list')).resolves.toMatchObject({
-    sessions: [{ id, state: 'running', alive: true }],
+    sessions: [{ id, state: 'working', alive: true }],
   });
 });
 
@@ -1009,7 +1009,7 @@ test('it revives a session that woke its imp even when a sibling on that imp can
 
   expect(ctx.client.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [
-      { id: parentID, state: 'running' },
+      { id: parentID, state: 'working' },
       { id: childID, state: 'exited', lastMsg: 'asleep' },
     ],
   });

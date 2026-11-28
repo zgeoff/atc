@@ -9,9 +9,18 @@ export const SESSION_ENTRY_PROPERTIES: Readonly<Record<string, unknown>> = {
   state: {
     type: 'string',
     description:
-      'running, needs_you, done or exited; the atc_sessions_list description holds their meanings, and a later daemon may add a value',
+      'idle, working, blocked, done, error or exited; the atc_sessions_list description holds their meanings, and a later daemon may add a value',
   },
-  unread: { type: 'boolean', description: 'whether the session has news no one has read' },
+  blockedKind: {
+    type: 'string',
+    description:
+      'permission, question or auth while state is blocked and atc knows the cause; absent in every other state. A later daemon may add a value',
+  },
+  progress: {
+    type: 'number',
+    description:
+      'how far the work has come, as a whole percent from 0 to 100; absent when the agent reports none',
+  },
   pinned: { type: 'boolean', description: 'whether the session carries a pin of its own' },
   alive: { type: 'boolean', description: 'whether atc holds a live process for the session' },
   parent: {
@@ -80,7 +89,6 @@ export const SESSION_ENTRY: Readonly<Record<string, unknown>> = {
     'cwd',
     'agent',
     'state',
-    'unread',
     'pinned',
     'alive',
     'kind',

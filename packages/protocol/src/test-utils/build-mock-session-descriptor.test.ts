@@ -7,8 +7,7 @@ test('it builds a default session descriptor', () => {
     id: expect.toBeString(),
     name: expect.toBeString(),
     cwd: expect.toStartWith('/'),
-    state: 'running',
-    unread: false,
+    state: 'working',
     lastMsg: expect.toBeString(),
     agent: 'claude',
     pinned: false,
@@ -28,7 +27,7 @@ test('it applies overrides on top of the defaults', () => {
   expect(
     buildMockSessionDescriptor({
       name: 'alpha',
-      state: 'needs_you',
+      state: 'blocked',
       parent: toSessionID('s-parent'),
       locator: { targetID: 'box' },
       lifecycle: { vm: 'asleep', harness: 'suspended' },
@@ -37,8 +36,7 @@ test('it applies overrides on top of the defaults', () => {
     id: expect.toBeString(),
     name: 'alpha',
     cwd: expect.toStartWith('/'),
-    state: 'needs_you',
-    unread: false,
+    state: 'blocked',
     lastMsg: expect.toBeString(),
     agent: 'claude',
     pinned: false,

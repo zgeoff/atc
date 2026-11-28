@@ -273,7 +273,7 @@ test('it keeps needs-you when grok emits idle_prompt after permission_prompt', a
     const rows = await store.readTrailRows();
 
     expect(rows.filter((row) => row.event === 'Notification').map((row) => row.kind)).toStrictEqual(
-      ['needs-input', 'heartbeat'],
+      ['blocked', 'heartbeat'],
     );
   });
 

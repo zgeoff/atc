@@ -24,6 +24,7 @@ import type { ExecutionTarget } from '../fleet/build-execution-targets';
 import { createSessionFleetWriter } from '../fleet/create-session-fleet-writer';
 import { createSessionRestorer } from '../fleet/create-session-restorer';
 import type { SessionRestorer } from '../fleet/create-session-restorer';
+import { applySessionState } from './apply-session-state';
 import { collectSessionDescriptors } from './collect-session-descriptors';
 import { createHarnessFates } from './create-harness-fates';
 import type { HarnessFates } from './create-harness-fates';
@@ -185,7 +186,7 @@ export interface SessionManager {
 
   readonly updateAttention: (
     id: SessionID,
-    state: 'needs_you' | 'running' | 'done',
+    state: 'blocked' | 'working' | 'done',
     message: string,
   ) => boolean;
 
@@ -527,20 +528,14 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
         return;
       }
 
-      session.unread = false;
       session.lastAttachedAt = clock.now();
       void fleet.tryWriteFleet(session.id);
 
-      // A prompt that is still pending flags the session again on the next notification. A failed
-      // turn leaves the agent idle at its prompt, so that session is done.
-      if (session.state === 'needs_you' && session.turnFailed === true) {
-        session.state = 'done';
-      } else if (session.state === 'needs_you') {
-        session.state = 'running';
-        session.lastMsg = 'attached';
+      // Only a finished turn waits for the owner to look. A blocked or failed session keeps its
+      // state until its wait ends or the next prompt.
+      if (session.state === 'done') {
+        applySessionState(session, 'idle');
       }
-
-      session.turnFailed = false;
 
       onEvent('state', session);
 
@@ -551,7 +546,9 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
       const session = registry.sessions.find((x) => x.id === id);
 
       if (session) {
-        session.unread = false;
+        if (session.state === 'done') {
+          applySessionState(session, 'idle');
+        }
 
         onEvent('state', session);
       }

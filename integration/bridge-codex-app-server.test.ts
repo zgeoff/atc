@@ -434,7 +434,7 @@ test('it raises no attention for an approval a turn of the old thread asks for a
   expect(listed['sessions']).toPartiallyContain({
     id,
     agentSessionID: moved,
-    state: 'running',
+    state: 'working',
     lastMsg: 'started',
   });
 });

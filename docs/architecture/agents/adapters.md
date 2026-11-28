@@ -2,9 +2,9 @@
 
 An adapter is everything atc knows about one agent CLI. The daemon's session core never sees past
 the adapter interface, so a new agent CLI is a new adapter, not a change to the core. Each adapter
-plans how its agent starts on a local or a remote host, maps the agent's hook reports to atc's
-attention kinds, reads the agent's session names, builds its resume command, and declares what it
-supports: transcript reads, a headless runner, a message tap, and how a submitted line is typed.
+plans how its agent starts on a local or a remote host, maps the agent's hook reports to atc's state
+kinds, reads the agent's session names, builds its resume command, and declares what it supports:
+transcript reads, a headless runner, a message tap, and how a submitted line is typed.
 
 [Agent integration](./agent-integration.md) covers how each agent reports to atc, and
 [sessions](../daemon/sessions.md) covers what the core does with the reports.

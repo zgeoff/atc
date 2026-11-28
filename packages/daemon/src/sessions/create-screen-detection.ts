@@ -56,20 +56,19 @@ export function createScreenDetection(deps: ScreenDetectionDeps): ScreenDetectio
 
     const judgment = detector.detectAttention(screen.text);
 
-    if (judgment === 'needs-input') {
+    if (judgment === 'blocked') {
       const before = manager.sessions.find((x) => x.id === sessionID);
       const doneMsg = before?.state === 'done' ? before.lastMsg : null;
-      const isFlagged = manager.updateAttention(sessionID, 'needs_you', NEEDS_INPUT_MESSAGE);
+      const isFlagged = manager.updateAttention(sessionID, 'blocked', NEEDS_INPUT_MESSAGE);
 
       if (isFlagged) {
         runtime.needsYouFromScreen = true;
         runtime.doneMsgUnderScreen = doneMsg;
       }
 
-      const isStillNeedsYou =
-        manager.sessions.find((x) => x.id === sessionID)?.state === 'needs_you';
+      const isStillBlocked = manager.sessions.find((x) => x.id === sessionID)?.state === 'blocked';
 
-      if (isFlagged || (runtime.needsInputUnrecorded && isStillNeedsYou)) {
+      if (isFlagged || (runtime.needsInputUnrecorded && isStillBlocked)) {
         runtime.needsInputUnrecorded = false;
 
         if (!(await recordNeedsInput(sessionID, NEEDS_INPUT_MESSAGE))) {
@@ -90,7 +89,7 @@ export function createScreenDetection(deps: ScreenDetectionDeps): ScreenDetectio
   ): boolean => {
     const isLowered =
       runtime.doneMsgUnderScreen === null
-        ? manager.updateAttention(sessionID, 'running', message)
+        ? manager.updateAttention(sessionID, 'working', message)
         : manager.updateAttention(sessionID, 'done', runtime.doneMsgUnderScreen);
 
     runtime.needsYouFromScreen = false;

@@ -35,7 +35,10 @@ function collectDescriptor(
     name: session.name,
     cwd: session.cwd,
     state: pickSessionState(buildLifecycle(session), session.state),
-    unread: session.unread,
+    ...(session.blockedKind === undefined || session.state !== 'blocked'
+      ? {}
+      : { blockedKind: session.blockedKind }),
+    ...(session.progress === undefined ? {} : { progress: session.progress }),
     lastMsg: session.lastMsg,
     ...(session.lastDetail === undefined ? {} : { lastDetail: session.lastDetail }),
     ...(session.pty === null && session.restoreRefusal?.message === session.lastMsg

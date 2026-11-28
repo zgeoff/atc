@@ -51,7 +51,7 @@ blue and its label after it in dim text.
 
 The fleet line counts the sessions that the session list shows, so it leaves out the sessions of a
 daemon that is down. It reads `<n> sessions`, `1 session` or `no sessions`. While `k` of those
-sessions are in the `needs_you` state and `k` is above zero, the line ends in `  ·  ◆ <k> need you`.
+sessions are in the `blocked` state and `k` is above zero, the line ends in `  ·  ◆ <k> need you`.
 When the line is wider than the window, home drops that whole ending first, then cuts the count with
 `…`.
 

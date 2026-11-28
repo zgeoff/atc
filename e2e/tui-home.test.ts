@@ -38,7 +38,7 @@ test('it counts the sessions on home and the ones that need you', async () => {
   await ctx.waitFor('2 sessions');
 });
 
-test('it updates the count of sessions that need you when a session enters needs_you', async () => {
+test('it updates the count of sessions that need you when a session enters blocked', async () => {
   const ctx = setupTest();
 
   ctx.boot();

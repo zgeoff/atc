@@ -3,7 +3,7 @@ import type { AdapterEvent } from '@atc/protocol';
 
 const PROMPT_PREVIEW_LENGTH = 80;
 
-export function buildPromptSubmittedEvent(
+export function buildWorkingEvent(
   base: Readonly<AdapterEvent>,
   prompt: string | undefined,
 ): AdapterEvent {
@@ -11,7 +11,7 @@ export function buildPromptSubmittedEvent(
 
   return {
     ...base,
-    kind: 'prompt-submitted',
+    kind: 'working',
     ...(preview === '' ? {} : { message: preview, detail: truncateDetail(preview) }),
   };
 }

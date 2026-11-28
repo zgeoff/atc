@@ -190,7 +190,7 @@ async function deliverPage(deps: EventDelivererDeps, delivery: PageDelivery): Pr
       isGone: row === null,
       isStopped,
       reads,
-      isMatch: type?.kind === event.kind,
+      isMatch: type?.kinds.some((kind) => kind === event.kind) === true,
     });
 
     if (step.kind === 'stop') {

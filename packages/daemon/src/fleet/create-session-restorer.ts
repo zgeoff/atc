@@ -130,7 +130,6 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
         kind: 'headless',
         pty: null,
         state: exited ? 'exited' : 'done',
-        unread: false,
         lastMsg,
         ...(entry.agentSessionID === undefined ? {} : { agentSessionID: entry.agentSessionID }),
         agent: entry.agent,
@@ -241,10 +240,13 @@ function formatTargetRefusal(code: ErrorCode, target: string, isUnconfirmed: boo
 
 // An agent the host kept running across the restart still holds the turn or prompt the trail last
 // recorded, so a revive that reattaches to it lists that state.
-function pickReattachedState(attention: AttentionKind | null): 'running' | 'needs_you' | 'done' {
+function pickReattachedState(
+  attention: AttentionKind | null,
+): 'working' | 'blocked' | 'done' | 'error' {
   return match(attention)
-    .with('prompt-submitted', () => 'running' as const)
-    .with('needs-input', () => 'needs_you' as const)
-    .with('turn-done', null, () => 'done' as const)
+    .with('working', () => 'working' as const)
+    .with('blocked', () => 'blocked' as const)
+    .with('error', () => 'error' as const)
+    .with('done', null, () => 'done' as const)
     .exhaustive();
 }

@@ -1,3 +1,4 @@
+import type { SessionState } from '@atc/protocol';
 import type { SessionLifecycle } from '@atcx/contract';
 
 interface LifecycleFacts {
@@ -8,7 +9,7 @@ interface LifecycleFacts {
   readonly suspended: boolean;
   readonly hasHarness: boolean;
   readonly kind: 'pty' | 'headless';
-  readonly state: 'running' | 'needs_you' | 'done' | 'exited';
+  readonly state: SessionState;
 }
 
 export function buildSessionLifecycle(facts: Readonly<LifecycleFacts>): SessionLifecycle {

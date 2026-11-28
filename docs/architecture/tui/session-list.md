@@ -30,10 +30,11 @@ goes home and the list stays open over home. Home is the layer under the panel w
 session shows, so the panel never sits over a blank screen.
 
 Enter on the row of the attached session closes the list and sends the daemon a new attach, to mark
-the session read. The daemon marks a session read each time it receives an attach, and that clears
-the `needs_you` state, the state of a session whose agent waits for the user. An attach is the only
-way to mark a session read. The client keeps the session's stream running through this attach, with
-no replay of the screen.
+the session read. The daemon marks a session read each time it receives an attach, and that moves a
+`done` session to `idle`. A session in `blocked` or `error` keeps its state through an attach, since
+its wait or its failure is still open. An attach is the only way to mark a session read from the
+terminal UI. The client keeps the session's stream running through this attach, with no replay of
+the screen.
 
 A daemon reconnect can drop the attachment while the list is open. When the user closes the list
 without Enter, the client sends an attach only if the attachment was dropped.
@@ -80,16 +81,16 @@ grouping and the terminal's width change the columns too:
 - When the terminal is narrower than 90 columns, a row shows only the state glyph, the name, the
   message and the age, whatever the rows hold.
 
-The age stays blank for a `running` session. The client takes the age from `stateSince`, the time it
+The age stays blank for a `working` session. The client takes the age from `stateSince`, the time it
 saw the session enter its state, and keeps that time across a reconnect to the daemon. A session
 that was already in its state at the client's first listing has no `stateSince`, so its age stays
 blank until its state next changes.
 
-Inside a group, sessions sort by state in the order `needs_you`, `done`, `running`, `exited`,
-`unknown`, then by the most recent attach. The groups take the order of their first sessions under
-the same rule, and groups whose first sessions tie sort by label. When two groups in the `repo`
-grouping would share a label, the client adds the daemon name to each, then parent folders, until
-every label differs.
+Inside a group, sessions sort by state in the order `blocked`, `error`, `done`, `working`, `idle`,
+`exited`, `unknown`, then by the most recent attach. The groups take the order of their first
+sessions under the same rule, and groups whose first sessions tie sort by label. When two groups in
+the `repo` grouping would share a label, the client adds the daemon name to each, then parent
+folders, until every label differs.
 
 ## Filtering
 

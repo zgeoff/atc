@@ -39,7 +39,7 @@ export interface SessionRuntime {
 
   startedAt: number | null;
 
-  // No hook report closes a needs_you set from the screen, since the agent
+  // No hook report closes a blocked state set from the screen, since the agent
   // runs no hook before its start.
   needsYouFromScreen: boolean;
 

@@ -649,12 +649,19 @@ export declare const DAEMON_CONTRACT: {
                 name: z.ZodString;
                 cwd: z.ZodString;
                 state: z.ZodEnum<{
+                    blocked: "blocked";
                     done: "done";
+                    error: "error";
                     exited: "exited";
-                    needs_you: "needs_you";
-                    running: "running";
+                    idle: "idle";
+                    working: "working";
                 }>;
-                unread: z.ZodBoolean;
+                blockedKind: z.ZodOptional<z.ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: z.ZodOptional<z.ZodNumber>;
                 lastMsg: z.ZodString;
                 lastDetail: z.ZodOptional<z.ZodString>;
                 restoreRefusal: z.ZodOptional<z.ZodString>;
@@ -774,12 +781,19 @@ export declare const DAEMON_CONTRACT: {
                 name: z.ZodString;
                 cwd: z.ZodString;
                 state: z.ZodEnum<{
+                    blocked: "blocked";
                     done: "done";
+                    error: "error";
                     exited: "exited";
-                    needs_you: "needs_you";
-                    running: "running";
+                    idle: "idle";
+                    working: "working";
                 }>;
-                unread: z.ZodBoolean;
+                blockedKind: z.ZodOptional<z.ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: z.ZodOptional<z.ZodNumber>;
                 lastMsg: z.ZodString;
                 lastDetail: z.ZodOptional<z.ZodString>;
                 restoreRefusal: z.ZodOptional<z.ZodString>;
@@ -1090,12 +1104,19 @@ export declare const DAEMON_CONTRACT: {
                 name: z.ZodString;
                 cwd: z.ZodString;
                 state: z.ZodEnum<{
+                    blocked: "blocked";
                     done: "done";
+                    error: "error";
                     exited: "exited";
-                    needs_you: "needs_you";
-                    running: "running";
+                    idle: "idle";
+                    working: "working";
                 }>;
-                unread: z.ZodBoolean;
+                blockedKind: z.ZodOptional<z.ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: z.ZodOptional<z.ZodNumber>;
                 lastMsg: z.ZodString;
                 lastDetail: z.ZodOptional<z.ZodString>;
                 restoreRefusal: z.ZodOptional<z.ZodString>;
@@ -1421,8 +1442,9 @@ export declare const DAEMON_CONTRACT: {
                 id: string;
                 name: string;
                 cwd: string;
-                state: "done" | "exited" | "needs_you" | "running";
-                unread: boolean;
+                state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
+                blockedKind?: "auth" | "permission" | "question" | undefined;
+                progress?: number | undefined;
                 lastMsg: string;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
@@ -1472,8 +1494,9 @@ export declare const DAEMON_CONTRACT: {
                 id: string;
                 name: string;
                 cwd: string;
-                state: "done" | "exited" | "needs_you" | "running";
-                unread: boolean;
+                state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
+                blockedKind?: "auth" | "permission" | "question" | undefined;
+                progress?: number | undefined;
                 lastMsg: string;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
@@ -1523,8 +1546,9 @@ export declare const DAEMON_CONTRACT: {
                 id: string;
                 name: string;
                 cwd: string;
-                state: "done" | "exited" | "needs_you" | "running";
-                unread: boolean;
+                state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
+                blockedKind?: "auth" | "permission" | "question" | undefined;
+                progress?: number | undefined;
                 lastMsg: string;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
@@ -1574,8 +1598,9 @@ export declare const DAEMON_CONTRACT: {
                 id: string;
                 name: string;
                 cwd: string;
-                state: "done" | "exited" | "needs_you" | "running";
-                unread: boolean;
+                state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
+                blockedKind?: "auth" | "permission" | "question" | undefined;
+                progress?: number | undefined;
                 lastMsg: string;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
@@ -1753,8 +1778,9 @@ export declare const DAEMON_CONTRACT: {
                 id: import("../index.js").SessionID;
                 name: string;
                 cwd: string;
-                state: "done" | "exited" | "needs_you" | "running";
-                unread: boolean;
+                state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
+                blockedKind?: "auth" | "permission" | "question" | undefined;
+                progress?: number | undefined;
                 lastMsg: string;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
@@ -1804,8 +1830,9 @@ export declare const DAEMON_CONTRACT: {
                 id: import("../index.js").SessionID;
                 name: string;
                 cwd: string;
-                state: "done" | "exited" | "needs_you" | "running";
-                unread: boolean;
+                state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
+                blockedKind?: "auth" | "permission" | "question" | undefined;
+                progress?: number | undefined;
                 lastMsg: string;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
@@ -1855,8 +1882,9 @@ export declare const DAEMON_CONTRACT: {
                 id: import("../index.js").SessionID;
                 name: string;
                 cwd: string;
-                state: "done" | "exited" | "needs_you" | "running";
-                unread: boolean;
+                state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
+                blockedKind?: "auth" | "permission" | "question" | undefined;
+                progress?: number | undefined;
                 lastMsg: string;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
@@ -1906,8 +1934,9 @@ export declare const DAEMON_CONTRACT: {
                 id: import("../index.js").SessionID;
                 name: string;
                 cwd: string;
-                state: "done" | "exited" | "needs_you" | "running";
-                unread: boolean;
+                state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
+                blockedKind?: "auth" | "permission" | "question" | undefined;
+                progress?: number | undefined;
                 lastMsg: string;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
@@ -2383,12 +2412,19 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
         name: z.ZodString;
         cwd: z.ZodString;
         state: z.ZodEnum<{
+            blocked: "blocked";
             done: "done";
+            error: "error";
             exited: "exited";
-            needs_you: "needs_you";
-            running: "running";
+            idle: "idle";
+            working: "working";
         }>;
-        unread: z.ZodBoolean;
+        blockedKind: z.ZodOptional<z.ZodEnum<{
+            auth: "auth";
+            permission: "permission";
+            question: "question";
+        }>>;
+        progress: z.ZodOptional<z.ZodNumber>;
         lastMsg: z.ZodString;
         lastDetail: z.ZodOptional<z.ZodString>;
         restoreRefusal: z.ZodOptional<z.ZodString>;
@@ -2464,12 +2500,19 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
         name: z.ZodString;
         cwd: z.ZodString;
         state: z.ZodEnum<{
+            blocked: "blocked";
             done: "done";
+            error: "error";
             exited: "exited";
-            needs_you: "needs_you";
-            running: "running";
+            idle: "idle";
+            working: "working";
         }>;
-        unread: z.ZodBoolean;
+        blockedKind: z.ZodOptional<z.ZodEnum<{
+            auth: "auth";
+            permission: "permission";
+            question: "question";
+        }>>;
+        progress: z.ZodOptional<z.ZodNumber>;
         lastMsg: z.ZodString;
         lastDetail: z.ZodOptional<z.ZodString>;
         restoreRefusal: z.ZodOptional<z.ZodString>;
@@ -2545,12 +2588,19 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
         name: z.ZodString;
         cwd: z.ZodString;
         state: z.ZodEnum<{
+            blocked: "blocked";
             done: "done";
+            error: "error";
             exited: "exited";
-            needs_you: "needs_you";
-            running: "running";
+            idle: "idle";
+            working: "working";
         }>;
-        unread: z.ZodBoolean;
+        blockedKind: z.ZodOptional<z.ZodEnum<{
+            auth: "auth";
+            permission: "permission";
+            question: "question";
+        }>>;
+        progress: z.ZodOptional<z.ZodNumber>;
         lastMsg: z.ZodString;
         lastDetail: z.ZodOptional<z.ZodString>;
         restoreRefusal: z.ZodOptional<z.ZodString>;
@@ -2626,12 +2676,19 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
         name: z.ZodString;
         cwd: z.ZodString;
         state: z.ZodEnum<{
+            blocked: "blocked";
             done: "done";
+            error: "error";
             exited: "exited";
-            needs_you: "needs_you";
-            running: "running";
+            idle: "idle";
+            working: "working";
         }>;
-        unread: z.ZodBoolean;
+        blockedKind: z.ZodOptional<z.ZodEnum<{
+            auth: "auth";
+            permission: "permission";
+            question: "question";
+        }>>;
+        progress: z.ZodOptional<z.ZodNumber>;
         lastMsg: z.ZodString;
         lastDetail: z.ZodOptional<z.ZodString>;
         restoreRefusal: z.ZodOptional<z.ZodString>;
@@ -3318,12 +3375,19 @@ export declare const DAEMON_SHAPES: {
             name: z.ZodString;
             cwd: z.ZodString;
             state: z.ZodEnum<{
+                blocked: "blocked";
                 done: "done";
+                error: "error";
                 exited: "exited";
-                needs_you: "needs_you";
-                running: "running";
+                idle: "idle";
+                working: "working";
             }>;
-            unread: z.ZodBoolean;
+            blockedKind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
             lastMsg: z.ZodString;
             lastDetail: z.ZodOptional<z.ZodString>;
             restoreRefusal: z.ZodOptional<z.ZodString>;
@@ -3399,12 +3463,19 @@ export declare const DAEMON_SHAPES: {
             name: z.ZodString;
             cwd: z.ZodString;
             state: z.ZodEnum<{
+                blocked: "blocked";
                 done: "done";
+                error: "error";
                 exited: "exited";
-                needs_you: "needs_you";
-                running: "running";
+                idle: "idle";
+                working: "working";
             }>;
-            unread: z.ZodBoolean;
+            blockedKind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
             lastMsg: z.ZodString;
             lastDetail: z.ZodOptional<z.ZodString>;
             restoreRefusal: z.ZodOptional<z.ZodString>;
@@ -3481,12 +3552,19 @@ export declare const DAEMON_SHAPES: {
             name: z.ZodString;
             cwd: z.ZodString;
             state: z.ZodEnum<{
+                blocked: "blocked";
                 done: "done";
+                error: "error";
                 exited: "exited";
-                needs_you: "needs_you";
-                running: "running";
+                idle: "idle";
+                working: "working";
             }>;
-            unread: z.ZodBoolean;
+            blockedKind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
             lastMsg: z.ZodString;
             lastDetail: z.ZodOptional<z.ZodString>;
             restoreRefusal: z.ZodOptional<z.ZodString>;
@@ -3962,12 +4040,19 @@ export declare const FLEET_CONTRACT: {
                 name: import("zod").ZodString;
                 cwd: import("zod").ZodString;
                 state: import("zod").ZodEnum<{
+                    blocked: "blocked";
                     done: "done";
+                    error: "error";
                     exited: "exited";
-                    needs_you: "needs_you";
-                    running: "running";
+                    idle: "idle";
+                    working: "working";
                 }>;
-                unread: import("zod").ZodBoolean;
+                blockedKind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: import("zod").ZodOptional<import("zod").ZodNumber>;
                 lastMsg: import("zod").ZodString;
                 lastDetail: import("zod").ZodOptional<import("zod").ZodString>;
                 restoreRefusal: import("zod").ZodOptional<import("zod").ZodString>;
@@ -4058,12 +4143,19 @@ export declare const FLEET_CONTRACT: {
                 name: import("zod").ZodString;
                 cwd: import("zod").ZodString;
                 state: import("zod").ZodEnum<{
+                    blocked: "blocked";
                     done: "done";
+                    error: "error";
                     exited: "exited";
-                    needs_you: "needs_you";
-                    running: "running";
+                    idle: "idle";
+                    working: "working";
                 }>;
-                unread: import("zod").ZodBoolean;
+                blockedKind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: import("zod").ZodOptional<import("zod").ZodNumber>;
                 lastMsg: import("zod").ZodString;
                 lastDetail: import("zod").ZodOptional<import("zod").ZodString>;
                 restoreRefusal: import("zod").ZodOptional<import("zod").ZodString>;
@@ -4183,12 +4275,19 @@ export declare const FLEET_CONTRACT: {
                 name: import("zod").ZodString;
                 cwd: import("zod").ZodString;
                 state: import("zod").ZodEnum<{
+                    blocked: "blocked";
                     done: "done";
+                    error: "error";
                     exited: "exited";
-                    needs_you: "needs_you";
-                    running: "running";
+                    idle: "idle";
+                    working: "working";
                 }>;
-                unread: import("zod").ZodBoolean;
+                blockedKind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: import("zod").ZodOptional<import("zod").ZodNumber>;
                 lastMsg: import("zod").ZodString;
                 lastDetail: import("zod").ZodOptional<import("zod").ZodString>;
                 restoreRefusal: import("zod").ZodOptional<import("zod").ZodString>;
@@ -4759,12 +4858,19 @@ export declare const LOCAL_FLEET_CONTRACT: {
                 name: import("zod").ZodString;
                 cwd: import("zod").ZodString;
                 state: import("zod").ZodEnum<{
+                    blocked: "blocked";
                     done: "done";
+                    error: "error";
                     exited: "exited";
-                    needs_you: "needs_you";
-                    running: "running";
+                    idle: "idle";
+                    working: "working";
                 }>;
-                unread: import("zod").ZodBoolean;
+                blockedKind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: import("zod").ZodOptional<import("zod").ZodNumber>;
                 lastMsg: import("zod").ZodString;
                 lastDetail: import("zod").ZodOptional<import("zod").ZodString>;
                 restoreRefusal: import("zod").ZodOptional<import("zod").ZodString>;
@@ -4842,12 +4948,19 @@ export declare const LOCAL_FLEET_CONTRACT: {
                 name: import("zod").ZodString;
                 cwd: import("zod").ZodString;
                 state: import("zod").ZodEnum<{
+                    blocked: "blocked";
                     done: "done";
+                    error: "error";
                     exited: "exited";
-                    needs_you: "needs_you";
-                    running: "running";
+                    idle: "idle";
+                    working: "working";
                 }>;
-                unread: import("zod").ZodBoolean;
+                blockedKind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: import("zod").ZodOptional<import("zod").ZodNumber>;
                 lastMsg: import("zod").ZodString;
                 lastDetail: import("zod").ZodOptional<import("zod").ZodString>;
                 restoreRefusal: import("zod").ZodOptional<import("zod").ZodString>;
@@ -4966,12 +5079,19 @@ export declare const LOCAL_FLEET_CONTRACT: {
                 name: import("zod").ZodString;
                 cwd: import("zod").ZodString;
                 state: import("zod").ZodEnum<{
+                    blocked: "blocked";
                     done: "done";
+                    error: "error";
                     exited: "exited";
-                    needs_you: "needs_you";
-                    running: "running";
+                    idle: "idle";
+                    working: "working";
                 }>;
-                unread: import("zod").ZodBoolean;
+                blockedKind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: import("zod").ZodOptional<import("zod").ZodNumber>;
                 lastMsg: import("zod").ZodString;
                 lastDetail: import("zod").ZodOptional<import("zod").ZodString>;
                 restoreRefusal: import("zod").ZodOptional<import("zod").ZodString>;
@@ -5478,12 +5598,19 @@ export declare const GATEWAY_SHAPES: {
             name: z.ZodString;
             cwd: z.ZodString;
             state: z.ZodEnum<{
+                blocked: "blocked";
                 done: "done";
+                error: "error";
                 exited: "exited";
-                needs_you: "needs_you";
-                running: "running";
+                idle: "idle";
+                working: "working";
             }>;
-            unread: z.ZodBoolean;
+            blockedKind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
             lastMsg: z.ZodString;
             lastDetail: z.ZodOptional<z.ZodString>;
             restoreRefusal: z.ZodOptional<z.ZodString>;
@@ -5571,12 +5698,19 @@ export declare const GATEWAY_SHAPES: {
             name: z.ZodString;
             cwd: z.ZodString;
             state: z.ZodEnum<{
+                blocked: "blocked";
                 done: "done";
+                error: "error";
                 exited: "exited";
-                needs_you: "needs_you";
-                running: "running";
+                idle: "idle";
+                working: "working";
             }>;
-            unread: z.ZodBoolean;
+            blockedKind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
             lastMsg: z.ZodString;
             lastDetail: z.ZodOptional<z.ZodString>;
             restoreRefusal: z.ZodOptional<z.ZodString>;
@@ -5654,12 +5788,19 @@ export declare const GATEWAY_SHAPES: {
             name: z.ZodString;
             cwd: z.ZodString;
             state: z.ZodEnum<{
+                blocked: "blocked";
                 done: "done";
+                error: "error";
                 exited: "exited";
-                needs_you: "needs_you";
-                running: "running";
+                idle: "idle";
+                working: "working";
             }>;
-            unread: z.ZodBoolean;
+            blockedKind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
             lastMsg: z.ZodString;
             lastDetail: z.ZodOptional<z.ZodString>;
             restoreRefusal: z.ZodOptional<z.ZodString>;
@@ -6425,12 +6566,19 @@ export declare const SPAWN_ANSWER_SCHEMA: z.ZodObject<{
         name: z.ZodString;
         cwd: z.ZodString;
         state: z.ZodEnum<{
+            blocked: "blocked";
             done: "done";
+            error: "error";
             exited: "exited";
-            needs_you: "needs_you";
-            running: "running";
+            idle: "idle";
+            working: "working";
         }>;
-        unread: z.ZodBoolean;
+        blockedKind: z.ZodOptional<z.ZodEnum<{
+            auth: "auth";
+            permission: "permission";
+            question: "question";
+        }>>;
+        progress: z.ZodOptional<z.ZodNumber>;
         lastMsg: z.ZodString;
         lastDetail: z.ZodOptional<z.ZodString>;
         restoreRefusal: z.ZodOptional<z.ZodString>;
@@ -6617,12 +6765,19 @@ export declare const SESSION_DESCRIPTOR_SCHEMA: z.ZodObject<{
     name: z.ZodString;
     cwd: z.ZodString;
     state: z.ZodEnum<{
+        blocked: "blocked";
         done: "done";
+        error: "error";
         exited: "exited";
-        needs_you: "needs_you";
-        running: "running";
+        idle: "idle";
+        working: "working";
     }>;
-    unread: z.ZodBoolean;
+    blockedKind: z.ZodOptional<z.ZodEnum<{
+        auth: "auth";
+        permission: "permission";
+        question: "question";
+    }>>;
+    progress: z.ZodOptional<z.ZodNumber>;
     lastMsg: z.ZodString;
     lastDetail: z.ZodOptional<z.ZodString>;
     restoreRefusal: z.ZodOptional<z.ZodString>;

@@ -575,7 +575,6 @@ test('it broadcasts SessionAttached with the session descriptor when a client at
       agent: 'claude',
       kind: 'pty',
       alive: true,
-      unread: false,
     },
   });
 });

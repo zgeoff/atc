@@ -162,7 +162,7 @@ test('it reads the whole text of each note of an events page by default', async 
     'events.read': {
       events: [
         { cursor: 'c1', at: 1, session: 's1', name: null, kind: 'note', detail: 'hi', label: 'l' },
-        { cursor: 'c2', at: 2, session: 's1', name: null, kind: 'turn-done', detail: null },
+        { cursor: 'c2', at: 2, session: 's1', name: null, kind: 'done', detail: null },
       ],
       cursor: 'c2',
       more: false,
@@ -208,7 +208,7 @@ test('it reads the whole text of each note of an events page by default', async 
         text: 'hi there',
         complete: true,
       },
-      { cursor: 'c2', at: 2, session: 's1', name: null, kind: 'turn-done', detail: null },
+      { cursor: 'c2', at: 2, session: 's1', name: null, kind: 'done', detail: null },
     ],
     cursor: 'c2',
     more: false,
@@ -220,7 +220,7 @@ test('it returns the note previews as the events carry them when the call asks f
     'events.read': {
       events: [
         { cursor: 'c1', at: 1, session: 's1', name: null, kind: 'note', detail: 'hi', label: 'l' },
-        { cursor: 'c2', at: 2, session: 's1', name: null, kind: 'turn-done', detail: null },
+        { cursor: 'c2', at: 2, session: 's1', name: null, kind: 'done', detail: null },
       ],
       cursor: 'c2',
       more: false,
@@ -252,7 +252,7 @@ test('it returns the note previews as the events carry them when the call asks f
   expect(read.structured).toMatchObject({
     events: [
       { cursor: 'c1', kind: 'note', detail: 'hi', label: 'l' },
-      { cursor: 'c2', kind: 'turn-done' },
+      { cursor: 'c2', kind: 'done' },
     ],
   });
 

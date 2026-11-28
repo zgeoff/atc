@@ -7,6 +7,7 @@ import type { FleetStore } from '@atc/store';
 import type { AgentSessionID } from '@atcx/contract';
 import { match } from 'ts-pattern';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
+import { applySessionState } from './apply-session-state';
 import type { SessionRegistry } from './create-session-registry';
 import type { Session } from './session';
 import type { SessionCallbacks } from './session-callbacks';
@@ -148,29 +149,12 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
       }
     }
 
-    const isIdleAfterFailedTurn =
-      ev.kind === 'needs-input' &&
-      ev.turnFailed !== true &&
-      ev.permissionPending === false &&
-      session.state === 'needs_you' &&
-      session.turnFailed === true;
-
-    if (ev.detail !== undefined && !isIdleAfterFailedTurn) {
+    if (ev.detail !== undefined) {
       session.lastDetail = ev.detail;
     }
 
     if (ev.nameSource !== undefined) {
       void refreshName(session, ev.nameSource);
-    }
-
-    if (ev.kind === 'needs-input') {
-      session.permissionPending = ev.permissionPending ?? session.permissionPending === true;
-    } else if (ev.kind !== 'heartbeat') {
-      session.permissionPending = false;
-    }
-
-    if (ev.kind !== 'heartbeat' && ev.kind !== 'started' && !isIdleAfterFailedTurn) {
-      session.turnFailed = ev.turnFailed === true;
     }
 
     const changed = match(ev.kind)
@@ -191,20 +175,26 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
 
         return false;
       })
-      .with('needs-input', () => {
-        if (isIdleAfterFailedTurn) {
-          return false;
-        }
+      .with('blocked', () => {
+        applySessionState(session, 'blocked', ev.blockedKind);
 
-        session.state = 'needs_you';
-        session.unread = !focused;
         session.lastMsg = ev.message ?? 'needs input';
 
         return true;
       })
-      .with('turn-done', () => {
-        session.state = 'done';
-        session.unread = !focused;
+      .with('error', () => {
+        applySessionState(session, 'error');
+
+        session.lastMsg = ev.message ?? 'turn failed';
+
+        return true;
+      })
+      .with('done', () => {
+        // A turn that ends under the owner's eyes leaves nothing unseen.
+        const state = focused ? 'idle' : 'done';
+
+        applySessionState(session, state);
+
         session.lastMsg = 'turn done';
 
         if (ev.result !== undefined) {
@@ -214,9 +204,9 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
 
         return true;
       })
-      .with('prompt-submitted', () => {
-        session.state = 'running';
-        session.unread = false;
+      .with('working', () => {
+        applySessionState(session, 'working');
+
         session.lastMsg = ev.message ?? 'working';
 
         return true;
@@ -227,10 +217,9 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
       // Exited is reserved for a gone terminal; onExit owns that transition.
       .with('ended', () => {
         if (session.pty === null) {
-          session.state = 'exited';
+          applySessionState(session, 'exited');
         }
 
-        session.unread = false;
         session.lastMsg = 'session ended';
 
         return true;

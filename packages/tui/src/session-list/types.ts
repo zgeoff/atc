@@ -11,7 +11,6 @@ export interface OverlaySessionView {
   readonly name: string;
   readonly cwd: string;
   readonly state: SessionViewState;
-  readonly unread: boolean;
   readonly lastMsg: string;
   readonly daemon: DaemonName;
   readonly id: string;
