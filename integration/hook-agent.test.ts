@@ -195,7 +195,12 @@ test('it drops a hook line from another agent at a claude session', async () => 
       event: 'SessionStart',
       payload: { session_id: 'nested-codex' },
     },
-    { atcId: sessionID, agent: 'claude', event: 'Notification', payload: { message: 'sentinel' } },
+    {
+      atcId: sessionID,
+      agent: 'claude',
+      event: 'Notification',
+      payload: { message: 'sentinel', notification_type: 'permission_prompt' },
+    },
   );
 
   await waitFor(async () => {
