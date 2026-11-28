@@ -75,7 +75,7 @@ test('it answers a status query before a client replies to the other query of th
 
   const printed = daemon.events
     .filter((daemonEvent) => daemonEvent.ev === 'SessionOutput')
-    .map((daemonEvent) => String(daemonEvent.data))
+    .map((daemonEvent) => daemonEvent.data)
     .join('');
 
   expect(printed).toInclude('FIRST:033]7501;?033\\');
