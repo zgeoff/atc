@@ -1227,7 +1227,9 @@ test('it refuses a choice on a Codex approval the session is no longer blocked o
   await ctx.claude.switchMenu();
 
   await waitFor(async () => {
-    const got = await ctx.daemon.client.sendRequest('session.get', { session: shown.session });
+    const got = await ctx.daemon.client.sendRequest('session.get', {
+      session: shown.session,
+    });
 
     expect(getRecord(got, 'session')['state']).toBe('idle');
   });
@@ -1263,12 +1265,16 @@ test('it reads no menu on a Codex session that is not blocked, though its screen
   await ctx.claude.switchMenu();
 
   await waitFor(async () => {
-    const got = await ctx.daemon.client.sendRequest('session.get', { session: shown.session });
+    const got = await ctx.daemon.client.sendRequest('session.get', {
+      session: shown.session,
+    });
 
     expect(getRecord(got, 'session')['state']).toBe('idle');
   });
 
-  const read = await ctx.mcp.sendToolCall('atc_terminal_choose', { session: shown.session });
+  const read = await ctx.mcp.sendToolCall('atc_terminal_choose', {
+    session: shown.session,
+  });
 
   expect(read.structured).toStrictEqual({ menu: null });
 });
@@ -1454,7 +1460,7 @@ test('it refuses Escape on a Grok menu and sends nothing', async () => {
   expect(ctx.claude.log).toStrictEqual([]);
 });
 
-test('it refuses Escape on a Grok menu with unsupported when the token is from an earlier menu', async () => {
+test('it refuses Escape on a Grok menu with menu_changed when the token is from an earlier menu', async () => {
   const ctx = await setupTest();
 
   const shown = await ctx.spawnMenu(
@@ -1480,8 +1486,88 @@ test('it refuses Escape on a Grok menu with unsupported when the token is from a
   });
 
   expect(chosen.isError).toBe(true);
-  expect(chosen.structured).toMatchObject({ code: 'unsupported' });
+  expect(chosen.structured).toMatchObject({ code: 'menu_changed' });
   expect(ctx.claude.log).toStrictEqual([]);
+});
+
+test('it refuses a choice on a Grok prompt the session is no longer blocked on and sends nothing', async () => {
+  const ctx = await setupTest();
+
+  const prompt = {
+    kind: 'numbered',
+    style: 'grok',
+    text: ['Allow Edit to /home/dev/demo/notes.txt?'],
+    options: ['Yes, apply it', 'No, decline and add a note'],
+    cursor: 0,
+  } as const;
+
+  const shown = await ctx.spawnMenu(
+    { menus: [prompt, { ...prompt, status: 'idle' }] },
+    'grok',
+    'Esc:scrollback',
+  );
+
+  await ctx.claude.switchMenu();
+
+  await waitFor(async () => {
+    const got = await ctx.daemon.client.sendRequest('session.get', {
+      session: shown.session,
+    });
+
+    expect(getRecord(got, 'session')['state']).toBe('idle');
+  });
+
+  const chosen = await ctx.mcp.sendToolCall('atc_terminal_choose', {
+    session: shown.session,
+    menuToken: shown.menu['menuToken'],
+    option: 2,
+    label: 'No, decline and add a note',
+  });
+
+  expect(chosen.structured).toMatchObject({ code: 'menu_changed' });
+
+  const dismissed = await ctx.mcp.sendToolCall('atc_terminal_choose', {
+    session: shown.session,
+    menuToken: shown.menu['menuToken'],
+    key: 'escape',
+  });
+
+  expect(dismissed.structured).toMatchObject({ code: 'menu_changed' });
+  expect(ctx.claude.log).toStrictEqual([]);
+});
+
+test('it reads no menu on a Grok session that is not blocked, though its screen shows a prompt', async () => {
+  const ctx = await setupTest();
+
+  const prompt = {
+    kind: 'numbered',
+    style: 'grok',
+    text: ['Allow Edit to /home/dev/demo/notes.txt?'],
+    options: ['Yes, apply it', 'No, decline and add a note'],
+    cursor: 0,
+  } as const;
+
+  const shown = await ctx.spawnMenu(
+    { menus: [prompt, { ...prompt, status: 'idle' }] },
+    'grok',
+    'Esc:scrollback',
+  );
+
+  await ctx.claude.switchMenu();
+
+  await waitFor(async () => {
+    const got = await ctx.daemon.client.sendRequest('session.get', {
+      session: shown.session,
+    });
+
+    expect(getRecord(got, 'session')['state']).toBe('idle');
+  });
+
+  const read = await ctx.mcp.sendToolCall('atc_terminal_choose', {
+    session: shown.session,
+  });
+
+  expect(read.structured).toStrictEqual({ menu: null });
 });
 
 test('it reads the folder-trust dialog of Grok as options with no cursor', async () => {

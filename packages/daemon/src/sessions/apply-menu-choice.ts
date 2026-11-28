@@ -13,7 +13,11 @@ import { waitForMenuPoll } from './wait-for-menu-poll';
 import { waitForMenuQuiet } from './wait-for-menu-quiet';
 
 export type MenuChoice =
-  | { readonly menuToken: string; readonly option: number; readonly label: string }
+  | {
+      readonly menuToken: string;
+      readonly option: number;
+      readonly label: string;
+    }
   | { readonly menuToken: string; readonly key: 'escape' };
 
 export interface MenuChoiceResult {
@@ -32,12 +36,13 @@ export async function applyMenuChoice(
 
   const first = await readWholeMenuView(terminal, waits);
 
-  // An agent with no dismiss key refuses Escape whatever the menu is, so a stale token never hides it.
+  // A choice on a menu that is gone or changed answers menu_changed first, so an agent with no
+  // dismiss key refuses Escape only on the menu the caller read.
+  requireMatchingMenu(first, choice);
+
   if ('key' in choice) {
     requireDismissKey(terminal.keys.cancel, first);
   }
-
-  requireMatchingMenu(first, choice);
 
   // a menu that has just opened takes keys and keeps its cursor only once the agent stops printing
   await waitForMenuQuiet(terminal, waits);
@@ -51,7 +56,10 @@ export async function applyMenuChoice(
 
     const dismissed = await waitForSettledMenu(terminal, quiet.screen, waits);
 
-    return { pressed: 'escape', ...(await readSettledWholeMenu(terminal, dismissed, waits)) };
+    return {
+      pressed: 'escape',
+      ...(await readSettledWholeMenu(terminal, dismissed, waits)),
+    };
   }
 
   const pickKey = quiet.source.options[choice.option - 1]?.key;
@@ -61,7 +69,10 @@ export async function applyMenuChoice(
 
     const picked = await waitForSettledMenu(terminal, quiet.screen, waits);
 
-    return { pressed: pickKey, ...(await readSettledWholeMenu(terminal, picked, waits)) };
+    return {
+      pressed: pickKey,
+      ...(await readSettledWholeMenu(terminal, picked, waits)),
+    };
   }
 
   await runCursorWalk(terminal, menu, choice.option, waits);
@@ -83,7 +94,10 @@ export async function applyMenuChoice(
 
   const settled = await waitForSettledMenu(terminal, last.screen, waits);
 
-  return { pressed: 'enter', ...(await readSettledWholeMenu(terminal, settled, waits)) };
+  return {
+    pressed: 'enter',
+    ...(await readSettledWholeMenu(terminal, settled, waits)),
+  };
 }
 
 async function readWholeMenuView(
@@ -95,21 +109,11 @@ async function readWholeMenuView(
   return menu === null ? null : buildMenuView(menu);
 }
 
-function requireDismissKey(key: string | null, menu: MenuView | null): string {
-  if (key === null) {
-    throw new AtcError(
-      'unsupported',
-      'this agent has no key that dismisses a menu without picking an option, so atc cannot press Escape on it',
-      { menu },
-    );
-  }
-
-  return key;
-}
-
 function requireMatchingMenu(menu: MenuView | null, choice: MenuChoice): MenuView {
   if (menu === null) {
-    throw new AtcError('menu_changed', 'the session shows no menu now', { menu: null });
+    throw new AtcError('menu_changed', 'the session shows no menu now', {
+      menu: null,
+    });
   }
 
   if (menu.menuToken !== choice.menuToken) {
@@ -136,6 +140,18 @@ function requireMatchingMenu(menu: MenuView | null, choice: MenuChoice): MenuVie
   }
 
   return menu;
+}
+
+function requireDismissKey(key: string | null, menu: MenuView | null): string {
+  if (key === null) {
+    throw new AtcError(
+      'unsupported',
+      'this agent has no key that dismisses a menu without picking an option, so atc cannot press Escape on it',
+      { menu },
+    );
+  }
+
+  return key;
 }
 
 async function readCheckedMenu(

@@ -34,7 +34,12 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
           checked: null,
           key: 'p',
         },
-        { label: 'No, and give a different instruction', printed: 3, checked: null, key: 'esc' },
+        {
+          label: 'No, and give a different instruction',
+          printed: 3,
+          checked: null,
+          key: 'esc',
+        },
       ],
       highlighted: 0,
     },
@@ -70,7 +75,12 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
           checked: null,
           key: 'p',
         },
-        { label: 'No, and give a different instruction', printed: 3, checked: null, key: 'esc' },
+        {
+          label: 'No, and give a different instruction',
+          printed: 3,
+          checked: null,
+          key: 'esc',
+        },
       ],
       highlighted: 2,
     },
@@ -140,7 +150,12 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
           checked: null,
           key: 'p',
         },
-        { label: 'No, and give a different instruction', printed: 3, checked: null, key: 'esc' },
+        {
+          label: 'No, and give a different instruction',
+          printed: 3,
+          checked: null,
+          key: 'esc',
+        },
       ],
       highlighted: 0,
     },
@@ -165,7 +180,12 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
       ].join('\n'),
       options: [
         { label: 'Yes, go ahead', printed: 1, checked: null, key: 'y' },
-        { label: 'No, and give a different instruction', printed: 2, checked: null, key: 'esc' },
+        {
+          label: 'No, and give a different instruction',
+          printed: 2,
+          checked: null,
+          key: 'esc',
+        },
       ],
       highlighted: 0,
     },
@@ -197,22 +217,52 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     },
   ],
   [
-    'a prompt to send input to a numbered terminal',
+    'a wrapped command whose continuation rows start with the box prefix',
     [
-      '• Waiting for terminal 12',
-      '  Would you like to send input to terminal 12?',
+      '• Running grep -rn needle /tmp/demo-a',
+      '  │ /tmp/demo-b /tmp/demo-c',
+      '  Would you like to run the following command?',
+      '  $ grep -rn needle /tmp/demo-a /tmp/demo-b /tmp/demo-c',
       '› 1. Yes, go ahead (y)',
       '  2. No, and explain (esc)',
       '  Press enter to confirm or esc to cancel',
     ],
     {
-      text: '• Waiting for terminal 12\nWould you like to send input to terminal 12?',
+      text: [
+        '• Running grep -rn needle /tmp/demo-a',
+        '  │ /tmp/demo-b /tmp/demo-c',
+        'Would you like to run the following command?',
+        '$ grep -rn needle /tmp/demo-a /tmp/demo-b /tmp/demo-c',
+      ].join('\n'),
       options: [
         { label: 'Yes, go ahead', printed: 1, checked: null, key: 'y' },
         { label: 'No, and explain', printed: 2, checked: null, key: 'esc' },
       ],
       highlighted: 0,
     },
+  ],
+  [
+    'a question about sending input to a numbered terminal, which is not one of the approval questions',
+    [
+      '• Waiting for terminal 17',
+      '  Would you like to send input to terminal 17?',
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and explain (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ],
+    null,
+  ],
+  [
+    'an approval quoted under a history entry whose verb is not one Codex prints',
+    [
+      '• Reproducing an example',
+      '  Would you like to run the following command?',
+      '  $ echo hello',
+      '› 1. Yes, proceed (y)',
+      '  2. No, explain (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ],
+    null,
   ],
   [
     'an approval to make edits',
@@ -493,6 +543,21 @@ test('it gives two commands that differ only by a space before a quoted argument
       '  Would you like to run the following command?',
       "  $ printf 'a",
       row,
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and give a different instruction (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ].join('\n'),
+  );
+
+  expect(findCodexMenu(plain ?? '')?.text).not.toBe(findCodexMenu(spaced ?? '')?.text);
+});
+
+test('it gives two commands that differ only by a space before a line break different text', () => {
+  const [plain, spaced] = ["'a", "'a "].map((row) =>
+    [
+      '  Would you like to run the following command?',
+      `  $ printf ${row}`,
+      "b'",
       '› 1. Yes, go ahead (y)',
       '  2. No, and give a different instruction (esc)',
       '  Press enter to confirm or esc to cancel',

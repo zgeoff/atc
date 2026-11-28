@@ -42,7 +42,13 @@ async function setupTest(config: SetupTestConfig) {
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),
     adapters: [config.adapter],
-    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        identity: 'local-pty:test',
+        provider,
+      }),
+    ],
     events: {
       onEvent: (kind, session) => {
         if (kind === 'added') {
@@ -226,7 +232,10 @@ test('it types a line and its submit key into the terminal', async () => {
 
 test('it types a line as the agent plans it', async () => {
   const ctx = await setupTest({
-    adapter: { ...buildStubHarnessAdapter(), planLineInput: (text) => [text, '\r'] },
+    adapter: {
+      ...buildStubHarnessAdapter(),
+      planLineInput: (text) => [text, '\r'],
+    },
   });
 
   const session = await ctx.manager.spawn({
@@ -420,6 +429,65 @@ test('it reads the menu the screen of the session shows', async () => {
       { option: 2, label: 'No', checked: null, highlighted: false },
     ],
   });
+});
+
+test('it reads no menu when the session leaves blocked while the screen is captured', async () => {
+  const ctx = await setupTest({
+    adapter: {
+      ...buildStubHarnessAdapter(),
+      promptsReportBlocked: true,
+      findMenu: (text) =>
+        text.includes('Apply the patch?')
+          ? {
+              text: 'Apply the patch?',
+              options: [
+                { label: 'Yes', checked: null },
+                { label: 'No', checked: null },
+              ],
+              highlighted: 0,
+            }
+          : null,
+    },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const [harness] = ctx.provider.harnesses;
+
+  invariant(harness);
+
+  harness.emitData('Apply the patch?');
+
+  session.state = 'blocked';
+
+  const screen = ctx.runtimes.get(session.id)?.screen;
+
+  invariant(screen);
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+
+  runtime.screen = {
+    ...screen,
+    captureText: async () => {
+      const shown = await screen.captureText();
+
+      session.state = 'idle';
+
+      return shown;
+    },
+  };
+
+  const menu = await ctx.input.readSessionMenu(session.id);
+
+  expect(menu).toBeNull();
 });
 
 test('it reads no menu when the screen shows none', async () => {

@@ -162,7 +162,8 @@ const KEYED_OPTION = /^(?<label>\S.*?\S)\s{3,}(?<key>[a-z])$/u;
 function findKeyedMenu(lines: readonly string[]): ScreenMenu | null {
   const question = lines.findLastIndex((line) => TRUST_QUESTION.test(line));
 
-  if (question === -1) {
+  // The dialog opens the screen, so any text above its question means the dialog is quoted.
+  if (question === -1 || lines.slice(0, question).some((line) => line !== '')) {
     return null;
   }
 

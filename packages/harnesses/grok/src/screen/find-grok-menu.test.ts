@@ -20,10 +20,17 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     {
       text: 'Allow Edit to /home/dev/demo/notes.txt?',
       options: [
-        { label: 'Yes, allow edits in demo/ until this run ends', printed: 2, checked: null },
+        {
+          label: 'Yes, allow edits in demo/ until this run ends',
+          printed: 2,
+          checked: null,
+        },
         { label: 'Yes, apply it', printed: 3, checked: null },
         { label: 'No, decline and add a note', printed: 4, checked: null },
-        { label: 'Yes, and stop asking for every tool (blanket mode)', checked: null },
+        {
+          label: 'Yes, and stop asking for every tool (blanket mode)',
+          checked: null,
+        },
       ],
       highlighted: 1,
     },
@@ -45,10 +52,17 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     {
       text: 'Allow Edit to /home/dev/demo/notes.txt?',
       options: [
-        { label: 'Yes, allow edits in demo/ until this run ends', printed: 2, checked: null },
+        {
+          label: 'Yes, allow edits in demo/ until this run ends',
+          printed: 2,
+          checked: null,
+        },
         { label: 'Yes, apply it', printed: 3, checked: null },
         { label: 'No, decline and add a note', printed: 4, checked: null },
-        { label: 'Yes, and stop asking for every tool (blanket mode)', checked: null },
+        {
+          label: 'Yes, and stop asking for every tool (blanket mode)',
+          checked: null,
+        },
       ],
       highlighted: 0,
     },
@@ -70,10 +84,17 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     {
       text: 'Allow Edit to /home/dev/demo/notes.txt?',
       options: [
-        { label: 'Yes, allow edits in demo/ until this run ends', printed: 2, checked: null },
+        {
+          label: 'Yes, allow edits in demo/ until this run ends',
+          printed: 2,
+          checked: null,
+        },
         { label: 'Yes, apply it', printed: 3, checked: null },
         { label: 'No, decline and add a note', printed: 4, checked: null },
-        { label: 'Yes, and stop asking for every tool (blanket mode)', checked: null },
+        {
+          label: 'Yes, and stop asking for every tool (blanket mode)',
+          checked: null,
+        },
       ],
       highlighted: 2,
     },
@@ -95,10 +116,17 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     {
       text: 'Allow Edit to /home/dev/demo/notes.txt?',
       options: [
-        { label: 'Yes, allow edits in demo/ until this run ends', printed: 2, checked: null },
+        {
+          label: 'Yes, allow edits in demo/ until this run ends',
+          printed: 2,
+          checked: null,
+        },
         { label: 'Yes, apply it', printed: 3, checked: null },
         { label: 'No, decline and add a note', printed: 4, checked: null },
-        { label: 'Yes, and stop asking for every tool (blanket mode)', checked: null },
+        {
+          label: 'Yes, and stop asking for every tool (blanket mode)',
+          checked: null,
+        },
       ],
       highlighted: 3,
     },
@@ -128,7 +156,10 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
         },
         { label: 'Yes, apply it', printed: 3, checked: null },
         { label: 'No, decline and add a note', printed: 4, checked: null },
-        { label: 'Yes, and stop asking for every tool (blanket mode)', checked: null },
+        {
+          label: 'Yes, and stop asking for every tool (blanket mode)',
+          checked: null,
+        },
       ],
       highlighted: 1,
     },
@@ -217,6 +248,17 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
       '',
       '  2/3:select  │  Tab:next option  │  Ctrl+c:cancel  │  Esc:scrollback',
       '  That is how the prompt looks.',
+    ],
+    null,
+  ],
+  [
+    'a quoted trust dialog under a line of text above its question',
+    [
+      'Example screen',
+      'Do you trust the contents of this directory?',
+      'Yes, proceed                 y',
+      'No, quit                     n',
+      'Grok Build  1.0.92',
     ],
     null,
   ],

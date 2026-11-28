@@ -78,15 +78,21 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
     const pty = manager.sessions.find((x) => x.id === id)?.pty ?? null;
     const findMenu = adapter.findMenu;
 
+    const readState = (): SessionState =>
+      manager.sessions.find((x) => x.id === id)?.state ?? 'exited';
+
     return {
       readScreenMenu: async () => {
-        const session = manager.sessions.find((x) => x.id === id);
-
-        if (runtime.screen === null || !isMenuLive(adapter, session?.state ?? 'exited')) {
+        if (runtime.screen === null || !isMenuLive(adapter, readState())) {
           return null;
         }
 
         const shown = await runtime.screen.captureText();
+
+        // The session can leave blocked while the capture waits, with the old prompt still drawn.
+        if (!isMenuLive(adapter, readState())) {
+          return null;
+        }
 
         return findMenu(shown.text, shown.rows);
       },
@@ -238,7 +244,10 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
 
       const terminal = buildMenuTerminal(
         id,
-        { findMenu, promptsReportBlocked: adapter.promptsReportBlocked === true },
+        {
+          findMenu,
+          promptsReportBlocked: adapter.promptsReportBlocked === true,
+        },
         adapter.menuKeys ?? STANDARD_MENU_KEYS,
       );
 
@@ -287,7 +296,10 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
 
       const terminal = buildMenuTerminal(
         id,
-        { findMenu, promptsReportBlocked: adapter.promptsReportBlocked === true },
+        {
+          findMenu,
+          promptsReportBlocked: adapter.promptsReportBlocked === true,
+        },
         adapter.menuKeys ?? STANDARD_MENU_KEYS,
       );
 

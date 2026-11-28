@@ -11,7 +11,8 @@ interface OptionRow {
 }
 
 export function findCodexMenu(screen: string): ScreenMenu | null {
-  const lines = screen.split('\n').map((line) => line.trimEnd());
+  const rawLines = screen.split('\n');
+  const lines = rawLines.map((line) => line.trimEnd());
   const footer = lines.findLastIndex((line) => FOOTER.test(line));
 
   // The prompt owns the bottom of the screen, so text under a footer means the footer is quoted.
@@ -54,7 +55,7 @@ export function findCodexMenu(screen: string): ScreenMenu | null {
     return null;
   }
 
-  const text = collectText(lines, first);
+  const text = collectText(lines, rawLines, first);
 
   if (text === null) {
     return null;
@@ -66,7 +67,7 @@ export function findCodexMenu(screen: string): ScreenMenu | null {
 // The approval questions that Codex's own strings hold; ordinary output never draws them exactly.
 const QUESTION = new RegExp(
   [
-    String.raw`^ {2}Would you like to (?:run the following command|grant these permissions|make the following edits|send input to the existing terminal|send input to terminal \d+)\?$`,
+    String.raw`^ {2}Would you like to (?:run the following command|grant these permissions|make the following edits|send input to the existing terminal)\?$`,
     String.raw`^ {2}Do you want to approve network access to "[^"\s]+"\?$`,
   ].join('|'),
   'u',
@@ -76,7 +77,13 @@ const QUESTION = new RegExp(
 // argument that gains a leading space is a different command.
 const INDENTED_HEADER = /^ {2}(?=Would you like|Do you want|Environment: |Reason: |\$ )/u;
 
-function collectText(lines: readonly string[], first: number): string | null {
+// The text keeps each row's own trailing spaces, because a quoted argument that gains one is a
+// different command; the checks read the trimmed rows.
+function collectText(
+  lines: readonly string[],
+  rawLines: readonly string[],
+  first: number,
+): string | null {
   const block: string[] = [];
 
   for (let index = first - 1; index >= 0; index--) {
@@ -86,10 +93,10 @@ function collectText(lines: readonly string[], first: number): string | null {
       return null;
     }
 
-    block.unshift(line.replace(INDENTED_HEADER, ''));
+    block.unshift((rawLines[index] ?? '').replace(INDENTED_HEADER, ''));
 
     if (QUESTION.test(line)) {
-      const entry = collectHistoryEntry(lines, index);
+      const entry = collectHistoryEntry(lines, rawLines, index);
 
       return entry === null ? null : [...entry, ...block].join('\n').trim();
     }
@@ -101,21 +108,28 @@ function collectText(lines: readonly string[], first: number): string | null {
 // Codex draws the approval under the history entry that names the command, or at the top of an
 // empty screen. Any other row above the question, or an entry that opens with prose or ends in a
 // colon to introduce what follows, means it is quoted.
-const HISTORY_HEADER = /^• [A-Z][a-z]+(?:ing|ed)\b.*[^:]$/u;
+const HISTORY_HEADER = /^• (?:Running|Waiting|Edited)\b.*[^:]$/u;
 
-function collectHistoryEntry(lines: readonly string[], question: number): string[] | null {
+// Codex 0.172.0 starts each wrapped row of a command with this prefix, under the entry's first row.
+const WRAPPED_COMMAND = /^ {2}│ /u;
+
+function collectHistoryEntry(
+  lines: readonly string[],
+  rawLines: readonly string[],
+  question: number,
+): string[] | null {
   const entry: string[] = [];
 
   for (let index = question - 1; index >= 0; index--) {
     const line = lines[index] ?? '';
 
-    entry.unshift(line);
+    entry.unshift(rawLines[index] ?? '');
 
     if (line.startsWith('•')) {
       return HISTORY_HEADER.test(line) ? entry : null;
     }
 
-    if (line !== '') {
+    if (line !== '' && !WRAPPED_COMMAND.test(line)) {
       return null;
     }
   }
