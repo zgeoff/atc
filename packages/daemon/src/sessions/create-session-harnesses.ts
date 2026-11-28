@@ -16,7 +16,7 @@ export interface SpawnReadied {
 }
 
 interface SessionHarnessesDeps {
-  readonly registry: Pick<SessionRegistry, 'sessions' | 'focusedId' | 'findProvider'>;
+  readonly registry: Pick<SessionRegistry, 'sessions' | 'watchedIDs' | 'findProvider'>;
   readonly fleet: Pick<SessionFleetWriter, 'emitChange' | 'tryWriteFleet'>;
   readonly killer: Pick<SessionKiller, 'updateSuspended'>;
   readonly callbacks: Pick<SessionCallbacks, 'onOutput' | 'onEvent' | 'onProcessEnded' | 'log'>;

@@ -272,15 +272,46 @@ test('it marks a session watched while a client attaches and unwatched after the
   ctx.output.attachSession(first, session.id, { cols: 80, rows: 24 }, 'screen');
   ctx.output.attachSession(second, session.id, { cols: 80, rows: 24 }, 'screen');
 
-  expect(ctx.manager.focusedId).toBe(session.id);
+  expect(ctx.manager.watchedIDs.has(session.id)).toBe(true);
 
   ctx.output.detachSession(first, session.id);
 
-  expect(ctx.manager.focusedId).toBe(session.id);
+  expect(ctx.manager.watchedIDs.has(session.id)).toBe(true);
 
   ctx.output.detachClient(second);
 
-  expect(ctx.manager.focusedId).toBeNull();
+  expect(ctx.manager.watchedIDs.has(session.id)).toBe(false);
+});
+
+test('it watches each session that has a client attached', async () => {
+  const ctx = await setupTest({ resize: true });
+
+  const first = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'one',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const second = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'two',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const clientA = { sendOutput: mock<OutputClient['sendOutput']>() };
+  const clientB = { sendOutput: mock<OutputClient['sendOutput']>() };
+
+  ctx.output.attachSession(clientA, first.id, { cols: 80, rows: 24 }, 'screen');
+  ctx.output.attachSession(clientB, second.id, { cols: 80, rows: 24 }, 'screen');
+
+  expect([first.id, second.id].map((id) => ctx.manager.watchedIDs.has(id))).toStrictEqual([
+    true,
+    true,
+  ]);
 });
 
 test('it sizes the terminal to the smallest size across its attached clients', async () => {

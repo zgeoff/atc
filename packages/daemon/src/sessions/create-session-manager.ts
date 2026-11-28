@@ -99,7 +99,7 @@ export interface SessionManager {
 
   sessions: Session[];
 
-  focusedId: SessionID | null;
+  readonly watchedIDs: Set<SessionID>;
 
   readonly hasScreenDetector: boolean;
 
@@ -190,7 +190,6 @@ export interface SessionManager {
     message: string,
   ) => boolean;
 
-  readonly focused: Session | null;
   readonly collectDescriptors: () => SessionDescriptor[];
   readonly applyHook: (hookEvent: HookEvent, previous?: unknown) => HookPlan | null;
   readonly planResumeCommand: (id: SessionID) => ResumeCommand;
@@ -385,12 +384,8 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
       registry.sessions = sessions;
     },
 
-    get focusedId(): SessionID | null {
-      return registry.focusedId;
-    },
-
-    set focusedId(id: SessionID | null) {
-      registry.focusedId = id;
+    get watchedIDs(): Set<SessionID> {
+      return registry.watchedIDs;
     },
 
     get hasScreenDetector(): boolean {
@@ -510,10 +505,6 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
 
     updateAttention: (id, state, message) =>
       updateSessionAttention({ registry, fleet, callbacks }, id, state, message),
-
-    get focused(): Session | null {
-      return registry.sessions.find((session) => session.id === registry.focusedId) ?? null;
-    },
 
     collectDescriptors: () => collectSessionDescriptors(registry, options.store),
 

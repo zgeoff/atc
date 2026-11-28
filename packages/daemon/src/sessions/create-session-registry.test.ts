@@ -160,12 +160,10 @@ test('it clears the focus when the removed session held it', () => {
   });
 
   registry.sessions.push(session);
-
-  registry.focusedId = session.id;
-
+  registry.watchedIDs.add(session.id);
   registry.remove(session);
 
-  expect(registry.focusedId).toBeNull();
+  expect(registry.watchedIDs.has(session.id)).toBe(false);
 });
 
 test('it keeps the focus when another session is removed', () => {
@@ -181,12 +179,10 @@ test('it keeps the focus when another session is removed', () => {
   });
 
   registry.sessions.push(focused, dropped);
-
-  registry.focusedId = focused.id;
-
+  registry.watchedIDs.add(focused.id);
   registry.remove(dropped);
 
-  expect(registry.focusedId).toBe(focused.id);
+  expect(registry.watchedIDs.has(focused.id)).toBe(true);
 });
 
 test('it raises a removed event for a removed session', () => {

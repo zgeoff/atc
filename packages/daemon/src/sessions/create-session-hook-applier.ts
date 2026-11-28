@@ -17,7 +17,7 @@ interface SessionHookApplierDeps {
   readonly registry: Pick<
     SessionRegistry,
     | 'sessions'
-    | 'focusedId'
+    | 'watchedIDs'
     | 'findSessionAdapter'
     | 'findProvider'
     | 'findExecutionRefusal'
@@ -118,14 +118,13 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
   };
 
   const applyAdapterEvent = (session: Session, ev: Readonly<AdapterEvent>): void => {
-    // Reporters belong to the terminal process; once a session is headless, late reports from the
-    // dying terminal must not clobber its state. The run's own callbacks set its working and done
-    // states, so only a failure the run may not report itself gets through.
-    if (session.kind === 'headless' && ev.kind !== 'error') {
+    // A headless session has no terminal, so its hooks alone set its state. The lifecycle reports
+    // of a terminal that is gone must not touch it.
+    if (session.kind === 'headless' && ['started', 'ended', 'heartbeat'].includes(ev.kind)) {
       return;
     }
 
-    const focused = registry.focusedId === session.id;
+    const isWatched = registry.watchedIDs.has(session.id);
     let dirty = false;
     let persist = false;
     const rowUpdate: { result?: string; transcriptPath?: string } = {};
@@ -192,7 +191,7 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
       })
       .with('done', () => {
         // A turn that ends under the owner's eyes leaves nothing unseen.
-        const state = focused ? 'idle' : 'done';
+        const state = isWatched ? 'idle' : 'done';
 
         applySessionState(session, state);
 

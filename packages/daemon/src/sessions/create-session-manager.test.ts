@@ -1292,30 +1292,25 @@ test('it leaves a turn that ends under the focused session idle', async () => {
     rows: 24,
   });
 
-  manager.focusedId = session.id;
-
+  manager.watchedIDs.add(session.id);
   manager.applyHook({ atcId: session.id, event: 'Stop', payload: {} });
 
   expect(session.state).toBe('idle');
 });
 
-test('it applies a failure report to a headless session but leaves its other reports to the run', async () => {
+test.each([
+  { hook: 'UserPromptSubmit', event: { kind: 'working' }, state: 'working' },
+  { hook: 'Stop', event: { kind: 'done' }, state: 'done' },
+  { hook: 'Permission', event: { kind: 'blocked', blockedKind: 'permission' }, state: 'blocked' },
+  { hook: 'StopFailure', event: { kind: 'error', message: 'Rate limited' }, state: 'error' },
+] as const)('it sets a headless session to $state on its $hook hook', async (row) => {
   const ctx = await setupTest();
-
-  const events: Readonly<Record<string, AdapterEvent>> = {
-    StopFailure: { kind: 'error', message: 'Rate limited', detail: 'Rate limited' },
-    Stop: { kind: 'done' },
-  };
 
   const manager = createSessionManager({
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
-    adapters: [
-      buildMockAgentAdapter({
-        planHookEvents: (hook) => ({ events: [events[hook.event] ?? { kind: 'heartbeat' }] }),
-      }),
-    ],
+    adapters: [buildMockAgentAdapter({ planHookEvents: () => ({ events: [row.event] }) })],
     targets: [
       buildMockExecutionTarget({
         id: 'local',
@@ -1341,17 +1336,9 @@ test('it applies a failure report to a headless session but leaves its other rep
   session.pty = null;
   session.kind = 'headless';
 
-  manager.applyHook({ atcId: session.id, event: 'Stop', payload: {} });
+  manager.applyHook({ atcId: session.id, event: row.hook, payload: {} });
 
-  expect(session.state).toBe('working');
-
-  manager.applyHook({ atcId: session.id, event: 'StopFailure', payload: {} });
-
-  expect([session.state, session.lastMsg, session.lastDetail]).toStrictEqual([
-    'error',
-    'Rate limited',
-    'Rate limited',
-  ]);
+  expect(session.state).toBe(row.state);
 });
 
 test.each([

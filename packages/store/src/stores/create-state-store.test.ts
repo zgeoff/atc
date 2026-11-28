@@ -1289,11 +1289,11 @@ test.each([
     kind: null,
   },
   {
-    title: 'a permission question that names no permission',
+    title: 'a notice that ends in a question',
     event: 'Notification',
     stored: 'needs-input',
-    message: 'Approve this command?',
-    kind: 'blocked',
+    message: 'Review the release notes?',
+    kind: null,
   },
   {
     title: 'a notice that only mentions permissions',
@@ -1310,6 +1310,14 @@ test.each([
     kind: 'started',
   },
   { title: 'a note', event: 'SessionNote', stored: 'note', message: null, kind: 'note' },
+  {
+    title: 'a notice of a Grok session',
+    event: 'Notification',
+    stored: 'needs-input',
+    message: 'allow edit?',
+    kind: 'blocked',
+    agent: 'grok',
+  },
 ])('it rewrites the stored kind of $title to $kind', async (row) => {
   const temporaryDirectory = createTempDir('atc-store-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
@@ -1329,6 +1337,12 @@ test.each([
     db,
     provider: { getMigrations: () => Promise.resolve(MIGRATIONS) },
   }).migrateTo('043_add_fleet_trusted_root');
+
+  older
+    .query(
+      "INSERT INTO fleet (session_id, name, cwd, pinned, agent, exited) VALUES ('s-lark', 'nightly-lint', '/work/lint', 0, ?, 0)",
+    )
+    .run(row.agent ?? 'claude');
 
   older
     .query(

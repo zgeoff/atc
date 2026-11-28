@@ -7,7 +7,7 @@ import type { SessionRegistry } from './create-session-registry';
 import type { SessionCallbacks } from './session-callbacks';
 
 interface UpdateSessionSurfaceStateDeps {
-  readonly registry: Pick<SessionRegistry, 'sessions' | 'focusedId'>;
+  readonly registry: Pick<SessionRegistry, 'sessions' | 'watchedIDs'>;
   readonly fleet: Pick<SessionFleetWriter, 'emitChange' | 'tryUpdateFleetEntry'>;
   readonly callbacks: Pick<SessionCallbacks, 'onEvent'>;
 }
@@ -30,7 +30,7 @@ export function updateSessionSurfaceState(
   }
 
   // A turn that ends under the owner's eyes leaves nothing unseen.
-  const isWatched = update.state === 'done' && deps.registry.focusedId === session.id;
+  const isWatched = update.state === 'done' && deps.registry.watchedIDs.has(session.id);
   const state = isWatched ? 'idle' : update.state;
 
   applySessionState(session, state);

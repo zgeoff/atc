@@ -29,6 +29,7 @@ export const SESSION_DESCRIPTOR_FIELDS_SCHEMA = z.object({
   cwd: z.string(),
   state: z.enum(['idle', 'working', 'blocked', 'done', 'error', 'exited']),
 
+  // named blockedKind because kind already says whether the session is a pty or headless
   // what a blocked session waits for; absent in every other state, and when the daemon
   // does not know the cause
   blockedKind: z.enum(['permission', 'question', 'auth']).optional(),
