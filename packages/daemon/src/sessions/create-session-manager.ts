@@ -51,6 +51,7 @@ import { updateSession } from './update-session';
 import { updateSessionAttention } from './update-session-attention';
 import { updateSessionScope } from './update-session-scope';
 import { updateSessionStatus } from './update-session-status';
+import { updateSessionStatusRecords } from './update-session-status-records';
 import { updateSessionSurfaceState } from './update-session-surface-state';
 import { yankSessionHeadless } from './yank-session-headless';
 
@@ -193,6 +194,7 @@ export interface SessionManager {
   ) => boolean;
 
   readonly updateStatus: (id: SessionID, root: StatusRecord) => boolean;
+  readonly updateStatusRecords: (id: SessionID, children: readonly StatusRecord[]) => boolean;
 
   readonly collectDescriptors: () => SessionDescriptor[];
   readonly applyHook: (hookEvent: HookEvent, previous?: unknown) => HookPlan | null;
@@ -511,6 +513,9 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
       updateSessionAttention({ registry, fleet, callbacks }, id, state, message),
 
     updateStatus: (id, root) => updateSessionStatus({ registry, fleet, callbacks }, id, root),
+
+    updateStatusRecords: (id, children) =>
+      updateSessionStatusRecords({ registry, fleet, callbacks }, id, children),
 
     collectDescriptors: () => collectSessionDescriptors(registry, options.store),
 

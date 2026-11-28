@@ -8,6 +8,7 @@ import type {
   SessionLifecycle,
   SessionWorkspace,
 } from '@atcx/contract';
+import type { StatusRecord } from './types';
 
 export interface Session {
   id: SessionID;
@@ -21,6 +22,9 @@ export interface Session {
   // what the session waits for while it is blocked; unset when the cause is unknown
   kind?: 'permission' | 'question' | 'auth';
   progress?: number;
+
+  // the records the agent reported under its own, with an id; unset while it holds none
+  statusRecords?: readonly StatusRecord[];
 
   // True once the agent has sent a valid status report. From then on the reports set the state,
   // and the hooks and the screen leave it alone.

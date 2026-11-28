@@ -19,7 +19,10 @@ const IDLE_ROOT: StatusRecord = {
 };
 
 interface SessionStatusDeps {
-  readonly manager: Pick<SessionManager, 'findSessionAdapter' | 'updateStatus' | 'sessions'>;
+  readonly manager: Pick<
+    SessionManager,
+    'findSessionAdapter' | 'updateStatus' | 'updateStatusRecords' | 'sessions'
+  >;
   readonly findRuntime: (sessionID: SessionID) => SessionRuntime | undefined;
 }
 
@@ -96,6 +99,8 @@ export function createSessionStatus(deps: SessionStatusDeps): SessionStatus {
           isRootAffected ||= message.record.id === '';
         }
       }
+
+      manager.updateStatusRecords(session.id, runtime.statusRecords.collectChildren());
 
       if (runtime.statusRecords.findRoot() === null) {
         if (hadRoot) {

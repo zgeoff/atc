@@ -375,3 +375,27 @@ test('it lets the hooks set the state again once a reporting terminal hands off 
 
   expect(ctx.session.state).toBe('blocked');
 });
+
+test('it keeps the child records on the session and announces each change', async () => {
+  const ctx = await setupTest();
+
+  ctx.harness.emitData(report(`state=working:id=b5y9do8b7:title=${encode('sleep 30')}`));
+
+  const announced = ctx.emittedKinds.length;
+
+  ctx.harness.emitData(report(`state=working:id=b5y9do8b7:title=${encode('sleep 30')}`));
+
+  expect([ctx.session.statusRecords, ctx.emittedKinds.length - announced]).toStrictEqual([
+    [expect.objectContaining({ id: 'b5y9do8b7', state: 'working', title: 'sleep 30' })],
+    0,
+  ]);
+});
+
+test('it removes the child records from the session when a clear takes them', async () => {
+  const ctx = await setupTest();
+
+  ctx.harness.emitData(report('state=working:id=a/b'));
+  ctx.harness.emitData(report('state=clear:id=a'));
+
+  expect(ctx.session.statusRecords).toBeUndefined();
+});

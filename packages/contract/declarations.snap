@@ -663,6 +663,25 @@ export declare const DAEMON_CONTRACT: {
                 }>>;
                 progress: z.ZodOptional<z.ZodNumber>;
                 lastMsg: z.ZodString;
+                statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                    id: z.ZodString;
+                    state: z.ZodEnum<{
+                        blocked: "blocked";
+                        done: "done";
+                        error: "error";
+                        idle: "idle";
+                        working: "working";
+                    }>;
+                    kind: z.ZodOptional<z.ZodEnum<{
+                        auth: "auth";
+                        permission: "permission";
+                        question: "question";
+                    }>>;
+                    progress: z.ZodOptional<z.ZodNumber>;
+                    app: z.ZodOptional<z.ZodString>;
+                    title: z.ZodOptional<z.ZodString>;
+                    message: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>>>;
                 lastDetail: z.ZodOptional<z.ZodString>;
                 restoreRefusal: z.ZodOptional<z.ZodString>;
                 agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -795,6 +814,25 @@ export declare const DAEMON_CONTRACT: {
                 }>>;
                 progress: z.ZodOptional<z.ZodNumber>;
                 lastMsg: z.ZodString;
+                statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                    id: z.ZodString;
+                    state: z.ZodEnum<{
+                        blocked: "blocked";
+                        done: "done";
+                        error: "error";
+                        idle: "idle";
+                        working: "working";
+                    }>;
+                    kind: z.ZodOptional<z.ZodEnum<{
+                        auth: "auth";
+                        permission: "permission";
+                        question: "question";
+                    }>>;
+                    progress: z.ZodOptional<z.ZodNumber>;
+                    app: z.ZodOptional<z.ZodString>;
+                    title: z.ZodOptional<z.ZodString>;
+                    message: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>>>;
                 lastDetail: z.ZodOptional<z.ZodString>;
                 restoreRefusal: z.ZodOptional<z.ZodString>;
                 agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -1118,6 +1156,25 @@ export declare const DAEMON_CONTRACT: {
                 }>>;
                 progress: z.ZodOptional<z.ZodNumber>;
                 lastMsg: z.ZodString;
+                statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                    id: z.ZodString;
+                    state: z.ZodEnum<{
+                        blocked: "blocked";
+                        done: "done";
+                        error: "error";
+                        idle: "idle";
+                        working: "working";
+                    }>;
+                    kind: z.ZodOptional<z.ZodEnum<{
+                        auth: "auth";
+                        permission: "permission";
+                        question: "question";
+                    }>>;
+                    progress: z.ZodOptional<z.ZodNumber>;
+                    app: z.ZodOptional<z.ZodString>;
+                    title: z.ZodOptional<z.ZodString>;
+                    message: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>>>;
                 lastDetail: z.ZodOptional<z.ZodString>;
                 restoreRefusal: z.ZodOptional<z.ZodString>;
                 agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -1446,6 +1503,15 @@ export declare const DAEMON_CONTRACT: {
                 kind?: "auth" | "permission" | "question" | undefined;
                 progress?: number | undefined;
                 lastMsg: string;
+                statusRecords?: readonly {
+                    id: string;
+                    state: "blocked" | "done" | "error" | "idle" | "working";
+                    kind?: "auth" | "permission" | "question" | undefined;
+                    progress?: number | undefined;
+                    app?: string | undefined;
+                    title?: string | undefined;
+                    message?: string | undefined;
+                }[] | undefined;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
                 agentSessionID?: string | undefined;
@@ -1498,6 +1564,15 @@ export declare const DAEMON_CONTRACT: {
                 kind?: "auth" | "permission" | "question" | undefined;
                 progress?: number | undefined;
                 lastMsg: string;
+                statusRecords?: readonly {
+                    id: string;
+                    state: "blocked" | "done" | "error" | "idle" | "working";
+                    kind?: "auth" | "permission" | "question" | undefined;
+                    progress?: number | undefined;
+                    app?: string | undefined;
+                    title?: string | undefined;
+                    message?: string | undefined;
+                }[] | undefined;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
                 agentSessionID?: string | undefined;
@@ -1550,6 +1625,15 @@ export declare const DAEMON_CONTRACT: {
                 kind?: "auth" | "permission" | "question" | undefined;
                 progress?: number | undefined;
                 lastMsg: string;
+                statusRecords?: readonly {
+                    id: string;
+                    state: "blocked" | "done" | "error" | "idle" | "working";
+                    kind?: "auth" | "permission" | "question" | undefined;
+                    progress?: number | undefined;
+                    app?: string | undefined;
+                    title?: string | undefined;
+                    message?: string | undefined;
+                }[] | undefined;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
                 agentSessionID?: string | undefined;
@@ -1602,6 +1686,15 @@ export declare const DAEMON_CONTRACT: {
                 kind?: "auth" | "permission" | "question" | undefined;
                 progress?: number | undefined;
                 lastMsg: string;
+                statusRecords?: readonly {
+                    id: string;
+                    state: "blocked" | "done" | "error" | "idle" | "working";
+                    kind?: "auth" | "permission" | "question" | undefined;
+                    progress?: number | undefined;
+                    app?: string | undefined;
+                    title?: string | undefined;
+                    message?: string | undefined;
+                }[] | undefined;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
                 agentSessionID?: string | undefined;
@@ -1782,6 +1875,15 @@ export declare const DAEMON_CONTRACT: {
                 kind?: "auth" | "permission" | "question" | undefined;
                 progress?: number | undefined;
                 lastMsg: string;
+                statusRecords?: readonly {
+                    id: string;
+                    state: "blocked" | "done" | "error" | "idle" | "working";
+                    kind?: "auth" | "permission" | "question" | undefined;
+                    progress?: number | undefined;
+                    app?: string | undefined;
+                    title?: string | undefined;
+                    message?: string | undefined;
+                }[] | undefined;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
                 agentSessionID?: import("../index.js").AgentSessionID | undefined;
@@ -1834,6 +1936,15 @@ export declare const DAEMON_CONTRACT: {
                 kind?: "auth" | "permission" | "question" | undefined;
                 progress?: number | undefined;
                 lastMsg: string;
+                statusRecords?: readonly {
+                    id: string;
+                    state: "blocked" | "done" | "error" | "idle" | "working";
+                    kind?: "auth" | "permission" | "question" | undefined;
+                    progress?: number | undefined;
+                    app?: string | undefined;
+                    title?: string | undefined;
+                    message?: string | undefined;
+                }[] | undefined;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
                 agentSessionID?: import("../index.js").AgentSessionID | undefined;
@@ -1886,6 +1997,15 @@ export declare const DAEMON_CONTRACT: {
                 kind?: "auth" | "permission" | "question" | undefined;
                 progress?: number | undefined;
                 lastMsg: string;
+                statusRecords?: readonly {
+                    id: string;
+                    state: "blocked" | "done" | "error" | "idle" | "working";
+                    kind?: "auth" | "permission" | "question" | undefined;
+                    progress?: number | undefined;
+                    app?: string | undefined;
+                    title?: string | undefined;
+                    message?: string | undefined;
+                }[] | undefined;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
                 agentSessionID?: import("../index.js").AgentSessionID | undefined;
@@ -1938,6 +2058,15 @@ export declare const DAEMON_CONTRACT: {
                 kind?: "auth" | "permission" | "question" | undefined;
                 progress?: number | undefined;
                 lastMsg: string;
+                statusRecords?: readonly {
+                    id: string;
+                    state: "blocked" | "done" | "error" | "idle" | "working";
+                    kind?: "auth" | "permission" | "question" | undefined;
+                    progress?: number | undefined;
+                    app?: string | undefined;
+                    title?: string | undefined;
+                    message?: string | undefined;
+                }[] | undefined;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
                 agentSessionID?: import("../index.js").AgentSessionID | undefined;
@@ -2426,6 +2555,25 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
         }>>;
         progress: z.ZodOptional<z.ZodNumber>;
         lastMsg: z.ZodString;
+        statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            state: z.ZodEnum<{
+                blocked: "blocked";
+                done: "done";
+                error: "error";
+                idle: "idle";
+                working: "working";
+            }>;
+            kind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
+            app: z.ZodOptional<z.ZodString>;
+            title: z.ZodOptional<z.ZodString>;
+            message: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>>>;
         lastDetail: z.ZodOptional<z.ZodString>;
         restoreRefusal: z.ZodOptional<z.ZodString>;
         agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -2514,6 +2662,25 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
         }>>;
         progress: z.ZodOptional<z.ZodNumber>;
         lastMsg: z.ZodString;
+        statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            state: z.ZodEnum<{
+                blocked: "blocked";
+                done: "done";
+                error: "error";
+                idle: "idle";
+                working: "working";
+            }>;
+            kind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
+            app: z.ZodOptional<z.ZodString>;
+            title: z.ZodOptional<z.ZodString>;
+            message: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>>>;
         lastDetail: z.ZodOptional<z.ZodString>;
         restoreRefusal: z.ZodOptional<z.ZodString>;
         agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -2602,6 +2769,25 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
         }>>;
         progress: z.ZodOptional<z.ZodNumber>;
         lastMsg: z.ZodString;
+        statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            state: z.ZodEnum<{
+                blocked: "blocked";
+                done: "done";
+                error: "error";
+                idle: "idle";
+                working: "working";
+            }>;
+            kind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
+            app: z.ZodOptional<z.ZodString>;
+            title: z.ZodOptional<z.ZodString>;
+            message: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>>>;
         lastDetail: z.ZodOptional<z.ZodString>;
         restoreRefusal: z.ZodOptional<z.ZodString>;
         agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -2690,6 +2876,25 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
         }>>;
         progress: z.ZodOptional<z.ZodNumber>;
         lastMsg: z.ZodString;
+        statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            state: z.ZodEnum<{
+                blocked: "blocked";
+                done: "done";
+                error: "error";
+                idle: "idle";
+                working: "working";
+            }>;
+            kind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
+            app: z.ZodOptional<z.ZodString>;
+            title: z.ZodOptional<z.ZodString>;
+            message: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>>>;
         lastDetail: z.ZodOptional<z.ZodString>;
         restoreRefusal: z.ZodOptional<z.ZodString>;
         agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -3389,6 +3594,25 @@ export declare const DAEMON_SHAPES: {
             }>>;
             progress: z.ZodOptional<z.ZodNumber>;
             lastMsg: z.ZodString;
+            statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                state: z.ZodEnum<{
+                    blocked: "blocked";
+                    done: "done";
+                    error: "error";
+                    idle: "idle";
+                    working: "working";
+                }>;
+                kind: z.ZodOptional<z.ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: z.ZodOptional<z.ZodNumber>;
+                app: z.ZodOptional<z.ZodString>;
+                title: z.ZodOptional<z.ZodString>;
+                message: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>>;
             lastDetail: z.ZodOptional<z.ZodString>;
             restoreRefusal: z.ZodOptional<z.ZodString>;
             agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -3477,6 +3701,25 @@ export declare const DAEMON_SHAPES: {
             }>>;
             progress: z.ZodOptional<z.ZodNumber>;
             lastMsg: z.ZodString;
+            statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                state: z.ZodEnum<{
+                    blocked: "blocked";
+                    done: "done";
+                    error: "error";
+                    idle: "idle";
+                    working: "working";
+                }>;
+                kind: z.ZodOptional<z.ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: z.ZodOptional<z.ZodNumber>;
+                app: z.ZodOptional<z.ZodString>;
+                title: z.ZodOptional<z.ZodString>;
+                message: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>>;
             lastDetail: z.ZodOptional<z.ZodString>;
             restoreRefusal: z.ZodOptional<z.ZodString>;
             agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -3566,6 +3809,25 @@ export declare const DAEMON_SHAPES: {
             }>>;
             progress: z.ZodOptional<z.ZodNumber>;
             lastMsg: z.ZodString;
+            statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                state: z.ZodEnum<{
+                    blocked: "blocked";
+                    done: "done";
+                    error: "error";
+                    idle: "idle";
+                    working: "working";
+                }>;
+                kind: z.ZodOptional<z.ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: z.ZodOptional<z.ZodNumber>;
+                app: z.ZodOptional<z.ZodString>;
+                title: z.ZodOptional<z.ZodString>;
+                message: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>>;
             lastDetail: z.ZodOptional<z.ZodString>;
             restoreRefusal: z.ZodOptional<z.ZodString>;
             agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -4054,6 +4316,25 @@ export declare const FLEET_CONTRACT: {
                 }>>;
                 progress: import("zod").ZodOptional<import("zod").ZodNumber>;
                 lastMsg: import("zod").ZodString;
+                statusRecords: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
+                    id: import("zod").ZodString;
+                    state: import("zod").ZodEnum<{
+                        blocked: "blocked";
+                        done: "done";
+                        error: "error";
+                        idle: "idle";
+                        working: "working";
+                    }>;
+                    kind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                        auth: "auth";
+                        permission: "permission";
+                        question: "question";
+                    }>>;
+                    progress: import("zod").ZodOptional<import("zod").ZodNumber>;
+                    app: import("zod").ZodOptional<import("zod").ZodString>;
+                    title: import("zod").ZodOptional<import("zod").ZodString>;
+                    message: import("zod").ZodOptional<import("zod").ZodString>;
+                }, import("zod/v4/core").$strip>>>>;
                 lastDetail: import("zod").ZodOptional<import("zod").ZodString>;
                 restoreRefusal: import("zod").ZodOptional<import("zod").ZodString>;
                 agentSessionID: import("zod").ZodOptional<import("zod").ZodPipe<import("zod").ZodString, import("zod").ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -4157,6 +4438,25 @@ export declare const FLEET_CONTRACT: {
                 }>>;
                 progress: import("zod").ZodOptional<import("zod").ZodNumber>;
                 lastMsg: import("zod").ZodString;
+                statusRecords: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
+                    id: import("zod").ZodString;
+                    state: import("zod").ZodEnum<{
+                        blocked: "blocked";
+                        done: "done";
+                        error: "error";
+                        idle: "idle";
+                        working: "working";
+                    }>;
+                    kind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                        auth: "auth";
+                        permission: "permission";
+                        question: "question";
+                    }>>;
+                    progress: import("zod").ZodOptional<import("zod").ZodNumber>;
+                    app: import("zod").ZodOptional<import("zod").ZodString>;
+                    title: import("zod").ZodOptional<import("zod").ZodString>;
+                    message: import("zod").ZodOptional<import("zod").ZodString>;
+                }, import("zod/v4/core").$strip>>>>;
                 lastDetail: import("zod").ZodOptional<import("zod").ZodString>;
                 restoreRefusal: import("zod").ZodOptional<import("zod").ZodString>;
                 agentSessionID: import("zod").ZodOptional<import("zod").ZodPipe<import("zod").ZodString, import("zod").ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -4289,6 +4589,25 @@ export declare const FLEET_CONTRACT: {
                 }>>;
                 progress: import("zod").ZodOptional<import("zod").ZodNumber>;
                 lastMsg: import("zod").ZodString;
+                statusRecords: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
+                    id: import("zod").ZodString;
+                    state: import("zod").ZodEnum<{
+                        blocked: "blocked";
+                        done: "done";
+                        error: "error";
+                        idle: "idle";
+                        working: "working";
+                    }>;
+                    kind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                        auth: "auth";
+                        permission: "permission";
+                        question: "question";
+                    }>>;
+                    progress: import("zod").ZodOptional<import("zod").ZodNumber>;
+                    app: import("zod").ZodOptional<import("zod").ZodString>;
+                    title: import("zod").ZodOptional<import("zod").ZodString>;
+                    message: import("zod").ZodOptional<import("zod").ZodString>;
+                }, import("zod/v4/core").$strip>>>>;
                 lastDetail: import("zod").ZodOptional<import("zod").ZodString>;
                 restoreRefusal: import("zod").ZodOptional<import("zod").ZodString>;
                 agentSessionID: import("zod").ZodOptional<import("zod").ZodPipe<import("zod").ZodString, import("zod").ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -4872,6 +5191,25 @@ export declare const LOCAL_FLEET_CONTRACT: {
                 }>>;
                 progress: import("zod").ZodOptional<import("zod").ZodNumber>;
                 lastMsg: import("zod").ZodString;
+                statusRecords: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
+                    id: import("zod").ZodString;
+                    state: import("zod").ZodEnum<{
+                        blocked: "blocked";
+                        done: "done";
+                        error: "error";
+                        idle: "idle";
+                        working: "working";
+                    }>;
+                    kind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                        auth: "auth";
+                        permission: "permission";
+                        question: "question";
+                    }>>;
+                    progress: import("zod").ZodOptional<import("zod").ZodNumber>;
+                    app: import("zod").ZodOptional<import("zod").ZodString>;
+                    title: import("zod").ZodOptional<import("zod").ZodString>;
+                    message: import("zod").ZodOptional<import("zod").ZodString>;
+                }, import("zod/v4/core").$strip>>>>;
                 lastDetail: import("zod").ZodOptional<import("zod").ZodString>;
                 restoreRefusal: import("zod").ZodOptional<import("zod").ZodString>;
                 agentSessionID: import("zod").ZodOptional<import("zod").ZodPipe<import("zod").ZodString, import("zod").ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -4962,6 +5300,25 @@ export declare const LOCAL_FLEET_CONTRACT: {
                 }>>;
                 progress: import("zod").ZodOptional<import("zod").ZodNumber>;
                 lastMsg: import("zod").ZodString;
+                statusRecords: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
+                    id: import("zod").ZodString;
+                    state: import("zod").ZodEnum<{
+                        blocked: "blocked";
+                        done: "done";
+                        error: "error";
+                        idle: "idle";
+                        working: "working";
+                    }>;
+                    kind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                        auth: "auth";
+                        permission: "permission";
+                        question: "question";
+                    }>>;
+                    progress: import("zod").ZodOptional<import("zod").ZodNumber>;
+                    app: import("zod").ZodOptional<import("zod").ZodString>;
+                    title: import("zod").ZodOptional<import("zod").ZodString>;
+                    message: import("zod").ZodOptional<import("zod").ZodString>;
+                }, import("zod/v4/core").$strip>>>>;
                 lastDetail: import("zod").ZodOptional<import("zod").ZodString>;
                 restoreRefusal: import("zod").ZodOptional<import("zod").ZodString>;
                 agentSessionID: import("zod").ZodOptional<import("zod").ZodPipe<import("zod").ZodString, import("zod").ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -5093,6 +5450,25 @@ export declare const LOCAL_FLEET_CONTRACT: {
                 }>>;
                 progress: import("zod").ZodOptional<import("zod").ZodNumber>;
                 lastMsg: import("zod").ZodString;
+                statusRecords: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
+                    id: import("zod").ZodString;
+                    state: import("zod").ZodEnum<{
+                        blocked: "blocked";
+                        done: "done";
+                        error: "error";
+                        idle: "idle";
+                        working: "working";
+                    }>;
+                    kind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                        auth: "auth";
+                        permission: "permission";
+                        question: "question";
+                    }>>;
+                    progress: import("zod").ZodOptional<import("zod").ZodNumber>;
+                    app: import("zod").ZodOptional<import("zod").ZodString>;
+                    title: import("zod").ZodOptional<import("zod").ZodString>;
+                    message: import("zod").ZodOptional<import("zod").ZodString>;
+                }, import("zod/v4/core").$strip>>>>;
                 lastDetail: import("zod").ZodOptional<import("zod").ZodString>;
                 restoreRefusal: import("zod").ZodOptional<import("zod").ZodString>;
                 agentSessionID: import("zod").ZodOptional<import("zod").ZodPipe<import("zod").ZodString, import("zod").ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -5612,6 +5988,25 @@ export declare const GATEWAY_SHAPES: {
             }>>;
             progress: z.ZodOptional<z.ZodNumber>;
             lastMsg: z.ZodString;
+            statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                state: z.ZodEnum<{
+                    blocked: "blocked";
+                    done: "done";
+                    error: "error";
+                    idle: "idle";
+                    working: "working";
+                }>;
+                kind: z.ZodOptional<z.ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: z.ZodOptional<z.ZodNumber>;
+                app: z.ZodOptional<z.ZodString>;
+                title: z.ZodOptional<z.ZodString>;
+                message: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>>;
             lastDetail: z.ZodOptional<z.ZodString>;
             restoreRefusal: z.ZodOptional<z.ZodString>;
             agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -5712,6 +6107,25 @@ export declare const GATEWAY_SHAPES: {
             }>>;
             progress: z.ZodOptional<z.ZodNumber>;
             lastMsg: z.ZodString;
+            statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                state: z.ZodEnum<{
+                    blocked: "blocked";
+                    done: "done";
+                    error: "error";
+                    idle: "idle";
+                    working: "working";
+                }>;
+                kind: z.ZodOptional<z.ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: z.ZodOptional<z.ZodNumber>;
+                app: z.ZodOptional<z.ZodString>;
+                title: z.ZodOptional<z.ZodString>;
+                message: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>>;
             lastDetail: z.ZodOptional<z.ZodString>;
             restoreRefusal: z.ZodOptional<z.ZodString>;
             agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -5802,6 +6216,25 @@ export declare const GATEWAY_SHAPES: {
             }>>;
             progress: z.ZodOptional<z.ZodNumber>;
             lastMsg: z.ZodString;
+            statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                state: z.ZodEnum<{
+                    blocked: "blocked";
+                    done: "done";
+                    error: "error";
+                    idle: "idle";
+                    working: "working";
+                }>;
+                kind: z.ZodOptional<z.ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: z.ZodOptional<z.ZodNumber>;
+                app: z.ZodOptional<z.ZodString>;
+                title: z.ZodOptional<z.ZodString>;
+                message: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>>;
             lastDetail: z.ZodOptional<z.ZodString>;
             restoreRefusal: z.ZodOptional<z.ZodString>;
             agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -6580,6 +7013,25 @@ export declare const SPAWN_ANSWER_SCHEMA: z.ZodObject<{
         }>>;
         progress: z.ZodOptional<z.ZodNumber>;
         lastMsg: z.ZodString;
+        statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            state: z.ZodEnum<{
+                blocked: "blocked";
+                done: "done";
+                error: "error";
+                idle: "idle";
+                working: "working";
+            }>;
+            kind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
+            app: z.ZodOptional<z.ZodString>;
+            title: z.ZodOptional<z.ZodString>;
+            message: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>>>;
         lastDetail: z.ZodOptional<z.ZodString>;
         restoreRefusal: z.ZodOptional<z.ZodString>;
         agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -6786,6 +7238,25 @@ export declare const SESSION_DESCRIPTOR_FIELDS_SCHEMA: z.ZodObject<{
     }>>;
     progress: z.ZodOptional<z.ZodNumber>;
     lastMsg: z.ZodString;
+    statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        state: z.ZodEnum<{
+            blocked: "blocked";
+            done: "done";
+            error: "error";
+            idle: "idle";
+            working: "working";
+        }>;
+        kind: z.ZodOptional<z.ZodEnum<{
+            auth: "auth";
+            permission: "permission";
+            question: "question";
+        }>>;
+        progress: z.ZodOptional<z.ZodNumber>;
+        app: z.ZodOptional<z.ZodString>;
+        title: z.ZodOptional<z.ZodString>;
+        message: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>>>>;
     lastDetail: z.ZodOptional<z.ZodString>;
     restoreRefusal: z.ZodOptional<z.ZodString>;
     agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -6875,6 +7346,25 @@ export declare const SESSION_DESCRIPTOR_SCHEMA: z.ZodObject<{
     }>>;
     progress: z.ZodOptional<z.ZodNumber>;
     lastMsg: z.ZodString;
+    statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        state: z.ZodEnum<{
+            blocked: "blocked";
+            done: "done";
+            error: "error";
+            idle: "idle";
+            working: "working";
+        }>;
+        kind: z.ZodOptional<z.ZodEnum<{
+            auth: "auth";
+            permission: "permission";
+            question: "question";
+        }>>;
+        progress: z.ZodOptional<z.ZodNumber>;
+        app: z.ZodOptional<z.ZodString>;
+        title: z.ZodOptional<z.ZodString>;
+        message: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>>>>;
     lastDetail: z.ZodOptional<z.ZodString>;
     restoreRefusal: z.ZodOptional<z.ZodString>;
     agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;

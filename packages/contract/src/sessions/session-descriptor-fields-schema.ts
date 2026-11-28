@@ -23,6 +23,17 @@ const SESSION_PLACE_SCHEMA = z.object({
   label: z.string(),
 });
 
+const SESSION_STATUS_RECORD_SCHEMA = z.object({
+  // the record's path under the agent's own record, 32 bytes a segment, 8 segments deep
+  id: z.string(),
+  state: z.enum(['idle', 'working', 'blocked', 'done', 'error']),
+  kind: z.enum(['permission', 'question', 'auth']).optional(),
+  progress: z.number().int().min(0).max(100).optional(),
+  app: z.string().optional(),
+  title: z.string().optional(),
+  message: z.string().optional(),
+});
+
 export const SESSION_DESCRIPTOR_FIELDS_SCHEMA = z.object({
   id: z.string().transform((id) => toSessionID(id)),
   name: z.string(),
@@ -36,6 +47,10 @@ export const SESSION_DESCRIPTOR_FIELDS_SCHEMA = z.object({
   // how far the work has come, as a whole percent; absent when the agent reports none
   progress: z.number().int().min(0).max(100).optional(),
   lastMsg: z.string(),
+
+  // the status records the agent reported under its own, which it sent with an id; absent while
+  // it holds none, and each one's text is the agent's own, so a reader treats it as untrusted
+  statusRecords: z.array(SESSION_STATUS_RECORD_SCHEMA).readonly().optional(),
   lastDetail: z.string().optional(),
 
   // the error code of the refusal that left the session with no terminal on restore, set

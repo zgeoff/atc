@@ -8,6 +8,7 @@ import { buildSessionLifecycle } from './build-session-lifecycle';
 import type { SessionRegistry } from './create-session-registry';
 import { pickSessionState } from './pick-session-state';
 import type { Session } from './session';
+import type { StatusRecord } from './types';
 
 export function collectSessionDescriptors(
   registry: Pick<
@@ -41,6 +42,9 @@ function collectDescriptor(
       ? {}
       : { progress: session.progress }),
     lastMsg: session.lastMsg,
+    ...(session.statusRecords === undefined || session.statusRecords.length === 0
+      ? {}
+      : { statusRecords: session.statusRecords.map(toDescriptorRecord) }),
     ...(session.lastDetail === undefined ? {} : { lastDetail: session.lastDetail }),
     ...(session.pty === null && session.restoreRefusal?.message === session.lastMsg
       ? { restoreRefusal: session.restoreRefusal.code }
@@ -82,6 +86,20 @@ function buildLifecycle(session: Session): SessionLifecycle {
     mode: session.mode,
     state: session.state,
   });
+}
+
+function toDescriptorRecord(
+  record: StatusRecord,
+): NonNullable<SessionDescriptor['statusRecords']>[number] {
+  return {
+    id: record.id,
+    state: record.state,
+    ...(record.kind === null ? {} : { kind: record.kind }),
+    ...(record.progress === null ? {} : { progress: record.progress }),
+    ...(record.app === null ? {} : { app: record.app }),
+    ...(record.title === null ? {} : { title: record.title }),
+    ...(record.message === null ? {} : { message: record.message }),
+  };
 }
 
 function buildHostField(fact: HostFact | null): Pick<SessionDescriptor, 'host'> {
