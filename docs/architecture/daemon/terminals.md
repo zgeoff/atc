@@ -199,18 +199,18 @@ daemon drives any agent's menu the same way.
   space, never read as the same menu.
 - **Grok** draws a permission prompt in a box, with `(●)` on the option under the cursor and `(○)`
   on the others, and a number before the marker on every option but the last. The reader reports a
-  menu only when the last non-blank row is the footer, whose count names the option under the cursor
-  and the number of options, under a box that ends with a bare box row directly under its last
-  option. Exactly one option sits under the cursor, and the printed numbers run one after another.
-  An option that wraps onto a second row reads as one option. Arrow keys move the cursor, Down
-  reaches the last option, and Up stops at the first. Enter confirms the option under the cursor.
-  Grok has no key that dismisses the prompt, since Escape shows its scrollback and Ctrl+c cancels
-  the turn, so Escape on a Grok menu is refused with `unsupported`. The folder-trust dialog has no
-  cursor and no numbers: each option is a label with a key letter at the right. The reader needs the
-  question `Do you trust the contents of this directory?`, then only the folder path and Grok's
-  warning, then the option rows one under another, then Grok's version line and nothing else. The
-  daemon picks an option by pressing its letter, with no arrow keys, and a choice returns that
-  letter as `pressed`.
+  menu only when the last non-blank row is the footer, under a box that ends with a bare box row
+  directly under its last option. The footer, such as `2/4:select`, names the first and last printed
+  numbers, the number keys that pick an option. It stays the same wherever the cursor sits. Exactly
+  one option sits under the cursor, and the printed numbers run one after another. An option that
+  wraps onto a second row reads as one option. Arrow keys move the cursor, Down reaches the last
+  option, and Up stops at the first. Enter confirms the option under the cursor. Grok has no key
+  that dismisses the prompt, since Escape shows its scrollback and Ctrl+c cancels the turn, so
+  Escape on a Grok menu is refused with `unsupported`. The folder-trust dialog has no cursor and no
+  numbers: each option is a label with a key letter at the right. The reader needs the question
+  `Do you trust the contents of this directory?`, then only the folder path and Grok's warning, then
+  the option rows one under another, then Grok's version line and nothing else. The daemon picks an
+  option by pressing its letter, with no arrow keys, and a choice returns that letter as `pressed`.
 
 Claude Code draws a long list, such as the new MCP servers list, a few rows at a time, and marks the
 first and last rows with `↑` and `↓` in the cursor's column when options sit out of view. A taller

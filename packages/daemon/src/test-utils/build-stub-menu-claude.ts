@@ -383,7 +383,7 @@ function renderForeignMenu(
     ...rows,
     '  ┃',
     '',
-    `  ${cursor + 1}/${menu.options.length}:select  │  Tab:next option  │  Ctrl+c:cancel  │  Esc:scrollback`,
+    `  2/${menu.options.length}:select  │  Tab:next option  │  Ctrl+c:cancel  │  Esc:scrollback`,
   ].join('\r\n');
 }
 

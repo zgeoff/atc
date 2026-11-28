@@ -9,7 +9,7 @@ export function findGrokMenu(screen: string): ScreenMenu | null {
 const BAR = '┃';
 
 const PERMISSION_FOOTER =
-  /^(?<current>\d+)\/(?<total>\d+):select\s+│\s+Tab:next option\s+│\s+Ctrl\+c:cancel\s+│\s+Esc:scrollback$/u;
+  /^(?<first>\d+)\/(?<last>\d+):select\s+│\s+Tab:next option\s+│\s+Ctrl\+c:cancel\s+│\s+Esc:scrollback$/u;
 
 const BOXED_OPTION = /^┃\s+(?:(?<number>\d+)\s+)?\((?<mark>[○●])\)\s+(?<label>.*?)\s*$/u;
 
@@ -61,15 +61,15 @@ function findPermissionMenu(lines: readonly string[]): ScreenMenu | null {
 
   const highlighted = rows.findIndex((row) => row.isUnderCursor);
 
-  // A live prompt's box ends with a bar row directly under its last option, and its footer counts the
-  // options and names the one under the cursor.
+  // A live prompt's box ends with a bar row directly under its last option, and its footer names the
+  // first and last number keys that pick an option, whichever option the cursor is on.
   if (
     rows.length < 2 ||
     highlighted === -1 ||
     rows.filter((row) => row.isUnderCursor).length !== 1 ||
     lines[lastRow + 1] !== BAR ||
-    !isCountedBy(lines[footer] ?? '', rows.length, highlighted) ||
-    !isNumberedInOrder(rows)
+    !isNumberedInOrder(rows) ||
+    !isRangeOf(lines[footer] ?? '', rows)
   ) {
     return null;
   }
@@ -103,12 +103,6 @@ function isWrappedRow(line: string): boolean {
   );
 }
 
-function isCountedBy(footer: string, count: number, highlighted: number): boolean {
-  const groups = PERMISSION_FOOTER.exec(footer)?.groups;
-
-  return Number(groups?.['current']) === highlighted + 1 && Number(groups?.['total']) === count;
-}
-
 // Grok numbers the options it numbers one after another and leaves the last one bare.
 function isNumberedInOrder(rows: readonly BoxedRow[]): boolean {
   const hasBareLast = rows.at(-1)?.option.number === undefined;
@@ -117,6 +111,16 @@ function isNumberedInOrder(rows: readonly BoxedRow[]): boolean {
   const start = numbered[0]?.option.number;
 
   return start !== undefined && numbered.every((row, index) => row.option.number === start + index);
+}
+
+function isRangeOf(footer: string, rows: readonly BoxedRow[]): boolean {
+  const groups = PERMISSION_FOOTER.exec(footer)?.groups;
+
+  const numbers = rows.flatMap((row) =>
+    row.option.number === undefined ? [] : [row.option.number],
+  );
+
+  return Number(groups?.['first']) === numbers[0] && Number(groups?.['last']) === numbers.at(-1);
 }
 
 const QUESTION = /^›\s+\S/u;
