@@ -9,7 +9,7 @@ under Claude Code, Codex and Grok.
 
 ```text
   laptop ◆ ⠋ ✓ ○ +1  docker ⠴  ink ◆ ⠸ ✓ ✓ +2                  ◆ 2 need you   ^Space
-  └─ place label, in its colour  └─ glyphs: ◆ needs you · spinner running · ✓ done · ○ exited
+  └─ place label, in its colour  └─ glyphs: ◆ needs you · spinner working · ✓ done · ○ exited
 ```
 
 [The place a session runs in](../daemon/sessions.md#the-place-a-session-runs-in) defines a place and
@@ -25,7 +25,7 @@ flowchart LR
   links["the TUI's daemon connections"] -->|"daemons that are down"| build
   build -->|"places, counts, detail level"| format[formatFleetBar]
   format -->|"cells"| layer[bar layer]
-  clock[frame clock] -->|"10 frames a second while a session is running"| layer
+  clock[frame clock] -->|"10 frames a second while a session is working"| layer
   layer --> buffer["cell buffer, last row"]
 ```
 
@@ -119,7 +119,7 @@ notice layer below it shows through, and the bar draws again once the notice cle
 
 While any session of any connected daemon is in the `working` state, the spinner turns 10 times a
 second. The spinner turns even with the config's `animations` off. The bar layer asks the frame
-clock for frames only while the bar shows and a session is `running`.
+clock for frames only while the bar shows and a session is `working`.
 
 ## Claude Code's status line
 

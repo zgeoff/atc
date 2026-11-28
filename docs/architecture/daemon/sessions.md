@@ -57,6 +57,14 @@ The words are those of the
 A permission prompt from Codex's `PermissionRequest` and from Grok's permission notification set the
 same state. A Grok `StopFailure` sets `error`, and its `StopCancelled` sets `done`.
 
+An agent that writes [status reports](../agents/agent-integration.md#status-reports) sets these
+states itself. Its root record gives the state, `kind`, `progress` and message, and its other
+records list in the session's descriptor as `statusRecords`: each record's `id`, state and the
+`kind`, `progress`, `app`, `title` and `message` it carries, with no field for an absent one. A
+client reads them with `session.list` and sees each change in a `SessionState` event. An agent whose
+process ends loses its `working` and `blocked` records, so a finished session lists only the records
+that are finished. The text of a record comes from the agent, so a client treats it as untrusted.
+
 A session lists as `exited` whenever its harness is not running, and otherwise with the state its
 hooks last reported. An end report from a live terminal never marks the session exited, because
 resuming inside Claude Code ends one agent session and starts another in the same process: only the

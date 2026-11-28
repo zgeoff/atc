@@ -48,6 +48,9 @@ Three queries get answers from what the TUI knows about the user's terminal:
   keyboard protocol. Otherwise the emulator sends no answer, and an agent that probes for the
   protocol falls back as it does on a terminal without it.
 
+The emulator answers no OSC 7501 query. The daemon answers that query for the session, so the agent
+gets one answer, and it comes from the daemon whether or not a client is attached.
+
 Every emulator, the daemon's included, measures text with xterm's grapheme width provider,
 `@xterm/addon-unicode-graphemes`. An emoji, a skin tone or a joined emoji then takes two columns, as
 it does in the user's terminal and in the TUI's own text layout. xterm's default Unicode 6 tables
@@ -56,8 +59,36 @@ give most emoji one column, which would draw every cell after an emoji one colum
 The emulator passes these sequences on to the user's terminal, between frames: OSC 52 (a write to
 the clipboard, never a read of it), OSC 0 and 2 (the window title), OSC 9 and 777 (desktop
 notifications) and the bell. An OSC 8 hyperlink becomes the link of the cells it covers. The
-emulator drops every other sequence it does not draw, among them OSC 7, OSC 133 and the image
-protocols.
+emulator drops every other sequence it does not draw, among them OSC 7, OSC 133, the image protocols
+and OSC 7501. A session's own status report therefore never reaches the user's terminal. The TUI
+sends reports of its own, as [Status reports](#status-reports) describes.
+
+## Status reports
+
+When the TUI starts, it asks the user's terminal whether the terminal takes
+[status reports](../agents/agent-integration.md#status-reports): it sends `OSC 7501 ; ? ST` with its
+other start-up queries, before the device attributes query that ends them. A terminal that supports
+the protocol answers with the same sequence. The TUI waits briefly for the answers, as it does for
+the colours. It sends reports only to a terminal that answered inside that wait, and sends none to
+any other.
+
+The TUI reports the whole fleet, under the app name `atc`:
+
+- The root record shows the most urgent state of any session, in the order `blocked`, `error`,
+  `working`, `done`, and `idle` when none applies. Its `msg` counts the sessions in that state, such
+  as `2 sessions need you`, `1 session working` or `3 sessions idle`.
+- Each session with a state the protocol has a word for gets a child record. Its id is the first 10
+  hex characters of the SHA-256 of the session id, which gives a UUID and a cuid2 the same shape and
+  fits a 32-byte segment. The record carries the session's state, its `kind` while it is `blocked`,
+  its `progress` while it is `working` or `blocked`, its name as the `title` and its last message as
+  the `msg`. A session that has `exited` gets no record.
+- The records that a session's agent reported under its own nest under the session's record. A
+  record deeper than 8 segments or longer than 128 bytes is dropped.
+
+The TUI cuts a name or message to fit, replaces a control character with a space, and encodes both
+as base64. It sends a report only for a record that changed, and a clear for a record that left.
+When it exits it sends `state=clear` with no id, which removes every record it sent. A changed fleet
+reaches the terminal through the same pass that draws the status row.
 
 ## The screen emulator
 
