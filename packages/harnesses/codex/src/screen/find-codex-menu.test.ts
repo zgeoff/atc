@@ -12,9 +12,9 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
       '  Environment: local',
       '  Reason: May I run the requested touch command outside the read-only sandbox?',
       '  $ touch /tmp/demo-outside.txt',
-      '› 1. Yes, proceed (y)',
-      "  2. Yes, and don't ask again for commands that start with `touch /tmp/demo-outside.txt` (p)",
-      '  3. No, and tell Codex what to do differently (esc)',
+      '› 1. Yes, go ahead (y)',
+      '  2. Yes, and remember this for commands that start with `touch /tmp/demo-outside.txt` (p)',
+      '  3. No, and give a different instruction (esc)',
       '  Press enter to confirm or esc to cancel',
     ],
     {
@@ -25,14 +25,14 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
         '$ touch /tmp/demo-outside.txt',
       ].join('\n'),
       options: [
-        { label: 'Yes, proceed', checked: null, key: 'y' },
+        { label: 'Yes, go ahead', checked: null, key: 'y' },
         {
           label:
-            "Yes, and don't ask again for commands that start with `touch /tmp/demo-outside.txt`",
+            'Yes, and remember this for commands that start with `touch /tmp/demo-outside.txt`',
           checked: null,
           key: 'p',
         },
-        { label: 'No, and tell Codex what to do differently', checked: null, key: 'esc' },
+        { label: 'No, and give a different instruction', checked: null, key: 'esc' },
       ],
       highlighted: 0,
     },
@@ -46,9 +46,9 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
       '  Environment: local',
       '  Reason: May I run the requested touch command outside the read-only sandbox?',
       '  $ touch /tmp/demo-outside.txt',
-      '  1. Yes, proceed (y)',
-      "  2. Yes, and don't ask again for commands that start with `touch /tmp/demo-outside.txt` (p)",
-      '› 3. No, and tell Codex what to do differently (esc)',
+      '  1. Yes, go ahead (y)',
+      '  2. Yes, and remember this for commands that start with `touch /tmp/demo-outside.txt` (p)',
+      '› 3. No, and give a different instruction (esc)',
       '  Press enter to confirm or esc to cancel',
     ],
     {
@@ -59,14 +59,14 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
         '$ touch /tmp/demo-outside.txt',
       ].join('\n'),
       options: [
-        { label: 'Yes, proceed', checked: null, key: 'y' },
+        { label: 'Yes, go ahead', checked: null, key: 'y' },
         {
           label:
-            "Yes, and don't ask again for commands that start with `touch /tmp/demo-outside.txt`",
+            'Yes, and remember this for commands that start with `touch /tmp/demo-outside.txt`',
           checked: null,
           key: 'p',
         },
-        { label: 'No, and tell Codex what to do differently', checked: null, key: 'esc' },
+        { label: 'No, and give a different instruction', checked: null, key: 'esc' },
       ],
       highlighted: 2,
     },
@@ -82,23 +82,23 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
       '  $ touch /tmp/demo-outside.txt',
       '',
       '',
-      '› 1. Yes, proceed (y)',
-      '  2. No, and say why (esc)',
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and explain (esc)',
       '',
       '  Press enter to confirm or esc to cancel',
     ],
     {
       text: 'Would you like to run the following command?\n\n$ touch /tmp/demo-outside.txt',
       options: [
-        { label: 'Yes, proceed', checked: null, key: 'y' },
-        { label: 'No, and say why', checked: null, key: 'esc' },
+        { label: 'Yes, go ahead', checked: null, key: 'y' },
+        { label: 'No, and explain', checked: null, key: 'esc' },
       ],
       highlighted: 0,
     },
   ],
   [
     'a list of options with no key letters',
-    ['  Pick a model', '› 1. alder', '  2. birch'],
+    ['  Pick a model', '› 1. alder', '  2. birch', '  Press enter to confirm or esc to go back'],
     {
       text: 'Pick a model',
       options: [
@@ -109,11 +109,97 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     },
   ],
   [
-    'a screen of prose with a numbered list in it',
-    ['Steps:', '  1. open the file', '  2. save it'],
+    'an option that wraps onto a second row',
+    [
+      '• Running touch /tmp/demo-outside.txt',
+      '  Would you like to run the following command?',
+      '  $ touch /tmp/demo-outside.txt',
+      '› 1. Yes, go ahead (y)',
+      '  2. Yes, and remember this for every command that starts with',
+      '     `touch /tmp/demo-outside.txt` in this folder (p)',
+      '  3. No, and give a different instruction (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ],
+    {
+      text: 'Would you like to run the following command?\n$ touch /tmp/demo-outside.txt',
+      options: [
+        { label: 'Yes, go ahead', checked: null, key: 'y' },
+        {
+          label:
+            'Yes, and remember this for every command that starts with `touch /tmp/demo-outside.txt` in this folder',
+          checked: null,
+          key: 'p',
+        },
+        { label: 'No, and give a different instruction', checked: null, key: 'esc' },
+      ],
+      highlighted: 0,
+    },
+  ],
+  [
+    'a command that wraps onto a row with no indent',
+    [
+      '• Running grep -rn needle /tmp/demo-a /tmp/demo-b',
+      '  Would you like to run the following command?',
+      '  $ grep -rn needle /tmp/demo-a /tmp/demo-b /tmp/demo-c /tmp/demo-d',
+      '/tmp/demo-e /tmp/demo-f',
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and give a different instruction (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ],
+    {
+      text: [
+        'Would you like to run the following command?',
+        '$ grep -rn needle /tmp/demo-a /tmp/demo-b /tmp/demo-c /tmp/demo-d',
+        '/tmp/demo-e /tmp/demo-f',
+      ].join('\n'),
+      options: [
+        { label: 'Yes, go ahead', checked: null, key: 'y' },
+        { label: 'No, and give a different instruction', checked: null, key: 'esc' },
+      ],
+      highlighted: 0,
+    },
+  ],
+  [
+    'a numbered example list with a cursor mark and no confirm footer',
+    ['  Steps:', '› 1. open the file', '  2. save it'],
     null,
   ],
-  ['a lone option', ['  Pick one', '› 1. alder'], null],
+  [
+    'a screen of prose with a numbered list in it',
+    ['Steps:', '  1. open the file', '  2. save it', '  Press enter to confirm or esc to cancel'],
+    null,
+  ],
+  [
+    'a lone option',
+    ['  Pick one', '› 1. alder', '  Press enter to confirm or esc to cancel'],
+    null,
+  ],
 ])('it reads %s', (_name, lines, expected) => {
   expect(findCodexMenu(lines.join('\n'))).toStrictEqual(expected);
+});
+
+test('it gives two commands that differ only past a wrapped row different text', () => {
+  const first = findCodexMenu(
+    [
+      '  Would you like to run the following command?',
+      '  $ echo demo',
+      '&& rm /tmp/demo-a',
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and give a different instruction (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ].join('\n'),
+  );
+
+  const second = findCodexMenu(
+    [
+      '  Would you like to run the following command?',
+      '  $ echo demo',
+      '&& rm /tmp/demo-b',
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and give a different instruction (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ].join('\n'),
+  );
+
+  expect(second?.text).not.toBe(first?.text);
 });

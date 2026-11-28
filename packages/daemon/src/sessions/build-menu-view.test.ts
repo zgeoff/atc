@@ -1,0 +1,46 @@
+import { expect, test } from 'bun:test';
+import { buildMenuView } from './build-menu-view';
+
+test('it gives a menu whose options changed key letters another token', () => {
+  const before = buildMenuView({
+    text: 'Trust this folder?',
+    options: [
+      { label: 'Yes, trust it', checked: null, key: 'y' },
+      { label: 'No, leave', checked: null, key: 'n' },
+    ],
+    highlighted: -1,
+  });
+
+  const after = buildMenuView({
+    text: 'Trust this folder?',
+    options: [
+      { label: 'Yes, trust it', checked: null, key: 'a' },
+      { label: 'No, leave', checked: null, key: 'b' },
+    ],
+    highlighted: -1,
+  });
+
+  expect(after.menuToken).not.toBe(before.menuToken);
+});
+
+test('it gives a menu the same token wherever its cursor sits', () => {
+  const first = buildMenuView({
+    text: 'Pick one',
+    options: [
+      { label: 'alder', checked: null },
+      { label: 'birch', checked: null },
+    ],
+    highlighted: 0,
+  });
+
+  const second = buildMenuView({
+    text: 'Pick one',
+    options: [
+      { label: 'alder', checked: null },
+      { label: 'birch', checked: null },
+    ],
+    highlighted: 1,
+  });
+
+  expect(second.menuToken).toBe(first.menuToken);
+});

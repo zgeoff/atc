@@ -6,7 +6,10 @@ export function buildMenuView(menu: ScreenMenu): MenuView {
   // the highlight stays out of the token, so a choice that walks the cursor still matches it
   const menuToken = createHash('sha256')
     .update(
-      JSON.stringify([menu.text, menu.options.map((option) => [option.label, option.checked])]),
+      JSON.stringify([
+        menu.text,
+        menu.options.map((option) => [option.label, option.checked, option.key ?? null]),
+      ]),
     )
     .digest('hex')
     .slice(0, 16);

@@ -17,7 +17,7 @@ export type MenuChoice =
   | { readonly menuToken: string; readonly key: 'escape' };
 
 export interface MenuChoiceResult {
-  readonly pressed: 'enter' | 'escape';
+  readonly pressed: string;
   readonly menu: MenuView | null;
   readonly partial?: true;
 }
@@ -59,13 +59,12 @@ export async function applyMenuChoice(
 
   const pickKey = quiet.source.options[choice.option - 1]?.key;
 
-  // A menu with no cursor takes the key of its option, and there is no cursor to walk or check.
   if (quiet.source.highlighted === -1 && pickKey !== undefined) {
     sendKeyFromScreen(terminal, pickKey);
 
     const picked = await waitForSettledMenu(terminal, quiet.screen, waits);
 
-    return { pressed: 'enter', ...(await readSettledWholeMenu(terminal, picked, waits)) };
+    return { pressed: pickKey, ...(await readSettledWholeMenu(terminal, picked, waits)) };
   }
 
   await runCursorWalk(terminal, menu, choice.option, waits);

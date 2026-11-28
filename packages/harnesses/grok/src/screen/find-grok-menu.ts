@@ -6,37 +6,70 @@ export function findGrokMenu(screen: string): ScreenMenu | null {
   return findPermissionMenu(lines) ?? findKeyedMenu(lines);
 }
 
-// Grok draws a permission prompt in a box whose left edge is `┃`. Its options sit in the box
-// after the question line, each as `(○)` or, under the cursor, `(●)`, and a number before the
-// marker on all but the last.
-const BOXED_OPTION = /^┃\s+(?:(?<number>\d+)\s+)?\((?<mark>[○●])\)\s+(?<label>.*?)\s*$/u;
+const BAR = '┃';
+const PERMISSION_FOOTER = /Tab:next option/u;
+const BOXED_OPTION = /^┃\s+(?:\d+\s+)?\((?<mark>[○●])\)\s+(?<label>.*?)\s*$/u;
 
-function findPermissionMenu(lines: readonly string[]): ScreenMenu | null {
-  const marked = lines.map((line) => BOXED_OPTION.exec(line)?.groups ?? null);
-  const last = marked.findLastIndex((groups) => groups !== null);
-
-  if (last === -1) {
-    return null;
-  }
-
-  let first = last;
-
-  while (first > 0 && marked[first - 1] !== null) {
-    first--;
-  }
-
-  const rows = marked.slice(first, last + 1);
-  const options = rows.map((groups) => ({ label: groups?.['label'] ?? '', checked: null }));
-  const highlighted = rows.findIndex((groups) => groups?.['mark'] === '●');
-
-  if (options.length < 2 || highlighted === -1) {
-    return null;
-  }
-
-  return { text: collectBoxText(lines, first), options, highlighted };
+interface BoxedRow {
+  readonly label: string;
+  readonly isUnderCursor: boolean;
 }
 
-const BAR = '┃';
+function findPermissionMenu(lines: readonly string[]): ScreenMenu | null {
+  const footer = lines.findLastIndex((line) => PERMISSION_FOOTER.test(line));
+
+  if (footer === -1) {
+    return null;
+  }
+
+  const rows: BoxedRow[] = [];
+  let wrapped: string[] = [];
+  let first = footer;
+
+  for (let index = footer - 1; index >= 0; index--) {
+    const line = lines[index] ?? '';
+    const option = BOXED_OPTION.exec(line);
+
+    if (option !== null) {
+      rows.unshift({
+        label: [option.groups?.['label'] ?? '', ...wrapped].join(' '),
+        isUnderCursor: option.groups?.['mark'] === '●',
+      });
+
+      wrapped = [];
+      first = index;
+    } else if (isWrappedRow(line)) {
+      wrapped.unshift(line.slice(BAR.length).trim());
+    } else if ((line !== '' && line !== BAR) || rows.length > 0) {
+      break;
+    }
+  }
+
+  const highlighted = rows.findIndex((row) => row.isUnderCursor);
+
+  if (rows.length < 2 || highlighted === -1) {
+    return null;
+  }
+
+  return {
+    text: collectBoxText(lines, first),
+    options: rows.map((row) => ({ label: row.label, checked: null })),
+    highlighted,
+  };
+}
+
+const WRAPPED_INDENT = 8;
+
+function isWrappedRow(line: string): boolean {
+  const inner = line.slice(BAR.length);
+
+  return (
+    line.startsWith(BAR) &&
+    inner.trim() !== '' &&
+    inner.length - inner.trimStart().length >= WRAPPED_INDENT
+  );
+}
+
 const MAX_TEXT_LINES = 24;
 
 function collectBoxText(lines: readonly string[], first: number): string {
@@ -55,41 +88,29 @@ function collectBoxText(lines: readonly string[], first: number): string {
   return text.join('\n').trim();
 }
 
-// The folder-trust dialog has no cursor: each option is a label with its key letter far to the
-// right, in a column of its own.
+const TRUST_QUESTION = /^Do you trust the contents of this directory\?$/u;
 const KEYED_OPTION = /^(?<label>\S.*?\S)\s{3,}(?<key>[a-z])$/u;
 
 function findKeyedMenu(lines: readonly string[]): ScreenMenu | null {
-  const keyed = lines.map((line) => KEYED_OPTION.exec(line)?.groups ?? null);
-  const last = keyed.findLastIndex((groups) => groups !== null);
+  const question = lines.findLastIndex((line) => TRUST_QUESTION.test(line));
 
-  if (last === -1) {
+  if (question === -1) {
     return null;
   }
 
-  let first = last;
+  const options: ScreenMenuOption[] = [];
 
-  while (first > 0 && keyed[first - 1] !== null) {
-    first--;
+  for (const line of lines.slice(question + 1)) {
+    const groups = KEYED_OPTION.exec(line)?.groups;
+
+    if (groups !== undefined) {
+      options.push({ label: groups['label'] ?? '', checked: null, key: groups['key'] ?? '' });
+    }
   }
-
-  const options = keyed.slice(first, last + 1).map((groups): ScreenMenuOption => ({
-    label: groups?.['label'] ?? '',
-    checked: null,
-    key: groups?.['key'] ?? '',
-  }));
 
   if (options.length < 2) {
     return null;
   }
 
-  return { text: getQuestion(lines, first), options, highlighted: -1 };
-}
-
-function getQuestion(lines: readonly string[], first: number): string {
-  return (
-    lines
-      .slice(Math.max(0, first - MAX_TEXT_LINES), first)
-      .findLast((line) => line.endsWith('?')) ?? ''
-  );
+  return { text: lines[question] ?? '', options, highlighted: -1 };
 }

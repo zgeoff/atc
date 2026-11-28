@@ -194,7 +194,8 @@ export interface ScreenMenu {
   readonly text: string;
   readonly options: readonly ScreenMenuOption[];
 
-  // -1 on a menu with no cursor, whose options are picked by their key.
+  // -1 keeps a menu with no cursor apart from a cursor on its first option: the daemon has no
+  // row to walk to, so it presses an option's key.
   readonly highlighted: number;
 
   readonly scroll?: ScreenMenuScroll;
@@ -213,7 +214,7 @@ export interface ScreenMenuOption {
 
   readonly checked: boolean | null;
 
-  // the key that picks this option on a menu with no cursor
+  // A menu with no cursor takes no arrow keys or Enter, so the key is the only way to pick.
   readonly key?: string;
 }
 
@@ -222,7 +223,8 @@ export interface MenuKeys {
   readonly down: string;
   readonly confirm: string;
 
-  // null when the agent has no key that dismisses a menu without picking an option
+  // null where the agent's Escape does something else, so the daemon refuses to dismiss the menu
+  // and never presses a key that leaves it open.
   readonly cancel: string | null;
 }
 

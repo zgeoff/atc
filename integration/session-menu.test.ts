@@ -973,9 +973,9 @@ test('it reads a Codex permission prompt through atc_terminal_choose', async () 
           style: 'codex',
           text: ['Would you like to run the following command?', '$ touch /tmp/demo-outside.txt'],
           options: [
-            'Yes, proceed',
-            "Yes, and don't ask again for touch commands",
-            'No, and say why',
+            'Yes, go ahead',
+            'Yes, and remember this for touch commands',
+            'No, and explain',
           ],
           keys: ['y', 'p', 'esc'],
         },
@@ -990,19 +990,19 @@ test('it reads a Codex permission prompt through atc_terminal_choose', async () 
   expect(shown.menu).toStrictEqual({
     text: 'Would you like to run the following command?\n$ touch /tmp/demo-outside.txt',
     options: [
-      { option: 1, label: 'Yes, proceed', checked: null, highlighted: true },
+      { option: 1, label: 'Yes, go ahead', checked: null, highlighted: true },
       {
         option: 2,
-        label: "Yes, and don't ask again for touch commands",
+        label: 'Yes, and remember this for touch commands',
         checked: null,
         highlighted: false,
       },
-      { option: 3, label: 'No, and say why', checked: null, highlighted: false },
+      { option: 3, label: 'No, and explain', checked: null, highlighted: false },
     ],
     menuToken: expect.stringMatching(/^[0-9a-f]{16}$/u),
   });
 
-  expect(read.text).toInclude(String(shown.menu['menuToken']));
+  expect(read.structured).toStrictEqual({ menu: shown.menu });
 });
 
 test('it answers a Codex permission prompt with the arrow keys and Enter', async () => {
@@ -1016,9 +1016,9 @@ test('it answers a Codex permission prompt with the arrow keys and Enter', async
           style: 'codex',
           text: ['Would you like to run the following command?', '$ touch /tmp/demo-outside.txt'],
           options: [
-            'Yes, proceed',
-            "Yes, and don't ask again for touch commands",
-            'No, and say why',
+            'Yes, go ahead',
+            'Yes, and remember this for touch commands',
+            'No, and explain',
           ],
           keys: ['y', 'p', 'esc'],
         },
@@ -1032,16 +1032,16 @@ test('it answers a Codex permission prompt with the arrow keys and Enter', async
     session: shown.session,
     menuToken: shown.menu['menuToken'],
     option: 3,
-    label: 'No, and say why',
+    label: 'No, and explain',
   });
 
-  expect(chosen.isError).toBeUndefined();
+  expect(chosen.structured).toStrictEqual({ pressed: 'enter', menu: null });
 
   expect(ctx.claude.log).toStrictEqual([
     { key: 'down' },
     { key: 'down' },
     { key: 'enter' },
-    { picked: 'No, and say why' },
+    { picked: 'No, and explain' },
   ]);
 });
 
@@ -1056,9 +1056,9 @@ test('it dismisses a Codex permission prompt on Escape', async () => {
           style: 'codex',
           text: ['Would you like to run the following command?', '$ touch /tmp/demo-outside.txt'],
           options: [
-            'Yes, proceed',
-            "Yes, and don't ask again for touch commands",
-            'No, and say why',
+            'Yes, go ahead',
+            'Yes, and remember this for touch commands',
+            'No, and explain',
           ],
           keys: ['y', 'p', 'esc'],
         },
@@ -1074,7 +1074,7 @@ test('it dismisses a Codex permission prompt on Escape', async () => {
     key: 'escape',
   });
 
-  expect(chosen.isError).toBeUndefined();
+  expect(chosen.structured).toStrictEqual({ pressed: 'escape', menu: null });
   expect(ctx.claude.log).toStrictEqual([{ key: 'escape' }, { dismissed: true }]);
 });
 
@@ -1089,10 +1089,10 @@ test('it reads a Grok permission prompt with its cursor on the second option', a
           style: 'grok',
           text: ['Allow Edit to /home/dev/demo/notes.txt?'],
           options: [
-            'Yes, allow edits in demo/ for this session',
+            'Yes, allow edits in demo/ until this run ends',
             'Yes',
-            'No, reject (type to add feedback)',
-            "Yes, and don't ask again for anything (always-approve mode)",
+            'No, decline and add a note',
+            'Yes, and stop asking for every tool (blanket mode)',
           ],
           cursor: 1,
         },
@@ -1102,18 +1102,22 @@ test('it reads a Grok permission prompt with its cursor on the second option', a
     'Esc:scrollback',
   );
 
+  const read = await ctx.mcp.sendToolCall('atc_terminal_choose', { session: shown.session });
+
+  expect(read.structured).toStrictEqual({ menu: shown.menu });
+
   expect(shown.menu['options']).toStrictEqual([
     {
       option: 1,
-      label: 'Yes, allow edits in demo/ for this session',
+      label: 'Yes, allow edits in demo/ until this run ends',
       checked: null,
       highlighted: false,
     },
     { option: 2, label: 'Yes', checked: null, highlighted: true },
-    { option: 3, label: 'No, reject (type to add feedback)', checked: null, highlighted: false },
+    { option: 3, label: 'No, decline and add a note', checked: null, highlighted: false },
     {
       option: 4,
-      label: "Yes, and don't ask again for anything (always-approve mode)",
+      label: 'Yes, and stop asking for every tool (blanket mode)',
       checked: null,
       highlighted: false,
     },
@@ -1131,10 +1135,10 @@ test('it answers a Grok permission prompt by moving onto its option with no numb
           style: 'grok',
           text: ['Allow Edit to /home/dev/demo/notes.txt?'],
           options: [
-            'Yes, allow edits in demo/ for this session',
+            'Yes, allow edits in demo/ until this run ends',
             'Yes',
-            'No, reject (type to add feedback)',
-            "Yes, and don't ask again for anything (always-approve mode)",
+            'No, decline and add a note',
+            'Yes, and stop asking for every tool (blanket mode)',
           ],
           cursor: 1,
         },
@@ -1148,16 +1152,16 @@ test('it answers a Grok permission prompt by moving onto its option with no numb
     session: shown.session,
     menuToken: shown.menu['menuToken'],
     option: 4,
-    label: "Yes, and don't ask again for anything (always-approve mode)",
+    label: 'Yes, and stop asking for every tool (blanket mode)',
   });
 
-  expect(chosen.isError).toBeUndefined();
+  expect(chosen.structured).toStrictEqual({ pressed: 'enter', menu: null });
 
   expect(ctx.claude.log).toStrictEqual([
     { key: 'down' },
     { key: 'down' },
     { key: 'enter' },
-    { picked: "Yes, and don't ask again for anything (always-approve mode)" },
+    { picked: 'Yes, and stop asking for every tool (blanket mode)' },
   ]);
 });
 
@@ -1172,10 +1176,10 @@ test('it answers a Grok permission prompt by moving up to its first option', asy
           style: 'grok',
           text: ['Allow Edit to /home/dev/demo/notes.txt?'],
           options: [
-            'Yes, allow edits in demo/ for this session',
+            'Yes, allow edits in demo/ until this run ends',
             'Yes',
-            'No, reject (type to add feedback)',
-            "Yes, and don't ask again for anything (always-approve mode)",
+            'No, decline and add a note',
+            'Yes, and stop asking for every tool (blanket mode)',
           ],
           cursor: 1,
         },
@@ -1185,17 +1189,19 @@ test('it answers a Grok permission prompt by moving up to its first option', asy
     'Esc:scrollback',
   );
 
-  await ctx.mcp.sendToolCall('atc_terminal_choose', {
+  const chosen = await ctx.mcp.sendToolCall('atc_terminal_choose', {
     session: shown.session,
     menuToken: shown.menu['menuToken'],
     option: 1,
-    label: 'Yes, allow edits in demo/ for this session',
+    label: 'Yes, allow edits in demo/ until this run ends',
   });
+
+  expect(chosen.structured).toStrictEqual({ pressed: 'enter', menu: null });
 
   expect(ctx.claude.log).toStrictEqual([
     { key: 'up' },
     { key: 'enter' },
-    { picked: 'Yes, allow edits in demo/ for this session' },
+    { picked: 'Yes, allow edits in demo/ until this run ends' },
   ]);
 });
 
@@ -1210,10 +1216,10 @@ test('it refuses Escape on a Grok menu and sends nothing', async () => {
           style: 'grok',
           text: ['Allow Edit to /home/dev/demo/notes.txt?'],
           options: [
-            'Yes, allow edits in demo/ for this session',
+            'Yes, allow edits in demo/ until this run ends',
             'Yes',
-            'No, reject (type to add feedback)',
-            "Yes, and don't ask again for anything (always-approve mode)",
+            'No, decline and add a note',
+            'Yes, and stop asking for every tool (blanket mode)',
           ],
           cursor: 1,
         },
@@ -1244,7 +1250,7 @@ test('it reads the folder-trust dialog of Grok as options with no cursor', async
           kind: 'plain',
           style: 'grok-trust',
           text: ['Do you trust the contents of this directory?'],
-          options: ['Yes, proceed', 'No, quit'],
+          options: ['Yes, trust it', 'No, leave'],
           keys: ['y', 'n'],
         },
       ],
@@ -1253,9 +1259,13 @@ test('it reads the folder-trust dialog of Grok as options with no cursor', async
     'Grok Build',
   );
 
+  const read = await ctx.mcp.sendToolCall('atc_terminal_choose', { session: shown.session });
+
+  expect(read.structured).toStrictEqual({ menu: shown.menu });
+
   expect(shown.menu['options']).toStrictEqual([
-    { option: 1, label: 'Yes, proceed', checked: null, highlighted: false },
-    { option: 2, label: 'No, quit', checked: null, highlighted: false },
+    { option: 1, label: 'Yes, trust it', checked: null, highlighted: false },
+    { option: 2, label: 'No, leave', checked: null, highlighted: false },
   ]);
 });
 
@@ -1269,7 +1279,7 @@ test('it answers the folder-trust dialog of Grok with the key of the option', as
           kind: 'plain',
           style: 'grok-trust',
           text: ['Do you trust the contents of this directory?'],
-          options: ['Yes, proceed', 'No, quit'],
+          options: ['Yes, trust it', 'No, leave'],
           keys: ['y', 'n'],
         },
       ],
@@ -1278,12 +1288,13 @@ test('it answers the folder-trust dialog of Grok with the key of the option', as
     'Grok Build',
   );
 
-  await ctx.mcp.sendToolCall('atc_terminal_choose', {
+  const chosen = await ctx.mcp.sendToolCall('atc_terminal_choose', {
     session: shown.session,
     menuToken: shown.menu['menuToken'],
     option: 1,
-    label: 'Yes, proceed',
+    label: 'Yes, trust it',
   });
 
-  expect(ctx.claude.log).toStrictEqual([{ key: 'y' }, { picked: 'Yes, proceed' }]);
+  expect(chosen.structured).toStrictEqual({ pressed: 'y', menu: null });
+  expect(ctx.claude.log).toStrictEqual([{ key: 'y' }, { picked: 'Yes, trust it' }]);
 });

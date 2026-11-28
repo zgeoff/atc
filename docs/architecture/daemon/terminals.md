@@ -183,14 +183,21 @@ the same way.
   its line is no menu.
 - **Codex** draws numbered options with `›` on the one under the cursor and the key that picks each
   at the end of its line, such as `(y)`. Arrow keys move the cursor, Enter confirms the option under
-  it, and Escape dismisses the prompt. The text of the menu is the indented block above the options.
+  it, and Escape dismisses the prompt. The reader reports a menu only when the footer
+  `Press enter to confirm or esc to …` sits under the options, so a numbered list in ordinary output
+  is no menu. An option that wraps onto further rows reads as one option. The text of the menu runs
+  from the history entry that starts with `•` down to the options, wrapped rows of a command
+  included, so two commands never read as the same menu.
 - **Grok** draws a permission prompt in a box, with `(●)` on the option under the cursor and `(○)`
-  on the others, and a number before the marker on every option but the last. Arrow keys move the
-  cursor, Down reaches the last option, and Up stops at the first. Enter confirms the option under
-  the cursor. Grok has no key that dismisses the prompt, since Escape shows its scrollback and
-  Ctrl+c cancels the turn, so Escape on a Grok menu is refused with `unsupported`. The folder-trust
-  dialog has no cursor and no numbers: each option is a label with a key letter at the right, and
-  the daemon picks an option by pressing its letter, with no arrow keys.
+  on the others, and a number before the marker on every option but the last. The reader reports a
+  menu only when the footer with `Tab:next option` sits under the box, and it reads an option that
+  wraps onto a second row as one option. Arrow keys move the cursor, Down reaches the last option,
+  and Up stops at the first. Enter confirms the option under the cursor. Grok has no key that
+  dismisses the prompt, since Escape shows its scrollback and Ctrl+c cancels the turn, so Escape on
+  a Grok menu is refused with `unsupported`. The folder-trust dialog has no cursor and no numbers:
+  each option is a label with a key letter at the right, and the reader needs the question
+  `Do you trust the contents of this directory?` above them. The daemon picks an option by pressing
+  its letter, with no arrow keys, and a choice returns that letter as `pressed`.
 
 Claude Code draws a long list, such as the new MCP servers list, a few rows at a time, and marks the
 first and last rows with `↑` and `↓` in the cursor's column when options sit out of view. A taller
@@ -212,10 +219,10 @@ input from outside a menu read or choice, because each can open another list wit
 the same rows in view. A part of the list whose labels match in more than one place gets no number
 from the kept menu, since the screen cannot show which place the cursor is in.
 
-A menu read returns a token built from the whole menu's text, its labels, and its ticked boxes, and
-a choice carries that token. The cursor is left out of the token, so the choice's own arrow keys
-never change it. The daemon runs a choice in five steps, and holds the session's other input until
-the last one:
+A menu read returns a token built from the whole menu's text, its labels, its key letters and its
+ticked boxes, and a choice carries that token. The cursor is left out of the token, so the choice's
+own arrow keys never change it. The daemon runs a choice in five steps, and holds the session's
+other input until the last one:
 
 1. It reads the whole menu again and refuses the choice with `menu_changed` when the token differs,
    or with `menu_label_mismatch` when the option's label differs, before it writes anything.

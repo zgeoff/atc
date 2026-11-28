@@ -12,10 +12,8 @@ interface StubMenu {
   readonly cursor?: number;
   readonly window?: number;
 
-  // how the menu is drawn and answered: Claude Code's by default
   readonly style?: 'codex' | 'grok' | 'grok-trust';
 
-  // the key that picks each option, drawn by Codex and read by Grok's trust dialog
   readonly keys?: readonly string[];
 }
 
@@ -26,6 +24,8 @@ interface StubMenuScenario {
   readonly holdMs?: number;
 
   readonly enterDelayMs?: number;
+
+  readonly moveKeys?: { readonly up: string; readonly down: string; readonly confirm: string };
   readonly pickOpensNext?: boolean;
 }
 
@@ -372,7 +372,6 @@ function renderForeignMenu(
     );
   }
 
-  // Grok numbers its options from 2 and leaves its last one with no number.
   const rows = menu.options.map((label, index) => {
     const number = index === menu.options.length - 1 ? ' ' : String(index + 2);
 
@@ -416,6 +415,9 @@ interface KeyPlan {
 function planKey(view: MenuView, data: string, scenario: StubMenuScenario): KeyPlan | null {
   const menu = view.menu;
   const items = menu.options.length + (menu.submit === undefined ? 0 : 1);
+  const up = scenario.moveKeys?.up ?? '\u001B[A';
+  const down = scenario.moveKeys?.down ?? '\u001B[B';
+  const confirm = scenario.moveKeys?.confirm ?? '\r';
 
   if (menu.style === 'grok-trust') {
     const picked = menu.keys?.indexOf(data) ?? -1;
@@ -429,20 +431,20 @@ function planKey(view: MenuView, data: string, scenario: StubMenuScenario): KeyP
         };
   }
 
-  if ((data === '\u001B[A' || data === '\u001B[B') && menu.window !== undefined) {
+  if ((data === up || data === down) && menu.window !== undefined) {
     const moved =
-      data === '\u001B[A'
+      data === up
         ? planWindowUp(menu, view.cursor, view.top)
         : planWindowDown(menu, view.cursor, view.top);
 
     return { view: { ...view, ...moved }, logged: [] };
   }
 
-  if (data === '\u001B[A') {
+  if (data === up) {
     return { view: { ...view, cursor: Math.max(0, view.cursor - 1) }, logged: [] };
   }
 
-  if (data === '\u001B[B') {
+  if (data === down) {
     return { view: { ...view, cursor: Math.min(items - 1, view.cursor + 1) }, logged: [] };
   }
 
@@ -453,7 +455,7 @@ function planKey(view: MenuView, data: string, scenario: StubMenuScenario): KeyP
       : { view, logged: [{ dismissed: true }], outcome: 'Dismissed' };
   }
 
-  if (data !== '\r') {
+  if (data !== confirm) {
     return null;
   }
 

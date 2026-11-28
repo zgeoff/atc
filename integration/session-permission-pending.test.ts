@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { startTestDaemon } from '@atc/app/test-utils/start-test-daemon';
 import { parseConfig } from '@atc/config';
 import { getRecord } from '@atc/core/test-utils/get-record';
+import { startInProcessMCP } from '@atc/mcp/test-utils/start-in-process-mcp';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
 import { waitFor } from '@zgeoff/testing';
 import { buildAgentAdapters } from '../packages/app/src/agents/build-agent-adapters';
@@ -19,6 +20,8 @@ async function setupTest() {
       ),
     }),
   });
+
+  const mcp = await startInProcessMCP({ socketPath: daemon.socketPath, build: daemon.build });
 
   const spawned = await daemon.client.sendRequest('session.spawn', {
     cwd: daemon.directory,
@@ -61,7 +64,7 @@ async function setupTest() {
     });
   };
 
-  return { daemon, sessionID, sendNotification, sendNoticeThatSetsNoState };
+  return { daemon, mcp, sessionID, sendNotification, sendNoticeThatSetsNoState };
 }
 
 test('it refuses a submitted line while a permission prompt is pending', async () => {
@@ -195,4 +198,19 @@ test('it takes a submitted line again after an idle notice ends a dismissed prom
 
     expect(submitted).toStrictEqual({});
   });
+});
+
+test('it points a refused typed line at atc_terminal_choose', async () => {
+  const ctx = await setupTest();
+
+  await ctx.sendNotification('permission_prompt', 'Claude needs your permission to use Bash');
+
+  const typed = await ctx.mcp.sendToolCall('atc_terminal_type', {
+    session: ctx.sessionID,
+    text: 'no',
+  });
+
+  expect(typed.isError).toBe(true);
+  expect(typed.text).toInclude('permission_pending');
+  expect(typed.text).toInclude('atc_terminal_choose');
 });

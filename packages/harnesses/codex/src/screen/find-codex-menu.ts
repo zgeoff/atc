@@ -1,74 +1,81 @@
 import type { ScreenMenu, ScreenMenuOption } from '@atc/plugin-api';
 
-const POINTER = '› ';
-const OPTION = /^(?:› |  )\d+\.\s+(?<label>.*?)(?:\s+\((?<key>[a-z]+)\))?\s*$/u;
+const FOOTER = /^\s*Press enter to confirm or esc to \w/u;
+const OPTION_START = /^(?<pointer>› |  )\d+\.\s+/u;
+const CONTINUATION = /^ {4,}\S/u;
 
-// Codex draws a menu's numbered options at the line start, with `›` on the one under the cursor
-// and the key that picks each in parentheses at its end, and a footer line below them.
-export function findCodexMenu(screen: string): ScreenMenu | null {
-  const lines = screen.split('\n').map((line) => line.trimEnd());
-  const at = lines.findLastIndex((line) => line.startsWith(POINTER) && OPTION.test(line));
-
-  if (at === -1) {
-    return null;
-  }
-
-  let first = at;
-
-  while (first > 0 && OPTION.test(lines[first - 1] ?? '')) {
-    first--;
-  }
-
-  let last = at;
-
-  while (last < lines.length - 1 && OPTION.test(lines[last + 1] ?? '')) {
-    last++;
-  }
-
-  const options = lines.slice(first, last + 1).map((line) => parseOption(line));
-
-  if (options.length < 2) {
-    return null;
-  }
-
-  return { text: collectText(lines, first), options, highlighted: at - first };
+interface OptionRow {
+  readonly text: string;
+  readonly isUnderCursor: boolean;
 }
 
-function parseOption(line: string): ScreenMenuOption {
-  const groups = OPTION.exec(line)?.groups;
-  const key = groups?.['key'];
+export function findCodexMenu(screen: string): ScreenMenu | null {
+  const lines = screen.split('\n').map((line) => line.trimEnd());
+  const footer = lines.findLastIndex((line) => FOOTER.test(line));
 
-  return { label: groups?.['label'] ?? '', checked: null, ...(key === undefined ? {} : { key }) };
+  if (footer === -1) {
+    return null;
+  }
+
+  const rows: OptionRow[] = [];
+  let wrapped: string[] = [];
+  let first = footer;
+
+  for (let index = footer - 1; index >= 0; index--) {
+    const line = lines[index] ?? '';
+    const start = OPTION_START.exec(line);
+
+    if (start !== null) {
+      rows.unshift({
+        text: [line.slice(start[0].length), ...wrapped].join(' '),
+        isUnderCursor: start.groups?.['pointer'] === '› ',
+      });
+
+      wrapped = [];
+      first = index;
+    } else if (CONTINUATION.test(line)) {
+      wrapped.unshift(line.trim());
+    } else if (line !== '' || rows.length > 0) {
+      break;
+    }
+  }
+
+  const highlighted = rows.findIndex((row) => row.isUnderCursor);
+
+  if (rows.length < 2 || highlighted === -1) {
+    return null;
+  }
+
+  return {
+    text: collectText(lines, first),
+    options: rows.map((row) => parseOption(row.text)),
+    highlighted,
+  };
 }
 
 const MAX_TEXT_LINES = 24;
 
-// The menu's text is the indented block above its options; Codex starts the block's history
-// entry, such as `• Running …`, at the line start.
 function collectText(lines: readonly string[], first: number): string {
   const block: string[] = [];
 
   for (let index = first - 1; index >= 0 && block.length < MAX_TEXT_LINES; index--) {
     const line = lines[index] ?? '';
 
-    if (line !== '' && !line.startsWith('  ')) {
+    if (line.startsWith('•')) {
       break;
     }
 
-    block.unshift(line);
+    block.unshift(line.replace(/^ {1,2}/u, ''));
   }
 
-  while (block[0] === '') {
-    block.shift();
-  }
+  return block.join('\n').trim();
+}
 
-  while (block.at(-1) === '') {
-    block.pop();
-  }
+const OPTION_KEY = /^(?<label>.*?)(?:\s+\((?<key>[a-z]+)\))?$/u;
 
-  const indent = Math.min(
-    ...block.filter((line) => line !== '').map((line) => line.length - line.trimStart().length),
-  );
+function parseOption(text: string): ScreenMenuOption {
+  const groups = OPTION_KEY.exec(text)?.groups;
+  const key = groups?.['key'];
 
-  return block.map((line) => line.slice(indent)).join('\n');
+  return { label: groups?.['label'] ?? text, checked: null, ...(key === undefined ? {} : { key }) };
 }
