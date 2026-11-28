@@ -37,7 +37,7 @@ bun verify action forget-session --name wv-mcp
 Each bullet names an `mcp call`, and each value sits under that call's `data`.
 
 - Each `mcp call` except the type gives `isError: false`.
-- The spawn gives `structuredContent.name` `wv-mcp` and `structuredContent.state` `running`.
+- The spawn gives `structuredContent.name` `wv-mcp` and `structuredContent.state` `working`.
 - The type gives `isError: true` and `structuredContent.code` `permission_pending`. It is the one
   call that gives an error.
 - The read gives a `content` text item that holds the line `FAKE_CLAUDE_UP`, and no line `GOT:hi`.
