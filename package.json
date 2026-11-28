@@ -32,6 +32,7 @@
       "@orpc/server": "1.16.1",
       "@orpc/standard-server": "1.16.1",
       "@orpc/standard-server-peer": "1.16.1",
+      "@paralleldrive/cuid2": "3.3.0",
       "@simplewebauthn/server": "14.1.0",
       "@stylistic/eslint-plugin": "5.10.0",
       "@tsconfig/strictest": "2.0.8",
