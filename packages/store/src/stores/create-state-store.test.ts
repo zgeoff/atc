@@ -1285,22 +1285,22 @@ test.each([
     title: 'an idle notice',
     event: 'Notification',
     stored: 'needs-input',
-    message: 'Claude is waiting for your input',
-    kind: null,
+    message: 'The build agent is waiting for your input',
+    kind: 'blocked',
   },
   {
     title: 'a notice that ends in a question',
     event: 'Notification',
     stored: 'needs-input',
     message: 'Review the release notes?',
-    kind: null,
+    kind: 'blocked',
   },
   {
     title: 'a notice that only mentions permissions',
     event: 'Notification',
     stored: 'needs-input',
     message: 'Permission settings updated',
-    kind: null,
+    kind: 'blocked',
   },
   {
     title: 'a started session',
@@ -1310,14 +1310,6 @@ test.each([
     kind: 'started',
   },
   { title: 'a note', event: 'SessionNote', stored: 'note', message: null, kind: 'note' },
-  {
-    title: 'a notice of a Grok session',
-    event: 'Notification',
-    stored: 'needs-input',
-    message: 'allow edit?',
-    kind: 'blocked',
-    agent: 'grok',
-  },
 ])('it rewrites the stored kind of $title to $kind', async (row) => {
   const temporaryDirectory = createTempDir('atc-store-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
@@ -1338,11 +1330,9 @@ test.each([
     provider: { getMigrations: () => Promise.resolve(MIGRATIONS) },
   }).migrateTo('043_add_fleet_trusted_root');
 
-  older
-    .query(
-      "INSERT INTO fleet (session_id, name, cwd, pinned, agent, exited) VALUES ('s-lark', 'nightly-lint', '/work/lint', 0, ?, 0)",
-    )
-    .run(row.agent ?? 'claude');
+  older.run(
+    "INSERT INTO fleet (session_id, name, cwd, pinned, agent, exited) VALUES ('s-lark', 'nightly-lint', '/work/lint', 0, 'claude', 0)",
+  );
 
   older
     .query(
