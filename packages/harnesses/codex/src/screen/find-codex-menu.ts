@@ -1,6 +1,6 @@
 import type { ScreenMenu, ScreenMenuOption } from '@atc/plugin-api';
 
-const FOOTER = /^\s*Press enter to confirm or esc to \w/u;
+const FOOTER = /^\s*Press enter to confirm or esc to cancel$/u;
 const OPTION_START = /^(?<pointer>› |  )\d+\.\s+/u;
 const CONTINUATION = /^ {4,}\S/u;
 
@@ -55,7 +55,9 @@ export function findCodexMenu(screen: string): ScreenMenu | null {
   return { text, options: rows.map((row) => parseOption(row.text)), highlighted };
 }
 
-const QUESTION = /^\s*Would you like to \S/u;
+// The approval questions that Codex's own strings hold; ordinary output never draws them exactly.
+const QUESTION =
+  /^\s*Would you like to (?:run the following command|grant these permissions|make the following edits|send input to the existing terminal)\?$/u;
 
 function collectText(lines: readonly string[], first: number): string | null {
   const block: string[] = [];

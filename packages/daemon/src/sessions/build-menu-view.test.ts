@@ -20,8 +20,26 @@ test('it gives a menu whose options changed key letters another token', () => {
     highlighted: -1,
   });
 
-  expect(before.menuToken).toMatch(/^[0-9a-f]{16}$/u);
-  expect(after).toStrictEqual({ ...before, menuToken: after.menuToken });
+  const token = expect.stringMatching(/^[0-9a-f]{16}$/u);
+
+  expect(before).toStrictEqual({
+    text: 'Trust this folder?',
+    options: [
+      { option: 1, label: 'Yes, trust it', checked: null, highlighted: false },
+      { option: 2, label: 'No, leave', checked: null, highlighted: false },
+    ],
+    menuToken: token,
+  });
+
+  expect(after).toStrictEqual({
+    text: 'Trust this folder?',
+    options: [
+      { option: 1, label: 'Yes, trust it', checked: null, highlighted: false },
+      { option: 2, label: 'No, leave', checked: null, highlighted: false },
+    ],
+    menuToken: token,
+  });
+
   expect(after.menuToken).not.toBe(before.menuToken);
 });
 

@@ -99,13 +99,13 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
   [
     'a list of options with no key letters',
     [
-      '  Would you like to pick a model?',
+      '  Would you like to grant these permissions?',
       '› 1. alder',
       '  2. birch',
-      '  Press enter to confirm or esc to go back',
+      '  Press enter to confirm or esc to cancel',
     ],
     {
-      text: 'Would you like to pick a model?',
+      text: 'Would you like to grant these permissions?',
       options: [
         { label: 'alder', checked: null },
         { label: 'birch', checked: null },
@@ -167,6 +167,56 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
   [
     'a numbered example list with a cursor mark and no confirm footer',
     ['  Steps:', '› 1. open the file', '  2. save it'],
+    null,
+  ],
+  [
+    'a numbered list under an ordinary question that ends with a read-more footer',
+    [
+      '  Would you like to see the steps?',
+      '› 1. open the file',
+      '  2. save it',
+      '  Press enter to confirm or esc to read more',
+    ],
+    null,
+  ],
+  [
+    'a numbered list under an ordinary question that ends with the real footer',
+    [
+      '  Would you like to see the steps?',
+      '› 1. open the file',
+      '  2. save it',
+      '  Press enter to confirm or esc to cancel',
+    ],
+    null,
+  ],
+  [
+    'an approval question that ends with a go-back footer',
+    [
+      '  Would you like to run the following command?',
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and explain (esc)',
+      '  Press enter to confirm or esc to go back',
+    ],
+    null,
+  ],
+  [
+    'an approval question with a footer that carries extra words',
+    [
+      '  Would you like to run the following command?',
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and explain (esc)',
+      '  Press enter to confirm or esc to cancel this step',
+    ],
+    null,
+  ],
+  [
+    'an approval question that carries extra words after its question mark',
+    [
+      '  Would you like to run the following command? Say so.',
+      '› 1. Yes, go ahead (y)',
+      '  2. No, and explain (esc)',
+      '  Press enter to confirm or esc to cancel',
+    ],
     null,
   ],
   [
