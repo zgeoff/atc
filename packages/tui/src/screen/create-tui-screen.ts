@@ -41,6 +41,9 @@ export interface TUIScreenDeps {
   // open over nothing
   readonly isHomeShown: () => boolean;
   readonly sendSessionReply: (key: SessionKey, bytes: string) => void;
+
+  // the user's terminal answered the status query
+  readonly onStatusReports: () => void;
 }
 
 export interface TUIScreen {
@@ -54,6 +57,9 @@ export interface TUIScreen {
 
   // true once the user's terminal answered the kitty keyboard query
   readonly hasKittyKeyboard: () => boolean;
+
+  // true once the user's terminal answered the status query
+  readonly hasStatusReports: () => boolean;
 
   // Takes a chunk of the user's terminal input, and gives back the keys in it: the answers to the
   // start-up questions are taken out, and so is each mouse report outside the session's area.
@@ -82,6 +88,7 @@ export function createTUIScreen(deps: TUIScreenDeps): TUIScreen {
     onChange: () => {
       frameClock.request();
     },
+    onStatusReports: deps.onStatusReports,
   });
 
   const screenEmulator: SessionEmulator = createSessionEmulator({
@@ -236,6 +243,8 @@ export function createTUIScreen(deps: TUIScreenDeps): TUIScreen {
     syncModes: mirror.sync,
 
     hasKittyKeyboard: () => facts.read().kittyKeyboard,
+
+    hasStatusReports: facts.hasStatusReports,
 
     filterInput: (chunk) => {
       const result = answerFilter.push(chunk.toString('latin1'));

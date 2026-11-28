@@ -27,6 +27,9 @@ export interface StatusSchedulerDeps {
 
   // the fleet bar depends on what the status draws, so a frame follows each pass
   readonly requestFrame: () => void;
+
+  // tells the user's terminal what the fleet looks like now
+  readonly reportFleet: () => void;
 }
 
 export function createStatusScheduler(deps: StatusSchedulerDeps): () => void {
@@ -42,6 +45,7 @@ export function createStatusScheduler(deps: StatusSchedulerDeps): () => void {
       timer = null;
 
       deps.requestFrame();
+      deps.reportFleet();
 
       if (deps.isHome()) {
         isBarDrawn = false;

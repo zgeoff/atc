@@ -272,3 +272,19 @@ test('#write sends no reply to a status query, so the daemon answers it alone', 
 
   expect(ctx.replies).toStrictEqual([]);
 });
+
+test.each([
+  { name: 'a root report', data: '\u001B]7501;state=blocked:app=claude\u0007' },
+  { name: 'a child report', data: '\u001B]7501;state=working:id=build/test\u001B\\' },
+  { name: 'a clear', data: '\u001B]7501;state=clear\u0007' },
+  { name: 'a query', data: '\u001B]7501;?\u001B\\' },
+])(
+  '#onPassthrough never passes on $name, so an agent cannot write to the outer terminal',
+  async (row) => {
+    const ctx = setupTest();
+
+    await ctx.emulator.write(row.data);
+
+    expect(ctx.passed).toStrictEqual([]);
+  },
+);

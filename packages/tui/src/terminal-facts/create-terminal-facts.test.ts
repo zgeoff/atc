@@ -6,6 +6,7 @@ function setupTest(colorterm?: string) {
   const clock = buildStubClock(0);
   const written: string[] = [];
   let changes = 0;
+  let statusAnswers = 0;
 
   const facts = createTerminalFacts({
     env: { colorterm, term: 'xterm' },
@@ -16,6 +17,9 @@ function setupTest(colorterm?: string) {
     onChange: () => {
       changes += 1;
     },
+    onStatusReports: () => {
+      statusAnswers += 1;
+    },
   });
 
   return {
@@ -23,6 +27,7 @@ function setupTest(colorterm?: string) {
     facts,
     written,
     readChanges: () => changes,
+    readStatusAnswers: () => statusAnswers,
   };
 }
 
@@ -37,12 +42,14 @@ test('#read gives the fallbacks before any answer', () => {
   });
 });
 
-test('#start asks for the colours, the keyboard protocol and the device attributes', () => {
+test('#start asks for the colours, the keyboard protocol, the status protocol and the device attributes', () => {
   const ctx = setupTest();
 
   ctx.facts.start();
 
-  expect(ctx.written).toStrictEqual(['\u001B]10;?\u001B\\\u001B]11;?\u001B\\\u001B[?u\u001B[c']);
+  expect(ctx.written).toStrictEqual([
+    '\u001B]10;?\u001B\\\u001B]11;?\u001B\\\u001B[?u\u001B]7501;?\u001B\\\u001B[c',
+  ]);
 });
 
 test('#apply takes the answers that arrive in time and reports each change', () => {
@@ -82,4 +89,23 @@ test('#apply stops waiting at the device attributes answer', () => {
   ctx.facts.apply({ kind: 'kitty' });
 
   expect(ctx.facts.read().kittyKeyboard).toBe(false);
+});
+
+test('#apply notes the status answer and tells the screen', () => {
+  const ctx = setupTest();
+
+  ctx.facts.start();
+  ctx.facts.apply({ kind: 'status' });
+
+  expect([ctx.facts.hasStatusReports(), ctx.readStatusAnswers()]).toStrictEqual([true, 1]);
+});
+
+test('#apply ignores a status answer that arrives after the device attributes', () => {
+  const ctx = setupTest();
+
+  ctx.facts.start();
+  ctx.facts.apply({ kind: 'attributes' });
+  ctx.facts.apply({ kind: 'status' });
+
+  expect([ctx.facts.hasStatusReports(), ctx.readStatusAnswers()]).toStrictEqual([false, 0]);
 });
