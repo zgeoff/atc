@@ -19,7 +19,7 @@ test('it answers a status query before a client replies to the other query of th
           bin: 'bash',
           args: [
             '-c',
-            String.raw`stty raw -echo; trap 'if [ -z "$asked" ]; then asked=1; printf "\033]7501;?\033\134\033[c"; first=$(dd bs=1 count=10 2>/dev/null | od -An -c | tr -d " \n"); printf "FIRST:%s\n" "$first"; fi' WINCH; while :; do sleep 30 & wait $!; done`,
+            String.raw`stty raw -echo; trap 'if [ -z "$asked" ]; then asked=1; printf "\033]7501;?\033\134\033[c"; first=$(dd bs=1 count=10 2>/dev/null | od -An -c | tr -d " \n"); printf "FIRST:%s\n" "$first"; fi' WINCH; printf READY; while :; do sleep 30 & wait $!; done`,
           ],
         }),
       }),
@@ -60,6 +60,13 @@ test('it answers a status query before a client replies to the other query of th
 
   emulator.onReply((bytes) => {
     void daemon.client.sendRequest('session.input', { session: id, data: bytes });
+  });
+
+  // A resize that arrives before the trap is set is lost.
+  await waitFor(async () => {
+    const screen = await daemon.client.sendRequest('session.screen', { session: id });
+
+    expect(screen['text']).toInclude('READY');
   });
 
   await daemon.client.sendRequest('session.attach', { session: id, cols: 70, rows: 14 });
