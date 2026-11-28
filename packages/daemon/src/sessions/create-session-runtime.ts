@@ -3,6 +3,10 @@ import type { Dims } from './create-attach-registry';
 import type { ScreenModel } from './create-screen-model';
 import { createSessionInputQueue } from './create-session-input-queue';
 import type { SessionInputQueue } from './create-session-input-queue';
+import { createStatusRecords } from './create-status-records';
+import type { StatusRecords } from './create-status-records';
+import { createStatusScanner } from './create-status-scanner';
+import type { StatusScanner } from './create-status-scanner';
 
 interface HeadlessRunHandle {
   readonly stop: () => void;
@@ -51,6 +55,10 @@ export interface SessionRuntime {
   tapAttached: boolean;
 
   hasAgentHookLines: boolean;
+
+  readonly statusScanner: StatusScanner;
+
+  readonly statusRecords: StatusRecords;
 
   harnessState: unknown;
 
@@ -101,6 +109,10 @@ export function createSessionRuntime(): SessionRuntime {
 
     hasAgentHookLines: false,
 
+    statusScanner: createStatusScanner(),
+
+    statusRecords: createStatusRecords(),
+
     harnessState: undefined,
 
     resetBoot: (dims) => {
@@ -111,6 +123,10 @@ export function createSessionRuntime(): SessionRuntime {
       runtime.needsInputUnrecorded = false;
       runtime.tapAttached = false;
       runtime.hasAgentHookLines = false;
+
+      runtime.statusScanner.reset();
+      runtime.statusRecords.reset();
+
       runtime.harnessState = undefined;
       runtime.wholeMenu = null;
     },

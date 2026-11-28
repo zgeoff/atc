@@ -19,6 +19,10 @@ interface ScreenDetectionDeps {
   readonly onDetectSkipped?: ((sessionID: SessionID) => void) | undefined;
 }
 
+interface ScreenDetectorTiming {
+  readonly untilAgentStart: boolean;
+}
+
 export interface ScreenDetection {
   readonly scheduleDetect: (sessionID: SessionID) => void;
   readonly applyAgentStart: (sessionID: SessionID) => void;
@@ -39,6 +43,20 @@ export function createScreenDetection(deps: ScreenDetectionDeps): ScreenDetectio
       : (manager.findSessionAdapter(session)?.screenDetector ?? null);
   };
 
+  // The agent's own reports replace the screen guesses. Before the agent starts, the screen
+  // keeps reading for start-up dialogs, which no report shows.
+  const isScreenSilent = (
+    sessionID: SessionID,
+    detector: ScreenDetectorTiming,
+    runtime: SessionRuntime,
+  ): boolean => {
+    if (detector.untilAgentStart) {
+      return runtime.startedAt !== null;
+    }
+
+    return manager.sessions.find((x) => x.id === sessionID)?.isStatusReporting === true;
+  };
+
   const applyScreenJudgment = async (sessionID: SessionID): Promise<void> => {
     const detector = findDetector(sessionID);
     const runtime = findRuntime(sessionID);
@@ -50,7 +68,7 @@ export function createScreenDetection(deps: ScreenDetectionDeps): ScreenDetectio
 
     const screen = await model.captureText();
 
-    if (detector.untilAgentStart && runtime.startedAt !== null) {
+    if (isScreenSilent(sessionID, detector, runtime)) {
       return;
     }
 
@@ -117,7 +135,7 @@ export function createScreenDetection(deps: ScreenDetectionDeps): ScreenDetectio
         return;
       }
 
-      if (detector.untilAgentStart && runtime.startedAt !== null) {
+      if (isScreenSilent(sessionID, detector, runtime)) {
         return;
       }
 

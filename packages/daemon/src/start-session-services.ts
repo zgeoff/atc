@@ -37,6 +37,7 @@ import type { SessionOutput } from './sessions/create-session-output';
 import { createSessionReads } from './sessions/create-session-reads';
 import type { SessionReads } from './sessions/create-session-reads';
 import type { SessionRuntime } from './sessions/create-session-runtime';
+import { createSessionStatus } from './sessions/create-session-status';
 import { createSpawnService } from './sessions/create-spawn-service';
 import type { SpawnService } from './sessions/create-spawn-service';
 import type { TapRegistry } from './sessions/create-tap-registry';
@@ -167,6 +168,8 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     tapGraceMs: opts.tapGraceMs ?? TAP_GRACE_MS,
   });
 
+  const status = createSessionStatus({ manager, findRuntime });
+
   const hooks = createHookIntake({
     manager,
     store,
@@ -184,6 +187,7 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
       const held = revival.watchAgentStart(sessionID);
 
       detection.applyAgentStart(sessionID);
+      status.reapply(sessionID);
 
       return held;
     },
@@ -229,6 +233,9 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     findHookScope,
     scheduleDetect: (sessionID) => {
       detection.scheduleDetect(sessionID);
+    },
+    readStatus: (session, data) => {
+      status.readOutput(session, data);
     },
   });
 

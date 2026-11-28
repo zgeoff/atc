@@ -46,9 +46,11 @@ import type { Session } from './session';
 import type { MessageBridgeLaunch, SessionCallbacks } from './session-callbacks';
 import type { SessionChanges } from './session-changes';
 import type { SessionEventKind } from './session-event-kind';
+import type { StatusRecord } from './types';
 import { updateSession } from './update-session';
 import { updateSessionAttention } from './update-session-attention';
 import { updateSessionScope } from './update-session-scope';
+import { updateSessionStatus } from './update-session-status';
 import { updateSessionSurfaceState } from './update-session-surface-state';
 import { yankSessionHeadless } from './yank-session-headless';
 
@@ -189,6 +191,8 @@ export interface SessionManager {
     state: 'blocked' | 'working' | 'done',
     message: string,
   ) => boolean;
+
+  readonly updateStatus: (id: SessionID, root: StatusRecord) => boolean;
 
   readonly collectDescriptors: () => SessionDescriptor[];
   readonly applyHook: (hookEvent: HookEvent, previous?: unknown) => HookPlan | null;
@@ -505,6 +509,8 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
 
     updateAttention: (id, state, message) =>
       updateSessionAttention({ registry, fleet, callbacks }, id, state, message),
+
+    updateStatus: (id, root) => updateSessionStatus({ registry, fleet, callbacks }, id, root),
 
     collectDescriptors: () => collectSessionDescriptors(registry, options.store),
 

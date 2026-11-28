@@ -21,6 +21,10 @@ export interface Session {
   // what the session waits for while it is blocked; unset when the cause is unknown
   kind?: 'permission' | 'question' | 'auth';
   progress?: number;
+
+  // True once the agent has sent a valid status report. From then on the reports set the state,
+  // and the hooks and the screen leave it alone.
+  isStatusReporting?: boolean;
   lastMsg: string;
   lastDetail?: string;
   agentSessionID?: AgentSessionID;

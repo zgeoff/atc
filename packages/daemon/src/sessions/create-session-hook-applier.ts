@@ -125,6 +125,10 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
     }
 
     const isWatched = registry.watchedIDs.has(session.id);
+
+    // A session that reports its own status takes its state from the reports. Its hooks still
+    // carry the agent session id, the name, the result and the detail.
+    const isReporting = session.isStatusReporting === true;
     let dirty = false;
     let persist = false;
     const rowUpdate: { result?: string; transcriptPath?: string } = {};
@@ -176,6 +180,10 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
         return false;
       })
       .with('blocked', () => {
+        if (isReporting) {
+          return false;
+        }
+
         applySessionState(session, 'blocked', ev.blocked?.kind);
 
         session.lastMsg = ev.message ?? 'needs input';
@@ -183,6 +191,10 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
         return true;
       })
       .with('error', () => {
+        if (isReporting) {
+          return false;
+        }
+
         applySessionState(session, 'error');
 
         session.lastMsg = ev.message ?? 'turn failed';
@@ -190,6 +202,17 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
         return true;
       })
       .with('done', () => {
+        if (isReporting) {
+          if (ev.result === undefined) {
+            return false;
+          }
+
+          session.result = truncateToBytes(ev.result, 16_384);
+          rowUpdate.result = session.result;
+
+          return true;
+        }
+
         // A turn that ends under the owner's eyes leaves nothing unseen.
         const state = isWatched ? 'idle' : 'done';
 
@@ -205,6 +228,10 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
         return true;
       })
       .with('working', () => {
+        if (isReporting) {
+          return false;
+        }
+
         applySessionState(session, 'working');
 
         session.lastMsg = ev.message ?? 'working';
@@ -228,7 +255,7 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
       // A heartbeat sets no state. An idle one shows the agent's prompt, so it ends a wait that the
       // owner dismissed, and only that.
       .with('heartbeat', () => {
-        if (ev.idle !== true || session.state !== 'blocked') {
+        if (isReporting || ev.idle !== true || session.state !== 'blocked') {
           return false;
         }
 

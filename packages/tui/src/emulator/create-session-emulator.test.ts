@@ -264,3 +264,11 @@ test('#onReply answers a kitty keyboard query with the flags at its place in the
     [1, 5],
   ]);
 });
+
+test('#write sends no reply to a status query, so the daemon answers it alone', async () => {
+  const ctx = setupTest();
+
+  await ctx.emulator.write('\u001B]7501;?\u001B\\\u001B]7501;state=working\u0007');
+
+  expect(ctx.replies).toStrictEqual([]);
+});

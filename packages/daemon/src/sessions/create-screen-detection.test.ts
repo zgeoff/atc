@@ -524,3 +524,68 @@ test('it moves a done session the screen flagged back to done when its agent sta
 
   expect([restored.state, restored.lastMsg]).toStrictEqual(['done', 'revived']);
 });
+
+test('it stops reading the screen of a session that reports its own status', async () => {
+  const detectAttention = mock<(screen: string) => 'blocked' | 'working' | null>(() => 'blocked');
+
+  const ctx = await setupTest({
+    adapters: [
+      {
+        ...buildStubHarnessAdapter(),
+        screenDetector: { detectAttention, untilAgentStart: false },
+      },
+    ],
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const [harness] = ctx.provider.harnesses;
+
+  invariant(harness);
+
+  session.state = 'working';
+  session.isStatusReporting = true;
+
+  harness.emitData('Allow the edit?');
+  ctx.clock.advance(300);
+
+  expect([session.state, detectAttention.mock.calls.length]).toStrictEqual(['working', 0]);
+});
+
+test('it keeps reading the screen before the agent starts for a session that reports', async () => {
+  const ctx = await setupTest({
+    adapters: [
+      {
+        ...buildStubHarnessAdapter(),
+        screenDetector: { detectAttention: () => 'blocked', untilAgentStart: true },
+      },
+    ],
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const [harness] = ctx.provider.harnesses;
+
+  invariant(harness);
+
+  session.isStatusReporting = true;
+
+  harness.emitData('Trust this folder?');
+  ctx.clock.advance(300);
+
+  await waitFor(() => {
+    expect(session.state).toBe('blocked');
+  });
+});

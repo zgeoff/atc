@@ -36,6 +36,8 @@ interface SessionOutputDeps {
   readonly findHookScope: (sessionID: SessionID) => HookScope | null;
 
   readonly scheduleDetect: (sessionID: SessionID) => void;
+
+  readonly readStatus: (session: Session, data: string) => void;
 }
 
 export interface SessionWatch {
@@ -81,6 +83,7 @@ export function createSessionOutput(deps: SessionOutputDeps): SessionOutput {
   const emitEvent = deps.emitEvent;
   const findHookScope = deps.findHookScope;
   const scheduleDetect = deps.scheduleDetect;
+  const readStatus = deps.readStatus;
   const attachments = createAttachRegistry<OutputClient>();
 
   const watchers = new Map<SessionID, Set<OutputClient>>();
@@ -214,6 +217,10 @@ export function createSessionOutput(deps: SessionOutputDeps): SessionOutput {
 
   return {
     recordOutput: (session, data) => {
+      // The answer to a status query must reach the agent before any client sees the chunk that
+      // holds the query: a client's reply to another query can switch the agent's reports off.
+      readStatus(session, data);
+
       const runtime = findRuntime(session.id);
 
       runtime?.screen?.record(data);

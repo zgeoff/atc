@@ -171,7 +171,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
 
   const onBoot: SessionManager['onBoot'] = (session, cols, rows) => {
     endedProcesses.delete(session.id);
-
+    delete session.isStatusReporting;
     const runtime = runtimes.get(session.id);
 
     if (runtime === undefined) {
@@ -187,6 +187,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
 
   const onProcessEnded: SessionManager['onProcessEnded'] = (session) => {
     endedProcesses.add(session.id);
+    runtimes.get(session.id)?.statusRecords.dropUnfinished();
     void bridges.stopBridge(session.id);
     void messages.updateEndedSessionMessages(session);
   };
