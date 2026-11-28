@@ -255,6 +255,34 @@ test('it refuses to attach a session whose terminal has ended', async () => {
   expect(attached).toBe('dead');
 });
 
+test('it marks a session watched while a client attaches and unwatched after the last one leaves', async () => {
+  const ctx = await setupTest({ resize: true });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const first = { sendOutput: mock<OutputClient['sendOutput']>() };
+  const second = { sendOutput: mock<OutputClient['sendOutput']>() };
+
+  ctx.output.attachSession(first, session.id, { cols: 80, rows: 24 }, 'screen');
+  ctx.output.attachSession(second, session.id, { cols: 80, rows: 24 }, 'screen');
+
+  expect(ctx.manager.focusedId).toBe(session.id);
+
+  ctx.output.detachSession(first, session.id);
+
+  expect(ctx.manager.focusedId).toBe(session.id);
+
+  ctx.output.detachClient(second);
+
+  expect(ctx.manager.focusedId).toBeNull();
+});
+
 test('it sizes the terminal to the smallest size across its attached clients', async () => {
   const ctx = await setupTest({ resize: true });
 

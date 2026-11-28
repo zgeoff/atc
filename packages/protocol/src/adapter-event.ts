@@ -9,6 +9,10 @@ export interface AdapterEvent {
   // what a blocked event waits for; set only on a blocked event
   blockedKind?: 'permission' | 'question' | 'auth';
 
+  // set only on a heartbeat: the agent shows its prompt again, which ends a wait that the owner
+  // dismissed
+  idle?: true;
+
   detail?: string;
 
   nameSource?: string;

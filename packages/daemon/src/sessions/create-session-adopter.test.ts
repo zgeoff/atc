@@ -22,6 +22,7 @@ import { buildStubBrokeredGatewayAdapter } from '../test-utils/build-stub-broker
 import { buildStubGuestFilesProvider } from '../test-utils/build-stub-guest-files-provider';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
+import { applySessionState } from './apply-session-state';
 import { createHarnessFates } from './create-harness-fates';
 import { createHostDirClaims } from './create-host-dir-claims';
 import { createSessionAdopter } from './create-session-adopter';
@@ -451,6 +452,52 @@ test('it keeps the stored agent home when an unbrokered remote revive attaches t
 
   expect(started).toStrictEqual({ created: false });
   expect(session.agentHome).toBe('/guest/atc/old-home/.grok');
+});
+
+test('it restores the saved state of an agent the host kept running when the owner attached before the start settled', async () => {
+  const base = buildStubMemoryProvider({ kind: 'local-pty' });
+  const start = Promise.withResolvers<{ created: boolean }>();
+
+  const provider = {
+    ...base,
+    spawnHarness: (spec: Parameters<typeof base.spawnHarness>[0]) => ({
+      ...base.spawnHarness(spec),
+      waitForStart: () => start.promise,
+    }),
+  };
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  ctx.registry.replaceAdapters([buildStubHarnessAdapter()]);
+
+  const session = buildMockSession({
+    id: toSessionID('s-early'),
+    cwd: ctx.directory,
+    kind: 'headless',
+    state: 'working',
+    lastMsg: 'waiting to restore',
+    agentSessionID: toAgentSessionID('c-early'),
+    agent: 'claude',
+    target: 'local',
+    targetIdentity: 'local-pty:test',
+    reattachedState: 'working',
+  });
+
+  ctx.registry.sessions.push(session);
+  ctx.registry.unrestored.add(session.id);
+
+  await ctx.adopter.adoptTerminal(session.id, 100, 30);
+
+  // the owner attaches, which moves the provisional done to idle
+  applySessionState(session, 'idle');
+
+  start.resolve({ created: false });
+
+  await waitFor(() => {
+    expect(session.state).toBe('working');
+  });
 });
 
 test('it starts nothing for a session without an agent session id', async () => {

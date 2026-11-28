@@ -239,7 +239,7 @@ test('it lists the four event types through the gateway for webhook delivery', a
         {
           name: 'session.needs_input',
           description:
-            "Fires when a session's agent waits on the owner, such as at a permission prompt. Read what it waits on with atc_events_read from your last cursor.",
+            "Fires when a session's agent waits on the owner, such as at a permission prompt, or when its turn fails. Read what it waits on, or how the turn failed, with atc_events_read from your last cursor.",
           ...schemas,
         },
         {

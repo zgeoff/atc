@@ -172,13 +172,27 @@ test('it keeps refusing a submitted line after a client attaches', async () => {
   ).rejects.toMatchObject({ code: 'permission_pending' });
 });
 
-test('it keeps refusing a submitted line after an idle notice, which sets no state', async () => {
+test('it takes a submitted line again after an idle notice ends a dismissed prompt', async () => {
   const ctx = await setupTest();
 
   await ctx.sendNotification('permission_prompt', 'Claude needs your permission to use Bash');
-  await ctx.sendNoticeThatSetsNoState('idle_prompt', 'Claude is waiting for your input');
 
-  expect(
-    ctx.daemon.client.sendRequest('session.submit', { session: ctx.sessionID, text: 'no' }),
-  ).rejects.toMatchObject({ code: 'permission_pending' });
+  await ctx.daemon.sendHookLines({
+    atcId: ctx.sessionID,
+    agent: 'claude',
+    event: 'Notification',
+    payload: {
+      message: 'Claude is waiting for your input',
+      notification_type: 'idle_prompt',
+    },
+  });
+
+  await waitFor(async () => {
+    const submitted = await ctx.daemon.client.sendRequest('session.submit', {
+      session: ctx.sessionID,
+      text: 'go',
+    });
+
+    expect(submitted).toStrictEqual({});
+  });
 });

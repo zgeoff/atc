@@ -74,6 +74,11 @@ refuses to type a line into the session, since the carriage return would approve
 folder-trust dialog, sets no `blockedKind` and refuses no line. A state change drops `blockedKind`
 and `progress`, so a later report starts from none.
 
+An idle notice, which Claude Code sends while the agent waits at its prompt, sets no state in any
+session but a `blocked` one. There it ends a prompt the owner dismissed, and the session moves to
+`idle`, so the next line is typed. An idle notice never moves a `working`, `done` or `error`
+session.
+
 The daemon drops a hook report whose agent differs from the session's agent. A harness nested inside
 a session inherits the session's environment, so without that check a nested agent would report as
 the session it runs in.
@@ -299,4 +304,5 @@ Codex have no headless runner, so the daemon refuses an eject of their sessions.
 A headless run has no terminal hooks, so the daemon writes its turn events to the trail itself: a
 working event when the run starts, then a done or an error event when it ends. Hook reports that
 arrive for a headless session stay out of the trail, so a gateway agent's own hooks never duplicate
-those events.
+those events. A failure report is the one hook that still sets the state of a headless session, to
+`error` with the failure as its detail, because the run may not report that failure itself.

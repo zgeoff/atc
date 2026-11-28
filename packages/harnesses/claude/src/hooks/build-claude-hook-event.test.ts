@@ -72,21 +72,32 @@ test('it blocks on a permission prompt notification as waiting for a permission'
   });
 });
 
-test.each([
-  {
-    title: 'an idle notification',
-    type: 'idle_prompt',
-    message: 'Claude is waiting for your input',
-  },
-  { title: 'a notification of another type', type: 'agent_completed', message: 'Agent finished' },
-])('it sets no state on $title', (row) => {
+test('it sets no state on a notification of another type', () => {
   expect(
     buildClaudeHookEvent({
       atcId: toSessionID('s1'),
       event: 'Notification',
-      payload: { session_id: 'c-1', message: row.message, notification_type: row.type },
+      payload: {
+        session_id: 'c-1',
+        message: 'Agent finished',
+        notification_type: 'agent_completed',
+      },
     }),
   ).toStrictEqual({ kind: 'heartbeat', agentSessionID: toAgentSessionID('c-1') });
+});
+
+test('it reads an idle notification as a heartbeat that marks the agent idle', () => {
+  expect(
+    buildClaudeHookEvent({
+      atcId: toSessionID('s1'),
+      event: 'Notification',
+      payload: {
+        session_id: 'c-1',
+        message: 'Claude is waiting for your input',
+        notification_type: 'idle_prompt',
+      },
+    }),
+  ).toStrictEqual({ kind: 'heartbeat', agentSessionID: toAgentSessionID('c-1'), idle: true });
 });
 
 test('it previews a submitted prompt with the transcript as its sources', () => {

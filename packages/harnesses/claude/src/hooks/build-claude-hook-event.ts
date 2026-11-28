@@ -1,7 +1,12 @@
-import { buildBlockedEvent, buildClaudeStyleHookEvent } from '@atc/plugin-api';
+import {
+  buildBlockedEvent,
+  buildClaudeStyleHookEvent,
+  buildIdleNoticeEvent,
+} from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
 import type { HookEvent } from '@atc/protocol/session';
 import { buildOptionalString } from '@atcx/contract/schema';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { CLAUDE_HOOKS } from './claude-hooks';
 
@@ -27,9 +32,10 @@ export function buildClaudeHookEvent(hookEvent: HookEvent): AdapterEvent {
       return parsed.success ? parsed.data : {};
     },
     buildNotification: (base, payload) =>
-      payload.notification_type === 'permission_prompt'
-        ? buildBlockedEvent(base, payload.message, 'permission')
-        : base,
+      match(payload.notification_type)
+        .with('permission_prompt', () => buildBlockedEvent(base, payload.message, 'permission'))
+        .with('idle_prompt', () => buildIdleNoticeEvent(payload.session_id))
+        .otherwise(() => base),
     buildSources: (payload: ClaudeHookPayload) =>
       payload.transcript_path === undefined
         ? {}

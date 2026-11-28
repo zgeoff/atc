@@ -19,6 +19,7 @@ export * from './harness/build-claude-style-hook-event';
 export * from './harness/build-codex-auth-file';
 export * from './harness/build-codex-config';
 export * from './harness/build-heartbeat-event';
+export * from './harness/build-idle-notice-event';
 export * from './harness/build-host-files';
 export * from './harness/build-hook-command';
 export * from './harness/build-hook-entry';

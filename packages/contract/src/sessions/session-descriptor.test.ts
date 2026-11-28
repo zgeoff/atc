@@ -78,3 +78,62 @@ test('it rejects a host id that is not text', () => {
 
   expect(result.error?.issues).toPartiallyContain({ path: ['host', 'id'] });
 });
+
+test.each([
+  { state: 'blocked', blockedKind: 'permission' },
+  { state: 'blocked', blockedKind: 'question' },
+  { state: 'blocked', blockedKind: 'auth' },
+])('it accepts a $state session that waits on $blockedKind', (row) => {
+  const ctx = setupTest();
+  const result = SESSION_DESCRIPTOR_SCHEMA.safeParse({ ...ctx.descriptor, ...row });
+
+  expect(result.success).toBe(true);
+});
+
+test.each(['idle', 'working', 'done', 'error', 'exited'])(
+  'it rejects a wait reason on a session in state %s',
+  (state) => {
+    const ctx = setupTest();
+
+    const result = SESSION_DESCRIPTOR_SCHEMA.safeParse({
+      ...ctx.descriptor,
+      state,
+      blockedKind: 'permission',
+    });
+
+    expect(result.success).toBe(false);
+  },
+);
+
+test('it rejects a wait reason the protocol does not name', () => {
+  const ctx = setupTest();
+
+  const result = SESSION_DESCRIPTOR_SCHEMA.safeParse({
+    ...ctx.descriptor,
+    state: 'blocked',
+    blockedKind: 'idle',
+  });
+
+  expect(result.success).toBe(false);
+});
+
+test.each([
+  { state: 'working', progress: 0, accepted: true },
+  { state: 'working', progress: 100, accepted: true },
+  { state: 'blocked', progress: 40, accepted: true },
+  { state: 'working', progress: -1, accepted: false },
+  { state: 'working', progress: 101, accepted: false },
+  { state: 'working', progress: 12.5, accepted: false },
+  { state: 'done', progress: 50, accepted: false },
+  { state: 'idle', progress: 50, accepted: false },
+])('it checks progress $progress in state $state', (row) => {
+  const ctx = setupTest();
+
+  const result = SESSION_DESCRIPTOR_SCHEMA.safeParse({
+    ...ctx.descriptor,
+    state: row.state,
+    progress: row.progress,
+  });
+
+  expect(result.success).toBe(row.accepted);
+});

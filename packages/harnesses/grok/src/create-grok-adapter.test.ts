@@ -107,8 +107,8 @@ test('it plans hook events from the state the previous line left, naming session
   const plan = adapter.planHookEvents(
     {
       atcId: toSessionID('s1'),
-      event: 'Notification',
-      payload: { sessionId: 'g1', cwd: '/tmp', notificationType: 'idle_prompt' },
+      event: 'Stop',
+      payload: { sessionId: 'g1', cwd: '/tmp', reason: 'end_turn' },
     },
     { lastKind: 'working', latestPromptID: 'p1' },
     { files: buildHostFiles(runLocalCommand, 'host-1'), agentHome: null },
@@ -137,8 +137,8 @@ test('it plans the name source under the home of the session host', () => {
   const plan = adapter.planHookEvents(
     {
       atcId: toSessionID('s1'),
-      event: 'Notification',
-      payload: { sessionId: 'g1', cwd: '/work', notificationType: 'idle_prompt' },
+      event: 'Stop',
+      payload: { sessionId: 'g1', cwd: '/work', reason: 'end_turn' },
     },
     { lastKind: 'working', latestPromptID: 'p1' },
     { files: buildHostFiles(runLocalCommand, 'host-1'), agentHome: '/home/runner/.grok' },

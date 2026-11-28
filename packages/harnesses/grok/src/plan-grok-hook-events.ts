@@ -112,7 +112,7 @@ function buildGrokEvent(options: BuildGrokEventOptions): AdapterEvent {
   return match(options.hook)
     .with('SessionStart', (): AdapterEvent => ({ ...named, kind: 'started' }))
     .with('UserPromptSubmit', () => buildWorkingEvent(named, options.payload.prompt))
-    .with('Notification', () => buildNotificationEvent(base, named, options.payload, options.state))
+    .with('Notification', () => buildNotificationEvent(base, options.payload))
     .with('Stop', () =>
       options.payload.reason !== 'end_turn' || stale
         ? base
@@ -136,16 +136,10 @@ function buildGrokNameSource(home: string, sessionID: string, cwd: string): stri
 
 function buildNotificationEvent(
   base: Readonly<AdapterEvent>,
-  named: Readonly<AdapterEvent>,
   payload: GrokHookPayload,
-  state: GrokHookState | undefined,
 ): AdapterEvent {
   return match(payload.notificationType)
-    .with('permission_prompt', () => buildBlockedEvent(base, payload.message))
-    .with('idle_prompt', (): AdapterEvent => ({
-      ...named,
-      kind: state?.lastKind === 'blocked' || state?.lastKind === 'error' ? 'heartbeat' : 'done',
-    }))
+    .with('permission_prompt', () => buildBlockedEvent(base, payload.message, 'permission'))
     .otherwise(() => ({ ...base }));
 }
 

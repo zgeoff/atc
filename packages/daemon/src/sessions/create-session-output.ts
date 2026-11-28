@@ -23,7 +23,7 @@ const RESIZE_DEBOUNCE_MS = 50;
 interface SessionOutputDeps {
   readonly manager: Pick<
     SessionManager,
-    'sessions' | 'collectDescriptors' | 'findProvider' | 'requireExecution' | 'attach'
+    'sessions' | 'collectDescriptors' | 'findProvider' | 'requireExecution' | 'attach' | 'focusedId'
   >;
   readonly clock: Pick<Clock, 'now' | 'schedule'>;
   readonly findRuntime: (sessionID: SessionID) => SessionRuntime | undefined;
@@ -143,6 +143,11 @@ export function createSessionOutput(deps: SessionOutputDeps): SessionOutput {
   // A kill removes the session before the client's connection closes, and the removal was
   // already broadcast, so a detach with no descriptor must emit nothing.
   const emitSessionDetached = (sessionID: SessionID): void => {
+    // The last client leaving ends the owner's watch, so a turn that finishes now is unseen.
+    if (manager.focusedId === sessionID && attachments.collectClients(sessionID).length === 0) {
+      manager.focusedId = null;
+    }
+
     const session = manager.collectDescriptors().find((x) => x.id === sessionID);
 
     if (session !== undefined) {
@@ -273,6 +278,8 @@ export function createSessionOutput(deps: SessionOutputDeps): SessionOutput {
       }
 
       manager.attach(sessionID);
+
+      manager.focusedId = sessionID;
 
       // resize before the replay renders: a replay at the previous attachment's
       // dims paints misaligned, and the agent's resize repaint only redraws its

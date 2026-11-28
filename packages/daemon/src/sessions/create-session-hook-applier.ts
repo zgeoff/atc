@@ -118,9 +118,10 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
   };
 
   const applyAdapterEvent = (session: Session, ev: Readonly<AdapterEvent>): void => {
-    // Reporters belong to the terminal process; once a session is headless,
-    // late reports from the dying terminal must not clobber its state.
-    if (session.kind === 'headless') {
+    // Reporters belong to the terminal process; once a session is headless, late reports from the
+    // dying terminal must not clobber its state. The run's own callbacks set its working and done
+    // states, so only a failure the run may not report itself gets through.
+    if (session.kind === 'headless' && ev.kind !== 'error') {
       return;
     }
 
@@ -225,8 +226,19 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
         return true;
       })
 
-      // Heartbeats only matter for the agent-session-id capture above.
-      .with('heartbeat', () => false)
+      // A heartbeat sets no state. An idle one shows the agent's prompt, so it ends a wait that the
+      // owner dismissed, and only that.
+      .with('heartbeat', () => {
+        if (ev.idle !== true || session.state !== 'blocked') {
+          return false;
+        }
+
+        applySessionState(session, 'idle');
+
+        session.lastMsg = 'waiting for a prompt';
+
+        return true;
+      })
       .exhaustive();
 
     dirty ||= changed;

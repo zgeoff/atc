@@ -6672,6 +6672,13 @@ export * from './build-optional-non-empty-string.js';
 export * from './build-optional-string.js';
 export * from './build-optional-string-array.js';
 
+// sessions/check-session-descriptor.d.ts
+import type { z } from 'zod';
+import type { SESSION_DESCRIPTOR_FIELDS_SCHEMA } from './session-descriptor-fields-schema.js';
+type DescriptorFields = z.output<typeof SESSION_DESCRIPTOR_FIELDS_SCHEMA>;
+export declare function checkSessionDescriptor(descriptor: Pick<DescriptorFields, 'state' | 'blockedKind' | 'progress'>, ctx: z.RefinementCtx): void;
+export {};
+
 // sessions/fleet-entry-view-schema.d.ts
 import { z } from 'zod';
 export declare const FLEET_ENTRY_VIEW_SCHEMA: z.ZodObject<{
@@ -6758,8 +6765,97 @@ export interface RecordedPullRequest {
 }
 export {};
 
-// sessions/session-descriptor.d.ts
+// sessions/session-descriptor-fields-schema.d.ts
 import { z } from 'zod';
+export declare const SESSION_DESCRIPTOR_FIELDS_SCHEMA: z.ZodObject<{
+    id: z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").SessionID, string>>;
+    name: z.ZodString;
+    cwd: z.ZodString;
+    state: z.ZodEnum<{
+        blocked: "blocked";
+        done: "done";
+        error: "error";
+        exited: "exited";
+        idle: "idle";
+        working: "working";
+    }>;
+    blockedKind: z.ZodOptional<z.ZodEnum<{
+        auth: "auth";
+        permission: "permission";
+        question: "question";
+    }>>;
+    progress: z.ZodOptional<z.ZodNumber>;
+    lastMsg: z.ZodString;
+    lastDetail: z.ZodOptional<z.ZodString>;
+    restoreRefusal: z.ZodOptional<z.ZodString>;
+    agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
+    agent: z.ZodString;
+    pinned: z.ZodBoolean;
+    lastAttachedAt: z.ZodNumber;
+    repoRoot: z.ZodString;
+    namedBy: z.ZodEnum<{
+        agent: "agent";
+        auto: "auto";
+        user: "user";
+    }>;
+    createdAt: z.ZodNumber;
+    kind: z.ZodEnum<{
+        headless: "headless";
+        pty: "pty";
+    }>;
+    alive: z.ZodBoolean;
+    canEject: z.ZodBoolean;
+    parent: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").SessionID, string>>>;
+    locator: z.ZodObject<{
+        daemonID: z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").DaemonID, string>>;
+        targetID: z.ZodString;
+    }, z.core.$strip>;
+    workspace: z.ZodOptional<z.ZodObject<{
+        repoURL: z.ZodString;
+        sha: z.ZodString;
+        ref: z.ZodOptional<z.ZodString>;
+        materializedAt: z.ZodNumber;
+    }, z.core.$strip>>;
+    lifecycle: z.ZodObject<{
+        desired: z.ZodEnum<{
+            run: "run";
+            sleep: "sleep";
+            stop: "stop";
+        }>;
+        vm: z.ZodEnum<{
+            asleep: "asleep";
+            awake: "awake";
+            none: "none";
+            unknown: "unknown";
+        }>;
+        harness: z.ZodEnum<{
+            exited: "exited";
+            running: "running";
+            suspended: "suspended";
+        }>;
+        attachment: z.ZodEnum<{
+            attached: "attached";
+            detached: "detached";
+            local: "local";
+            reattaching: "reattaching";
+        }>;
+    }, z.core.$strip>;
+    model: z.ZodOptional<z.ZodString>;
+    pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
+    host: z.ZodOptional<z.ZodObject<{
+        name: z.ZodString;
+        id: z.ZodOptional<z.ZodString>;
+        issuer: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>>;
+    place: z.ZodOptional<z.ZodObject<{
+        key: z.ZodString;
+        label: z.ZodString;
+    }, z.core.$strip>>;
+    canDestroyHost: z.ZodOptional<z.ZodBoolean>;
+}, z.core.$strip>;
+
+// sessions/session-descriptor.d.ts
+import type { z } from 'zod';
 export declare const SESSION_DESCRIPTOR_SCHEMA: z.ZodObject<{
     id: z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").SessionID, string>>;
     name: z.ZodString;

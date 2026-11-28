@@ -194,6 +194,7 @@ test('it reads a permission prompt as blocked and records it', () => {
     events: [
       {
         kind: 'blocked',
+        blockedKind: 'permission',
         agentSessionID: toAgentSessionID('g1'),
         message: 'allow edit?',
         detail: 'allow edit?',
@@ -220,7 +221,7 @@ test('it reads an idle notice right after a permission prompt as a heartbeat', (
   });
 });
 
-test('it reads an idle notice after a submitted prompt as a finished turn', () => {
+test('it reads an idle notice after a submitted prompt as a heartbeat that finishes no turn', () => {
   expect(
     planGrokHookEvents(
       {
@@ -232,14 +233,8 @@ test('it reads an idle notice after a submitted prompt as a finished turn', () =
       '/home/u/.grok',
     ),
   ).toStrictEqual({
-    events: [
-      {
-        kind: 'done',
-        agentSessionID: toAgentSessionID('g1'),
-        nameSource: '/home/u/.grok/sessions/%2Ftmp/g1/summary.json',
-      },
-    ],
-    next: { lastKind: 'done', latestPromptID: 'p1' },
+    events: [{ kind: 'heartbeat', agentSessionID: toAgentSessionID('g1') }],
+    next: { lastKind: 'working', latestPromptID: 'p1' },
   });
 });
 
@@ -311,7 +306,7 @@ test('it reads a state it did not write as none', () => {
       { lastKind: 'waiting', latestPromptID: 4 },
       '/home/u/.grok',
     ).events,
-  ).toStrictEqual([{ kind: 'done', agentSessionID: toAgentSessionID('g1') }]);
+  ).toStrictEqual([{ kind: 'heartbeat', agentSessionID: toAgentSessionID('g1') }]);
 });
 
 test('it maps a non-object hook payload to a bare heartbeat instead of throwing', () => {

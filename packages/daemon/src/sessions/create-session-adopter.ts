@@ -408,15 +408,16 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
     };
 
     // The revive lists the session done until the start shows whether the host kept the agent
-    // running, and a hook the agent reports in between wins over the saved trail.
+    // running, and a hook the agent reports in between wins over the saved trail. An owner who
+    // attaches in between moves done to idle, which still leaves the saved state to restore.
     const updateReattachedState = (harnessStart: HarnessStart | undefined): void => {
       if (
         reattachedState === undefined ||
         harnessStart?.created !== false ||
         session.pty !== startedPty ||
-        session.state !== 'done' ||
+        (session.state !== 'done' && session.state !== 'idle') ||
         session.lastMsg !== 'revived' ||
-        reattachedState === session.state
+        reattachedState === 'done'
       ) {
         return;
       }

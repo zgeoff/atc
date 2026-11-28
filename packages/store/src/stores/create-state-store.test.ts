@@ -1289,6 +1289,20 @@ test.each([
     kind: null,
   },
   {
+    title: 'a permission question that names no permission',
+    event: 'Notification',
+    stored: 'needs-input',
+    message: 'Approve this command?',
+    kind: 'blocked',
+  },
+  {
+    title: 'a notice that only mentions permissions',
+    event: 'Notification',
+    stored: 'needs-input',
+    message: 'Permission settings updated',
+    kind: null,
+  },
+  {
     title: 'a started session',
     event: 'SessionStart',
     stored: 'started',

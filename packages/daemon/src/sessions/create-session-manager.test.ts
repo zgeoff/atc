@@ -1299,6 +1299,108 @@ test('it leaves a turn that ends under the focused session idle', async () => {
   expect(session.state).toBe('idle');
 });
 
+test('it applies a failure report to a headless session but leaves its other reports to the run', async () => {
+  const ctx = await setupTest();
+
+  const events: Readonly<Record<string, AdapterEvent>> = {
+    StopFailure: { kind: 'error', message: 'Rate limited', detail: 'Rate limited' },
+    Stop: { kind: 'done' },
+  };
+
+  const manager = createSessionManager({
+    fallback: buildMockAgentAdapter(),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [
+      buildMockAgentAdapter({
+        planHookEvents: (hook) => ({ events: [events[hook.event] ?? { kind: 'heartbeat' }] }),
+      }),
+    ],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: ctx.local,
+      }),
+    ],
+  });
+
+  registerTestCleanup(() => {
+    manager.detachAll();
+  });
+
+  const session = await manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: 'go',
+    cols: 80,
+    rows: 24,
+  });
+
+  session.pty = null;
+  session.kind = 'headless';
+
+  manager.applyHook({ atcId: session.id, event: 'Stop', payload: {} });
+
+  expect(session.state).toBe('working');
+
+  manager.applyHook({ atcId: session.id, event: 'StopFailure', payload: {} });
+
+  expect([session.state, session.lastMsg, session.lastDetail]).toStrictEqual([
+    'error',
+    'Rate limited',
+    'Rate limited',
+  ]);
+});
+
+test.each([
+  { title: 'a blocked session', before: 'blocked', after: 'idle' },
+  { title: 'a working session', before: 'working', after: 'working' },
+  { title: 'a failed session', before: 'error', after: 'error' },
+] as const)('it applies an idle notice to $title as $after', async (row) => {
+  const ctx = await setupTest();
+
+  const manager = createSessionManager({
+    fallback: buildMockAgentAdapter(),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [
+      buildMockAgentAdapter({
+        planHookEvents: () => ({ events: [{ kind: 'heartbeat', idle: true }] }),
+      }),
+    ],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: ctx.local,
+      }),
+    ],
+  });
+
+  registerTestCleanup(() => {
+    manager.detachAll();
+  });
+
+  const session = await manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: 'go',
+    cols: 80,
+    rows: 24,
+  });
+
+  const readState = (): string => session.state;
+
+  session.state = row.before;
+
+  manager.applyHook({ atcId: session.id, event: 'Notification', payload: {} });
+
+  expect(readState()).toBe(row.after);
+});
+
 test('it keeps the error text of a failed turn through a later notice that sets no state', async () => {
   const ctx = await setupTest();
 

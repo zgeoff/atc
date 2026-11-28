@@ -29,16 +29,19 @@ function collectDescriptor(
 ): SessionDescriptor {
   // session.forget deletes a host only when this check passes, so the descriptor asks the same
   const destroyRefusal = registry.findExecutionRefusal(session, 'destroy');
+  const state = pickSessionState(buildLifecycle(session), session.state);
 
   return {
     id: session.id,
     name: session.name,
     cwd: session.cwd,
-    state: pickSessionState(buildLifecycle(session), session.state),
-    ...(session.blockedKind === undefined || session.state !== 'blocked'
+    state,
+    ...(session.blockedKind === undefined || state !== 'blocked'
       ? {}
       : { blockedKind: session.blockedKind }),
-    ...(session.progress === undefined ? {} : { progress: session.progress }),
+    ...(session.progress === undefined || (state !== 'working' && state !== 'blocked')
+      ? {}
+      : { progress: session.progress }),
     lastMsg: session.lastMsg,
     ...(session.lastDetail === undefined ? {} : { lastDetail: session.lastDetail }),
     ...(session.pty === null && session.restoreRefusal?.message === session.lastMsg

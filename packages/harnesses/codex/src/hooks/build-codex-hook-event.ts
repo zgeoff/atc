@@ -29,7 +29,7 @@ export function buildCodexHookEvent(hookEvent: HookEvent): AdapterEvent {
           ? 'waiting for approval'
           : `waiting for approval: ${payload.tool_name}`;
 
-      return buildBlockedEvent(base, message);
+      return buildBlockedEvent(base, message, 'permission');
     },
     buildSources: (payload: CodexHookPayload) => ({
       ...(payload.session_id === undefined ? {} : { nameSource: payload.session_id }),
