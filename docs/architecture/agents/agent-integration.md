@@ -4,8 +4,8 @@ atc learns what an agent is doing from the agent's own hooks: each hook runs a s
 sends the event to the daemon's reporter socket. How the hooks get into the agent differs per agent,
 under one rule: atc never writes into an agent's own config. Claude Code takes everything per
 invocation, through files atc writes and passes on the command line. Grok and Codex take hooks only
-from their own config, so atc prints the hook file and the owner installs it once. The rule has two
-exceptions:
+from their own config, so atc prints the hook file and the owner installs it once. The rule has
+three exceptions:
 
 - A Codex session that signs in through impd's broker gets a Codex home of its own, and atc writes
   the hooks there ([Grok and Codex](#grok-and-codex)).
@@ -185,11 +185,11 @@ at launch on a cloud imp. Claude Code also loads every mod again when it replace
 that runs them all, which it does when the thread misses its heartbeat while no mod hook runs, as
 when the machine stalls.
 
-Claude Code loads a left-off mod again only after the bytes of one of its files change in a
-`--plugin-dir` folder. A write of the same bytes, or a change to the modification time alone, loads
-nothing. Claude Code applies the change at once while the SessionStart hooks run, and only at the
-end of the turn during a turn. It runs those hooks after every mod has loaded or been left off, and
-starts the first turn after they end.
+Short of a worker replacement, Claude Code loads a left-off mod again only after the bytes of one of
+its files change in a `--plugin-dir` folder. A write of the same bytes, or a change to the
+modification time alone, loads nothing. Claude Code applies the change at once while the
+SessionStart hooks run, and only at the end of the turn during a turn. It runs those hooks after
+every mod has loaded or been left off, and starts the first turn after they end.
 
 A local session runs the one copy of the mod in the daemon's state directory, so a change there
 would load the mod again in every local session, and the daemon leaves it alone. A remote session

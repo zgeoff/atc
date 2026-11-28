@@ -57,9 +57,9 @@ from that copy. One row shows, from left to right:
 sets the grouping the list opens with. `p` pins a session, which keeps it on top. In the `repo` and
 `place` groupings, the pinned sessions of every daemon form one group at the top.
 
-Each sub-session, a session that another session spawned, lists under its parent, at any depth, in
-the group of the session at the top of its parent chain. A session whose parent chain loops back to
-it lists at the top level, so every session lists once.
+Each sub-session, a session that another session spawned, lists under its parent, in the group of
+the session at the top of its parent chain. A session whose parent chain loops back to it lists at
+the top level, so every session lists once.
 
 The selection belongs to a session, so it stays on that session when a state change moves the
 session to another row. A key press acts on the selected session even when a change in the sessions

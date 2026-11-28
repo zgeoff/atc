@@ -194,13 +194,14 @@ A layer can dim the layers below it. To dim a cell, the compositor applies `inve
 blends each colour toward the terminal's background. For the blend, a default foreground resolves to
 the terminal's own foreground, and a palette index to the standard xterm palette. The compositor
 never blends a default background: the cell keeps it, so a transparent terminal stays transparent.
-atc paints no background of its own: home and every empty cell use the terminal's background
-(`ESC[49m`), so the user's theme shows through. At 16 colours a blend has no colour to land on, so
-the cell keeps its colours and gains SGR dim.
+Apart from the cells home draws with two colours and the selected row of the session list, atc
+paints no background: every empty cell uses the terminal's background (`ESC[49m`), so the user's
+theme shows through. At 16 colours a blend has no colour to land on, so the cell keeps its colours
+and gains SGR dim.
 
-At start, the TUI asks the user's terminal three questions: OSC 10, OSC 11 and `CSI ? u`. It sends a
-device attributes request after them, because every terminal answers that one, and its answer means
-no other answer is coming.
+At start, the TUI asks the user's terminal four questions: OSC 10, OSC 11, `CSI ? u` and the status
+report probe of [Status reports](#status-reports). It sends a device attributes request after them,
+because every terminal answers that one, and its answer means no other answer is coming.
 
 1. The TUI draws the first frame at once, from the fallbacks: `#0d1117` for the background,
    `#c9d1d9` for the foreground, and no kitty keyboard.

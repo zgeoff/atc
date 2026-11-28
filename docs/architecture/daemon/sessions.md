@@ -35,7 +35,8 @@ stateDiagram-v2
 ```
 
 The words are those of the
-[Program Status Protocol](https://superlogical.com/rex/docs/build/program-status):
+[Program Status Protocol](https://superlogical.com/rex/docs/build/program-status), with `exited`
+added, which the protocol has no word for:
 
 | State     | Meaning                                                                          |
 | --------- | -------------------------------------------------------------------------------- |
@@ -52,6 +53,7 @@ The words are those of the
 | `Stop`                              | `done`, or `idle` when the owner has the session open |
 | `StopFailure`                       | `error`, with the failure as the detail               |
 | `Notification`, a permission prompt | `blocked`, with `kind` `permission`                   |
+| an idle `Notification`              | none, but it ends a dismissed prompt, as below        |
 | every other `Notification`          | none: the report only carries the agent session id    |
 
 A permission prompt from Codex's `PermissionRequest` and from Grok's permission notification set the
@@ -100,9 +102,9 @@ session's message and its detail.
 
 After a failed turn, the agent waits at its input line. Claude Code's idle notification, which it
 sends while it waits for the owner to type, sets no state, so the session stays in `error` with its
-error text until the next prompt, which moves it to `working`. A daemon restart keeps the `error`
-state through the event trail: [restoring the fleet](./fleet-and-restore.md#restoring-the-fleet)
-gives the state a revived session comes back in.
+error text until the next prompt, which moves it to `working`.
+[Restoring the fleet](./fleet-and-restore.md#restoring-the-fleet) gives the state a revived session
+comes back in.
 
 ### Waits before the agent starts
 
