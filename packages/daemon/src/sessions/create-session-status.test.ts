@@ -62,7 +62,7 @@ async function setupTest(config: SetupTestConfig = {}) {
         runtimes.get(session.id)?.resetBoot({ cols: 80, rows: 24 });
       },
       onOutput: (session, data) => {
-        status.readOutput(session, data);
+        status.writeStatusReplies(session, data);
       },
       onProcessEnded: (session) => {
         runtimes.get(session.id)?.endProcess();

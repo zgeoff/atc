@@ -8,8 +8,6 @@ import type { StatusRecord } from './types';
 // The answer to a program's query. It always ends in ST, which every program accepts.
 const QUERY_ANSWER = '\u001B]7501;?\u001B\\';
 
-// The root record that stands in for a working or waiting agent whose record is gone: nothing
-// reports that it still works or waits.
 const IDLE_ROOT: StatusRecord = {
   state: 'idle',
   id: '',
@@ -26,11 +24,8 @@ interface SessionStatusDeps {
 }
 
 export interface SessionStatus {
-  // Reads one chunk of the session's output. It answers each query before it returns, so the
-  // caller must read a chunk before any client sees it.
-  readonly readOutput: (session: Session, data: string) => void;
+  readonly writeStatusReplies: (session: Session, data: string) => void;
 
-  // Takes the session's state from its root record again.
   readonly reapply: (sessionID: SessionID) => void;
 }
 
@@ -52,8 +47,6 @@ export function createSessionStatus(deps: SessionStatusDeps): SessionStatus {
     }
   };
 
-  // A record that is gone cannot say the agent still works or waits. A finished or failed turn
-  // stays as it was.
   const applyLostRoot = (session: Session, runtime: SessionRuntime): void => {
     if (
       (session.state === 'working' || session.state === 'blocked') &&
@@ -64,7 +57,7 @@ export function createSessionStatus(deps: SessionStatusDeps): SessionStatus {
   };
 
   return {
-    readOutput: (session, data) => {
+    writeStatusReplies: (session, data) => {
       const runtime = deps.findRuntime(session.id);
 
       if (runtime === undefined) {

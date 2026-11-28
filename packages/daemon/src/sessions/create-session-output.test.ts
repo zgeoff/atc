@@ -91,7 +91,7 @@ async function setupTest(config: SetupTestConfig) {
     findHookScope: () => null,
     scheduleDetect,
     readStatus: (session, data) => {
-      status.readOutput(session, data);
+      status.writeStatusReplies(session, data);
     },
   });
 

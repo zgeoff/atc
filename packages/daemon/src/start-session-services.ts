@@ -238,7 +238,7 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
       detection.scheduleDetect(sessionID);
     },
     readStatus: (session, data) => {
-      status.readOutput(session, data);
+      status.writeStatusReplies(session, data);
     },
   });
 
