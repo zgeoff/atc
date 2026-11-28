@@ -2649,8 +2649,8 @@ test('it provisions concurrent spawns each in an imp of its own with only its ow
   const bindings = await store.readAuthBindings();
 
   expect<readonly unknown[]>(imps).toStrictEqual([
-    expect.stringMatching(/^atc-[\da-f]{20}$/u),
-    expect.stringMatching(/^atc-[\da-f]{20}$/u),
+    expect.stringMatching(/^atc-[\da-z]{10}$/u),
+    expect.stringMatching(/^atc-[\da-z]{10}$/u),
   ]);
 
   expect(grants).toStrictEqual([['glm'], ['glm']]);
