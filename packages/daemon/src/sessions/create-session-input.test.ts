@@ -246,29 +246,35 @@ test('it types a line as the agent plans it', async () => {
   expect(harness.written).toStrictEqual(['fix the build', '\r']);
 });
 
-test('it refuses a line while a permission prompt is pending', async () => {
-  const ctx = await setupTest({ adapter: { ...buildStubHarnessAdapter(), findMenu: () => null } });
+test.each(['claude', 'codex', 'grok'])(
+  'it refuses a line while a permission prompt is pending on a %s session',
+  async (id) => {
+    const ctx = await setupTest({
+      adapter: { ...buildStubHarnessAdapter({ id }), findMenu: () => null },
+    });
 
-  const session = await ctx.manager.spawn({
-    cwd: ctx.directory,
-    name: 'worker',
-    prompt: '',
-    cols: 80,
-    rows: 24,
-  });
+    const session = await ctx.manager.spawn({
+      cwd: ctx.directory,
+      name: 'worker',
+      prompt: '',
+      agent: id,
+      cols: 80,
+      rows: 24,
+    });
 
-  session.state = 'blocked';
-  session.kind = 'permission';
+    session.state = 'blocked';
+    session.kind = 'permission';
 
-  const written = await ctx.input.writeSessionLine(session.id, 'fix the build');
+    const written = await ctx.input.writeSessionLine(session.id, 'fix the build');
 
-  const [harness] = ctx.provider.harnesses;
+    const [harness] = ctx.provider.harnesses;
 
-  invariant(harness);
+    invariant(harness);
 
-  expect(written).toBe('permission_pending');
-  expect(harness.written).toBeEmpty();
-});
+    expect(written).toBe('permission_pending');
+    expect(harness.written).toBeEmpty();
+  },
+);
 
 test('it refuses a queued line when a permission prompt opens before its turn', async () => {
   const ctx = await setupTest({
@@ -306,29 +312,33 @@ test('it refuses a queued line when a permission prompt opens before its turn', 
   expect(harness.written).not.toContain('second line');
 });
 
-test('it takes a line while a permission prompt is pending for an agent that reads no menu', async () => {
-  const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
+test.each(['claude', 'codex', 'grok'])(
+  'it takes a line while a permission prompt is pending on a %s session that reads no menu',
+  async (id) => {
+    const ctx = await setupTest({ adapter: buildStubHarnessAdapter({ id }) });
 
-  const session = await ctx.manager.spawn({
-    cwd: ctx.directory,
-    name: 'worker',
-    prompt: '',
-    cols: 80,
-    rows: 24,
-  });
+    const session = await ctx.manager.spawn({
+      cwd: ctx.directory,
+      name: 'worker',
+      prompt: '',
+      agent: id,
+      cols: 80,
+      rows: 24,
+    });
 
-  session.state = 'blocked';
-  session.kind = 'permission';
+    session.state = 'blocked';
+    session.kind = 'permission';
 
-  const written = await ctx.input.writeSessionLine(session.id, 'fix the build');
+    const written = await ctx.input.writeSessionLine(session.id, 'fix the build');
 
-  const [harness] = ctx.provider.harnesses;
+    const [harness] = ctx.provider.harnesses;
 
-  invariant(harness);
+    invariant(harness);
 
-  expect(written).toBe('ok');
-  expect(harness.written).toStrictEqual(['fix the build\n']);
-});
+    expect(written).toBe('ok');
+    expect(harness.written).toStrictEqual(['fix the build\n']);
+  },
+);
 
 test('it refuses a line for a session the manager does not hold', async () => {
   const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
