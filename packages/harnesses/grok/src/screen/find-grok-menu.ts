@@ -18,7 +18,8 @@ interface BoxedRow {
 function findPermissionMenu(lines: readonly string[]): ScreenMenu | null {
   const footer = lines.findLastIndex((line) => PERMISSION_FOOTER.test(line));
 
-  if (footer === -1) {
+  // The prompt owns the bottom of the screen, so text under a footer means the footer is quoted.
+  if (footer === -1 || hasTextAfter(lines, footer)) {
     return null;
   }
 
@@ -62,6 +63,10 @@ function findPermissionMenu(lines: readonly string[]): ScreenMenu | null {
     options: rows.map((row) => ({ label: row.label, checked: null })),
     highlighted,
   };
+}
+
+function hasTextAfter(lines: readonly string[], index: number): boolean {
+  return lines.slice(index + 1).some((line) => line !== '');
 }
 
 const WRAPPED_INDENT = 8;
@@ -123,7 +128,14 @@ function findKeyedMenu(lines: readonly string[]): ScreenMenu | null {
     }
   }
 
-  if (options.length < 2) {
+  // The dialog owns the bottom of the screen, so text under its last option means it is quoted.
+  if (
+    options.length < 2 ||
+    hasTextAfter(
+      lines,
+      lines.findLastIndex((line) => KEYED_OPTION.test(line)),
+    )
+  ) {
     return null;
   }
 

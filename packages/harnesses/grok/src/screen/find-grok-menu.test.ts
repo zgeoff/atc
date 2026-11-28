@@ -159,6 +159,29 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     null,
   ],
   [
+    'a quoted permission prompt followed by ordinary text',
+    [
+      '  ┃  ›  Allow Edit to /home/dev/demo/notes.txt?',
+      '  ┃  2 (○) Yes, later',
+      '  ┃  3 (●) Yes, now',
+      '',
+      '  2/4:select  │  Tab:next option  │  Ctrl+c:cancel  │  Esc:scrollback',
+      '  That is how the prompt looks.',
+    ],
+    null,
+  ],
+  [
+    'a quoted trust dialog followed by ordinary text',
+    [
+      '  Do you trust the contents of this directory?',
+      '',
+      '  Yes, trust it                y',
+      '  No, leave                    n',
+      '  That is how the dialog looks.',
+    ],
+    null,
+  ],
+  [
     'boxed marked rows with no prompt footer',
     ['  ┃  2 (○) Yes, later', '  ┃  3 (●) Yes, now'],
     null,
