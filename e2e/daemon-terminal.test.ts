@@ -344,6 +344,9 @@ test.each([['codex'], ['grok']])(
       }),
     );
 
+    // Without a scenario the stand-in grok reports a permission prompt, which refuses typed text.
+    writeFileSync(join(ctx.home, 'fake-grok-events.jsonl'), '');
+
     const daemon = startDaemonProcess({ command: ctx.atc, home: ctx.home });
 
     const client = await daemon.openClient();
@@ -630,6 +633,9 @@ test('it pastes a slash command line to a grok session whole', async () => {
       agents: { claude: { bin: ctx.claude }, grok: { bin: ctx.grok }, codex: { bin: ctx.codex } },
     }),
   );
+
+  // Without a scenario the stand-in grok reports a permission prompt, which refuses typed text.
+  writeFileSync(join(ctx.home, 'fake-grok-events.jsonl'), '');
 
   const daemon = startDaemonProcess({ command: ctx.atc, home: ctx.home });
 

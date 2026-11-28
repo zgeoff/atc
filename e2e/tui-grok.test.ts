@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnGrokSession } from '@atc/app/test-utils/spawn-grok-session';
 import { startTUIHarness } from '@atc/app/test-utils/start-tui-harness';
@@ -72,14 +72,30 @@ test('it marks a grok session done on end-turn Stop', async () => {
 
   await ctx.waitFor('n  new');
 
+  writeFileSync(join(ctx.home, 'fake-grok-defer-start'), '');
+
   await spawnGrokSession(ctx, 'grokdone');
 
-  await ctx.waitFor('FAKE_GROK_HOOKS_DONE');
+  // The overlay's i key goes home, which detaches the session before its turn ends.
+  ctx.reset();
+  ctx.write(KEYS.ctrlSpace);
+
+  await ctx.waitFor('╭─ ');
+
+  ctx.write('i');
+
+  await ctx.waitFor('n  new');
+
+  rmSync(join(ctx.home, 'fake-grok-defer-start'));
+
+  await waitFor(() => {
+    expect(readFileSync(ctx.paths.statusFile, 'utf8')).toInclude('"done":1');
+  });
 
   ctx.reset();
   ctx.write(KEYS.ctrlSpace);
 
-  await ctx.waitFor('local ✓');
+  await ctx.waitFor('✓');
 }, 15_000);
 
 test('it marks a grok session done on StopCancelled', async () => {
@@ -98,14 +114,30 @@ test('it marks a grok session done on StopCancelled', async () => {
 
   await ctx.waitFor('n  new');
 
+  writeFileSync(join(ctx.home, 'fake-grok-defer-start'), '');
+
   await spawnGrokSession(ctx, 'grokcancel');
 
-  await ctx.waitFor('FAKE_GROK_HOOKS_DONE');
+  // The overlay's i key goes home, which detaches the session before its turn ends.
+  ctx.reset();
+  ctx.write(KEYS.ctrlSpace);
+
+  await ctx.waitFor('╭─ ');
+
+  ctx.write('i');
+
+  await ctx.waitFor('n  new');
+
+  rmSync(join(ctx.home, 'fake-grok-defer-start'));
+
+  await waitFor(() => {
+    expect(readFileSync(ctx.paths.statusFile, 'utf8')).toInclude('"done":1');
+  });
 
   ctx.reset();
   ctx.write(KEYS.ctrlSpace);
 
-  await ctx.waitFor('local ✓');
+  await ctx.waitFor('✓');
 }, 15_000);
 
 test('it keeps a grok session running when a hook names a subagent', async () => {

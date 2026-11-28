@@ -36,9 +36,10 @@ test('it keeps a blocked session blocked when attaching it', async () => {
 test('it moves a finished session to idle when attaching it', async () => {
   const ctx = setupTest();
 
+  // The turn starts, and ends only after the owner has left the session, so it finishes unseen.
   writeFileSync(
     join(ctx.home, 'fake-claude-events.jsonl'),
-    `${JSON.stringify({ hook_event_name: 'Stop', session_id: 'fake-1' })}\n`,
+    `${JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: 'fake-1' })}\n${JSON.stringify({ hook_event_name: 'Stop', session_id: 'fake-1' })}\n`,
   );
 
   ctx.boot();
@@ -46,6 +47,14 @@ test('it moves a finished session to idle when attaching it', async () => {
   await ctx.waitFor('n  new');
 
   await spawnClaudeSession(ctx, 'finishedtest');
+
+  // The overlay's i key goes home, which detaches the session.
+  ctx.reset();
+  ctx.write(KEYS.ctrlSpace);
+
+  await ctx.waitFor('╭─ ');
+
+  ctx.write('i');
 
   await waitFor(() => {
     expect(readFileSync(ctx.paths.statusFile, 'utf8')).toInclude('"done":1');
@@ -93,9 +102,10 @@ test('it attaches the session that needs you on tab', async () => {
 test('it tab-jumps to a finished session when none need you', async () => {
   const ctx = setupTest();
 
+  // The turn starts, and ends only after the owner has left the session, so it finishes unseen.
   writeFileSync(
     join(ctx.home, 'fake-claude-events.jsonl'),
-    `${JSON.stringify({ hook_event_name: 'Stop', session_id: 'fake-1' })}\n`,
+    `${JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: 'fake-1' })}\n${JSON.stringify({ hook_event_name: 'Stop', session_id: 'fake-1' })}\n`,
   );
 
   ctx.boot();
@@ -103,6 +113,14 @@ test('it tab-jumps to a finished session when none need you', async () => {
   await ctx.waitFor('n  new');
 
   await spawnClaudeSession(ctx, 'finished');
+
+  // The overlay's i key goes home, which detaches the session.
+  ctx.reset();
+  ctx.write(KEYS.ctrlSpace);
+
+  await ctx.waitFor('╭─ ');
+
+  ctx.write('i');
 
   await waitFor(() => {
     expect(readFileSync(ctx.paths.statusFile, 'utf8')).toInclude('"done":1');
@@ -114,7 +132,7 @@ test('it tab-jumps to a finished session when none need you', async () => {
   // The daemon writes status.json before the client hears of the change, and a Tab the client
   // reads first finds nothing to jump to.
   await ctx.waitFor('╭─ ');
-  await ctx.waitFor('local ✓');
+  await ctx.waitFor('✓');
 
   ctx.reset();
   ctx.write(KEYS.tab);
