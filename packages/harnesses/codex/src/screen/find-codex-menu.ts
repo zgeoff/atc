@@ -65,17 +65,12 @@ export function findCodexMenu(screen: string): ScreenMenu | null {
 }
 
 // The approval questions that Codex's own strings hold; ordinary output never draws them exactly.
-const QUESTION = new RegExp(
-  [
-    String.raw`^ {2}Would you like to (?:run the following command|grant these permissions|make the following edits|send input to the existing terminal)\?$`,
-    String.raw`^ {2}Do you want to approve network access to "[^"\s]+"\?$`,
-  ].join('|'),
-  'u',
-);
+const QUESTION =
+  /^ {2}Would you like to (?:run the following command|grant these permissions|make the following edits|send input to the existing terminal)\?$/u;
 
 // The rows Codex indents by two spaces. A row of a command keeps its own spaces, because a quoted
 // argument that gains a leading space is a different command.
-const INDENTED_HEADER = /^ {2}(?=Would you like|Do you want|Environment: |Reason: |\$ )/u;
+const INDENTED_HEADER = /^ {2}(?=Would you like|Environment: |Reason: |\$ )/u;
 
 // The text keeps each row's own trailing spaces, because a quoted argument that gains one is a
 // different command; the checks read the trimmed rows.

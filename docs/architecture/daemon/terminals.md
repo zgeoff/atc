@@ -196,16 +196,16 @@ reports `idle` while some of its own dialogs are open, so the daemon reads its m
   at the end of its line, such as `(y)`. Arrow keys move the cursor, Enter confirms the option under
   it, and Escape dismisses the prompt. The reader reports a menu only when the footer
   `Press enter to confirm or esc to cancel` is the last line on the screen and one of Codex's
-  approval questions sits above the options: run a command, grant permissions, make edits, send
-  input to the existing terminal, or approve network access to a host. The question, indented by two
-  spaces, sits directly under the history entry that starts with `•` and `Running`, `Waiting` or
-  `Edited`, or opens the screen, with only blank rows and wrapped command rows that start with `│`
-  between them, and the options are numbered from 1 in order. A numbered list in ordinary output is
-  no menu, and neither is an approval quoted in the transcript under a line of text or under a
-  history entry that ends in a colon. An option that wraps onto further rows reads as one option.
-  The text of the menu runs from the history entry that starts with `•` down to the options, wrapped
-  rows of a command included, with each row's own leading spaces, so two commands whose long header
-  Codex clips, or whose quoted argument differs by a space, never read as the same menu.
+  approval questions sits above the options: run a command, grant permissions, make edits, or send
+  input to the existing terminal. The question, indented by two spaces, sits directly under the
+  history entry that starts with `•` and `Running`, `Waiting` or `Edited`, or opens the screen, with
+  only blank rows and wrapped command rows that start with `│` between them, and the options are
+  numbered from 1 in order. A numbered list in ordinary output is no menu, and neither is an
+  approval quoted in the transcript under a line of text or under a history entry that ends in a
+  colon. An option that wraps onto further rows reads as one option. The text of the menu runs from
+  the history entry that starts with `•` down to the options, wrapped rows of a command included,
+  with each row's own leading spaces, so two commands whose long header Codex clips, or whose quoted
+  argument differs by a space, never read as the same menu.
 - **Grok** draws a permission prompt in a box, with `(●)` on the option under the cursor and `(○)`
   on the others, and a number before the marker on every option but the last. The reader reports a
   menu only when the last non-blank row is the footer, under a box that ends with a bare box row

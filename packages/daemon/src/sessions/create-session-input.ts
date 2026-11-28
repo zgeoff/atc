@@ -87,7 +87,7 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
           return null;
         }
 
-        const shown = await runtime.screen.captureText();
+        const shown = await runtime.screen.captureText({ keepTrailingSpaces: true });
 
         // The session can leave blocked while the capture waits, with the old prompt still drawn.
         if (!isMenuLive(adapter, readState())) {

@@ -191,7 +191,7 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
     },
   ],
   [
-    'a network-access approval',
+    'a network-access question, which is not one of the four approval questions',
     [
       '• Running curl https://demo.example.test',
       '  Do you want to approve network access to "demo.example.test"?',
@@ -199,22 +199,7 @@ test.each<[string, readonly string[], ScreenMenu | null]>([
       '  2. No, and tell Codex what to do differently (esc)',
       '  Press enter to confirm or esc to cancel',
     ],
-    {
-      text: [
-        '• Running curl https://demo.example.test',
-        'Do you want to approve network access to "demo.example.test"?',
-      ].join('\n'),
-      options: [
-        { label: 'Yes, just this once', printed: 1, checked: null, key: 'y' },
-        {
-          label: 'No, and tell Codex what to do differently',
-          printed: 2,
-          checked: null,
-          key: 'esc',
-        },
-      ],
-      highlighted: 0,
-    },
+    null,
   ],
   [
     'a wrapped command whose continuation rows start with the box prefix',
