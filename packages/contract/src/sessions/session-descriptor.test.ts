@@ -138,23 +138,29 @@ test.each([
   expect(result.success).toBe(row.accepted);
 });
 
-test.each([
-  { harness: 'exited', endConfirmed: false },
-  { harness: 'exited', endConfirmed: true },
-])('it keeps endConfirmed $endConfirmed on a $harness lifecycle', (row) => {
-  const ctx = setupTest();
+test.each([{ endConfirmed: false }, { endConfirmed: true }])(
+  'it keeps endConfirmed $endConfirmed on an exited lifecycle',
+  (row) => {
+    const ctx = setupTest();
 
-  const result = SESSION_DESCRIPTOR_SCHEMA.safeParse({
-    ...ctx.descriptor,
-    lifecycle: {
-      ...ctx.descriptor.lifecycle,
-      harness: row.harness,
+    const result = SESSION_DESCRIPTOR_SCHEMA.safeParse({
+      ...ctx.descriptor,
+      lifecycle: {
+        ...ctx.descriptor.lifecycle,
+        harness: 'exited',
+        endConfirmed: row.endConfirmed,
+      },
+    });
+
+    expect(result.data?.lifecycle).toStrictEqual({
+      desired: 'run',
+      vm: 'awake',
+      harness: 'exited',
+      attachment: 'attached',
       endConfirmed: row.endConfirmed,
-    },
-  });
-
-  expect(result.data?.lifecycle.endConfirmed).toBe(row.endConfirmed);
-});
+    });
+  },
+);
 
 test('it accepts a lifecycle with no endConfirmed', () => {
   const ctx = setupTest();

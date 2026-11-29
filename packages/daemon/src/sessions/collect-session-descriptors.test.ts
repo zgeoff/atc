@@ -28,13 +28,16 @@ function setupTest() {
   };
 
   const createAndCollect = (targets: readonly ExecutionTarget[], sessions: readonly Session[]) =>
-    collectSessionDescriptors(createRegistry(targets, sessions), store, new Set());
+    collectSessionDescriptors(createRegistry(targets, sessions), store, () => false);
 
   const createAndCollectWithUnconfirmed = (
     targets: readonly ExecutionTarget[],
     sessions: readonly Session[],
     unconfirmedEnds: ReadonlySet<SessionID>,
-  ) => collectSessionDescriptors(createRegistry(targets, sessions), store, unconfirmedEnds);
+  ) =>
+    collectSessionDescriptors(createRegistry(targets, sessions), store, (id) =>
+      unconfirmedEnds.has(id),
+    );
 
   return { createAndCollect, createAndCollectWithUnconfirmed };
 }

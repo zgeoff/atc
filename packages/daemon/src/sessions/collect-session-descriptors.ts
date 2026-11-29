@@ -16,10 +16,10 @@ export function collectSessionDescriptors(
     'sessions' | 'findSessionAdapter' | 'findProvider' | 'findExecutionRefusal' | 'targets'
   >,
   store: Pick<FleetStore, 'daemonID'>,
-  unconfirmedEnds: ReadonlySet<SessionID>,
+  isEndUnconfirmed: (id: SessionID) => boolean,
 ): SessionDescriptor[] {
   return registry.sessions.map((session) =>
-    collectDescriptor(registry, store, unconfirmedEnds, session),
+    collectDescriptor(registry, store, isEndUnconfirmed, session),
   );
 }
 
@@ -29,12 +29,12 @@ function collectDescriptor(
     'findSessionAdapter' | 'findProvider' | 'findExecutionRefusal' | 'targets'
   >,
   store: Pick<FleetStore, 'daemonID'>,
-  unconfirmedEnds: ReadonlySet<SessionID>,
+  isEndUnconfirmed: (id: SessionID) => boolean,
   session: Session,
 ): SessionDescriptor {
   // session.forget deletes a host only when this check passes, so the descriptor asks the same
   const destroyRefusal = registry.findExecutionRefusal(session, 'destroy');
-  const state = pickSessionState(buildLifecycle(session, unconfirmedEnds), session.state);
+  const state = pickSessionState(buildLifecycle(session, isEndUnconfirmed), session.state);
 
   return {
     id: session.id,
@@ -66,7 +66,7 @@ function collectDescriptor(
     ...(session.parent === null ? {} : { parent: session.parent }),
     locator: { daemonID: store.daemonID, targetID: session.target },
     ...(session.workspace === undefined ? {} : { workspace: session.workspace }),
-    lifecycle: buildLifecycle(session, unconfirmedEnds),
+    lifecycle: buildLifecycle(session, isEndUnconfirmed),
     ...(session.model === undefined ? {} : { model: session.model }),
     ...(session.pluginDirs === undefined ? {} : { pluginDirs: session.pluginDirs }),
     ...buildHostField(registry.findProvider(session)?.findHostFact?.(session.hostKey) ?? null),
@@ -82,7 +82,7 @@ function collectDescriptor(
 
 function buildLifecycle(
   session: Session,
-  unconfirmedEnds: ReadonlySet<SessionID>,
+  isEndUnconfirmed: (id: SessionID) => boolean,
 ): SessionLifecycle {
   return buildSessionLifecycle({
     desired: session.desired,
@@ -92,7 +92,7 @@ function buildLifecycle(
     hasHarness: session.pty !== null,
     mode: session.mode,
     state: session.state,
-    endUnconfirmed: unconfirmedEnds.has(session.id),
+    endUnconfirmed: isEndUnconfirmed(session.id),
   });
 }
 

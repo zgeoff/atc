@@ -262,7 +262,7 @@ export const SESSION_READ_TOOLS: readonly MCPToolDefinition[] = [
     annotations: TOOL_ANNOTATIONS.readOnly,
     scope: 'read',
     description:
-      'Read one session: its entry as atc_sessions_list shows it, the prompt it was spawned with, when atc last recorded activity for it, pending (an object with the agent\'s notification text while it is blocked, such as "Claude needs your permission"; never a menu\'s options), result (the final reply of its latest finished turn) and sessionRecord (the scope atc recorded for it). atc_terminal_choose reads and answers the menu of a session, such as a permission prompt; a person answers a menu it cannot read in the TUI. An unknown session, or one a remote client cannot reach, is refused with no_such_session.',
+      'Read one session: its entry as atc_sessions_list shows it (lifecycle.endConfirmed is false when the harness is exited and atc did not see the agent exit, so the agent may still run on its host), the prompt it was spawned with, when atc last recorded activity for it, pending (an object with the agent\'s notification text while it is blocked, such as "Claude needs your permission"; never a menu\'s options), result (the final reply of its latest finished turn) and sessionRecord (the scope atc recorded for it). atc_terminal_choose reads and answers the menu of a session, such as a permission prompt; a person answers a menu it cannot read in the TUI. An unknown session, or one a remote client cannot reach, is refused with no_such_session.',
     inputSchema: SESSION_INPUT,
     outputSchema: SESSION_GET_OUTPUT,
   },

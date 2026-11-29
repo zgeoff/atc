@@ -36,6 +36,9 @@ export interface SessionKiller {
   readonly updateSuspended: (session: Session) => void;
 
   readonly probeHarnessEnded: (id: SessionID) => Promise<boolean>;
+
+  // true while a harness the killer stopped has not reported an exit, so its process may still run
+  readonly hasEndingHarness: (id: SessionID) => boolean;
 }
 
 export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
@@ -45,6 +48,16 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
   const restarts = deps.restarts;
 
   const endingHarnesses = new Map<SessionID, HarnessHandle[]>();
+
+  const settleEndingHarness = (id: SessionID, pty: HarnessHandle): void => {
+    const remaining = (endingHarnesses.get(id) ?? []).filter((ending) => ending !== pty);
+
+    if (remaining.length === 0) {
+      endingHarnesses.delete(id);
+    } else {
+      endingHarnesses.set(id, remaining);
+    }
+  };
 
   const removeWithChildren = (session: Session, forgettable: readonly Session[]): void => {
     const kept: Session[] = [];
@@ -110,6 +123,13 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
       const pty = session.pty;
 
       endingHarnesses.set(session.id, [...(endingHarnesses.get(session.id) ?? []), pty]);
+
+      pty.onExit((exit) => {
+        if ((exit.reason ?? 'exited') === 'exited') {
+          settleEndingHarness(session.id, pty);
+        }
+      });
+
       pty.kill();
 
       session.pty = null;
@@ -293,6 +313,8 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
     pickKillCapability: (session) => (canSuspendHost(session) ? 'suspend' : 'kill'),
 
     updateSuspended,
+
+    hasEndingHarness: (id) => endingHarnesses.has(id),
 
     probeHarnessEnded: async (id) => {
       const ptys = endingHarnesses.get(id) ?? [];

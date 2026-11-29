@@ -518,7 +518,11 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
       updateSessionStatusRecords({ registry, fleet, callbacks }, id, children),
 
     collectDescriptors: () =>
-      collectSessionDescriptors(registry, options.store, harnesses.unconfirmedEnds),
+      collectSessionDescriptors(
+        registry,
+        options.store,
+        (id) => harnesses.unconfirmedEnds.has(id) || killer.hasEndingHarness(id),
+      ),
 
     applyHook: (hookEvent, previous) => hooks.applyHook(hookEvent, previous),
 

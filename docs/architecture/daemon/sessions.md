@@ -38,14 +38,14 @@ The words are those of the
 [Program Status Protocol](https://superlogical.com/rex/docs/build/program-status), with `exited`
 added, which the protocol has no word for:
 
-| State     | Meaning                                                                          |
-| --------- | -------------------------------------------------------------------------------- |
-| `idle`    | The agent waits for a prompt, and nothing is unseen.                             |
-| `working` | A turn runs.                                                                     |
-| `blocked` | The agent waits for the owner. `kind` says for what, when atc knows.             |
-| `done`    | A turn finished, and the owner has not looked yet.                               |
-| `error`   | A turn failed. The error text is the session's message and its detail.           |
-| `exited`  | The harness is not running, a harness suspended inside a sleeping host included. |
+| State     | Meaning                                                                           |
+| --------- | --------------------------------------------------------------------------------- |
+| `idle`    | The agent waits for a prompt, and nothing is unseen.                              |
+| `working` | A turn runs.                                                                      |
+| `blocked` | The agent waits for the owner. `kind` says for what, when atc knows.              |
+| `done`    | A turn finished, and the owner has not looked yet.                                |
+| `error`   | A turn failed. The error text is the session's message and its detail.            |
+| `exited`  | The daemon holds no harness, a harness suspended inside a sleeping host included. |
 
 | Hook                                | State set                                             |
 | ----------------------------------- | ----------------------------------------------------- |
@@ -67,10 +67,10 @@ client reads them with `session.list` and sees each change in a `SessionState` e
 process ends loses its `working` and `blocked` records, so a finished session lists only the records
 that are finished. The text of a record comes from the agent, so a client treats it as untrusted.
 
-A session lists as `exited` whenever its harness is not running, and otherwise with the state its
-hooks last reported. An end report from a live terminal never marks the session exited, because
-resuming inside Claude Code ends one agent session and starts another in the same process: only the
-pseudo-terminal closing does.
+A session lists as `exited` whenever the daemon holds no running harness for it, and otherwise with
+the state its hooks last reported. An end report from a live terminal never marks the session
+exited, because resuming inside Claude Code ends one agent session and starts another in the same
+process: only the pseudo-terminal closing does.
 
 Opening a `done` session in the terminal UI, and `atc_session_mark_read`, move it to `idle`. A later
 state change replaces that. A `blocked` session stays `blocked` until its wait ends, and an `error`
@@ -161,10 +161,10 @@ whose connection dropped while the daemon reconnects to it
 A descriptor whose `harness` is `exited` also carries `endConfirmed`. It is `false` while the daemon
 has not seen the agent exit: the harness ended for any reason other than an exit, such as the
 reconnect that gave up on a host that stopped answering, and the process may still run on the host.
-It is `true` for an exit the daemon saw. A session that attaches a harness again leaves the
-unconfirmed set, so its next descriptor has no `endConfirmed`, which is also absent while `harness`
-is `running` or `suspended`. A client that reads `exited` with `endConfirmed` `false` should not
-treat the session as finished.
+A stop reads `false` too, from the stop until the harness reports its exit. It is `true` for an exit
+the daemon saw. A session that attaches a harness again leaves the unconfirmed set, so its next
+descriptor has no `endConfirmed`, which is also absent while `harness` is `running` or `suspended`.
+A client that reads `exited` with `endConfirmed` `false` should not treat the session as finished.
 
 ## The host a session runs on
 

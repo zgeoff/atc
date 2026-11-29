@@ -5,6 +5,7 @@ import { startTestDaemon } from '@atc/app/test-utils/start-test-daemon';
 import { LOCAL_TARGET } from '@atc/config';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { getRecord } from '@atc/core/test-utils/get-record';
+import { getRecords } from '@atc/core/test-utils/get-records';
 import { readJSONRecord } from '@atc/core/test-utils/read-json-record';
 import { createImpProvider } from '@atc/execution-imp';
 import { createStubImpPort } from '@atc/execution-imp/test-utils/create-stub-imp-port';
@@ -575,6 +576,79 @@ test('it keeps a delivered message delivered when the connection to its imp sess
   const read = await ctx.client.sendRequest('message.get', { message: sent['message'] });
 
   expect(read['status']).toBe('delivered');
+});
+
+test('it lists an unconfirmed end for an imp session whose connection is lost for good', async () => {
+  const ctx = await setupTest();
+
+  const spawned = await ctx.client.sendRequest('session.spawn', {
+    cwd: ctx.directory,
+    cols: 80,
+    rows: 24,
+  });
+
+  const id = getRecord(spawned, 'session')['id'];
+  const [imp] = ctx.port.collectImpNames();
+  const [request] = ctx.port.sessionRequests;
+
+  invariant(request?.kind === 'start', 'the spawn sent no start request');
+
+  await waitFor(() => {
+    expect(ctx.port.getEnd(String(imp), request.session)).toBeGreaterThan(0);
+  });
+
+  ctx.port.setSessionDrops(10, 1011);
+  ctx.port.stopConnection(String(imp), request.session, 1011);
+
+  await waitFor(async () => {
+    const listed = await ctx.client.sendRequest('session.list');
+
+    expect(listed['sessions']).toPartiallyContain({ id, alive: false });
+  });
+
+  const listed = await ctx.client.sendRequest('session.list');
+
+  expect(
+    getRecords(listed, 'sessions').find((entry) => entry['id'] === id)?.['lifecycle'],
+  ).toStrictEqual({
+    desired: 'run',
+    vm: 'awake',
+    harness: 'exited',
+    attachment: 'detached',
+    endConfirmed: false,
+  });
+});
+
+test('it lists a confirmed end for an imp session whose process exited', async () => {
+  const ctx = await setupTest();
+
+  const spawned = await ctx.client.sendRequest('session.spawn', {
+    cwd: ctx.directory,
+    cols: 80,
+    rows: 24,
+  });
+
+  const id = getRecord(spawned, 'session')['id'];
+
+  await ctx.client.sendRequest('session.input', { session: id, data: 'quit\r' });
+
+  await waitFor(async () => {
+    const listed = await ctx.client.sendRequest('session.list');
+
+    expect(listed['sessions']).toPartiallyContain({ id, alive: false, lastMsg: 'process exited' });
+  });
+
+  const listed = await ctx.client.sendRequest('session.list');
+
+  expect(
+    getRecords(listed, 'sessions').find((entry) => entry['id'] === id)?.['lifecycle'],
+  ).toStrictEqual({
+    desired: 'run',
+    vm: 'awake',
+    harness: 'exited',
+    attachment: 'detached',
+    endConfirmed: true,
+  });
 });
 
 test('it marks a message unanswered when its tap acks it after the imp process exited', async () => {

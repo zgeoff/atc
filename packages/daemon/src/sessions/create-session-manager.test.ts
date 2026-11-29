@@ -30,12 +30,53 @@ async function setupTest() {
   const local = buildStubMemoryProvider({ kind: 'local-pty' });
   const recorder = buildStubLog();
 
+  const startSessionEnd = async () => {
+    const manager = createSessionManager({
+      fallback: buildMockAgentAdapter(),
+      store,
+      statusPath: join(temporaryDirectory.path, 'status.json'),
+      adapters: [],
+      targets: [
+        buildMockExecutionTarget({
+          id: 'local',
+          kind: 'local-pty',
+          identity: buildTargetIdentity('local-pty', {}),
+          provider: local,
+        }),
+      ],
+    });
+
+    registerTestCleanup(() => {
+      manager.detachAll();
+    });
+
+    manager.log = recorder.log;
+
+    const session = await manager.spawn({
+      cwd: temporaryDirectory.path,
+      name: 'worker',
+      prompt: '',
+      cols: 80,
+      rows: 24,
+    });
+
+    const [harness] = local.harnesses;
+
+    invariant(harness !== undefined);
+
+    const readLifecycle = () =>
+      manager.collectDescriptors().find((descriptor) => descriptor.id === session.id)?.lifecycle;
+
+    return { manager, session, harness, readLifecycle };
+  };
+
   return {
     directory: temporaryDirectory.path,
     statusPath: join(temporaryDirectory.path, 'status.json'),
     store,
     local,
     log: recorder.log,
+    startSessionEnd,
   };
 }
 
@@ -974,6 +1015,81 @@ test("it reports a session's harness as running while a failed spawn's kill of i
   const ended = await manager.probeHarnessEnded(session.id);
 
   expect(ended).toBeFalse();
+});
+
+test('it reports a harness that exited as an end atc confirmed', async () => {
+  const ctx = await setupTest();
+  const end = await ctx.startSessionEnd();
+
+  end.harness.emitExit({ exitCode: 0 });
+
+  expect(end.readLifecycle()).toStrictEqual({
+    desired: 'run',
+    vm: 'none',
+    harness: 'exited',
+    attachment: 'local',
+    endConfirmed: true,
+  });
+});
+
+test('it reports a harness whose reconnect gave up as an end atc did not confirm', async () => {
+  const ctx = await setupTest();
+  const end = await ctx.startSessionEnd();
+
+  end.harness.emitExit({ exitCode: 0, reason: 'ended' });
+
+  expect(end.readLifecycle()).toStrictEqual({
+    desired: 'run',
+    vm: 'none',
+    harness: 'exited',
+    attachment: 'local',
+    endConfirmed: false,
+  });
+});
+
+test('it reports no end flag once a session whose reconnect gave up has a harness again', async () => {
+  const ctx = await setupTest();
+  const end = await ctx.startSessionEnd();
+
+  end.harness.emitExit({ exitCode: 0, reason: 'ended' });
+
+  end.session.agentSessionID = toAgentSessionID('c-revived');
+
+  await end.manager.adoptTerminal(end.session.id, 80, 24);
+
+  expect(end.readLifecycle()).toStrictEqual({
+    desired: 'run',
+    vm: 'none',
+    harness: 'running',
+    attachment: 'local',
+  });
+});
+
+test('it reports a stopped session as an unconfirmed end until its harness exits', async () => {
+  const ctx = await setupTest();
+  const end = await ctx.startSessionEnd();
+
+  end.harness.holdExit();
+
+  await end.manager.kill(end.session.id, true);
+
+  expect(end.readLifecycle()).toStrictEqual({
+    desired: 'stop',
+    vm: 'none',
+    harness: 'exited',
+    attachment: 'local',
+    endConfirmed: false,
+  });
+
+  end.harness.emitExit({ exitCode: 0 });
+
+  expect(end.readLifecycle()).toStrictEqual({
+    desired: 'stop',
+    vm: 'none',
+    harness: 'exited',
+    attachment: 'local',
+    endConfirmed: true,
+  });
 });
 
 test('it keeps a failed turn as an error on attach, with the error text', async () => {
