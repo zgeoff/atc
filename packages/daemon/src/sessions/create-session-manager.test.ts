@@ -1083,6 +1083,10 @@ test('it reports a stopped session as an unconfirmed end until its harness exits
 
   end.harness.emitExit({ exitCode: 0 });
 
+  await waitFor(() => {
+    expect(end.readLifecycle()?.endConfirmed).toBeTrue();
+  });
+
   expect(end.readLifecycle()).toStrictEqual({
     desired: 'stop',
     vm: 'none',

@@ -143,22 +143,18 @@ test.each([{ endConfirmed: false }, { endConfirmed: true }])(
   (row) => {
     const ctx = setupTest();
 
-    const result = SESSION_DESCRIPTOR_SCHEMA.safeParse({
+    const input = {
       ...ctx.descriptor,
       lifecycle: {
         ...ctx.descriptor.lifecycle,
         harness: 'exited',
         endConfirmed: row.endConfirmed,
       },
-    });
+    };
 
-    expect(result.data?.lifecycle).toStrictEqual({
-      desired: 'run',
-      vm: 'awake',
-      harness: 'exited',
-      attachment: 'attached',
-      endConfirmed: row.endConfirmed,
-    });
+    const result = SESSION_DESCRIPTOR_SCHEMA.safeParse(input);
+
+    expect<unknown>(result.data).toStrictEqual(input);
   },
 );
 
@@ -166,10 +162,5 @@ test('it accepts a lifecycle with no endConfirmed', () => {
   const ctx = setupTest();
   const result = SESSION_DESCRIPTOR_SCHEMA.safeParse(ctx.descriptor);
 
-  expect(result.data?.lifecycle).toStrictEqual({
-    desired: 'run',
-    vm: 'awake',
-    harness: 'running',
-    attachment: 'attached',
-  });
+  expect<unknown>(result.data).toStrictEqual(ctx.descriptor);
 });

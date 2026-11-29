@@ -59,6 +59,14 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
     }
   };
 
+  const settleOnceEnded = async (id: SessionID, pty: HarnessHandle): Promise<void> => {
+    const exited = await waitForKilledExit(pty, deps.readExitWaitMs());
+
+    if (exited) {
+      settleEndingHarness(id, pty);
+    }
+  };
+
   const removeWithChildren = (session: Session, forgettable: readonly Session[]): void => {
     const kept: Session[] = [];
     const dropped: Session[] = [];
@@ -124,9 +132,11 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
 
       endingHarnesses.set(session.id, [...(endingHarnesses.get(session.id) ?? []), pty]);
 
+      // a provider may report an exit before its process is gone, so the stop settles
+      // only once the process is seen to have ended
       pty.onExit((exit) => {
         if ((exit.reason ?? 'exited') === 'exited') {
-          settleEndingHarness(session.id, pty);
+          void settleOnceEnded(session.id, pty);
         }
       });
 
