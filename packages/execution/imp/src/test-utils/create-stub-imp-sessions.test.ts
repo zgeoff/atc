@@ -188,6 +188,8 @@ test('it ends the connection unreachable while upgrade failures remain', async (
     outcome: { kind: 'unreachable', detail: 'the upgrade failed' },
     requests: [],
   });
+
+  expect(ctx.sessions.countFailedUpgrades()).toBe(1);
 });
 
 test('it holds the requests until the upgrade hold stops', async () => {

@@ -3079,6 +3079,7 @@ test('it ends the next session connections unreachable without sending their req
 
   expect(outcome).toStrictEqual({ kind: 'unreachable', detail: 'the upgrade failed' });
   expect(ctx.port.sessionRequests).toStrictEqual([]);
+  expect(ctx.port.countFailedUpgrades()).toBe(1);
 });
 
 test('it ends a start that drops CAP_SYS_ADMIN unreachable when its capability check times out, never running its gate', async () => {

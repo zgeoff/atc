@@ -2250,6 +2250,9 @@ test('it keeps reconnecting past its delays while impd is unreachable, and ends 
 
   expect(exits).toStrictEqual([{ exitCode: 1, reason: 'ended', detail: 'imp unreachable' }]);
   expect(clock.delays).toStrictEqual([10, 30, 30, 30]);
+
+  // The attaches at 10, 40 and 70 ms were refused; the timer that fires at 100 ms opens none.
+  expect(ctx.port.countFailedUpgrades()).toBe(3);
 });
 
 test('it ends at the end of the reattach window when a single delay is longer than the window', async () => {
