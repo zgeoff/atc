@@ -2,10 +2,11 @@
 
 ## [9.0.1](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.0.0...@zgeoff/atc@9.0.1) (2026-11-29)
 
-
 ### Bug Fixes
 
-* **execution-imp:** keep reattaching while impd is unreachable ([#1440](https://github.com/zgeoff/atc/issues/1440)) ([e6c5627](https://github.com/zgeoff/atc/commit/e6c5627fdf03193459e4aa2f443d0eb1ff35453c))
+- **execution-imp:** keep reattaching while impd is unreachable
+  ([#1440](https://github.com/zgeoff/atc/issues/1440))
+  ([e6c5627](https://github.com/zgeoff/atc/commit/e6c5627fdf03193459e4aa2f443d0eb1ff35453c))
 
 ## [9.0.0](https://github.com/zgeoff/atc/compare/@zgeoff/atc@8.0.0...@zgeoff/atc@9.0.0) (2026-11-29)
 
