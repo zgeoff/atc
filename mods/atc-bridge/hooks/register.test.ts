@@ -581,6 +581,59 @@ test('it submits a message that arrives during a turn that is then interrupted',
   expect(submitted).toStrictEqual(['<atc-message id="m-2" from="bob">\nlate\n</atc-message>']);
 });
 
+test('it submits a message that arrives after a subagent turn outlived the main turn', async (engine, on) => {
+  const ctx = setupTest({ on });
+
+  mock.env(on, { ATC_SESSION_ID: 's-1' });
+
+  const tapLine = Promise.withResolvers<void>();
+  const submitted: string[] = [];
+  const appended: string[] = [];
+
+  on('tool.register', () => ({ value: { tool: 'mcp__atc-bridge__note' } }));
+
+  on('process.spawn', async function* () {
+    await tapLine.promise;
+
+    yield { stream: 'stdout', text: '{"id":"m-3","from":"carol","text":"idle"}\n' };
+
+    return { value: { code: 0, signal: null } };
+  });
+
+  on('prompt.submit', ($, e) => {
+    submitted.push(e.text);
+
+    return { text: e.text };
+  });
+
+  on('session.append', ($, e, next) => {
+    appended.push(JSON.stringify(e.message));
+
+    return next(e);
+  });
+
+  await engine.session.start({ cwd: '/tmp', surface: 'terminal', isInteractive: true });
+  await engine.turn.start({ text: 'typed by the user', turnId: 't-1' });
+  await engine.turn.start({ text: 'a delegated task', turnId: 't-2', agentId: 'a-1' });
+
+  await engine.turn.complete({
+    answer: 'done',
+    durationMs: 5,
+    isAborted: false,
+    turnId: 't-1',
+    reason: 'answer',
+  });
+
+  tapLine.resolve();
+
+  await ctx.clock.settle();
+
+  expect({ submitted, appended }).toStrictEqual({
+    submitted: ['<atc-message id="m-3" from="carol">\nidle\n</atc-message>'],
+    appended: [],
+  });
+});
+
 async function startNoteSession(
   engine: {
     readonly session: {
