@@ -11,7 +11,7 @@ export function buildStubConversation(
 
     const [block] = e.message.content;
 
-    rows.push(block?.type === 'text' ? block.text : '');
+    rows.push(block?.type === 'text' && typeof block.text === 'string' ? block.text : '');
 
     return next(e);
   });

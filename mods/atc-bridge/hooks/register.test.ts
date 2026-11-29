@@ -280,6 +280,7 @@ test('it reports the message of a refused turn as unanswered', async (engine, on
     isAborted: false,
     turnId: 't-1',
     reason: 'refusal',
+    refusal: { category: null, explanation: null },
   });
 
   await ctx.clock.settle();
@@ -695,7 +696,7 @@ test('it tells the model to answer each message with the answer tool', async (en
 
   mock.env(on, { ATC_SESSION_ID: 's-1' });
 
-  on('prompt.compose', ($, e) => ({ sections: e.sections }));
+  on('prompt.compose', () => ({ sections: [] }));
   on('tool.register', () => ({ value: { tool: 'mcp__atc-bridge__answer' } }));
 
   on('process.spawn', async function* () {
@@ -705,7 +706,7 @@ test('it tells the model to answer each message with the answer tool', async (en
   await engine.session.start({ cwd: '/tmp', surface: 'terminal', isInteractive: true });
 
   const composed = await engine.prompt.compose({
-    sections: [],
+    model: 'claude-opus-5-5',
     promptModel: 'claude-opus-5-5',
     outputStyle: null,
     tools: [],
