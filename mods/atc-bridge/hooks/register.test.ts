@@ -714,15 +714,17 @@ test('it tells the model to answer each message with the answer tool', async (en
     surfaces: [],
   });
 
-  expect(composed.sections).toStrictEqual([
-    {
-      id: 'atc-bridge:messages',
-      scope: 'session',
-      text: expect.stringContaining(
-        "Answer each <atc-message> with the answer tool, giving its id and your answer to that sender; atc stores the text as the message's answer, and it reaches a sending session as a notice. Your final reply goes to the user at this terminal, not to a sender: only a message you leave without an answer takes the final reply of its turn as its answer.",
-      ),
-    },
-  ]);
+  expect(composed).toStrictEqual({
+    sections: [
+      {
+        id: 'atc-bridge:messages',
+        scope: 'session',
+        text: expect.stringContaining(
+          "Answer each <atc-message> with the answer tool, giving its id and your answer to that sender; atc stores the text as the message's answer, and it reaches a sending session as a notice. Your final reply goes to the user at this terminal, not to a sender: only a message you leave without an answer takes the final reply of its turn as its answer.",
+        ),
+      },
+    ],
+  });
 });
 
 test('it reports an answer for one carried message before the turn ends', async (engine, on) => {
