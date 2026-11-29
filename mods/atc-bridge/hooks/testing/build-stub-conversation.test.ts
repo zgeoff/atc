@@ -8,7 +8,11 @@ test('it keeps appended and submitted rows in the order they arrive', async (eng
     message: { type: 'user', content: [{ type: 'text', text: 'an appended row' }] },
   });
 
-  await engine.prompt.submit({ text: 'a submitted prompt' });
+  await engine.prompt.submit({
+    text: 'a submitted prompt',
+    wait: false,
+    origin: { kind: 'plugin', name: 'atc-bridge' },
+  });
 
   expect(conversation.rows).toStrictEqual(['an appended row', 'a submitted prompt']);
 });
@@ -21,7 +25,11 @@ test('it holds an append until its gate opens', async (engine, on) => {
     message: { type: 'user', content: [{ type: 'text', text: 'a held row' }] },
   });
 
-  await engine.prompt.submit({ text: 'a submitted prompt' });
+  await engine.prompt.submit({
+    text: 'a submitted prompt',
+    wait: false,
+    origin: { kind: 'plugin', name: 'atc-bridge' },
+  });
 
   const beforeGate = [...conversation.rows];
 
