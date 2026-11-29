@@ -52,14 +52,13 @@ export function createImpHarness(
   let cols = start.cols;
   let rows = start.rows;
   let failures = 0;
-
-  // When the first failed reconnect of the current streak happened; null while connected.
+  const clock = host.clock ?? systemClock;
   let streakStartedAtMs: number | null = null;
 
   // Connections in a row that a handler of ours ended. A start never clears
   // it, since the next start can fail the same way.
   let localErrors = 0;
-  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let cancelReconnectTimer: (() => void) | null = null;
 
   // Whether the first start impd answered made the process, or attached to
   // one it still ran; null until a start is answered.
@@ -78,11 +77,8 @@ export function createImpHarness(
   };
 
   const stopFollowing = (confirmed: boolean, refusal: Readonly<AtcError>): void => {
-    if (reconnectTimer !== null) {
-      clearTimeout(reconnectTimer);
-
-      reconnectTimer = null;
-    }
+    cancelReconnectTimer?.();
+    cancelReconnectTimer = null;
 
     state.send({ type: 'END', confirmed, refusal });
 
@@ -176,28 +172,30 @@ export function createImpHarness(
     });
   };
 
-  // Once the delays run out, a host that stays unreachable keeps getting a fixed delay until
-  // the window since the streak's first failure has passed.
-  const pickSteadyDelay = (startedAtMs: number | null): number | undefined => {
-    const steadyDelay = host.steadyReconnectDelayMs;
-    const window = host.reattachWindowMs;
+  const pickWindowEndMs = (startedAtMs: number | null): number | null =>
+    startedAtMs === null ||
+    host.steadyReconnectDelayMs === undefined ||
+    host.reattachWindowMs === undefined
+      ? null
+      : startedAtMs + host.reattachWindowMs;
 
-    if (steadyDelay === undefined || window === undefined || startedAtMs === null) {
-      return undefined;
-    }
-
-    return systemClock.now() - startedAtMs < window ? steadyDelay : undefined;
-  };
+  const pickSteadyDelay = (windowEndsAtMs: number | null, nowMs: number): number | undefined =>
+    windowEndsAtMs !== null && nowMs < windowEndsAtMs ? host.steadyReconnectDelayMs : undefined;
 
   const scheduleReconnect = (
     outcome: Exclude<ImpSessionOutcome, { kind: 'exit' }>,
     delay: number | null,
   ): void => {
+    const nowMs = clock.now();
+
     if (delay === null) {
-      streakStartedAtMs ??= systemClock.now();
+      streakStartedAtMs ??= nowMs;
     }
 
-    const wait = delay ?? host.reconnectDelaysMs[failures] ?? pickSteadyDelay(streakStartedAtMs);
+    const windowEndsAtMs = pickWindowEndMs(streakStartedAtMs);
+
+    const wait =
+      delay ?? host.reconnectDelaysMs[failures] ?? pickSteadyDelay(windowEndsAtMs, nowMs);
 
     if (wait === undefined) {
       emitExit({ exitCode: 1, reason: 'ended', detail: formatOutcome(outcome) });
@@ -211,17 +209,26 @@ export function createImpHarness(
 
     events.emitAttachment('reattaching');
 
-    reconnectTimer = setTimeout(() => {
-      reconnectTimer = null;
+    const boundedWaitMs =
+      windowEndsAtMs === null ? wait : Math.min(wait, Math.max(0, windowEndsAtMs - nowMs));
 
-      if (!state.isDone()) {
-        const next = state.hasSentStart() ? buildAttach() : { ...start, cols, rows };
+    cancelReconnectTimer = clock.schedule(() => {
+      cancelReconnectTimer = null;
 
-        openCheckedConnection(next);
+      if (state.isDone()) {
+        return;
       }
-    }, wait);
 
-    reconnectTimer.unref();
+      if (windowEndsAtMs !== null && clock.now() >= windowEndsAtMs) {
+        emitExit({ exitCode: 1, reason: 'ended', detail: formatOutcome(outcome) });
+
+        return;
+      }
+
+      const next = state.hasSentStart() ? buildAttach() : { ...start, cols, rows };
+
+      openCheckedConnection(next);
+    }, boundedWaitMs);
   };
 
   // A handler that throws on every connection would reconnect without end,

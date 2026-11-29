@@ -475,6 +475,7 @@ export function createImpProvider(
           reconnectDelaysMs,
           steadyReconnectDelayMs,
           reattachWindowMs,
+          ...(options.clock === undefined ? {} : { clock: options.clock }),
           ...(reporter === null ? {} : { ready: reporter.listening }),
           ...(spec.admit === undefined ? {} : { admit: spec.admit }),
           isSuspending: () => host.suspending,

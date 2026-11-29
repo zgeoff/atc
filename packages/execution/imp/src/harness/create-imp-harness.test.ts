@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import type { HarnessAttachment, HarnessExit, LaunchTicket } from '@atc/plugin-api';
 import { AtcError } from '@atcx/contract/light';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { buildMockImpSessionRequest } from '../test-utils/build-mock-imp-session-request';
 import { buildStubFailingAttachmentListener } from '../test-utils/build-stub-failing-attachment-listener';
@@ -2176,8 +2177,9 @@ test('it tells its host the harness is done once when the daemon lets go of it, 
   expect(order).toStrictEqual(['done']);
 });
 
-test('it keeps reconnecting past its delays while impd is unreachable, and reattaches when it answers', async () => {
+test('it keeps reconnecting past its delays while impd is unreachable, and ends exactly when the reattach window closes', async () => {
   const ctx = setupTest();
+  const clock = createFakeClock();
 
   const guest = await createStubHarnessGuest(ctx.directory);
 
@@ -2195,70 +2197,10 @@ test('it keeps reconnecting past its delays while impd is unreachable, and reatt
       rows: 24,
     }),
     {
-      reconnectDelaysMs: [0],
-      steadyReconnectDelayMs: 5,
-      reattachWindowMs: 5000,
-      isSuspending: () => false,
-      onDone: () => {},
-    },
-  );
-
-  registerTestCleanup(() => {
-    harness.detach();
-  });
-
-  const exits: HarnessExit[] = [];
-  const attachments: HarnessAttachment[] = [];
-
-  harness.onExit((exit) => {
-    exits.push(exit);
-  });
-
-  harness.onAttachment((attachment) => {
-    attachments.push(attachment);
-  });
-
-  await waitFor(() => {
-    expect(attachments).toStrictEqual(['attached']);
-  });
-
-  ctx.port.setUpgradeFailures(6);
-  ctx.port.stopConnection('imp-a', 's1', 1006);
-
-  // Seven reattaching events: the drop, then six refused attaches, more than the one delay covers.
-  await waitFor(() => {
-    expect(attachments).toStrictEqual([
-      'attached',
-      ...Array.from<HarnessAttachment>({ length: 7 }).fill('reattaching'),
-      'attached',
-    ]);
-  });
-
-  expect(exits).toBeEmpty();
-});
-
-test('it ends as ended once impd stays unreachable past the reattach window', async () => {
-  const ctx = setupTest();
-
-  const guest = await createStubHarnessGuest(ctx.directory);
-
-  await ctx.port.createImp({ name: 'imp-a' });
-
-  const harness = createImpHarness(
-    ctx.port,
-    buildMockImpSessionRequest({
-      name: 'imp-a',
-      session: 's1',
-      argv: [guest.path],
-      env: {},
-      cwd: ctx.directory,
-      cols: 80,
-      rows: 24,
-    }),
-    {
-      reconnectDelaysMs: [0],
-      steadyReconnectDelayMs: 10,
+      reconnectDelaysMs: [10],
+      steadyReconnectDelayMs: 30,
       reattachWindowMs: 100,
+      clock,
       isSuspending: () => false,
       onDone: () => {},
     },
@@ -2286,13 +2228,33 @@ test('it ends as ended once impd stays unreachable past the reattach window', as
   ctx.port.setUpgradeFailures(1000);
   ctx.port.stopConnection('imp-a', 's1', 1006);
 
+  // The drop at 0 ms waits 10 ms; the refused attaches at 10, 40 and 70 ms wait 30 ms each, and
+  // the last wait is cut to the 100 ms the window allows.
+  for (const stepMs of [10, 30, 30]) {
+    await waitFor(() => {
+      expect(clock.countPending()).toBe(1);
+    });
+
+    clock.advance(stepMs);
+  }
+
   await waitFor(() => {
-    expect(exits).toStrictEqual([{ exitCode: 1, reason: 'ended', detail: 'imp unreachable' }]);
+    expect(clock.countPending()).toBe(1);
   });
+
+  clock.advance(29);
+
+  expect(exits).toBeEmpty();
+
+  clock.advance(1);
+
+  expect(exits).toStrictEqual([{ exitCode: 1, reason: 'ended', detail: 'imp unreachable' }]);
+  expect(clock.delays).toStrictEqual([10, 30, 30, 30]);
 });
 
-test('it starts a new reattach window after a reconnect succeeds', async () => {
+test('it ends at the end of the reattach window when a single delay is longer than the window', async () => {
   const ctx = setupTest();
+  const clock = createFakeClock();
 
   const guest = await createStubHarnessGuest(ctx.directory);
 
@@ -2310,9 +2272,10 @@ test('it starts a new reattach window after a reconnect succeeds', async () => {
       rows: 24,
     }),
     {
-      reconnectDelaysMs: [0],
-      steadyReconnectDelayMs: 100,
-      reattachWindowMs: 400,
+      reconnectDelaysMs: [150],
+      steadyReconnectDelayMs: 30,
+      reattachWindowMs: 100,
+      clock,
       isSuspending: () => false,
       onDone: () => {},
     },
@@ -2337,19 +2300,113 @@ test('it starts a new reattach window after a reconnect succeeds', async () => {
     expect(attachments).toStrictEqual(['attached']);
   });
 
-  ctx.port.setUpgradeFailures(4);
   ctx.port.stopConnection('imp-a', 's1', 1006);
 
   await waitFor(() => {
-    expect(attachments.filter((attachment) => attachment === 'attached')).toHaveLength(2);
+    expect(clock.countPending()).toBe(1);
   });
 
-  ctx.port.setUpgradeFailures(4);
-  ctx.port.stopConnection('imp-a', 's1', 1006);
-
-  await waitFor(() => {
-    expect(attachments.filter((attachment) => attachment === 'attached')).toHaveLength(3);
-  });
+  clock.advance(99);
 
   expect(exits).toBeEmpty();
+
+  clock.advance(1);
+
+  expect(exits).toStrictEqual([
+    { exitCode: 1, reason: 'ended', detail: 'imp connection closed (code 1006)' },
+  ]);
+
+  expect(attachments).toStrictEqual(['attached', 'reattaching']);
+});
+
+test('it gives a reconnect that succeeds a full new reattach window', async () => {
+  const ctx = setupTest();
+  const clock = createFakeClock();
+
+  const guest = await createStubHarnessGuest(ctx.directory);
+
+  await ctx.port.createImp({ name: 'imp-a' });
+
+  const harness = createImpHarness(
+    ctx.port,
+    buildMockImpSessionRequest({
+      name: 'imp-a',
+      session: 's1',
+      argv: [guest.path],
+      env: {},
+      cwd: ctx.directory,
+      cols: 80,
+      rows: 24,
+    }),
+    {
+      reconnectDelaysMs: [10],
+      steadyReconnectDelayMs: 30,
+      reattachWindowMs: 100,
+      clock,
+      isSuspending: () => false,
+      onDone: () => {},
+    },
+  );
+
+  registerTestCleanup(() => {
+    harness.detach();
+  });
+
+  const exits: HarnessExit[] = [];
+  const attachments: HarnessAttachment[] = [];
+
+  harness.onExit((exit) => {
+    exits.push(exit);
+  });
+
+  harness.onAttachment((attachment) => {
+    attachments.push(attachment);
+  });
+
+  await waitFor(() => {
+    expect(attachments).toStrictEqual(['attached']);
+  });
+
+  ctx.port.setUpgradeFailures(1);
+  ctx.port.stopConnection('imp-a', 's1', 1006);
+
+  await waitFor(() => {
+    expect(clock.countPending()).toBe(1);
+  });
+
+  clock.advance(10);
+
+  await waitFor(() => {
+    expect(clock.countPending()).toBe(1);
+  });
+
+  clock.advance(30);
+
+  await waitFor(() => {
+    expect(attachments.at(-1)).toBe('attached');
+  });
+
+  ctx.port.setUpgradeFailures(1000);
+  ctx.port.stopConnection('imp-a', 's1', 1006);
+
+  for (const stepMs of [10, 30, 30]) {
+    await waitFor(() => {
+      expect(clock.countPending()).toBe(1);
+    });
+
+    clock.advance(stepMs);
+  }
+
+  await waitFor(() => {
+    expect(clock.countPending()).toBe(1);
+  });
+
+  clock.advance(29);
+
+  expect(exits).toBeEmpty();
+
+  clock.advance(1);
+
+  expect(exits).toHaveLength(1);
+  expect(clock.delays).toStrictEqual([10, 30, 10, 30, 30, 30]);
 });
