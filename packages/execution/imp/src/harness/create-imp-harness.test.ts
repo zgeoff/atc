@@ -2175,3 +2175,181 @@ test('it tells its host the harness is done once when the daemon lets go of it, 
 
   expect(order).toStrictEqual(['done']);
 });
+
+test('it keeps reconnecting past its delays while impd is unreachable, and reattaches when it answers', async () => {
+  const ctx = setupTest();
+
+  const guest = await createStubHarnessGuest(ctx.directory);
+
+  await ctx.port.createImp({ name: 'imp-a' });
+
+  const harness = createImpHarness(
+    ctx.port,
+    buildMockImpSessionRequest({
+      name: 'imp-a',
+      session: 's1',
+      argv: [guest.path],
+      env: {},
+      cwd: ctx.directory,
+      cols: 80,
+      rows: 24,
+    }),
+    {
+      reconnectDelaysMs: [0],
+      steadyReconnectDelayMs: 5,
+      reattachWindowMs: 5000,
+      isSuspending: () => false,
+      onDone: () => {},
+    },
+  );
+
+  registerTestCleanup(() => {
+    harness.detach();
+  });
+
+  const exits: HarnessExit[] = [];
+  const attachments: HarnessAttachment[] = [];
+
+  harness.onExit((exit) => {
+    exits.push(exit);
+  });
+
+  harness.onAttachment((attachment) => {
+    attachments.push(attachment);
+  });
+
+  await waitFor(() => {
+    expect(attachments).toStrictEqual(['attached']);
+  });
+
+  ctx.port.setUpgradeFailures(6);
+  ctx.port.stopConnection('imp-a', 's1', 1006);
+
+  // Seven reattaching events: the drop, then six refused attaches, more than the one delay covers.
+  await waitFor(() => {
+    expect(attachments).toStrictEqual([
+      'attached',
+      ...Array.from<HarnessAttachment>({ length: 7 }).fill('reattaching'),
+      'attached',
+    ]);
+  });
+
+  expect(exits).toBeEmpty();
+});
+
+test('it ends as ended once impd stays unreachable past the reattach window', async () => {
+  const ctx = setupTest();
+
+  const guest = await createStubHarnessGuest(ctx.directory);
+
+  await ctx.port.createImp({ name: 'imp-a' });
+
+  const harness = createImpHarness(
+    ctx.port,
+    buildMockImpSessionRequest({
+      name: 'imp-a',
+      session: 's1',
+      argv: [guest.path],
+      env: {},
+      cwd: ctx.directory,
+      cols: 80,
+      rows: 24,
+    }),
+    {
+      reconnectDelaysMs: [0],
+      steadyReconnectDelayMs: 10,
+      reattachWindowMs: 100,
+      isSuspending: () => false,
+      onDone: () => {},
+    },
+  );
+
+  registerTestCleanup(() => {
+    harness.detach();
+  });
+
+  const exits: HarnessExit[] = [];
+  const attachments: HarnessAttachment[] = [];
+
+  harness.onExit((exit) => {
+    exits.push(exit);
+  });
+
+  harness.onAttachment((attachment) => {
+    attachments.push(attachment);
+  });
+
+  await waitFor(() => {
+    expect(attachments).toStrictEqual(['attached']);
+  });
+
+  ctx.port.setUpgradeFailures(1000);
+  ctx.port.stopConnection('imp-a', 's1', 1006);
+
+  await waitFor(() => {
+    expect(exits).toStrictEqual([{ exitCode: 1, reason: 'ended', detail: 'imp unreachable' }]);
+  });
+});
+
+test('it starts a new reattach window after a reconnect succeeds', async () => {
+  const ctx = setupTest();
+
+  const guest = await createStubHarnessGuest(ctx.directory);
+
+  await ctx.port.createImp({ name: 'imp-a' });
+
+  const harness = createImpHarness(
+    ctx.port,
+    buildMockImpSessionRequest({
+      name: 'imp-a',
+      session: 's1',
+      argv: [guest.path],
+      env: {},
+      cwd: ctx.directory,
+      cols: 80,
+      rows: 24,
+    }),
+    {
+      reconnectDelaysMs: [0],
+      steadyReconnectDelayMs: 100,
+      reattachWindowMs: 400,
+      isSuspending: () => false,
+      onDone: () => {},
+    },
+  );
+
+  registerTestCleanup(() => {
+    harness.detach();
+  });
+
+  const exits: HarnessExit[] = [];
+  const attachments: HarnessAttachment[] = [];
+
+  harness.onExit((exit) => {
+    exits.push(exit);
+  });
+
+  harness.onAttachment((attachment) => {
+    attachments.push(attachment);
+  });
+
+  await waitFor(() => {
+    expect(attachments).toStrictEqual(['attached']);
+  });
+
+  ctx.port.setUpgradeFailures(4);
+  ctx.port.stopConnection('imp-a', 's1', 1006);
+
+  await waitFor(() => {
+    expect(attachments.filter((attachment) => attachment === 'attached')).toHaveLength(2);
+  });
+
+  ctx.port.setUpgradeFailures(4);
+  ctx.port.stopConnection('imp-a', 's1', 1006);
+
+  await waitFor(() => {
+    expect(attachments.filter((attachment) => attachment === 'attached')).toHaveLength(3);
+  });
+
+  expect(exits).toBeEmpty();
+});

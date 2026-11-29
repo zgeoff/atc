@@ -17,6 +17,14 @@ export interface ImpProviderOptions {
   // the next reconnect.
   readonly reconnectDelaysMs?: readonly number[];
 
+  // The fixed wait between reconnects once `reconnectDelaysMs` runs out, while impd stays
+  // unreachable. Defaults to 30 s.
+  readonly steadyReconnectDelayMs?: number;
+
+  // How long after its first failed reconnect a harness keeps trying before it ends.
+  // Defaults to 10 minutes.
+  readonly reattachWindowMs?: number;
+
   // The Linux atc binary on the daemon's machine that the provider copies
   // into an imp without one, or null for none. A compiled daemon on Linux
   // copies itself; one run from source has no binary to copy.

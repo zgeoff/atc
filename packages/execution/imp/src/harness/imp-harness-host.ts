@@ -11,6 +11,13 @@ export interface ImpHarnessHost {
   // exit; the harness ends once they run out.
   readonly reconnectDelaysMs: readonly number[];
 
+  // After the delays run out, the fixed wait before each further reconnect while the host stays
+  // unreachable, and how long after the streak's first failed reconnect the harness keeps
+  // trying. Without both, the harness ends when the delays run out.
+  readonly steadyReconnectDelayMs?: number;
+
+  readonly reattachWindowMs?: number;
+
   // Settles once the harness may start, such as when its report socket
   // listens; a rejection ends the harness before it starts.
   readonly ready?: Promise<void>;

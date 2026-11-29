@@ -1,5 +1,6 @@
 import type { HarnessExit, HarnessHandle, LaunchTicket } from '@atc/plugin-api';
 import { AtcError } from '@atcx/contract/light';
+import { systemClock } from '@zgeoff/std';
 import { P, match } from 'ts-pattern';
 import type {
   ImpPort,
@@ -51,6 +52,9 @@ export function createImpHarness(
   let cols = start.cols;
   let rows = start.rows;
   let failures = 0;
+
+  // When the first failed reconnect of the current streak happened; null while connected.
+  let streakStartedAtMs: number | null = null;
 
   // Connections in a row that a handler of ours ended. A start never clears
   // it, since the next start can fail the same way.
@@ -172,11 +176,28 @@ export function createImpHarness(
     });
   };
 
+  // Once the delays run out, a host that stays unreachable keeps getting a fixed delay until
+  // the window since the streak's first failure has passed.
+  const pickSteadyDelay = (startedAtMs: number | null): number | undefined => {
+    const steadyDelay = host.steadyReconnectDelayMs;
+    const window = host.reattachWindowMs;
+
+    if (steadyDelay === undefined || window === undefined || startedAtMs === null) {
+      return undefined;
+    }
+
+    return systemClock.now() - startedAtMs < window ? steadyDelay : undefined;
+  };
+
   const scheduleReconnect = (
     outcome: Exclude<ImpSessionOutcome, { kind: 'exit' }>,
     delay: number | null,
   ): void => {
-    const wait = delay ?? host.reconnectDelaysMs[failures];
+    if (delay === null) {
+      streakStartedAtMs ??= systemClock.now();
+    }
+
+    const wait = delay ?? host.reconnectDelaysMs[failures] ?? pickSteadyDelay(streakStartedAtMs);
 
     if (wait === undefined) {
       emitExit({ exitCode: 1, reason: 'ended', detail: formatOutcome(outcome) });
@@ -359,6 +380,7 @@ export function createImpHarness(
     output.applyStart(offsets, state.shouldReplaceScreen());
 
     failures = 0;
+    streakStartedAtMs = null;
 
     // The started event clears the pending kill, so read it first and send the kill
     // after the buffered input.
