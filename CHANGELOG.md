@@ -2,20 +2,28 @@
 
 ## [9.0.0](https://github.com/zgeoff/atc/compare/@zgeoff/atc@8.0.0...@zgeoff/atc@9.0.0) (2026-11-29)
 
-
 ### ⚠ BREAKING CHANGES
 
-* the session state is idle, working, blocked, done, error or exited, where running is now working and needs_you is now blocked. The unread flag is gone: opening a done session or atc_session_mark_read moves it to idle. A blocked session reports its cause as blockedKind, and a failed turn is an error. status.json counts the six states, and the stored event kinds become working, blocked, done and error.
+- the session state is idle, working, blocked, done, error or exited, where running is now working
+  and needs_you is now blocked. The unread flag is gone: opening a done session or
+  atc_session_mark_read moves it to idle. A blocked session reports its cause as blockedKind, and a
+  failed turn is an error. status.json counts the six states, and the stored event kinds become
+  working, blocked, done and error.
 
 ### Features
 
-* **mcp:** answer codex and grok menus with atc_terminal_choose ([#1438](https://github.com/zgeoff/atc/issues/1438)) ([cb20d94](https://github.com/zgeoff/atc/commit/cb20d9460aee3fea9bdcdc78c4d5622065ec1aa9))
-* report session state in the program status protocol's words ([#1435](https://github.com/zgeoff/atc/issues/1435)) ([672c33f](https://github.com/zgeoff/atc/commit/672c33f2f48beaf3b00451db88bd8fed9a6d2115))
-
+- **mcp:** answer codex and grok menus with atc_terminal_choose
+  ([#1438](https://github.com/zgeoff/atc/issues/1438))
+  ([cb20d94](https://github.com/zgeoff/atc/commit/cb20d9460aee3fea9bdcdc78c4d5622065ec1aa9))
+- report session state in the program status protocol's words
+  ([#1435](https://github.com/zgeoff/atc/issues/1435))
+  ([672c33f](https://github.com/zgeoff/atc/commit/672c33f2f48beaf3b00451db88bd8fed9a6d2115))
 
 ### Bug Fixes
 
-* **verify:** flag only the features a change can reach ([#1421](https://github.com/zgeoff/atc/issues/1421)) ([a4e540b](https://github.com/zgeoff/atc/commit/a4e540bd10a0e3e39cd000a5bdc2aef068c418c2))
+- **verify:** flag only the features a change can reach
+  ([#1421](https://github.com/zgeoff/atc/issues/1421))
+  ([a4e540b](https://github.com/zgeoff/atc/commit/a4e540bd10a0e3e39cd000a5bdc2aef068c418c2))
 
 ## [8.0.0](https://github.com/zgeoff/atc/compare/@zgeoff/atc@7.27.1...@zgeoff/atc@8.0.0) (2026-11-27)
 
