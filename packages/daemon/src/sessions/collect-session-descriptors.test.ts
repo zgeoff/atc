@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import type { SessionID } from '@atcx/contract';
 import { toDaemonID, toSessionID } from '@atcx/contract';
 import type { ExecutionTarget } from '../fleet/build-execution-targets';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
@@ -27,9 +28,18 @@ function setupTest() {
   };
 
   const createAndCollect = (targets: readonly ExecutionTarget[], sessions: readonly Session[]) =>
-    collectSessionDescriptors(createRegistry(targets, sessions), store);
+    collectSessionDescriptors(createRegistry(targets, sessions), store, () => false);
 
-  return { createAndCollect };
+  const createAndCollectWithUnconfirmed = (
+    targets: readonly ExecutionTarget[],
+    sessions: readonly Session[],
+    unconfirmedEnds: ReadonlySet<SessionID>,
+  ) =>
+    collectSessionDescriptors(createRegistry(targets, sessions), store, (id) =>
+      unconfirmedEnds.has(id),
+    );
+
+  return { createAndCollect, createAndCollectWithUnconfirmed };
 }
 
 test('it lists no host for a session whose provider reports none', () => {
@@ -362,4 +372,54 @@ test('it lists no records for a session that holds none', () => {
   );
 
   expect(descriptor).not.toContainKey('statusRecords');
+});
+
+test('it marks the end of an exited session in the unconfirmed set as not confirmed', () => {
+  const ctx = setupTest();
+
+  const [descriptor] = ctx.createAndCollectWithUnconfirmed(
+    [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider: null })],
+    [
+      buildMockSession({
+        id: toSessionID('s-1'),
+        target: 'local',
+        targetIdentity: 'local-pty:test',
+        state: 'exited',
+      }),
+    ],
+    new Set([toSessionID('s-1')]),
+  );
+
+  expect(descriptor?.lifecycle).toStrictEqual({
+    desired: 'run',
+    vm: 'none',
+    harness: 'exited',
+    attachment: 'local',
+    endConfirmed: false,
+  });
+});
+
+test('it marks the end of an exited session outside the unconfirmed set as confirmed', () => {
+  const ctx = setupTest();
+
+  const [descriptor] = ctx.createAndCollectWithUnconfirmed(
+    [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider: null })],
+    [
+      buildMockSession({
+        id: toSessionID('s-1'),
+        target: 'local',
+        targetIdentity: 'local-pty:test',
+        state: 'exited',
+      }),
+    ],
+    new Set(),
+  );
+
+  expect(descriptor?.lifecycle).toStrictEqual({
+    desired: 'run',
+    vm: 'none',
+    harness: 'exited',
+    attachment: 'local',
+    endConfirmed: true,
+  });
 });

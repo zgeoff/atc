@@ -735,6 +735,7 @@ export declare const DAEMON_CONTRACT: {
                         local: "local";
                         reattaching: "reattaching";
                     }>;
+                    endConfirmed: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>;
                 model: z.ZodOptional<z.ZodString>;
                 pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -886,6 +887,7 @@ export declare const DAEMON_CONTRACT: {
                         local: "local";
                         reattaching: "reattaching";
                     }>;
+                    endConfirmed: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>;
                 model: z.ZodOptional<z.ZodString>;
                 pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -1230,6 +1232,7 @@ export declare const DAEMON_CONTRACT: {
                         local: "local";
                         reattaching: "reattaching";
                     }>;
+                    endConfirmed: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>;
                 model: z.ZodOptional<z.ZodString>;
                 pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -1542,6 +1545,7 @@ export declare const DAEMON_CONTRACT: {
                     vm: "asleep" | "awake" | "none" | "unknown";
                     harness: "exited" | "running" | "suspended";
                     attachment: "attached" | "detached" | "local" | "reattaching";
+                    endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
                 pluginDirs?: readonly string[] | undefined;
@@ -1603,6 +1607,7 @@ export declare const DAEMON_CONTRACT: {
                     vm: "asleep" | "awake" | "none" | "unknown";
                     harness: "exited" | "running" | "suspended";
                     attachment: "attached" | "detached" | "local" | "reattaching";
+                    endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
                 pluginDirs?: readonly string[] | undefined;
@@ -1664,6 +1669,7 @@ export declare const DAEMON_CONTRACT: {
                     vm: "asleep" | "awake" | "none" | "unknown";
                     harness: "exited" | "running" | "suspended";
                     attachment: "attached" | "detached" | "local" | "reattaching";
+                    endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
                 pluginDirs?: readonly string[] | undefined;
@@ -1725,6 +1731,7 @@ export declare const DAEMON_CONTRACT: {
                     vm: "asleep" | "awake" | "none" | "unknown";
                     harness: "exited" | "running" | "suspended";
                     attachment: "attached" | "detached" | "local" | "reattaching";
+                    endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
                 pluginDirs?: readonly string[] | undefined;
@@ -1914,6 +1921,7 @@ export declare const DAEMON_CONTRACT: {
                     vm: "asleep" | "awake" | "none" | "unknown";
                     harness: "exited" | "running" | "suspended";
                     attachment: "attached" | "detached" | "local" | "reattaching";
+                    endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
                 pluginDirs?: readonly string[] | undefined;
@@ -1975,6 +1983,7 @@ export declare const DAEMON_CONTRACT: {
                     vm: "asleep" | "awake" | "none" | "unknown";
                     harness: "exited" | "running" | "suspended";
                     attachment: "attached" | "detached" | "local" | "reattaching";
+                    endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
                 pluginDirs?: readonly string[] | undefined;
@@ -2036,6 +2045,7 @@ export declare const DAEMON_CONTRACT: {
                     vm: "asleep" | "awake" | "none" | "unknown";
                     harness: "exited" | "running" | "suspended";
                     attachment: "attached" | "detached" | "local" | "reattaching";
+                    endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
                 pluginDirs?: readonly string[] | undefined;
@@ -2097,6 +2107,7 @@ export declare const DAEMON_CONTRACT: {
                     vm: "asleep" | "awake" | "none" | "unknown";
                     harness: "exited" | "running" | "suspended";
                     attachment: "attached" | "detached" | "local" | "reattaching";
+                    endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
                 pluginDirs?: readonly string[] | undefined;
@@ -2629,6 +2640,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 local: "local";
                 reattaching: "reattaching";
             }>;
+            endConfirmed: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>;
         model: z.ZodOptional<z.ZodString>;
         pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -2736,6 +2748,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 local: "local";
                 reattaching: "reattaching";
             }>;
+            endConfirmed: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>;
         model: z.ZodOptional<z.ZodString>;
         pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -2843,6 +2856,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 local: "local";
                 reattaching: "reattaching";
             }>;
+            endConfirmed: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>;
         model: z.ZodOptional<z.ZodString>;
         pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -2950,6 +2964,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 local: "local";
                 reattaching: "reattaching";
             }>;
+            endConfirmed: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>;
         model: z.ZodOptional<z.ZodString>;
         pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -3670,6 +3685,7 @@ export declare const DAEMON_SHAPES: {
                     local: "local";
                     reattaching: "reattaching";
                 }>;
+                endConfirmed: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>;
             model: z.ZodOptional<z.ZodString>;
             pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -3777,6 +3793,7 @@ export declare const DAEMON_SHAPES: {
                     local: "local";
                     reattaching: "reattaching";
                 }>;
+                endConfirmed: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>;
             model: z.ZodOptional<z.ZodString>;
             pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -3885,6 +3902,7 @@ export declare const DAEMON_SHAPES: {
                     local: "local";
                     reattaching: "reattaching";
                 }>;
+                endConfirmed: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>;
             model: z.ZodOptional<z.ZodString>;
             pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -4387,6 +4405,7 @@ export declare const FLEET_CONTRACT: {
                         local: "local";
                         reattaching: "reattaching";
                     }>;
+                    endConfirmed: import("zod").ZodOptional<import("zod").ZodBoolean>;
                 }, import("zod/v4/core").$strip>;
                 model: import("zod").ZodOptional<import("zod").ZodString>;
                 pluginDirs: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
@@ -4509,6 +4528,7 @@ export declare const FLEET_CONTRACT: {
                         local: "local";
                         reattaching: "reattaching";
                     }>;
+                    endConfirmed: import("zod").ZodOptional<import("zod").ZodBoolean>;
                 }, import("zod/v4/core").$strip>;
                 model: import("zod").ZodOptional<import("zod").ZodString>;
                 pluginDirs: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
@@ -4660,6 +4680,7 @@ export declare const FLEET_CONTRACT: {
                         local: "local";
                         reattaching: "reattaching";
                     }>;
+                    endConfirmed: import("zod").ZodOptional<import("zod").ZodBoolean>;
                 }, import("zod/v4/core").$strip>;
                 model: import("zod").ZodOptional<import("zod").ZodString>;
                 pluginDirs: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
@@ -5269,6 +5290,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                         local: "local";
                         reattaching: "reattaching";
                     }>;
+                    endConfirmed: import("zod").ZodOptional<import("zod").ZodBoolean>;
                 }, import("zod/v4/core").$strip>;
                 model: import("zod").ZodOptional<import("zod").ZodString>;
                 pluginDirs: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
@@ -5378,6 +5400,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                         local: "local";
                         reattaching: "reattaching";
                     }>;
+                    endConfirmed: import("zod").ZodOptional<import("zod").ZodBoolean>;
                 }, import("zod/v4/core").$strip>;
                 model: import("zod").ZodOptional<import("zod").ZodString>;
                 pluginDirs: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
@@ -5528,6 +5551,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                         local: "local";
                         reattaching: "reattaching";
                     }>;
+                    endConfirmed: import("zod").ZodOptional<import("zod").ZodBoolean>;
                 }, import("zod/v4/core").$strip>;
                 model: import("zod").ZodOptional<import("zod").ZodString>;
                 pluginDirs: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
@@ -6063,6 +6087,7 @@ export declare const GATEWAY_SHAPES: {
                     local: "local";
                     reattaching: "reattaching";
                 }>;
+                endConfirmed: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>;
             model: z.ZodOptional<z.ZodString>;
             pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -6182,6 +6207,7 @@ export declare const GATEWAY_SHAPES: {
                     local: "local";
                     reattaching: "reattaching";
                 }>;
+                endConfirmed: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>;
             model: z.ZodOptional<z.ZodString>;
             pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -6291,6 +6317,7 @@ export declare const GATEWAY_SHAPES: {
                     local: "local";
                     reattaching: "reattaching";
                 }>;
+                endConfirmed: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>;
             model: z.ZodOptional<z.ZodString>;
             pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -7094,6 +7121,7 @@ export declare const SPAWN_ANSWER_SCHEMA: z.ZodObject<{
                 local: "local";
                 reattaching: "reattaching";
             }>;
+            endConfirmed: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>;
         model: z.ZodOptional<z.ZodString>;
         pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -7319,6 +7347,7 @@ export declare const SESSION_DESCRIPTOR_FIELDS_SCHEMA: z.ZodObject<{
             local: "local";
             reattaching: "reattaching";
         }>;
+        endConfirmed: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>;
     model: z.ZodOptional<z.ZodString>;
     pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -7427,6 +7456,7 @@ export declare const SESSION_DESCRIPTOR_SCHEMA: z.ZodObject<{
             local: "local";
             reattaching: "reattaching";
         }>;
+        endConfirmed: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>;
     model: z.ZodOptional<z.ZodString>;
     pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -7468,6 +7498,7 @@ export declare const SESSION_LIFECYCLE_SCHEMA: z.ZodObject<{
         local: "local";
         reattaching: "reattaching";
     }>;
+    endConfirmed: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strip>;
 export type SessionLifecycle = Readonly<z.output<typeof SESSION_LIFECYCLE_SCHEMA>>;
 

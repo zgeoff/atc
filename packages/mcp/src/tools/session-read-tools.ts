@@ -164,7 +164,8 @@ const SESSION_GET_ENTRY: Readonly<Record<string, unknown>> = {
     },
     lifecycle: {
       type: 'object',
-      description: "the wanted and actual state of the session's host, harness and attachment",
+      description:
+        "the wanted and actual state of the session's host, harness and attachment. When harness is exited, endConfirmed is false if atc did not see the agent exit, such as after a host stopped answering, so the process may still run on the host and the session may be resumable; it is true for an exit atc saw, and absent while the harness is running or suspended",
       properties: {
         desired: {
           type: 'string',
@@ -175,6 +176,11 @@ const SESSION_GET_ENTRY: Readonly<Record<string, unknown>> = {
           type: 'string',
           description:
             'the state of the agent process: running, suspended or exited; a later daemon may add a value',
+        },
+        endConfirmed: {
+          type: 'boolean',
+          description:
+            'present only when harness is exited: false while atc has not seen the agent exit, so the process may still run on the host; true for an exit atc saw. Absent on a daemon that predates it',
         },
       },
     },
@@ -256,7 +262,7 @@ export const SESSION_READ_TOOLS: readonly MCPToolDefinition[] = [
     annotations: TOOL_ANNOTATIONS.readOnly,
     scope: 'read',
     description:
-      'Read one session: its entry as atc_sessions_list shows it, the prompt it was spawned with, when atc last recorded activity for it, pending (an object with the agent\'s notification text while it is blocked, such as "Claude needs your permission"; never a menu\'s options), result (the final reply of its latest finished turn) and sessionRecord (the scope atc recorded for it). atc_terminal_choose reads and answers the menu of a session, such as a permission prompt; a person answers a menu it cannot read in the TUI. An unknown session, or one a remote client cannot reach, is refused with no_such_session.',
+      'Read one session: its entry as atc_sessions_list shows it (lifecycle.endConfirmed is false when the harness is exited and atc did not see the agent exit, so the agent may still run on its host), the prompt it was spawned with, when atc last recorded activity for it, pending (an object with the agent\'s notification text while it is blocked, such as "Claude needs your permission"; never a menu\'s options), result (the final reply of its latest finished turn) and sessionRecord (the scope atc recorded for it). atc_terminal_choose reads and answers the menu of a session, such as a permission prompt; a person answers a menu it cannot read in the TUI. An unknown session, or one a remote client cannot reach, is refused with no_such_session.',
     inputSchema: SESSION_INPUT,
     outputSchema: SESSION_GET_OUTPUT,
   },

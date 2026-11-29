@@ -141,7 +141,7 @@ test('it lists the fleet tools', async () => {
               "openWorldHint": false,
               "readOnlyHint": true,
             },
-            "description": "List the sessions atc hosts, or every daemon's sessions under the gateway, with each one's id, name, directory, agent, state, kind, progress and pinned flag, and the parent of each sub-session. For one session's pending prompt and last reply, use atc_session_get. state is idle (the agent waits for a prompt and has nothing unseen), working (the agent is working), blocked (the agent waits for a person, such as at a permission prompt; kind says what for, permission, question or auth, and is absent when atc does not know), done (a turn ended and no one has looked yet; opening the session in the terminal UI or atc_session_mark_read moves it to idle), error (the last turn failed; it stays until the next prompt, and lastMsg holds the failure) or exited (no live process: it ended, or it sleeps inside a suspended host). The list keeps the order atc holds the sessions in and does not put pinned sessions first. A remote client sees only the sessions whose whole tree it reaches. Under the gateway, daemons holds each daemon's state, so a daemon that is down never reads as one with no sessions.",
+            "description": "List the sessions atc hosts, or every daemon's sessions under the gateway, with each one's id, name, directory, agent, state, kind, progress and pinned flag, and the parent of each sub-session. For one session's pending prompt and last reply, use atc_session_get. state is idle (the agent waits for a prompt and has nothing unseen), working (the agent is working), blocked (the agent waits for a person, such as at a permission prompt; kind says what for, permission, question or auth, and is absent when atc does not know), done (a turn ended and no one has looked yet; opening the session in the terminal UI or atc_session_mark_read moves it to idle), error (the last turn failed; it stays until the next prompt, and lastMsg holds the failure) or exited (atc holds no live process: it ended, it sleeps inside a suspended host, or atc lost its connection to the host, so the agent may still run there; read lifecycle.endConfirmed, which is false when atc did not see the agent exit, true when it did, and absent unless lifecycle.harness is exited). The list keeps the order atc holds the sessions in and does not put pinned sessions first. A remote client sees only the sessions whose whole tree it reaches. Under the gateway, daemons holds each daemon's state, so a daemon that is down never reads as one with no sessions.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -223,7 +223,7 @@ test('it lists the fleet tools', async () => {
                         "type": "string",
                       },
                       "lifecycle": {
-                        "description": "the wanted and actual state of the session's host, harness and attachment",
+                        "description": "the wanted and actual state of the session's host, harness and attachment. When harness is exited, endConfirmed is false if atc did not see the agent exit, such as after a host stopped answering, so the process may still run on the host and the session may be resumable; it is true for an exit atc saw, and absent while the harness is running or suspended",
                         "type": "object",
                       },
                       "locator": {
@@ -566,7 +566,7 @@ test('it lists the fleet tools', async () => {
                   "type": "string",
                 },
                 "lifecycle": {
-                  "description": "the wanted and actual state of the session's host, harness and attachment",
+                  "description": "the wanted and actual state of the session's host, harness and attachment. When harness is exited, endConfirmed is false if atc did not see the agent exit, such as after a host stopped answering, so the process may still run on the host and the session may be resumable; it is true for an exit atc saw, and absent while the harness is running or suspended",
                   "type": "object",
                 },
                 "locator": {
@@ -1754,7 +1754,7 @@ test('it lists the fleet tools', async () => {
               "openWorldHint": false,
               "readOnlyHint": true,
             },
-            "description": "Read one session: its entry as atc_sessions_list shows it, the prompt it was spawned with, when atc last recorded activity for it, pending (an object with the agent's notification text while it is blocked, such as "Claude needs your permission"; never a menu's options), result (the final reply of its latest finished turn) and sessionRecord (the scope atc recorded for it). atc_terminal_choose reads and answers the menu of a session, such as a permission prompt; a person answers a menu it cannot read in the TUI. An unknown session, or one a remote client cannot reach, is refused with no_such_session.",
+            "description": "Read one session: its entry as atc_sessions_list shows it (lifecycle.endConfirmed is false when the harness is exited and atc did not see the agent exit, so the agent may still run on its host), the prompt it was spawned with, when atc last recorded activity for it, pending (an object with the agent's notification text while it is blocked, such as "Claude needs your permission"; never a menu's options), result (the final reply of its latest finished turn) and sessionRecord (the scope atc recorded for it). atc_terminal_choose reads and answers the menu of a session, such as a permission prompt; a person answers a menu it cannot read in the TUI. An unknown session, or one a remote client cannot reach, is refused with no_such_session.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -1860,11 +1860,15 @@ test('it lists the fleet tools', async () => {
                       "type": "string",
                     },
                     "lifecycle": {
-                      "description": "the wanted and actual state of the session's host, harness and attachment",
+                      "description": "the wanted and actual state of the session's host, harness and attachment. When harness is exited, endConfirmed is false if atc did not see the agent exit, such as after a host stopped answering, so the process may still run on the host and the session may be resumable; it is true for an exit atc saw, and absent while the harness is running or suspended",
                       "properties": {
                         "desired": {
                           "description": "what the operator asked for: run, sleep or stop; a later daemon may add a value",
                           "type": "string",
+                        },
+                        "endConfirmed": {
+                          "description": "present only when harness is exited: false while atc has not seen the agent exit, so the process may still run on the host; true for an exit atc saw. Absent on a daemon that predates it",
+                          "type": "boolean",
                         },
                         "harness": {
                           "description": "the state of the agent process: running, suspended or exited; a later daemon may add a value",
