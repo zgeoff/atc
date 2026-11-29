@@ -152,14 +152,15 @@ that hears nothing within a few missed pings. impd's own ping timeout closes onl
 such a socket, and a resize sent into it never reaches the process. Every reattach carries the
 viewer's current size, and impd sizes the running process's terminal to it.
 
-The first reconnects wait 250 ms, 1 s, 2 s, 4 s and 8 s. When impd stays unreachable past those, the
-daemon keeps trying every 30 s until 10 minutes have passed since the first failed reconnect, and
-the session stays `reattaching` meanwhile. A restart of impd, such as an upgrade, puts its imps to
-sleep and takes longer than the first delays. Only when the window ends does the harness end as
-`ended`. A reconnect that succeeds starts a new window. An `INVALID_RESUME` refusal gets a fresh
-attach at once, as above. Any other refusal from impd, a bad answer or an authorization failure ends
-the harness at once, with no retry. The provider's `steadyReconnectDelayMs` and `reattachWindowMs`
-options set the 30 s and the 10 minutes.
+The first reconnects follow a short list of delays. When impd stays unreachable past those, the
+daemon keeps trying at a steady delay until a window has passed since the first failed reconnect,
+and the session stays `reattaching` meanwhile. A restart of impd, such as an upgrade, puts its imps
+to sleep and outlasts the short delays. The harness ends as `ended` when the window ends. A
+reconnect that succeeds starts a new window. An `INVALID_RESUME` refusal gets a fresh attach at
+once, as above. Any other refusal from impd, a bad answer or an authorization failure ends the
+harness at once, with no retry. The provider's `reconnectDelaysMs`, `steadyReconnectDelayMs` and
+`reattachWindowMs` options set the delays and the window, and their defaults are in
+[create-imp-provider.ts](../../../packages/execution/imp/src/create-imp-provider.ts).
 
 impd's answer to the reconnect decides how the harness ended:
 
