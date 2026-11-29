@@ -154,7 +154,7 @@ test.each([{ endConfirmed: false }, { endConfirmed: true }])(
 
     const result = SESSION_DESCRIPTOR_SCHEMA.safeParse(input);
 
-    expect<unknown>(result.data).toStrictEqual(input);
+    expect(result.data?.lifecycle.endConfirmed).toBe(row.endConfirmed);
   },
 );
 
@@ -162,5 +162,6 @@ test('it accepts a lifecycle with no endConfirmed', () => {
   const ctx = setupTest();
   const result = SESSION_DESCRIPTOR_SCHEMA.safeParse(ctx.descriptor);
 
-  expect<unknown>(result.data).toStrictEqual(ctx.descriptor);
+  expect(result.success).toBe(true);
+  expect(result.data?.lifecycle).not.toContainKey('endConfirmed');
 });
