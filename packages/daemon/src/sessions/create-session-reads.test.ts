@@ -126,7 +126,7 @@ test('it reads the message a session waits on as pending', async () => {
     rows: 24,
   });
 
-  ctx.manager.updateAttention(session.id, 'needs_you', 'Allow the edit?');
+  ctx.manager.updateAttention(session.id, 'blocked', 'Allow the edit?');
 
   const record = await ctx.reads.readSessionRecord(session.id, null);
 

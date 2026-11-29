@@ -20,7 +20,7 @@ export interface FleetBarDepsSource {
 export function createFleetBarDeps(source: FleetBarDepsSource): FleetBarLayerDeps {
   return {
     isShown: source.isShown,
-    isSpinning: () => source.mirror.sessions.some((session) => session.state === 'running'),
+    isSpinning: () => source.mirror.sessions.some((session) => session.state === 'working'),
     readBar: (cols, spinnerFrame) => {
       const links = source.links();
       const daemons = links.listDaemons();

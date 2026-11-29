@@ -104,7 +104,7 @@ test('it writes the bridge mod of a running remote session whose tap stays gone 
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
   ctx.taps.attach(id, ctx.client);
   ctx.taps.removeSession(id);
   ctx.clock.advance(30_000);
@@ -139,7 +139,7 @@ test('it writes the bridge mod of a remote session whose tap never attaches in t
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
   void ctx.revival.watchAgentStart(id);
   ctx.clock.advance(10_000);
 
@@ -167,7 +167,7 @@ test('it plans each write of the mod with the time of that write', async () => {
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
   void ctx.revival.watchAgentStart(id);
   ctx.clock.advance(10_000);
 
@@ -203,7 +203,7 @@ test('it holds an agent start until the mod is written again when no tap attache
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
 
   const order: string[] = [];
 
@@ -251,7 +251,7 @@ test('it holds an agent start that comes while the daemon waits for a lost tap',
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
   ctx.taps.attach(id, ctx.client);
   ctx.taps.removeSession(id);
 
@@ -300,7 +300,7 @@ test('it lets an agent start go on as soon as its tap attaches', async () => {
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
 
   const order: string[] = [];
 
@@ -339,7 +339,7 @@ test('it lets an agent start go on at once when its tap is already attached', as
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
   ctx.taps.attach(id, ctx.client);
 
   await ctx.revival.watchAgentStart(id);
@@ -364,7 +364,7 @@ test('it lets an agent start go on at once for a session on the daemon machine',
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
 
   await ctx.revival.watchAgentStart(id);
 
@@ -388,7 +388,7 @@ test('it lets a held agent start go on when the revival stops', async () => {
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
 
   const order: string[] = [];
 
@@ -425,7 +425,7 @@ test('it writes nothing when a tap attaches in the 10 s after the agent starts',
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
   void ctx.revival.watchAgentStart(id);
   ctx.clock.advance(5000);
   ctx.taps.attach(id, ctx.client);
@@ -449,7 +449,7 @@ test('it records a note in the session events when it writes the mod again', asy
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
   ctx.taps.attach(id, ctx.client);
   ctx.taps.detachAll(ctx.client);
   ctx.clock.advance(30_000);
@@ -486,7 +486,7 @@ test('it writes nothing when a tap attaches again before the wait ends', () => {
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
   ctx.taps.attach(id, ctx.client);
   ctx.taps.removeSession(id);
   ctx.clock.advance(10_000);
@@ -511,7 +511,7 @@ test('it logs each write in the daemon log', async () => {
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
   ctx.taps.attach(id, ctx.client);
   ctx.taps.removeSession(id);
   ctx.clock.advance(30_000);
@@ -538,7 +538,7 @@ test('it writes the mod once a session that slept through the wait wakes', async
     rows: 24,
   });
 
-  const session = buildMockSession({ id, pty, state: 'running' });
+  const session = buildMockSession({ id, pty, state: 'working' });
 
   ctx.sessions.push(session);
   ctx.taps.attach(id, ctx.client);
@@ -578,7 +578,7 @@ test('it logs a failed write, notes nothing, and writes again after a later tap 
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
   ctx.taps.attach(id, ctx.client);
   ctx.taps.removeSession(id);
   ctx.clock.advance(30_000);
@@ -615,7 +615,7 @@ test('it writes nothing for a session on the daemon machine', () => {
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
   ctx.taps.attach(id, ctx.client);
   ctx.taps.removeSession(id);
   ctx.clock.advance(30_000);
@@ -639,7 +639,7 @@ test('it waits at most 30 min between writes', async () => {
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
 
   for (let loss = 1; loss <= 8; loss += 1) {
     ctx.taps.attach(id, ctx.client);
@@ -672,7 +672,7 @@ test('it waits 30 s from the latest tap loss', () => {
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
   ctx.taps.attach(id, ctx.client);
   ctx.taps.removeSession(id);
   ctx.clock.advance(20_000);
@@ -699,7 +699,7 @@ test('it writes nothing for a session whose agent process ended', () => {
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
   ctx.ended.add(id);
   ctx.taps.attach(id, ctx.client);
   ctx.taps.removeSession(id);
@@ -724,7 +724,7 @@ test('it writes nothing and keeps waiting while the host sleeps', () => {
   const ctx = setupTest({ remote: true });
   const id = toSessionID('s-bridge');
 
-  ctx.sessions.push(buildMockSession({ id, pty: null, state: 'running', suspended: true }));
+  ctx.sessions.push(buildMockSession({ id, pty: null, state: 'working', suspended: true }));
   ctx.taps.attach(id, ctx.client);
   ctx.taps.removeSession(id);
   ctx.clock.advance(30_000);
@@ -748,7 +748,7 @@ test('it doubles the wait after each write for a session that keeps losing its t
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
   ctx.taps.attach(id, ctx.client);
   ctx.taps.removeSession(id);
   ctx.clock.advance(30_000);
@@ -787,7 +787,7 @@ test('it writes again after the doubled wait for a tap lost while a write was un
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
   ctx.taps.attach(id, ctx.client);
   ctx.taps.removeSession(id);
   ctx.clock.advance(30_000);
@@ -821,7 +821,7 @@ test('it writes again after the doubled wait when no tap attaches after a write'
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
   ctx.taps.attach(id, ctx.client);
   ctx.taps.removeSession(id);
   ctx.clock.advance(30_000);
@@ -854,7 +854,7 @@ test('it writes nothing more once a tap attaches after a write', async () => {
     rows: 24,
   });
 
-  ctx.sessions.push(buildMockSession({ id, pty, state: 'running' }));
+  ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
   ctx.taps.attach(id, ctx.client);
   ctx.taps.removeSession(id);
   ctx.clock.advance(30_000);

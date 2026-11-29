@@ -16,7 +16,13 @@ interface ScreenDetectionDeps {
 
   readonly recordNeedsInput: (sessionID: SessionID, message: string) => Promise<boolean>;
 
+  readonly reapplyStatus: (sessionID: SessionID) => void;
+
   readonly onDetectSkipped?: ((sessionID: SessionID) => void) | undefined;
+}
+
+interface ScreenDetectorTiming {
+  readonly untilAgentStart: boolean;
 }
 
 export interface ScreenDetection {
@@ -29,6 +35,7 @@ export function createScreenDetection(deps: ScreenDetectionDeps): ScreenDetectio
   const clock = deps.clock;
   const findRuntime = deps.findRuntime;
   const recordNeedsInput = deps.recordNeedsInput;
+  const reapplyStatus = deps.reapplyStatus;
   const onDetectSkipped = deps.onDetectSkipped;
 
   const findDetector = (sessionID: SessionID) => {
@@ -37,6 +44,20 @@ export function createScreenDetection(deps: ScreenDetectionDeps): ScreenDetectio
     return session === undefined
       ? null
       : (manager.findSessionAdapter(session)?.screenDetector ?? null);
+  };
+
+  // The agent's own reports replace the screen guesses. Before the agent starts, the screen
+  // keeps reading for start-up dialogs, which no report shows.
+  const isScreenSilent = (
+    sessionID: SessionID,
+    detector: ScreenDetectorTiming,
+    runtime: SessionRuntime,
+  ): boolean => {
+    if (detector.untilAgentStart) {
+      return runtime.startedAt !== null;
+    }
+
+    return manager.sessions.find((x) => x.id === sessionID)?.isStatusReporting === true;
   };
 
   const applyScreenJudgment = async (sessionID: SessionID): Promise<void> => {
@@ -50,26 +71,25 @@ export function createScreenDetection(deps: ScreenDetectionDeps): ScreenDetectio
 
     const screen = await model.captureText();
 
-    if (detector.untilAgentStart && runtime.startedAt !== null) {
+    if (isScreenSilent(sessionID, detector, runtime)) {
       return;
     }
 
     const judgment = detector.detectAttention(screen.text);
 
-    if (judgment === 'needs-input') {
+    if (judgment === 'blocked') {
       const before = manager.sessions.find((x) => x.id === sessionID);
       const doneMsg = before?.state === 'done' ? before.lastMsg : null;
-      const isFlagged = manager.updateAttention(sessionID, 'needs_you', NEEDS_INPUT_MESSAGE);
+      const isFlagged = manager.updateAttention(sessionID, 'blocked', NEEDS_INPUT_MESSAGE);
 
       if (isFlagged) {
         runtime.needsYouFromScreen = true;
         runtime.doneMsgUnderScreen = doneMsg;
       }
 
-      const isStillNeedsYou =
-        manager.sessions.find((x) => x.id === sessionID)?.state === 'needs_you';
+      const isStillBlocked = manager.sessions.find((x) => x.id === sessionID)?.state === 'blocked';
 
-      if (isFlagged || (runtime.needsInputUnrecorded && isStillNeedsYou)) {
+      if (isFlagged || (runtime.needsInputUnrecorded && isStillBlocked)) {
         runtime.needsInputUnrecorded = false;
 
         if (!(await recordNeedsInput(sessionID, NEEDS_INPUT_MESSAGE))) {
@@ -88,9 +108,19 @@ export function createScreenDetection(deps: ScreenDetectionDeps): ScreenDetectio
     runtime: SessionRuntime,
     message: string,
   ): boolean => {
+    // A session that reports takes its state from its root record once the dialog is gone.
+    if (runtime.statusRecords.findRoot() !== null) {
+      runtime.needsYouFromScreen = false;
+      runtime.doneMsgUnderScreen = null;
+
+      reapplyStatus(sessionID);
+
+      return true;
+    }
+
     const isLowered =
       runtime.doneMsgUnderScreen === null
-        ? manager.updateAttention(sessionID, 'running', message)
+        ? manager.updateAttention(sessionID, 'working', message)
         : manager.updateAttention(sessionID, 'done', runtime.doneMsgUnderScreen);
 
     runtime.needsYouFromScreen = false;
@@ -118,7 +148,7 @@ export function createScreenDetection(deps: ScreenDetectionDeps): ScreenDetectio
         return;
       }
 
-      if (detector.untilAgentStart && runtime.startedAt !== null) {
+      if (isScreenSilent(sessionID, detector, runtime)) {
         return;
       }
 

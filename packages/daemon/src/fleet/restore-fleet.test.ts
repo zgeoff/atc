@@ -122,9 +122,9 @@ test('it lists every restored session under the session id its row holds', async
 });
 
 test.each([
-  { saved: 'a finished turn', kinds: ['prompt-submitted', 'turn-done'] },
-  { saved: 'a permission prompt', kinds: ['prompt-submitted', 'needs-input'] },
-  { saved: 'a turn still under way', kinds: ['prompt-submitted'] },
+  { saved: 'a finished turn', kinds: ['working', 'done'] },
+  { saved: 'a permission prompt', kinds: ['working', 'blocked'] },
+  { saved: 'a turn still under way', kinds: ['working'] },
   { saved: 'no turn', kinds: ['started'] },
 ] as const)('it revives a session saved after $saved as done', async (row) => {
   const ctx = await setupTest();
@@ -157,7 +157,7 @@ test.each([
   expect(
     ctx.manager.sessions.map((session) => [
       session.id,
-      session.kind,
+      session.mode,
       session.state,
       session.lastMsg,
     ]),
@@ -508,7 +508,7 @@ test('it starts no terminal on a later restore for a session an earlier restore 
   await restored.settled;
 
   expect(planSpawn).toHaveBeenCalledOnce();
-  expect(manager.sessions).toMatchObject([{ id: 's-headless', kind: 'headless', pty: null }]);
+  expect(manager.sessions).toMatchObject([{ id: 's-headless', mode: 'headless', pty: null }]);
   expect(headless.runs.map((run) => run.stopped)).toStrictEqual([false]);
 });
 
@@ -584,7 +584,7 @@ test('it revives on a later restore a session an earlier restore left without a 
 
   await restored.settled;
 
-  expect(manager.sessions).toMatchObject([{ id: 's-headless', kind: 'pty', lastMsg: 'revived' }]);
+  expect(manager.sessions).toMatchObject([{ id: 's-headless', mode: 'pty', lastMsg: 'revived' }]);
 });
 
 test('it starts no terminal for a queued session whose headless turn starts while the restore waits on an earlier session', async () => {
@@ -658,8 +658,8 @@ test('it starts no terminal for a queued session whose headless turn starts whil
   expect(planSpawn).toHaveBeenCalledOnce();
 
   expect(manager.sessions).toMatchObject([
-    { id: 's-first', kind: 'pty' },
-    { id: 's-second', kind: 'headless', pty: null, lastMsg: 'headless turn running' },
+    { id: 's-first', mode: 'pty' },
+    { id: 's-second', mode: 'headless', pty: null, lastMsg: 'headless turn running' },
   ]);
 
   expect(headless.runs.map((run) => run.stopped)).toStrictEqual([false]);
@@ -1215,7 +1215,7 @@ test("it lists the plugin refusal of a session on a remote target once its agent
   });
 
   expect(manager.sessions.find((session) => session.id === toSessionID('s-local'))).toMatchObject({
-    kind: 'pty',
+    mode: 'pty',
     pty: local.harnesses[0],
   });
 
@@ -1354,7 +1354,7 @@ test('it lists and logs the refusal of a session whose imp refuses it with no re
   const refusal = `imp ${ctx.impProvider.getImpName('s-busy')} cannot be used: impd refused the lease (UNAVAILABLE)`;
 
   expect(manager.sessions).toMatchObject([
-    { id: 's-busy', kind: 'headless', state: 'done', pty: null, lastMsg: refusal },
+    { id: 's-busy', mode: 'headless', state: 'done', pty: null, lastMsg: refusal },
   ]);
 
   await waitFor(() => {
@@ -1407,7 +1407,7 @@ test('it revives a session on a later try once its imp stops refusing it', async
 
   await restored.settled;
 
-  expect(manager.sessions).toMatchObject([{ id: 's-busy', kind: 'pty', lastMsg: 'revived' }]);
+  expect(manager.sessions).toMatchObject([{ id: 's-busy', mode: 'pty', lastMsg: 'revived' }]);
 
   await waitFor(() => {
     expect<readonly unknown[]>(ctx.logged).toStrictEqual([
@@ -1677,7 +1677,7 @@ test('it revives on a later restore a session an earlier restore left without a 
 
   await restored.settled;
 
-  expect(manager.sessions).toMatchObject([{ id: 's-busy', kind: 'pty', lastMsg: 'revived' }]);
+  expect(manager.sessions).toMatchObject([{ id: 's-busy', mode: 'pty', lastMsg: 'revived' }]);
   expect(manager.sessions).toBeArrayOfSize(1);
 });
 
@@ -1740,7 +1740,7 @@ test('it never adopts a terminal for a live headless run a later restore finds l
   await restored.settled;
 
   expect(ctx.impProvider.harnesses.length - requests).toBe(0);
-  expect(manager.sessions).toMatchObject([{ id: 's-headless', kind: 'headless', pty: null }]);
+  expect(manager.sessions).toMatchObject([{ id: 's-headless', mode: 'headless', pty: null }]);
 });
 
 test('it restores and persists a live legacy cloud session after an image change', async () => {
@@ -1997,7 +1997,7 @@ test('it restores a listed legacy session when its imp becomes reachable on a la
   expect(refused).toBe("target 'cloud' binding unverified");
 
   expect(manager.sessions).toMatchObject([
-    { id: entry.sessionID, targetIdentity: identity, state: 'running' },
+    { id: entry.sessionID, targetIdentity: identity, state: 'working' },
   ]);
 
   expect(manager.sessions).toBeArrayOfSize(1);
@@ -2531,9 +2531,10 @@ test('it retries a refused local session while a remote session queued before it
 });
 
 test.each([
-  { saved: 'a turn still under way', kinds: ['prompt-submitted'], state: 'running' },
-  { saved: 'a pending prompt', kinds: ['prompt-submitted', 'needs-input'], state: 'needs_you' },
-  { saved: 'a finished turn', kinds: ['prompt-submitted', 'turn-done'], state: 'done' },
+  { saved: 'a turn still under way', kinds: ['working'], state: 'working' },
+  { saved: 'a pending prompt', kinds: ['working', 'blocked'], state: 'blocked' },
+  { saved: 'a failed turn', kinds: ['working', 'error'], state: 'error' },
+  { saved: 'a finished turn', kinds: ['working', 'done'], state: 'done' },
   { saved: 'no turn', kinds: ['started'], state: 'done' },
 ] as const)(
   'it revives a remote session saved after $saved in state $state when its host kept the agent running',
@@ -2586,10 +2587,10 @@ test.each([
     expect(
       ctx.manager.sessions.map((session) => ({
         id: session.id,
-        kind: session.kind,
+        mode: session.mode,
         state: session.state,
       })),
-    ).toStrictEqual([{ id: toSessionID('s-busy'), kind: 'pty', state: row.state }]);
+    ).toStrictEqual([{ id: toSessionID('s-busy'), mode: 'pty', state: row.state }]);
   },
 );
 
@@ -2619,7 +2620,7 @@ test('it revives a remote session saved mid-turn as done when its host starts a 
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-busy'), event: 'Hook', payload: { session_id: 'c-busy' } },
-    { kind: 'prompt-submitted' },
+    { kind: 'working' },
   );
 
   const restored = await restoreFleet({
@@ -2639,10 +2640,10 @@ test('it revives a remote session saved mid-turn as done when its host starts a 
   expect(
     ctx.manager.sessions.map((session) => ({
       id: session.id,
-      kind: session.kind,
+      mode: session.mode,
       state: session.state,
     })),
-  ).toStrictEqual([{ id: toSessionID('s-busy'), kind: 'pty', state: 'done' }]);
+  ).toStrictEqual([{ id: toSessionID('s-busy'), mode: 'pty', state: 'done' }]);
 });
 
 test('it starts the next remote session once the one before it attaches to an agent its host still runs', async () => {

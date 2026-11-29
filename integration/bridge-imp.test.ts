@@ -149,7 +149,7 @@ test("it answers a status read on a remote session's bridge with that session's 
   expect(status).toStrictEqual({
     id: expect.toBeString(),
     ok: true,
-    state: 'running',
+    state: 'working',
     lastMsg: 'started',
   });
 });
@@ -419,8 +419,8 @@ test("it records a remote session's note, needs-input and turn-done after impd c
 
     expect(read['events']).toMatchObject([
       { kind: 'note', label: 'progress', detail: 'after the forward closed' },
-      { kind: 'needs-input', detail: 'Claude needs your permission to use Bash' },
-      { kind: 'turn-done', detail: null },
+      { kind: 'blocked', detail: 'Claude needs your permission to use Bash' },
+      { kind: 'done', detail: null },
     ]);
   });
 

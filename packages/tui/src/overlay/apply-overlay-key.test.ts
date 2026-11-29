@@ -361,7 +361,7 @@ test('it cycles the grouping from flat to repo, to place, and back to flat with 
 test('it binds no key to marking a session read', () => {
   const ctx = setupTest();
 
-  ctx.mirror.upsert(buildMockMirrorSession({ daemon: null, id: 's-1', state: 'needs_you' }));
+  ctx.mirror.upsert(buildMockMirrorSession({ daemon: null, id: 's-1', state: 'blocked' }));
   ctx.press('a');
 
   expect(ctx.sent).toStrictEqual([]);

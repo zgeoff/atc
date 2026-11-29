@@ -15,7 +15,7 @@ test('it parses a webhook subscription to a known event type', () => {
   expect(parsed).toStrictEqual({
     ok: true,
     request: {
-      type: expect.objectContaining({ name: 'session.needs_input', kind: 'needs-input' }),
+      type: expect.objectContaining({ name: 'session.needs_input', kinds: ['blocked', 'error'] }),
       url: 'https://hooks.example.com/hook',
       secret,
       secretBytes: Buffer.alloc(32, 5),

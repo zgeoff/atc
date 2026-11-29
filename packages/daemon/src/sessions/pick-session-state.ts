@@ -1,6 +1,5 @@
+import type { SessionState } from '@atc/protocol';
 import type { SessionLifecycle } from '@atcx/contract';
-
-type SessionState = 'running' | 'needs_you' | 'done' | 'exited';
 
 export function pickSessionState(
   lifecycle: Readonly<SessionLifecycle>,

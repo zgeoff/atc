@@ -951,7 +951,7 @@ test('it keeps a headless run going when the forget of its session fails to dest
   ]);
 
   expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
-    sessions: [{ id, kind: 'headless' }],
+    sessions: [{ id, mode: 'headless' }],
   });
 });
 

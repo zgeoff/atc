@@ -5,7 +5,7 @@ export function buildStubAttentionAdapter(overrides: Partial<AgentAdapter> = {})
   return buildMockAgentAdapter({
     takesMessages: true,
     planHookEvents: (hook) => ({
-      events: [{ kind: hook.event === 'Notification' ? 'needs-input' : 'prompt-submitted' }],
+      events: [{ kind: hook.event === 'Notification' ? 'blocked' : 'working' }],
     }),
     planResumeCommand: () => 'claude --resume',
     ...overrides,

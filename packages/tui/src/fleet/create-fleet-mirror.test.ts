@@ -23,14 +23,14 @@ test('it holds two rows for one session id on two daemons, and finds each by its
 test('it updates only the row of the daemon an upsert names', () => {
   const mirror = createFleetMirror(null);
 
-  mirror.upsert(buildMockMirrorSession({ daemon: null, id: 's-1', state: 'running' }));
-  mirror.upsert(buildMockMirrorSession({ daemon: 'box', id: 's-1', state: 'running' }));
-  mirror.upsert(buildMockMirrorSession({ daemon: 'box', id: 's-1', state: 'needs_you' }));
+  mirror.upsert(buildMockMirrorSession({ daemon: null, id: 's-1', state: 'working' }));
+  mirror.upsert(buildMockMirrorSession({ daemon: 'box', id: 's-1', state: 'working' }));
+  mirror.upsert(buildMockMirrorSession({ daemon: 'box', id: 's-1', state: 'blocked' }));
 
   expect([
     mirror.find({ daemon: null, id: 's-1' })?.state,
     mirror.find({ daemon: 'box', id: 's-1' })?.state,
-  ]).toStrictEqual(['running', 'needs_you']);
+  ]).toStrictEqual(['working', 'blocked']);
 });
 
 test("it replaces one daemon's rows on a refresh and leaves the other daemon's rows", async () => {
@@ -134,7 +134,7 @@ test('it sets the state time when an upsert moves a session to another state', (
   const clock = buildStubClock(1000);
   const mirror = createFleetMirror(null, clock);
 
-  mirror.upsert(buildMockMirrorSession({ id: 's-1', state: 'running' }));
+  mirror.upsert(buildMockMirrorSession({ id: 's-1', state: 'working' }));
   clock.advance(500);
   mirror.upsert(buildMockMirrorSession({ id: 's-1', state: 'done' }));
 

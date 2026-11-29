@@ -158,7 +158,7 @@ test('it sends no message to the sessions it restores after a restart', async ()
 
       await seed.recordEvent(
         { atcId: toSessionID('s-a'), event: 'UserPromptSubmit', payload: { session_id: 'a-a' } },
-        { kind: 'prompt-submitted' },
+        { kind: 'working' },
       );
 
       await seed.stop();
@@ -557,11 +557,11 @@ test('it restores the rest of the fleet past rows whose repository cannot be res
   const listed = await daemon.client.sendRequest('session.list');
 
   expect(listed['sessions']).toIncludeSameMembers([
-    expect.objectContaining({ id: 's-local', kind: 'pty', alive: true }),
+    expect.objectContaining({ id: 's-local', mode: 'pty', alive: true }),
     expect.objectContaining({ id: 's-cloud', alive: false }),
     expect.objectContaining({ id: 's-locked' }),
     expect.objectContaining({ id: 's-killed', alive: false }),
-    expect.objectContaining({ id: 's-after', kind: 'pty', alive: true }),
+    expect.objectContaining({ id: 's-after', mode: 'pty', alive: true }),
   ]);
 });
 

@@ -13,7 +13,7 @@ interface HomeInputSource extends HomeNoticeSource {
 export function buildHomeInput(source: HomeInputSource): HomeInput {
   return {
     sessionCount: source.sessionStates.length,
-    needYouCount: source.sessionStates.filter((state) => state === 'needs_you').length,
+    needYouCount: source.sessionStates.filter((state) => state === 'blocked').length,
     leaderLabel: source.leaderLabel,
     restorableCount: source.restorableCount,
     notices: collectHomeNotices(source),

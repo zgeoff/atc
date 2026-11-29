@@ -33,7 +33,7 @@ test('it sends the first snapshot, then the output above its sequence as binary 
   const viewer = createPTYViewer({
     sessionID: 's-1',
     channel: ctx.channel,
-    first: { cols: 80, rows: 24, seq: 4, replay: 'screen', state: 'running' },
+    first: { cols: 80, rows: 24, seq: 4, replay: 'screen', state: 'working' },
     maxBufferedBytes: 1024,
     access: null,
   });
@@ -51,7 +51,7 @@ test('it sends the first snapshot, then the output above its sequence as binary 
         cols: 80,
         rows: 24,
         seq: 4,
-        state: 'running',
+        state: 'working',
         data: 'screen',
       }),
     ],
@@ -68,7 +68,7 @@ test('it takes a fresh snapshot when the output skips a sequence number', async 
   const viewer = createPTYViewer({
     sessionID: 's-1',
     channel: ctx.channel,
-    first: { cols: 80, rows: 24, seq: 1, replay: 'screen', state: 'running' },
+    first: { cols: 80, rows: 24, seq: 1, replay: 'screen', state: 'working' },
     maxBufferedBytes: 1024,
     access: null,
   });
@@ -83,7 +83,7 @@ test('it takes a fresh snapshot when the output skips a sequence number', async 
         cols: 80,
         rows: 24,
         seq: 9,
-        state: 'running',
+        state: 'working',
         data: 'repainted',
       }),
     );
@@ -100,7 +100,7 @@ test('it drops output while the socket holds too much, and takes a fresh snapsho
   const viewer = createPTYViewer({
     sessionID: 's-1',
     channel: ctx.channel,
-    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'running' },
+    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'working' },
     maxBufferedBytes: 1024,
     access: null,
   });
@@ -122,7 +122,7 @@ test('it drops output while the socket holds too much, and takes a fresh snapsho
       cols: 80,
       rows: 24,
       seq: 3,
-      state: 'running',
+      state: 'working',
       data: 'caught up',
     }),
   );
@@ -136,7 +136,7 @@ test('it takes a fresh snapshot when the daemon reports dropped output', async (
   const viewer = createPTYViewer({
     sessionID: 's-1',
     channel: ctx.channel,
-    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'running' },
+    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'working' },
     maxBufferedBytes: 1024,
     access: null,
   });
@@ -159,7 +159,7 @@ test('it takes a fresh snapshot once the socket opens when the daemon reported d
   const viewer = createPTYViewer({
     sessionID: 's-1',
     channel: ctx.channel,
-    first: { cols: 80, rows: 24, seq: 2, replay: 'stale screen', state: 'running' },
+    first: { cols: 80, rows: 24, seq: 2, replay: 'stale screen', state: 'working' },
     maxBufferedBytes: 1024,
     access: null,
   });
@@ -177,7 +177,7 @@ test('it takes a fresh snapshot once the socket opens when the daemon reported d
       cols: 80,
       rows: 24,
       seq: 6,
-      state: 'running',
+      state: 'working',
       data: 'repainted',
     }),
   );
@@ -191,7 +191,7 @@ test('it closes the socket as revoked once a check finds its token no longer ver
   const viewer = createPTYViewer({
     sessionID: 's-1',
     channel: ctx.channel,
-    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'running' },
+    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'working' },
     maxBufferedBytes: 1024,
     access: { probe, clock, recheckMs: 5000 },
   });
@@ -218,7 +218,7 @@ test('it keeps streaming while each check finds its token still verifies with re
   const viewer = createPTYViewer({
     sessionID: 's-1',
     channel: ctx.channel,
-    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'running' },
+    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'working' },
     maxBufferedBytes: 1024,
     access: { probe, clock, recheckMs: 5000 },
   });
@@ -249,7 +249,7 @@ test('it stops checking its client once the browser closes the socket', () => {
   const viewer = createPTYViewer({
     sessionID: 's-1',
     channel: ctx.channel,
-    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'running' },
+    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'working' },
     maxBufferedBytes: 1024,
     access: { probe: () => Promise.resolve(true), clock, recheckMs: 5000 },
   });
@@ -268,7 +268,7 @@ test('it takes a fresh snapshot once the socket opens when the output held for i
   const viewer = createPTYViewer({
     sessionID: 's-1',
     channel: ctx.channel,
-    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'running' },
+    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'working' },
     maxBufferedBytes: 4,
     access: null,
   });
@@ -287,7 +287,7 @@ test('it takes a fresh snapshot once the socket opens when the output held for i
         cols: 80,
         rows: 24,
         seq: 0,
-        state: 'running',
+        state: 'working',
         data: 'screen',
       }),
     ],
@@ -297,7 +297,7 @@ test('it takes a fresh snapshot once the socket opens when the output held for i
         cols: 80,
         rows: 24,
         seq: 1,
-        state: 'running',
+        state: 'working',
         data: 'caught up',
       }),
     ],
@@ -313,7 +313,7 @@ test('it sends a resize that arrived while a snapshot was on its way after that 
   const viewer = createPTYViewer({
     sessionID: 's-1',
     channel: ctx.channel,
-    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'running' },
+    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'working' },
     maxBufferedBytes: 1024,
     access: null,
   });
@@ -334,7 +334,7 @@ test('it sends a resize that arrived while a snapshot was on its way after that 
         cols: 80,
         rows: 24,
         seq: 1,
-        state: 'running',
+        state: 'working',
         data: 'before the resize',
       }),
     ],
@@ -348,7 +348,7 @@ test('it sends the new size and state of the session as control frames', () => {
   const viewer = createPTYViewer({
     sessionID: 's-1',
     channel: ctx.channel,
-    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'running' },
+    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'working' },
     maxBufferedBytes: 1024,
     access: null,
   });
@@ -358,12 +358,12 @@ test('it sends the new size and state of the session as control frames', () => {
 
   ctx.channel.onEvent({
     ev: 'SessionState',
-    session: buildMockSessionDescriptor({ id: toSessionID('s-1'), state: 'needs_you' }),
+    session: buildMockSessionDescriptor({ id: toSessionID('s-1'), state: 'blocked' }),
   });
 
   expect(ctx.socket.send.mock.calls.slice(1)).toStrictEqual([
     [JSON.stringify({ type: 'resize', cols: 100, rows: 30 })],
-    [JSON.stringify({ type: 'state', state: 'needs_you' })],
+    [JSON.stringify({ type: 'state', state: 'blocked' })],
   ]);
 });
 
@@ -373,7 +373,7 @@ test('it closes the socket with the reason once the session exits', () => {
   const viewer = createPTYViewer({
     sessionID: 's-1',
     channel: ctx.channel,
-    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'running' },
+    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'working' },
     maxBufferedBytes: 1024,
     access: null,
   });
@@ -399,7 +399,7 @@ test('it tells a socket that opens after the session was removed why it closed',
   const viewer = createPTYViewer({
     sessionID: 's-1',
     channel: ctx.channel,
-    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'running' },
+    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'working' },
     maxBufferedBytes: 1024,
     access: null,
   });
@@ -420,7 +420,7 @@ test('it closes the socket once its daemon connection ends', () => {
   const viewer = createPTYViewer({
     sessionID: 's-1',
     channel: ctx.channel,
-    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'running' },
+    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'working' },
     maxBufferedBytes: 1024,
     access: null,
   });
@@ -437,7 +437,7 @@ test('it ends its daemon connection once the browser closes the socket', () => {
   const viewer = createPTYViewer({
     sessionID: 's-1',
     channel: ctx.channel,
-    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'running' },
+    first: { cols: 80, rows: 24, seq: 0, replay: 'screen', state: 'working' },
     maxBufferedBytes: 1024,
     access: null,
   });

@@ -26,8 +26,13 @@ interface TUIHarnessOptions {
   readonly now?: () => number;
 
   readonly wait?: (delayMs: number) => Promise<void>;
+
+  // answers the client's status query, as a terminal that takes status reports does
+  readonly answerStatusQuery?: boolean;
 }
 
+// the query a program sends, and the answer a terminal that takes status reports gives
+const STATUS_QUERY = '\u001B]7501;?\u001B\\';
 const DEFAULT_COLS = 110;
 const DEFAULT_ROWS = 30;
 
@@ -158,6 +163,10 @@ export function startTUIHarness(options: TUIHarnessOptions) {
       capture = booted.onData((data) => {
         firstOutputAt ??= now();
         out += data;
+
+        if (options.answerStatusQuery === true && data.includes(STATUS_QUERY)) {
+          booted.write(STATUS_QUERY);
+        }
 
         screenWrites = new Promise<void>((resolve) => {
           screen?.write(data, resolve);

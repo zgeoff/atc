@@ -3,6 +3,7 @@ import type { ExecutionCapability, HarnessHandle } from '@atc/plugin-api';
 import type { SessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
+import { applySessionState } from './apply-session-state';
 import type { SessionRegistry } from './create-session-registry';
 import type { Session } from './session';
 import type { SessionCallbacks } from './session-callbacks';
@@ -50,7 +51,7 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
     const dropped: Session[] = [];
 
     for (const child of registry.collectChildren(session.id)) {
-      const live = child.pty !== null || (child.kind === 'headless' && child.state !== 'exited');
+      const live = child.pty !== null || (child.mode === 'headless' && child.state !== 'exited');
 
       if (
         live ||
@@ -92,7 +93,9 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
     session.pty.detach();
 
     session.pty = null;
-    session.state = 'exited';
+
+    applySessionState(session, 'exited');
+
     session.lastMsg = 'asleep';
     session.desired = 'sleep';
     session.attachment = 'detached';
@@ -110,11 +113,12 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
       pty.kill();
 
       session.pty = null;
-    } else if (session.kind !== 'headless' || session.state === 'exited') {
+    } else if (session.mode !== 'headless' || session.state === 'exited') {
       return;
     }
 
-    session.state = 'exited';
+    applySessionState(session, 'exited');
+
     session.lastMsg = 'killed';
     session.desired = 'stop';
 
@@ -189,7 +193,7 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
           }
         }
       } else if (stopOnly) {
-        if (session.kind !== 'headless' || session.state === 'exited') {
+        if (session.mode !== 'headless' || session.state === 'exited') {
           return 'unchanged';
         }
 

@@ -344,6 +344,9 @@ test.each([['codex'], ['grok']])(
       }),
     );
 
+    // Without a scenario the stand-in grok reports a permission prompt, which refuses typed text.
+    writeFileSync(join(ctx.home, 'fake-grok-events.jsonl'), '');
+
     const daemon = startDaemonProcess({ command: ctx.atc, home: ctx.home });
 
     const client = await daemon.openClient();
@@ -631,6 +634,9 @@ test('it pastes a slash command line to a grok session whole', async () => {
     }),
   );
 
+  // Without a scenario the stand-in grok reports a permission prompt, which refuses typed text.
+  writeFileSync(join(ctx.home, 'fake-grok-events.jsonl'), '');
+
   const daemon = startDaemonProcess({ command: ctx.atc, home: ctx.home });
 
   const client = await daemon.openClient();
@@ -877,7 +883,7 @@ test('it pastes a long line to a busy claude session as it does to an idle one',
   await waitFor(async () => {
     const listed = await client.sendRequest('session.list');
 
-    expect(listed).toMatchObject({ sessions: [{ id, state: 'running' }] });
+    expect(listed).toMatchObject({ sessions: [{ id, state: 'working' }] });
   });
 
   await client.sendRequest('session.submit', { session: id, text: 'a'.repeat(1600) });

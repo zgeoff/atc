@@ -28,7 +28,7 @@ test('it spawns a grok session and captures a grok descriptor from SessionStart'
     rows: 24,
   });
 
-  await waitForEvent(events, { ev: 'SessionState', session: { state: 'needs_you' } });
+  await waitForEvent(events, { ev: 'SessionState', session: { state: 'blocked' } });
 
   const listed = await client.sendRequest('session.list');
 
@@ -36,7 +36,7 @@ test('it spawns a grok session and captures a grok descriptor from SessionStart'
 
   expect(listed).toMatchObject({
     sessions: [
-      { state: 'needs_you', agentSessionID: 'fake-grok-1', agent: 'grok', lastMsg: 'allow edit?' },
+      { state: 'blocked', agentSessionID: 'fake-grok-1', agent: 'grok', lastMsg: 'allow edit?' },
     ],
   });
 });

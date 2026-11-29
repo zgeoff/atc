@@ -42,7 +42,7 @@ test('it leaves out a session that is not asleep', () => {
     id: toSessionID('s-1'),
     hostKey: toSessionID('h-1'),
     suspended: false,
-    state: 'running',
+    state: 'working',
     pty: null,
   });
 

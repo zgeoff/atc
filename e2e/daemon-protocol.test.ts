@@ -573,9 +573,8 @@ test('it broadcasts SessionAttached with the session descriptor when a client at
       name: 'focus-me',
       cwd: ctx.directory,
       agent: 'claude',
-      kind: 'pty',
+      mode: 'pty',
       alive: true,
-      unread: false,
     },
   });
 });

@@ -18,13 +18,13 @@ function setupTest(state: BarState) {
         [
           {
             daemon: null,
-            state: 'running',
+            state: 'working',
             target: 'box',
             place: { key: 'a', label: state.label ?? 'laptop' },
           },
           {
             daemon: null,
-            state: 'needs_you',
+            state: 'blocked',
             target: 'box',
             place: { key: 'a', label: state.label ?? 'laptop' },
           },

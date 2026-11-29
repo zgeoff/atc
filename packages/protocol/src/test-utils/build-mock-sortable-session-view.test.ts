@@ -5,7 +5,7 @@ test('it builds a default sortable session view', () => {
   expect(buildMockSortableSessionView()).toStrictEqual({
     id: expect.toBeString(),
     parent: null,
-    state: 'running',
+    state: 'working',
     pinned: false,
     lastAttachedAt: expect.toBeNumber(),
     createdAt: expect.toBeNumber(),
@@ -17,14 +17,14 @@ test('it applies overrides on top of the defaults', () => {
     buildMockSortableSessionView({
       id: 'worker',
       parent: 'wrangler',
-      state: 'needs_you',
+      state: 'blocked',
       pinned: true,
       lastAttachedAt: 9,
     }),
   ).toStrictEqual({
     id: 'worker',
     parent: 'wrangler',
-    state: 'needs_you',
+    state: 'blocked',
     pinned: true,
     lastAttachedAt: 9,
     createdAt: expect.toBeNumber(),

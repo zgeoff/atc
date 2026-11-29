@@ -229,7 +229,7 @@ test('it sends typed lines and the answer to a needs-you prompt to the attached 
   await waitFor(async () => {
     const listed = await remote.client.sendRequest('session.list');
 
-    expect(listed['sessions']).toPartiallyContain({ id: remoteID, state: 'needs_you' });
+    expect(listed['sessions']).toPartiallyContain({ id: remoteID, state: 'blocked' });
   });
 
   ctx.tui.write(`yes-please${KEYS.enter}`);
@@ -560,8 +560,7 @@ test('it shows the refusal of a connected remote daemon for a line typed into it
               id: 's-far',
               name: 'far-session',
               cwd: '/work/far',
-              state: 'running',
-              unread: false,
+              state: 'working',
               lastMsg: '',
               createdAt: 1,
               alive: true,

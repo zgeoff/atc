@@ -2,11 +2,12 @@ import { truncateDetail, truncateToBytes } from '@atc/core';
 import type { SessionState } from '@atc/protocol';
 import type { SessionID } from '@atcx/contract';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
+import { applySessionState } from './apply-session-state';
 import type { SessionRegistry } from './create-session-registry';
 import type { SessionCallbacks } from './session-callbacks';
 
 interface UpdateSessionSurfaceStateDeps {
-  readonly registry: Pick<SessionRegistry, 'sessions' | 'focusedId'>;
+  readonly registry: Pick<SessionRegistry, 'sessions' | 'watchedIDs'>;
   readonly fleet: Pick<SessionFleetWriter, 'emitChange' | 'tryUpdateFleetEntry'>;
   readonly callbacks: Pick<SessionCallbacks, 'onEvent'>;
 }
@@ -24,14 +25,21 @@ export function updateSessionSurfaceState(
 ): void {
   const session = deps.registry.sessions.find((x) => x.id === update.id);
 
-  if (!session || session.kind !== 'headless') {
+  if (!session || session.mode !== 'headless') {
     return;
   }
 
-  session.state = update.state;
+  // A turn that ends under the owner's eyes leaves nothing unseen.
+  const isWatched = update.state === 'done' && deps.registry.watchedIDs.has(session.id);
+  const state = isWatched ? 'idle' : update.state;
+
+  applySessionState(session, state);
+
   session.lastMsg = update.message;
-  session.turnFailed = false;
-  session.unread = deps.registry.focusedId !== session.id;
+
+  if (update.state === 'error') {
+    session.lastDetail = truncateDetail(update.message);
+  }
 
   if (update.result !== undefined) {
     session.result = truncateToBytes(update.result, 16_384);

@@ -1,50 +1,93 @@
 # Sessions
 
 A session is one agent CLI the daemon hosts, under an atc session id that the daemon mints at spawn
-and keeps for the session's whole life. The session core holds what every agent shares: the
-attention state, the unread flag, the name, the parent link and the lifecycle. Everything that
-differs between agents comes from the session's [adapter](../agents/adapters.md). A session's `kind`
-is `pty`, a terminal, or `headless`, a structured Agent SDK run with no terminal.
+and keeps for the session's whole life. The session core holds what every agent shares: the state,
+the name, the parent link and the lifecycle. Everything that differs between agents comes from the
+session's [adapter](../agents/adapters.md). A session's `mode` is `pty`, a terminal, or `headless`,
+a structured Agent SDK run with no terminal.
 
 [Fleet and restore](./fleet-and-restore.md) covers how a session survives a daemon restart, and
 [terminals](./terminals.md) covers its screen and input.
 
-## Attention
+## State
 
-A session's attention comes from its agent's hook reports. Two of the owner's own actions change it
-too: attaching and submitting a prompt. The agent's hooks report each turn's start, end and pending
-prompt on the reporter socket, the adapter maps each report to one of a closed set of kinds, and the
-session core applies it:
+A session's state comes from its agent's hook reports. Two of the owner's own actions change it too:
+opening the session and submitting a prompt. The agent's hooks report each turn's start, end and
+pending prompt on the reporter socket, the adapter maps each report to one of a closed set of kinds,
+and the session core applies it:
 
 ```mermaid
 stateDiagram-v2
-    [*] --> running: spawn
-    running --> needs_you: needs input
-    running --> done: turn done
-    needs_you --> running: prompt submitted, or attach
-    needs_you --> done: attach after a failed turn
-    done --> running: prompt submitted
-    running --> exited: harness ends
-    needs_you --> exited: harness ends
+    [*] --> working: spawn
+    working --> blocked: permission prompt
+    working --> done: turn done
+    working --> error: turn failed
+    blocked --> working: prompt submitted
+    error --> working: prompt submitted
+    done --> working: prompt submitted
+    idle --> working: prompt submitted
+    done --> idle: opened, or marked read
+    working --> exited: harness ends
+    blocked --> exited: harness ends
     done --> exited: harness ends
+    error --> exited: harness ends
+    idle --> exited: harness ends
 ```
 
-A session lists as `exited` whenever its harness is not running, a harness suspended inside a
-sleeping host included, and otherwise with the attention its hooks last reported. An end report from
-a live terminal never marks the session exited, because resuming inside Claude Code ends one agent
-session and starts another in the same process: only the pseudo-terminal closing does. Attaching to
-a session in `needs_you` moves it back to `running`, since the owner is now looking. When a question
-such as a permission request still waits, Claude Code's next notification hook moves the session to
-`needs_you` again. A [failed turn](#a-failed-turn) is the one exception to this attach rule.
+The words are those of the
+[Program Status Protocol](https://superlogical.com/rex/docs/build/program-status), with `exited`
+added, which the protocol has no word for:
 
-A needs-input or turn-done report marks the session unread, and attaching, an acknowledgement or a
-submitted prompt clears it. The overlay sorts unread sessions that need the owner first, which is
+| State     | Meaning                                                                          |
+| --------- | -------------------------------------------------------------------------------- |
+| `idle`    | The agent waits for a prompt, and nothing is unseen.                             |
+| `working` | A turn runs.                                                                     |
+| `blocked` | The agent waits for the owner. `kind` says for what, when atc knows.             |
+| `done`    | A turn finished, and the owner has not looked yet.                               |
+| `error`   | A turn failed. The error text is the session's message and its detail.           |
+| `exited`  | The harness is not running, a harness suspended inside a sleeping host included. |
+
+| Hook                                | State set                                             |
+| ----------------------------------- | ----------------------------------------------------- |
+| `UserPromptSubmit`                  | `working`                                             |
+| `Stop`                              | `done`, or `idle` when the owner has the session open |
+| `StopFailure`                       | `error`, with the failure as the detail               |
+| `Notification`, a permission prompt | `blocked`, with `kind` `permission`                   |
+| an idle `Notification`              | none, but it ends a dismissed prompt, as below        |
+| every other `Notification`          | none: the report only carries the agent session id    |
+
+A permission prompt from Codex's `PermissionRequest` and from Grok's permission notification set the
+same state. A Grok `StopFailure` sets `error`, and its `StopCancelled` sets `done`.
+
+An agent that writes [status reports](../agents/agent-integration.md#status-reports) sets these
+states itself. Its root record gives the state, `kind`, `progress` and message, and its other
+records list in the session's descriptor as `statusRecords`: each record's `id`, state and the
+`kind`, `progress`, `app`, `title` and `message` it carries, with no field for an absent one. A
+client reads them with `session.list` and sees each change in a `SessionState` event. An agent whose
+process ends loses its `working` and `blocked` records, so a finished session lists only the records
+that are finished. The text of a record comes from the agent, so a client treats it as untrusted.
+
+A session lists as `exited` whenever its harness is not running, and otherwise with the state its
+hooks last reported. An end report from a live terminal never marks the session exited, because
+resuming inside Claude Code ends one agent session and starts another in the same process: only the
+pseudo-terminal closing does.
+
+Opening a `done` session in the terminal UI, and `atc_session_mark_read`, move it to `idle`. A later
+state change replaces that. A `blocked` session stays `blocked` until its wait ends, and an `error`
+session stays `error` until the next prompt, whether or not the owner has seen it. Neither opening
+nor marking read changes them. The overlay sorts `blocked` sessions first, then `error`, which is
 the whole of atc's attention routing.
 
-A needs-input report from Claude Code can say that a permission prompt is open. The session keeps
-that mark until a later report shows the prompt closed, and while it holds, the daemon refuses to
+A permission prompt from a hook sets `kind` to `permission`. While that holds, the daemon refuses to
 type a line into the session, since the carriage return would approve the action
-([terminals](./terminals.md#submitting-a-line)).
+([terminals](./terminals.md#submitting-a-line)). A wait that the screen found, such as the
+folder-trust dialog, sets no `kind` and refuses no line. A state change drops `kind` and `progress`,
+so a later report starts from none.
+
+An idle notice, which Claude Code sends while the agent waits at its prompt, sets no state in any
+session but a `blocked` one. There it ends a prompt the owner dismissed, and the session moves to
+`idle`, so the next line is typed. An idle notice never moves a `working`, `done` or `error`
+session.
 
 The daemon drops a hook report whose agent differs from the session's agent. A harness nested inside
 a session inherits the session's environment, so without that check a nested agent would report as
@@ -52,36 +95,28 @@ the session it runs in.
 
 ### A failed turn
 
-Claude Code ends a turn with its `Stop` hook, which the adapter maps to a turn-done report. A turn
-that ends in an API error, such as a usage limit, runs the `StopFailure` hook in its place. The
-adapter maps `StopFailure` to a needs-input report that carries the error text and a flag that the
-turn failed. On that report, the daemon moves the session to `needs_you` and marks it as failed. The
-error text becomes the session's message, the status line that clients show beside it.
+Claude Code ends a turn with its `Stop` hook. A turn that ends in an API error, such as a usage
+limit, runs the `StopFailure` hook in its place. The adapter maps `StopFailure` to an error report
+that carries the error text. The daemon moves the session to `error`, and the error text becomes the
+session's message and its detail.
 
-After a failed turn, the agent waits at its input line with no question open, so no later hook would
-move the session out of `needs_you`. While the failed mark holds:
-
-- Attaching moves the session to `done`, and the error text stays its message.
-- An idle notification, which Claude Code sends while it waits for the owner to type, leaves the
-  state and the error text as they are.
-
-The next submitted prompt clears the mark and moves the session back to `running`, as for any
-session. The daemon keeps the mark in memory only, so a daemon restart drops it.
+After a failed turn, the agent waits at its input line. Claude Code's idle notification, which it
+sends while it waits for the owner to type, sets no state, so the session stays in `error` with its
+error text until the next prompt, which moves it to `working`.
 [Restoring the fleet](./fleet-and-restore.md#restoring-the-fleet) gives the state a revived session
-comes back in. A revived session that comes back in `needs_you` has no mark, so an attach moves it
-to `running`.
+comes back in.
 
 ### Waits before the agent starts
 
 Claude Code runs no hook while a dialog it shows before its start waits on the owner, such as the
 folder-trust check, so no report shows that wait. Until a Claude session reports its start, the
 daemon reads its screen each time the output goes quiet. A menu on the screen moves the session to
-`needs_you` and writes a needs-input event to the session's events, which an event subscriber sees
-as the session waiting on the owner. A screen without a menu moves it back to `running`. The start
-report ends the screen reads, and it moves a session that the screen put in `needs_you` back to
-`running`, since every dialog before the start is answered by then. A session that the screen moved
-from `done` goes back to `done` when the menu leaves the screen and when the start report arrives,
-with its earlier message, because the dialog started no turn.
+`blocked` and writes a blocked event to the session's events, which an event subscriber sees as the
+session waiting on the owner. A screen without a menu moves it back to `working`. The start report
+ends the screen reads, and it moves a session that the screen put in `blocked` back to `working`,
+since every dialog before the start is answered by then. A session that the screen moved from `done`
+goes back to `done` when the menu leaves the screen and when the start report arrives, with its
+earlier message, because the dialog started no turn.
 [Restoring the fleet](./fleet-and-restore.md#restoring-the-fleet) gives the state a revived session
 comes back in.
 
@@ -277,6 +312,7 @@ session store, and it is sequential, so the two never run the same agent session
 Codex have no headless runner, so the daemon refuses an eject of their sessions.
 
 A headless run has no terminal hooks, so the daemon writes its turn events to the trail itself: a
-prompt submitted when the run starts, then a turn done or a needs-input when it ends. Hook reports
-that arrive for a headless session stay out of the trail, so a gateway agent's own hooks never
-duplicate those events.
+working event when the run starts, then a done or an error event when it ends. Hook reports that
+arrive for a headless session stay out of the trail, so a gateway agent's own hooks never duplicate
+those events. A failure report is the one hook that still sets the state of a headless session, to
+`error` with the failure as its detail, because the run may not report that failure itself.

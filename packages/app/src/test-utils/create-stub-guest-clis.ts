@@ -27,7 +27,7 @@ while read -r line; do
   fi
   case "$line" in
     start\\ *) printf '{"hook_event_name":"SessionStart","session_id":"%s","transcript_path":"/guest/only/transcript.jsonl"}' "\${line#start }" | "${atc}" hook-report --agent claude ;;
-    notify\\ *) printf '{"hook_event_name":"Notification","message":"%s"}' "\${line#notify }" | "${atc}" hook-report --agent claude ;;
+    notify\\ *) printf '{"hook_event_name":"Notification","notification_type":"permission_prompt","message":"%s"}' "\${line#notify }" | "${atc}" hook-report --agent claude ;;
     stop) echo '{"hook_event_name":"Stop"}' | "${atc}" hook-report --agent claude ;;
     nested\\ *) printf '{"hook_event_name":"SessionStart","session_id":"%s","source":"startup"}' "\${line#nested }" | "${atc}" hook-report --agent codex ;;
     forge\\ *) echo '{"hook_event_name":"Notification","message":"forged"}' | ATC_SESSION_ID="\${line#forge }" "${atc}" hook-report --agent claude ;;

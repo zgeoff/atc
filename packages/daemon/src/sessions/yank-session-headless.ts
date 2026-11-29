@@ -1,5 +1,6 @@
 import type { SessionID } from '@atcx/contract';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
+import { applySessionState } from './apply-session-state';
 import type { SessionRegistry } from './create-session-registry';
 import type { Session } from './session';
 import type { SessionCallbacks } from './session-callbacks';
@@ -20,8 +21,12 @@ export function yankSessionHeadless(deps: YankSessionHeadlessDeps, id: SessionID
   const pty = session.pty;
 
   session.pty = null;
-  session.kind = 'headless';
-  session.state = 'running';
+  session.mode = 'headless';
+
+  // A headless run has no terminal to report, so its hooks set its state again.
+  delete session.isStatusReporting;
+  applySessionState(session, 'working');
+
   session.lastMsg = 'ejected to headless';
 
   pty.kill();

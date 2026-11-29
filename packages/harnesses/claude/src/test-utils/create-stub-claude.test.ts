@@ -49,7 +49,12 @@ test('it reports a start and a permission prompt through the settings hook comma
       session_id: 'fake-1',
       transcript_path: join(ctx.directory, 'fake-transcript.jsonl'),
     },
-    { hook_event_name: 'Notification', session_id: 'fake-1', message: 'needs permission' },
+    {
+      hook_event_name: 'Notification',
+      session_id: 'fake-1',
+      notification_type: 'permission_prompt',
+      message: 'needs permission',
+    },
   ]);
 });
 
@@ -137,7 +142,12 @@ test('it reports the payloads of the events file after the permission prompt', a
       session_id: 'fake-1',
       transcript_path: join(ctx.directory, 'fake-transcript.jsonl'),
     },
-    { hook_event_name: 'Notification', session_id: 'fake-1', message: 'needs permission' },
+    {
+      hook_event_name: 'Notification',
+      session_id: 'fake-1',
+      notification_type: 'permission_prompt',
+      message: 'needs permission',
+    },
     { hook_event_name: 'Stop', session_id: 'fake-1' },
     { hook_event_name: 'SessionEnd', session_id: 'fake-1' },
   ]);
@@ -172,7 +182,12 @@ test('it exits after its reports without reading input when the home asks it to'
       session_id: 'fake-1',
       transcript_path: join(ctx.directory, 'fake-transcript.jsonl'),
     },
-    { hook_event_name: 'Notification', session_id: 'fake-1', message: 'needs permission' },
+    {
+      hook_event_name: 'Notification',
+      session_id: 'fake-1',
+      notification_type: 'permission_prompt',
+      message: 'needs permission',
+    },
   ]);
 });
 
@@ -207,7 +222,12 @@ test('it runs the composer after its reports when the home asks for one last', a
       session_id: 'fake-1',
       transcript_path: join(ctx.directory, 'fake-transcript.jsonl'),
     },
-    { hook_event_name: 'Notification', session_id: 'fake-1', message: 'needs permission' },
+    {
+      hook_event_name: 'Notification',
+      session_id: 'fake-1',
+      notification_type: 'permission_prompt',
+      message: 'needs permission',
+    },
   ]);
 });
 
@@ -236,7 +256,12 @@ test('it reports its atc session id as the agent session when the home asks it t
       session_id: 's-own',
       transcript_path: join(ctx.directory, 'fake-transcript.jsonl'),
     },
-    { hook_event_name: 'Notification', session_id: 's-own', message: 'needs permission' },
+    {
+      hook_event_name: 'Notification',
+      session_id: 's-own',
+      notification_type: 'permission_prompt',
+      message: 'needs permission',
+    },
   ]);
 });
 
@@ -343,7 +368,12 @@ test('it holds its reports at the gate until an input line arrives, removing the
       session_id: 'fake-1',
       transcript_path: join(ctx.directory, 'fake-transcript.jsonl'),
     },
-    { hook_event_name: 'Notification', session_id: 'fake-1', message: 'needs permission' },
+    {
+      hook_event_name: 'Notification',
+      session_id: 'fake-1',
+      notification_type: 'permission_prompt',
+      message: 'needs permission',
+    },
   ]);
 });
 

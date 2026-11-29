@@ -1228,7 +1228,7 @@ test('it restores a local session with a workspace without a terminal once its a
   const got = await daemon.client.sendRequest('session.get', { session: id });
 
   expect(getRecord(got, 'session')).toContainEntries([
-    ['kind', 'headless'],
+    ['mode', 'headless'],
     [
       'lastMsg',
       "agent 'glm' takes its credential from a credential broker, which target 'local' does not reach",
@@ -1442,7 +1442,7 @@ test('it restores a session whose agent dropped the broker credential while its 
   expect(ctx.port.sessionRequests.length - before).toBe(0);
 
   expect(getRecord(got, 'session')).toMatchObject({
-    kind: 'headless',
+    mode: 'headless',
     lastMsg: `agent 'glm' takes no credential from the target's broker, but its host holds a runtime auth binding; give the agent its auth block back, or forget the session. Once the auth block is back: atc session adopt ${id} (MCP: atc_session_adopt)`,
     restoreRefusal: 'auth_rebind_required',
   });
@@ -1510,7 +1510,7 @@ test('it restores a session whose agent takes no broker credential on a host tha
   const got = await daemon.client.sendRequest('session.get', { session: id });
 
   expect(ctx.port.sessionRequests.length - before).toBe(1);
-  expect(getRecord(got, 'session')).toMatchObject({ kind: 'pty' });
+  expect(getRecord(got, 'session')).toMatchObject({ mode: 'pty' });
 });
 
 test('it refuses a revive that a revoke blocks while its host wakes, sending no start', async () => {
@@ -1977,7 +1977,7 @@ test('it keeps a host awake for a sub-session that readies it while a refused re
   expect(revive).rejects.toMatchObject({ code: 'broker_not_ready' });
   expect(ctx.port.calls.filter((call) => call.startsWith('imps.sleep'))).toStrictEqual([]);
   expect(ctx.port.findState(imp)).toBe('running');
-  expect(getRecord(got, 'session')).toMatchObject({ kind: 'pty', alive: true });
+  expect(getRecord(got, 'session')).toMatchObject({ mode: 'pty', alive: true });
 });
 
 test('it puts a host to sleep after a refused revive when no other launch readies it', async () => {
@@ -2649,8 +2649,8 @@ test('it provisions concurrent spawns each in an imp of its own with only its ow
   const bindings = await store.readAuthBindings();
 
   expect<readonly unknown[]>(imps).toStrictEqual([
-    expect.stringMatching(/^atc-[\da-f]{20}$/u),
-    expect.stringMatching(/^atc-[\da-f]{20}$/u),
+    expect.stringMatching(/^atc-[\da-z]{10}$/u),
+    expect.stringMatching(/^atc-[\da-z]{10}$/u),
   ]);
 
   expect(grants).toStrictEqual([['glm'], ['glm']]);
@@ -3792,7 +3792,7 @@ test('it restores a session whose broker is not ready without a terminal', async
   const listed = await daemon.client.sendRequest('session.list');
 
   expect(listed).toStrictEqual({
-    sessions: [expect.objectContaining({ id, alive: false, kind: 'headless' })],
+    sessions: [expect.objectContaining({ id, alive: false, mode: 'headless' })],
   });
 });
 
@@ -3872,7 +3872,7 @@ test('it restores every session on a host whose agent added a profile on a targe
   await waitFor(async () => {
     const got = await daemon.client.sendRequest('session.get', { session: childID });
 
-    expect(getRecord(got, 'session')['kind']).toBe('pty');
+    expect(getRecord(got, 'session')['mode']).toBe('pty');
   });
 
   const listed = await daemon.client.sendRequest('session.list');
@@ -3885,8 +3885,8 @@ test('it restores every session on a host whose agent added a profile on a targe
 
   expect(listed).toStrictEqual({
     sessions: expect.toIncludeSameMembers([
-      expect.objectContaining({ id: parentID, kind: 'pty', alive: true }),
-      expect.objectContaining({ id: childID, kind: 'pty', alive: true }),
+      expect.objectContaining({ id: parentID, mode: 'pty', alive: true }),
+      expect.objectContaining({ id: childID, mode: 'pty', alive: true }),
     ]),
   });
 
@@ -3958,7 +3958,7 @@ test('it revokes the grant of a dropped profile as it restores a session on a ta
   const got = await daemon.client.sendRequest('session.get', { session: id });
   const grants = await ctx.port.readGrants(imp);
 
-  expect(getRecord(got, 'session')).toMatchObject({ kind: 'pty', alive: true });
+  expect(getRecord(got, 'session')).toMatchObject({ mode: 'pty', alive: true });
   expect(grants).toStrictEqual(['glm']);
 });
 
@@ -4028,7 +4028,7 @@ test('it refuses to restore a session whose agent added a profile on a target th
 
   const adopted = daemon.client.sendRequest('session.adopt', { session: id, cols: 80, rows: 24 });
 
-  expect(getRecord(got, 'session')['kind']).toBe('headless');
+  expect(getRecord(got, 'session')['mode']).toBe('headless');
   expect(grants).toStrictEqual(['glm']);
   expect(adopted).rejects.toMatchObject({ code: 'auth_rebind_required' });
 });
@@ -4105,7 +4105,7 @@ test('it lists a restore refused for a changed auth selection with the rebind hi
   const refusal = `the auth profiles host ${id} uses changed since it was bound; rebind it to adopt them. Fix: atc session rebind ${id} (MCP: atc_session_auth_rebind), then atc session adopt ${id} (MCP: atc_session_adopt)`;
 
   expect(getRecord(got, 'session')).toMatchObject({
-    kind: 'headless',
+    mode: 'headless',
     lastMsg: refusal,
     restoreRefusal: 'auth_rebind_required',
   });
@@ -4260,7 +4260,7 @@ test('it refuses to restore a session whose agent dropped the broker credential 
 
   const adopted = daemon.client.sendRequest('session.adopt', { session: id, cols: 80, rows: 24 });
 
-  expect(getRecord(got, 'session')['kind']).toBe('headless');
+  expect(getRecord(got, 'session')['mode']).toBe('headless');
   expect(binding).toMatchObject({ state: 'ready', revision: 1 });
   expect(adopted).rejects.toMatchObject({ code: 'auth_rebind_required' });
 });
@@ -4537,12 +4537,12 @@ test('it shows every restored harness on a host that rebinds during the first re
     sessions: expect.toIncludeSameMembers([
       expect.objectContaining({
         id: parentID,
-        kind: 'pty',
+        mode: 'pty',
         lastMsg: 'auth revision 2 applies at the next launch',
       }),
       expect.objectContaining({
         id: childID,
-        kind: 'pty',
+        mode: 'pty',
         lastMsg: 'auth revision 2 applies at the next launch',
       }),
     ]),
@@ -4657,12 +4657,12 @@ test('it shows a harness restored after a daemon restart that its auth revision 
     sessions: expect.toIncludeSameMembers([
       expect.objectContaining({
         id: parentID,
-        kind: 'pty',
+        mode: 'pty',
         lastMsg: 'auth revision 2 applies at the next launch',
       }),
       expect.objectContaining({
         id: childID,
-        kind: 'pty',
+        mode: 'pty',
         lastMsg: 'revived',
       }),
     ]),
@@ -4736,7 +4736,7 @@ test('it restarts a suspended harness under the revision a revive rebinds a chan
 
   invariant(started !== undefined);
 
-  expect(getRecord(got, 'session')).toMatchObject({ kind: 'pty', lastMsg: 'revived' });
+  expect(getRecord(got, 'session')).toMatchObject({ mode: 'pty', lastMsg: 'revived' });
 
   expect(ctx.port.getProcessArgv(started.name, started.session)).toStrictEqual([
     'sh',

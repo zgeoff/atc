@@ -53,19 +53,19 @@ test('it records a submitted prompt as the latest prompt', () => {
         event: 'UserPromptSubmit',
         payload: { sessionId: 'g1', promptId: 'p2', prompt: 'next' },
       },
-      { lastKind: 'turn-done', latestPromptID: 'p1' },
+      { lastKind: 'done', latestPromptID: 'p1' },
       '/home/u/.grok',
     ),
   ).toStrictEqual({
     events: [
       {
-        kind: 'prompt-submitted',
+        kind: 'working',
         agentSessionID: toAgentSessionID('g1'),
         message: 'next',
         detail: 'next',
       },
     ],
-    next: { lastKind: 'prompt-submitted', latestPromptID: 'p2' },
+    next: { lastKind: 'working', latestPromptID: 'p2' },
   });
 });
 
@@ -77,12 +77,12 @@ test('it reads a stop for a prompt older than the latest submitted one as a hear
         event: 'Stop',
         payload: { sessionId: 'g1', reason: 'end_turn', promptId: 'p1' },
       },
-      { lastKind: 'prompt-submitted', latestPromptID: 'p2' },
+      { lastKind: 'working', latestPromptID: 'p2' },
       '/home/u/.grok',
     ),
   ).toStrictEqual({
     events: [{ kind: 'heartbeat', agentSessionID: toAgentSessionID('g1') }],
-    next: { lastKind: 'prompt-submitted', latestPromptID: 'p2' },
+    next: { lastKind: 'working', latestPromptID: 'p2' },
   });
 });
 
@@ -100,20 +100,20 @@ test('it reads a stop for the latest prompt as a finished turn', () => {
           lastAssistantMessage: 'x'.repeat(700),
         },
       },
-      { lastKind: 'prompt-submitted', latestPromptID: 'p2' },
+      { lastKind: 'working', latestPromptID: 'p2' },
       '/home/u/.grok',
     ),
   ).toStrictEqual({
     events: [
       {
-        kind: 'turn-done',
+        kind: 'done',
         agentSessionID: toAgentSessionID('g1'),
         nameSource: '/home/u/.grok/sessions/%2Ftmp/g1/summary.json',
         detail: `${'x'.repeat(599)}…`,
         result: 'x'.repeat(700),
       },
     ],
-    next: { lastKind: 'turn-done', latestPromptID: 'p2' },
+    next: { lastKind: 'done', latestPromptID: 'p2' },
   });
 });
 
@@ -130,14 +130,39 @@ test.each([['channel_closed'], ['shutdown']])(
   },
 );
 
-test.each([
-  ['StopCancelled', { sessionId: 'g1', reason: 'user_interrupt' }],
-  ['StopFailure', { sessionId: 'g1', error: 'rate_limit' }],
-])('it reads a %s hook as a finished turn', (event, payload) => {
+test('it reads a StopCancelled hook as a finished turn', () => {
   expect(
-    planGrokHookEvents({ atcId: toSessionID('s1'), event, payload }, undefined, '/home/u/.grok')
-      .events,
-  ).toStrictEqual([{ kind: 'turn-done', agentSessionID: toAgentSessionID('g1') }]);
+    planGrokHookEvents(
+      {
+        atcId: toSessionID('s1'),
+        event: 'StopCancelled',
+        payload: { sessionId: 'g1', reason: 'user_interrupt' },
+      },
+      undefined,
+      '/home/u/.grok',
+    ).events,
+  ).toStrictEqual([{ kind: 'done', agentSessionID: toAgentSessionID('g1') }]);
+});
+
+test('it reads a StopFailure hook as an error that holds the failure', () => {
+  expect(
+    planGrokHookEvents(
+      {
+        atcId: toSessionID('s1'),
+        event: 'StopFailure',
+        payload: { sessionId: 'g1', error: 'rate_limit' },
+      },
+      undefined,
+      '/home/u/.grok',
+    ).events,
+  ).toStrictEqual([
+    {
+      kind: 'error',
+      agentSessionID: toAgentSessionID('g1'),
+      message: 'rate_limit',
+      detail: 'rate_limit',
+    },
+  ]);
 });
 
 test('it reads a cancelled stop for a prompt older than the latest submitted one as a heartbeat', () => {
@@ -148,13 +173,13 @@ test('it reads a cancelled stop for a prompt older than the latest submitted one
         event: 'StopCancelled',
         payload: { sessionId: 'g1', reason: 'user_interrupt', promptId: 'p1' },
       },
-      { lastKind: 'prompt-submitted', latestPromptID: 'p2' },
+      { lastKind: 'working', latestPromptID: 'p2' },
       '/home/u/.grok',
     ).events,
   ).toStrictEqual([{ kind: 'heartbeat', agentSessionID: toAgentSessionID('g1') }]);
 });
 
-test('it reads a permission prompt as needs-input and records it', () => {
+test('it reads a permission prompt as blocked and records it', () => {
   expect(
     planGrokHookEvents(
       {
@@ -162,19 +187,20 @@ test('it reads a permission prompt as needs-input and records it', () => {
         event: 'Notification',
         payload: { sessionId: 'g1', notificationType: 'permission_prompt', message: 'allow edit?' },
       },
-      { lastKind: 'prompt-submitted', latestPromptID: 'p1' },
+      { lastKind: 'working', latestPromptID: 'p1' },
       '/home/u/.grok',
     ),
   ).toStrictEqual({
     events: [
       {
-        kind: 'needs-input',
+        kind: 'blocked',
+        blocked: { kind: 'permission' },
         agentSessionID: toAgentSessionID('g1'),
         message: 'allow edit?',
         detail: 'allow edit?',
       },
     ],
-    next: { lastKind: 'needs-input', latestPromptID: 'p1' },
+    next: { lastKind: 'blocked', latestPromptID: 'p1' },
   });
 });
 
@@ -186,16 +212,16 @@ test('it reads an idle notice right after a permission prompt as a heartbeat', (
         event: 'Notification',
         payload: { sessionId: 'g1', notificationType: 'idle_prompt' },
       },
-      { lastKind: 'needs-input' },
+      { lastKind: 'blocked' },
       '/home/u/.grok',
     ),
   ).toStrictEqual({
     events: [{ kind: 'heartbeat', agentSessionID: toAgentSessionID('g1') }],
-    next: { lastKind: 'needs-input' },
+    next: { lastKind: 'blocked' },
   });
 });
 
-test('it reads an idle notice after a submitted prompt as a finished turn', () => {
+test('it reads an idle notice after a submitted prompt as a heartbeat that finishes no turn', () => {
   expect(
     planGrokHookEvents(
       {
@@ -203,18 +229,12 @@ test('it reads an idle notice after a submitted prompt as a finished turn', () =
         event: 'Notification',
         payload: { sessionId: 'g1', cwd: '/tmp', notificationType: 'idle_prompt' },
       },
-      { lastKind: 'prompt-submitted', latestPromptID: 'p1' },
+      { lastKind: 'working', latestPromptID: 'p1' },
       '/home/u/.grok',
     ),
   ).toStrictEqual({
-    events: [
-      {
-        kind: 'turn-done',
-        agentSessionID: toAgentSessionID('g1'),
-        nameSource: '/home/u/.grok/sessions/%2Ftmp/g1/summary.json',
-      },
-    ],
-    next: { lastKind: 'turn-done', latestPromptID: 'p1' },
+    events: [{ kind: 'heartbeat', agentSessionID: toAgentSessionID('g1') }],
+    next: { lastKind: 'working', latestPromptID: 'p1' },
   });
 });
 
@@ -226,12 +246,12 @@ test('it reads a notice of another type as a heartbeat that keeps the state', ()
         event: 'Notification',
         payload: { sessionId: 'g1', notificationType: 'auth_success' },
       },
-      { lastKind: 'needs-input', latestPromptID: 'p1' },
+      { lastKind: 'blocked', latestPromptID: 'p1' },
       '/home/u/.grok',
     ),
   ).toStrictEqual({
     events: [{ kind: 'heartbeat', agentSessionID: toAgentSessionID('g1') }],
-    next: { lastKind: 'needs-input', latestPromptID: 'p1' },
+    next: { lastKind: 'blocked', latestPromptID: 'p1' },
   });
 });
 
@@ -243,12 +263,12 @@ test.each([
   expect(
     planGrokHookEvents(
       { atcId: toSessionID('s1'), event, payload },
-      { lastKind: 'prompt-submitted', latestPromptID: 'p1' },
+      { lastKind: 'working', latestPromptID: 'p1' },
       '/home/u/.grok',
     ),
   ).toStrictEqual({
     events: [{ kind: 'heartbeat', agentSessionID: toAgentSessionID('g1') }],
-    next: { lastKind: 'prompt-submitted', latestPromptID: 'p1' },
+    next: { lastKind: 'working', latestPromptID: 'p1' },
   });
 });
 
@@ -256,7 +276,7 @@ test('it ends a session and leaves no state', () => {
   expect(
     planGrokHookEvents(
       { atcId: toSessionID('s1'), event: 'SessionEnd', payload: { sessionId: 'g1' } },
-      { lastKind: 'turn-done', latestPromptID: 'p1' },
+      { lastKind: 'done', latestPromptID: 'p1' },
       '/home/u/.grok',
     ),
   ).toStrictEqual({ events: [{ kind: 'ended', agentSessionID: toAgentSessionID('g1') }] });
@@ -286,7 +306,7 @@ test('it reads a state it did not write as none', () => {
       { lastKind: 'waiting', latestPromptID: 4 },
       '/home/u/.grok',
     ).events,
-  ).toStrictEqual([{ kind: 'turn-done', agentSessionID: toAgentSessionID('g1') }]);
+  ).toStrictEqual([{ kind: 'heartbeat', agentSessionID: toAgentSessionID('g1') }]);
 });
 
 test('it maps a non-object hook payload to a bare heartbeat instead of throwing', () => {

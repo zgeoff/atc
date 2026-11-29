@@ -13,7 +13,7 @@ test('it flags a hook-less agent waiting at a prompt via the screen detector', a
       adapter: buildMockAgentAdapter({
         screenDetector: {
           detectAttention: (screen) =>
-            screen.trimEnd().endsWith('READY>') ? 'needs-input' : 'working',
+            screen.trimEnd().endsWith('READY>') ? 'blocked' : 'working',
           untilAgentStart: false,
         },
         planSpawn: () => ({
@@ -35,7 +35,7 @@ test('it flags a hook-less agent waiting at a prompt via the screen detector', a
         (daemonEvent) =>
           daemonEvent.ev === 'SessionState' &&
           isRecord(daemonEvent.session) &&
-          daemonEvent.session.state === 'needs_you',
+          daemonEvent.session.state === 'blocked',
       ),
     ).toMatchObject({ session: { lastMsg: 'waiting at a prompt' } });
   });
@@ -48,7 +48,7 @@ test('it flips the session back to working once the prompt is answered', async (
       adapter: buildMockAgentAdapter({
         screenDetector: {
           detectAttention: (screen) =>
-            screen.trimEnd().endsWith('READY>') ? 'needs-input' : 'working',
+            screen.trimEnd().endsWith('READY>') ? 'blocked' : 'working',
           untilAgentStart: false,
         },
         planSpawn: () => ({
@@ -76,7 +76,7 @@ test('it flips the session back to working once the prompt is answered', async (
         daemonEvent.ev === 'SessionState' &&
         isRecord(daemonEvent.session) &&
         daemonEvent.session.id === id &&
-        daemonEvent.session.state === 'needs_you',
+        daemonEvent.session.state === 'blocked',
     );
   });
 
@@ -88,7 +88,7 @@ test('it flips the session back to working once the prompt is answered', async (
         daemonEvent.ev === 'SessionState' &&
         isRecord(daemonEvent.session) &&
         daemonEvent.session.id === id &&
-        daemonEvent.session.state === 'running' &&
+        daemonEvent.session.state === 'working' &&
         daemonEvent.session.lastMsg === 'working',
     );
   });
@@ -101,7 +101,7 @@ test('it opens a permission request from a screen-detected prompt', async () => 
       adapter: buildMockAgentAdapter({
         screenDetector: {
           detectAttention: (screen) =>
-            screen.trimEnd().endsWith('READY>') ? 'needs-input' : 'working',
+            screen.trimEnd().endsWith('READY>') ? 'blocked' : 'working',
           untilAgentStart: false,
         },
         planSpawn: () => ({
@@ -174,7 +174,7 @@ test('it never flags a prompt as needing input when the adapter has no screen de
     (daemonEvent: DaemonEvent) =>
       daemonEvent.ev === 'SessionState' &&
       isRecord(daemonEvent.session) &&
-      daemonEvent.session.state === 'needs_you',
+      daemonEvent.session.state === 'blocked',
   );
 });
 
@@ -196,7 +196,7 @@ test('it never flags a prompt as needing input when another agent has a screen d
       adapters: [
         buildMockAgentAdapter({
           id: 'zai',
-          screenDetector: { detectAttention: () => 'needs-input', untilAgentStart: false },
+          screenDetector: { detectAttention: () => 'blocked', untilAgentStart: false },
         }),
       ],
       onDetectSkipped,
@@ -231,6 +231,6 @@ test('it never flags a prompt as needing input when another agent has a screen d
     (daemonEvent: DaemonEvent) =>
       daemonEvent.ev === 'SessionState' &&
       isRecord(daemonEvent.session) &&
-      daemonEvent.session.state === 'needs_you',
+      daemonEvent.session.state === 'blocked',
   );
 });

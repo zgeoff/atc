@@ -97,7 +97,7 @@ test('it kills a live sub-session along with its parent', async () => {
   const parent = buildMockSession({
     id: toSessionID('s-parent'),
     name: 'wrangler',
-    state: 'running',
+    state: 'working',
     pty: local.spawnHarness({
       session: 's-parent',
       host: 's-parent',
@@ -113,7 +113,7 @@ test('it kills a live sub-session along with its parent', async () => {
   const child = buildMockSession({
     id: toSessionID('s-child'),
     name: 'worker',
-    state: 'running',
+    state: 'working',
     parent: toSessionID('s-parent'),
     pty: local.spawnHarness({
       session: 's-child',
@@ -153,14 +153,14 @@ test('it stops the revive of a sub-session that waits on its outdated harness al
   const parent = buildMockSession({
     id: toSessionID('s-r-parent'),
     name: 'wrangler',
-    state: 'running',
+    state: 'working',
     pty: null,
   });
 
   const child = buildMockSession({
     id: toSessionID('s-r-child'),
     name: 'worker',
-    state: 'running',
+    state: 'working',
     parent: toSessionID('s-r-parent'),
     pty: null,
   });
@@ -199,7 +199,7 @@ test('it forgets a dead parent with its dead sub-sessions and promotes the live 
   const live = buildMockSession({
     id: toSessionID('s-c-live'),
     name: 'live worker',
-    state: 'running',
+    state: 'working',
     parent: toSessionID('s-c-parent'),
     pty: local.spawnHarness({
       session: 's-c-live',
@@ -385,7 +385,7 @@ test('it puts the host of a killed host owner to sleep and marks each session on
     buildMockSession({
       id: toSessionID('s-owner'),
       name: 'wrangler',
-      state: 'running',
+      state: 'working',
       target: 'box',
       targetIdentity: 'imp-like:test',
       vm: 'awake',
@@ -404,7 +404,7 @@ test('it puts the host of a killed host owner to sleep and marks each session on
     buildMockSession({
       id: toSessionID('s-guest'),
       name: 'guest',
-      state: 'running',
+      state: 'working',
       parent: toSessionID('s-owner'),
       hostKey: toSessionID('s-owner'),
       target: 'box',
@@ -578,7 +578,7 @@ test('it still waits on a harness a second kill ended while an earlier probe wai
 
   const session = buildMockSession({
     id: toSessionID('s-worker'),
-    state: 'running',
+    state: 'working',
     pty: local.spawnHarness(spec),
   });
 
@@ -598,7 +598,7 @@ test('it still waits on a harness a second kill ended while an earlier probe wai
   });
 
   session.pty = local.spawnHarness(spec);
-  session.state = 'running';
+  session.state = 'working';
 
   const [, second] = local.harnesses;
 

@@ -12,7 +12,7 @@ interface TabCandidate {
   readonly lastAttachedAt: number;
   readonly createdAt: number;
   readonly alive: boolean;
-  readonly kind: 'pty' | 'headless';
+  readonly mode: 'pty' | 'headless';
 }
 
 // Each daemon's rows sort on their own, so a sub-session never nests under another daemon's row of the same id.
@@ -26,13 +26,13 @@ export function pickTabTarget<T extends TabCandidate>(
     daemons.map((daemon) => sortSessionViews(list.filter((session) => session.daemon === daemon))),
   );
 
-  const needy = sorted.find((session) => session.state === 'needs_you' && session.alive);
+  const needy = sorted.find((session) => session.state === 'blocked' && session.alive);
 
   if (needy !== undefined) {
     return needy;
   }
 
   return sorted
-    .filter((session) => session.state === 'done' && session.alive && session.kind === 'pty')
+    .filter((session) => session.state === 'done' && session.alive && session.mode === 'pty')
     .toSorted((left, right) => (findDoneAt(right) ?? 0) - (findDoneAt(left) ?? 0))[0];
 }

@@ -36,7 +36,7 @@ function setupTest() {
 
       if (method === 'session.list') {
         return Promise.resolve({
-          sessions: script.sessions ?? [{ id: 's-1', name: 'planner', state: 'running' }],
+          sessions: script.sessions ?? [{ id: 's-1', name: 'planner', state: 'working' }],
         });
       }
 
@@ -158,7 +158,7 @@ test.each([
     title: 'a name that several sessions hold',
     script: {
       sessions: [
-        { id: 's-1', name: 'planner', state: 'running' },
+        { id: 's-1', name: 'planner', state: 'working' },
         { id: 's-2', name: 'planner', state: 'exited' },
       ],
     },
@@ -469,8 +469,8 @@ test('it resolves a session by id before a name', async () => {
 
   ctx.setScript({
     sessions: [
-      { id: 's-1', name: 's-2', state: 'running' },
-      { id: 's-2', name: 'other', state: 'running' },
+      { id: 's-1', name: 's-2', state: 'working' },
+      { id: 's-2', name: 'other', state: 'working' },
     ],
   });
 

@@ -52,7 +52,7 @@ export function createSessionReads(deps: SessionReadsDeps): SessionReads {
       // hook may change the session meanwhile.
       const session = getDescriptor(manager, id);
       const prompt = live.prompt ?? null;
-      const pending = live.state === 'needs_you' ? { message: live.lastMsg } : null;
+      const pending = live.state === 'blocked' ? { message: live.lastMsg } : null;
       const result = live.result ?? null;
       const createdAt = live.createdAt;
 

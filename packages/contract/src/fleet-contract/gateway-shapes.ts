@@ -2,17 +2,18 @@ import { z } from 'zod';
 import { AGENT_LIST_SCHEMA } from '../config/agent-list';
 import { FLEET_EVENT_SCHEMA } from '../daemon-events/fleet-event-schema';
 import { GATEWAY_SESSION_ID_SCHEMA } from '../ids/gateway-session-id-schema';
-import { SESSION_DESCRIPTOR_SCHEMA } from '../sessions/session-descriptor';
+import { checkSessionDescriptor } from '../sessions/check-session-descriptor';
+import { SESSION_DESCRIPTOR_FIELDS_SCHEMA } from '../sessions/session-descriptor-fields-schema';
 import { buildDaemonsListProcedure } from './build-daemons-list-procedure';
 import { buildSessionAnswers } from './build-session-answers';
 import { DAEMON_STATE_SCHEMA } from './daemon-state-schema';
 import { FLEET_LOCATOR_SCHEMA } from './fleet-locator-schema';
 
-const GATEWAY_DESCRIPTOR_SCHEMA = SESSION_DESCRIPTOR_SCHEMA.extend({
+const GATEWAY_DESCRIPTOR_SCHEMA = SESSION_DESCRIPTOR_FIELDS_SCHEMA.extend({
   id: GATEWAY_SESSION_ID_SCHEMA,
   parent: GATEWAY_SESSION_ID_SCHEMA.optional(),
   locator: FLEET_LOCATOR_SCHEMA,
-});
+}).superRefine(checkSessionDescriptor);
 
 const ANSWERS = buildSessionAnswers(GATEWAY_DESCRIPTOR_SCHEMA);
 const STRINGS = z.array(z.string()).readonly();

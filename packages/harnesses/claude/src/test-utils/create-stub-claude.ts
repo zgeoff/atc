@@ -37,7 +37,7 @@ if [ -f "$HOME/fake-claude-gate" ]; then rm "$HOME/fake-claude-gate"; read -r _;
 printf '{"hook_event_name":"SessionStart","session_id":"%s","transcript_path":"%s/fake-transcript.jsonl"}' "$sessionID" "$HOME" | hookReport
 if [ -f "$HOME/fake-claude-restart" ]; then rm "$HOME/fake-claude-restart"; ${atc} daemon restart > "$HOME/restart.out" 2>&1; fi
 if [ -f "$HOME/fake-claude-tap" ]; then ${atc} tap --session "$ATC_SESSION_ID" >> "$HOME/tap.jsonl" & fi
-printf '{"hook_event_name":"Notification","session_id":"%s","message":"needs permission"}' "$sessionID" | hookReport
+printf '{"hook_event_name":"Notification","session_id":"%s","notification_type":"permission_prompt","message":"needs permission"}' "$sessionID" | hookReport
 if [ -f "$HOME/fake-claude-events.jsonl" ]; then
   while IFS= read -r ev; do
     [ -n "$ev" ] || continue

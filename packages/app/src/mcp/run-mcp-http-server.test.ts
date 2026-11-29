@@ -1174,7 +1174,7 @@ test('it streams a snapshot to a viewer that presents the token from its owner-o
         type: 'snapshot',
         cols: 80,
         rows: 24,
-        state: 'running',
+        state: 'working',
       }),
     },
   ]);

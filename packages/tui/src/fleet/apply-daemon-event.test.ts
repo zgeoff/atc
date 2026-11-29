@@ -23,11 +23,11 @@ function setupTest() {
   let detached = 0;
 
   mirror.upsert(
-    buildMockMirrorSession({ daemon: null, id: 's-1', name: 'near', state: 'running' }),
+    buildMockMirrorSession({ daemon: null, id: 's-1', name: 'near', state: 'working' }),
   );
 
   mirror.upsert(
-    buildMockMirrorSession({ daemon: 'box', id: 's-1', name: 'far', state: 'running' }),
+    buildMockMirrorSession({ daemon: 'box', id: 's-1', name: 'far', state: 'working' }),
   );
 
   const deps: DaemonEventDeps = {
@@ -142,7 +142,6 @@ test('it records the done time of the session on the daemon whose state flipped'
       name: 'far',
       cwd: '/repo',
       state: 'done',
-      unread: false,
       lastMsg: 'hi',
       createdAt: 1000,
       alive: true,
@@ -164,8 +163,7 @@ test('it stamps the state time of a session that a SessionAdded event adds', () 
       id: 's-2',
       name: 'fresh',
       cwd: '/repo',
-      state: 'running',
-      unread: false,
+      state: 'working',
       lastMsg: 'hi',
       createdAt: 1000,
       alive: true,
@@ -203,8 +201,7 @@ test.each([
       id: 's-1',
       name: 'near',
       cwd: '/repo',
-      state: 'needs_you',
-      unread: false,
+      state: 'blocked',
       lastMsg: 'hi',
       createdAt: 1000,
       alive: row.alive,

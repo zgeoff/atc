@@ -7,7 +7,7 @@ export function buildMockSortableSessionView(
   return {
     id: faker.string.uuid(),
     parent: null,
-    state: 'running',
+    state: 'working',
     pinned: false,
     lastAttachedAt: faker.date.recent().getTime(),
     createdAt: faker.date.past().getTime(),

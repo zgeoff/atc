@@ -11,6 +11,7 @@ import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
+import { buildStatusRecord } from '../test-utils/build-status-record';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { createScreenDetection } from './create-screen-detection';
@@ -75,11 +76,14 @@ async function setupTest(config: SetupTestConfig) {
     Promise.resolve(true),
   );
 
+  const reapplyStatus = mock<(sessionID: SessionID) => void>();
+
   const detection = createScreenDetection({
     manager,
     clock,
     findRuntime: (id) => runtimes.get(id),
     recordNeedsInput,
+    reapplyStatus,
     onDetectSkipped,
   });
 
@@ -92,17 +96,18 @@ async function setupTest(config: SetupTestConfig) {
     detection,
     onDetectSkipped,
     recordNeedsInput,
+    reapplyStatus,
   };
 }
 
-test('it moves a session waiting at a prompt to needs_you once its output goes quiet', async () => {
+test('it moves a session waiting at a prompt to blocked once its output goes quiet', async () => {
   const ctx = await setupTest({
     adapters: [
       {
         ...buildStubHarnessAdapter(),
         screenDetector: {
           detectAttention: (screen) =>
-            screen.trimEnd().endsWith('READY>') ? 'needs-input' : 'working',
+            screen.trimEnd().endsWith('READY>') ? 'blocked' : 'working',
           untilAgentStart: false,
         },
       },
@@ -125,16 +130,14 @@ test('it moves a session waiting at a prompt to needs_you once its output goes q
   ctx.clock.advance(300);
 
   await waitFor(() => {
-    expect(session.state).toBe('needs_you');
+    expect(session.state).toBe('blocked');
   });
 
   expect(session.lastMsg).toBe('waiting at a prompt');
 });
 
 test('it records a needs-input event once for a wait the screen shows', async () => {
-  const detectAttention = mock<(screen: string) => 'needs-input' | 'working' | null>(
-    () => 'needs-input',
-  );
+  const detectAttention = mock<(screen: string) => 'blocked' | 'working' | null>(() => 'blocked');
 
   const ctx = await setupTest({
     adapters: [
@@ -161,7 +164,7 @@ test('it records a needs-input event once for a wait the screen shows', async ()
   ctx.clock.advance(300);
 
   await waitFor(() => {
-    expect(session.state).toBe('needs_you');
+    expect(session.state).toBe('blocked');
   });
 
   harness.emitData(' (y/n)');
@@ -179,7 +182,7 @@ test('it writes the needs-input event again on the next judgment of the wait aft
     adapters: [
       {
         ...buildStubHarnessAdapter(),
-        screenDetector: { detectAttention: () => 'needs-input', untilAgentStart: false },
+        screenDetector: { detectAttention: () => 'blocked', untilAgentStart: false },
       },
     ],
   });
@@ -220,7 +223,7 @@ test('it leaves the screen unjudged once the agent has started, for a detector t
     adapters: [
       {
         ...buildStubHarnessAdapter(),
-        screenDetector: { detectAttention: () => 'needs-input', untilAgentStart: true },
+        screenDetector: { detectAttention: () => 'blocked', untilAgentStart: true },
       },
     ],
   });
@@ -253,7 +256,7 @@ test('it moves a session the screen flagged back to running when its agent start
     adapters: [
       {
         ...buildStubHarnessAdapter(),
-        screenDetector: { detectAttention: () => 'needs-input', untilAgentStart: true },
+        screenDetector: { detectAttention: () => 'blocked', untilAgentStart: true },
       },
     ],
   });
@@ -274,15 +277,15 @@ test('it moves a session the screen flagged back to running when its agent start
   ctx.clock.advance(300);
 
   await waitFor(() => {
-    expect(session.state).toBe('needs_you');
+    expect(session.state).toBe('blocked');
   });
 
   ctx.detection.applyAgentStart(session.id);
 
-  expect(session.state).toBe('running');
+  expect(session.state).toBe('working');
 });
 
-test('it leaves a needs_you the screen never set when the agent starts', async () => {
+test('it leaves a blocked the screen never set when the agent starts', async () => {
   const ctx = await setupTest({
     adapters: [
       {
@@ -300,10 +303,10 @@ test('it leaves a needs_you the screen never set when the agent starts', async (
     rows: 24,
   });
 
-  ctx.manager.updateAttention(session.id, 'needs_you', 'Allow the edit?');
+  ctx.manager.updateAttention(session.id, 'blocked', 'Allow the edit?');
   ctx.detection.applyAgentStart(session.id);
 
-  expect(session.state).toBe('needs_you');
+  expect(session.state).toBe('blocked');
 });
 
 test('it moves a session back to running once its screen shows work', async () => {
@@ -324,7 +327,7 @@ test('it moves a session back to running once its screen shows work', async () =
     rows: 24,
   });
 
-  ctx.manager.updateAttention(session.id, 'needs_you', 'Allow the edit?');
+  ctx.manager.updateAttention(session.id, 'blocked', 'Allow the edit?');
 
   const [harness] = ctx.provider.harnesses;
 
@@ -334,7 +337,7 @@ test('it moves a session back to running once its screen shows work', async () =
   ctx.clock.advance(300);
 
   await waitFor(() => {
-    expect(session.state).toBe('running');
+    expect(session.state).toBe('working');
   });
 });
 
@@ -389,7 +392,7 @@ test('it skips the screen of a session whose agent has no screen detector while 
       buildStubHarnessAdapter(),
       {
         ...buildStubHarnessAdapter({ id: 'grok' }),
-        screenDetector: { detectAttention: () => 'needs-input', untilAgentStart: false },
+        screenDetector: { detectAttention: () => 'blocked', untilAgentStart: false },
       },
     ],
   });
@@ -412,12 +415,12 @@ test('it skips the screen of a session whose agent has no screen detector while 
   expect(ctx.clock.collectPending()).toBeEmpty();
 });
 
-test('it moves a done session to needs_you once its screen shows a menu', async () => {
+test('it moves a done session to blocked once its screen shows a menu', async () => {
   const ctx = await setupTest({
     adapters: [
       {
         ...buildStubHarnessAdapter(),
-        screenDetector: { detectAttention: () => 'needs-input', untilAgentStart: true },
+        screenDetector: { detectAttention: () => 'blocked', untilAgentStart: true },
       },
     ],
   });
@@ -441,7 +444,7 @@ test('it moves a done session to needs_you once its screen shows a menu', async 
   ctx.clock.advance(300);
 
   await waitFor(() => {
-    expect([restored.state, restored.lastMsg]).toStrictEqual(['needs_you', 'waiting at a prompt']);
+    expect([restored.state, restored.lastMsg]).toStrictEqual(['blocked', 'waiting at a prompt']);
   });
 });
 
@@ -451,9 +454,9 @@ test('it moves a done session the screen flagged back to done with its earlier m
       {
         ...buildStubHarnessAdapter(),
         screenDetector: {
-          detectAttention: mock<() => 'needs-input' | 'working'>(
-            () => 'working',
-          ).mockReturnValueOnce('needs-input'),
+          detectAttention: mock<() => 'blocked' | 'working'>(() => 'working').mockReturnValueOnce(
+            'blocked',
+          ),
           untilAgentStart: true,
         },
       },
@@ -479,7 +482,7 @@ test('it moves a done session the screen flagged back to done with its earlier m
   ctx.clock.advance(300);
 
   await waitFor(() => {
-    expect(restored.state).toBe('needs_you');
+    expect(restored.state).toBe('blocked');
   });
 
   harness.emitData('\r\ntrusted');
@@ -495,7 +498,7 @@ test('it moves a done session the screen flagged back to done when its agent sta
     adapters: [
       {
         ...buildStubHarnessAdapter(),
-        screenDetector: { detectAttention: () => 'needs-input', untilAgentStart: true },
+        screenDetector: { detectAttention: () => 'blocked', untilAgentStart: true },
       },
     ],
   });
@@ -519,10 +522,124 @@ test('it moves a done session the screen flagged back to done when its agent sta
   ctx.clock.advance(300);
 
   await waitFor(() => {
-    expect(restored.state).toBe('needs_you');
+    expect(restored.state).toBe('blocked');
   });
 
   ctx.detection.applyAgentStart(restored.id);
 
   expect([restored.state, restored.lastMsg]).toStrictEqual(['done', 'revived']);
+});
+
+test('it stops reading the screen of a session that reports its own status', async () => {
+  const detectAttention = mock<(screen: string) => 'blocked' | 'working' | null>(() => 'blocked');
+
+  const ctx = await setupTest({
+    adapters: [
+      {
+        ...buildStubHarnessAdapter(),
+        screenDetector: { detectAttention, untilAgentStart: false },
+      },
+    ],
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const [harness] = ctx.provider.harnesses;
+
+  invariant(harness);
+
+  session.state = 'working';
+  session.isStatusReporting = true;
+
+  harness.emitData('Allow the edit?');
+  ctx.clock.advance(300);
+
+  expect([session.state, detectAttention.mock.calls.length]).toStrictEqual(['working', 0]);
+});
+
+test('it keeps reading the screen before the agent starts for a session that reports', async () => {
+  const ctx = await setupTest({
+    adapters: [
+      {
+        ...buildStubHarnessAdapter(),
+        screenDetector: { detectAttention: () => 'blocked', untilAgentStart: true },
+      },
+    ],
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const [harness] = ctx.provider.harnesses;
+
+  invariant(harness);
+
+  session.isStatusReporting = true;
+
+  harness.emitData('Trust this folder?');
+  ctx.clock.advance(300);
+
+  await waitFor(() => {
+    expect(session.state).toBe('blocked');
+  });
+});
+
+test('it hands a session that reports back to its root record once the start-up dialog closes', async () => {
+  const detectAttention = mock<(screen: string) => 'blocked' | 'working' | null>();
+
+  detectAttention.mockReturnValueOnce('blocked');
+  detectAttention.mockReturnValueOnce('working');
+
+  const ctx = await setupTest({
+    adapters: [
+      {
+        ...buildStubHarnessAdapter(),
+        screenDetector: { detectAttention, untilAgentStart: true },
+      },
+    ],
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const [harness] = ctx.provider.harnesses;
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(harness);
+  invariant(runtime);
+
+  session.isStatusReporting = true;
+
+  runtime.statusRecords.set(buildStatusRecord({ state: 'idle' }));
+  harness.emitData('Trust this folder?');
+  ctx.clock.advance(300);
+
+  await waitFor(() => {
+    expect(session.state).toBe('blocked');
+  });
+
+  harness.emitData('Starting up');
+  ctx.clock.advance(300);
+
+  await waitFor(() => {
+    expect(ctx.reapplyStatus).toHaveBeenCalledWith(session.id);
+  });
+
+  expect(session.state).toBe('blocked');
 });

@@ -24,7 +24,7 @@ if [ -f "$HOME/fake-claude-events.jsonl" ]; then
   done < "$HOME/fake-claude-events.jsonl"
 else
   sleep 0.3
-  printf '{"hook_event_name":"Notification","session_id":"fake-1","message":"needs permission"}' | ${report}
+  printf '{"hook_event_name":"Notification","session_id":"fake-1","notification_type":"permission_prompt","message":"needs permission"}' | ${report}
 fi
 # bash 3.2 read -t takes whole seconds; a fraction times out immediately.
 # A command substitution here lets a WINCH trap that lands during it fail to parse

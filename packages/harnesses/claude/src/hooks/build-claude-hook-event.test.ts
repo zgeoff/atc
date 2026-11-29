@@ -24,7 +24,7 @@ test('it maps a non-object hook payload to a bare event instead of throwing', ()
       event: 'Stop',
       payload: 'garbage',
     }),
-  ).toStrictEqual({ kind: 'turn-done' });
+  ).toStrictEqual({ kind: 'done' });
 });
 
 test('it treats wrong-typed hook payload fields as absent instead of throwing', () => {
@@ -34,7 +34,7 @@ test('it treats wrong-typed hook payload fields as absent instead of throwing', 
       event: 'Stop',
       payload: { session_id: 42, transcript_path: null, last_assistant_message: ['pong'] },
     }),
-  ).toStrictEqual({ kind: 'turn-done' });
+  ).toStrictEqual({ kind: 'done' });
 });
 
 test('it carries the whole last assistant message of a finished turn as its result', () => {
@@ -45,14 +45,14 @@ test('it carries the whole last assistant message of a finished turn as its resu
       payload: { session_id: 'c-1', last_assistant_message: 'x'.repeat(700) },
     }),
   ).toStrictEqual({
-    kind: 'turn-done',
+    kind: 'done',
     agentSessionID: toAgentSessionID('c-1'),
     detail: `${'x'.repeat(599)}…`,
     result: 'x'.repeat(700),
   });
 });
 
-test('it marks a permission prompt notification as pending a permission answer', () => {
+test('it blocks on a permission prompt notification as waiting for a permission', () => {
   expect(
     buildClaudeHookEvent({
       atcId: toSessionID('s1'),
@@ -64,35 +64,15 @@ test('it marks a permission prompt notification as pending a permission answer',
       },
     }),
   ).toStrictEqual({
-    kind: 'needs-input',
+    kind: 'blocked',
     agentSessionID: toAgentSessionID('c-1'),
-    permissionPending: true,
+    blocked: { kind: 'permission' },
     message: 'Claude needs your permission to use Bash',
     detail: 'Claude needs your permission to use Bash',
   });
 });
 
-test('it marks an idle notification as closing any permission prompt', () => {
-  expect(
-    buildClaudeHookEvent({
-      atcId: toSessionID('s1'),
-      event: 'Notification',
-      payload: {
-        session_id: 'c-1',
-        message: 'Claude is waiting for your input',
-        notification_type: 'idle_prompt',
-      },
-    }),
-  ).toStrictEqual({
-    kind: 'needs-input',
-    agentSessionID: toAgentSessionID('c-1'),
-    permissionPending: false,
-    message: 'Claude is waiting for your input',
-    detail: 'Claude is waiting for your input',
-  });
-});
-
-test('it leaves the permission field out of a notification of another type', () => {
+test('it sets no state on a notification of another type', () => {
   expect(
     buildClaudeHookEvent({
       atcId: toSessionID('s1'),
@@ -103,12 +83,21 @@ test('it leaves the permission field out of a notification of another type', () 
         notification_type: 'agent_completed',
       },
     }),
-  ).toStrictEqual({
-    kind: 'needs-input',
-    agentSessionID: toAgentSessionID('c-1'),
-    message: 'Agent finished',
-    detail: 'Agent finished',
-  });
+  ).toStrictEqual({ kind: 'heartbeat', agentSessionID: toAgentSessionID('c-1') });
+});
+
+test('it reads an idle notification as a heartbeat that marks the agent idle', () => {
+  expect(
+    buildClaudeHookEvent({
+      atcId: toSessionID('s1'),
+      event: 'Notification',
+      payload: {
+        session_id: 'c-1',
+        message: 'Claude is waiting for your input',
+        notification_type: 'idle_prompt',
+      },
+    }),
+  ).toStrictEqual({ kind: 'heartbeat', agentSessionID: toAgentSessionID('c-1'), idle: true });
 });
 
 test('it previews a submitted prompt with the transcript as its sources', () => {
@@ -119,7 +108,7 @@ test('it previews a submitted prompt with the transcript as its sources', () => 
       payload: { session_id: 'c-1', transcript_path: '/t/c-1.jsonl', prompt: 'fix the build' },
     }),
   ).toStrictEqual({
-    kind: 'prompt-submitted',
+    kind: 'working',
     agentSessionID: toAgentSessionID('c-1'),
     nameSource: '/t/c-1.jsonl',
     transcriptSource: '/t/c-1.jsonl',
@@ -148,7 +137,7 @@ test('it reads an event the settings file does not register as a heartbeat', () 
   ).toStrictEqual({ kind: 'heartbeat', agentSessionID: toAgentSessionID('c-1') });
 });
 
-test('it flags a turn that ends in an API error as needing the user, with the error text', () => {
+test('it reports a turn that ends in an API error as an error, with the error text', () => {
   expect(
     buildClaudeHookEvent({
       atcId: toSessionID('s1'),
@@ -161,12 +150,10 @@ test('it flags a turn that ends in an API error as needing the user, with the er
       },
     }),
   ).toStrictEqual({
-    kind: 'needs-input',
+    kind: 'error',
     agentSessionID: toAgentSessionID('c-1'),
     message: "API Error: You've hit your weekly limit",
     detail: "API Error: You've hit your weekly limit",
-    permissionPending: false,
-    turnFailed: true,
   });
 });
 
@@ -178,11 +165,9 @@ test('it falls back to the error type when a failed turn carries no text', () =>
       payload: { session_id: 'c-1', error: 'server_error' },
     }),
   ).toStrictEqual({
-    kind: 'needs-input',
+    kind: 'error',
     agentSessionID: toAgentSessionID('c-1'),
     message: 'server_error',
     detail: 'server_error',
-    permissionPending: false,
-    turnFailed: true,
   });
 });

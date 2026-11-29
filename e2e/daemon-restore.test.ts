@@ -70,7 +70,7 @@ test('it restores the fleet cold after a daemon crash', async () => {
   await client.sendHello('atc/test');
   await client.sendRequest('session.spawn', { cwd: ctx.home, cols: 80, rows: 24 });
 
-  await waitForEvent(events, { ev: 'SessionState', session: { state: 'needs_you' } });
+  await waitForEvent(events, { ev: 'SessionState', session: { state: 'blocked' } });
 
   await daemon.restart('SIGKILL');
 
@@ -163,7 +163,7 @@ test('it restores a killed session as exited across a daemon restart', async () 
 
   const id = getString(getRecord(ok, 'session'), 'id');
 
-  await waitForEvent(events, { ev: 'SessionState', session: { state: 'needs_you' } });
+  await waitForEvent(events, { ev: 'SessionState', session: { state: 'blocked' } });
 
   await client.sendRequest('session.kill', { session: id });
 
@@ -187,7 +187,7 @@ test('it restores a killed session as exited across a daemon restart', async () 
         state: 'exited',
         lastMsg: 'killed',
         alive: false,
-        kind: 'headless',
+        mode: 'headless',
       },
     ],
   });
@@ -278,7 +278,7 @@ test('it revives the fleet one boot at a time, gated on SessionStart', async () 
   const restored = await client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
   const immediate = await client.sendRequest('session.list');
 
-  const booting = getRecords(immediate, 'sessions').find((session) => session['kind'] === 'pty');
+  const booting = getRecords(immediate, 'sessions').find((session) => session['mode'] === 'pty');
 
   invariant(booting !== undefined, 'no restored session has a terminal');
 
@@ -287,7 +287,7 @@ test('it revives the fleet one boot at a time, gated on SessionStart', async () 
   // The three boots run one after another, so the wait must last while each new event shows the next boot under way.
   await waitForEvent(
     events,
-    { ev: 'SessionState', session: { id: 's-three', kind: 'pty', agentSessionID: 's-three' } },
+    { ev: 'SessionState', session: { id: 's-three', mode: 'pty', agentSessionID: 's-three' } },
     { progress: () => events.length },
   );
 
@@ -296,19 +296,19 @@ test('it revives the fleet one boot at a time, gated on SessionStart', async () 
   expect(restored).toStrictEqual({ restored: 3 });
 
   expect(getRecords(immediate, 'sessions')).toIncludeSameMembers([
-    expect.objectContaining({ id: 's-one', kind: 'pty' }),
+    expect.objectContaining({ id: 's-one', mode: 'pty' }),
     expect.objectContaining({ id: 's-two', lastMsg: 'waiting to restore' }),
     expect.objectContaining({ id: 's-three', lastMsg: 'waiting to restore' }),
   ]);
 
   expect(
-    getRecords(immediate, 'sessions').filter((session) => session['kind'] === 'pty'),
+    getRecords(immediate, 'sessions').filter((session) => session['mode'] === 'pty'),
   ).toHaveLength(1);
 
   expect(getRecords(settled, 'sessions')).toHaveLength(3);
 
   expect(getRecords(settled, 'sessions')).toSatisfyAll(
-    (session: Readonly<Record<string, unknown>>) => session['kind'] === 'pty',
+    (session: Readonly<Record<string, unknown>>) => session['mode'] === 'pty',
   );
 });
 
@@ -370,7 +370,7 @@ test('it moves on to the next revive when one dies before announcing itself', as
 
   const survivor = await waitForEvent(events, {
     ev: 'SessionState',
-    session: { id: 's-survivor', kind: 'pty' },
+    session: { id: 's-survivor', mode: 'pty' },
   });
 
   expect(restored).toStrictEqual({ restored: 2 });
@@ -495,7 +495,7 @@ test('it restores a grok session via grok --resume, not claude --resume', async 
     rows: 24,
   });
 
-  await waitForEvent(events, { ev: 'SessionState', session: { state: 'needs_you' } });
+  await waitForEvent(events, { ev: 'SessionState', session: { state: 'blocked' } });
 
   await daemon.restart('SIGKILL');
 

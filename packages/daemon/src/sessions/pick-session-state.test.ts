@@ -5,9 +5,9 @@ test('it lists a running harness with the attention its hooks reported', () => {
   expect(
     pickSessionState(
       { desired: 'run', vm: 'none', harness: 'running', attachment: 'local' },
-      'needs_you',
+      'blocked',
     ),
-  ).toBe('needs_you');
+  ).toBe('blocked');
 });
 
 test('it lists a suspended harness as exited whatever its last attention was', () => {
@@ -23,7 +23,7 @@ test('it lists an exited harness as exited whatever its last attention was', () 
   expect(
     pickSessionState(
       { desired: 'run', vm: 'none', harness: 'exited', attachment: 'local' },
-      'running',
+      'working',
     ),
   ).toBe('exited');
 });

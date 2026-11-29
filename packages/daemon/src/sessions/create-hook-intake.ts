@@ -204,7 +204,7 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
 
     // A headless session's trail comes from its runs alone. Hook reports from its dying terminal or
     // a run's own CLI would add events that no run produced.
-    const trailEvent = before?.kind === 'headless' ? null : (events.at(-1) ?? null);
+    const trailEvent = before?.mode === 'headless' ? null : (events.at(-1) ?? null);
 
     if (hookEvent.event !== 'Statusline') {
       void recordHookEvent(hookEvent, trailEvent);
@@ -288,7 +288,7 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
                 : { session_id: session.agentSessionID }),
             },
           },
-          { kind: 'needs-input', message, detail: message },
+          { kind: 'blocked', message, detail: message },
         );
 
         return true;

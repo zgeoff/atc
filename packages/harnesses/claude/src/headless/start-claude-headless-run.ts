@@ -48,14 +48,14 @@ export function startClaudeHeadlessRun(
           events.onOutput(`headless stderr: ${stderrTail.trim()}\r\n`);
         }
 
-        events.onNeedsYou(`headless run stopped: ${message.subtype}`);
+        events.onFailed(`headless run stopped: ${message.subtype}`);
       }
     } catch (error) {
       if (!controller.signal.aborted) {
         const message = error instanceof Error ? error.message : String(error);
 
         events.onOutput(`headless run failed: ${message}\r\n`);
-        events.onNeedsYou(`headless run failed: ${truncateSummary(message)}`);
+        events.onFailed(`headless run failed: ${truncateSummary(message)}`);
       }
     }
   })();

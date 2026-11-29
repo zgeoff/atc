@@ -257,7 +257,8 @@ test('it refuses a line while a permission prompt is pending', async () => {
     rows: 24,
   });
 
-  session.permissionPending = true;
+  session.state = 'blocked';
+  session.kind = 'permission';
 
   const written = await ctx.input.writeSessionLine(session.id, 'fix the build');
 

@@ -514,7 +514,7 @@ test('it restores the stored fleet by itself when the config leaves restoreFleet
 
     const listed = getRecords(reply, 'sessions');
 
-    expect(listed.map((session) => session['kind'])).toStrictEqual(['pty', 'pty']);
+    expect(listed.map((session) => session['mode'])).toStrictEqual(['pty', 'pty']);
 
     expect(
       readFileSync(join(ctx.home, 'fake-claude-starts.log'), 'utf8').trim().split('\n'),

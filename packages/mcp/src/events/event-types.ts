@@ -1,25 +1,25 @@
 export const EVENT_TYPES = [
   {
     name: 'session.needs_input',
-    kind: 'needs-input',
+    kinds: ['blocked', 'error'],
     description:
-      "Fires when a session's agent waits on the owner, such as at a permission prompt. Read what it waits on with atc_events_read from your last cursor.",
+      "Fires when a session's agent waits on the owner, such as at a permission prompt, or when its turn fails. Read what it waits on, or how the turn failed, with atc_events_read from your last cursor.",
   },
   {
     name: 'session.turn_done',
-    kind: 'turn-done',
+    kinds: ['done'],
     description:
       "Fires when a session's agent finishes a turn. Read its events with atc_events_read from your last cursor.",
   },
   {
     name: 'session.ended',
-    kind: 'ended',
+    kinds: ['ended'],
     description:
       'Fires when a session ends. Read its events with atc_events_read from your last cursor.',
   },
   {
     name: 'session.note',
-    kind: 'note',
+    kinds: ['note'],
     description:
       'Fires when a session sends a note, such as a progress report or a request for a decision. Read the note with atc_events_read from your last cursor.',
   },

@@ -16,3 +16,22 @@ export interface HarnessLaunch {
   readonly cols: number;
   readonly rows: number;
 }
+
+export type ReportedState = 'idle' | 'working' | 'done' | 'blocked' | 'error';
+
+// One program's latest report about itself. The record with an empty id is the root: the agent
+// itself.
+export interface StatusRecord {
+  readonly state: ReportedState;
+  readonly id: string;
+  readonly kind: 'permission' | 'question' | 'auth' | null;
+  readonly progress: number | null;
+  readonly app: string | null;
+  readonly title: string | null;
+  readonly message: string | null;
+}
+
+export type StatusMessage =
+  | { readonly kind: 'query' }
+  | { readonly kind: 'clear'; readonly id: string }
+  | { readonly kind: 'report'; readonly record: StatusRecord };

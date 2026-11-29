@@ -291,3 +291,75 @@ test('it reports canDestroyHost false for a session on a provider that cannot de
 
   expect(descriptor?.canDestroyHost).toBe(false);
 });
+
+test('it lists the cause of a blocked session and its progress', () => {
+  const ctx = setupTest();
+
+  const [descriptor] = ctx.createAndCollect(
+    [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider: null })],
+    [
+      buildMockSession({
+        mode: 'headless',
+        state: 'blocked',
+        kind: 'permission',
+        progress: 40,
+      }),
+    ],
+  );
+
+  expect([descriptor?.state, descriptor?.kind, descriptor?.progress]).toStrictEqual([
+    'blocked',
+    'permission',
+    40,
+  ]);
+});
+
+test('it lists no cause for a session that is not blocked', () => {
+  const ctx = setupTest();
+
+  const [descriptor] = ctx.createAndCollect(
+    [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider: null })],
+    [buildMockSession({ mode: 'headless', state: 'working', kind: 'permission' })],
+  );
+
+  expect(descriptor).not.toContainKeys(['kind', 'progress']);
+});
+
+test('it lists the records the agent reported under its own, with the fields they carry', () => {
+  const ctx = setupTest();
+
+  const [descriptor] = ctx.createAndCollect(
+    [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider: null })],
+    [
+      buildMockSession({
+        mode: 'headless',
+        statusRecords: [
+          {
+            id: 'build/test',
+            state: 'blocked',
+            kind: 'question',
+            progress: 20,
+            app: null,
+            title: 'Tests',
+            message: null,
+          },
+        ],
+      }),
+    ],
+  );
+
+  expect(descriptor?.statusRecords).toStrictEqual([
+    { id: 'build/test', state: 'blocked', kind: 'question', progress: 20, title: 'Tests' },
+  ]);
+});
+
+test('it lists no records for a session that holds none', () => {
+  const ctx = setupTest();
+
+  const [descriptor] = ctx.createAndCollect(
+    [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider: null })],
+    [buildMockSession({ mode: 'headless', statusRecords: [] })],
+  );
+
+  expect(descriptor).not.toContainKey('statusRecords');
+});

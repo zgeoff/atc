@@ -17,8 +17,8 @@ test('it titles the panel with the session count and the sessions that need the 
   const plan = buildListPanel(
     buildMockPanelInput({
       rows: [
-        { kind: 'session', session: buildMockMirrorSession({ state: 'needs_you' }), via: null },
-        { kind: 'session', session: buildMockMirrorSession({ state: 'running' }), via: null },
+        { kind: 'session', session: buildMockMirrorSession({ state: 'blocked' }), via: null },
+        { kind: 'session', session: buildMockMirrorSession({ state: 'working' }), via: null },
       ],
       selected: 0,
     }),
@@ -31,7 +31,7 @@ test('it titles the panel with the session count and the sessions that need the 
 test('it cuts a long title with … and keeps the top right corner', () => {
   const rows = Array.from({ length: 12 }, (_, index) => ({
     kind: 'session' as const,
-    session: buildMockMirrorSession({ state: index % 3 === 0 ? 'needs_you' : 'done' }),
+    session: buildMockMirrorSession({ state: index % 3 === 0 ? 'blocked' : 'done' }),
     via: null,
   }));
 
@@ -341,8 +341,8 @@ test('it shows only the glyph, name, message and age under 90 columns', () => {
 
 test.each([
   {
-    title: 'needs you: before the message of a session in needs_you',
-    patch: { state: 'needs_you', lastMsg: 'run it?' },
+    title: 'needs you: before the message of a session in blocked',
+    patch: { state: 'blocked', lastMsg: 'run it?' },
     expected: 'needs you: run it?',
   },
   {

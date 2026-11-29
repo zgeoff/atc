@@ -227,7 +227,8 @@ test('it plans one event for a hook line and records no thread before a session 
   expect(plan).toStrictEqual({
     events: [
       {
-        kind: 'needs-input',
+        kind: 'blocked',
+        blocked: { kind: 'permission' },
         agentSessionID: toAgentSessionID('c-1'),
         message: 'waiting for approval: shell',
         detail: 'waiting for approval: shell',

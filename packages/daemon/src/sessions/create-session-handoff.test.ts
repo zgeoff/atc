@@ -101,7 +101,7 @@ test('it ends the terminal of an ejected session and starts its turn once the ej
   ctx.clock.advance(4000);
 
   expect(ejected).toBe('ok');
-  expect(session.kind).toBe('headless');
+  expect(session.mode).toBe('headless');
 
   await waitFor(() => {
     expect(ctx.startHeadlessTurn).toHaveBeenCalledExactlyOnceWith(session.id, 'finish the review');
@@ -144,7 +144,7 @@ test('it refuses to eject a session whose conversation its agent cannot resume',
   const ejected = ctx.handoff.yankSession(session.id, 'finish the review');
 
   expect(ejected).toBe('no_transcript');
-  expect(session.kind).toBe('pty');
+  expect(session.mode).toBe('pty');
 });
 
 test('it refuses to eject a session the manager does not hold', async () => {

@@ -88,7 +88,7 @@ test('it counts a host as busy while a session on it has a harness', () => {
     id: toSessionID('s-1'),
     hostKey: toSessionID('h-1'),
     target: 'local',
-    state: 'running',
+    state: 'working',
   });
 
   session.pty = ctx.provider.spawnHarness({
@@ -109,7 +109,7 @@ test('it counts a host as busy while a session on it has a harness', () => {
 
 test('it passes the output of an attached harness to the output callback', () => {
   const ctx = setupTest();
-  const session = buildMockSession({ id: toSessionID('s-1'), state: 'running' });
+  const session = buildMockSession({ id: toSessionID('s-1'), state: 'working' });
 
   const harness = ctx.provider.spawnHarness({
     session: 's-1',
@@ -135,8 +135,8 @@ test('it marks a session exited and reports its process ended when its harness e
 
   const session = buildMockSession({
     id: toSessionID('s-1'),
-    state: 'running',
-    kind: 'pty',
+    state: 'working',
+    mode: 'pty',
   });
 
   const harness = ctx.provider.spawnHarness({
@@ -167,8 +167,8 @@ test('it marks a session asleep and suspended and writes the fleet without repor
 
   const session = buildMockSession({
     id: toSessionID('s-1'),
-    state: 'running',
-    kind: 'pty',
+    state: 'working',
+    mode: 'pty',
   });
 
   const harness = ctx.provider.spawnHarness({
@@ -202,7 +202,7 @@ test.each([
   'it records the end of a harness whose host reports %s as unconfirmed: %p',
   (reason, unconfirmed) => {
     const ctx = setupTest();
-    const session = buildMockSession({ id: toSessionID('s-1'), state: 'running', kind: 'pty' });
+    const session = buildMockSession({ id: toSessionID('s-1'), state: 'working', mode: 'pty' });
 
     const harness = ctx.provider.spawnHarness({
       session: 's-1',
@@ -226,7 +226,7 @@ test.each([
 
 test('it clears an unconfirmed end once a new harness attaches to the session', () => {
   const ctx = setupTest();
-  const session = buildMockSession({ id: toSessionID('s-1'), state: 'running', kind: 'pty' });
+  const session = buildMockSession({ id: toSessionID('s-1'), state: 'working', mode: 'pty' });
 
   const lost = ctx.provider.spawnHarness({
     session: 's-1',

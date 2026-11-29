@@ -1,13 +1,13 @@
 import { truncateDetail } from '@atc/core';
 import type { AdapterEvent } from '@atc/protocol';
 
-export function buildTurnDoneEvent(
+export function buildDoneEvent(
   base: Readonly<AdapterEvent>,
   lastMessage: string | undefined,
 ): AdapterEvent {
   return {
     ...base,
-    kind: 'turn-done',
+    kind: 'done',
     ...(lastMessage === undefined || lastMessage === ''
       ? {}
       : { detail: truncateDetail(lastMessage), result: lastMessage }),

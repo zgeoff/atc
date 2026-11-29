@@ -23,7 +23,12 @@ const RESIZE_DEBOUNCE_MS = 50;
 interface SessionOutputDeps {
   readonly manager: Pick<
     SessionManager,
-    'sessions' | 'collectDescriptors' | 'findProvider' | 'requireExecution' | 'attach'
+    | 'sessions'
+    | 'collectDescriptors'
+    | 'findProvider'
+    | 'requireExecution'
+    | 'attach'
+    | 'watchedIDs'
   >;
   readonly clock: Pick<Clock, 'now' | 'schedule'>;
   readonly findRuntime: (sessionID: SessionID) => SessionRuntime | undefined;
@@ -31,6 +36,8 @@ interface SessionOutputDeps {
   readonly findHookScope: (sessionID: SessionID) => HookScope | null;
 
   readonly scheduleDetect: (sessionID: SessionID) => void;
+
+  readonly readStatus: (session: Session, data: string) => void;
 }
 
 export interface SessionWatch {
@@ -76,6 +83,7 @@ export function createSessionOutput(deps: SessionOutputDeps): SessionOutput {
   const emitEvent = deps.emitEvent;
   const findHookScope = deps.findHookScope;
   const scheduleDetect = deps.scheduleDetect;
+  const readStatus = deps.readStatus;
   const attachments = createAttachRegistry<OutputClient>();
 
   const watchers = new Map<SessionID, Set<OutputClient>>();
@@ -143,6 +151,11 @@ export function createSessionOutput(deps: SessionOutputDeps): SessionOutput {
   // A kill removes the session before the client's connection closes, and the removal was
   // already broadcast, so a detach with no descriptor must emit nothing.
   const emitSessionDetached = (sessionID: SessionID): void => {
+    // The last client leaving ends the owner's watch, so a turn that finishes now is unseen.
+    if (attachments.collectClients(sessionID).length === 0) {
+      manager.watchedIDs.delete(sessionID);
+    }
+
     const session = manager.collectDescriptors().find((x) => x.id === sessionID);
 
     if (session !== undefined) {
@@ -204,6 +217,10 @@ export function createSessionOutput(deps: SessionOutputDeps): SessionOutput {
 
   return {
     recordOutput: (session, data) => {
+      // The answer to a status query must reach the agent before any client sees the chunk that
+      // holds the query: a client's reply to another query can switch the agent's reports off.
+      readStatus(session, data);
+
       const runtime = findRuntime(session.id);
 
       runtime?.screen?.record(data);
@@ -273,6 +290,7 @@ export function createSessionOutput(deps: SessionOutputDeps): SessionOutput {
       }
 
       manager.attach(sessionID);
+      manager.watchedIDs.add(sessionID);
 
       // resize before the replay renders: a replay at the previous attachment's
       // dims paints misaligned, and the agent's resize repaint only redraws its

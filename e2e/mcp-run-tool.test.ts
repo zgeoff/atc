@@ -162,7 +162,7 @@ test('it reads the whole text of each note of an events page by default', async 
     'events.read': {
       events: [
         { cursor: 'c1', at: 1, session: 's1', name: null, kind: 'note', detail: 'hi', label: 'l' },
-        { cursor: 'c2', at: 2, session: 's1', name: null, kind: 'turn-done', detail: null },
+        { cursor: 'c2', at: 2, session: 's1', name: null, kind: 'done', detail: null },
       ],
       cursor: 'c2',
       more: false,
@@ -208,7 +208,7 @@ test('it reads the whole text of each note of an events page by default', async 
         text: 'hi there',
         complete: true,
       },
-      { cursor: 'c2', at: 2, session: 's1', name: null, kind: 'turn-done', detail: null },
+      { cursor: 'c2', at: 2, session: 's1', name: null, kind: 'done', detail: null },
     ],
     cursor: 'c2',
     more: false,
@@ -220,7 +220,7 @@ test('it returns the note previews as the events carry them when the call asks f
     'events.read': {
       events: [
         { cursor: 'c1', at: 1, session: 's1', name: null, kind: 'note', detail: 'hi', label: 'l' },
-        { cursor: 'c2', at: 2, session: 's1', name: null, kind: 'turn-done', detail: null },
+        { cursor: 'c2', at: 2, session: 's1', name: null, kind: 'done', detail: null },
       ],
       cursor: 'c2',
       more: false,
@@ -252,7 +252,7 @@ test('it returns the note previews as the events carry them when the call asks f
   expect(read.structured).toMatchObject({
     events: [
       { cursor: 'c1', kind: 'note', detail: 'hi', label: 'l' },
-      { cursor: 'c2', kind: 'turn-done' },
+      { cursor: 'c2', kind: 'done' },
     ],
   });
 
@@ -1250,7 +1250,7 @@ test('it starts a stopped local session again with its agent session resumed', a
   ]);
 
   expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
-    sessions: [{ id, alive: true, kind: 'pty' }],
+    sessions: [{ id, alive: true, mode: 'pty' }],
   });
 });
 
@@ -2061,7 +2061,7 @@ test('it adopts a session whose restore was refused once its host is rebound', a
   const got = await daemon.client.sendRequest('session.get', { session: id });
 
   expect(adopted.structured).toStrictEqual({ adopted: true });
-  expect(getRecord(got, 'session')).toMatchObject({ kind: 'pty', alive: true });
+  expect(getRecord(got, 'session')).toMatchObject({ mode: 'pty', alive: true });
 });
 
 test('it refuses a rebind from a remote client acting as a principal and binds nothing', async () => {

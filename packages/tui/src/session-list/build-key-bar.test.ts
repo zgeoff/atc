@@ -23,7 +23,7 @@ test.each([
   },
   {
     title: 'a reattach key for a live headless session',
-    session: { alive: true, kind: 'headless' },
+    session: { alive: true, mode: 'headless' },
     width: 200,
     expected: 'P reattach | / filter | f jump | p pin | K kill | X end | n new | i home | ? keys',
   },

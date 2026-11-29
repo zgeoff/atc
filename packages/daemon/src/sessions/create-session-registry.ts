@@ -33,7 +33,8 @@ interface SessionRegistryDeps {
 export interface SessionRegistry {
   sessions: Session[];
 
-  focusedId: SessionID | null;
+  // the sessions with a client attached: a turn that ends in one of them is seen at once
+  readonly watchedIDs: Set<SessionID>;
 
   readonly hasScreenDetector: boolean;
 
@@ -101,7 +102,7 @@ export function createSessionRegistry(deps: SessionRegistryDeps): SessionRegistr
   const registry: SessionRegistry = {
     sessions: [],
 
-    focusedId: null,
+    watchedIDs: new Set<SessionID>(),
 
     get hasScreenDetector(): boolean {
       return [...Object.values(adapters), ...pins.values()].some(
@@ -187,22 +188,20 @@ export function createSessionRegistry(deps: SessionRegistryDeps): SessionRegistr
       registry.removedIDs.add(session.id);
       registry.unrestored.delete(session.id);
       pins.delete(session.id);
-
-      if (registry.focusedId === session.id) {
-        registry.focusedId = null;
-      }
-
+      registry.watchedIDs.delete(session.id);
       callbacks.onEvent('removed', session);
     },
 
-    // A daemon knows every state it holds, so the status file keeps the four counts it always had.
+    // A daemon knows every state it holds, so the status file leaves out the count of unknown ones.
     countStates: () => {
       const counts = countSessionStates(registry.sessions);
 
       return {
-        needs_you: counts.needs_you,
-        running: counts.running,
+        idle: counts.idle,
+        working: counts.working,
+        blocked: counts.blocked,
         done: counts.done,
+        error: counts.error,
         exited: counts.exited,
       };
     },

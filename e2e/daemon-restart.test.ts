@@ -396,7 +396,7 @@ test('it exits 1 and names a row whose agent is gone while the good row comes ba
 
   expect(
     getRecords(listed, 'sessions')
-      .filter((session) => session['kind'] === 'pty')
+      .filter((session) => session['mode'] === 'pty')
       .map((session) => ({ id: session['id'], alive: session['alive'] })),
   ).toStrictEqual([{ id: 's-good', alive: true }]);
 

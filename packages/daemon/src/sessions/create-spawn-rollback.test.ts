@@ -73,7 +73,7 @@ test('it kills the running harness of a failed spawn and drops the session from 
 
   const session = buildMockSession({
     id: toSessionID('s-failed'),
-    state: 'running',
+    state: 'working',
     target: 'local',
   });
 
@@ -107,7 +107,7 @@ test('it leaves the list and the stored fleet as they are for a session it does 
 
   const session = buildMockSession({
     id: toSessionID('s-listed'),
-    state: 'running',
+    state: 'working',
     target: 'local',
   });
 
@@ -141,7 +141,7 @@ test('it rejects, keeps the session listed, and keeps the rollback unsettled whe
 
   const session = buildMockSession({
     id: toSessionID('s-stuck'),
-    state: 'running',
+    state: 'working',
     target: 'local',
   });
 

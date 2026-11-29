@@ -5,6 +5,7 @@ export type TerminalAnswer =
   | { readonly kind: 'foreground'; readonly colour: RGB }
   | { readonly kind: 'background'; readonly colour: RGB }
   | { readonly kind: 'kitty' }
+  | { readonly kind: 'status' }
   | { readonly kind: 'attributes' };
 
 export interface TerminalAnswerFilter {
@@ -21,12 +22,13 @@ const COLOUR_ANSWER = new RegExp(
   'gu',
 );
 
+const STATUS_ANSWER = new RegExp(`${ESC}\\]7501;\\?(?:\\u0007|${ESC}\\\\)`, 'gu');
 const KITTY_ANSWER = new RegExp(`${ESC}\\[\\?\\d*u`, 'gu');
 const ATTRIBUTES_ANSWER = new RegExp(`${ESC}\\[\\?[\\d;:]*c`, 'gu');
 
-// The longest start of an answer that no key shares: an OSC 10 or 11, or CSI ?.
+// The longest start of an answer that no key shares: an OSC 10, 11 or 7501, or CSI ?.
 const PARTIAL_ANSWER = new RegExp(
-  `(?:${ESC}\\]1(?:[01](?:;[^\\u0007${ESC}]*${ESC}?)?)?|${ESC}\\[\\?[\\d;:]*)$`,
+  `(?:${ESC}\\]7(?:5(?:0(?:1(?:;\\??${ESC}?)?)?)?)?|${ESC}\\]1(?:[01](?:;[^\\u0007${ESC}]*${ESC}?)?)?|${ESC}\\[\\?[\\d;:]*)$`,
   'u',
 );
 
@@ -58,7 +60,13 @@ export function createTerminalAnswerFilter(): TerminalAnswerFilter {
         return '';
       });
 
-      const withoutKitty = withoutColours.replaceAll(KITTY_ANSWER, () => {
+      const withoutStatus = withoutColours.replaceAll(STATUS_ANSWER, () => {
+        answers.push({ kind: 'status' });
+
+        return '';
+      });
+
+      const withoutKitty = withoutStatus.replaceAll(KITTY_ANSWER, () => {
         answers.push({ kind: 'kitty' });
 
         return '';

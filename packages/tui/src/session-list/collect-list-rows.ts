@@ -204,7 +204,7 @@ function toGroupRows(group: Group, grouping: Grouping): ListRow[] {
       kind: 'header',
       label: group.label,
       count: group.sessions.length,
-      needYou: group.sessions.filter((session) => session.state === 'needs_you').length,
+      needYou: group.sessions.filter((session) => session.state === 'blocked').length,
     },
     ...group.sessions.map((session): ListRow => ({
       kind: 'session',

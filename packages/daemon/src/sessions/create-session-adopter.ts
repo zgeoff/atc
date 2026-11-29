@@ -5,6 +5,7 @@ import { AtcError } from '@atcx/contract/light';
 import type { AuthSetup } from '../auth/create-auth-setup';
 import type { HarnessAuthSetup, HarnessPlan } from '../auth/types';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
+import { applySessionState } from './apply-session-state';
 import { buildHarnessEnv } from './build-harness-env';
 import { buildRecordSubject } from './build-record-subject';
 import type { HarnessFates } from './create-harness-fates';
@@ -146,7 +147,8 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
       // every path that starts no harness must write that state before the adopt answers.
       try {
         if (session.pty === null) {
-          session.state = 'exited';
+          applySessionState(session, 'exited');
+
           session.lastMsg = 'killed';
           session.desired = 'stop';
 
@@ -406,20 +408,21 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
     };
 
     // The revive lists the session done until the start shows whether the host kept the agent
-    // running, and a hook the agent reports in between wins over the saved trail.
+    // running, and a hook the agent reports in between wins over the saved trail. An owner who
+    // attaches in between moves done to idle, which still leaves the saved state to restore.
     const updateReattachedState = (harnessStart: HarnessStart | undefined): void => {
       if (
         reattachedState === undefined ||
         harnessStart?.created !== false ||
         session.pty !== startedPty ||
-        session.state !== 'done' ||
+        (session.state !== 'done' && session.state !== 'idle') ||
         session.lastMsg !== 'revived' ||
-        reattachedState === session.state
+        reattachedState === 'done'
       ) {
         return;
       }
 
-      session.state = reattachedState;
+      applySessionState(session, reattachedState);
 
       callbacks.onEvent('state', session);
       fleet.emitChange();

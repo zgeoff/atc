@@ -6,12 +6,12 @@ test('it keeps the events of the named session in the order they were printed', 
     JSON.stringify({
       ev: 'SessionAdded',
       version: 1,
-      session: { name: 'wv-plum', state: 'running' },
+      session: { name: 'wv-plum', state: 'working' },
     }),
     JSON.stringify({
       ev: 'SessionAdded',
       version: 1,
-      session: { name: 'wv-fig', state: 'running' },
+      session: { name: 'wv-fig', state: 'working' },
     }),
     JSON.stringify({ ev: 'PermissionResolved', version: 1, decision: 'allow' }),
     JSON.stringify({
@@ -22,7 +22,7 @@ test('it keeps the events of the named session in the order they were printed', 
   ];
 
   expect(collectSessionEvents(lines, 'wv-plum')).toStrictEqual([
-    { ev: 'SessionAdded', state: 'running' },
+    { ev: 'SessionAdded', state: 'working' },
     { ev: 'SessionState', state: 'exited' },
   ]);
 });
@@ -30,10 +30,10 @@ test('it keeps the events of the named session in the order they were printed', 
 test('it leaves out a line that is not JSON', () => {
   const lines = [
     'atc events: the daemon closed the stream',
-    JSON.stringify({ ev: 'SessionAdded', session: { name: 'wv-plum', state: 'running' } }),
+    JSON.stringify({ ev: 'SessionAdded', session: { name: 'wv-plum', state: 'working' } }),
   ];
 
   expect(collectSessionEvents(lines, 'wv-plum')).toStrictEqual([
-    { ev: 'SessionAdded', state: 'running' },
+    { ev: 'SessionAdded', state: 'working' },
   ]);
 });

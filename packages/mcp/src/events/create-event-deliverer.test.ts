@@ -28,7 +28,7 @@ async function setupTest(
     prefix: 'atc-event-deliverer-',
     options: () => ({
       adapter: buildMockAgentAdapter({
-        planHookEvents: () => ({ events: [{ kind: 'turn-done' }] }),
+        planHookEvents: () => ({ events: [{ kind: 'done' }] }),
       }),
       principals: config.principals ?? null,
     }),
@@ -328,7 +328,7 @@ test('it resumes from the stored position, so an event that came while no server
       cursor: getString(head, 'cursor'),
     });
 
-    expect(read['events']).toPartiallyContain({ kind: 'turn-done' });
+    expect(read['events']).toPartiallyContain({ kind: 'done' });
   });
 
   const deliverer = createEventDeliverer({
@@ -806,7 +806,7 @@ test('it gives events at one cursor on two daemons, under one subscription key, 
                   at: 1,
                   session: '6f1d2c3b-4a59-4e8f-9d0c-1b2a3c4d5e6f',
                   name: null,
-                  kind: 'turn-done',
+                  kind: 'done',
                   detail: null,
                 },
               ],
@@ -831,7 +831,7 @@ test('it gives events at one cursor on two daemons, under one subscription key, 
                   at: 1,
                   session: 'a0b1c2d3-e4f5-4a6b-8c7d-9e0f1a2b3c4d',
                   name: null,
-                  kind: 'turn-done',
+                  kind: 'done',
                   detail: null,
                 },
               ],
@@ -914,7 +914,7 @@ test('it gives an event a gateway replays under a new merged cursor the ids it h
                   at: 1,
                   session: 'cloud.0f6c2a8e.s1',
                   name: null,
-                  kind: 'turn-done',
+                  kind: 'done',
                   detail: null,
                   origin: { daemon: 'cloud', incarnation: '0f6c2a8e', cursor: 'daemon-cursor-7' },
                 },
@@ -923,7 +923,7 @@ test('it gives an event a gateway replays under a new merged cursor the ids it h
                   at: 1,
                   session: 'cloud.0f6c2a8e.s1',
                   name: null,
-                  kind: 'turn-done',
+                  kind: 'done',
                   detail: null,
                   origin: { daemon: 'cloud', incarnation: '0f6c2a8e', cursor: 'daemon-cursor-7' },
                 },
@@ -932,7 +932,7 @@ test('it gives an event a gateway replays under a new merged cursor the ids it h
                   at: 2,
                   session: 'cloud.0f6c2a8e.s1',
                   name: null,
-                  kind: 'turn-done',
+                  kind: 'done',
                   detail: null,
                   origin: { daemon: 'cloud', incarnation: '0f6c2a8e', cursor: 'daemon-cursor-8' },
                 },

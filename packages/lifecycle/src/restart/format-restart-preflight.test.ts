@@ -7,9 +7,9 @@ test('it lists the mid-turn sessions and marks the one that asked for the restar
     socketPath: '/run/atc-daemon.sock',
     answer: { kind: 'ok', build: 'atc/3.1.1+abc', protocol: 7, major: 3 },
     sessions: [
-      { id: 's-1', name: 'api', state: 'running' },
+      { id: 's-1', name: 'api', state: 'working' },
       { id: 's-2', name: 'docs', state: 'done' },
-      { id: 's-3', name: 'web', state: 'running' },
+      { id: 's-3', name: 'web', state: 'working' },
     ],
     callerSession: 's-3',
     replacement: { kind: 'plain', build: 'atc/3.1.1+abc', command: 'atc daemon' },

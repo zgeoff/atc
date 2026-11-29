@@ -1233,7 +1233,119 @@ test('it runs every migration once on the first open of a fresh database', async
     '041_add_fleet_agent_home',
     '042_add_fleet_atc_access',
     '043_add_fleet_trusted_root',
+    '044_rename_event_state_kinds',
   ]);
+});
+
+test.each([
+  {
+    title: 'a submitted prompt',
+    event: 'UserPromptSubmit',
+    stored: 'prompt-submitted',
+    message: null,
+    kind: 'working',
+  },
+  { title: 'a finished turn', event: 'Stop', stored: 'turn-done', message: null, kind: 'done' },
+  {
+    title: 'a failed turn',
+    event: 'StopFailure',
+    stored: 'needs-input',
+    message: 'API Error',
+    kind: 'error',
+  },
+  {
+    title: 'a failed turn under its adapter name',
+    event: 'TurnFailed',
+    stored: 'needs-input',
+    message: 'API Error',
+    kind: 'error',
+  },
+  {
+    title: 'a permission prompt',
+    event: 'Notification',
+    stored: 'needs-input',
+    message: 'Claude needs your permission to use Bash',
+    kind: 'blocked',
+  },
+  {
+    title: 'a Codex approval request',
+    event: 'PermissionRequest',
+    stored: 'needs-input',
+    message: null,
+    kind: 'blocked',
+  },
+  {
+    title: 'a prompt the screen found',
+    event: 'Screen',
+    stored: 'needs-input',
+    message: 'waiting at a prompt',
+    kind: 'blocked',
+  },
+  {
+    title: 'an idle notice',
+    event: 'Notification',
+    stored: 'needs-input',
+    message: 'The build agent is waiting for your input',
+    kind: 'blocked',
+  },
+  {
+    title: 'a notice that ends in a question',
+    event: 'Notification',
+    stored: 'needs-input',
+    message: 'Review the release notes?',
+    kind: 'blocked',
+  },
+  {
+    title: 'a notice that only mentions permissions',
+    event: 'Notification',
+    stored: 'needs-input',
+    message: 'Permission settings updated',
+    kind: 'blocked',
+  },
+  {
+    title: 'a started session',
+    event: 'SessionStart',
+    stored: 'started',
+    message: null,
+    kind: 'started',
+  },
+  { title: 'a note', event: 'SessionNote', stored: 'note', message: null, kind: 'note' },
+])('it rewrites the stored kind of $title to $kind', async (row) => {
+  const temporaryDirectory = createTempDir('atc-store-');
+  const dbPath = join(temporaryDirectory.path, 'state.db');
+
+  const older = new Database(dbPath);
+
+  // A synced commit per migration step takes up to 2 s for the ladder.
+  older.run('PRAGMA synchronous = OFF');
+
+  registerTestCleanup(() => {
+    older.close();
+  });
+
+  const db = new Kysely<StateStoreSchema>({ dialect: buildSQLiteDialect(older) });
+
+  await new Migrator({
+    db,
+    provider: { getMigrations: () => Promise.resolve(MIGRATIONS) },
+  }).migrateTo('043_add_fleet_trusted_root');
+
+  older.run(
+    "INSERT INTO fleet (session_id, name, cwd, pinned, agent, exited) VALUES ('s-lark', 'nightly-lint', '/work/lint', 0, 'claude', 0)",
+  );
+
+  older
+    .query(
+      "INSERT INTO events (ts, atc_id, event, message, session_id, kind) VALUES ('2026-03-01T08:00:00.000Z', 's-lark', ?, ?, 'agent-lark', ?)",
+    )
+    .run(row.event, row.message, row.stored);
+
+  await new Migrator({
+    db,
+    provider: { getMigrations: () => Promise.resolve(MIGRATIONS) },
+  }).migrateTo('044_rename_event_state_kinds');
+
+  expect(older.query('SELECT kind FROM events').values()).toStrictEqual([[row.kind]]);
 });
 
 test('it adds the restart results table and leaves every row of an older database as it was', async () => {
@@ -1612,7 +1724,7 @@ test('it re-runs no migration when it reopens a migrated database', async () => 
 
   const stamps = ledger.query('SELECT timestamp FROM kysely_migration').values().flat();
 
-  expect(stamps).toStrictEqual(Array.from({ length: 43 }, () => 'sentinel'));
+  expect(stamps).toStrictEqual(Array.from({ length: 44 }, () => 'sentinel'));
 });
 
 test('it keeps the fleet of a migrated database across a reopen', async () => {
@@ -1777,7 +1889,7 @@ test('it records a hook event with its normalized kind and detail', async () => 
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: { session_id: 'c1' } },
-    { kind: 'turn-done', detail: 'all green' },
+    { kind: 'done', detail: 'all green' },
   );
 
   const events = await ctx.store.readLatestEvents(10);
@@ -1788,7 +1900,7 @@ test('it records a hook event with its normalized kind and detail', async () => 
       at: expect.toBeNumber(),
       atcID: toSessionID('s1'),
       agentSessionID: toAgentSessionID('c1'),
-      kind: 'turn-done',
+      kind: 'done',
       detail: 'all green',
     },
   ]);
@@ -1799,7 +1911,7 @@ test('it falls back to the hook message for an event recorded without a detail',
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Notification', payload: { message: 'needs permission' } },
-    { kind: 'needs-input' },
+    { kind: 'blocked' },
   );
 
   const events = await ctx.store.readLatestEvents(10);
@@ -1810,7 +1922,7 @@ test('it falls back to the hook message for an event recorded without a detail',
       at: expect.toBeNumber(),
       atcID: toSessionID('s1'),
       agentSessionID: null,
-      kind: 'needs-input',
+      kind: 'blocked',
       detail: 'needs permission',
     },
   ]);
@@ -1855,7 +1967,7 @@ test('it collects events after an id oldest first, up to the limit', async () =>
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done', detail: 'two' },
+    { kind: 'done', detail: 'two' },
   );
 
   await ctx.store.recordEvent(
@@ -1875,7 +1987,7 @@ test('it collects events after an id oldest first, up to the limit', async () =>
       at: expect.toBeNumber(),
       atcID: toSessionID('s1'),
       agentSessionID: null,
-      kind: 'turn-done',
+      kind: 'done',
       detail: 'two',
     },
   ]);
@@ -1891,7 +2003,7 @@ test('it collects the latest events oldest first', async () => {
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done', detail: 'two' },
+    { kind: 'done', detail: 'two' },
   );
 
   await ctx.store.recordEvent(
@@ -1907,7 +2019,7 @@ test('it collects the latest events oldest first', async () => {
       at: expect.toBeNumber(),
       atcID: toSessionID('s1'),
       agentSessionID: null,
-      kind: 'turn-done',
+      kind: 'done',
       detail: 'two',
     },
     {
@@ -1928,7 +2040,7 @@ test("it loads a session's last activity time by its agent session id", async ()
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-old'), event: 'Stop', payload: { session_id: 'c1' } },
-    { kind: 'turn-done' },
+    { kind: 'done' },
   );
 
   const at = await ctx.store.loadLastActivityAt(toSessionID('s-new'), toAgentSessionID('c1'));
@@ -1948,12 +2060,12 @@ test("it reads a session's latest attention event past the heartbeats and notes 
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'UserPromptSubmit', payload: { session_id: 'c1' } },
-    { kind: 'prompt-submitted' },
+    { kind: 'working' },
   );
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: { session_id: 'c1' } },
-    { kind: 'turn-done' },
+    { kind: 'done' },
   );
 
   await ctx.store.recordEvent(
@@ -1973,7 +2085,7 @@ test("it reads a session's latest attention event past the heartbeats and notes 
 
   const attention = await ctx.store.readLatestAttention(toSessionID('s1'), toAgentSessionID('c1'));
 
-  expect(attention).toBe('turn-done');
+  expect(attention).toBe('done');
 });
 
 test("it reads a session's latest attention event by its agent session id", async () => {
@@ -1981,7 +2093,7 @@ test("it reads a session's latest attention event by its agent session id", asyn
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-old'), event: 'Notification', payload: { session_id: 'c1' } },
-    { kind: 'needs-input' },
+    { kind: 'blocked' },
   );
 
   const attention = await ctx.store.readLatestAttention(
@@ -1989,7 +2101,7 @@ test("it reads a session's latest attention event by its agent session id", asyn
     toAgentSessionID('c1'),
   );
 
-  expect(attention).toBe('needs-input');
+  expect(attention).toBe('blocked');
 });
 
 test('it reads no attention event for a session that never reported one', async () => {
@@ -2094,7 +2206,7 @@ test('it removes trail rows recorded before the cutoff', async () => {
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: { session_id: 'c1' } },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     Date.parse('2026-02-10T00:00:00.000Z'),
   );
 
@@ -2108,7 +2220,7 @@ test('it removes trail rows recorded before the cutoff', async () => {
 
   const rows = db.query('SELECT ts, kind FROM events').all();
 
-  expect(rows).toStrictEqual([{ ts: '2026-02-10T00:00:00.000Z', kind: 'turn-done' }]);
+  expect(rows).toStrictEqual([{ ts: '2026-02-10T00:00:00.000Z', kind: 'done' }]);
 });
 
 test('it keeps the newest row of a fleet session recorded before the cutoff', async () => {
@@ -2126,7 +2238,7 @@ test('it keeps the newest row of a fleet session recorded before the cutoff', as
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: { session_id: 'c1' } },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     Date.parse('2026-01-02T00:00:00.000Z'),
   );
 
@@ -2140,7 +2252,7 @@ test('it keeps the newest row of a fleet session recorded before the cutoff', as
 
   const rows = db.query('SELECT ts, kind FROM events').all();
 
-  expect(rows).toStrictEqual([{ ts: '2026-01-02T00:00:00.000Z', kind: 'turn-done' }]);
+  expect(rows).toStrictEqual([{ ts: '2026-01-02T00:00:00.000Z', kind: 'done' }]);
 });
 
 test('it keeps the newest row under an agent session id that an earlier atc id recorded', async () => {
@@ -2161,7 +2273,7 @@ test('it keeps the newest row under an agent session id that an earlier atc id r
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-old'), event: 'Stop', payload: { session_id: 'c1' } },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     Date.parse('2026-01-02T00:00:00.000Z'),
   );
 
@@ -2183,7 +2295,7 @@ test('it removes the newest row recorded before the cutoff of a session no fleet
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-gone'), event: 'Stop', payload: { session_id: 'c-gone' } },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     Date.parse('2026-01-02T00:00:00.000Z'),
   );
 
@@ -2254,13 +2366,13 @@ test('it never removes a trail row recorded after the cutoff', async () => {
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s2'), event: 'Notification', payload: {} },
-    { kind: 'needs-input', detail: 'approve the migration' },
+    { kind: 'blocked', detail: 'approve the migration' },
     Date.parse('2026-02-02T00:00:00.000Z'),
   );
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     Date.parse('2026-02-03T00:00:00.000Z'),
   );
 
@@ -2276,8 +2388,8 @@ test('it never removes a trail row recorded after the cutoff', async () => {
 
   expect(rows).toStrictEqual([
     { atc_id: 's1', kind: 'started' },
-    { atc_id: 's2', kind: 'needs-input' },
-    { atc_id: 's1', kind: 'turn-done' },
+    { atc_id: 's2', kind: 'blocked' },
+    { atc_id: 's1', kind: 'done' },
   ]);
 });
 
@@ -2322,13 +2434,13 @@ test('it collects the rows after a cursor that a prune keeps', async () => {
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: { session_id: 'c1' } },
-    { kind: 'turn-done', detail: 'old turn' },
+    { kind: 'done', detail: 'old turn' },
     Date.parse('2026-01-02T00:00:00.000Z'),
   );
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: { session_id: 'c1' } },
-    { kind: 'turn-done', detail: 'new turn' },
+    { kind: 'done', detail: 'new turn' },
     Date.parse('2026-02-10T00:00:00.000Z'),
   );
 
@@ -2347,7 +2459,7 @@ test('it collects the rows after a cursor that a prune keeps', async () => {
       at: Date.parse('2026-02-10T00:00:00.000Z'),
       atcID: toSessionID('s1'),
       agentSessionID: toAgentSessionID('c1'),
-      kind: 'turn-done',
+      kind: 'done',
       detail: 'new turn',
     },
   ]);
@@ -3903,7 +4015,7 @@ test('it reads the trail in order across hook events and message entries', async
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done' },
+    { kind: 'done' },
   );
 
   const events = await ctx.store.readLatestEvents(10);
@@ -3931,7 +4043,7 @@ test('it reads the trail in order across hook events and message entries', async
       at: expect.toBeNumber(),
       atcID: toSessionID('s1'),
       agentSessionID: null,
-      kind: 'turn-done',
+      kind: 'done',
       detail: null,
     },
   ]);
@@ -3949,7 +4061,7 @@ test('it reads a restart with its whole result in order between the hook events 
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     1000,
   );
 
@@ -3969,7 +4081,7 @@ test('it reads a restart with its whole result in order between the hook events 
       at: 1000,
       atcID: toSessionID('s1'),
       agentSessionID: null,
-      kind: 'turn-done',
+      kind: 'done',
       detail: null,
     },
     {
@@ -4021,7 +4133,7 @@ test('it leaves a restart out of a read scoped to sessions', async () => {
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     3000,
   );
 
@@ -4030,7 +4142,7 @@ test('it leaves a restart out of a read scoped to sessions', async () => {
     agentSessionIDs: [],
   });
 
-  expect(events.map((event) => event.kind)).toStrictEqual(['turn-done']);
+  expect(events.map((event) => event.kind)).toStrictEqual(['done']);
 });
 
 test('it reads a restart whose stored result no longer parses with its detail alone', async () => {

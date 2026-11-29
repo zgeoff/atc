@@ -42,7 +42,7 @@ function formatSessions(plan: RestartPlan): string[] {
     return ['The session list could not be read, so the sessions that are mid-turn are unknown.'];
   }
 
-  const running = plan.sessions.filter((session) => session.state === 'running');
+  const running = plan.sessions.filter((session) => session.state === 'working');
 
   if (running.length === 0) {
     return ['no session is mid-turn'];

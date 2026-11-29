@@ -192,7 +192,7 @@ test('it streams the replayed screen and then the output a session prints, in se
         cols: 80,
         rows: 24,
         seq: 0,
-        state: 'running',
+        state: 'working',
         data: expect.toInclude('compiling'),
       },
     },

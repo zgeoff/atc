@@ -71,7 +71,7 @@ function buildPlaceSummaries(
       glyphs: glyphs.slice(0, MAX_GLYPHS),
       more: Math.max(0, glyphs.length - MAX_GLYPHS),
       count: placed.length,
-      needYou: placed.filter((session) => session.state === 'needs_you').length,
+      needYou: placed.filter((session) => session.state === 'blocked').length,
       reachable: !placed.some((session) => downDaemons.has(session.daemon)),
     };
 
@@ -94,19 +94,23 @@ function buildPlaceSummaries(
 
 function rankState(state: SessionViewState): number {
   return match(state)
-    .with('needs_you', () => 0)
-    .with('running', () => 1)
-    .with('done', () => 2)
-    .with('exited', () => 3)
-    .with('unknown', () => 4)
+    .with('blocked', () => 0)
+    .with('error', () => 1)
+    .with('working', () => 2)
+    .with('done', () => 3)
+    .with('idle', () => 4)
+    .with('exited', () => 5)
+    .with('unknown', () => 6)
     .exhaustive();
 }
 
 function pickGlyph(state: SessionViewState, spinner: string): string {
   return match(state)
-    .with('needs_you', () => '◆')
-    .with('running', () => spinner)
+    .with('blocked', () => '◆')
+    .with('error', () => '✗')
+    .with('working', () => spinner)
     .with('done', () => '✓')
+    .with('idle', () => '·')
     .with('exited', () => '○')
     .with('unknown', () => '?')
     .exhaustive();

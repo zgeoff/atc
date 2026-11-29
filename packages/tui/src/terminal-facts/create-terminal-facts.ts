@@ -10,17 +10,24 @@ export interface TerminalFactsDeps {
   readonly clock: Pick<Clock, 'now' | 'schedule'>;
   readonly write: (chunk: string) => void;
   readonly onChange: () => void;
+
+  // the terminal answered the status query
+  readonly onStatusReports: () => void;
 }
 
 export interface TerminalFactsStore {
   readonly read: () => TerminalFacts;
+
+  // true once the terminal answered the status query in time: it takes status reports
+  readonly hasStatusReports: () => boolean;
 
   // asks the user's terminal for its colours and its keyboard protocol
   readonly start: () => void;
   readonly apply: (answer: TerminalAnswer) => void;
 }
 
-const QUERIES = '\u001B]10;?\u001B\\\u001B]11;?\u001B\\\u001B[?u\u001B[c';
+// The status query comes before the device attributes query, which ends the wait.
+const QUERIES = '\u001B]10;?\u001B\\\u001B]11;?\u001B\\\u001B[?u\u001B]7501;?\u001B\\\u001B[c';
 
 export function createTerminalFacts(deps: TerminalFactsDeps): TerminalFactsStore {
   let facts: TerminalFacts = {
@@ -31,9 +38,12 @@ export function createTerminalFacts(deps: TerminalFactsDeps): TerminalFactsStore
   };
 
   let isWaiting = false;
+  let hasStatusReports = false;
 
   return {
     read: () => facts,
+
+    hasStatusReports: () => hasStatusReports,
 
     start: () => {
       isWaiting = true;
@@ -52,6 +62,14 @@ export function createTerminalFacts(deps: TerminalFactsDeps): TerminalFactsStore
 
       if (answer.kind === 'attributes') {
         isWaiting = false;
+
+        return;
+      }
+
+      if (answer.kind === 'status') {
+        hasStatusReports = true;
+
+        deps.onStatusReports();
 
         return;
       }

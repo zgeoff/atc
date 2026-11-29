@@ -114,7 +114,7 @@ test('it adds no text of its own inside a remote host', async () => {
   const ctx = setupTest();
 
   startStubSessionBridge(ctx.sock, (request) =>
-    request['op'] === 'status.read' ? [{ id: request['id'], ok: true, state: 'needs_you' }] : null,
+    request['op'] === 'status.read' ? [{ id: request['id'], ok: true, state: 'blocked' }] : null,
   );
 
   updateEnv('ATC_BRIDGE', '1');

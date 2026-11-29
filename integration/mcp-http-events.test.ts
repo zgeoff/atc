@@ -71,7 +71,7 @@ async function setupTest() {
 test('it lets a subscriber that lost a notification find its event by reading the trail from its saved cursor', async () => {
   const ctx = await setupTest();
 
-  ctx.planHookEvents.mockReturnValue({ events: [{ kind: 'turn-done' }] });
+  ctx.planHookEvents.mockReturnValue({ events: [{ kind: 'done' }] });
 
   const receiver = buildStubWebhookReceiver();
   const authenticator = buildStubAuthenticator();
@@ -142,21 +142,21 @@ test('it lets a subscriber that lost a notification find its event by reading th
   const events = getRecords(structured, 'events');
 
   expect(events).toIncludeAllPartialMembers([
-    { session: sessionID, kind: 'turn-done' },
+    { session: sessionID, kind: 'done' },
     {
       session: sessionID,
-      kind: 'turn-done',
+      kind: 'done',
       cursor: z.object({ cursor: z.string() }).parse(JSON.parse(lastDelivery.body)).cursor,
     },
   ]);
 
-  expect(events.filter((event) => event['kind'] === 'turn-done')).toHaveLength(2);
+  expect(events.filter((event) => event['kind'] === 'done')).toHaveLength(2);
 });
 
 test('it repeats a notification whose answer was lost with its eventId, after which the trail holds no new work', async () => {
   const ctx = await setupTest();
 
-  ctx.planHookEvents.mockReturnValue({ events: [{ kind: 'turn-done' }] });
+  ctx.planHookEvents.mockReturnValue({ events: [{ kind: 'done' }] });
 
   const receiver = buildStubWebhookReceiver({ answers: [{ failure: 'timeout' }] });
   const authenticator = buildStubAuthenticator();
@@ -229,5 +229,5 @@ test('it repeats a notification whose answer was lost with its eventId, after wh
 
   expect(repeat.body).toBe(first.body);
   expect(repeat.headers['webhook-id']).toBe(first.headers['webhook-id']);
-  expect(getRecords(structured, 'events')).not.toPartiallyContain({ kind: 'turn-done' });
+  expect(getRecords(structured, 'events')).not.toPartiallyContain({ kind: 'done' });
 });
