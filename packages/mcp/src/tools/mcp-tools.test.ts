@@ -338,6 +338,17 @@ test('it declares the written flag as the result of typing a line', () => {
   });
 });
 
+test('it declares the printed number of a menu option as an optional whole number', () => {
+  const tool = MCP_TOOLS.find((candidate) => candidate.name === 'atc_terminal_choose');
+  const menu = getRecord(getRecord(tool?.outputSchema ?? {}, 'properties'), 'menu');
+  const option = getRecord(getRecord(getRecord(menu, 'properties'), 'options'), 'items');
+
+  expect(option).toMatchObject({
+    properties: { printed: { type: 'integer', description: expect.any(String) } },
+    required: ['option', 'label', 'checked', 'highlighted'],
+  });
+});
+
 test('it declares the stopped flag as the result of stopping a session', () => {
   const tool = MCP_TOOLS.find((candidate) => candidate.name === 'atc_session_stop');
 
@@ -598,3 +609,11 @@ test.each(
     ).toSatisfyAll((procedureScope) => procedureScope === scope);
   },
 );
+
+test('it says that an agent whose Escape dismisses no menu refuses key escape', () => {
+  const tool = MCP_TOOLS.find((candidate) => candidate.name === 'atc_terminal_choose');
+
+  invariant(tool !== undefined, 'the choose tool is missing');
+
+  expect(tool.description).toInclude('refuses key escape with unsupported and presses nothing');
+});

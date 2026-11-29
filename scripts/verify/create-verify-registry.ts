@@ -303,7 +303,7 @@ export function createVerifyRegistry(): Wringer {
         },
         {
           name: 'mcp-fleet-tools',
-          summary: 'Spawn, type into, read and stop a session with the tools of `atc mcp`',
+          summary: 'Drive a session with the tools of `atc mcp`, and see a typed line refused',
           paths: featurePaths['mcp-fleet-tools'],
         },
         {

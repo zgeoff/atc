@@ -154,11 +154,15 @@ unmarked and can merge with its carriage return into one burst, so the daemon ca
 line is submitted. While a line waits out a pause its agent needs, the daemon queues the session's
 other input and writes it after the line's submit key.
 
-A Claude Code session whose latest report shows a permission prompt refuses a submitted line with
-`permission_pending`, because a permission menu confirms its highlighted option on the carriage
-return that ends the line. A [menu choice](#answering-a-menu) answers the prompt instead. The
-refusal starts only when Claude Code sends its notification, which comes some seconds after the
-prompt opens, so a line submitted inside that window is not refused.
+A session that is `blocked` with the wait reason `permission` refuses a submitted line with
+`permission_pending`, whatever its agent, as long as the agent's adapter reads menus. A line that
+waits behind another line, or behind a pause, is checked again before each write, so a prompt that
+opens in the meantime stops it before its Enter. A permission menu confirms its highlighted option
+on the carriage return that ends the line, and the refusal points at the
+[`atc_terminal_choose` tool](../remote/mcp.md#tools), which [answers the prompt](#answering-a-menu)
+instead. A session whose adapter reads no menu takes the line, because nothing else could answer its
+prompt. The refusal starts only when the agent reports the prompt, which Claude Code does some
+seconds after the prompt opens, so a line submitted inside that window is not refused.
 
 A submitted line's answer means the daemon wrote the line and its submit key, not that the agent
 took it. A headless session takes the line as the prompt of its next turn.
@@ -167,11 +171,58 @@ took it. A headless session takes the line as the prompt of its next turn.
 
 A client reads the menu an agent waits on from the screen model, and picks one option by its number
 and its label. The agent's adapter reads the menu from the screen text, so only an agent whose
-adapter reads menus takes a choice, and only the adapters that run Claude Code do. It reads the menu
-as the last `❯` cursor on the screen and the option lines beside it, with the text above them up to
-the dialog's border. Claude Code also draws each prompt with `❯`, in the prompt box and in the
-conversation, a prompt a plugin delivers included. It puts that `❯` at the start of the line, and
-every dialog indents its options, so a cursor at the start of its line is no menu.
+adapter reads menus takes a choice. The adapters of Claude Code, Codex and Grok read menus, and each
+returns the same shape: the text above the options, and for each option its label, its box, the
+number the agent prints beside it when there is one, and whether the cursor sits on it. Each adapter
+also gives the keys that move the cursor up and down, confirm the option and dismiss the menu, so
+the daemon drives any agent's menu the same way. The [contract](../protocol/contract.md) holds the
+error codes this section names, such as `menu_changed`.
+
+The `option` a client picks counts from 1 in the order the menu lists its options, whatever numbers
+the agent prints. Each option the agent numbers carries the number it prints as `printed`, such as
+Claude Code's and Codex's `1.` or Grok's `2`.
+
+Codex and Grok report the session as blocked at every prompt they draw, so the daemon reads their
+menus only while the session is `blocked`. A prompt quoted in the agent's output can match the
+reader's text, but the agent never reports it. On a session that is not blocked, a read returns no
+menu, and a choice is refused with `menu_changed` before the daemon presses a key. Claude Code
+reports `idle` while some of its own dialogs are open, so the daemon reads its menus in any state.
+
+- **Claude Code** reads the menu as the last `❯` cursor on the screen and the option lines beside
+  it, with the text above them up to the dialog's border. Claude Code also draws each prompt with
+  `❯`, in the prompt box and in the conversation, a prompt a plugin delivers included. It puts that
+  `❯` at the start of the line, and every dialog indents its options, so a cursor at the start of
+  its line is no menu.
+- **Codex** draws numbered options with `›` on the one under the cursor and the key that picks each
+  at the end of its line, such as `(y)`. Arrow keys move the cursor, Enter confirms the option under
+  it, and Escape dismisses the prompt. The reader reports a menu only when the footer
+  `Press enter to confirm or esc to cancel` is the last line on the screen and one of Codex's
+  approval questions sits above the options: run a command, grant permissions, make edits, or send
+  input to the existing terminal. The question, indented by two spaces, sits directly under the
+  history entry that starts with `•` and `Running`, `Waiting` or `Edited`, or opens the screen, with
+  only blank rows and wrapped command rows that start with `│` between them, and the options are
+  numbered from 1 in order. A numbered list in ordinary output is no menu, and neither is an
+  approval quoted in the transcript under a line of text or under a history entry that ends in a
+  colon. An option that wraps onto further rows reads as one option. The text of the menu runs from
+  the history entry that starts with `•` down to the options, wrapped rows of a command included,
+  with each row's own leading spaces, so two commands whose long header Codex clips, or whose quoted
+  argument differs by a space, never read as the same menu.
+- **Grok** draws a permission prompt in a box, with `(●)` on the option under the cursor and `(○)`
+  on the others, and a number before the marker on every option but the last. The reader reports a
+  menu only when the last non-blank row is the footer, under a box that ends with a bare box row
+  directly under its last option. The footer, such as `2/4:select`, names the first and last printed
+  numbers, the number keys that pick an option. It stays the same wherever the cursor sits. Exactly
+  one option sits under the cursor, and the printed numbers run one after another. An option that
+  wraps onto a second row reads as one option. Arrow keys move the cursor, Down reaches the last
+  option, and Up stops at the first. Enter confirms the option under the cursor. Grok has no key
+  that dismisses the prompt, since Escape shows its scrollback and Ctrl+c cancels the turn, so
+  Escape on the Grok menu the caller read is refused with `unsupported`, and Escape on a menu that
+  has gone or changed is refused with `menu_changed`. The folder-trust dialog has no cursor and no
+  numbers: each option is a label with a key letter at the right. The reader needs the question
+  `Do you trust the contents of this directory?` with only blank rows above it, then only the folder
+  path and Grok's warning, then the option rows one under another, then Grok's version line and
+  nothing else. The daemon picks an option by pressing its letter, with no arrow keys, and a choice
+  returns that letter as `pressed`.
 
 Claude Code draws a long list, such as the new MCP servers list, a few rows at a time, and marks the
 first and last rows with `↑` and `↓` in the cursor's column when options sit out of view. A taller
@@ -193,10 +244,10 @@ input from outside a menu read or choice, because each can open another list wit
 the same rows in view. A part of the list whose labels match in more than one place gets no number
 from the kept menu, since the screen cannot show which place the cursor is in.
 
-A menu read returns a token built from the whole menu's text, its labels, and its ticked boxes, and
-a choice carries that token. The cursor is left out of the token, so the choice's own arrow keys
-never change it. The daemon runs a choice in five steps, and holds the session's other input until
-the last one:
+A menu read returns a token built from the whole menu's text, its labels, its key letters and its
+ticked boxes, and a choice carries that token. The cursor is left out of the token, so the choice's
+own arrow keys never change it. The daemon runs a choice in five steps, and holds the session's
+other input until the last one:
 
 1. It reads the whole menu again and refuses the choice with `menu_changed` when the token differs,
    or with `menu_label_mismatch` when the option's label differs, before it writes anything.
@@ -207,12 +258,13 @@ the last one:
 3. It presses the arrow key toward the option and waits for the screen to show the cursor on the
    next option. A changed menu stops the choice with `menu_changed`, and a cursor that does not move
    stops it with `menu_busy`.
-4. Once the cursor sits on the option, it presses Enter. Enter on an option with a box ticks or
-   clears the box and keeps the menu open, so a box menu takes one choice per box and one for its
-   confirming item.
+4. Once the cursor sits on the option, it presses the adapter's confirm key, Enter for all three
+   agents. On a menu with no cursor it presses the option's key letter in this step and skips the
+   arrow keys of step 3. Enter on an option with a box ticks or clears the box and keeps the menu
+   open, so a box menu takes one choice per box and one for its confirming item.
 5. It answers with the whole menu the screen shows once it stops changing, or none. A new list that
    scrolls past the screen is read whole first, so its token is the one the next choice carries.
 
 Every refusal comes before Enter, so a refused choice never picks an option. Escape is the one other
 key a client can press, and it carries the token too, because Escape on Claude Code's folder-trust
-dialog exits the agent.
+dialog exits the agent. A menu whose adapter has no dismiss key refuses Escape with `unsupported`.

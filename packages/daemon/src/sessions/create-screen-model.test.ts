@@ -268,6 +268,26 @@ test('it renders the visible screen as plain text with trailing blank rows dropp
   expect(screen).toStrictEqual({ text: 'hello fleet\nsecond', cols: 40, rows: 10 });
 });
 
+test('it keeps the trailing spaces of each row when a menu reader asks for them', async () => {
+  const model = createScreenModel(40, 10);
+
+  onTestFinished(() => {
+    model.stop();
+  });
+
+  model.record('$ echo a \r\nb  \r\n   ');
+
+  const screen = await waitFor(async () => {
+    const rendered = await model.captureText({ keepTrailingSpaces: true });
+
+    expect(rendered.text).toInclude('b');
+
+    return rendered;
+  });
+
+  expect(screen.text).toBe('$ echo a \nb  ');
+});
+
 test('it renders only the alternate buffer as text for a session on the alternate screen', async () => {
   const model = createScreenModel(40, 10);
 

@@ -203,12 +203,13 @@ test('it reads a numbered permission prompt and joins a wrapped option', () => {
       'Do you want to proceed?',
     ].join('\n'),
     options: [
-      { label: 'Yes', checked: null },
+      { label: 'Yes', printed: 1, checked: null },
       {
         label: "Yes, and don't ask again for git push commands in /home/dev/projects/lantern",
+        printed: 2,
         checked: null,
       },
-      { label: 'No', checked: null },
+      { label: 'No', printed: 3, checked: null },
     ],
     highlighted: 0,
   });

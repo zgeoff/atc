@@ -4,7 +4,7 @@ import { AtcError } from '@atcx/contract/light';
 import type { Clock } from '@zgeoff/std';
 import { buildMenuView } from './build-menu-view';
 import { expandScreenMenu } from './expand-screen-menu';
-import { MENU_KEYS, MENU_TIMING } from './menu-terminal';
+import { MENU_TIMING } from './menu-terminal';
 import type { MenuTerminal, MenuTiming, MenuWaits } from './menu-terminal';
 import { readKnownMenu } from './read-known-menu';
 import { readWholeMenu } from './read-whole-menu';
@@ -13,11 +13,15 @@ import { waitForMenuPoll } from './wait-for-menu-poll';
 import { waitForMenuQuiet } from './wait-for-menu-quiet';
 
 export type MenuChoice =
-  | { readonly menuToken: string; readonly option: number; readonly label: string }
+  | {
+      readonly menuToken: string;
+      readonly option: number;
+      readonly label: string;
+    }
   | { readonly menuToken: string; readonly key: 'escape' };
 
 export interface MenuChoiceResult {
-  readonly pressed: 'enter' | 'escape';
+  readonly pressed: string;
   readonly menu: MenuView | null;
   readonly partial?: true;
 }
@@ -32,7 +36,13 @@ export async function applyMenuChoice(
 
   const first = await readWholeMenuView(terminal, waits);
 
+  // A choice on a menu that is gone or changed answers menu_changed first, so an agent with no
+  // dismiss key refuses Escape only on the menu the caller read.
   requireMatchingMenu(first, choice);
+
+  if ('key' in choice) {
+    requireDismissKey(terminal.keys.cancel, first);
+  }
 
   // a menu that has just opened takes keys and keeps its cursor only once the agent stops printing
   await waitForMenuQuiet(terminal, waits);
@@ -42,11 +52,27 @@ export async function applyMenuChoice(
   const menu = quiet.menu;
 
   if ('key' in choice) {
-    sendKeyFromScreen(terminal, MENU_KEYS.escape);
+    sendKeyFromScreen(terminal, requireDismissKey(terminal.keys.cancel, menu));
 
     const dismissed = await waitForSettledMenu(terminal, quiet.screen, waits);
 
-    return { pressed: 'escape', ...(await readSettledWholeMenu(terminal, dismissed, waits)) };
+    return {
+      pressed: 'escape',
+      ...(await readSettledWholeMenu(terminal, dismissed, waits)),
+    };
+  }
+
+  const pickKey = quiet.source.options[choice.option - 1]?.key;
+
+  if (quiet.source.highlighted === -1 && pickKey !== undefined) {
+    sendKeyFromScreen(terminal, pickKey);
+
+    const picked = await waitForSettledMenu(terminal, quiet.screen, waits);
+
+    return {
+      pressed: pickKey,
+      ...(await readSettledWholeMenu(terminal, picked, waits)),
+    };
   }
 
   await runCursorWalk(terminal, menu, choice.option, waits);
@@ -64,11 +90,14 @@ export async function applyMenuChoice(
     );
   }
 
-  sendKeyFromScreen(terminal, MENU_KEYS.enter);
+  sendKeyFromScreen(terminal, terminal.keys.confirm);
 
   const settled = await waitForSettledMenu(terminal, last.screen, waits);
 
-  return { pressed: 'enter', ...(await readSettledWholeMenu(terminal, settled, waits)) };
+  return {
+    pressed: 'enter',
+    ...(await readSettledWholeMenu(terminal, settled, waits)),
+  };
 }
 
 async function readWholeMenuView(
@@ -82,7 +111,9 @@ async function readWholeMenuView(
 
 function requireMatchingMenu(menu: MenuView | null, choice: MenuChoice): MenuView {
   if (menu === null) {
-    throw new AtcError('menu_changed', 'the session shows no menu now', { menu: null });
+    throw new AtcError('menu_changed', 'the session shows no menu now', {
+      menu: null,
+    });
   }
 
   if (menu.menuToken !== choice.menuToken) {
@@ -111,10 +142,26 @@ function requireMatchingMenu(menu: MenuView | null, choice: MenuChoice): MenuVie
   return menu;
 }
 
+function requireDismissKey(key: string | null, menu: MenuView | null): string {
+  if (key === null) {
+    throw new AtcError(
+      'unsupported',
+      'this agent has no key that dismisses a menu without picking an option, so atc cannot press Escape on it',
+      { menu },
+    );
+  }
+
+  return key;
+}
+
 async function readCheckedMenu(
   terminal: MenuTerminal,
   choice: MenuChoice,
-): Promise<{ readonly menu: MenuView; readonly screen: MenuView }> {
+): Promise<{
+  readonly menu: MenuView;
+  readonly screen: MenuView;
+  readonly source: ScreenMenu;
+}> {
   const shown = await terminal.readScreenMenu();
 
   const known = terminal.findWholeMenu();
@@ -124,7 +171,11 @@ async function readCheckedMenu(
 
   const menu = requireMatchingMenu(buildViewOrNull(whole ?? shown), choice);
 
-  return { menu, screen: shown === null ? menu : buildMenuView(shown) };
+  return {
+    menu,
+    screen: shown === null ? menu : buildMenuView(shown),
+    source: whole ?? shown ?? { text: '', options: [], highlighted: -1 },
+  };
 }
 
 function buildViewOrNull(menu: ScreenMenu | null): MenuView | null {
@@ -223,7 +274,7 @@ async function runCursorWalk(
       throw new AtcError('menu_busy', `the cursor did not reach option ${option}`, { menu });
     }
 
-    const key = at < option ? MENU_KEYS.down : MENU_KEYS.up;
+    const key = at < option ? terminal.keys.down : terminal.keys.up;
 
     sendMenuKey(terminal, key);
 

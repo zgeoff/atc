@@ -1,23 +1,45 @@
 import { expect, test } from 'bun:test';
+import { chmod } from 'node:fs/promises';
+import { join } from 'node:path';
 import { startTestDaemon } from '@atc/app/test-utils/start-test-daemon';
 import { parseConfig } from '@atc/config';
 import { getRecord } from '@atc/core/test-utils/get-record';
+import { startInProcessMCP } from '@atc/mcp/test-utils/start-in-process-mcp';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
 import { waitFor } from '@zgeoff/testing';
+import { createTempDir } from '@zgeoff/testing/fs';
 import { buildAgentAdapters } from '../packages/app/src/agents/build-agent-adapters';
 import { SHIPPED_HARNESS_PLUGINS } from '../packages/app/src/plugins/shipped-harness-plugins';
 
 async function setupTest() {
+  // Codex and Grok start with flags that make a bare sleep exit, so a script that ignores them
+  // keeps the session alive.
+  const scripts = createTempDir('atc-permission-pending-bin-');
+  const sleeper = join(scripts.path, 'sleeper');
+
+  await Bun.write(sleeper, '#!/bin/sh\nsleep 30\n');
+
+  await chmod(sleeper, 0o755);
+
   const daemon = await startTestDaemon({
     prefix: 'atc-daemon-permission-pending-',
     options: () => ({
       adapters: buildAgentAdapters(
         parseConfig(SHIPPED_HARNESS_PLUGINS, {
-          agents: { claude: { bin: 'bash', args: ['-c', 'sleep 30'] } },
+          agents: {
+            claude: { bin: 'bash', args: ['-c', 'sleep 30'] },
+            codex: { bin: sleeper },
+            grok: { bin: sleeper },
+          },
         }),
         buildMockHostServices(),
       ),
     }),
+  });
+
+  const mcp = await startInProcessMCP({
+    socketPath: daemon.socketPath,
+    build: daemon.build,
   });
 
   const spawned = await daemon.client.sendRequest('session.spawn', {
@@ -51,7 +73,11 @@ async function setupTest() {
       atcId: sessionID,
       agent: 'claude',
       event: 'Notification',
-      payload: { message, notification_type: type, session_id: 'agent-session-notice' },
+      payload: {
+        message,
+        notification_type: type,
+        session_id: 'agent-session-notice',
+      },
     });
 
     await waitFor(async () => {
@@ -61,7 +87,13 @@ async function setupTest() {
     });
   };
 
-  return { daemon, sessionID, sendNotification, sendNoticeThatSetsNoState };
+  return {
+    daemon,
+    mcp,
+    sessionID,
+    sendNotification,
+    sendNoticeThatSetsNoState,
+  };
 }
 
 test('it refuses a submitted line while a permission prompt is pending', async () => {
@@ -70,7 +102,10 @@ test('it refuses a submitted line while a permission prompt is pending', async (
   await ctx.sendNotification('permission_prompt', 'Claude needs your permission to use Bash');
 
   expect(
-    ctx.daemon.client.sendRequest('session.submit', { session: ctx.sessionID, text: 'no' }),
+    ctx.daemon.client.sendRequest('session.submit', {
+      session: ctx.sessionID,
+      text: 'no',
+    }),
   ).rejects.toMatchObject({ code: 'permission_pending' });
 });
 
@@ -141,7 +176,10 @@ test('it keeps refusing a submitted line after a statusline report', async () =>
   });
 
   expect(
-    ctx.daemon.client.sendRequest('session.submit', { session: ctx.sessionID, text: 'no' }),
+    ctx.daemon.client.sendRequest('session.submit', {
+      session: ctx.sessionID,
+      text: 'no',
+    }),
   ).rejects.toMatchObject({ code: 'permission_pending' });
 });
 
@@ -152,7 +190,10 @@ test('it keeps refusing a submitted line after a notification of another type', 
   await ctx.sendNoticeThatSetsNoState('agent_completed', 'A background agent finished');
 
   expect(
-    ctx.daemon.client.sendRequest('session.submit', { session: ctx.sessionID, text: 'no' }),
+    ctx.daemon.client.sendRequest('session.submit', {
+      session: ctx.sessionID,
+      text: 'no',
+    }),
   ).rejects.toMatchObject({ code: 'permission_pending' });
 });
 
@@ -168,7 +209,10 @@ test('it keeps refusing a submitted line after a client attaches', async () => {
   });
 
   expect(
-    ctx.daemon.client.sendRequest('session.submit', { session: ctx.sessionID, text: 'no' }),
+    ctx.daemon.client.sendRequest('session.submit', {
+      session: ctx.sessionID,
+      text: 'no',
+    }),
   ).rejects.toMatchObject({ code: 'permission_pending' });
 });
 
@@ -195,4 +239,105 @@ test('it takes a submitted line again after an idle notice ends a dismissed prom
 
     expect(submitted).toStrictEqual({});
   });
+});
+
+test('it points a refused typed line at atc_terminal_choose', async () => {
+  const ctx = await setupTest();
+
+  await ctx.sendNotification('permission_prompt', 'Claude needs your permission to use Bash');
+
+  const typed = await ctx.mcp.sendToolCall('atc_terminal_type', {
+    session: ctx.sessionID,
+    text: 'no',
+  });
+
+  expect(typed.isError).toBe(true);
+  expect(typed.text).toInclude('permission_pending');
+  expect(typed.text).toInclude('atc_terminal_choose');
+});
+
+test.each<[string, string, Record<string, unknown>, string]>([
+  ['codex', 'PermissionRequest', { tool_name: 'Bash' }, 'waiting for approval: Bash'],
+  [
+    'grok',
+    'Notification',
+    {
+      sessionId: 'g1',
+      notificationType: 'permission_prompt',
+      message: 'allow the edit?',
+    },
+    'allow the edit?',
+  ],
+])(
+  'it refuses a submitted line while a %s permission prompt is pending',
+  async (agent, event, payload, shown) => {
+    const ctx = await setupTest();
+
+    const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
+      cwd: ctx.daemon.directory,
+      agent,
+      cols: 80,
+      rows: 24,
+    });
+
+    const sessionID = getRecord(spawned, 'session')['id'];
+
+    await ctx.daemon.sendHookLines({ atcId: sessionID, agent, event, payload });
+
+    await waitFor(async () => {
+      const listed = await ctx.daemon.client.sendRequest('session.list');
+
+      expect(JSON.stringify(listed)).toInclude(shown);
+    });
+
+    expect(
+      ctx.daemon.client.sendRequest('session.submit', {
+        session: sessionID,
+        text: 'no',
+      }),
+    ).rejects.toMatchObject({ code: 'permission_pending' });
+  },
+);
+
+test('it refuses a typed line at a folder-trust dialog that the agent reports as a permission prompt', async () => {
+  const ctx = await setupTest();
+
+  const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
+    agent: 'grok',
+    cols: 80,
+    rows: 24,
+  });
+
+  const sessionID = getRecord(spawned, 'session')['id'];
+
+  await ctx.daemon.sendHookLines({
+    atcId: sessionID,
+    agent: 'grok',
+    event: 'Notification',
+    payload: {
+      sessionId: 'g1',
+      notificationType: 'permission_prompt',
+      message: 'Trust this folder?',
+    },
+  });
+
+  await waitFor(async () => {
+    const listed = await ctx.daemon.client.sendRequest('session.list');
+
+    expect(JSON.stringify(listed)).toInclude('Trust this folder?');
+  });
+
+  const typed = await ctx.mcp.sendToolCall('atc_terminal_type', {
+    session: sessionID,
+    text: 'y',
+  });
+
+  const listing = await ctx.mcp.sendRequest('tools/list', {});
+
+  const tools = JSON.stringify(listing);
+
+  expect(typed.isError).toBe(true);
+  expect(typed.text).toInclude('permission_pending');
+  expect(tools).toInclude('refused the same way when the agent reports it as a permission prompt');
 });

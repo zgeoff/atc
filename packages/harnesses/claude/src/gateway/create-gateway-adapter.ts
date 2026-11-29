@@ -23,7 +23,12 @@ import type {
   SpawnOptions,
   TerminalInputModes,
 } from '@atc/plugin-api';
-import { buildAuthRevisionFolder, findFlagValue, probeTranscriptResumable } from '@atc/plugin-api';
+import {
+  STANDARD_MENU_KEYS,
+  buildAuthRevisionFolder,
+  findFlagValue,
+  probeTranscriptResumable,
+} from '@atc/plugin-api';
 import type { HookEvent } from '@atc/protocol/session';
 import type { AgentSessionID, SessionID, TranscriptRow } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
@@ -273,6 +278,7 @@ export function createGatewayAdapter(
     parseTranscriptLine: parseClaudeTranscriptLine,
     planLineInput: planClaudeLineInput,
     findMenu: findClaudeMenu,
+    menuKeys: STANDARD_MENU_KEYS,
     takesMessages: true,
     takesAtcMCP: true,
     loadName: (source, namedBy, sessionHost) => loadClaudeName(source, namedBy, sessionHost.files),

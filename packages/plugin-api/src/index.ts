@@ -38,6 +38,7 @@ export * from './harness/plan-pasted-line-input';
 export * from './harness/parse-matching-lines';
 export * from './harness/make-agent-env-file-syncer';
 export * from './harness/plan-typed-line-input';
+export * from './harness/standard-menu-keys';
 export type * from './plugin/host-services';
 export * from './execution/format-place-url';
 export * from './execution/is-host-name-allowed';

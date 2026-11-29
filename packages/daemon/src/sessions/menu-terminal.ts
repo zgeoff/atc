@@ -1,10 +1,11 @@
-import type { ScreenMenu } from '@atc/plugin-api';
+import type { MenuKeys, ScreenMenu } from '@atc/plugin-api';
 import type { Clock } from '@zgeoff/std';
 
 export interface MenuTerminal {
   readonly readScreenMenu: () => Promise<ScreenMenu | null>;
   readonly readLastOutputAt: () => number;
   readonly write: (data: string) => void;
+  readonly keys: MenuKeys;
   readonly isLive: () => boolean;
 
   // A menu read through a scrolling list is numbered differently from a partial read of the same
@@ -39,10 +40,3 @@ export interface MenuWaits {
   readonly clock: Pick<Clock, 'now' | 'schedule'>;
   readonly timing: MenuTiming;
 }
-
-export const MENU_KEYS = {
-  up: '\u001B[A',
-  down: '\u001B[B',
-  enter: '\r',
-  escape: '\u001B',
-} as const;
