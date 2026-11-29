@@ -10,6 +10,7 @@ interface LifecycleFacts {
   readonly hasHarness: boolean;
   readonly mode: 'pty' | 'headless';
   readonly state: SessionState;
+  readonly endUnconfirmed: boolean;
 }
 
 export function buildSessionLifecycle(facts: Readonly<LifecycleFacts>): SessionLifecycle {
@@ -22,5 +23,12 @@ export function buildSessionLifecycle(facts: Readonly<LifecycleFacts>): SessionL
     harness = 'suspended';
   }
 
-  return { desired: facts.desired, vm: facts.vm, harness, attachment: facts.attachment };
+  const lifecycle = {
+    desired: facts.desired,
+    vm: facts.vm,
+    harness,
+    attachment: facts.attachment,
+  };
+
+  return harness === 'exited' ? { ...lifecycle, endConfirmed: !facts.endUnconfirmed } : lifecycle;
 }

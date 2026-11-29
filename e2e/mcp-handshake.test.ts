@@ -223,7 +223,7 @@ test('it lists the fleet tools', async () => {
                         "type": "string",
                       },
                       "lifecycle": {
-                        "description": "the wanted and actual state of the session's host, harness and attachment",
+                        "description": "the wanted and actual state of the session's host, harness and attachment. When harness is exited, endConfirmed is false if atc did not see the agent exit, such as after a host stopped answering, so the process may still run on the host and the session may be resumable; it is true for an exit atc saw, and absent while the harness is running or suspended",
                         "type": "object",
                       },
                       "locator": {
@@ -566,7 +566,7 @@ test('it lists the fleet tools', async () => {
                   "type": "string",
                 },
                 "lifecycle": {
-                  "description": "the wanted and actual state of the session's host, harness and attachment",
+                  "description": "the wanted and actual state of the session's host, harness and attachment. When harness is exited, endConfirmed is false if atc did not see the agent exit, such as after a host stopped answering, so the process may still run on the host and the session may be resumable; it is true for an exit atc saw, and absent while the harness is running or suspended",
                   "type": "object",
                 },
                 "locator": {
@@ -1860,11 +1860,15 @@ test('it lists the fleet tools', async () => {
                       "type": "string",
                     },
                     "lifecycle": {
-                      "description": "the wanted and actual state of the session's host, harness and attachment",
+                      "description": "the wanted and actual state of the session's host, harness and attachment. When harness is exited, endConfirmed is false if atc did not see the agent exit, such as after a host stopped answering, so the process may still run on the host and the session may be resumable; it is true for an exit atc saw, and absent while the harness is running or suspended",
                       "properties": {
                         "desired": {
                           "description": "what the operator asked for: run, sleep or stop; a later daemon may add a value",
                           "type": "string",
+                        },
+                        "endConfirmed": {
+                          "description": "present only when harness is exited: false while atc has not seen the agent exit, so the process may still run on the host; true for an exit atc saw. Absent on a daemon that predates it",
+                          "type": "boolean",
                         },
                         "harness": {
                           "description": "the state of the agent process: running, suspended or exited; a later daemon may add a value",

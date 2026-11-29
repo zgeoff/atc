@@ -1,6 +1,6 @@
 import type { HostFact } from '@atc/plugin-api';
 import type { FleetStore } from '@atc/store';
-import type { DaemonID, SessionDescriptor, SessionLifecycle } from '@atcx/contract';
+import type { DaemonID, SessionDescriptor, SessionID, SessionLifecycle } from '@atcx/contract';
 import type { AtcError } from '@atcx/contract/light';
 import type { ExecutionTarget } from '../fleet/build-execution-targets';
 import { buildPlaceKey } from '../fleet/build-place-key';
@@ -16,8 +16,11 @@ export function collectSessionDescriptors(
     'sessions' | 'findSessionAdapter' | 'findProvider' | 'findExecutionRefusal' | 'targets'
   >,
   store: Pick<FleetStore, 'daemonID'>,
+  unconfirmedEnds: ReadonlySet<SessionID>,
 ): SessionDescriptor[] {
-  return registry.sessions.map((session) => collectDescriptor(registry, store, session));
+  return registry.sessions.map((session) =>
+    collectDescriptor(registry, store, unconfirmedEnds, session),
+  );
 }
 
 function collectDescriptor(
@@ -26,11 +29,12 @@ function collectDescriptor(
     'findSessionAdapter' | 'findProvider' | 'findExecutionRefusal' | 'targets'
   >,
   store: Pick<FleetStore, 'daemonID'>,
+  unconfirmedEnds: ReadonlySet<SessionID>,
   session: Session,
 ): SessionDescriptor {
   // session.forget deletes a host only when this check passes, so the descriptor asks the same
   const destroyRefusal = registry.findExecutionRefusal(session, 'destroy');
-  const state = pickSessionState(buildLifecycle(session), session.state);
+  const state = pickSessionState(buildLifecycle(session, unconfirmedEnds), session.state);
 
   return {
     id: session.id,
@@ -62,7 +66,7 @@ function collectDescriptor(
     ...(session.parent === null ? {} : { parent: session.parent }),
     locator: { daemonID: store.daemonID, targetID: session.target },
     ...(session.workspace === undefined ? {} : { workspace: session.workspace }),
-    lifecycle: buildLifecycle(session),
+    lifecycle: buildLifecycle(session, unconfirmedEnds),
     ...(session.model === undefined ? {} : { model: session.model }),
     ...(session.pluginDirs === undefined ? {} : { pluginDirs: session.pluginDirs }),
     ...buildHostField(registry.findProvider(session)?.findHostFact?.(session.hostKey) ?? null),
@@ -76,7 +80,10 @@ function collectDescriptor(
   };
 }
 
-function buildLifecycle(session: Session): SessionLifecycle {
+function buildLifecycle(
+  session: Session,
+  unconfirmedEnds: ReadonlySet<SessionID>,
+): SessionLifecycle {
   return buildSessionLifecycle({
     desired: session.desired,
     vm: session.vm,
@@ -85,6 +92,7 @@ function buildLifecycle(session: Session): SessionLifecycle {
     hasHarness: session.pty !== null,
     mode: session.mode,
     state: session.state,
+    endUnconfirmed: unconfirmedEnds.has(session.id),
   });
 }
 

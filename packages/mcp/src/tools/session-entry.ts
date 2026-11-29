@@ -76,7 +76,8 @@ export const SESSION_ENTRY_PROPERTIES: Readonly<Record<string, unknown>> = {
   },
   lifecycle: {
     type: 'object',
-    description: "the wanted and actual state of the session's host, harness and attachment",
+    description:
+      "the wanted and actual state of the session's host, harness and attachment. When harness is exited, endConfirmed is false if atc did not see the agent exit, such as after a host stopped answering, so the process may still run on the host and the session may be resumable; it is true for an exit atc saw, and absent while the harness is running or suspended",
   },
 };
 

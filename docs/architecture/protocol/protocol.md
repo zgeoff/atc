@@ -174,10 +174,14 @@ at a time.
 The daemon broadcasts lifecycle and state events to every connection: sessions added, removed,
 renamed and resized, state changes, attaches and detaches, notes, message status changes, and
 permission prompts. Each event that concerns a session carries the full session descriptor, the same
-shape a session listing returns, so a client decodes every event through one path. Two kinds of
-event go to one connection alone: a session's output goes only to the clients attached to it, and
-inbox events go only to the session's message tap ([messages](./messages.md#the-tap)). A connection
-that acts as a principal receives only the events of sessions within its reach.
+shape a session listing returns, so a client decodes every event through one path. The descriptor's
+`lifecycle` carries `endConfirmed` only when its `harness` is `exited`: `false` while the daemon has
+not seen the agent exit, `true` after an exit it saw
+([lifecycle layers](../daemon/sessions.md#lifecycle-layers)). A client must accept a `lifecycle`
+with and without it. Two kinds of event go to one connection alone: a session's output goes only to
+the clients attached to it, and inbox events go only to the session's message tap
+([messages](./messages.md#the-tap)). A connection that acts as a principal receives only the events
+of sessions within its reach.
 
 A permission prompt broadcasts with a flag that says whether a client can answer it through the
 protocol. Every prompt from a terminal session carries false, because the agent takes its answer as

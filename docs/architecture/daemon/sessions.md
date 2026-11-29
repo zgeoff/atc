@@ -158,6 +158,14 @@ inside a sleeping host, which a revive brings back as it was. `reattaching` mark
 whose connection dropped while the daemon reconnects to it
 ([the imp provider](../execution/imp-provider.md#reconnecting)).
 
+A descriptor whose `harness` is `exited` also carries `endConfirmed`. It is `false` while the daemon
+has not seen the agent exit: the harness ended for any reason other than an exit, such as the
+reconnect that gave up on a host that stopped answering, and the process may still run on the host.
+It is `true` for an exit the daemon saw. A session that attaches a harness again leaves the
+unconfirmed set, so its next descriptor has no `endConfirmed`, which is also absent while `harness`
+is `running` or `suspended`. A client that reads `exited` with `endConfirmed` `false` should not
+treat the session as finished.
+
 ## The host a session runs on
 
 A session that runs on a VM host carries `host` in its descriptor, so a service that gets a request

@@ -164,7 +164,8 @@ const SESSION_GET_ENTRY: Readonly<Record<string, unknown>> = {
     },
     lifecycle: {
       type: 'object',
-      description: "the wanted and actual state of the session's host, harness and attachment",
+      description:
+        "the wanted and actual state of the session's host, harness and attachment. When harness is exited, endConfirmed is false if atc did not see the agent exit, such as after a host stopped answering, so the process may still run on the host and the session may be resumable; it is true for an exit atc saw, and absent while the harness is running or suspended",
       properties: {
         desired: {
           type: 'string',
@@ -175,6 +176,11 @@ const SESSION_GET_ENTRY: Readonly<Record<string, unknown>> = {
           type: 'string',
           description:
             'the state of the agent process: running, suspended or exited; a later daemon may add a value',
+        },
+        endConfirmed: {
+          type: 'boolean',
+          description:
+            'present only when harness is exited: false while atc has not seen the agent exit, so the process may still run on the host; true for an exit atc saw. Absent on a daemon that predates it',
         },
       },
     },
