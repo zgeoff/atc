@@ -1,3 +1,5 @@
+import type { Clock } from '@zgeoff/std';
+
 export interface ImpTargetOptions {
   readonly impPrefix?: string;
   readonly rebindChangedAuth?: boolean;
@@ -16,6 +18,17 @@ export interface ImpProviderOptions {
   // Applies only when a harness connection ends without an exit; each entry is the wait before
   // the next reconnect.
   readonly reconnectDelaysMs?: readonly number[];
+
+  // The fixed wait between reconnects once `reconnectDelaysMs` runs out, while impd stays
+  // unreachable. Defaults to 30 s.
+  readonly steadyReconnectDelayMs?: number;
+
+  // How long after its first failed reconnect a harness keeps trying before it ends.
+  // Defaults to 10 minutes.
+  readonly reattachWindowMs?: number;
+
+  // Times each harness's reconnects. Defaults to the system clock.
+  readonly clock?: Clock;
 
   // The Linux atc binary on the daemon's machine that the provider copies
   // into an imp without one, or null for none. A compiled daemon on Linux

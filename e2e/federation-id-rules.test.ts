@@ -410,7 +410,7 @@ test('it has a rule for every id in a session.get answer of a session with a hos
             provider: createImpProvider(
               port,
               { guestDir: join(paths.directory, 'g') },
-              { reconnectDelaysMs: [0, 0, 0], version: '1.0.0' },
+              { reconnectDelaysMs: [0, 0, 0], reattachWindowMs: 100, version: '1.0.0' },
             ),
           },
         ],

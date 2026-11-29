@@ -69,6 +69,8 @@ const IMP_PREFIX = 'atc-';
 // impd takes a lease of 10 to 3600 seconds; the daemon renews at a third of it.
 const LEASE_SECONDS = 600;
 const RECONNECT_DELAYS_MS: readonly number[] = [250, 1000, 2000, 4000, 8000];
+const STEADY_RECONNECT_DELAY_MS = 30_000;
+const REATTACH_WINDOW_MS = 10 * 60_000;
 const gzipAsync = promisify(gzip);
 
 // Level 2 keeps nearly all of level 6's ratio on a workspace tar at about
@@ -107,6 +109,8 @@ export function createImpProvider(
   const rebindChangedAuth = target.rebindChangedAuth ?? false;
   const leaseSeconds = options.leaseSeconds ?? LEASE_SECONDS;
   const reconnectDelaysMs = options.reconnectDelaysMs ?? RECONNECT_DELAYS_MS;
+  const steadyReconnectDelayMs = options.steadyReconnectDelayMs ?? STEADY_RECONNECT_DELAY_MS;
+  const reattachWindowMs = options.reattachWindowMs ?? REATTACH_WINDOW_MS;
   const atcBinary = options.atcBinary === undefined ? findOwnLinuxBinary() : options.atcBinary;
   const hasGuestATC = target.guestATC !== undefined || atcBinary !== null;
 
@@ -469,6 +473,9 @@ export function createImpProvider(
         },
         {
           reconnectDelaysMs,
+          steadyReconnectDelayMs,
+          reattachWindowMs,
+          ...(options.clock === undefined ? {} : { clock: options.clock }),
           ...(reporter === null ? {} : { ready: reporter.listening }),
           ...(spec.admit === undefined ? {} : { admit: spec.admit }),
           isSuspending: () => host.suspending,

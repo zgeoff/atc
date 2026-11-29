@@ -95,6 +95,7 @@ interface StubImpPort extends ImpPort {
   readonly setUpgradeFailures: (count: number) => void;
   readonly setExecCheckFailures: (count: number) => void;
   readonly countFailedExecChecks: () => number;
+  readonly countFailedUpgrades: () => number;
   readonly startUpgradeHold: () => void;
   readonly countHeldUpgrades: () => number;
   readonly stopUpgradeHold: () => void;
@@ -337,6 +338,7 @@ export function createStubImpPort(
     },
 
     countFailedExecChecks: () => sessions.countFailedExecChecks(),
+    countFailedUpgrades: () => sessions.countFailedUpgrades(),
 
     startUpgradeHold: () => {
       sessions.startUpgradeHold();

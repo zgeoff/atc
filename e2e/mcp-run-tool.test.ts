@@ -61,7 +61,7 @@ async function setupTest() {
             provider: createImpProvider(
               createStubImpPort(),
               { guestDir: join(paths.directory, 'g') },
-              { reconnectDelaysMs: [0, 0, 0], version: '1.0.0' },
+              { reconnectDelaysMs: [0, 0, 0], reattachWindowMs: 100, version: '1.0.0' },
             ),
           },
           {
