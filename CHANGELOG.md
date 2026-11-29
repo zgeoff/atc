@@ -1,5 +1,13 @@
 # Changelog
 
+## [9.0.2](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.0.1...@zgeoff/atc@9.0.2) (2026-11-29)
+
+### Bug Fixes
+
+- **bridge:** keep a subagent's turn from replacing the main turn
+  ([#1442](https://github.com/zgeoff/atc/issues/1442))
+  ([f9fb870](https://github.com/zgeoff/atc/commit/f9fb87070daa1e8bb5ba9174c67cb34caf84d6c5))
+
 ## [9.0.1](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.0.0...@zgeoff/atc@9.0.1) (2026-11-29)
 
 ### Bug Fixes
