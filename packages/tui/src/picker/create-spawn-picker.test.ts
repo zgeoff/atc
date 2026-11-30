@@ -1905,7 +1905,83 @@ test('it offers only the targets that run the chosen agent when the agent is not
       buildMockListedAgent({
         id: 'claude',
         installed: false,
+        spawnTargets: ['cloudbox', 'edgebox'],
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+      {
+        id: 'cloudbox',
+        provider: 'imp',
+        available: true,
+        default: false,
+        capabilities: { transfer: true, run: true },
+      },
+      {
+        id: 'edgebox',
+        provider: 'imp',
+        available: true,
+        default: false,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', { source: 'dirs', scope: null, candidates: [] });
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  const shown = ctx.terminal.getTextSince(mark);
+
+  expect(shown).toInclude('cloudbox');
+  expect(shown).toInclude('edgebox');
+  expect(shown).not.toInclude('local');
+});
+
+test('it leaves an agent that only a remote target runs out of the adopt menu', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open(true);
+
+  const mark = ctx.terminal.countChunks();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Remote Claude',
+        installed: false,
         spawnTargets: ['cloudbox'],
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({
+        id: 'grok',
+        label: 'Local Grok',
+        installed: true,
+        spawnTargets: ['local'],
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({
+        id: 'codex',
+        label: 'Local Codex',
+        installed: true,
+        spawnTargets: ['local'],
         capabilities: { spawn: true },
       }),
     ],
@@ -1928,9 +2004,11 @@ test('it offers only the targets that run the chosen agent when the agent is not
     sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
   });
 
-  const requests = ctx.daemon.collectSent('sources.list');
+  const shown = ctx.terminal.getTextSince(mark);
 
-  expect(requests).toStrictEqual([{ source: 'dirs', target: 'cloudbox' }]);
+  expect(shown).toInclude('Local Grok');
+  expect(shown).toInclude('Local Codex');
+  expect(shown).not.toInclude('Remote Claude');
 });
 
 test("it shows why the daemon's agent list failed in place of the menu", async () => {
