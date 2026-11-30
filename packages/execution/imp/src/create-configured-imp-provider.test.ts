@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { createConfiguredImpProvider } from './create-configured-imp-provider';
+import { startStubCloneMirror } from './test-utils/start-stub-clone-mirror';
 
 function setupTest() {
   const temporaryDirectory = createTempDir('atc-build-imp-provider-');
@@ -376,5 +377,85 @@ test.each([
     expect(
       createConfiguredImpProvider('box', { url: 'http://127.0.0.1:9', sessionEnv }, '1.0.0', {}),
     ).toStrictEqual({ provider: null, problem });
+  },
+);
+
+test('it defines no cloneSource for a target that sets no cloneMirror', () => {
+  const built = createConfiguredImpProvider('box', { url: 'http://127.0.0.1:9' }, '1.0.0', {});
+
+  expect(built.provider?.cloneSource).toBeUndefined();
+});
+
+test('it gives a target with cloneMirror a cloneSource that asks the mirror service', async () => {
+  const source = {
+    ok: true,
+    url: 'git://169.254.77.1:9418/example-org/widgets.git',
+    sha: '68f947421',
+    branch: 'main',
+  } as const;
+
+  const stub = startStubCloneMirror(() => Promise.resolve(source));
+
+  const built = createConfiguredImpProvider(
+    'box',
+    { url: 'http://127.0.0.1:9', cloneMirror: { socket: stub.socket } },
+    '1.0.0',
+    {},
+  );
+
+  invariant(built.provider?.cloneSource !== undefined, 'expected a cloneSource');
+
+  const answer = await built.provider.cloneSource({
+    url: 'https://github.com/example-org/widgets',
+    ref: 'main',
+  });
+
+  expect(answer).toStrictEqual(source);
+});
+
+test('it gives a target whose mirror socket nobody listens on no source, so the daemon clones from the repository', async () => {
+  const ctx = setupTest();
+
+  const built = createConfiguredImpProvider(
+    'box',
+    { url: 'http://127.0.0.1:9', cloneMirror: { socket: join(ctx.directory, 'none.sock') } },
+    '1.0.0',
+    {},
+  );
+
+  invariant(built.provider?.cloneSource !== undefined, 'expected a cloneSource');
+
+  const answer = await built.provider.cloneSource({
+    url: 'https://github.com/example-org/widgets',
+    ref: 'main',
+  });
+
+  expect(answer.ok).toBe(false);
+});
+
+test.each([
+  ['a string', 'a.sock', 'must give cloneMirror as an object'],
+  ['an array', ['/run/m.sock'], 'must give cloneMirror as an object'],
+  ['no socket', {}, 'cloneMirror.socket as a non-empty absolute path'],
+  ['an empty socket', { socket: '' }, 'cloneMirror.socket as a non-empty absolute path'],
+  [
+    'a relative socket',
+    { socket: 'run/m.sock' },
+    'cloneMirror.socket as a non-empty absolute path',
+  ],
+  ['a socket that is no string', { socket: 7 }, 'cloneMirror.socket as a non-empty absolute path'],
+  ['an unknown key', { socket: '/run/m.sock', token: 'x' }, 'cloneMirror.token is not an option'],
+])(
+  'it reports a target whose cloneMirror is %s, without a provider',
+  (_label, cloneMirror, problem) => {
+    const built = createConfiguredImpProvider(
+      'box',
+      { url: 'http://127.0.0.1:9', cloneMirror },
+      '1.0.0',
+      {},
+    );
+
+    expect(built.provider).toBeNull();
+    expect(built.problem).toInclude(problem);
   },
 );

@@ -29,6 +29,7 @@ import { buildCreateImpSpec } from './provider/build-create-imp-spec';
 import { buildImpName } from './provider/build-imp-name';
 import { buildImpSessionName } from './provider/build-imp-session-name';
 import { buildLeasedRefusal } from './provider/build-leased-refusal';
+import { createCloneSource } from './provider/create-clone-source';
 import { createImpLeases } from './provider/create-imp-leases';
 import { emitSleepRefusal } from './provider/emit-sleep-refusal';
 import { findOwnLinuxBinary } from './provider/find-own-linux-binary';
@@ -361,6 +362,15 @@ export function createImpProvider(
     // An imp fetches from the repository host over its own network, and its
     // image holds no git identity, so a checkout takes the daemon host's.
     cloneOnTarget: true,
+
+    ...(target.cloneMirror === undefined
+      ? {}
+      : {
+          cloneSource: createCloneSource({
+            socket: target.cloneMirror.socket,
+            clock: options.clock,
+          }),
+        }),
 
     hostGitIdentity: true,
 
