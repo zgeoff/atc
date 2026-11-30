@@ -5,10 +5,12 @@
 A session on an imp target clones its workspace inside the new imp, from the repo's own URL. On one
 imp host, over 17 spawns, the ref lookup and that clone took a median 7.4 s of a 9.4 s spawn. An
 execution provider can now name a closer copy of the repo, such as a mirror on the same host, and
-the daemon clones from it in place of the ref lookup and the clone from GitHub. The imp provider
+the target clones from it in place of the ref lookup and the clone from GitHub. The imp provider
 gets that copy from a mirror service, a separate program that atc reaches through an oRPC contract
 that atc publishes. A prototype on one imp host did the same work in about 2.9 s: a mirror fetch of
-0.8 s, a blobless clone of 0.5 s and a checkout of 1.6 s.
+0.8 s, a blobless clone of 0.5 s and a checkout of 1.6 s. Once the owner approves the design, the
+builder of each part below starts from it, and [workspaces](../architecture/execution/workspaces.md)
+describes the clone it changes.
 
 ```mermaid
 flowchart LR
@@ -54,7 +56,7 @@ interface CloneSourceRequest {
 interface CloneSource {
   readonly ok: true;
   readonly url: string; // reachable from every host the provider makes; scheme git, http or https
-  readonly sha: string; // the commit the ref named when the provider looked
+  readonly sha: string; // a commit-ID ref, else the pinned commit, else the ref's commit
   readonly branch: string | null; // as ResolvedRef sets it
 }
 interface NoCloneSource {
@@ -132,16 +134,17 @@ The daemon uses a `CloneSource` only when each of these holds:
 
 ### What happens on each failure
 
-Each failure leaves the spawn on today's path: `resolveRemoteRef`, then a guest clone from the
-source's own URL, then an upload from the daemon when that clone fails. That path reports a missing
-ref as `ref_not_found`.
+Each failure but one leaves the spawn on today's path: `resolveRemoteRef`, then a guest clone from
+the source's own URL, then an upload from the daemon when that clone fails. That path reports a
+missing ref as `ref_not_found`. The exception is a repo with submodules or LFS files, which fails
+the spawn as it does today.
 
-| Failure                                                                        | Outcome                                                 |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------- |
-| `cloneSource` returns `NoCloneSource`, throws, or takes longer than 10 s       | today's path                                            |
-| the `CloneSource` fails a check above                                          | today's path                                            |
-| the guest clone from the `CloneSource` URL fails at any step, or its run fails | the guest empties the workspace, then today's path runs |
-| the clone from the `CloneSource` URL holds submodules or LFS files             | the spawn fails as it does today, with no fallback      |
+| Failure                                                                           | Outcome                                                 |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `cloneSource` returns `NoCloneSource`, throws, or takes longer than 10 s          | today's path                                            |
+| the `CloneSource` fails a check above                                             | today's path                                            |
+| the guest clone from the `CloneSource` URL fails any other step, or its run fails | the guest empties the workspace, then today's path runs |
+| the clone from the `CloneSource` URL holds submodules or LFS files                | the spawn fails as it does today, with no fallback      |
 
 - The daemon logs each fallback with the session ID and its reason. It strips any user name or
   password from a URL in the reason before it logs it.
@@ -179,10 +182,10 @@ ref as `ref_not_found`.
   current as `git ls-remote`, and its fetch took 0.8 s against a median 0.85 s for the lookup.
 - **Clone blobless, as today.** A shallow clone from a mirror saves about 0.6 s, but leaves the
   agent no history for `git log`, `blame` or a rebase.
-- **Every failure of the source falls back.** A missing ref then fails on today's path with today's
-  error, and the spawn never depends on the mirror being up. A source that refuses the connection
-  costs a spawn almost nothing, and one that hangs costs up to 10 s. Submodules and LFS fail the
-  spawn at once, because the fallback clone would hold them too.
+- **Every failure of the source but one falls back.** A missing ref then fails on today's path with
+  today's error, and the spawn never depends on the mirror being up. A source that refuses the
+  connection costs a spawn almost nothing, and one that hangs costs up to 10 s. A repo with
+  submodules or LFS files fails the spawn at once, because the fallback clone would hold them too.
 
 - **The operator trusts the provider's source.** A provider's source could point the guest at any
   `git`, `http` or `https` host. The checks on a `CloneSource` keep credentials out of the URL and
