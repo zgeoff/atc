@@ -113,6 +113,7 @@ test.each([
   ],
   ['a host with a port', 'https://mirror.test:9418/repo', 'https://mirror.test:9418/repo'],
   ['a password of dots and no at sign', 'https://lark:...', 'https://[redacted]'],
+  ['a scheme-like word with nothing to remove', 'see hint:... now', 'see hint:... now'],
   ['a bare double slash after dots', '...//lark:amber@mirror.test/repo', '...//mirror.test/repo'],
   ['a space after the scheme', 'https: tail@mirror.test/repo', 'https:[redacted]'],
   [

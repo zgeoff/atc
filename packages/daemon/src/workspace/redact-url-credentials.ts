@@ -59,7 +59,8 @@ function redactWord(word: string, scheme: string): string {
     return `${scheme}[redacted]`;
   }
 
-  const suffix = TRAILING_PUNCTUATION.exec(word)?.[0] ?? '';
+  // The scheme's own colon is not trailing punctuation, so only the text after it is trimmed.
+  const suffix = TRAILING_PUNCTUATION.exec(word.slice(scheme.length))?.[0] ?? '';
   const url = word.slice(0, word.length - suffix.length);
   const at = url.lastIndexOf('@');
 
