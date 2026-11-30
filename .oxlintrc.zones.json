@@ -48,6 +48,13 @@
           "daemon-workspace": ["packages/daemon/src/workspace/**"],
           "daemon-testing": ["packages/daemon/src/test-utils/**", "packages/daemon/test-utils/**"],
 
+          // the local execution provider's stand-in, which a front end's tests use as a target of
+          // a daemon
+          "execution-local-test-utils": [
+            "packages/execution/local/src/test-utils/**",
+            "packages/execution/local/test-utils/**"
+          ],
+
           // the MCP tools serve stdio and HTTP alike, so they reach nothing of
           // the authorization server that guards HTTP
           "mcp-tools": ["packages/mcp/src/tools/**"],
@@ -229,6 +236,7 @@
               "config",
               "daemon-testing",
               "plugin-api-test-utils",
+              "execution-local-test-utils",
               "store-test-utils"
             ],
             "allowWithin": "packages/*"
