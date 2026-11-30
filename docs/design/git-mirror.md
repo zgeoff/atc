@@ -7,8 +7,8 @@ A session on an imp target clones its workspace from GitHub inside the new imp. 
 bare mirror of each public GitHub repo on the imp host, fetches into it in place of the ref lookup,
 and the imp clones from the mirror over its bridge to the host. A prototype on geoffcloud, 3 runs
 each, did the same work in about 2.9 s: a host fetch of 0.8 s, a blobless clone from the mirror of
-0.5 s, and a checkout of 1.6 s. A typical spawn then takes about 5 s in place of 9.4 s. The owner
-approves the design, and the builder of each part below starts from it.
+0.5 s, and a checkout of 1.6 s. A typical spawn then takes about 5 s in place of 9.4 s. Once the
+owner approves the design, the builder of each part below starts from it.
 
 ## Shape
 
@@ -31,9 +31,9 @@ step sets `gitMirror`.
 | 2     | atc   | the `gitMirror` target option, the mirror fetch, the mirror's upkeep, and the guest clone |
 | 3     | cloud | the `git daemon` unit, the impd setting, and `gitMirror` on the geoffcloud target         |
 
-Three values cross the parts: the port, the mirror directory and the path under it. cloud keeps the
-port and the directory in its topology package, and passes the same values to impd, the `git daemon`
-unit and the atc target.
+All three parts use the port, the mirror directory and the path under it. cloud keeps the port and
+the directory in its topology package, and passes the same values to impd, the `git daemon` unit and
+the atc target.
 
 ## Contracts
 
@@ -120,7 +120,7 @@ The daemon logs each `no_mirror` reason and each guest mirror failure with the s
 
 ### Which repos the daemon mirrors
 
-- The daemon mirrors only a source it clones on the target: a git source with no credential.
+- The daemon mirrors only a git source with no credential, which it clones on the target.
 - The clone URL matches `https://github.com/<owner>/<repo>`, with an optional `.git`, where
   `<owner>` matches `[A-Za-z0-9-]{1,39}` and `<repo>` matches `[A-Za-z0-9._-]{1,100}` and is neither
   `.` nor `..`.
@@ -151,8 +151,8 @@ The daemon logs each `no_mirror` reason and each guest mirror failure with the s
 - One background clone runs at a time. It has 10 minutes. It stops at 2 GiB, and the daemon then
   skips that repo for 7 days.
 - The daemon starts no background clone while the mirrors under `dir` total 10 GiB or more.
-- A mirror sets `uploadpack.allowFilter=true`. It never holds `objects/info/alternates`, and nothing
-  under `dir` is a symlink.
+- The daemon sets `uploadpack.allowFilter=true` on each mirror. No mirror holds
+  `objects/info/alternates`, and nothing under `dir` is a symlink.
 - The daemon writes directories with mode 0755 and files with mode 0644, so the `git daemon`'s user
   can read them.
 - Every hour, the daemon checks each mirror's repo with an isolated anonymous `git ls-remote`, and
@@ -177,23 +177,23 @@ The daemon logs each `no_mirror` reason and each guest mirror failure with the s
   imp-host's container does.
 - imp-host accepts each port in `IMP_HOST_TCP_PORTS` only on `imp*` interfaces, and drops it on
   every other interface, for both IPv4 and IPv6.
-- `IMP_HOST_TCP_PORTS` lists only ports that the `git daemon` unit holds.
+- List in `IMP_HOST_TCP_PORTS` only ports that the `git daemon` unit holds.
 
 ## Decisions
 
-- **A mirror on the host, not a forked cache imp.** A fork of a stopped imp that holds the repo took
-  about 1.1 s, and the checkout after it read every file cold, for about 3–3.5 s in total and a
-  cache imp per repo.
-- **The daemon fetches into the mirror in place of the ref lookup.** The fetch takes about as long
-  as `git ls-remote`, 0.85 s median, so the mirror is current at each spawn and needs no timer.
-- **Blobless from the mirror, not shallow.** A shallow clone saves about 0.6 s but leaves the agent
-  no history for `git log`, `blame` or a rebase.
+- **Keep a mirror on the host in place of a forked cache imp.** A fork of a stopped imp that holds
+  the repo took about 1.1 s, and the checkout after it read every file cold, for about 3–3.5 s in
+  total and a cache imp per repo.
+- **The daemon fetches into the mirror in place of the ref lookup.** The mirror is current at each
+  spawn and needs no timer, and the fetch takes about as long as `git ls-remote`, 0.85 s median.
+- **Clone blobless from the mirror.** A shallow clone saves about 0.6 s but leaves the agent no
+  history for `git log`, `blame` or a rebase.
 - **`git://` on the bridge, with no auth.** The isolated anonymous fetch and the hourly check keep
   each mirror to a repo that is public, so a reader learns nothing it couldn't fetch from GitHub,
   give or take an hour. Objects of a pruned ref stay up to 24 hours, and each was public when the
   mirror fetched it.
-- **impd opens a list of host ports, not a git port.** impd stays unaware of git, and the next host
-  service needs no impd change.
+- **impd opens a list of host ports.** impd stays unaware of git, and the next host service needs no
+  impd change.
 
 ## Builder decides
 
