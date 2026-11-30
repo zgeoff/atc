@@ -1092,17 +1092,18 @@ test('it sends a message the old thread took nowhere else when the terminal move
       const sendRequest = conn.sendRequest.bind(conn);
       let onNotification = conn.onNotification;
 
-      Object.defineProperty(conn, 'onNotification', {
-        // oxlint-disable-next-line zgeoff/verb-contract -- a property descriptor names its accessor get
-        get: () => (notification: AppServerNotification) => {
-          void (async () => {
-            if (held) {
-              await answer.promise;
-            }
+      const deliverHeldNotification = (notification: AppServerNotification) => {
+        void (async () => {
+          if (held) {
+            await answer.promise;
+          }
 
-            onNotification(notification);
-          })();
-        },
+          onNotification(notification);
+        })();
+      };
+
+      Object.defineProperty(conn, 'onNotification', {
+        get: () => deliverHeldNotification,
         set: (listener: (notification: AppServerNotification) => void) => {
           onNotification = listener;
         },

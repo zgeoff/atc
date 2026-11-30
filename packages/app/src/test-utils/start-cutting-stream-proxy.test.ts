@@ -3,8 +3,6 @@ import { startCuttingStreamProxy } from './start-cutting-stream-proxy';
 
 function setupTest() {
   const messages = 'event: message\ndata: 1\nid: a\n\nevent: message\ndata: 2\nid: b\n\n';
-
-  // oxlint-disable-next-line zgeoff/function-verb -- Bun.serve names its handler fetch
   const upstream = Bun.serve({ port: 0, fetch: () => new Response(messages) });
 
   onTestFinished(async () => {

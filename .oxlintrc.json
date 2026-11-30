@@ -6,6 +6,8 @@
     "es2024": true
   },
   "rules": {
+    // Bun.serve, RPCLink and connectGateway name their request handler option fetch
+    "zgeoff/function-verb": ["error", { "exemptNames": ["fetch"] }],
     // Bun's synchronous spawn can lose a child's exit and spin its caller
     // forever (oven-sh/bun#34069); an async spawn keeps the caller's event
     // loop and its timeouts alive. The property rule catches access and

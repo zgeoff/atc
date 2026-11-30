@@ -90,7 +90,6 @@ async function setupTest() {
 
   registerTestCleanup(() => gateway.stop());
 
-  // oxlint-disable-next-line zgeoff/function-verb -- Bun.serve names its handler fetch
   const probe = Bun.serve({ port: 0, fetch: () => new Response() });
   const port = probe.port ?? 0;
 
