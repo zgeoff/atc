@@ -54,6 +54,8 @@ export function applyAgentSubmit(flow: PickerFlow) {
 
 function collectAgentPicks(agents: AgentList['agents']): AgentPick[] {
   return agents.flatMap((agent) =>
-    agent.installed && agent.capabilities.spawn ? [{ agent: agent.id, label: agent.label }] : [],
+    agent.capabilities.spawn && agent.spawnTargets.length > 0
+      ? [{ agent: agent.id, label: agent.label }]
+      : [],
   );
 }

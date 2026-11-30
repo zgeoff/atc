@@ -129,10 +129,10 @@ section covers the install.
 ## Picker order and the default agent
 
 The agent picker and `agents.list` follow the order of `agents` in the file. An agent whose binary
-does not resolve is left out of the picker. A spawn that names no agent runs `claude` when the
-registry has an entry with that id, and the first entry otherwise. With an empty registry,
-`agents.list` still reports `claude` as the default, and the spawn fails because no adapter is
-registered for it.
+does not resolve is left out of the picker unless a remote target can run it. A spawn that names no
+agent runs `claude` when the registry has an entry with that id, and the first entry otherwise. With
+an empty registry, `agents.list` still reports `claude` as the default, and the spawn fails because
+no adapter is registered for it.
 
 ## Claude plugin folders
 
