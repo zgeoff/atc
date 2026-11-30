@@ -4,10 +4,16 @@ interface GitHTTPServer {
   readonly url: string;
 
   readonly authorizations: string[];
+
+  // The path and query of each request the server answered.
+  readonly requests: string[];
   readonly stop: () => Promise<void>;
 }
 
 interface GitHTTPServerOptions {
+  // Serves a client that sends no credential, as a mirror inside a host does.
+  readonly open?: boolean;
+
   readonly delayMs?: number;
 
   readonly wait?: (delayMs: number) => Promise<void>;
@@ -22,18 +28,21 @@ export function startGitHTTPServer(
 ): GitHTTPServer {
   const wait = options.wait ?? Bun.sleep;
   const authorizations: string[] = [];
+  const requests: string[] = [];
 
   const answerRequest = async (request: Request) => {
     const authorization = request.headers.get('authorization');
 
-    if (authorization === null) {
+    if (authorization === null && options.open !== true) {
       return new Response('auth required', {
         status: 401,
         headers: { 'www-authenticate': 'Basic realm="atc"' },
       });
     }
 
-    authorizations.push(authorization);
+    if (authorization !== null) {
+      authorizations.push(authorization);
+    }
 
     if (options.delayMs !== undefined) {
       await wait(options.delayMs);
@@ -42,6 +51,8 @@ export function startGitHTTPServer(
     await options.onRequest?.();
 
     const url = new URL(request.url);
+
+    requests.push(`${url.pathname}${url.search}`);
 
     const body = await request.arrayBuffer();
 
@@ -80,6 +91,7 @@ export function startGitHTTPServer(
   return {
     url: `http://127.0.0.1:${server.port}/`,
     authorizations,
+    requests,
     stop,
   };
 }

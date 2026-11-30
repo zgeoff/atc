@@ -1,0 +1,413 @@
+import { expect, test } from 'bun:test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createStepTimer } from '@atc/core';
+import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
+import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
+import type { ExecutionProvider } from '@atc/plugin-api';
+import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
+import { createStateStore } from '@atc/store';
+import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { toSessionID } from '@atcx/contract';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
+import { createTempDir } from '@zgeoff/testing/fs';
+import { $ } from 'bun';
+import { buildStubLocalProvider } from '../test-utils/build-stub-local-provider';
+import { startGitHTTPServer } from '../test-utils/start-git-http-server';
+import { materializeWorkspace } from './materialize-workspace';
+
+async function setupTest() {
+  const temporaryDirectory = createTempDir('atc-checkout-');
+  const scratch = join(temporaryDirectory.path, 'scratch');
+  const dbPath = join(temporaryDirectory.path, 'state.db');
+
+  mkdirSync(scratch);
+  createMigratedStateDB(dbPath);
+
+  const store = await createStateStore(dbPath);
+
+  registerTestCleanup(() => store.stop());
+
+  const git = await createGitFixture({ prefix: 'atc-checkout-git-' });
+
+  // The mirror is a bare copy that only a git server reaches, so a clone from it is visible.
+  const mirror = join(git.directory, 'mirror.git');
+
+  await $`git clone --quiet --bare ${git.upstream} ${mirror}`.env(git.env).quiet();
+  await $`git config maintenance.auto false`.env(git.env).cwd(mirror).quiet();
+
+  const server = startGitHTTPServer(
+    git.directory,
+    {
+      ...git.env,
+      GIT_CONFIG_COUNT: '1',
+      GIT_CONFIG_KEY_0: 'uploadpack.allowFilter',
+      GIT_CONFIG_VALUE_0: 'true',
+    },
+    { open: true },
+  );
+
+  const logs: string[] = [];
+  const timer = createStepTimer();
+  const directory = join(scratch, 'ws');
+  const mirrorURL = `${server.url}mirror.git`;
+
+  const materialize = (
+    options: {
+      readonly ref?: string;
+      readonly clock?: ReturnType<typeof buildStubClock>;
+      readonly cloneSource?: ExecutionProvider['cloneSource'];
+      readonly runCommand?: ExecutionProvider['runCommand'];
+    } = {},
+  ) => {
+    const provider = buildStubLocalProvider({
+      cloneOnTarget: true,
+      ...(options.cloneSource === undefined ? {} : { cloneSource: options.cloneSource }),
+      ...(options.runCommand === undefined ? {} : { runCommand: options.runCommand }),
+    });
+
+    const result = materializeWorkspace(
+      {
+        sessionID: toSessionID('s-1'),
+        target: 'box',
+        directory,
+        source: { kind: 'git', url: git.upstream, ref: options.ref ?? 'main' },
+        inPlace: false,
+      },
+      {
+        requireProvider: () => provider,
+        store,
+        log: (line) => {
+          if (!line.startsWith('atc: debug:')) {
+            logs.push(line);
+          }
+        },
+        readyHost: () => Promise.resolve({ host: 'h', directory }),
+        removeClaim: () => Promise.resolve(true),
+        stagingRoot: scratch,
+        gitTransports: ['file'],
+        gitCredentials: new Map(),
+        cloneOnTarget: true,
+        timer,
+        ...(options.clock === undefined ? {} : { clock: options.clock }),
+      },
+    );
+
+    return { provider, result };
+  };
+
+  const pushMirrorCommit = async (
+    files: Readonly<Record<string, string>>,
+    branch: string,
+  ): Promise<string> => {
+    await $`git checkout -q -b ${branch}`.env(git.env).cwd(git.work).quiet();
+
+    for (const [name, content] of Object.entries(files)) {
+      writeFileSync(join(git.work, name), content);
+    }
+
+    await $`git add -A && git commit -q -m extra`.env(git.env).cwd(git.work).quiet();
+    await $`git push -q ${mirror} ${branch}`.env(git.env).cwd(git.work).quiet();
+
+    const sha = await $`git rev-parse HEAD`.env(git.env).cwd(git.work).text();
+
+    return sha.trim();
+  };
+
+  return {
+    git,
+    server,
+    logs,
+    timer,
+    mirrorURL,
+    mirror,
+    materialize,
+    pushMirrorCommit,
+    readConfig: () => $`git config --list`.env(git.env).cwd(directory).text(),
+    readHead: async () => {
+      const head = await $`git rev-parse HEAD`.env(git.env).cwd(directory).text();
+
+      return head.trim();
+    },
+  };
+}
+
+test('it clones from the source URL with origin set to the repository URL and skips the ref lookup', async () => {
+  const ctx = await setupTest();
+
+  // The branch exists only in the mirror, so a ref lookup against the repository would refuse it.
+  const sha = await ctx.pushMirrorCommit({ 'extra.txt': 'x\n' }, 'only-in-mirror');
+
+  const run = ctx.materialize({
+    ref: 'only-in-mirror',
+    cloneSource: () =>
+      Promise.resolve({ ok: true, url: ctx.mirrorURL, sha, branch: 'only-in-mirror' }),
+  });
+
+  const materialized = await run.result;
+  const config = await ctx.readConfig();
+  const head = await ctx.readHead();
+
+  expect(materialized).toMatchObject({
+    kind: 'ready',
+    workspace: { sha },
+    branch: 'only-in-mirror',
+  });
+
+  expect(head).toBe(sha);
+  expect(config).toInclude(`remote.origin.url=${ctx.git.upstream}\n`);
+  expect(config).not.toInclude(ctx.server.url);
+  expect(ctx.server.requests).not.toBeEmpty();
+  expect(ctx.timer.formatSteps()).toInclude('clone-source');
+  expect(ctx.timer.formatSteps()).not.toInclude('guest-clone');
+  expect(ctx.logs).toStrictEqual([]);
+});
+
+test('it clones as it does today when the provider defines no cloneSource', async () => {
+  const ctx = await setupTest();
+
+  const run = ctx.materialize();
+
+  const materialized = await run.result;
+  const config = await ctx.readConfig();
+
+  expect(materialized).toMatchObject({ kind: 'ready', workspace: { sha: ctx.git.sha } });
+  expect(config).toInclude(`remote.origin.url=${ctx.git.upstream}\n`);
+  expect(ctx.server.requests).toStrictEqual([]);
+  expect(ctx.timer.formatSteps()).toInclude('guest-clone');
+  expect(ctx.timer.formatSteps()).not.toInclude('clone-source');
+});
+
+test("it takes today's path when the provider answers with no source, and logs the reason without URL secrets", async () => {
+  const ctx = await setupTest();
+
+  const run = ctx.materialize({
+    cloneSource: () =>
+      Promise.resolve({
+        ok: false,
+        reason: 'cannot reach https://ada:hunter2@mirror.test/x.git?token=abc123#frag',
+      }),
+  });
+
+  const materialized = await run.result;
+
+  expect(materialized).toMatchObject({ kind: 'ready', workspace: { sha: ctx.git.sha } });
+  expect(ctx.server.requests).toStrictEqual([]);
+
+  expect(ctx.logs).toStrictEqual([
+    "atc: workspace for session s-1 falls back to the repository's own URL: the provider gave no clone source: cannot reach https://mirror.test/x.git",
+  ]);
+});
+
+test("it takes today's path when cloneSource throws", async () => {
+  const ctx = await setupTest();
+
+  const run = ctx.materialize({ cloneSource: () => Promise.reject(new Error('socket closed')) });
+
+  const materialized = await run.result;
+
+  expect(materialized).toMatchObject({ kind: 'ready', workspace: { sha: ctx.git.sha } });
+
+  expect(ctx.logs).toStrictEqual([
+    "atc: workspace for session s-1 falls back to the repository's own URL: the provider gave no clone source: the provider threw: socket closed",
+  ]);
+});
+
+test("it takes today's path when cloneSource takes longer than 10 seconds", async () => {
+  const ctx = await setupTest();
+
+  const clock = buildStubClock(0);
+  const run = ctx.materialize({ clock, cloneSource: () => new Promise(() => {}) });
+
+  await waitFor(() => expect(clock.collectPending()).toStrictEqual([10_000]));
+
+  clock.advance(10_000);
+
+  const materialized = await run.result;
+
+  expect(materialized).toMatchObject({ kind: 'ready', workspace: { sha: ctx.git.sha } });
+
+  expect(ctx.logs).toStrictEqual([
+    "atc: workspace for session s-1 falls back to the repository's own URL: the provider gave no clone source: the provider took over 10000 ms",
+  ]);
+});
+
+test("it takes today's path when the source fails a check", async () => {
+  const ctx = await setupTest();
+
+  const run = ctx.materialize({
+    cloneSource: () =>
+      Promise.resolve({
+        ok: true,
+        url: `http://ada:hunter2@${new URL(ctx.server.url).host}/mirror.git`,
+        sha: ctx.git.sha,
+        branch: 'main',
+      }),
+  });
+
+  const materialized = await run.result;
+
+  expect(materialized).toMatchObject({ kind: 'ready', workspace: { sha: ctx.git.sha } });
+  expect(ctx.server.requests).toStrictEqual([]);
+
+  expect(ctx.logs).toStrictEqual([
+    "atc: workspace for session s-1 falls back to the repository's own URL: the clone source was refused, since its URL holds a user name, password, query or fragment",
+  ]);
+});
+
+test('it clones the accepted commit from the repository URL, with no ref lookup, when the clone from the source fails', async () => {
+  const ctx = await setupTest();
+
+  // The branch moves on after the source answered, so a ref lookup would land on the newer commit.
+  writeFileSync(join(ctx.git.work, 'README.md'), 'moved\n');
+
+  await $`git commit -q -am moved && git push -q origin main`
+    .env(ctx.git.env)
+    .cwd(ctx.git.work)
+    .quiet();
+
+  const run = ctx.materialize({
+    cloneSource: () =>
+      Promise.resolve({
+        ok: true,
+        url: `${ctx.server.url}missing.git`,
+        sha: ctx.git.sha,
+        branch: 'main',
+      }),
+  });
+
+  const materialized = await run.result;
+  const config = await ctx.readConfig();
+  const head = await ctx.readHead();
+
+  expect(materialized).toMatchObject({
+    kind: 'ready',
+    workspace: { sha: ctx.git.sha },
+    branch: 'main',
+  });
+
+  expect(head).toBe(ctx.git.sha);
+  expect(config).toInclude(`remote.origin.url=${ctx.git.upstream}\n`);
+  expect(ctx.timer.formatSteps()).toInclude('clone-source');
+  expect(ctx.timer.formatSteps()).toInclude('guest-clone');
+
+  expect(ctx.logs).toStrictEqual([
+    expect.stringContaining(
+      "atc: workspace for session s-1 falls back to the repository's own URL: the clone from the clone source failed: ",
+    ),
+  ]);
+});
+
+test('it clones from the repository URL when the run of the clone from the source fails', async () => {
+  const ctx = await setupTest();
+
+  const run = ctx.materialize({
+    cloneSource: () =>
+      Promise.resolve({ ok: true, url: ctx.mirrorURL, sha: ctx.git.sha, branch: 'main' }),
+    runCommand: (spec) =>
+      spec.argv.includes(ctx.mirrorURL)
+        ? Promise.reject(new Error('the host went away'))
+        : runLocalCommand(spec),
+  });
+
+  const materialized = await run.result;
+
+  expect(materialized).toMatchObject({ kind: 'ready', workspace: { sha: ctx.git.sha } });
+
+  expect(ctx.logs).toStrictEqual([
+    "atc: workspace for session s-1 falls back to the repository's own URL: the clone from the clone source failed: the host went away",
+  ]);
+});
+
+test('it uploads from the daemon when the clone from the source and the clone from the repository both fail', async () => {
+  const ctx = await setupTest();
+
+  const run = ctx.materialize({
+    cloneSource: () =>
+      Promise.resolve({ ok: true, url: ctx.mirrorURL, sha: ctx.git.sha, branch: 'main' }),
+    runCommand: (spec) =>
+      spec.argv.some((arg) => arg.includes('--filter=blob:none'))
+        ? Promise.resolve({ exitCode: 128, stdout: '', stderr: 'fatal: no route\n' })
+        : runLocalCommand(spec),
+  });
+
+  const materialized = await run.result;
+
+  expect(materialized).toMatchObject({ kind: 'ready', workspace: { sha: ctx.git.sha } });
+  expect(run.provider.transfers).toHaveLength(1);
+
+  expect(ctx.logs).toStrictEqual([
+    expect.stringContaining('the clone from the clone source failed: fatal: no route'),
+    expect.stringContaining('so the daemon uploads it: fatal: no route'),
+  ]);
+});
+
+test('it fails the spawn without a fallback when the clone from the source holds submodules', async () => {
+  const ctx = await setupTest();
+  const sha = await ctx.pushMirrorCommit({ '.gitmodules': '' }, 'with-submodule');
+
+  const run = ctx.materialize({
+    ref: 'with-submodule',
+    cloneSource: () =>
+      Promise.resolve({ ok: true, url: ctx.mirrorURL, sha, branch: 'with-submodule' }),
+  });
+
+  expect(run.result).rejects.toMatchObject({ code: 'has_submodules', data: { phase: 'cloning' } });
+
+  await run.result.catch(() => {});
+
+  expect(
+    run.provider.commands.filter((spec) =>
+      spec.argv.some((arg) => arg.includes('--filter=blob:none')),
+    ),
+  ).toHaveLength(1);
+
+  expect(ctx.logs).toSatisfyAll((line: string) => !line.includes('falls back'));
+});
+
+test('it fails the spawn without a fallback when the clone from the source holds LFS files', async () => {
+  const ctx = await setupTest();
+
+  const sha = await ctx.pushMirrorCommit(
+    { '.gitattributes': 'big.bin filter=lfs diff=lfs merge=lfs -text\n', 'big.bin': 'pointer\n' },
+    'with-lfs',
+  );
+
+  const run = ctx.materialize({
+    ref: 'with-lfs',
+    cloneSource: () => Promise.resolve({ ok: true, url: ctx.mirrorURL, sha, branch: 'with-lfs' }),
+  });
+
+  expect(run.result).rejects.toMatchObject({ code: 'lfs_unsupported', data: { phase: 'cloning' } });
+
+  await run.result.catch(() => {});
+
+  expect(
+    run.provider.commands.filter((spec) =>
+      spec.argv.some((arg) => arg.includes('--filter=blob:none')),
+    ),
+  ).toHaveLength(1);
+});
+
+test('it checks out the accepted commit when the source serves a branch named like it', async () => {
+  const ctx = await setupTest();
+
+  writeFileSync(join(ctx.git.work, 'README.md'), 'moved\n');
+
+  await $`git commit -q -am moved`.env(ctx.git.env).cwd(ctx.git.work).quiet();
+  await $`git branch ${ctx.git.sha}`.env(ctx.git.env).cwd(ctx.git.work).quiet();
+  await $`git push -q ${ctx.mirror} ${ctx.git.sha} main`.env(ctx.git.env).cwd(ctx.git.work).quiet();
+  await $`git symbolic-ref HEAD refs/heads/${ctx.git.sha}`.env(ctx.git.env).cwd(ctx.mirror).quiet();
+
+  const run = ctx.materialize({
+    ref: ctx.git.sha,
+    cloneSource: () =>
+      Promise.resolve({ ok: true, url: ctx.mirrorURL, sha: ctx.git.sha, branch: null }),
+  });
+
+  const materialized = await run.result;
+  const head = await ctx.readHead();
+
+  expect(materialized).toMatchObject({ kind: 'ready', workspace: { sha: ctx.git.sha } });
+  expect(head).toBe(ctx.git.sha);
+});

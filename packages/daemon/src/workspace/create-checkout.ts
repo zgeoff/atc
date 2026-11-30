@@ -4,11 +4,14 @@ import type { StepTimer } from '@atc/core';
 import { AtcError } from '@atcx/contract/light';
 import { createGuestClone } from './create-guest-clone';
 import { createWorkspaceClone } from './create-workspace-clone';
+import { emptyGuestDirectory } from './empty-guest-directory';
 import type { ProgressTracker } from './materialization-progress';
 import type { Landing, MaterializeDeps } from './materialize-deps';
 import type { MaterializeRequest } from './materialize-request';
+import { readCloneSource, writeFallbackLog } from './read-clone-source';
 import { readWorkspaceTar } from './read-workspace-tar';
 import { recordPhase } from './record-phase';
+import { redactURLCredentials } from './redact-url-credentials';
 import { resolveRemoteRef } from './resolve-remote-ref';
 import type { PinnedSource } from './resolve-source';
 import { sanitizeWorkspaceClone } from './sanitize-workspace-clone';
@@ -45,6 +48,10 @@ export async function createCheckout(
   return transferCleanClone(request, deps, { ...options, pinned: onTarget.pinned });
 }
 
+// A clone with these refusals fails the spawn, since a clone from the source's own URL would hold
+// the same submodules or LFS files.
+const FINAL_CLONE_CODES = new Set(['has_submodules', 'lfs_unsupported']);
+
 async function tryCreateCloneOnTarget(
   request: MaterializeRequest,
   deps: MaterializeDeps,
@@ -70,8 +77,25 @@ async function tryCreateCloneOnTarget(
     return { kind: 'upload', pinned };
   }
 
-  const target = await timer.withStep('resolve-ref', () =>
-    resolveRemoteRef(
+  const provider = deps.requireProvider('run');
+  const log = { sessionID: request.sessionID, log: deps.log };
+
+  const resolved = await timer.withStep('resolve-ref', async () => {
+    const accepted = await readCloneSource(
+      provider,
+      {
+        url: pinned.cloneURL,
+        ref: pinned.checkout,
+        ...(pinned.sha === undefined ? {} : { sha: pinned.sha }),
+      },
+      { ...log, clock: deps.clock },
+    );
+
+    if (accepted !== null) {
+      return { accepted, ...accepted.source };
+    }
+
+    return resolveRemoteRef(
       {
         source: {
           kind: 'git',
@@ -83,24 +107,61 @@ async function tryCreateCloneOnTarget(
       },
       {},
       [],
-    ),
-  );
+    );
+  });
 
-  if (!target.ok) {
-    throw new AtcError(target.code, target.message, { phase: 'cloning' });
+  if (!resolved.ok) {
+    throw new AtcError(resolved.code, resolved.message, { phase: 'cloning' });
+  }
+
+  const target = { sha: resolved.sha, branch: resolved.branch };
+
+  // The host holds no ssh key, so a clone over ssh would fail there.
+  const hostTransports = transports.filter((transport) => transport !== 'ssh');
+
+  if ('accepted' in resolved) {
+    const fromSource = await timer
+      .withStep('clone-source', () =>
+        createGuestClone(provider, {
+          host: landing.host,
+          directory: landing.directory,
+          url: resolved.accepted.source.url,
+          originURL: pinned.cloneURL,
+          sha: target.sha,
+          branch: target.branch,
+          transports: [...hostTransports, resolved.accepted.scheme],
+        }),
+      )
+      .catch((error: unknown) => {
+        if (error instanceof AtcError && FINAL_CLONE_CODES.has(error.code)) {
+          throw toDaemonError(error, 'transfer_failed', 'cloning');
+        }
+
+        return {
+          ok: false as const,
+          reason: error instanceof Error ? error.message : String(error),
+        };
+      });
+
+    if (fromSource.ok) {
+      return { kind: 'cloned', checkout: target };
+    }
+
+    writeFallbackLog(log, `the clone from the clone source failed: ${fromSource.reason}`);
+
+    await emptyGuestDirectory(provider, landing).catch(() => {});
   }
 
   const clone = await timer
     .withStep('guest-clone', () =>
-      createGuestClone(deps.requireProvider('run'), {
+      createGuestClone(provider, {
         host: landing.host,
         directory: landing.directory,
         url: pinned.cloneURL,
+        originURL: pinned.cloneURL,
         sha: target.sha,
         branch: target.branch,
-
-        // The host holds no ssh key, so a clone over ssh would fail there.
-        transports: transports.filter((transport) => transport !== 'ssh'),
+        transports: hostTransports,
       }),
     )
     .catch((error: unknown) => {
@@ -109,13 +170,13 @@ async function tryCreateCloneOnTarget(
 
   if (!clone.ok) {
     deps.log(
-      `atc: workspace for session ${request.sessionID} could not clone inside its host, so the daemon uploads it: ${clone.reason}`,
+      `atc: workspace for session ${request.sessionID} could not clone inside its host, so the daemon uploads it: ${redactURLCredentials(clone.reason)}`,
     );
 
     return { kind: 'upload', pinned: { ...pinned, sha: target.sha } };
   }
 
-  return { kind: 'cloned', checkout: { sha: target.sha, branch: target.branch } };
+  return { kind: 'cloned', checkout: target };
 }
 
 async function transferCleanClone(

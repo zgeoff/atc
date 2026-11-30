@@ -1,0 +1,30 @@
+import { expect, test } from 'bun:test';
+import { redactURLCredentials } from './redact-url-credentials';
+
+test.each([
+  [
+    'a user name and password',
+    'https://ada:pw@example.test/repo.git',
+    'https://example.test/repo.git',
+  ],
+  ['a user name alone', 'git://ada@example.test/repo.git', 'git://example.test/repo.git'],
+  [
+    'a query and a fragment',
+    'https://example.test/repo.git?token=abc#frag',
+    'https://example.test/repo.git',
+  ],
+])('#redactURLCredentials drops %s', (_name, url, expected) => {
+  expect(redactURLCredentials(`unable to access '${url}': refused`)).toBe(
+    `unable to access '${expected}': refused`,
+  );
+});
+
+test('#redactURLCredentials replaces a URL that does not parse', () => {
+  expect(redactURLCredentials('bad http://[oops/x here')).toBe('bad <url> here');
+});
+
+test('#redactURLCredentials leaves text with no URL as it is', () => {
+  expect(redactURLCredentials('the provider took over 10000 ms')).toBe(
+    'the provider took over 10000 ms',
+  );
+});

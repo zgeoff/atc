@@ -43,6 +43,7 @@ interface StubMemoryProviderConfig {
   readonly guest?: Omit<GuestLayout, 'signIn'> & { readonly signIn?: string | null };
   readonly credentials?: HostCredentials;
   readonly cloneOnTarget?: boolean;
+  readonly cloneSource?: ExecutionProvider['cloneSource'];
   readonly hostGitIdentity?: boolean;
   readonly guestWorkspaceTrust?: boolean;
 
@@ -123,6 +124,7 @@ export function buildStubMemoryProvider(config: StubMemoryProviderConfig = {}): 
     ...(config.credentials === undefined ? {} : { credentials: config.credentials }),
     ...(config.readHarnessFates === undefined ? {} : { readHarnessFates: config.readHarnessFates }),
     ...(config.cloneOnTarget === undefined ? {} : { cloneOnTarget: config.cloneOnTarget }),
+    ...(config.cloneSource === undefined ? {} : { cloneSource: config.cloneSource }),
     ...(config.hostGitIdentity === undefined ? {} : { hostGitIdentity: config.hostGitIdentity }),
     ...(config.guestWorkspaceTrust === undefined
       ? {}
