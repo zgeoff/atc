@@ -155,7 +155,6 @@
     "@atc/protocol": "workspace:*",
     "@atc/reporters": "workspace:*",
     "@atc/source-dirs": "workspace:*",
-    "@atc/source-git": "workspace:*",
     "@atc/source-github": "workspace:*",
     "@atc/store": "workspace:*",
     "@atc/tui": "workspace:*",

@@ -27,7 +27,7 @@ function setupTest() {
   };
 }
 
-test('it bans the imp words in the app source, except in the files that ship the imp plugin', () => {
+test('it bans the imp words in the app source, except in the files that ship the imp plugin and their tests', () => {
   const ctx = setupTest();
 
   const listedByFile = new Set(['packages/app/src/cli', 'packages/app/src/plugins']);
@@ -42,9 +42,15 @@ test('it bans the imp words in the app source, except in the files that ship the
 
   expect(paths.filter((path) => !ctx.isBanned(path)).toSorted()).toStrictEqual([
     'packages/app/src/cli/run-session-action.test.ts',
+    'packages/app/src/plugins/build-harness-plugins.test.ts',
+    'packages/app/src/plugins/create-plugin-contract.test.ts',
+    'packages/app/src/plugins/create-provider-state-dir.test.ts',
     'packages/app/src/plugins/create-shipped-execution-provider.test.ts',
+    'packages/app/src/plugins/load-execution-plugins.test.ts',
+    'packages/app/src/plugins/pick-provider-state-dir.test.ts',
     'packages/app/src/plugins/shipped-execution-plugins.test.ts',
     'packages/app/src/plugins/shipped-execution-plugins.ts',
+    'packages/app/src/plugins/shipped-harness-plugins.test.ts',
   ]);
 });
 

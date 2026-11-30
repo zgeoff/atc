@@ -2,8 +2,6 @@ import { expect, test } from 'bun:test';
 import { randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { openTestAuthAdmin } from '@atc/app/test-utils/open-test-auth-admin';
-import { startTestDaemon } from '@atc/app/test-utils/start-test-daemon';
 import { CACHED_EFFECT_REF_MARK } from '@atc/core';
 import { readJSONRecord } from '@atc/core/test-utils/read-json-record';
 import { createFleetRouter } from '@atc/fleet-api';
@@ -24,7 +22,9 @@ import { FLEET_CONTRACT, GRANT_SCOPES } from '@atcx/contract';
 import { AtcError, CONTRACT_MAJOR, CONTRACT_VERSION } from '@atcx/contract/light';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { openMCPAuthDatabase } from '../packages/app/src/mcp/open-mcp-auth-database';
+import { openMCPAuthDatabase } from './mcp/open-mcp-auth-database';
+import { openTestAuthAdmin } from './test-utils/open-test-auth-admin';
+import { startTestDaemon } from './test-utils/start-test-daemon';
 
 async function setupTest() {
   const temporaryDirectory = createTempDir('atc-gateway-rpc-');

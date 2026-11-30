@@ -2,8 +2,6 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { join } from 'node:path';
-import { openPTYViewer } from '@atc/app/test-utils/open-pty-viewer';
-import { openTestAuthAdmin } from '@atc/app/test-utils/open-test-auth-admin';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { getString } from '@atc/core/test-utils/get-string';
 import { buildMockExecutionTarget } from '@atc/daemon/test-utils/build-mock-execution-target';
@@ -20,8 +18,10 @@ import { LOCAL_FLEET_CONTRACT } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
-import { openWatchChannel } from '../packages/app/src/events/open-watch-channel';
-import { openMCPAuthDatabase } from '../packages/app/src/mcp/open-mcp-auth-database';
+import { openMCPAuthDatabase } from '../mcp/open-mcp-auth-database';
+import { openPTYViewer } from '../test-utils/open-pty-viewer';
+import { openTestAuthAdmin } from '../test-utils/open-test-auth-admin';
+import { openWatchChannel } from './open-watch-channel';
 
 interface StackOptions {
   readonly ownerTokens: readonly string[];

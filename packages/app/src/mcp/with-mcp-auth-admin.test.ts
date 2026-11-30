@@ -2,8 +2,6 @@ import { expect, mock, test } from 'bun:test';
 import { createHmac, randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { openTestAuthAdmin } from '@atc/app/test-utils/open-test-auth-admin';
-import { startTestDaemon } from '@atc/app/test-utils/start-test-daemon';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { getString } from '@atc/core/test-utils/get-string';
@@ -25,7 +23,9 @@ import { FLEET_CONTRACT } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
-import { openMCPAuthDatabase } from '../packages/app/src/mcp/open-mcp-auth-database';
+import { openTestAuthAdmin } from '../test-utils/open-test-auth-admin';
+import { startTestDaemon } from '../test-utils/start-test-daemon';
+import { openMCPAuthDatabase } from './open-mcp-auth-database';
 
 async function setupTest() {
   const temporaryDirectory = createTempDir('atc-gateway-events-');

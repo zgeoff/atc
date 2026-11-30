@@ -9,7 +9,7 @@
     "packages/*/src/**/*.ts",
     "packages/*/*/src/**/*.ts",
     "e2e/**/*.ts",
-    "integration/**/*.ts",
+    "agent-hook-entries.test.ts",
     "scripts/**/*.ts",
     "scripts/**/*.tsx",
     "rig.config.ts"

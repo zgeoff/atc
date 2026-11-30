@@ -1,6 +1,5 @@
 import { expect, mock, test } from 'bun:test';
 import { join } from 'node:path';
-import { openTestAuthAdmin } from '@atc/app/test-utils/open-test-auth-admin';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { getRecords } from '@atc/core/test-utils/get-records';
@@ -21,7 +20,8 @@ import { LOCAL_FLEET_CONTRACT } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { openMCPAuthDatabase } from '../packages/app/src/mcp/open-mcp-auth-database';
+import { openMCPAuthDatabase } from '../mcp/open-mcp-auth-database';
+import { openTestAuthAdmin } from '../test-utils/open-test-auth-admin';
 
 async function setupTest() {
   const planHookEvents = mock<AgentAdapter['planHookEvents']>();

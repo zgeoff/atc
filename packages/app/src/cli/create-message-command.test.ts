@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { startStubAgentDaemon } from '@atc/app/test-utils/start-stub-agent-daemon';
 import { startInProcessMCP } from '@atc/mcp/test-utils/start-in-process-mcp';
 import { waitFor } from '@zgeoff/testing';
+import { startStubAgentDaemon } from '../test-utils/start-stub-agent-daemon';
 
 async function setupTest() {
   const stub = await startStubAgentDaemon({ tapGraceMs: 0 });

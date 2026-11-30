@@ -64,7 +64,6 @@
             "**/*.test.{ts,tsx,js,mjs}",
             "packages/**/src/test-utils/**",
             "e2e/**",
-            "integration/**",
             "scripts/**"
           ],
 
@@ -102,7 +101,6 @@
             "packages/tui/src/emulator/**"
           ],
           "e2e": ["e2e/**"],
-          "integration": ["integration/**"],
           "scripts": ["scripts/**"],
           "mods": ["mods/**"]
         },
@@ -129,9 +127,7 @@
         ],
         // a package name with no entry for the subpath, a deep import into a
         // package's src/, and a computed specifier all fail here
-        "unresolved": [
-          { "name": "entry-points", "from": ["packages", "e2e", "integration", "scripts"] }
-        ],
+        "unresolved": [{ "name": "entry-points", "from": ["packages", "e2e", "scripts"] }],
         "selfImports": [
           {
             "name": "self-import",
@@ -332,7 +328,7 @@
             "modules": ["@anthropic-ai/claude-agent-sdk"],
             "allow": ["claude-sdk-files"]
           },
-          // tests, e2e journeys, and integration flows open a state database to
+          // tests and e2e journeys open a state database to
           // check what a run wrote; the authorization server takes the
           // connection the app opens for it
           {

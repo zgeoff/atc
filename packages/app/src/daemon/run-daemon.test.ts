@@ -1,13 +1,210 @@
 import { expect, test } from 'bun:test';
-import { startStubAgentDaemon } from '@atc/app/test-utils/start-stub-agent-daemon';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { buildDaemonStatePaths } from '@atc/config';
+import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { getString } from '@atc/core/test-utils/get-string';
+import { createStubExecutionProvider } from '@atc/execution-local/test-utils/create-stub-execution-provider';
+import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { waitForEvent } from '@atc/protocol/test-utils/wait-for-event';
 import { waitFor } from '@zgeoff/testing';
+import { startStubAgentDaemon } from '../test-utils/start-stub-agent-daemon';
+import { startTestDaemon } from '../test-utils/start-test-daemon';
 
 function setupTest() {
   return startStubAgentDaemon();
 }
+
+test('it writes the bridge mod again and notes it in the feed for a remote session whose tap stays gone', async () => {
+  const clock = buildStubClock(0);
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-bridge-revival-',
+    options: (paths) => {
+      const provider = {
+        ...createStubExecutionProvider({ kind: 'remote-vm-like', remote: true }),
+        readGuest: () =>
+          Promise.resolve({
+            directory: join(paths.directory, 'guest'),
+            atc: '/opt/atc/bin/atc',
+            signIn: null,
+          }),
+      };
+
+      return {
+        adapter: buildMockAgentAdapter({
+          takesMessages: true,
+          planGuestBridgeFiles: (atc) => ({
+            'atc-bridge/hooks/atc-cli.ts': `export const ATC_CLI = ["${atc}"];\n`,
+          }),
+        }),
+        targets: [{ id: 'box', kind: provider.kind, options: {}, identity: 'test:box', provider }],
+        defaultTarget: 'box',
+        clock,
+      };
+    },
+  });
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+  });
+
+  const id = String(getRecord(spawned, 'session')['id']);
+
+  const tap = await daemon.openClient();
+
+  await tap.sendRequest('session.tap', { session: id });
+
+  tap.stop();
+
+  await waitFor(() => {
+    expect(clock.collectPending()).toContain(30_000);
+  });
+
+  clock.advance(30_000);
+
+  await waitFor(() => {
+    expect(daemon.events).toPartiallyContain({
+      ev: 'SessionNote',
+      sessionID: id,
+      kind: 'progress',
+    });
+  });
+
+  expect(
+    readFileSync(
+      join(daemon.directory, 'guest', 'sessions', id, 'atc-bridge', 'hooks', 'atc-cli.ts'),
+      'utf8',
+    ),
+  ).toBe('export const ATC_CLI = ["/opt/atc/bin/atc"];\n');
+});
+
+test('it writes the bridge mod again for a started remote session that never attached a tap, which then takes messages once one attaches', async () => {
+  const clock = buildStubClock(0);
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-bridge-revival-',
+    options: (paths) => {
+      const provider = {
+        ...createStubExecutionProvider({ kind: 'remote-vm-like', remote: true }),
+        readGuest: () =>
+          Promise.resolve({
+            directory: join(paths.directory, 'guest'),
+            atc: '/opt/atc/bin/atc',
+            signIn: null,
+          }),
+      };
+
+      return {
+        adapter: buildMockAgentAdapter({
+          takesMessages: true,
+          planHookEvents: () => ({ events: [{ kind: 'started' }] }),
+          planGuestBridgeFiles: (atc) => ({
+            'atc-bridge/hooks/atc-cli.ts': `export const ATC_CLI = ["${atc}"];\n`,
+          }),
+        }),
+        targets: [{ id: 'box', kind: provider.kind, options: {}, identity: 'test:box', provider }],
+        defaultTarget: 'box',
+        clock,
+      };
+    },
+  });
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+  });
+
+  const id = String(getRecord(spawned, 'session')['id']);
+
+  await daemon.sendHookLines({ atcId: id, event: 'SessionStart', payload: {} });
+
+  await waitFor(() => {
+    expect(clock.collectPending()).toContain(10_000);
+  });
+
+  clock.advance(10_000);
+
+  await waitFor(() => {
+    expect(daemon.events).toPartiallyContain({
+      ev: 'SessionNote',
+      sessionID: id,
+      kind: 'progress',
+    });
+  });
+
+  clock.advance(5000);
+
+  const refused = await daemon.client
+    .sendRequest('session.message', { session: id, text: 'before the tap' })
+    .then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+  const tap = await daemon.openClient();
+
+  await tap.sendRequest('session.tap', { session: id });
+
+  const sent = await daemon.client.sendRequest('session.message', {
+    session: id,
+    text: 'after the tap',
+  });
+
+  expect(
+    readFileSync(
+      join(daemon.directory, 'guest', 'sessions', id, 'atc-bridge', 'hooks', 'atc-cli.ts'),
+      'utf8',
+    ),
+  ).toBe('export const ATC_CLI = ["/opt/atc/bin/atc"];\n');
+
+  expect(refused).toMatchObject({
+    code: 'unsupported',
+    message: `session '${id}' never attached a message tap`,
+  });
+
+  expect(sent).toStrictEqual({ message: expect.toStartWith('m-'), status: 'queued' });
+});
+
+test('it stops the daemon when its handle is disposed', async () => {
+  const ctx = await startTestDaemon({
+    mainClient: false,
+    prefix: 'atc-daemon-',
+
+    options: () => ({ adapter: buildMockAgentAdapter() }),
+  });
+
+  await ctx.daemon[Symbol.asyncDispose]();
+
+  const statePaths = buildDaemonStatePaths(dirname(ctx.dbPath));
+
+  expect(existsSync(statePaths.recordFile)).toBeFalse();
+});
+
+test('it releases nothing again when a stopped handle is disposed', async () => {
+  const ctx = await startTestDaemon({
+    mainClient: false,
+    prefix: 'atc-daemon-',
+
+    options: () => ({ adapter: buildMockAgentAdapter() }),
+  });
+
+  const stopped = ctx.daemon;
+
+  await ctx.restart();
+
+  const disposed = stopped[Symbol.asyncDispose]();
+
+  await expect(disposed).toResolve();
+
+  const statePaths = buildDaemonStatePaths(dirname(ctx.dbPath));
+
+  expect(existsSync(statePaths.recordFile)).toBeTrue();
+});
 
 test('it spawns a session and broadcasts SessionAdded to every client', async () => {
   const ctx = await setupTest();
@@ -331,4 +528,70 @@ test("it reports a finished turn's last message through session.get", async () =
   const record = await ctx.daemon.client.sendRequest('session.get', { session: id });
 
   expect(record).toMatchObject({ result: 'All tests pass.', pending: null });
+});
+
+test('it leaves only the finished child record in the descriptor once the agent exits', async () => {
+  const daemon = await startTestDaemon({
+    prefix: 'atc-status-records-',
+    options: () => ({
+      adapter: buildMockAgentAdapter({
+        planSpawn: () => ({
+          bin: 'bash',
+          args: [
+            '-c',
+            String.raw`sleep 1; printf '\033]7501;state=working\033\\'; printf '\033]7501;state=done:id=build:title=QnVpbGQ=\033\\'; printf '\033]7501;state=blocked:kind=question:id=deploy\033\\'; sleep 1`,
+          ],
+        }),
+      }),
+    }),
+  });
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 60,
+    rows: 12,
+  });
+
+  const sessionID = getRecord(spawned, 'session')['id'];
+
+  await waitFor(async () => {
+    const list = await daemon.client.sendRequest('session.list');
+
+    expect(list['sessions']).toStrictEqual([
+      expect.objectContaining({
+        id: sessionID,
+        state: 'exited',
+        statusRecords: [{ id: 'build', state: 'done', title: 'Build' }],
+      }),
+    ]);
+  });
+});
+
+test('it lists the child records of a running agent, so a client reads them while they hold', async () => {
+  const daemon = await startTestDaemon({
+    prefix: 'atc-status-records-',
+    options: () => ({
+      adapter: buildMockAgentAdapter({
+        planSpawn: () => ({
+          bin: 'bash',
+          args: [
+            '-c',
+            String.raw`sleep 1; printf '\033]7501;state=working\033\\'; printf '\033]7501;state=blocked:kind=question:id=deploy\033\\'; sleep 30`,
+          ],
+        }),
+      }),
+    }),
+  });
+
+  await daemon.client.sendRequest('session.spawn', { cwd: daemon.directory, cols: 60, rows: 12 });
+
+  await waitFor(async () => {
+    const list = await daemon.client.sendRequest('session.list');
+
+    expect(list['sessions']).toStrictEqual([
+      expect.objectContaining({
+        statusRecords: [{ id: 'deploy', state: 'blocked', kind: 'question' }],
+      }),
+    ]);
+  });
 });

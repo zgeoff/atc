@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 async function setupTest() {
   const temporaryDirectory = createTempDir('agent-hook-entries-');
-  const repoDir = join(import.meta.dir, '..');
+  const repoDir = import.meta.dir;
   const project = join(temporaryDirectory.path, 'project');
   const transcriptPath = join(temporaryDirectory.path, 'session.jsonl');
 

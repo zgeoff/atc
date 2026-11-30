@@ -1,13 +1,12 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { startStubAgentDaemon } from '@atc/app/test-utils/start-stub-agent-daemon';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { getRecords } from '@atc/core/test-utils/get-records';
 import { getString } from '@atc/core/test-utils/get-string';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { startStubAgentDaemon } from '../test-utils/start-stub-agent-daemon';
 
-// Claude Code runs no hook while its folder-trust dialog waits.
 function setupTest() {
   return startStubAgentDaemon();
 }

@@ -105,7 +105,6 @@ export const ignoredPaths = [
   'LICENSE',
   '**/*.test.ts',
   'e2e/**',
-  'integration/**',
 
   // Bun never reads these when it runs the source.
   '**/tsconfig*.json',

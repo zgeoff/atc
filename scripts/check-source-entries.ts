@@ -47,7 +47,7 @@ function readHelperFiles(root: string): string[] {
     (file) => /\/test-utils\//u.test(file) && !/\.test\.[cm]?[jt]sx?$/u.test(file),
   );
 
-  return [...readSourceFiles(root, 'e2e'), ...readSourceFiles(root, 'integration'), ...helpers];
+  return [...readSourceFiles(root, 'e2e'), ...helpers];
 }
 
 interface HardCodedEntry {

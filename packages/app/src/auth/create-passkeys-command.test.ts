@@ -2,8 +2,6 @@ import { expect, test } from 'bun:test';
 import { randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { openTestAuthAdmin } from '@atc/app/test-utils/open-test-auth-admin';
-import { startTestDaemon } from '@atc/app/test-utils/start-test-daemon';
 import { isRecord } from '@atc/core';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { getRecord } from '@atc/core/test-utils/get-record';
@@ -22,7 +20,9 @@ import { createDaemonClient } from '@atc/protocol/client';
 import { FLEET_CONTRACT } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { openMCPAuthDatabase } from '../packages/app/src/mcp/open-mcp-auth-database';
+import { openMCPAuthDatabase } from '../mcp/open-mcp-auth-database';
+import { openTestAuthAdmin } from '../test-utils/open-test-auth-admin';
+import { startTestDaemon } from '../test-utils/start-test-daemon';
 
 async function setupTest() {
   const temporaryDirectory = createTempDir('atc-gateway-');
