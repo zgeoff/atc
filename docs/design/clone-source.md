@@ -165,7 +165,8 @@ commit: the fallback skips `resolveRemoteRef`.
 - The clone keeps no remote and no config value that holds the `CloneSource` URL. git fetches a
   later missing blob from `origin`.
 - The guest checks out `<sha>^{commit}`, then fails the clone unless `HEAD` equals `sha`. A ref
-  named like a commit ID would otherwise win over the commit.
+  named like a commit ID would otherwise win over the commit. The daemon's upload path checks out
+  the accepted `sha` the same way, and compares `HEAD` with it too.
 - The script's blobless clone, its checks and its cleanup stay as they are.
 
 ### The imp provider's client
