@@ -1,4 +1,7 @@
-const URL_PATTERN = /\b[a-z][a-z\d+.-]*:\/\/\S+/giu;
+// A password may hold a space, so a `user:secret` that starts a URL and has no port reaches to the
+// next `@`, as long as no `/`, `?` or `#` comes first.
+const URL_PATTERN =
+  /\b[a-z][a-z\d+.-]*:\/\/(?:[^\s/?#@]*:(?!\d+(?:[\s/?#]|$))[^\s/?#@]*(?:\s[^\s/?#@]+)*?\s[^\s/?#@]*@)?\S+/giu;
 
 // Quotes and punctuation that end a URL in a log line, such as the `':` git puts after one.
 const TRAILING_PUNCTUATION = /['"),.:;>\]]+$/u;
