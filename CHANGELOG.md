@@ -1,5 +1,13 @@
 # Changelog
 
+## [9.2.1](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.2.0...@zgeoff/atc@9.2.1) (2026-11-30)
+
+### Bug Fixes
+
+- **tui:** list agents that a remote target can run in the spawn picker
+  ([#1484](https://github.com/zgeoff/atc/issues/1484))
+  ([e6d75fc](https://github.com/zgeoff/atc/commit/e6d75fc6cd7451955e04803e1dfcb05b6bc73d5b))
+
 ## [9.2.0](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.1.0...@zgeoff/atc@9.2.0) (2026-11-30)
 
 ### Features
