@@ -7,20 +7,23 @@ export function redactURLCredentials(text: string): string {
     .join('\n');
 }
 
-const URL_START = /\b[a-z][a-z\d+.-]*:\/\//giu;
+// A URL starts at any `scheme:`, slashes or not, or at a bare `//`. Whitespace ends it, as RFC 3986
+// allows none in a URL.
+const URL_START = /(?<![\w+.-])(?:[a-z][a-z\d+.-]*:[/\\]*(?=\S)|\/\/(?=\S))/giu;
 
 function redactLine(line: string): string {
   let output = '';
   let cursor = 0;
 
-  for (const start of [...line.matchAll(URL_START)].map((match) => match.index)) {
+  for (const found of line.matchAll(URL_START)) {
+    const start = found.index;
+
     if (start < cursor) {
       continue;
     }
 
     const rest = line.slice(start);
-    const schemeEnd = rest.indexOf('://') + 3;
-    const scheme = rest.slice(0, schemeEnd);
+    const [scheme] = found;
     const wordEnd = rest.search(/\s|$/u);
     const lastAt = rest.lastIndexOf('@');
 
@@ -50,11 +53,18 @@ function redactWord(word: string, scheme: string): string {
   const url = word.slice(0, word.length - suffix.length);
   const at = url.lastIndexOf('@');
 
-  if (at !== -1 && /[/?#'"]/u.test(url.slice(scheme.length, at))) {
+  if (at !== -1 && /[/\\?#'"]/u.test(url.slice(scheme.length, at))) {
     return `${scheme}[redacted]`;
   }
 
   const hostAndPath = url.slice(Math.max(at + 1, scheme.length));
+  const authority = hostAndPath.split(/[/\\?#]/u)[0] ?? '';
+
+  // A `user:secret` whose `@` sits on a later line looks like a host with a port that isn't one.
+  if (/:(?!\d*$)/u.test(authority)) {
+    return `${scheme}[redacted]`;
+  }
+
   const end = hostAndPath.search(/[?#]/u);
 
   return end === -1 ? `${scheme}${hostAndPath}${suffix}` : `${scheme}${hostAndPath.slice(0, end)}`;

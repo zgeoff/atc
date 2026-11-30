@@ -16,7 +16,7 @@ test.each([
   [
     'a backslash before the user name',
     String.raw`https://\ada:pw@example.test/repo.git`,
-    "https://example.test/repo.git':",
+    String.raw`https://\example.test/repo.git':`,
   ],
   [
     'a question mark in the password',
@@ -86,6 +86,34 @@ test('#redactURLCredentials redacts up to a later at sign on the same line, and 
       'fetch https://example.test/x failed for ada@host\nnext https://example.test/y',
     ),
   ).toBe('fetch https://[redacted]\nnext https://example.test/y');
+});
+
+test.each([
+  [
+    'one slash after the scheme',
+    'https:/lark:amber@mirror.test/repo?key=leaf#twig',
+    'https:/mirror.test/repo',
+  ],
+  [
+    'no slash after the scheme',
+    'https:lark:amber@mirror.test/repo?key=leaf#twig',
+    'https:mirror.test/repo',
+  ],
+  [
+    'backslashes after the scheme',
+    String.raw`https:\\lark:amber@mirror.test/repo?key=leaf`,
+    String.raw`https:\\mirror.test/repo`,
+  ],
+  ['no scheme', '//lark:amber@mirror.test/repo?key=leaf#twig', '//mirror.test/repo'],
+  ['a file URL with a query', 'file:/tmp/repo?key=leaf#twig', 'file:/tmp/repo'],
+  [
+    'a password whose at sign is on the next line',
+    'https://lark:amber\ntail@mirror.test/repo',
+    'https://[redacted]\ntail@mirror.test/repo',
+  ],
+  ['a host with a port', 'https://mirror.test:9418/repo', 'https://mirror.test:9418/repo'],
+])('#redactURLCredentials handles %s', (_name, text, expected) => {
+  expect(redactURLCredentials(text)).toBe(expected);
 });
 
 test('#redactURLCredentials leaves text with no URL as it is', () => {
