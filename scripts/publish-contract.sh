@@ -97,7 +97,7 @@ if [[ $dry_run == true ]]; then
     if (check.verdict !== 'match') throw new Error('checkDaemon gave ' + check.verdict);
     if (typeof light.resolveAtcPaths !== 'function') throw new Error('$contract/light exports no resolveAtcPaths');
     const mirror = await import('$contract/clone-mirror');
-    if (typeof mirror.cloneMirrorContract?.fetch !== 'object') throw new Error('$contract/clone-mirror exports no cloneMirrorContract.fetch');
+    if (typeof mirror.cloneMirrorContract?.fetch?.['~orpc'] !== 'object' || mirror.cloneMirrorContract.fetch['~orpc'] === null) throw new Error('$contract/clone-mirror exports no cloneMirrorContract.fetch');
     console.log('node imports $contract, which exports ' + Object.keys(contract).length + ' names');
     const client = await import('$client');
     const connection = await import('$client/connection');
