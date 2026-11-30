@@ -9,18 +9,8 @@ test.each([
   ],
   ['a user name alone', 'git://ada@example.test/repo.git', 'git://example.test/repo.git'],
   [
-    'a query and a fragment',
-    'https://example.test/repo.git?token=abc#frag',
-    'https://example.test/repo.git',
-  ],
-  [
     'a closing parenthesis in the password',
     'https://ada:pw)tail@example.test/repo.git',
-    'https://example.test/repo.git',
-  ],
-  [
-    'a closing parenthesis in the query',
-    'https://example.test/repo.git?token=ab)cd',
     'https://example.test/repo.git',
   ],
   [
@@ -77,5 +67,16 @@ test.each([
 test('#redactURLCredentials leaves text with no URL as it is', () => {
   expect(redactURLCredentials('the provider took over 10000 ms')).toBe(
     'the provider took over 10000 ms',
+  );
+});
+
+test.each([
+  ['a query and a fragment', 'https://example.test/repo.git?token=abc#frag'],
+  ['a closing parenthesis in the query', 'https://example.test/repo.git?token=ab)cd'],
+  ['punctuation that ends the query', "https://example.test/repo.git?token=abc.'"],
+  ['punctuation that ends the fragment', 'https://example.test/repo.git#tok.,'],
+])('#redactURLCredentials drops %s and the punctuation after it', (_name, url) => {
+  expect(redactURLCredentials(`unable to access '${url}': refused`)).toBe(
+    "unable to access 'https://example.test/repo.git refused",
   );
 });
