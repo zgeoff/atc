@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { stripVTControlCharacters } from 'node:util';
 import { parseConfig } from '@atc/config';
 import { buildStubHarnessPlugins } from '@atc/config/test-utils/build-stub-harness-plugins';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
@@ -1674,7 +1675,7 @@ test('it asks the daemon for its agents as it opens', () => {
   expect(ctx.daemon.collectSent('agents.list')).toStrictEqual([{}]);
 });
 
-test('it leaves an agent the daemon lists as not installed or unable to spawn out of the menu', async () => {
+test('it leaves an agent the daemon lists with no spawn target or unable to spawn out of the menu', async () => {
   const ctx = setupTest();
 
   const picker = createSpawnPicker({
@@ -1699,6 +1700,7 @@ test('it leaves an agent the daemon lists as not installed or unable to spawn ou
         id: 'grok',
         label: 'Missing Grok',
         installed: false,
+        spawnTargets: [],
         capabilities: { spawn: true },
       }),
       buildMockListedAgent({
@@ -1788,7 +1790,12 @@ test('it opens the first source without a menu when the daemon can start one age
   await ctx.daemon.answer('agents.list', {
     agents: [
       buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
-      buildMockListedAgent({ id: 'grok', installed: false, capabilities: { spawn: true } }),
+      buildMockListedAgent({
+        id: 'grok',
+        installed: false,
+        spawnTargets: [],
+        capabilities: { spawn: true },
+      }),
     ],
     targets: [],
     sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
@@ -1811,13 +1818,209 @@ test('it shows how to install an agent when the daemon can start none', async ()
   const mark = ctx.terminal.countChunks();
 
   await ctx.daemon.answer('agents.list', {
-    agents: [buildMockListedAgent({ id: 'claude', installed: false })],
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        installed: false,
+        spawnTargets: [],
+        capabilities: { spawn: true },
+      }),
+    ],
     targets: [],
     sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
   });
 
   expect(ctx.terminal.getTextSince(mark)).toInclude('the daemon can start no agent');
   expect(ctx.daemon.collectSent('sources.list')).toStrictEqual([]);
+});
+
+test('it lists an agent that is not installed on the daemon host when a remote target runs it', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  const mark = ctx.terminal.countChunks();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Remote Claude',
+        installed: false,
+        spawnTargets: ['cloudbox'],
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({
+        id: 'grok',
+        label: 'Remote Grok',
+        installed: false,
+        spawnTargets: ['cloudbox'],
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+      {
+        id: 'cloudbox',
+        provider: 'imp',
+        available: true,
+        default: false,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  const shown = ctx.terminal.getTextSince(mark);
+
+  expect(shown).toInclude('Remote Claude');
+  expect(shown).toInclude('Remote Grok');
+  expect(shown).not.toInclude('the daemon can start no agent');
+});
+
+test('it offers only the targets that run the chosen agent when the agent is not installed', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        installed: false,
+        spawnTargets: ['cloudbox', 'edgebox'],
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+      {
+        id: 'cloudbox',
+        provider: 'imp',
+        available: true,
+        default: false,
+        capabilities: { transfer: true, run: true },
+      },
+      {
+        id: 'edgebox',
+        provider: 'imp',
+        available: true,
+        default: false,
+        capabilities: { transfer: true, run: true },
+      },
+      {
+        id: 'sparebox',
+        provider: 'imp',
+        available: true,
+        default: false,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', { source: 'dirs', scope: null, candidates: [] });
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  const shown = ctx.terminal.getTextSince(mark);
+
+  const rows = new Set(
+    [
+      ...stripVTControlCharacters(shown).matchAll(/(?<![\w-])(?<id>[\w-]+) {2}(?:imp|local-pty)/gu),
+    ].map((row) => row.groups?.['id']),
+  );
+
+  expect([...rows]).toStrictEqual(['cloudbox', 'edgebox']);
+});
+
+test('it leaves an agent that only a remote target runs out of the adopt menu', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open(true);
+
+  const mark = ctx.terminal.countChunks();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Remote Claude',
+        installed: false,
+        spawnTargets: ['cloudbox'],
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({
+        id: 'grok',
+        label: 'Local Grok',
+        installed: true,
+        spawnTargets: ['local'],
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({
+        id: 'codex',
+        label: 'Local Codex',
+        installed: true,
+        spawnTargets: ['local'],
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+      {
+        id: 'cloudbox',
+        provider: 'imp',
+        available: true,
+        default: false,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  const shown = ctx.terminal.getTextSince(mark);
+
+  expect(shown).toInclude('Local Grok');
+  expect(shown).toInclude('Local Codex');
+  expect(shown).not.toInclude('Remote Claude');
 });
 
 test("it shows why the daemon's agent list failed in place of the menu", async () => {
@@ -2432,7 +2635,7 @@ test('it shows why no target can run an agent whose broker no target reaches', a
         installed: true,
         brokerAuth: true,
         brokerRequired: true,
-        spawnTargets: [],
+        spawnTargets: ['unlisted'],
         capabilities: { spawn: true },
       }),
     ],
@@ -2461,7 +2664,7 @@ test('it shows why no target can run an agent whose broker no target reaches', a
   expect(ctx.daemon.collectSent('session.spawn')).toStrictEqual([]);
 });
 
-test('it shows why no target can adopt when none runs on the daemon host', async () => {
+test('it shows why no agent can adopt when no target runs on the daemon host', async () => {
   const ctx = setupTest();
 
   const picker = createSpawnPicker({
@@ -2471,6 +2674,8 @@ test('it shows why no target can adopt when none runs on the daemon host', async
   });
 
   picker.open(true);
+
+  const mark = ctx.terminal.countChunks();
 
   await ctx.daemon.answer('agents.list', {
     agents: [
@@ -2490,13 +2695,7 @@ test('it shows why no target can adopt when none runs on the daemon host', async
     sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
   });
 
-  await ctx.daemon.answer('sources.list', { source: 'dirs', scope: null, candidates: [] });
-
-  const mark = ctx.terminal.countChunks();
-
-  picker.applyKey(Buffer.from(KEYS.enter));
-
-  expect(ctx.terminal.getTextSince(mark)).toInclude('no target on this host can adopt a session');
+  expect(ctx.terminal.getTextSince(mark)).toInclude('no agent can adopt a session');
   expect(ctx.daemon.collectSent('session.spawn')).toStrictEqual([]);
 });
 

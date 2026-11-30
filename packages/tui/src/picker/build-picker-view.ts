@@ -75,6 +75,8 @@ function buildAgentView(ctx: PickerContext, verb: string): PickerView {
 
   if (ctx.agentStepWait !== null) {
     hint = `${ctx.agentStepWait} · esc cancel`;
+  } else if (ctx.picks.length === 0 && ctx.resume) {
+    hint = 'no agent can adopt a session: adopting needs a target on the daemon host · esc cancel';
   } else if (ctx.picks.length === 0) {
     hint = 'the daemon can start no agent — check agents and targets in config.json · esc cancel';
   }

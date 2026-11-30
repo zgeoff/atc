@@ -18,7 +18,7 @@ export function applyAgentList(flow: PickerFlow, list: AgentList | null, failure
   ctx.listedAgents = list?.agents ?? [];
   ctx.listedTargets = list?.targets ?? [];
   ctx.sources = list?.sources ?? [];
-  ctx.picks = collectAgentPicks(ctx.listedAgents);
+  ctx.picks = collectAgentPicks(ctx.listedAgents, ctx.listedTargets, ctx.resume);
 
   ctx.selected = Math.max(
     0,
@@ -52,8 +52,25 @@ export function applyAgentSubmit(flow: PickerFlow) {
   openList(flow);
 }
 
-function collectAgentPicks(agents: AgentList['agents']): AgentPick[] {
-  return agents.flatMap((agent) =>
-    agent.installed && agent.capabilities.spawn ? [{ agent: agent.id, label: agent.label }] : [],
+function collectAgentPicks(
+  agents: AgentList['agents'],
+  targets: AgentList['targets'],
+  resume: boolean,
+): AgentPick[] {
+  const spawnable = agents.filter(
+    (agent) => agent.capabilities.spawn && agent.spawnTargets.length > 0,
   );
+
+  // An adopt resumes from history on this host, so it needs a target that runs in place.
+  const inPlaceTargets = new Set(
+    targets.filter((target) => target.available && target.inPlace).map((target) => target.id),
+  );
+
+  const adoptable = spawnable.filter((agent) =>
+    agent.spawnTargets.some((id) => inPlaceTargets.has(id)),
+  );
+
+  const offered = resume ? adoptable : spawnable;
+
+  return offered.map((agent) => ({ agent: agent.id, label: agent.label }));
 }

@@ -37,16 +37,17 @@ another session's lines read.
 ## Choosing an agent
 
 The spawn picker asks the daemon for its agents as it opens and lists only those the daemon reports
-as installed and able to start on some target, so every row is a session that can start, and an
-uninstalled agent never shows up later as a terminal that dies on exec. The daemon resolves each
-binary on its own host, so a remote daemon's menu shows what that host can run. A picker with one
-row is no choice, so the flow takes that agent without showing the picker. The opening selection is
-the last agent the owner spawned on purpose, which the daemon records when that spawn's agent
-reports its start, so a fleet restore never changes it. An MCP spawn without an agent ignores that
-value and runs Claude Code.
+as able to start on some target, so every row is a session that can start. An agent whose binary is
+missing from the daemon's host still shows up when a remote target, such as an imp, can run it. The
+daemon resolves each binary on its own host, and a remote daemon's menu shows what that host and its
+remote targets can run. A picker with one row is no choice, so the flow takes that agent without
+showing the picker. The opening selection is the last agent the owner spawned on purpose, which the
+daemon records when that spawn's agent reports its start, so a fleet restore never changes it. An
+MCP spawn without an agent ignores that value and runs Claude Code.
 
-The target step follows the same rule: it lists only the targets that can run the chosen source, and
-takes the only one without a picker ([targets](../execution/targets.md)).
+At the target step, the owner can pick only a target in the agent's `spawnTargets` that can run the
+chosen source, and sees an unavailable target as a row they can't pick. The flow takes a lone target
+without a picker ([targets](../execution/targets.md)).
 
 The agent listing holds what a caller needs to know about each agent: its kind, whether its binary
 is installed, whether it takes its credential from impd's broker, the targets a spawn of it can
