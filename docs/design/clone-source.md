@@ -136,11 +136,11 @@ The daemon uses a `CloneSource` only when each of these holds:
 
 ### What happens on each failure
 
-A failure leaves the spawn on today's path: `resolveRemoteRef`, then a guest clone from the source's
+On a failure, the spawn takes today's path: `resolveRemoteRef`, then a guest clone from the source's
 own URL, then an upload from the daemon when that clone fails. That path reports a missing ref as
-`ref_not_found`. A repo with submodules or LFS files still fails the spawn as it does today, with no
-fallback. Once the daemon accepts a `CloneSource`, a failed clone from its URL keeps the accepted
-commit: the fallback skips `resolveRemoteRef`.
+`ref_not_found`. When a clone from an accepted `CloneSource` URL fails, the fallback skips
+`resolveRemoteRef` and keeps the accepted commit. The spawn of a repo with submodules or LFS files
+still fails as it does today, with no fallback.
 
 | Failure                                                                                                 | Outcome                                                                                                                        |
 | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -151,8 +151,8 @@ commit: the fallback skips `resolveRemoteRef`.
 
 - The daemon logs each fallback with the session ID and its reason. It strips any user name,
   password, query or fragment from a URL in the reason before it logs it.
-- The daemon times the clone from the `CloneSource` URL as a step of its own. The fallback keeps
-  today's `resolve-ref` and `guest-clone` steps.
+- The daemon times the clone from the `CloneSource` URL as a step of its own. A fallback clone runs
+  in today's `guest-clone` step.
 
 ### The guest clone
 
@@ -161,7 +161,7 @@ commit: the fallback skips `resolveRemoteRef`.
 - For a clone from the `CloneSource` URL, `GIT_ALLOW_PROTOCOL` is the operator's `gitTransports`
   without ssh, as today, plus the `CloneSource` URL's scheme. The guest allows the scheme whatever
   `gitTransports` holds, because the operator configured the provider that named the URL. The
-  source's own URL still passes today's check against `gitTransports`.
+  source's own URL must still pass today's check against `gitTransports`.
 - The clone keeps no remote and no config value that holds the `CloneSource` URL. git fetches a
   later missing blob from `origin`.
 - The guest checks out `<sha>^{commit}`, then fails the clone unless `HEAD` equals `sha`. A ref
