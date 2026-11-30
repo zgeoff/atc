@@ -1,5 +1,13 @@
 # Changelog
 
+## [9.2.0](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.1.0...@zgeoff/atc@9.2.0) (2026-11-30)
+
+### Features
+
+- **imp:** clone workspaces from a configured mirror service
+  ([#1459](https://github.com/zgeoff/atc/issues/1459))
+  ([016d782](https://github.com/zgeoff/atc/commit/016d7829bfa82dcb6ba0031769a513814f6f1186))
+
 ## [9.1.0](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.0.2...@zgeoff/atc@9.1.0) (2026-11-30)
 
 ### Features
