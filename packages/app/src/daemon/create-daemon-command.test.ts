@@ -472,7 +472,7 @@ test('it carries each line both ways once and in order across a dropped connecti
 
   await opened.listening;
 
-  const ctx = await {
+  const ctx = {
     clock,
     relays,
     lines,
@@ -629,7 +629,7 @@ test('it closes the reporter when the daemon closes its side of the bridge conne
 
   await opened.listening;
 
-  const ctx = await {
+  const ctx = {
     clock,
     relays,
     lines,

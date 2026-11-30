@@ -411,7 +411,7 @@ test('it trusts a sub-session in the clone root its parent trusts', async () => 
     },
   });
 
-  const ctx = await {
+  const ctx = {
     directory: temporaryDirectory.path,
     guestDir,
     otherGuestDir,
@@ -537,7 +537,7 @@ test('it leaves a sub-session untrusted in a folder its parent does not trust', 
     },
   });
 
-  const ctx = await {
+  const ctx = {
     directory: temporaryDirectory.path,
     guestDir,
     otherGuestDir,
@@ -658,7 +658,7 @@ test('it leaves a sub-session untrusted in the clone of a parent that took no tr
     },
   });
 
-  const ctx = await {
+  const ctx = {
     directory: temporaryDirectory.path,
     guestDir,
     otherGuestDir,
@@ -780,7 +780,7 @@ test('it leaves a sub-session untrusted on another target at its parent trusted 
     },
   });
 
-  const ctx = await {
+  const ctx = {
     directory: temporaryDirectory.path,
     guestDir,
     otherGuestDir,

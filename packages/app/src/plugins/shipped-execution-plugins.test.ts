@@ -180,7 +180,7 @@ test('it reads the name, id and issuer of the imp a session runs on', async () =
     return imp.id;
   };
 
-  const ctx = await { ...daemon, port, readHost, readImpID };
+  const ctx = { ...daemon, port, readHost, readImpID };
 
   ctx.port.issuer = 'https://impd.example.test';
 
@@ -249,7 +249,7 @@ test('it reads no host key for a local session', async () => {
     return imp.id;
   };
 
-  const ctx = await { ...daemon, port, readHost, readImpID };
+  const ctx = { ...daemon, port, readHost, readImpID };
 
   const spawned = await ctx.client.sendRequest('session.spawn', {
     cwd: ctx.directory,
@@ -312,7 +312,7 @@ test('it reads a host with a name and an id but no issuer while impd has identit
     return imp.id;
   };
 
-  const ctx = await { ...daemon, port, readHost, readImpID };
+  const ctx = { ...daemon, port, readHost, readImpID };
 
   ctx.port.issuer = null;
 
@@ -381,7 +381,7 @@ test('it reads the new imp id after the imp is destroyed and made again under th
     return imp.id;
   };
 
-  const ctx = await { ...daemon, port, readHost, readImpID };
+  const ctx = { ...daemon, port, readHost, readImpID };
 
   const spawned = await ctx.client.sendRequest('session.spawn', {
     cwd: ctx.directory,
@@ -459,7 +459,7 @@ test("it reads a sub-session's host as its parent's host", async () => {
     return imp.id;
   };
 
-  const ctx = await { ...daemon, port, readHost, readImpID };
+  const ctx = { ...daemon, port, readHost, readImpID };
 
   const parent = await ctx.client.sendRequest('session.spawn', {
     cwd: ctx.directory,
@@ -535,7 +535,7 @@ test("it reads a live session's imp id after a daemon restart and restore", asyn
     return imp.id;
   };
 
-  const ctx = await { ...daemon, port, readHost, readImpID };
+  const ctx = { ...daemon, port, readHost, readImpID };
 
   const spawned = await ctx.client.sendRequest('session.spawn', {
     cwd: ctx.directory,

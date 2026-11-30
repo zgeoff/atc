@@ -1788,7 +1788,7 @@ test('it moves the cursor and confirms with the keys the adapter names', async (
     return session;
   };
 
-  const ctx = await { claude, daemon, mcp, spawnMenu };
+  const ctx = { claude, daemon, mcp, spawnMenu };
 
   ctx.claude.load({
     menus: [
@@ -1887,7 +1887,7 @@ test('it refuses a menu of an agent whose adapter reads none', async () => {
     return session;
   };
 
-  const ctx = await { claude, daemon, mcp, spawnMenu };
+  const ctx = { claude, daemon, mcp, spawnMenu };
 
   ctx.claude.load({
     menus: [
