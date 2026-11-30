@@ -86,7 +86,9 @@ async function createCloneAtRef(
       'core.hooksPath=/dev/null',
       'checkout',
       '--quiet',
-      ...(target.branch === null ? ['--detach', target.sha] : ['-B', target.branch, target.sha]),
+      ...(target.branch === null
+        ? ['--detach', `${target.sha}^{commit}`]
+        : ['-B', target.branch, `${target.sha}^{commit}`]),
     ],
     { cwd: request.directory, isolated: true },
   );
@@ -104,6 +106,19 @@ async function createCloneAtRef(
     return present.exitCode === 0
       ? { ok: false, code: 'clone_failed', message: checkout.stderr.trim() }
       : { ok: false, code: 'ref_not_found', message: `origin has no commit ${target.sha}` };
+  }
+
+  // A branch named like the commit ID would otherwise win over the commit.
+  const head = await runGit(['rev-parse', 'HEAD'], { cwd: request.directory, isolated: true });
+
+  if (head.exitCode !== 0 || head.stdout.trim() !== target.sha) {
+    await rm(request.directory, { recursive: true, force: true });
+
+    return {
+      ok: false,
+      code: 'clone_failed',
+      message: `checkout of ${target.sha} landed on ${head.stdout.trim()}`,
+    };
   }
 
   const complete = await checkWorkspaceCompleteness(request.directory, target.sha);
