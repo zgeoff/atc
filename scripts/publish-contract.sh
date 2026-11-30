@@ -93,10 +93,10 @@ if [[ $dry_run == true ]]; then
   (cd "$consumer" && node --input-type=module -e "
     const contract = await import('$contract');
     const light = await import('$contract/light');
-    const mirror = await import('$contract/clone-mirror');
     const check = contract.checkDaemon({ daemon: 'atc/$version', features: contract.DAEMON_FEATURES });
     if (check.verdict !== 'match') throw new Error('checkDaemon gave ' + check.verdict);
     if (typeof light.resolveAtcPaths !== 'function') throw new Error('$contract/light exports no resolveAtcPaths');
+    const mirror = await import('$contract/clone-mirror');
     if (typeof mirror.cloneMirrorContract?.fetch !== 'object') throw new Error('$contract/clone-mirror exports no cloneMirrorContract.fetch');
     console.log('node imports $contract, which exports ' + Object.keys(contract).length + ' names');
     const client = await import('$client');
