@@ -190,7 +190,8 @@ The daemon logs each `no_mirror` reason and each guest mirror failure with the s
   no history for `git log`, `blame` or a rebase.
 - **`git://` on the bridge, with no auth.** The isolated anonymous fetch and the hourly check keep
   each mirror to a repo that is public, so a reader learns nothing it couldn't fetch from GitHub,
-  give or take an hour.
+  give or take an hour. Objects of a pruned ref stay up to 24 hours, and each was public when the
+  mirror fetched it.
 - **impd opens a list of host ports, not a git port.** impd stays unaware of git, and the next host
   service needs no impd change.
 
