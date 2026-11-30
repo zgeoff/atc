@@ -79,14 +79,13 @@
     },
     {
       // @zgeoff/storyboard sets the shape of a scene folder: its two suites sit beside no module and
-      // call one function at module level, and tokens.ts, kit.ts and scene.tsx export what a call
+      // call one function at module level, and tokens.ts and scene.tsx default-export what a call
       // returns
       "files": ["scripts/storyboard/**"],
       "rules": {
         "zgeoff/test-beside-module": "off",
         "zgeoff/setup-test-only": "off",
-        "zgeoff/file-named-for-export": "off",
-        "zgeoff/no-pick-destructuring": "off"
+        "zgeoff/file-named-for-export": "off"
       }
     },
     {
