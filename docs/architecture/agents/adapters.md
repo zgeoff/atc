@@ -47,8 +47,9 @@ is the last agent the owner spawned on purpose, which the daemon records when th
 reports its start, so a fleet restore never changes it. An MCP spawn without an agent ignores that
 value and runs Claude Code.
 
-The target step follows the same rule: it lists only the targets that can run the chosen source, and
-takes the only one without a picker ([targets](../execution/targets.md)).
+The target step follows the same rule: the owner can pick only a target that can run the chosen
+source, an unavailable target shows as a row the owner can't pick, and the flow takes a lone target
+without a picker ([targets](../execution/targets.md)).
 
 The agent listing holds what a caller needs to know about each agent: its kind, whether its binary
 is installed, whether it takes its credential from impd's broker, the targets a spawn of it can

@@ -1952,9 +1952,9 @@ test('it offers only the targets that run the chosen agent when the agent is not
   const shown = ctx.terminal.getTextSince(mark);
 
   const rows = new Set(
-    [...stripVTControlCharacters(shown).matchAll(/(?<id>\w+) {2}(?:imp|local-pty)/gu)].map(
-      (row) => row.groups?.['id'],
-    ),
+    [
+      ...stripVTControlCharacters(shown).matchAll(/(?<![\w-])(?<id>[\w-]+) {2}(?:imp|local-pty)/gu),
+    ].map((row) => row.groups?.['id']),
   );
 
   expect([...rows]).toStrictEqual(['cloudbox', 'edgebox']);
