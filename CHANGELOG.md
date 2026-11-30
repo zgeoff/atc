@@ -1,5 +1,15 @@
 # Changelog
 
+## [9.1.0](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.0.2...@zgeoff/atc@9.1.0) (2026-11-30)
+
+
+### Features
+
+* **bridge:** give the atc-bridge mod an icon ([#1444](https://github.com/zgeoff/atc/issues/1444)) ([98a57af](https://github.com/zgeoff/atc/commit/98a57afcac4c40eb6e3eaa2083ca9ca16463c1e8))
+* **contract:** add the clone-mirror contract subpath ([#1454](https://github.com/zgeoff/atc/issues/1454)) ([d75f7d0](https://github.com/zgeoff/atc/commit/d75f7d03d13680bae4493500f716bf19258d5fb6))
+* **daemon:** clone a workspace from a source the provider names ([#1457](https://github.com/zgeoff/atc/issues/1457)) ([a1ef933](https://github.com/zgeoff/atc/commit/a1ef9338995785bc5668e32072cce9d709cabc30))
+* **daemon:** report whether atc confirmed a session's end ([#1449](https://github.com/zgeoff/atc/issues/1449)) ([9af1b50](https://github.com/zgeoff/atc/commit/9af1b50f22a13c89f61defd47b9cee7d3068d178))
+
 ## [9.0.2](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.0.1...@zgeoff/atc@9.0.2) (2026-11-29)
 
 ### Bug Fixes
