@@ -2,18 +2,31 @@ import { expect, test } from 'bun:test';
 import { cloneMirrorContract } from './clone-mirror-contract';
 
 test.each([
-  ['a url and a ref', { url: 'https://github.com/example-org/widgets', ref: 'main' }, true],
+  ['a url and a ref', { url: 'https://github.com/example-org/widgets', ref: 'main' }],
   [
     'a url, a ref and a sha',
     { url: 'https://github.com/example-org/widgets', ref: 'main', sha: '68f947421' },
-    true,
   ],
-  ['no ref', { url: 'https://github.com/example-org/widgets' }, false],
-])('#cloneMirrorContract.fetch input: %s', async (_label, input, accepted) => {
+])('#cloneMirrorContract.fetch input: %s', async (_label, input) => {
   const result =
     await cloneMirrorContract.fetch['~orpc'].inputSchema?.['~standard'].validate(input);
 
-  expect(result !== undefined && result.issues === undefined).toBe(accepted);
+  expect(result).toStrictEqual({ value: input });
+});
+
+test.each([
+  ['no ref', { url: 'https://github.com/example-org/widgets' }, 'ref'],
+  ['no url', { ref: 'main' }, 'url'],
+  [
+    'a sha that is no string',
+    { url: 'https://github.com/example-org/widgets', ref: 'main', sha: 7 },
+    'sha',
+  ],
+])('#cloneMirrorContract.fetch input rejects: %s', async (_label, input, field) => {
+  const result =
+    await cloneMirrorContract.fetch['~orpc'].inputSchema?.['~standard'].validate(input);
+
+  expect(result).toMatchObject({ issues: [{ path: [field] }] });
 });
 
 test.each([
@@ -25,7 +38,6 @@ test.each([
       sha: '68f947421',
       branch: 'main',
     },
-    true,
   ],
   [
     'a source on no branch',
@@ -35,28 +47,33 @@ test.each([
       sha: '68f947421',
       branch: null,
     },
-    true,
   ],
-  ['a refusal', { ok: false, reason: 'the mirror holds no copy of that repo' }, true],
+  ['a refusal', { ok: false, reason: 'the mirror holds no copy of that repo' }],
+])('#cloneMirrorContract.fetch output: %s', async (_label, output) => {
+  const result =
+    await cloneMirrorContract.fetch['~orpc'].outputSchema?.['~standard'].validate(output);
+
+  expect<unknown>(result).toStrictEqual({ value: output });
+});
+
+test.each<[string, unknown]>([
   [
     'neither shape',
     { url: 'git://169.254.77.1:9418/example-org/widgets.git', sha: '68f947421', branch: 'main' },
-    false,
   ],
-  ['a success that carries a reason', { ok: true, reason: 'no source' }, false],
+  ['a success that carries a reason', { ok: true, reason: 'no source' }],
+  ['a refusal that carries a url', { ok: false, url: 'git://169.254.77.1:9418/x.git' }],
   [
-    'a refusal that carries a url',
-    { ok: false, url: 'git://169.254.77.1:9418/example-org/widgets.git' },
-    false,
+    'a success with no sha',
+    { ok: true, url: 'git://169.254.77.1:9418/example-org/widgets.git', branch: 'main' },
   ],
   [
     'a success with no branch field',
     { ok: true, url: 'git://169.254.77.1:9418/example-org/widgets.git', sha: '68f947421' },
-    false,
   ],
-])('#cloneMirrorContract.fetch output: %s', async (_label, output, accepted) => {
+])('#cloneMirrorContract.fetch output rejects: %s', async (_label, output) => {
   const result =
     await cloneMirrorContract.fetch['~orpc'].outputSchema?.['~standard'].validate(output);
 
-  expect(result !== undefined && result.issues === undefined).toBe(accepted);
+  expect(result).toMatchObject({ issues: expect.any(Array) });
 });

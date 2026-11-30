@@ -5,6 +5,7 @@ import {
   FLEET_CONTRACT,
   LOCAL_FLEET_CONTRACT,
 } from '@atcx/contract';
+import { cloneMirrorContract } from '@atcx/contract/clone-mirror';
 import { collectContractSchemas } from './write-contract-schemas';
 
 test('#collectContractSchemas records both fleet contracts under their own prefixes', () => {
@@ -84,4 +85,23 @@ test('#collectContractSchemas records the entry schema of the agents answer for 
   expect(output).toMatchObject({
     properties: { daemons: { additionalProperties: { anyOf: expect.any(Array) } } },
   });
+});
+
+test('#collectContractSchemas records the clone mirror procedure under its own prefix', () => {
+  const procedures = collectContractSchemas(
+    { DAEMON_CONTRACT, DAEMON_EVENT_SCHEMA },
+    { cloneMirrorContract },
+  ).procedures;
+
+  expect(procedures['clone-mirror:fetch']?.input).toMatchObject({
+    required: ['url', 'ref'],
+  });
+});
+
+test('#collectContractSchemas records no clone mirror procedure when no entry is passed', () => {
+  const methods = Object.keys(
+    collectContractSchemas({ DAEMON_CONTRACT, DAEMON_EVENT_SCHEMA }).procedures,
+  );
+
+  expect(methods.filter((method) => method.startsWith('clone-mirror:'))).toStrictEqual([]);
 });

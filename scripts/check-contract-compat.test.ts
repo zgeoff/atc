@@ -42,8 +42,21 @@ async function setupTest() {
     join(directory, 'packages/contract/node_modules'),
   );
 
+  const writeCloneMirror = (inputFields: string) =>
+    Bun.write(
+      join(directory, 'packages/contract/src/clone-mirror/index.ts'),
+      [
+        "import { oc } from '@orpc/contract';",
+        "import { z } from 'zod';",
+        `export const cloneMirrorContract = { fetch: oc.input(z.object({ ${inputFields} })).output(z.object({ ok: z.boolean() })) };`,
+        '',
+      ].join('\n'),
+    );
+
   return {
     writeContract,
+    writeCloneMirror,
+    tag: (name: string) => git('tag', name),
     commit: async (message: string) => {
       await git('add', '-A');
       await git('commit', '--quiet', '-m', message);
@@ -138,5 +151,33 @@ test('it fails a removed event kind', async () => {
   expect(checked).toMatchObject({
     exitCode: 1,
     stderr: 'event: answer: the union variant ev="A" is removed\n',
+  });
+});
+
+test('it passes a clone mirror entry that the release did not have', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeCloneMirror('url: z.string(), sha: z.string()');
+  await ctx.commit('feat: add the clone mirror entry');
+
+  const checked = await ctx.check();
+
+  expect(checked).toMatchObject({ exitCode: 0 });
+});
+
+test('it fails a clone mirror input field that became required', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeCloneMirror('url: z.string(), sha: z.string().optional()');
+  await ctx.commit('feat: add the clone mirror entry');
+  await ctx.tag('@zgeoff/atc@1.1.0');
+  await ctx.writeCloneMirror('url: z.string(), sha: z.string()');
+  await ctx.commit('refactor: require the sha');
+
+  const checked = await ctx.check();
+
+  expect(checked).toMatchObject({
+    exitCode: 1,
+    stderr: 'clone-mirror:fetch sha: input: the field is required now\n',
   });
 });
