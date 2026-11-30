@@ -93,6 +93,7 @@ test('it builds no provider and the problem for an imp entry whose token variabl
         'guestATC',
         'rebindChangedAuth',
         'sessionEnv',
+        'cloneMirror',
       ],
     },
     placeParts: { scope: 'shared', version: 'place-v1', parts: { url: 'http://127.0.0.1:9' } },

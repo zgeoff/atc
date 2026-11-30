@@ -10,14 +10,12 @@ interface CloneSourceOptions {
   readonly clock?: Pick<Clock, 'schedule'> | undefined;
 }
 
-export const CLONE_MIRROR_TIMEOUT_MS = 10_000;
+const CLONE_MIRROR_TIMEOUT_MS = 10_000;
 
 // oRPC needs a base URL to build requests; the socket path decides where they go.
 const MIRROR_URL = 'http://clone-mirror';
 
-// Asks the mirror service on `socket` for a closer copy of the repository. It sends no credential:
-// the operator puts the socket where only the daemon can connect.
-export function createCloneSource(
+export function makeCloneSource(
   options: CloneSourceOptions,
 ): (request: CloneSourceRequest) => Promise<CloneSource | NoCloneSource> {
   const clock = options.clock ?? systemClock;

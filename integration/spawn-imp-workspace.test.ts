@@ -17,6 +17,7 @@ import { buildStubBrokeredGatewayAdapter } from '@atc/daemon/test-utils/build-st
 import { startGitHTTPServer } from '@atc/daemon/test-utils/start-git-http-server';
 import { createImpProvider } from '@atc/execution-imp';
 import { createStubImpPort } from '@atc/execution-imp/test-utils/create-stub-imp-port';
+import { startStubCloneMirror } from '@atc/execution-imp/test-utils/start-stub-clone-mirror';
 import { createLocalPTYProvider } from '@atc/execution-local';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { createStateStore } from '@atc/store';
@@ -247,6 +248,66 @@ test('it clones a git source inside the imp as a blobless clone and uploads noth
   expect(readFileSync(join(destination, 'README.md'), 'utf8')).toBe(committed);
   expect(filter.trim()).toBe('blob:none');
   expect(ctx.port.calls.filter((call) => call.includes('tar -x'))).toStrictEqual([]);
+});
+
+test('it clones inside the imp from the mirror that the cloneMirror service names, and keeps the repository URL as origin', async () => {
+  const ctx = await setupTest();
+
+  const mirror = join(ctx.directory, 'mirror.git');
+
+  await $`git clone --quiet --bare ${ctx.upstream} ${mirror}`.env(ctx.env).quiet();
+
+  const server = startGitHTTPServer(
+    ctx.directory,
+    {
+      ...ctx.env,
+      GIT_CONFIG_COUNT: '1',
+      GIT_CONFIG_KEY_0: 'uploadpack.allowFilter',
+      GIT_CONFIG_VALUE_0: 'true',
+    },
+    { open: true },
+  );
+
+  const stub = startStubCloneMirror(() =>
+    Promise.resolve({ ok: true, url: `${server.url}mirror.git`, sha: ctx.sha, branch: 'main' }),
+  );
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g'), cloneMirror: { socket: stub.socket } },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  const plainAdapter = buildMockAgentAdapter({ id: 'plain' });
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-imp-workspace-daemon-',
+    options: () => ({
+      gitTransports: ['https', 'ssh', 'http', 'file'],
+      adapter: plainAdapter,
+      adapters: [plainAdapter],
+      targets: [{ id: 'box', kind: 'imp', options: {}, identity: 'imp:test', provider }],
+    }),
+  });
+
+  const destination = join(ctx.directory, 'box', 'ws');
+
+  await daemon.client.sendRequest('session.spawn', {
+    cwd: destination,
+    agent: 'plain',
+    target: 'box',
+    workspace: { kind: 'git', url: ctx.upstream, ref: 'main' },
+  });
+
+  const origin = await $`git config remote.origin.url`.env(ctx.env).cwd(destination).text();
+
+  expect(stub.requests).toStrictEqual([{ url: ctx.upstream, ref: 'main' }]);
+  expect(server.requests).not.toBeEmpty();
+  expect(origin.trim()).toBe(ctx.upstream);
 });
 
 test('it leaves a clone made inside the imp on its branch with a token-free origin and no hooks or reflogs', async () => {

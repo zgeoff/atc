@@ -383,14 +383,16 @@ test.each([
 test('it defines no cloneSource for a target that sets no cloneMirror', () => {
   const built = createConfiguredImpProvider('box', { url: 'http://127.0.0.1:9' }, '1.0.0', {});
 
-  expect(built.provider?.cloneSource).toBeUndefined();
+  invariant(built.provider !== null, 'expected a provider');
+
+  expect(built.provider.cloneSource).toBeUndefined();
 });
 
 test('it gives a target with cloneMirror a cloneSource that asks the mirror service', async () => {
   const source = {
     ok: true,
     url: 'git://169.254.77.1:9418/example-org/widgets.git',
-    sha: '68f947421',
+    sha: '68f947421a1b2c3d4e5f60718293a4b5c6d7e8f9',
     branch: 'main',
   } as const;
 
@@ -444,6 +446,7 @@ test.each([
     'cloneMirror.socket as a non-empty absolute path',
   ],
   ['a socket that is no string', { socket: 7 }, 'cloneMirror.socket as a non-empty absolute path'],
+  ['a socket with a NUL character', { socket: '/run/m\0.sock' }, 'without a NUL character'],
   ['an unknown key', { socket: '/run/m.sock', token: 'x' }, 'cloneMirror.token is not an option'],
 ])(
   'it reports a target whose cloneMirror is %s, without a provider',

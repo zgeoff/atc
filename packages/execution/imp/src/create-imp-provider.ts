@@ -29,10 +29,10 @@ import { buildCreateImpSpec } from './provider/build-create-imp-spec';
 import { buildImpName } from './provider/build-imp-name';
 import { buildImpSessionName } from './provider/build-imp-session-name';
 import { buildLeasedRefusal } from './provider/build-leased-refusal';
-import { createCloneSource } from './provider/create-clone-source';
 import { createImpLeases } from './provider/create-imp-leases';
 import { emitSleepRefusal } from './provider/emit-sleep-refusal';
 import { findOwnLinuxBinary } from './provider/find-own-linux-binary';
+import { makeCloneSource } from './provider/make-clone-source';
 import { openReporter } from './provider/open-reporter';
 import { toHostRefusal } from './provider/to-host-refusal';
 import type { ImpProviderOptions, ImpTargetOptions } from './provider/types';
@@ -366,7 +366,7 @@ export function createImpProvider(
     ...(target.cloneMirror === undefined
       ? {}
       : {
-          cloneSource: createCloneSource({
+          cloneSource: makeCloneSource({
             socket: target.cloneMirror.socket,
             clock: options.clock,
           }),

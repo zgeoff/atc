@@ -11,7 +11,6 @@ export interface ImpTargetOptions {
   readonly guestATC?: string;
   readonly sessionEnv?: Readonly<Record<string, string>>;
 
-  // The Unix socket of a mirror service that names a closer copy of a repository to clone from.
   readonly cloneMirror?: { readonly socket: string };
 }
 

@@ -235,8 +235,8 @@ function parseCloneMirror(id: string, raw: unknown): { socket: string } | null |
 
   const socket = raw['socket'];
 
-  if (typeof socket !== 'string' || !isAbsolute(socket)) {
-    return `target ${target} must give cloneMirror.socket as a non-empty absolute path`;
+  if (typeof socket !== 'string' || !isAbsolute(socket) || socket.includes('\0')) {
+    return `target ${target} must give cloneMirror.socket as a non-empty absolute path without a NUL character`;
   }
 
   return { socket };

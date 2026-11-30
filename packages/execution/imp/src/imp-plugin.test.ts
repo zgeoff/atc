@@ -64,6 +64,7 @@ test('it declares the identity version and the options that never select an exis
       'guestATC',
       'rebindChangedAuth',
       'sessionEnv',
+      'cloneMirror',
     ],
   });
 });

@@ -1,23 +1,25 @@
+import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { cloneMirrorContract } from '@atcx/contract/clone-mirror';
 import type { CloneMirrorFetchInput, CloneMirrorFetchOutput } from '@atcx/contract/clone-mirror';
 import { implement } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
 import { registerTestCleanup } from '@zgeoff/testing';
-import { createTempDir } from '@zgeoff/testing/fs';
 
 interface StubCloneMirror {
   readonly socket: string;
 
   readonly requests: readonly CloneMirrorFetchInput[];
+
+  readonly stop: () => Promise<void>;
 }
 
 type Answer = (input: CloneMirrorFetchInput) => Promise<CloneMirrorFetchOutput>;
 
-// A mirror service on a Unix socket in a temporary folder, answering each request through `answer`.
 export function startStubCloneMirror(answer: Answer): StubCloneMirror {
-  const directory = createTempDir('atc-stub-clone-mirror-');
-  const socket = join(directory.path, 'rpc.sock');
+  // A Unix socket path holds about 100 bytes, which a long TMPDIR would exceed.
+  const directory = mkdtempSync('/tmp/atc-cm-');
+  const socket = join(directory, 'rpc.sock');
   const requests: CloneMirrorFetchInput[] = [];
 
   const router = implement(cloneMirrorContract).router({
@@ -41,7 +43,15 @@ export function startStubCloneMirror(answer: Answer): StubCloneMirror {
     },
   });
 
-  registerTestCleanup(() => server.stop(true));
+  const stop = async (): Promise<void> => {
+    await server.stop(true);
+  };
 
-  return { socket, requests };
+  registerTestCleanup(async () => {
+    await stop();
+
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  return { socket, requests, stop };
 }
