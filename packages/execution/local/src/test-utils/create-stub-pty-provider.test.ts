@@ -20,10 +20,10 @@ test('it reports the local provider kind and capabilities by default', () => {
 });
 
 test('it reports the kind and capabilities the test gives it', () => {
-  const provider = createStubPTYProvider({ kind: 'imp', capabilities: { suspend: true } });
+  const provider = createStubPTYProvider({ kind: 'remote-vm', capabilities: { suspend: true } });
 
   expect({ kind: provider.kind, capabilities: provider.capabilities }).toStrictEqual({
-    kind: 'imp',
+    kind: 'remote-vm',
     capabilities: { ...createLocalPTYProvider().capabilities, suspend: true },
   });
 });

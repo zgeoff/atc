@@ -27,7 +27,7 @@ interface GuestConnection {
 }
 
 export function createStubRelayProvider(config: StubRelayProviderConfig): StubRelayProvider {
-  const provider = createStubExecutionProvider({ kind: 'imp-like', remote: true });
+  const provider = createStubExecutionProvider({ kind: 'remote-vm', remote: true });
   const listeners: UnixSocketListener<GuestConnection>[] = [];
 
   const encoder = new TextEncoder();

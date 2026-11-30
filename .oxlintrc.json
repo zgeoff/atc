@@ -95,16 +95,20 @@
       "rules": { "zgeoff/test-beside-module": "off" }
     },
     {
-      // the generic packages name no execution provider in their text
-      "files": ["packages/**"],
+      // the generic packages name no execution provider in their text; the imp execution plugin
+      // may, so the execution glob lists every other provider
+      "files": [
+        "packages/*/src/**",
+        "packages/{harnesses,sources}/*/**",
+        "packages/execution/{docker,local,sprites}/**"
+      ],
       "rules": {
         "zgeoff/no-restricted-words": ["error", { "words": ["imp", "impd", "impz"] }]
       }
     },
     {
-      // the imp execution plugin and the composition
-      // root that ships the plugin may name imp
-      "files": ["packages/execution/**", "packages/app/src/plugins/shipped-execution-plugins.ts"],
+      // the composition root that ships the imp plugin names its provider id
+      "files": ["packages/app/src/plugins/shipped-execution-plugins.ts"],
       "rules": { "zgeoff/no-restricted-words": "off" }
     },
     {
