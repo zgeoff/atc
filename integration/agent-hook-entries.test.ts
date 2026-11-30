@@ -18,11 +18,28 @@ async function setupTest() {
     cpSync(join(repoDir, '.claude', file), join(project, '.claude', file));
   }
 
-  symlinkSync(join(repoDir, '.claude/skills'), join(project, '.claude/skills'));
+  // the gate skips a skill that no skills folder holds; the hooks run with no HOME, so the
+  // user's own skills stay out
+  mkdirSync(join(project, '.claude/skills/code-style'), { recursive: true });
+
+  writeFileSync(
+    join(project, '.claude/skills/code-style/SKILL.md'),
+    '---\nname: code-style\n---\n',
+  );
+
+  symlinkSync(
+    join(repoDir, '.agents/skills/project-code-style'),
+    join(project, '.claude/skills/project-code-style'),
+  );
+
   symlinkSync(join(repoDir, 'node_modules'), join(project, 'node_modules'));
   writeFileSync(transcriptPath, '');
 
-  await run(['git', 'init', '--quiet'], { cwd: project });
+  // the user's git config, such as an init template, must not change which files git reports
+  await run(['git', 'init', '--quiet'], {
+    cwd: project,
+    env: { PATH: process.env['PATH'], HOME: temporaryDirectory.path, GIT_CONFIG_NOSYSTEM: '1' },
+  });
 
   const settingsText = readFileSync(join(project, '.claude/settings.json'), 'utf8');
   const commandSchema = z.object({ type: z.literal('command'), command: z.string() });
