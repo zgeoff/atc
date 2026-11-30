@@ -37,45 +37,55 @@ function setupTest(config: SetupConfig) {
 
 test('it refuses a workspace inside the directory of a session listed on the same host', () => {
   const ctx = setupTest({
-    targets: [buildMockExecutionTarget({ id: 'imp', provider: buildStubMemoryProvider() })],
+    targets: [buildMockExecutionTarget({ id: 'remote-vm', provider: buildStubMemoryProvider() })],
   });
 
   ctx.registry.sessions = [
-    buildMockSession({ hostKey: toSessionID('host-1'), target: 'imp', cwd: '/work/a' }),
+    buildMockSession({ hostKey: toSessionID('host-1'), target: 'remote-vm', cwd: '/work/a' }),
   ];
 
   expect(() => {
-    ctx.claims.claimWorkspace(toSessionID('spawn-1'), toSessionID('host-1'), 'imp', '/work/a/b');
+    ctx.claims.claimWorkspace(
+      toSessionID('spawn-1'),
+      toSessionID('host-1'),
+      'remote-vm',
+      '/work/a/b',
+    );
   }).toThrow(expect.objectContaining({ code: 'workspace_overlap' }));
 });
 
 test('it refuses the second of two overlapping workspace claims on one host', () => {
   const ctx = setupTest({
-    targets: [buildMockExecutionTarget({ id: 'imp', provider: buildStubMemoryProvider() })],
+    targets: [buildMockExecutionTarget({ id: 'remote-vm', provider: buildStubMemoryProvider() })],
   });
 
-  ctx.claims.claimWorkspace(toSessionID('spawn-1'), toSessionID('host-1'), 'imp', '/work');
+  ctx.claims.claimWorkspace(toSessionID('spawn-1'), toSessionID('host-1'), 'remote-vm', '/work');
 
   expect(() => {
-    ctx.claims.claimWorkspace(toSessionID('spawn-2'), toSessionID('host-1'), 'imp', '/work/b');
+    ctx.claims.claimWorkspace(
+      toSessionID('spawn-2'),
+      toSessionID('host-1'),
+      'remote-vm',
+      '/work/b',
+    );
   }).toThrow(expect.objectContaining({ code: 'workspace_overlap' }));
 });
 
 test('it passes an overlapping workspace claim once the earlier claim is released', () => {
   const ctx = setupTest({
-    targets: [buildMockExecutionTarget({ id: 'imp', provider: buildStubMemoryProvider() })],
+    targets: [buildMockExecutionTarget({ id: 'remote-vm', provider: buildStubMemoryProvider() })],
   });
 
-  ctx.claims.claimWorkspace(toSessionID('spawn-1'), toSessionID('host-1'), 'imp', '/work');
+  ctx.claims.claimWorkspace(toSessionID('spawn-1'), toSessionID('host-1'), 'remote-vm', '/work');
   ctx.claims.releaseWorkspace(toSessionID('spawn-1'));
-  ctx.claims.claimWorkspace(toSessionID('spawn-2'), toSessionID('host-1'), 'imp', '/work/b');
+  ctx.claims.claimWorkspace(toSessionID('spawn-2'), toSessionID('host-1'), 'remote-vm', '/work/b');
 
   expect([...ctx.claims.reservations]).toStrictEqual([
     [
       toSessionID('spawn-2'),
       {
         hostKey: toSessionID('host-1'),
-        target: 'imp',
+        target: 'remote-vm',
         directory: '/work/b',
         resolved: null,
         kind: 'workspace',
@@ -86,13 +96,13 @@ test('it passes an overlapping workspace claim once the earlier claim is release
 
 test('it refuses a plain directory around a workspace still being built on the same host', () => {
   const ctx = setupTest({
-    targets: [buildMockExecutionTarget({ id: 'imp', provider: buildStubMemoryProvider() })],
+    targets: [buildMockExecutionTarget({ id: 'remote-vm', provider: buildStubMemoryProvider() })],
   });
 
-  ctx.claims.claimWorkspace(toSessionID('spawn-1'), toSessionID('host-1'), 'imp', '/work/a');
+  ctx.claims.claimWorkspace(toSessionID('spawn-1'), toSessionID('host-1'), 'remote-vm', '/work/a');
 
   expect(() => {
-    ctx.claims.claimPlainDir(toSessionID('spawn-2'), toSessionID('host-1'), 'imp', '/work');
+    ctx.claims.claimPlainDir(toSessionID('spawn-2'), toSessionID('host-1'), 'remote-vm', '/work');
   }).toThrow(expect.objectContaining({ code: 'workspace_overlap' }));
 });
 
@@ -107,13 +117,13 @@ test('it refuses a workspace claim on a shared host while a removal runs there',
         : Promise.resolve({ exitCode: 0, stdout: `${spec.argv[4] ?? ''}\n\0`, stderr: '' }),
   });
 
-  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'imp', provider })] });
+  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'remote-vm', provider })] });
 
   const removal = ctx.claims.removeClaimedDir({
     provider,
     id: toSessionID('forgotten-1'),
     hostKey: toSessionID('host-1'),
-    target: 'imp',
+    target: 'remote-vm',
     directory: '/work/a',
   });
 
@@ -122,7 +132,12 @@ test('it refuses a workspace claim on a shared host while a removal runs there',
   });
 
   expect(() => {
-    ctx.claims.claimWorkspace(toSessionID('spawn-1'), toSessionID('host-1'), 'imp', '/work/a/b');
+    ctx.claims.claimWorkspace(
+      toSessionID('spawn-1'),
+      toSessionID('host-1'),
+      'remote-vm',
+      '/work/a/b',
+    );
   }).toThrow(expect.objectContaining({ code: 'workspace_overlap' }));
 
   removing.resolve({ exitCode: 0, stdout: '', stderr: '' });
@@ -201,21 +216,21 @@ test('it shares a directory the caller gave on the daemon host with another spaw
 
 test('it refuses a plain claim on a shared host while a removal hold runs there', async () => {
   const provider = buildStubMemoryProvider({ capabilities: { suspend: true, destroy: true } });
-  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'imp', provider })] });
+  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'remote-vm', provider })] });
   const deciding = Promise.withResolvers<void>();
 
   const hold = ctx.claims.withRemovalHold(
     {
       id: toSessionID('forgotten-1'),
       hostKey: toSessionID('host-1'),
-      target: 'imp',
+      target: 'remote-vm',
       directory: '/work/a',
     },
     () => deciding.promise,
   );
 
   expect(() => {
-    ctx.claims.claimPlainDir(toSessionID('spawn-1'), toSessionID('host-1'), 'imp', '/work/a');
+    ctx.claims.claimPlainDir(toSessionID('spawn-1'), toSessionID('host-1'), 'remote-vm', '/work/a');
   }).toThrow(expect.objectContaining({ code: 'workspace_overlap' }));
 
   deciding.resolve();
@@ -269,7 +284,7 @@ test('it resolves a host directory through its nearest existing directory', asyn
     runCommand: () => Promise.resolve({ exitCode: 0, stdout: '/real/work\n\0/new', stderr: '' }),
   });
 
-  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'imp', provider })] });
+  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'remote-vm', provider })] });
 
   const resolved = await ctx.claims.resolveHostDir(provider, toSessionID('host-1'), '/work/new');
 
@@ -281,7 +296,7 @@ test('it refuses to resolve a host directory when the host command fails', () =>
     runCommand: () => Promise.resolve({ exitCode: 1, stdout: '', stderr: 'no such host' }),
   });
 
-  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'imp', provider })] });
+  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'remote-vm', provider })] });
 
   expect(ctx.claims.resolveHostDir(provider, toSessionID('host-1'), '/work')).rejects.toMatchObject(
     { code: 'host_unavailable' },
@@ -290,22 +305,22 @@ test('it refuses to resolve a host directory when the host command fails', () =>
 
 test('it resolves the host home without its trailing newline', async () => {
   const provider = buildStubMemoryProvider({
-    runCommand: () => Promise.resolve({ exitCode: 0, stdout: '/home/imp\n', stderr: '' }),
+    runCommand: () => Promise.resolve({ exitCode: 0, stdout: '/home/remote-vm\n', stderr: '' }),
   });
 
-  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'imp', provider })] });
+  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'remote-vm', provider })] });
 
   const home = await ctx.claims.resolveHostHome(provider, toSessionID('host-1'));
 
-  expect(home).toBe('/home/imp');
+  expect(home).toBe('/home/remote-vm');
 });
 
 test('it refuses a relative host home', () => {
   const provider = buildStubMemoryProvider({
-    runCommand: () => Promise.resolve({ exitCode: 0, stdout: 'imp\n', stderr: '' }),
+    runCommand: () => Promise.resolve({ exitCode: 0, stdout: 'remote-vm\n', stderr: '' }),
   });
 
-  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'imp', provider })] });
+  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'remote-vm', provider })] });
 
   expect(ctx.claims.resolveHostHome(provider, toSessionID('host-1'))).rejects.toMatchObject({
     code: 'host_unavailable',
@@ -319,17 +334,17 @@ test('it keeps a claimed directory that holds the directory of another session l
       Promise.resolve({ exitCode: 0, stdout: `${spec.argv[4] ?? ''}\n\0`, stderr: '' }),
   });
 
-  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'imp', provider })] });
+  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'remote-vm', provider })] });
 
   ctx.registry.sessions = [
-    buildMockSession({ hostKey: toSessionID('host-1'), target: 'imp', cwd: '/work/a/inner' }),
+    buildMockSession({ hostKey: toSessionID('host-1'), target: 'remote-vm', cwd: '/work/a/inner' }),
   ];
 
   const removed = await ctx.claims.removeClaimedDir({
     provider,
     id: toSessionID('spawn-1'),
     hostKey: toSessionID('host-1'),
-    target: 'imp',
+    target: 'remote-vm',
     directory: '/work/a',
   });
 
@@ -344,17 +359,17 @@ test('it removes a claimed directory on the host when no other session lies insi
       Promise.resolve({ exitCode: 0, stdout: `${spec.argv[4] ?? ''}\n\0`, stderr: '' }),
   });
 
-  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'imp', provider })] });
+  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'remote-vm', provider })] });
 
   ctx.registry.sessions = [
-    buildMockSession({ hostKey: toSessionID('host-1'), target: 'imp', cwd: '/work/b' }),
+    buildMockSession({ hostKey: toSessionID('host-1'), target: 'remote-vm', cwd: '/work/b' }),
   ];
 
   const removed = await ctx.claims.removeClaimedDir({
     provider,
     id: toSessionID('spawn-1'),
     hostKey: toSessionID('host-1'),
-    target: 'imp',
+    target: 'remote-vm',
     directory: '/work/a',
   });
 
@@ -369,17 +384,17 @@ test('it removes a claimed directory on the host when no other session lies insi
 
 test('it removes a claimed directory on the host when a stale relative directory resolves outside it from the home', async () => {
   const provider = buildStubStaleRelativeProvider();
-  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'imp', provider })] });
+  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'remote-vm', provider })] });
 
   ctx.registry.sessions = [
-    buildMockSession({ hostKey: toSessionID('host-1'), target: 'imp', cwd: 'old-notes' }),
+    buildMockSession({ hostKey: toSessionID('host-1'), target: 'remote-vm', cwd: 'old-notes' }),
   ];
 
   const removed = await ctx.claims.removeClaimedDir({
     provider,
     id: toSessionID('spawn-1'),
     hostKey: toSessionID('host-1'),
-    target: 'imp',
+    target: 'remote-vm',
     directory: '/home/guest/work/a',
   });
 
@@ -394,17 +409,17 @@ test('it removes a claimed directory on the host when a stale relative directory
 
 test('it keeps a claimed directory on the host when a stale relative directory resolves inside it from the home', async () => {
   const provider = buildStubStaleRelativeProvider();
-  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'imp', provider })] });
+  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'remote-vm', provider })] });
 
   ctx.registry.sessions = [
-    buildMockSession({ hostKey: toSessionID('host-1'), target: 'imp', cwd: 'work/a/inner' }),
+    buildMockSession({ hostKey: toSessionID('host-1'), target: 'remote-vm', cwd: 'work/a/inner' }),
   ];
 
   const removed = await ctx.claims.removeClaimedDir({
     provider,
     id: toSessionID('spawn-1'),
     hostKey: toSessionID('host-1'),
-    target: 'imp',
+    target: 'remote-vm',
     directory: '/home/guest/work/a',
   });
 
@@ -430,17 +445,17 @@ test.each([
       },
     });
 
-    const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'imp', provider })] });
+    const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'remote-vm', provider })] });
 
     ctx.registry.sessions = [
-      buildMockSession({ hostKey: toSessionID('host-1'), target: 'imp', cwd }),
+      buildMockSession({ hostKey: toSessionID('host-1'), target: 'remote-vm', cwd }),
     ];
 
     const removed = await ctx.claims.removeClaimedDir({
       provider,
       id: toSessionID('spawn-1'),
       hostKey: toSessionID('host-1'),
-      target: 'imp',
+      target: 'remote-vm',
       directory: '/home/guest/work/a',
     });
 
@@ -455,17 +470,17 @@ test('it keeps a claimed directory on the host when the host home cannot be reso
     runCommand: () => Promise.resolve({ exitCode: 1, stdout: '', stderr: 'host unavailable\n' }),
   });
 
-  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'imp', provider })] });
+  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'remote-vm', provider })] });
 
   ctx.registry.sessions = [
-    buildMockSession({ hostKey: toSessionID('host-1'), target: 'imp', cwd: 'old-notes' }),
+    buildMockSession({ hostKey: toSessionID('host-1'), target: 'remote-vm', cwd: 'old-notes' }),
   ];
 
   const removed = await ctx.claims.removeClaimedDir({
     provider,
     id: toSessionID('spawn-1'),
     hostKey: toSessionID('host-1'),
-    target: 'imp',
+    target: 'remote-vm',
     directory: '/home/guest/work/a',
   });
 
@@ -502,17 +517,17 @@ test('it keeps a claimed directory on the host when a stale relative directory i
     },
   });
 
-  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'imp', provider })] });
+  const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'remote-vm', provider })] });
 
   ctx.registry.sessions = [
-    buildMockSession({ hostKey: toSessionID('host-1'), target: 'imp', cwd: 'alias' }),
+    buildMockSession({ hostKey: toSessionID('host-1'), target: 'remote-vm', cwd: 'alias' }),
   ];
 
   const removed = await ctx.claims.removeClaimedDir({
     provider,
     id: toSessionID('spawn-1'),
     hostKey: toSessionID('host-1'),
-    target: 'imp',
+    target: 'remote-vm',
     directory: workspace,
   });
 

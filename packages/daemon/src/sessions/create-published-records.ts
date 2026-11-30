@@ -178,7 +178,7 @@ export function createPublishedRecords(options: PublishedRecordsOptions): Publis
       return protectedPath;
     }
 
-    // A remote host runs the command as the user its provider runs commands as, root on an imp,
+    // A remote host runs the command as the user its provider runs commands as, root on a remote VM,
     // so the files and their directory belong to that user.
     const directory = await readGuestDir(subject);
 

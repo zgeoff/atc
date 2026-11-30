@@ -154,7 +154,7 @@ test("it refuses a session on a remote target when only its agent's config sets 
     },
   });
 
-  const provider: ExecutionProvider = buildStubMemoryProvider({ kind: 'imp-like', remote: true });
+  const provider: ExecutionProvider = buildStubMemoryProvider({ kind: 'remote-vm', remote: true });
 
   expect(() => {
     requireSessionPluginDirs(

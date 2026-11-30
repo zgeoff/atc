@@ -14,8 +14,8 @@ test('it reads each target with whether it takes a workspace and runs in place',
       },
       {
         id: 'box',
-        provider: 'imp',
-        identity: 'imp:0d1f',
+        provider: 'remote-vm',
+        identity: 'remote-vm:0d1f',
         available: true,
         default: false,
         capabilities: { spawn: true, transfer: false, run: true },
@@ -43,7 +43,7 @@ test('it reads each target with whether it takes a workspace and runs in place',
     },
     {
       id: 'box',
-      provider: 'imp',
+      provider: 'remote-vm',
       available: true,
       isDefault: false,
       takesWorkspace: false,
@@ -67,8 +67,8 @@ test('it reads a target that reaches the broker as one', () => {
     targets: [
       {
         id: 'box',
-        provider: 'imp',
-        identity: 'imp:0d1f',
+        provider: 'remote-vm',
+        identity: 'remote-vm:0d1f',
         available: true,
         default: false,
         capabilities: { spawn: true, transfer: true, run: true },
@@ -80,7 +80,7 @@ test('it reads a target that reaches the broker as one', () => {
   expect(picks).toStrictEqual([
     {
       id: 'box',
-      provider: 'imp',
+      provider: 'remote-vm',
       available: true,
       isDefault: false,
       takesWorkspace: true,

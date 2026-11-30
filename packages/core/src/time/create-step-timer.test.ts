@@ -5,7 +5,7 @@ test('it formats each step in the order it first ran, then the total', async () 
   let now = 1000;
   const timer = createStepTimer(() => now);
 
-  await timer.withStep('inspect-imp', () => {
+  await timer.withStep('inspect-vm', () => {
     now += 40;
 
     return Promise.resolve();
@@ -19,7 +19,7 @@ test('it formats each step in the order it first ran, then the total', async () 
 
   now += 10;
 
-  expect(timer.formatSteps()).toBe('inspect-imp 40, lease 2500, total 2550');
+  expect(timer.formatSteps()).toBe('inspect-vm 40, lease 2500, total 2550');
 });
 
 test('it adds up a step that runs more than once and counts its runs', async () => {
@@ -48,7 +48,7 @@ test('it counts the time of a step that throws', async () => {
   const failed = timer.withStep('lease', () => {
     now += 120;
 
-    return Promise.reject(new Error('impd did not answer'));
+    return Promise.reject(new Error('vm-host did not answer'));
   });
 
   await expect(failed).toReject();

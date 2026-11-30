@@ -174,7 +174,7 @@ test('it refuses a replay whose stored tree holds a session on a target the acce
     buildMockFleetEntry({
       sessionID: toSessionID('s-lead'),
       target: 'remote',
-      targetIdentity: 'imp:remote',
+      targetIdentity: 'remote-vm:remote',
     }),
     buildMockFleetEntry({
       sessionID: toSessionID('s-1'),

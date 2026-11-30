@@ -26,7 +26,7 @@ test('it answers a status read with the state of the session it is bound to', as
   ctx.sessions.set(toSessionID('s1'), {
     id: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:a',
+    targetIdentity: 'remote-vm:a',
     hostKey: toSessionID('s1'),
     bridgeEpoch: 3,
     state: 'blocked',
@@ -38,7 +38,7 @@ test('it answers a status read with the state of the session it is bound to', as
     {
       sessionID: toSessionID('s1'),
       target: 'box',
-      targetIdentity: 'imp:a',
+      targetIdentity: 'remote-vm:a',
       hostKey: toSessionID('s1'),
       epoch: 3,
     },
@@ -64,7 +64,7 @@ test('it answers stale_binding and closes once the session it is bound to is gon
     {
       sessionID: toSessionID('s1'),
       target: 'box',
-      targetIdentity: 'imp:a',
+      targetIdentity: 'remote-vm:a',
       hostKey: toSessionID('s1'),
       epoch: 3,
     },
@@ -86,7 +86,7 @@ test('it answers stale_binding and closes once the session started a newer harne
   ctx.sessions.set(toSessionID('s1'), {
     id: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:a',
+    targetIdentity: 'remote-vm:a',
     hostKey: toSessionID('s1'),
     bridgeEpoch: 4,
     state: 'working',
@@ -98,7 +98,7 @@ test('it answers stale_binding and closes once the session started a newer harne
     {
       sessionID: toSessionID('s1'),
       target: 'box',
-      targetIdentity: 'imp:a',
+      targetIdentity: 'remote-vm:a',
       hostKey: toSessionID('s1'),
       epoch: 3,
     },
@@ -120,7 +120,7 @@ test('it answers stale_binding and closes for a session bound to another target 
   ctx.sessions.set(toSessionID('s1'), {
     id: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:b',
+    targetIdentity: 'remote-vm:b',
     hostKey: toSessionID('s1'),
     bridgeEpoch: 3,
     state: 'working',
@@ -132,7 +132,7 @@ test('it answers stale_binding and closes for a session bound to another target 
     {
       sessionID: toSessionID('s1'),
       target: 'box',
-      targetIdentity: 'imp:a',
+      targetIdentity: 'remote-vm:a',
       hostKey: toSessionID('s1'),
       epoch: 3,
     },
@@ -154,7 +154,7 @@ test('it applies a hook line for the session it is bound to', async () => {
   ctx.sessions.set(toSessionID('s1'), {
     id: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:a',
+    targetIdentity: 'remote-vm:a',
     hostKey: toSessionID('s1'),
     bridgeEpoch: 3,
     state: 'working',
@@ -166,7 +166,7 @@ test('it applies a hook line for the session it is bound to', async () => {
     {
       sessionID: toSessionID('s1'),
       target: 'box',
-      targetIdentity: 'imp:a',
+      targetIdentity: 'remote-vm:a',
       hostKey: toSessionID('s1'),
       epoch: 3,
     },
@@ -190,7 +190,7 @@ test('it closes the relay of a guest that ended after it sent a hook line', asyn
   ctx.sessions.set(toSessionID('s1'), {
     id: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:a',
+    targetIdentity: 'remote-vm:a',
     hostKey: toSessionID('s1'),
     bridgeEpoch: 3,
     state: 'working',
@@ -202,7 +202,7 @@ test('it closes the relay of a guest that ended after it sent a hook line', asyn
     {
       sessionID: toSessionID('s1'),
       target: 'box',
-      targetIdentity: 'imp:a',
+      targetIdentity: 'remote-vm:a',
       hostKey: toSessionID('s1'),
       epoch: 3,
     },
@@ -229,7 +229,7 @@ test('it keeps the relay of an ended guest open until its hook report is applied
   ctx.sessions.set(toSessionID('s1'), {
     id: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:a',
+    targetIdentity: 'remote-vm:a',
     hostKey: toSessionID('s1'),
     bridgeEpoch: 3,
     state: 'working',
@@ -245,7 +245,7 @@ test('it keeps the relay of an ended guest open until its hook report is applied
     {
       sessionID: toSessionID('s1'),
       target: 'box',
-      targetIdentity: 'imp:a',
+      targetIdentity: 'remote-vm:a',
       hostKey: toSessionID('s1'),
       epoch: 3,
     },
@@ -283,7 +283,7 @@ test('it answers a note before it closes the relay of a guest that ended after s
   ctx.sessions.set(toSessionID('s1'), {
     id: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:a',
+    targetIdentity: 'remote-vm:a',
     hostKey: toSessionID('s1'),
     bridgeEpoch: 3,
     state: 'working',
@@ -295,7 +295,7 @@ test('it answers a note before it closes the relay of a guest that ended after s
     {
       sessionID: toSessionID('s1'),
       target: 'box',
-      targetIdentity: 'imp:a',
+      targetIdentity: 'remote-vm:a',
       hostKey: toSessionID('s1'),
       epoch: 3,
     },
@@ -331,7 +331,7 @@ test('it answers forbidden and closes for a hook line of another session', async
   ctx.sessions.set(toSessionID('s1'), {
     id: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:a',
+    targetIdentity: 'remote-vm:a',
     hostKey: toSessionID('s1'),
     bridgeEpoch: 3,
     state: 'working',
@@ -343,7 +343,7 @@ test('it answers forbidden and closes for a hook line of another session', async
     {
       sessionID: toSessionID('s1'),
       target: 'box',
-      targetIdentity: 'imp:a',
+      targetIdentity: 'remote-vm:a',
       hostKey: toSessionID('s1'),
       epoch: 3,
     },
@@ -366,7 +366,7 @@ test("it answers forbidden and closes for a request to add to its own session's 
   ctx.sessions.set(toSessionID('s1'), {
     id: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:a',
+    targetIdentity: 'remote-vm:a',
     hostKey: toSessionID('s1'),
     bridgeEpoch: 3,
     state: 'working',
@@ -378,7 +378,7 @@ test("it answers forbidden and closes for a request to add to its own session's 
     {
       sessionID: toSessionID('s1'),
       target: 'box',
-      targetIdentity: 'imp:a',
+      targetIdentity: 'remote-vm:a',
       hostKey: toSessionID('s1'),
       epoch: 3,
     },
@@ -406,7 +406,7 @@ test('it opens a tap that takes answer notices when the open asks for them', asy
   ctx.sessions.set(toSessionID('s1'), {
     id: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:a',
+    targetIdentity: 'remote-vm:a',
     hostKey: toSessionID('s1'),
     bridgeEpoch: 3,
     state: 'working',
@@ -420,7 +420,7 @@ test('it opens a tap that takes answer notices when the open asks for them', asy
     {
       sessionID: toSessionID('s1'),
       target: 'box',
-      targetIdentity: 'imp:a',
+      targetIdentity: 'remote-vm:a',
       hostKey: toSessionID('s1'),
       epoch: 3,
     },
@@ -446,7 +446,7 @@ test('it acks an answer notice of its session through the notice ack', async () 
   ctx.sessions.set(toSessionID('s1'), {
     id: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:a',
+    targetIdentity: 'remote-vm:a',
     hostKey: toSessionID('s1'),
     bridgeEpoch: 3,
     state: 'working',
@@ -473,7 +473,7 @@ test('it acks an answer notice of its session through the notice ack', async () 
     {
       sessionID: toSessionID('s1'),
       target: 'box',
-      targetIdentity: 'imp:a',
+      targetIdentity: 'remote-vm:a',
       hostKey: toSessionID('s1'),
       epoch: 3,
     },

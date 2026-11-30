@@ -785,10 +785,10 @@ test("it refuses to revive a session whose agent's configured plugin folder is g
 });
 
 test("it refuses to revive a session on a remote target once its agent's config sets plugin folders, starting nothing", async () => {
-  const provider = buildStubMemoryProvider({ kind: 'imp-like', remote: true });
+  const provider = buildStubMemoryProvider({ kind: 'remote-vm', remote: true });
 
   const ctx = await setupTest({
-    targets: [buildMockExecutionTarget({ id: 'box', identity: 'imp-like:test', provider })],
+    targets: [buildMockExecutionTarget({ id: 'box', identity: 'remote-vm:test', provider })],
   });
 
   ctx.registry.replaceAdapters([
@@ -830,7 +830,7 @@ test("it refuses to revive a session on a remote target once its agent's config 
     agentSessionID: toAgentSessionID('c-1'),
     agent: 'claude',
     target: 'box',
-    targetIdentity: 'imp-like:test',
+    targetIdentity: 'remote-vm:test',
   });
 
   ctx.registry.sessions.push(session);

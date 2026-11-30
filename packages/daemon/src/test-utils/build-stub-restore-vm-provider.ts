@@ -2,15 +2,15 @@ import { AtcError } from '@atcx/contract/light';
 import type { StubMemoryProvider } from './build-stub-memory-provider';
 import { buildStubMemoryProvider } from './build-stub-memory-provider';
 
-type StubRestoreImpProviderConfig = Pick<
+type StubRestoreVMProviderConfig = Pick<
   NonNullable<Parameters<typeof buildStubMemoryProvider>[0]>,
   'runCommand' | 'clock'
 >;
 
-export interface StubRestoreImpProvider extends StubMemoryProvider {
+export interface StubRestoreVMProvider extends StubMemoryProvider {
   readonly checkExistingHost: (host: string) => Promise<boolean>;
 
-  readonly getImpName: (hostKey: string) => string;
+  readonly getVMName: (hostKey: string) => string;
 
   readonly checked: string[];
 
@@ -25,10 +25,10 @@ export interface StubRestoreImpProvider extends StubMemoryProvider {
   readonly stopPrepareHold: () => void;
 }
 
-export function buildStubRestoreImpProvider(
-  config: StubRestoreImpProviderConfig = {},
-): StubRestoreImpProvider {
-  const imps = new Set<string>();
+export function buildStubRestoreVMProvider(
+  config: StubRestoreVMProviderConfig = {},
+): StubRestoreVMProvider {
+  const vms = new Set<string>();
 
   const checked: string[] = [];
   const created: string[] = [];
@@ -38,7 +38,7 @@ export function buildStubRestoreImpProvider(
 
   const provider = buildStubMemoryProvider({
     ...config,
-    kind: 'imp',
+    kind: 'remote-vm',
     remote: true,
     capabilities: { headless: false, suspend: true, destroy: true },
     guest: { directory: '/tmp/atc', atc: null },
@@ -59,18 +59,18 @@ export function buildStubRestoreImpProvider(
       if (code !== null) {
         refusal = null;
 
-        // The real provider destroys an imp that its failed prepare created, so a refused prepare
-        // leaves no imp behind.
+        // The real provider destroys a VM that its failed prepare created, so a refused prepare
+        // leaves no VM behind.
 
         throw new AtcError(
           'host_unavailable',
-          `imp ${getImpName(request.host)} cannot be used: impd refused the lease (${code})`,
-          { provider: 'imp', problem: code.toLowerCase() },
+          `VM ${getVMName(request.host)} cannot be used: the VM host refused the lease (${code})`,
+          { provider: 'remote-vm', problem: code.toLowerCase() },
         );
       }
 
-      if (!imps.has(request.host)) {
-        imps.add(request.host);
+      if (!vms.has(request.host)) {
+        vms.add(request.host);
         created.push(request.host);
       }
     },
@@ -81,13 +81,13 @@ export function buildStubRestoreImpProvider(
     checkExistingHost: (host) => {
       checked.push(host);
 
-      return Promise.resolve(imps.has(host));
+      return Promise.resolve(vms.has(host));
     },
-    getImpName,
+    getVMName,
     checked,
     created,
     createHost: (hostKey) => {
-      imps.add(hostKey);
+      vms.add(hostKey);
     },
     refuseNextPrepare: (code) => {
       refusal = code;
@@ -103,6 +103,6 @@ export function buildStubRestoreImpProvider(
   };
 }
 
-function getImpName(hostKey: string): string {
+function getVMName(hostKey: string): string {
   return `atc-${hostKey}`;
 }

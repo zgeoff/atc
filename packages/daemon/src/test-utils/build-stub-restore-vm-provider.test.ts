@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
-import { buildStubRestoreImpProvider } from './build-stub-restore-imp-provider';
+import { buildStubRestoreVMProvider } from './build-stub-restore-vm-provider';
 
-test('it reports itself as a remote imp with the imp capabilities and guest layout', async () => {
-  const provider = buildStubRestoreImpProvider();
+test('it reports itself as a remote VM with the VM capabilities and guest layout', async () => {
+  const provider = buildStubRestoreVMProvider();
 
-  expect(provider.kind).toBe('imp');
+  expect(provider.kind).toBe('remote-vm');
   expect(provider.remote).toBeTrue();
 
   const guest = await provider.readGuest?.('s-1');
@@ -27,20 +27,20 @@ test('it reports itself as a remote imp with the imp capabilities and guest layo
   });
 });
 
-test('it declares the workspace flags an imp declares', () => {
-  expect(buildStubRestoreImpProvider()).toContainEntries([
+test('it declares the workspace flags a remote VM declares', () => {
+  expect(buildStubRestoreVMProvider()).toContainEntries([
     ['cloneOnTarget', true],
     ['hostGitIdentity', true],
     ['guestWorkspaceTrust', true],
   ]);
 });
 
-test('it names the imp of a host key under the atc- prefix', () => {
-  expect(buildStubRestoreImpProvider().getImpName('s-1')).toBe('atc-s-1');
+test('it names the VM of a host key under the atc- prefix', () => {
+  expect(buildStubRestoreVMProvider().getVMName('s-1')).toBe('atc-s-1');
 });
 
-test('it finds an existing host only once its imp exists and records each check', async () => {
-  const provider = buildStubRestoreImpProvider();
+test('it finds an existing host only once its VM exists and records each check', async () => {
+  const provider = buildStubRestoreVMProvider();
 
   const before = await provider.checkExistingHost('s-1');
 
@@ -53,8 +53,8 @@ test('it finds an existing host only once its imp exists and records each check'
   expect(provider.checked).toStrictEqual(['s-1', 's-1']);
 });
 
-test('it creates the imp of a host a prepare finds missing and only that one', async () => {
-  const provider = buildStubRestoreImpProvider();
+test('it creates the VM of a host a prepare finds missing and only that one', async () => {
+  const provider = buildStubRestoreVMProvider();
 
   provider.createHost('s-kept');
 
@@ -65,8 +65,8 @@ test('it creates the imp of a host a prepare finds missing and only that one', a
   expect(provider.created).toStrictEqual(['s-new']);
 });
 
-test('it refuses the next prepare as a lease refusal and leaves no imp behind', () => {
-  const provider = buildStubRestoreImpProvider();
+test('it refuses the next prepare as a lease refusal and leaves no VM behind', () => {
+  const provider = buildStubRestoreVMProvider();
 
   provider.refuseNextPrepare('UNAVAILABLE');
 
@@ -74,15 +74,15 @@ test('it refuses the next prepare as a lease refusal and leaves no imp behind', 
 
   expect(refused).rejects.toMatchObject({
     code: 'host_unavailable',
-    message: 'imp atc-s-1 cannot be used: impd refused the lease (UNAVAILABLE)',
-    data: { provider: 'imp', problem: 'unavailable' },
+    message: 'VM atc-s-1 cannot be used: the VM host refused the lease (UNAVAILABLE)',
+    data: { provider: 'remote-vm', problem: 'unavailable' },
   });
 
   expect(provider.created).toStrictEqual([]);
 });
 
 test('it lets the prepare after a refusal go through', async () => {
-  const provider = buildStubRestoreImpProvider();
+  const provider = buildStubRestoreVMProvider();
 
   provider.refuseNextPrepare('LEASED');
 
@@ -93,7 +93,7 @@ test('it lets the prepare after a refusal go through', async () => {
 });
 
 test('it holds each prepare until the hold stops', async () => {
-  const provider = buildStubRestoreImpProvider();
+  const provider = buildStubRestoreVMProvider();
 
   provider.startPrepareHold();
 
@@ -115,7 +115,7 @@ test('it holds each prepare until the hold stops', async () => {
 });
 
 test('it records each prepare request, refused or not', async () => {
-  const provider = buildStubRestoreImpProvider();
+  const provider = buildStubRestoreVMProvider();
 
   provider.refuseNextPrepare('UNAVAILABLE');
 

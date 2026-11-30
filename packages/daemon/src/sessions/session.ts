@@ -85,7 +85,7 @@ export interface Session {
   bridgeEpoch: number;
 
   // The runtime auth revision the session's latest harness launched under;
-  // absent for a harness that takes no credential from impd's broker.
+  // absent for a harness that takes no credential from the VM host's broker.
   authRevision?: number;
 
   agentHome?: string | undefined;

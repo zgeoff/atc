@@ -12,7 +12,7 @@ const BROKER_VARIABLES: ReadonlySet<string> = new Set([
   'CURL_CA_BUNDLE',
 ]);
 
-// impd lets a variable the caller sets win, so a caller's own value would route
+// The VM host lets a variable the caller sets win, so a caller's own value would route
 // around the broker or mask a failed CA install. Some clients read proxy and
 // CA variables in either case.
 export function isBrokerVariable(key: string): boolean {

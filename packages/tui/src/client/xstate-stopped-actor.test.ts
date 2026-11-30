@@ -1,4 +1,4 @@
-// oxlint-disable zgeoff/test-beside-module -- pins the xstate behaviour the spawn picker and imp-harness machines rely on, moved with the picker (GEO-403)
+// oxlint-disable zgeoff/test-beside-module -- pins the xstate behaviour the spawn picker and remote-VM harness machines rely on, moved with the picker (GEO-403)
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { assign, createActor, fromPromise, setup, spawnChild, stopChild } from 'xstate';

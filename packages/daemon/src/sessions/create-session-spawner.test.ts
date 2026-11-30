@@ -790,10 +790,10 @@ test("it runs a sub-session on its parent's host on a target with host lifecycle
     adapters: [buildStubHarnessAdapter()],
     targets: [
       buildMockExecutionTarget({
-        id: 'imp',
-        identity: 'imp:test',
+        id: 'remote-vm',
+        identity: 'remote-vm:test',
         provider: buildStubMemoryProvider({
-          kind: 'imp',
+          kind: 'remote-vm',
           capabilities: { suspend: true, destroy: true },
         }),
       }),
@@ -804,8 +804,8 @@ test("it runs a sub-session on its parent's host on a target with host lifecycle
     buildMockSession({
       id: toSessionID('s-parent'),
       state: 'working',
-      target: 'imp',
-      targetIdentity: 'imp:test',
+      target: 'remote-vm',
+      targetIdentity: 'remote-vm:test',
       hostKey: toSessionID('s-parent-host'),
     }),
   );
@@ -818,7 +818,7 @@ test("it runs a sub-session on its parent's host on a target with host lifecycle
     rows: 24,
     parent: toSessionID('s-parent'),
     id: toSessionID('s-child'),
-    target: 'imp',
+    target: 'remote-vm',
   });
 
   expect(session.hostKey).toBe(toSessionID('s-parent-host'));

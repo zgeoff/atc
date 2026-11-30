@@ -233,8 +233,8 @@ test('it keeps an exited sub-session on a host-destroying target when a second k
       }),
       buildMockExecutionTarget({
         id: 'box',
-        kind: 'imp-like',
-        identity: 'imp-like:test',
+        kind: 'remote-vm',
+        identity: 'remote-vm:test',
         provider: buildStubMemoryProvider({
           capabilities: { suspend: true, destroy: true },
           remote: true,
@@ -255,7 +255,7 @@ test('it keeps an exited sub-session on a host-destroying target when a second k
     name: 'remote worker',
     parent: toSessionID('s-parent'),
     target: 'box',
-    targetIdentity: 'imp-like:test',
+    targetIdentity: 'remote-vm:test',
     pty: null,
   });
 
@@ -273,8 +273,8 @@ test("it refuses to forget a session kept asleep inside its parent's host and ke
     targets: [
       buildMockExecutionTarget({
         id: 'box',
-        kind: 'imp-like',
-        identity: 'imp-like:test',
+        kind: 'remote-vm',
+        identity: 'remote-vm:test',
         provider: buildStubMemoryProvider({
           capabilities: { suspend: true, destroy: true },
           remote: true,
@@ -288,7 +288,7 @@ test("it refuses to forget a session kept asleep inside its parent's host and ke
       id: toSessionID('s-parent'),
       name: 'wrangler',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
       desired: 'sleep',
       vm: 'asleep',
       pty: null,
@@ -299,7 +299,7 @@ test("it refuses to forget a session kept asleep inside its parent's host and ke
       parent: toSessionID('s-parent'),
       hostKey: toSessionID('s-parent'),
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
       desired: 'sleep',
       vm: 'asleep',
       pty: null,
@@ -324,8 +324,8 @@ test("it forgets an exited session on its parent's host while that host is not a
     targets: [
       buildMockExecutionTarget({
         id: 'box',
-        kind: 'imp-like',
-        identity: 'imp-like:test',
+        kind: 'remote-vm',
+        identity: 'remote-vm:test',
         provider: buildStubMemoryProvider({
           capabilities: { suspend: true, destroy: true },
           remote: true,
@@ -339,7 +339,7 @@ test("it forgets an exited session on its parent's host while that host is not a
       id: toSessionID('s-parent'),
       name: 'wrangler',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
       vm: 'unknown',
       pty: null,
     }),
@@ -349,7 +349,7 @@ test("it forgets an exited session on its parent's host while that host is not a
       parent: toSessionID('s-parent'),
       hostKey: toSessionID('s-parent'),
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
       vm: 'unknown',
       pty: null,
     }),
@@ -374,8 +374,8 @@ test('it puts the host of a killed host owner to sleep and marks each session on
     targets: [
       buildMockExecutionTarget({
         id: 'box',
-        kind: 'imp-like',
-        identity: 'imp-like:test',
+        kind: 'remote-vm',
+        identity: 'remote-vm:test',
         provider: box,
       }),
     ],
@@ -387,7 +387,7 @@ test('it puts the host of a killed host owner to sleep and marks each session on
       name: 'wrangler',
       state: 'working',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
       vm: 'awake',
       attachment: 'attached',
       pty: box.spawnHarness({
@@ -408,7 +408,7 @@ test('it puts the host of a killed host owner to sleep and marks each session on
       parent: toSessionID('s-owner'),
       hostKey: toSessionID('s-owner'),
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
       vm: 'awake',
       attachment: 'attached',
       pty: box.spawnHarness({
@@ -469,8 +469,8 @@ test('it refuses to kill a dead session on a target that destroys its host witho
     targets: [
       buildMockExecutionTarget({
         id: 'box',
-        kind: 'imp-like',
-        identity: 'imp-like:test',
+        kind: 'remote-vm',
+        identity: 'remote-vm:test',
         provider: buildStubMemoryProvider({
           capabilities: { suspend: true, destroy: true },
           remote: true,
@@ -484,7 +484,7 @@ test('it refuses to kill a dead session on a target that destroys its host witho
       id: toSessionID('s-dead'),
       name: 'dead',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
       pty: null,
     }),
   );
@@ -515,8 +515,8 @@ test('it destroys the host of a forgotten host owner and removes every session o
       }),
       buildMockExecutionTarget({
         id: 'box',
-        kind: 'imp-like',
-        identity: 'imp-like:test',
+        kind: 'remote-vm',
+        identity: 'remote-vm:test',
         provider: box,
       }),
     ],
@@ -527,7 +527,7 @@ test('it destroys the host of a forgotten host owner and removes every session o
       id: toSessionID('s-owner'),
       name: 'wrangler',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
       pty: null,
     }),
     buildMockSession({
@@ -535,7 +535,7 @@ test('it destroys the host of a forgotten host owner and removes every session o
       name: 'guest',
       hostKey: toSessionID('s-owner'),
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
       pty: null,
     }),
     buildMockSession({ id: toSessionID('s-other'), name: 'bystander', target: 'local', pty: null }),
