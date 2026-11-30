@@ -97,6 +97,7 @@ export const ignoredPaths = [
   // Never `**/*.md`: a package may read markdown at run time.
   'docs/**',
   'packages/client/src/test-utils/serve-stub-daemon.ts',
+  'packages/daemon/src/test-utils/start-test-screen-model.ts',
   'scripts/smoke-client.mjs',
   '**/README.md',
   'CHANGELOG.md',
