@@ -65,7 +65,7 @@ function findBranchProblem(branch: string | null, refIsCommit: boolean): string 
   if (
     typeof branch !== 'string' ||
     branch === '' ||
-    [...branch].some((character) => isControlCharacter(character)) ||
+    hasControlCharacter(branch) ||
     branch.startsWith('refs/') ||
     INVALID_BRANCH_PATTERNS.some((pattern) => pattern.test(branch))
   ) {
@@ -75,10 +75,10 @@ function findBranchProblem(branch: string | null, refIsCommit: boolean): string 
   return null;
 }
 
-function isControlCharacter(character: string): boolean {
-  const code = character.codePointAt(0) ?? 0;
+const CONTROL_CHARACTER_PATTERN = /\p{Cc}/u;
 
-  return code < 0x20 || code === 0x7f;
+function hasControlCharacter(text: string): boolean {
+  return CONTROL_CHARACTER_PATTERN.test(text);
 }
 
 // Git and the URL parser read a backslash, a lone scheme colon and the end of the authority
@@ -88,7 +88,7 @@ const SOURCE_URL_PATTERN = /^(?<scheme>git|https?):\/\/[^\s\\/?#@]+(?:\/[^\s\\?#
 function findSourceScheme(url: string): string | null {
   const match = SOURCE_URL_PATTERN.exec(url);
 
-  if (match === null || [...url].some((character) => isControlCharacter(character))) {
+  if (match === null || hasControlCharacter(url)) {
     return null;
   }
 

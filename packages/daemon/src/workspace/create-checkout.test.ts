@@ -279,7 +279,9 @@ test("it takes today's path when cloneSource takes longer than 10 seconds", asyn
     cloneSource: () => new Promise(() => {}),
   });
 
-  await waitFor(() => expect(clock.collectPending()).toStrictEqual([10_000]));
+  await waitFor(() => {
+    expect(clock.collectPending()).toStrictEqual([10_000]);
+  });
 
   clock.advance(10_000);
 
@@ -780,7 +782,9 @@ test('it uploads with no repository clone when the host cannot empty the workspa
     },
   });
 
-  await expect(run.result).resolves.toMatchObject({
+  const finished = await run.result;
+
+  expect(finished).toMatchObject({
     kind: 'ready',
     workspace: { sha: ctx.git.sha },
   });
@@ -821,8 +825,9 @@ test('it uploads with no message that holds a URL secret when the clone from the
     },
   });
 
-  await expect(run.result).resolves.toMatchObject({ kind: 'ready' });
+  const finished = await run.result;
 
+  expect(finished).toMatchObject({ kind: 'ready' });
   expect(ctx.logs).toSatisfyAll((line: string) => !/hunter2|abc123/u.test(line));
 });
 
@@ -850,7 +855,9 @@ test('it uploads when the repository clone exits nonzero and the host cannot emp
     },
   });
 
-  await expect(run.result).resolves.toMatchObject({
+  const finished = await run.result;
+
+  expect(finished).toMatchObject({
     kind: 'ready',
     workspace: { sha: ctx.git.sha },
   });

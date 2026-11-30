@@ -23,7 +23,12 @@ test('it calls cloneSource as a method of the provider, so a method that reads t
   const accepted = await readCloneSource(
     provider,
     { url: 'https://example.test/x.git', ref: 'main' },
-    { sessionID: 's-1', log: (line) => logs.push(line) },
+    {
+      sessionID: 's-1',
+      log: (line) => {
+        logs.push(line);
+      },
+    },
   );
 
   expect(accepted?.source.url).toBe('https://mirror.test/x.git');
