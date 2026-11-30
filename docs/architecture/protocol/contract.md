@@ -37,6 +37,11 @@ A third entry holds the field builders the schemas parse with, which read a wron
 absent. atc's config and hook parsers import these builders and keep no copies of them, so a field
 that one of them parses reads the same way in every parser.
 
+A fourth entry, `@atcx/contract/clone-mirror`, holds `cloneMirrorContract`: the one `fetch`
+procedure that a clone mirror service implements and an atc execution provider calls. It imports
+nothing from the request contract, so a service outside atc pulls in only oRPC's contract library
+and Zod.
+
 npm installs only the contract's own dependencies, Zod and oRPC's contract library, beside it.
 `bun run check:reach` therefore refuses any module that either entry reaches outside the package,
 and any import of another package, type-only imports included. A committed snapshot holds the
