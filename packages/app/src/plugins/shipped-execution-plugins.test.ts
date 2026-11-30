@@ -54,6 +54,19 @@ test.each([
 });
 
 test.each([
+  ['sets', { url: 'http://impd.example:7070' }, { socket: '/run/mirror.sock' }],
+  [
+    'moves',
+    { url: 'http://impd.example:7070', cloneMirror: { socket: '/a.sock' } },
+    { socket: '/b.sock' },
+  ],
+])('it keeps the imp identity of a target whose cloneMirror %s', (_label, before, cloneMirror) => {
+  expect(buildTargetIdentity('imp', before, IMP_PLUGIN.identity)).toBe(
+    buildTargetIdentity('imp', { ...before, cloneMirror }, IMP_PLUGIN.identity),
+  );
+});
+
+test.each([
   ['url', 'http://server-a', 'http://server-b'],
   ['tokenEnv', 'TOKEN_A', 'TOKEN_B'],
   ['tokenFile', '/tokens/a', '/tokens/b'],

@@ -15,6 +15,7 @@
     "@atc/protocol": "workspace:*",
     "@atcx/contract": "workspace:*",
     "@impz/client": "catalog:",
+    "@orpc/client": "catalog:",
     "@zgeoff/std": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
@@ -24,6 +25,7 @@
   "devDependencies": {
     "@faker-js/faker": "catalog:",
     "@impz/testing": "catalog:",
+    "@orpc/server": "catalog:",
     "@zgeoff/testing": "catalog:",
     "bun-pty": "catalog:"
   }

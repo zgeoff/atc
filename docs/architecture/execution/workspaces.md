@@ -75,7 +75,10 @@ the provider sets `cloneOnTarget`, the source is git, and the source has no cred
 inside the `resolve-ref` step and gives the provider a limited time to answer, which
 [read-clone-source.ts](../../../packages/daemon/src/workspace/read-clone-source.ts) sets. The
 request and answer shapes live in [the design](../../design/clone-source.md). When the answer passes
-its checks, the daemon skips the ref lookup and clones from the answer's URL. The checks hold when:
+its checks, the daemon skips the ref lookup and clones from the answer's URL. The imp provider
+defines `cloneSource` only for a target that sets `cloneMirror`, and asks the mirror service on that
+target's socket, as [the targets guide](../../guides/configuration/targets.md#clone-mirror)
+describes. The checks hold when:
 
 - the answer's commit is a full commit ID, equal to the ref when the ref is one and else to the
   pinned commit when there is one;

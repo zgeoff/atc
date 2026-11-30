@@ -1,3 +1,4 @@
+import { isAbsolute } from 'node:path';
 import { isEnvName, isReservedEnvName } from '@atc/config';
 import { isRecord } from '@atc/core';
 import { SESSION_ENV_NAMES } from '@atcx/contract/light';
@@ -70,6 +71,12 @@ export function createConfiguredImpProvider(
     return { provider: null, problem: maxMemoryMib };
   }
 
+  const cloneMirror = parseCloneMirror(id, options['cloneMirror']);
+
+  if (typeof cloneMirror === 'string') {
+    return { provider: null, problem: cloneMirror };
+  }
+
   const provider = createImpProvider(
     createImpClientPort({ url, readToken: source.readToken }),
     {
@@ -82,6 +89,7 @@ export function createConfiguredImpProvider(
       ...pickString(options, 'guestATC'),
       ...(typeof options['memoryMib'] === 'number' ? { memoryMib: options['memoryMib'] } : {}),
       ...(maxMemoryMib === null ? {} : { maxMemoryMib }),
+      ...(cloneMirror === null ? {} : { cloneMirror }),
     },
     { version },
   );
@@ -206,6 +214,32 @@ function parseMaxMemoryMib(id: string, raw: unknown, memoryMib: unknown): number
   }
 
   return raw;
+}
+
+function parseCloneMirror(id: string, raw: unknown): { socket: string } | null | string {
+  if (raw === undefined) {
+    return null;
+  }
+
+  const target = JSON.stringify(id);
+
+  if (!isRecord(raw) || Array.isArray(raw)) {
+    return `target ${target} must give cloneMirror as an object with a socket path`;
+  }
+
+  for (const key of Object.keys(raw)) {
+    if (key !== 'socket') {
+      return `target ${target} cloneMirror.${key} is not an option: cloneMirror takes only socket`;
+    }
+  }
+
+  const socket = raw['socket'];
+
+  if (typeof socket !== 'string' || !isAbsolute(socket) || socket.includes('\0')) {
+    return `target ${target} must give cloneMirror.socket as a non-empty absolute path without a NUL character`;
+  }
+
+  return { socket };
 }
 
 function pickString(

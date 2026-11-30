@@ -10,6 +10,8 @@ export interface ImpTargetOptions {
   readonly guestDir?: string;
   readonly guestATC?: string;
   readonly sessionEnv?: Readonly<Record<string, string>>;
+
+  readonly cloneMirror?: { readonly socket: string };
 }
 
 export interface ImpProviderOptions {
