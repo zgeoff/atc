@@ -26,10 +26,7 @@ test('it accepts a source that holds the commit ID the ref names, with no branch
 
   expect(
     checkCloneSource({ url: 'https://example.test/x', ref: 'a'.repeat(40) }, answer),
-  ).toMatchObject({
-    ok: true,
-    scheme: 'http',
-  });
+  ).toStrictEqual({ ok: true, source: answer, scheme: 'http' });
 });
 
 test('it accepts a source that holds the pinned commit', () => {
@@ -42,7 +39,7 @@ test('it accepts a source that holds the pinned commit', () => {
 
   expect(
     checkCloneSource({ url: 'https://example.test/x', ref: 'main', sha: 'a'.repeat(40) }, answer),
-  ).toMatchObject({ ok: true });
+  ).toStrictEqual({ ok: true, source: answer, scheme: 'https' });
 });
 
 test.each([
@@ -58,8 +55,10 @@ test.each([
     branch,
   };
 
-  expect(checkCloneSource({ url: 'https://example.test/x', ref: 'main' }, answer)).toMatchObject({
+  expect(checkCloneSource({ url: 'https://example.test/x', ref: 'main' }, answer)).toStrictEqual({
     ok: true,
+    source: answer,
+    scheme: 'https',
   });
 });
 

@@ -91,8 +91,8 @@ once it has cloned, so no remote and no config value keeps the source's URL. The
 would win over the commit otherwise. The daemon's own clone checks out the commit the same way. The
 daemon times the clone from a source as its own `clone-source` step.
 
-Each failure falls back and logs the session ID and the reason, with user names, passwords, queries
-and fragments stripped from any URL in it:
+Each failure but one falls back and logs the session ID and the reason, with user names, passwords,
+queries and fragments stripped from any URL in it:
 
 - A provider that answers with no source, throws, answers too late or fails a check sends the spawn
   down the path above, from the ref lookup on.
