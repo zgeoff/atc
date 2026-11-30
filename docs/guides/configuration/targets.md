@@ -219,10 +219,10 @@ repository's own host. Without `cloneMirror`, the target clones from the reposit
 }
 ```
 
-`socket` is the absolute path of the Unix socket the mirror service listens on. The daemon speaks
-oRPC's RPC protocol over it, implementing the contract that `@atcx/contract/clone-mirror` exports,
-and sends no credential. Put the socket where only the daemon can connect and only the service can
-listen.
+`socket` is the absolute path of the Unix socket the mirror service listens on. The service
+implements the contract that `@atcx/contract/clone-mirror` exports. The daemon calls it over that
+socket with oRPC's RPC protocol, and sends no credential. Put the socket where only the daemon can
+connect and only the service can listen.
 
 Before it clones a workspace, the daemon sends the repository's URL, the ref and the pinned commit,
 if any, to the service. The service answers with the URL to clone from, the commit and the branch,
