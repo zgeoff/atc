@@ -142,7 +142,10 @@ async function tryCreateCloneOnTarget(
 
     writeFallbackLog(log, `the clone from the clone source failed: ${attempt.reason}`);
 
-    await requireEmptyGuestDirectory(provider, landing);
+    // A host that cannot empty the directory cannot take the fallback clone, so the upload follows.
+    if (!(await tryEmptyGuestDirectory(provider, landing, log))) {
+      return { kind: 'upload', pinned, target };
+    }
   }
 
   const fallback = {
@@ -172,7 +175,7 @@ async function tryCreateCloneOnTarget(
       return { kind: 'upload', pinned: { ...pinned, sha: target.sha } };
     }
 
-    await requireEmptyGuestDirectory(provider, landing);
+    await tryEmptyGuestDirectory(provider, landing, log);
 
     return { kind: 'upload', pinned, target };
   }
@@ -224,21 +227,27 @@ function toRedactedError(
   );
 }
 
-async function requireEmptyGuestDirectory(
+// The upload follows a failed cleanup, as it follows a failed clone, so a cleanup that fails only logs.
+async function tryEmptyGuestDirectory(
   provider: ExecutionProvider,
   landing: Landing,
-): Promise<void> {
-  const emptied = await emptyGuestDirectory(provider, landing).catch((error: unknown) => {
-    throw toRedactedError(error, 'transfer_failed', 'cloning');
-  });
+  log: Parameters<typeof writeFallbackLog>[0],
+): Promise<boolean> {
+  const emptied = await emptyGuestDirectory(provider, landing).catch(
+    (error: unknown): GuestAttempt => ({
+      ok: false,
+      reason: error instanceof Error ? error.message : String(error),
+    }),
+  );
 
   if (!emptied.ok) {
-    throw new AtcError(
-      'transfer_failed',
-      `cannot empty the workspace after a failed clone: ${redactURLCredentials(emptied.reason)}`,
-      { phase: 'cloning' },
+    writeFallbackLog(
+      log,
+      `the host could not empty the workspace after a failed clone: ${emptied.reason}`,
     );
   }
+
+  return emptied.ok;
 }
 
 interface UploadOptions extends CreateCheckoutOptions {

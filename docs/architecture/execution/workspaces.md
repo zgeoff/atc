@@ -92,16 +92,16 @@ would win over the commit otherwise. The daemon's own clone checks out the commi
 daemon times the clone from a source as its own `clone-source` step.
 
 The daemon logs each failure below with the session ID and the reason, with user names, passwords,
-queries and fragments stripped from any URL in it. Each one falls back, except a host that cannot
-empty the directory and a clone that holds submodules or LFS files, which fail the spawn:
+queries and fragments stripped from any URL in it. Each one falls back, except a clone that holds
+submodules or LFS files, which fails the spawn:
 
 - A provider that answers with no source, throws, answers too late or fails a check sends the spawn
   down the path above, from the ref lookup on.
 - A clone from the source that fails for any other reason than submodules or LFS files empties the
   directory and clones the answer's commit from the repository's own URL in the `guest-clone` step,
   with no ref lookup. The upload follows when that clone fails, with the same commit and no ref
-  lookup. When the host cannot empty the directory, the spawn fails, because the upload would unpack
-  over what the failed clone left.
+  lookup. When the host cannot empty the directory, the daemon logs it and the upload follows, with
+  no second clone.
 - A clone from the source that holds submodules or LFS files fails the spawn, as any other clone
   does.
 

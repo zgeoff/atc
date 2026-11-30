@@ -756,10 +756,12 @@ test('it uploads from the daemon, with no message that holds a URL secret, when 
   ]);
 });
 
-test('it fails the spawn without a clone or an upload when the host cannot empty the workspace after the source failed', async () => {
+test('it uploads with no repository clone when the host cannot empty the workspace after the source failed', async () => {
   const ctx = await setupTest();
 
   const run = ctx.materialize({
+    source: { kind: 'git', url: `${ctx.server.url}upstream.git`, ref: 'main' },
+    gitTransports: ['file', 'http'],
     cloneSource: () =>
       Promise.resolve({
         ok: true,
@@ -769,31 +771,19 @@ test('it fails the spawn without a clone or an upload when the host cannot empty
       }),
     runCommand: (spec) => {
       if (spec.argv.includes(ctx.mirrorURL)) {
-        return Promise.resolve({
-          exitCode: 128,
-          stdout: '',
-          stderr: 'fatal: no route\n',
-        });
+        return Promise.resolve({ exitCode: 128, stdout: '', stderr: 'fatal: no route\n' });
       }
 
       return spec.argv.includes('find "$1" -mindepth 1 -delete')
-        ? Promise.resolve({
-            exitCode: 1,
-            stdout: '',
-            stderr: 'permission denied\n',
-          })
+        ? Promise.resolve({ exitCode: 1, stdout: '', stderr: 'permission denied\n' })
         : runLocalCommand(spec);
     },
   });
 
-  expect(run.result).rejects.toMatchObject({
-    code: 'transfer_failed',
-    data: { phase: 'cloning' },
+  await expect(run.result).resolves.toMatchObject({
+    kind: 'ready',
+    workspace: { sha: ctx.git.sha },
   });
-
-  await run.result.catch(() => {});
-
-  expect(run.provider.transfers).toHaveLength(0);
 
   expect(
     run.provider.commands.filter(
@@ -802,12 +792,16 @@ test('it fails the spawn without a clone or an upload when the host cannot empty
         !spec.argv.includes(ctx.mirrorURL),
     ),
   ).toHaveLength(0);
+
+  expect(ctx.logs).toContainEqual(expect.stringContaining('permission denied'));
 });
 
-test('it fails the spawn with no message that holds a URL secret when the clone from the repository and the cleanup both throw', async () => {
+test('it uploads with no message that holds a URL secret when the clone from the repository and the cleanup both throw', async () => {
   const ctx = await setupTest();
 
   const run = ctx.materialize({
+    source: { kind: 'git', url: `${ctx.server.url}upstream.git`, ref: 'main' },
+    gitTransports: ['file', 'http'],
     cloneSource: () =>
       Promise.resolve({
         ok: true,
@@ -817,11 +811,7 @@ test('it fails the spawn with no message that holds a URL secret when the clone 
       }),
     runCommand: (spec) => {
       if (spec.argv.includes(ctx.mirrorURL)) {
-        return Promise.resolve({
-          exitCode: 128,
-          stdout: '',
-          stderr: 'fatal: no route\n',
-        });
+        return Promise.resolve({ exitCode: 128, stdout: '', stderr: 'fatal: no route\n' });
       }
 
       return spec.argv.some((arg) => arg.includes('--filter=blob:none')) ||
@@ -831,19 +821,17 @@ test('it fails the spawn with no message that holds a URL secret when the clone 
     },
   });
 
-  await expect(run.result).rejects.toMatchObject({
-    code: 'transfer_failed',
-    data: { phase: 'cloning' },
-    message: expect.not.stringMatching(/hunter2|abc123/u),
-  });
+  await expect(run.result).resolves.toMatchObject({ kind: 'ready' });
 
-  expect(run.provider.transfers).toHaveLength(0);
+  expect(ctx.logs).toSatisfyAll((line: string) => !/hunter2|abc123/u.test(line));
 });
 
-test('it fails the spawn without an upload when the repository clone exits nonzero and the host cannot empty the workspace', async () => {
+test('it uploads when the repository clone exits nonzero and the host cannot empty the workspace', async () => {
   const ctx = await setupTest();
 
   const run = ctx.materialize({
+    source: { kind: 'git', url: `${ctx.server.url}upstream.git`, ref: 'main' },
+    gitTransports: ['file', 'http'],
     cloneSource: () =>
       Promise.resolve({
         ok: true,
@@ -853,29 +841,19 @@ test('it fails the spawn without an upload when the repository clone exits nonze
       }),
     runCommand: (spec) => {
       if (spec.argv.some((arg) => arg.includes('--filter=blob:none'))) {
-        return Promise.resolve({
-          exitCode: 128,
-          stdout: '',
-          stderr: 'fatal: no route\n',
-        });
+        return Promise.resolve({ exitCode: 128, stdout: '', stderr: 'fatal: no route\n' });
       }
 
       return spec.argv.includes('find "$1" -mindepth 1 -delete')
-        ? Promise.resolve({
-            exitCode: 1,
-            stdout: '',
-            stderr: 'permission denied\n',
-          })
+        ? Promise.resolve({ exitCode: 1, stdout: '', stderr: 'permission denied\n' })
         : runLocalCommand(spec);
     },
   });
 
-  await expect(run.result).rejects.toMatchObject({
-    code: 'transfer_failed',
-    data: { phase: 'cloning' },
+  await expect(run.result).resolves.toMatchObject({
+    kind: 'ready',
+    workspace: { sha: ctx.git.sha },
   });
-
-  expect(run.provider.transfers).toHaveLength(0);
 });
 
 test('it runs no ref lookup in the upload after both clones in the host fail', async () => {

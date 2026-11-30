@@ -2,7 +2,7 @@
 // next `@`, as long as no `/`, `?` or `#` comes first. Digits that a space follows may start a
 // password, so they count as one, never as a port.
 const URL_PATTERN =
-  /\b[a-z][a-z\d+.-]*:\/\/(?:[^\s/?#@]*:(?!\d+(?:[/?#]|$))[^\s/?#@]*(?:\s[^\s/?#@]+)*?\s[^\s/?#@]*@)?\S+/giu;
+  /\b[a-z][a-z\d+.-]*:\/\/(?:[^\s/?#@]*:(?!\d+(?:[/?#]|$))[^\s/?#@]*(?:\s[^\s/?#@]*)*?\s[^\s/?#@]*@)?\S+/giu;
 
 // Quotes and punctuation that end a URL in a log line, such as the `':` git puts after one.
 const TRAILING_PUNCTUATION = /['"),.:;>\]]+$/u;
