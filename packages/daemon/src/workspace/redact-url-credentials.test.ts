@@ -112,6 +112,14 @@ test.each([
     'https://[redacted]\ntail@mirror.test/repo',
   ],
   ['a host with a port', 'https://mirror.test:9418/repo', 'https://mirror.test:9418/repo'],
+  ['a password of dots and no at sign', 'https://lark:...', 'https://[redacted]'],
+  ['a bare double slash after dots', '...//lark:amber@mirror.test/repo', '...//mirror.test/repo'],
+  ['a space after the scheme', 'https: tail@mirror.test/repo', 'https:[redacted]'],
+  [
+    'a carriage return that ends the URL',
+    'https://mirror.test/repo\rnext lark@host',
+    'https://mirror.test/repo\rnext lark@host',
+  ],
 ])('#redactURLCredentials handles %s', (_name, text, expected) => {
   expect(redactURLCredentials(text)).toBe(expected);
 });

@@ -1,15 +1,18 @@
 // A password may hold a space, a quote or an `@`, so a URL's end can't be found by parsing. When
 // an `@` follows the URL on its line, everything up to the word that holds the last one goes.
 export function redactURLCredentials(text: string): string {
+  // The capture group keeps each line break, so a carriage return ends a line as a newline does.
   return text
-    .split('\n')
-    .map((line) => redactLine(line))
-    .join('\n');
+    .split(/(?<lineBreak>\r\n|\r|\n)/u)
+    .map((part, index) => (index % 2 === 0 ? redactLine(part) : part))
+    .join('');
 }
 
 // A URL starts at any `scheme:`, slashes or not, or at a bare `//`. Whitespace ends it, as RFC 3986
-// allows none in a URL.
-const URL_START = /(?<![\w+.-])(?:[a-z][a-z\d+.-]*:[/\\]*(?=\S)|\/\/(?=\S))/giu;
+// allows none in a URL. Only a well-known scheme may be followed by whitespace, so a `reason: text`
+// in a log line does not start one.
+const URL_START =
+  /(?<![\w+.-])(?:(?:https?|ssh|git|ftps?|file):[/\\]*|[a-z][a-z\d+.-]*:[/\\]*(?=\S))|\/\/(?=\S)/giu;
 
 function redactLine(line: string): string {
   let output = '';
@@ -49,6 +52,13 @@ const TRAILING_PUNCTUATION = /['"),.:;>\]]+$/u;
 
 // Punctuation after a query, a fragment or a redacted URL may belong to the secret, so it goes too.
 function redactWord(word: string, scheme: string): string {
+  // A password may end in punctuation, so the colon check reads the word before it is trimmed.
+  const bareAuthority = word.slice(scheme.length).split(/[/\\?#@]/u)[0] ?? '';
+
+  if (!word.includes('@') && /:(?!\d+$)/u.test(bareAuthority)) {
+    return `${scheme}[redacted]`;
+  }
+
   const suffix = TRAILING_PUNCTUATION.exec(word)?.[0] ?? '';
   const url = word.slice(0, word.length - suffix.length);
   const at = url.lastIndexOf('@');
