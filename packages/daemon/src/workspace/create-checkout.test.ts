@@ -16,6 +16,7 @@ import { createTempDir } from '@zgeoff/testing/fs';
 import { $ } from 'bun';
 import { buildStubLocalProvider } from '../test-utils/build-stub-local-provider';
 import { startGitHTTPServer } from '../test-utils/start-git-http-server';
+import { EMPTY_DIR_SCRIPT } from './empty-guest-directory';
 import { materializeWorkspace } from './materialize-workspace';
 
 async function setupTest() {
@@ -197,6 +198,31 @@ test('it clones as it does today when the provider defines no cloneSource', asyn
   expect(ctx.server.requests).toStrictEqual([]);
   expect(ctx.timer.formatSteps()).toInclude('guest-clone');
   expect(ctx.timer.formatSteps()).not.toInclude('clone-source');
+});
+
+test('it uploads from the daemon when the provider defines no cloneSource and both the clone and the cleanup fail', async () => {
+  const ctx = await setupTest();
+
+  const run = ctx.materialize({
+    runCommand: (spec) => {
+      if (spec.argv.includes(EMPTY_DIR_SCRIPT)) {
+        return Promise.resolve({ exitCode: 1, stdout: '', stderr: 'permission denied\n' });
+      }
+
+      return spec.argv.some((arg) => arg.includes('--filter=blob:none'))
+        ? Promise.resolve({ exitCode: 128, stdout: '', stderr: 'fatal: no route\n' })
+        : runLocalCommand(spec);
+    },
+  });
+
+  const materialized = await run.result;
+
+  expect(materialized).toMatchObject({
+    kind: 'ready',
+    workspace: { sha: ctx.git.sha },
+  });
+
+  expect(run.provider.transfers).toHaveLength(1);
 });
 
 test("it takes today's path when the provider answers with no source, and logs the reason without URL secrets", async () => {

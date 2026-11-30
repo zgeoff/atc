@@ -54,6 +54,11 @@ test.each([
     "https://example.test/repo.git':",
   ],
   [
+    'a space after digits at the start of the password',
+    'https://ada:123 pw@example.test/repo.git',
+    "https://example.test/repo.git':",
+  ],
+  [
     'a double quote in the password',
     'https://ada:pa"ss@example.test/repo.git',
     'https://[redacted]',

@@ -25,7 +25,7 @@ export async function readCloneSource(
     return null;
   }
 
-  const answer = await askProvider(provider.cloneSource, request, options.clock ?? systemClock);
+  const answer = await askProvider(provider, request, options.clock ?? systemClock);
 
   if (!answer.ok) {
     writeFallbackLog(options, `the provider gave no clone source: ${answer.reason}`);
@@ -60,7 +60,7 @@ type ProviderAnswer =
   | { readonly ok: false; readonly reason: string };
 
 async function askProvider(
-  cloneSource: NonNullable<ExecutionProvider['cloneSource']>,
+  provider: Pick<ExecutionProvider, 'cloneSource'>,
   request: CloneSourceRequest,
   clock: Pick<Clock, 'schedule'>,
 ): Promise<ProviderAnswer> {
@@ -75,7 +75,11 @@ async function askProvider(
 
   const answer = (async (): Promise<ProviderAnswer> => {
     try {
-      const result = await cloneSource(request);
+      const result = await provider.cloneSource?.(request);
+
+      if (result === undefined) {
+        return { ok: false, reason: 'the provider has no clone source' };
+      }
 
       return result.ok ? { ok: true, source: result } : result;
     } catch (error) {

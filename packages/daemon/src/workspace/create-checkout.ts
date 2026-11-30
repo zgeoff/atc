@@ -168,11 +168,13 @@ async function tryCreateCloneOnTarget(
       `atc: workspace for session ${request.sessionID} could not clone inside its host, so the daemon uploads it: ${redactURLCredentials(clone.reason)}`,
     );
 
+    if (!fromSource) {
+      return { kind: 'upload', pinned: { ...pinned, sha: target.sha } };
+    }
+
     await requireEmptyGuestDirectory(provider, landing);
 
-    return fromSource
-      ? { kind: 'upload', pinned, target }
-      : { kind: 'upload', pinned: { ...pinned, sha: target.sha } };
+    return { kind: 'upload', pinned, target };
   }
 
   return { kind: 'cloned', checkout: target };
