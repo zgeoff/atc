@@ -322,7 +322,6 @@
     "packages/execution/local/src/testing/create-stub-soft-kill-provider.test.ts": 26,
     "packages/config/src/auth/resolve-auth-profiles.test.ts": 25,
     "packages/daemon/src/testing/build-stub-harness-adapter.test.ts": 25,
-    "packages/tui/src/client/xstate-stopped-actor.test.ts": 25,
     "packages/test-utils/src/create-stub-echo-claude.test.ts": 25,
     "packages/test-utils/src/create-stub-failing-agent-adapter.test.ts": 24,
     "packages/harnesses/grok/src/load-grok-name.test.ts": 23,
