@@ -52,7 +52,7 @@
       "@zgeoff/bun-test-extended": "0.2.4",
       "@zgeoff/chex": "0.4.8",
       "@zgeoff/diet": "0.3.3",
-      "@zgeoff/format-codemod": "0.3.6",
+      "@zgeoff/format-codemod": "0.4.0",
       "@zgeoff/kysely-bun-sqlite": "0.3.3",
       "@zgeoff/mcp-auth": "0.3.0",
       "@zgeoff/oxlint-config": "0.11.4",
