@@ -207,9 +207,9 @@ validator such as `jq . ~/.config/atc/config.json`.
 
 ## Clone mirror
 
-An imp target's `cloneMirror` option names a mirror service, a separate program that holds a copy of
-a repository closer to the imps than the repository's own host. With it, a session's workspace
-clones from that copy.
+To make an imp target's sessions clone from a mirror service, add `cloneMirror` to the target. A
+mirror service is a separate program that holds a copy of a repository closer to the imps than the
+repository's own host. Without `cloneMirror`, the target clones from the repository's own URL.
 
 ```json
 {
