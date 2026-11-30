@@ -48,35 +48,44 @@ test.each([
     "https://ada:pa'ss word@example.test/repo.git",
     'https://[redacted]',
   ],
-  [
-    'a space in the password',
-    'https://ada:pa ss@example.test/repo.git',
-    "https://example.test/repo.git':",
-  ],
+  ['a space in the password', 'https://ada:pa ss@example.test/repo.git', 'https://[redacted]'],
   [
     'a space after digits at the start of the password',
     'https://ada:123 pw@example.test/repo.git',
-    "https://example.test/repo.git':",
+    'https://[redacted]',
   ],
   [
     'two spaces in a row in the password',
     'https://ada:pa  ss@example.test/repo.git',
-    "https://example.test/repo.git':",
+    'https://[redacted]',
   ],
   [
     'a space after a colon-led digit run and a second space',
     'https://ada:123  pw@example.test/repo.git',
-    "https://example.test/repo.git':",
+    'https://[redacted]',
   ],
   [
     'a double quote in the password',
     'https://ada:pa"ss@example.test/repo.git',
     'https://[redacted]',
   ],
+  [
+    'an at sign and a space in the password',
+    'https://demo:a@b c@mirror.test/repo',
+    'https://[redacted]',
+  ],
 ])('#redactURLCredentials drops %s', (_name, url, expected) => {
   expect(redactURLCredentials(`unable to access '${url}': refused`)).toBe(
     `unable to access '${expected} refused`,
   );
+});
+
+test('#redactURLCredentials redacts up to a later at sign on the same line, and keeps the next line', () => {
+  expect(
+    redactURLCredentials(
+      'fetch https://example.test/x failed for ada@host\nnext https://example.test/y',
+    ),
+  ).toBe('fetch https://[redacted]\nnext https://example.test/y');
 });
 
 test('#redactURLCredentials leaves text with no URL as it is', () => {
