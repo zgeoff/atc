@@ -56,24 +56,35 @@ test.each([
   expect<unknown>(result).toStrictEqual({ value: output });
 });
 
-test.each<[string, unknown]>([
+test.each<[string, unknown, string[][]]>([
   [
     'neither shape',
     { url: 'git://169.254.77.1:9418/example-org/widgets.git', sha: '68f947421', branch: 'main' },
+    [['ok']],
   ],
-  ['a success that carries a reason', { ok: true, reason: 'no source' }],
-  ['a refusal that carries a url', { ok: false, url: 'git://169.254.77.1:9418/x.git' }],
+  [
+    'a success that carries a reason',
+    { ok: true, reason: 'no source' },
+    [['url'], ['sha'], ['branch']],
+  ],
+  [
+    'a refusal that carries a url',
+    { ok: false, url: 'git://169.254.77.1:9418/x.git' },
+    [['reason']],
+  ],
   [
     'a success with no sha',
     { ok: true, url: 'git://169.254.77.1:9418/example-org/widgets.git', branch: 'main' },
+    [['sha']],
   ],
   [
     'a success with no branch field',
     { ok: true, url: 'git://169.254.77.1:9418/example-org/widgets.git', sha: '68f947421' },
+    [['branch']],
   ],
-])('#cloneMirrorContract.fetch output rejects: %s', async (_label, output) => {
+])('#cloneMirrorContract.fetch output rejects: %s', async (_label, output, paths) => {
   const result =
     await cloneMirrorContract.fetch['~orpc'].outputSchema?.['~standard'].validate(output);
 
-  expect(result).toMatchObject({ issues: expect.any(Array) });
+  expect(result).toMatchObject({ issues: paths.map((path) => ({ path })) });
 });
