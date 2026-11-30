@@ -355,6 +355,9 @@ function setupTest() {
   const reference = new Terminal({ cols: 30, rows: 8, allowProposedApi: true, scrollback: 300 });
   const rebuilt = new Terminal({ cols: 30, rows: 8, allowProposedApi: true, scrollback: 300 });
 
+  const referenceModes = createInputModeTracker();
+  const rebuiltModes = createInputModeTracker();
+
   reference.loadAddon(new UnicodeGraphemesAddon());
   rebuilt.loadAddon(new UnicodeGraphemesAddon());
 
@@ -392,6 +395,10 @@ function setupTest() {
     rebuilt,
     reference,
     readCells,
+    readModes: () => ({
+      reference: { modes: referenceModes.read(), kitty: referenceModes.readKittyStacks() },
+      rebuilt: { modes: rebuiltModes.read(), kitty: rebuiltModes.readKittyStacks() },
+    }),
 
     // The pens are compared as the SGR text they render to, since xterm packs the same colour
     // into different raw fields.
@@ -416,17 +423,22 @@ function setupTest() {
           lineDrawingSlots: internals.lineDrawingSlots,
         };
       }),
-    writeAfter: (data: string) =>
-      Promise.all(
+    writeAfter: (data: string) => {
+      referenceModes.write(data);
+      rebuiltModes.write(data);
+
+      return Promise.all(
         [reference, rebuilt].map(
           (term) =>
             new Promise<void>((resolve) => {
               term.write(data, resolve);
             }),
         ),
-      ),
+      );
+    },
     feed: async (data: string) => {
       model.record(data);
+      referenceModes.write(data);
 
       await new Promise<void>((resolve) => {
         reference.write(data, resolve);
@@ -439,11 +451,9 @@ function setupTest() {
         rebuilt.write(captured.replay, resolve);
       });
 
-      const tracker = createInputModeTracker();
+      rebuiltModes.write(captured.replay);
 
-      tracker.write(captured.replay);
-
-      return { replay: captured.replay, modes: tracker.read() };
+      return { replay: captured.replay };
     },
   };
 }
@@ -508,9 +518,9 @@ test('it replays every input mode with the kitty stack re-created', async () => 
     '\u001B[>1u\u001B[>5u\u001B[?2004h\u001B[?1h\u001B=\u001B[?1002h\u001B[?1006h\u001B[?1004h\u001B[?1007h\u001B[>4;2m\u001B[?2031h',
   );
 
-  const replayed = await ctx.replay();
+  await ctx.replay();
 
-  expect(replayed.modes).toStrictEqual({
+  expect(ctx.readModes().rebuilt.modes).toStrictEqual({
     mouse: 'drag',
     mouseEncoding: 'sgr',
     alternateScroll: true,
@@ -630,24 +640,23 @@ test.each([
   const ctx = setupTest();
 
   await ctx.feed(row.before);
-
-  const replayed = await ctx.replay();
-
+  await ctx.replay();
   await ctx.writeAfter(row.after);
 
   const [expectedScreen, actualScreen] = ctx.readCells('normal');
   const [expectedInternals, actualInternals] = ctx.readInternals();
+  const inputModes = ctx.readModes();
 
   expect({
     screen: actualScreen,
     internals: actualInternals,
     cursor: [ctx.rebuilt.buffer.active.cursorX, ctx.rebuilt.buffer.active.cursorY],
-    modes: replayed.modes,
+    inputModes: inputModes.rebuilt,
   }).toStrictEqual({
     screen: expectedScreen,
     internals: expectedInternals,
     cursor: [ctx.reference.buffer.active.cursorX, ctx.reference.buffer.active.cursorY],
-    modes: replayed.modes,
+    inputModes: inputModes.reference,
   });
 });
 
