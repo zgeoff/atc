@@ -23,7 +23,6 @@ export function startStubCloneMirror(answer: Answer): StubCloneMirror {
   const requests: CloneMirrorFetchInput[] = [];
 
   const router = implement(cloneMirrorContract).router({
-    // oxlint-disable-next-line zgeoff/function-verb -- the contract names its procedure fetch
     fetch: implement(cloneMirrorContract.fetch).handler((call) => {
       requests.push(call.input);
 
