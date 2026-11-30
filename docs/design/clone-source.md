@@ -102,14 +102,14 @@ export const cloneMirrorContract = {
   "targets": {
     "imp-host": {
       "provider": "imp",
-      "cloneMirror": { "url": "http://127.0.0.1:7095/rpc" }
+      "cloneMirror": { "socket": "/run/clone-mirror/rpc.sock" }
     }
   }
 }
 ```
 
-- `url` is the oRPC endpoint of a mirror service, as the daemon reaches it. The client speaks oRPC's
-  RPC protocol, through `RPCLink`.
+- `socket` is the path of the Unix socket a mirror service listens on. The client speaks oRPC's RPC
+  protocol over it, through `RPCLink`.
 
 ## Constraints
 
@@ -139,17 +139,18 @@ The daemon uses a `CloneSource` only when each of these holds:
 A failure leaves the spawn on today's path: `resolveRemoteRef`, then a guest clone from the source's
 own URL, then an upload from the daemon when that clone fails. That path reports a missing ref as
 `ref_not_found`. A repo with submodules or LFS files still fails the spawn as it does today, with no
-fallback.
+fallback. Once the daemon accepts a `CloneSource`, a failed clone from its URL keeps the accepted
+commit: the fallback skips `resolveRemoteRef`.
 
-| Failure                                                                                                 | Outcome                                                 |
-| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `cloneSource` returns `NoCloneSource`, throws, or takes longer than 10 s                                | today's path                                            |
-| the `CloneSource` fails a check above                                                                   | today's path                                            |
-| the guest clone from the `CloneSource` URL fails for any reason but submodules or LFS, or its run fails | the guest empties the workspace, then today's path runs |
-| the clone from the `CloneSource` URL holds submodules or LFS files                                      | the spawn fails as it does today, with no fallback      |
+| Failure                                                                                                 | Outcome                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `cloneSource` returns `NoCloneSource`, throws, or takes longer than 10 s                                | today's path                                                                                                                   |
+| the `CloneSource` fails a check above                                                                   | today's path                                                                                                                   |
+| the guest clone from the `CloneSource` URL fails for any reason but submodules or LFS, or its run fails | the guest empties the workspace, then clones the accepted `sha` from the source's own URL, with today's upload when that fails |
+| the clone from the `CloneSource` URL holds submodules or LFS files                                      | the spawn fails as it does today, with no fallback                                                                             |
 
-- The daemon logs each fallback with the session ID and its reason. It strips any user name or
-  password from a URL in the reason before it logs it.
+- The daemon logs each fallback with the session ID and its reason. It strips any user name,
+  password, query or fragment from a URL in the reason before it logs it.
 - The daemon times the clone from the `CloneSource` URL as a step of its own. The fallback keeps
   today's `resolve-ref` and `guest-clone` steps.
 
@@ -163,6 +164,8 @@ fallback.
   source's own URL still passes today's check against `gitTransports`.
 - The clone keeps no remote and no config value that holds the `CloneSource` URL. git fetches a
   later missing blob from `origin`.
+- The guest checks out `<sha>^{commit}`, then fails the clone unless `HEAD` equals `sha`. A ref
+  named like a commit ID would otherwise win over the commit.
 - The script's blobless clone, its checks and its cleanup stay as they are.
 
 ### The imp provider's client
@@ -170,8 +173,8 @@ fallback.
 - The imp provider defines `cloneSource` only when its target sets `cloneMirror`.
 - The client passes the request to `fetch`, returns the service's answer as it came, and gives up
   after 10 s. It returns a service's `ok: false` as `NoCloneSource`, with the service's reason.
-- The client sends no credential. The operator puts the service where only the daemon reaches its
-  endpoint, and trusts it as the daemon trusts `git ls-remote`.
+- The client sends no credential. The operator puts the socket where only the daemon can connect and
+  only the service can listen, and trusts the service as the daemon trusts `git ls-remote`.
 
 ## Decisions
 
