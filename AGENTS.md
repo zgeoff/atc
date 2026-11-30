@@ -87,6 +87,9 @@ docs/
 - Give a package a second entry point only for a reason, never one per file. The usual reason is
   start-up time: a hook or statusline reporter starts once per event, so it imports a light entry
   that skips the Zod schemas, the protocol contract, and the store.
+- Put a test beside the module it tests. Put a flow across several packages beside the module it
+  tests in the package that wires those packages together, usually `packages/app/src/`. It runs in
+  the unit run, and no repo-root folder holds it.
 - Keep each test helper in `src/test-utils/` of the package that owns what it fakes or builds. Share
   it through the package's `"./test-utils/*"` export. Another package imports it by package name,
   such as `@atc/core/test-utils/get-record`, with the package as a `workspace:*` dev dependency; a

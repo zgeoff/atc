@@ -39,7 +39,6 @@
     "e2e/tui-managed-daemon.test.ts": 3425,
     "e2e/tui-reconnect-legacy.test.ts": 3425,
     "packages/app/src/plugins/shipped-harness-plugins.test.ts": 3280,
-    "packages/app/src/auth/create-passkeys-command.test.ts": 3280,
     "packages/app/src/plugins/load-execution-plugins.test.ts": 2977,
     "e2e/daemon-env.test.ts": 2976,
     "e2e/tui-restart.test.ts": 2882,

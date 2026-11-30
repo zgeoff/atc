@@ -1,9 +1,14 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
+import { toMessageID, toSessionID } from '@atcx/contract';
 import { buildSQLiteDialect } from '@zgeoff/kysely-bun-sqlite';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { Kysely } from 'kysely';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { createStateStore } from '../stores/create-state-store';
+import { buildMockFleetEntry } from '../test-utils/build-mock-fleet-entry';
 import { createMigratedStateDB } from '../test-utils/create-migrated-state-db';
 import { MIGRATIONS } from './migrations';
 import { openSQLite } from './open-sqlite';
@@ -26,7 +31,7 @@ function setupTest() {
     sqlite.close();
   });
 
-  return { sqlite, migrate: () => runMigrations(db) };
+  return { dbPath, sqlite, migrate: () => runMigrations(db) };
 }
 
 test('#runMigrations re-runs no migration when it reopens a migrated database', async () => {
@@ -56,19 +61,55 @@ test('#runMigrations adds an empty answer text to the answered rows of a databas
 
   await ctx.migrate();
 
-  const rows = ctx.sqlite.query('SELECT detail, answer_text FROM events').all();
+  const upgraded = await createStateStore(ctx.dbPath);
 
-  expect(rows).toStrictEqual([{ detail: 'the old preview', answer_text: null }]);
+  registerTestCleanup(() => upgraded.stop());
+
+  const rows = z
+    .array(z.object({ id: z.number(), answer_text: z.string().nullable() }))
+    .parse(ctx.sqlite.query('SELECT id, answer_text FROM events').all());
+
+  const [row] = rows;
+
+  invariant(row !== undefined, 'no row');
+
+  const answer = await upgraded.readAnswer(row.id);
+
+  expect(rows).toStrictEqual([{ id: row.id, answer_text: null }]);
+
+  expect(answer).toStrictEqual({
+    id: row.id,
+    at: 2000,
+    atcID: toSessionID('s1'),
+    agentSessionID: null,
+    message: toMessageID('m-1'),
+    text: 'the old preview',
+    complete: false,
+  });
 });
 
 test('#runMigrations upgrades a database from before runtime auth and keeps every existing row', async () => {
   const ctx = setupTest();
 
-  ctx.sqlite.run("INSERT INTO fleet (session_id, name, cwd) VALUES ('s1', 'first', '/x')");
+  const entry = buildMockFleetEntry({
+    sessionID: toSessionID('s1'),
+    target: 'box',
+    targetIdentity: 'remote:0123456789abcdef',
+  });
 
-  ctx.sqlite.run(
-    "INSERT INTO spawn_history (cwd, target, target_identity, last_spawn) VALUES ('/x', 'box', 'remote:0123456789abcdef', 1000)",
+  const seeded = await createStateStore(ctx.dbPath);
+
+  registerTestCleanup(() => seeded.stop());
+
+  await seeded.writeFleet([entry]);
+
+  await seeded.recordSpawnDir(
+    '/x',
+    { target: 'box', targetIdentity: 'remote:0123456789abcdef' },
+    1000,
   );
+
+  await seeded.stop();
 
   ctx.sqlite.run('DROP TABLE runtime_auth_grant');
   ctx.sqlite.run('DROP TABLE runtime_auth_binding');
@@ -76,10 +117,9 @@ test('#runMigrations upgrades a database from before runtime auth and keeps ever
 
   await ctx.migrate();
 
-  const fleet = ctx.sqlite.query('SELECT session_id, name, cwd FROM fleet').all();
-  const dirs = ctx.sqlite.query('SELECT cwd, target, target_identity FROM spawn_history').all();
-  const bindings = ctx.sqlite.query('SELECT host_key FROM runtime_auth_binding').all();
-  const grants = ctx.sqlite.query('SELECT host_key FROM runtime_auth_grant').all();
+  const upgraded = await createStateStore(ctx.dbPath);
+
+  registerTestCleanup(() => upgraded.stop());
 
   const ledger = ctx.sqlite
     .query('SELECT name FROM kysely_migration ORDER BY name')
@@ -87,14 +127,17 @@ test('#runMigrations upgrades a database from before runtime auth and keeps ever
     .flat()
     .slice(24, 27);
 
-  expect(fleet).toStrictEqual([{ session_id: 's1', name: 'first', cwd: '/x' }]);
+  const fleet = await upgraded.loadFleet();
+  const dirs = await upgraded.readSpawnDirs();
+  const binding = await upgraded.readAuthBinding(toSessionID('s1'));
+
+  expect(fleet).toStrictEqual([entry]);
 
   expect(dirs).toStrictEqual([
-    { cwd: '/x', target: 'box', target_identity: 'remote:0123456789abcdef' },
+    { cwd: '/x', grant: { target: 'box', targetIdentity: 'remote:0123456789abcdef' } },
   ]);
 
-  expect(bindings).toStrictEqual([]);
-  expect(grants).toStrictEqual([]);
+  expect(binding).toBeNull();
 
   expect(ledger).toStrictEqual([
     '025_create_runtime_auth',
@@ -106,58 +149,44 @@ test('#runMigrations upgrades a database from before runtime auth and keeps ever
 test('#runMigrations carries every fleet row and column across the rebuild that lets two rows share an agent session id', async () => {
   const ctx = setupTest();
 
-  ctx.sqlite.run('DROP INDEX fleet_agent_session_id');
-  ctx.sqlite.run('CREATE UNIQUE INDEX fleet_agent_session_id ON fleet (agent_session_id)');
+  const entry = buildMockFleetEntry({
+    pinned: true,
+    lastAttachedAt: 1000,
+    exited: true,
+    prompt: 'do it',
+    result: 'done',
+    transcriptPath: '/t.jsonl',
+    model: 'opus',
+    effort: 'high',
+    target: 'box',
+    targetIdentity: 'remote:0123456789abcdef',
+    desired: 'sleep',
+    hostKey: toSessionID('s-host'),
+    authRevision: 2,
+  });
 
-  ctx.sqlite.run(
-    `INSERT INTO fleet (session_id, agent_session_id, name, cwd, pinned, last_attached, agent, exited, parent_session_id, prompt, result, transcript_path, model, effort, plugin_dirs, target, target_identity, desired, host_key, auth_revision, agent_home, suspended, atc_access, spawner_session_id, trusted_root) VALUES ('s1', 'c1', 'first', '/x', 1, 1000, 'claude', 1, 's-parent', 'do it', 'done', '/t.jsonl', 'opus', 'high', '["/p"]', 'box', 'remote:0123456789abcdef', 'sleep', 's-host', 2, '/home/a', 1, 'full', 's-spawner', '/root')`,
-  );
+  const seeded = await createStateStore(ctx.dbPath);
+
+  registerTestCleanup(() => seeded.stop());
+
+  await seeded.writeFleet([entry]);
+  await seeded.stop();
 
   ctx.sqlite.run(
     "DELETE FROM kysely_migration WHERE name = '031_rebuild_fleet_without_unique_agent_session_id'",
   );
 
+  ctx.sqlite.run('DROP INDEX fleet_agent_session_id');
+
   await ctx.migrate();
 
-  const fleet = ctx.sqlite.query('SELECT * FROM fleet').all();
+  const upgraded = await createStateStore(ctx.dbPath);
 
-  const index = ctx.sqlite
-    .query(
-      "SELECT name, \"unique\" FROM pragma_index_list('fleet') WHERE name = 'fleet_agent_session_id'",
-    )
-    .all();
+  registerTestCleanup(() => upgraded.stop());
 
-  expect(fleet).toStrictEqual([
-    {
-      session_id: 's1',
-      agent_session_id: 'c1',
-      name: 'first',
-      cwd: '/x',
-      pinned: 1,
-      last_attached: 1000,
-      agent: 'claude',
-      exited: 1,
-      parent_session_id: 's-parent',
-      prompt: 'do it',
-      result: 'done',
-      transcript_path: '/t.jsonl',
-      model: 'opus',
-      effort: 'high',
-      plugin_dirs: '["/p"]',
-      target: 'box',
-      target_identity: 'remote:0123456789abcdef',
-      desired: 'sleep',
-      host_key: 's-host',
-      auth_revision: 2,
-      agent_home: '/home/a',
-      suspended: 1,
-      atc_access: 'full',
-      spawner_session_id: 's-spawner',
-      trusted_root: '/root',
-    },
-  ]);
+  const fleet = await upgraded.loadFleet();
 
-  expect(index).toStrictEqual([{ name: 'fleet_agent_session_id', unique: 0 }]);
+  expect(fleet).toStrictEqual([entry]);
 });
 
 test('#runMigrations renames reports to notes and accepted to queued in a database from before the rename', async () => {

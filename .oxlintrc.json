@@ -63,13 +63,7 @@
       // the system clock itself, tests, test helpers, and tooling read the
       // wall clock directly; an override replaces the rule's options, so it
       // repeats the spawn entry
-      "files": [
-        "**/*.test.ts",
-        "packages/**/src/test-utils/**",
-        "e2e/**",
-        "integration/**",
-        "scripts/**"
-      ],
+      "files": ["**/*.test.ts", "packages/**/src/test-utils/**", "e2e/**", "scripts/**"],
       "rules": {
         "no-restricted-properties": [
           "error",

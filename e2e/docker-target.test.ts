@@ -4,12 +4,10 @@ import { join } from 'node:path';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { getString } from '@atc/core/test-utils/get-string';
 import { resolveATCCommand } from '@atc/core/test-utils/resolve-atc-command';
-import {
-  collectSessionContainers,
-  readDockerLines,
-  runDocker,
-} from '@atc/execution-docker/docker-cli';
+import { collectSessionContainers } from '@atc/execution-docker/test-utils/collect-session-containers';
 import { createStandInImage } from '@atc/execution-docker/test-utils/create-stand-in-image';
+import { readDockerLines } from '@atc/execution-docker/test-utils/read-docker-lines';
+import { runDocker } from '@atc/execution-docker/test-utils/run-docker';
 import { startDaemonProcess } from '@atc/lifecycle/test-utils/start-daemon-process';
 import { waitForEvent } from '@atc/protocol/test-utils/wait-for-event';
 import type { DaemonEvent } from '@atcx/contract';

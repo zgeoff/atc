@@ -249,15 +249,9 @@ test("it gives a remote Claude session the entry's env and settings env in its s
   );
 });
 
-// Bun 1.4.2's skipIf takes a boolean and has no in-body skip, so the probe runs when the file loads.
-const isBrokered = await fetch('https://api.github.com/user', {
-  signal: AbortSignal.timeout(10_000),
-}).then(
-  (response) => response.ok,
-  () => false,
-);
-
-test.skipIf(!isBrokered)(
+// Only an imp host brokers api.github.com, and it sets OP_CONNECT_HOST; a network probe at load
+// would hold up every test of the file.
+test.skipIf(process.env['OP_CONNECT_HOST'] === undefined)(
   'it gives a session on an imp a placeholder that the session sends to a brokered host, which accepts it',
   async () => {
     const temporaryDirectory = createTempDir('atc-brokered-placeholder-');
