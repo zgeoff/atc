@@ -16,6 +16,8 @@ export interface ExecutionProvider {
 
   readonly cloneOnTarget?: boolean;
 
+  readonly cloneSource?: (request: CloneSourceRequest) => Promise<CloneSource | NoCloneSource>;
+
   readonly hostGitIdentity?: boolean;
 
   readonly guestWorkspaceTrust?: boolean;
@@ -52,6 +54,24 @@ export interface ExecutionProvider {
   readonly destroyHost: (host: string) => Promise<void>;
 
   readonly dispose: () => void | Promise<void>;
+}
+
+export interface CloneSourceRequest {
+  readonly url: string;
+  readonly ref: string;
+  readonly sha?: string;
+}
+
+export interface CloneSource {
+  readonly ok: true;
+  readonly url: string;
+  readonly sha: string;
+  readonly branch: string | null;
+}
+
+export interface NoCloneSource {
+  readonly ok: false;
+  readonly reason: string;
 }
 
 export interface HostRequest {

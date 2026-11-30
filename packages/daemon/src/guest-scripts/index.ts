@@ -14,12 +14,14 @@ import { WORKSPACE_CHECK_SCRIPT } from '../sessions/run-workspace-check';
 import { CLAIM_DIR_SCRIPT } from '../workspace/claim-landing';
 import { ASKPASS_SCRIPT } from '../workspace/create-git-askpass';
 import { GUEST_CLONE_SCRIPT } from '../workspace/create-guest-clone';
+import { EMPTY_DIR_SCRIPT } from '../workspace/empty-guest-directory';
 import { VERIFY_SCRIPT } from '../workspace/verify-target-head';
 
 export const DAEMON_GUEST_SCRIPTS = {
   ASKPASS_SCRIPT,
   CLAIM_DIR_SCRIPT,
   DIR_BYTES_SCRIPT,
+  EMPTY_DIR_SCRIPT,
   GUEST_CLONE_SCRIPT,
   LIST_SUBDIRS_SCRIPT,
   PLACE_COPY_SCRIPT,

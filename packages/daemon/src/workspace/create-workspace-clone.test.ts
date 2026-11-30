@@ -384,3 +384,56 @@ test('it checks out without running a filter from the host global git config', a
   expect(existsSync(marker)).toBeFalse();
   expect(readme).toBe('hello\n');
 });
+
+test('it checks out the commit a ref names when a branch carries the name of that commit ID', async () => {
+  const ctx = await setupTest();
+
+  const pinned = await $`git rev-parse HEAD`
+    .env(ctx.env)
+    .cwd(ctx.work)
+    .text()
+    .then((text) => text.trim());
+
+  await writeFile(join(ctx.work, 'README.md'), 'moved\n');
+
+  await $`git commit -q -am moved`.env(ctx.env).cwd(ctx.work).quiet();
+  await $`git branch ${pinned}`.env(ctx.env).cwd(ctx.work).quiet();
+  await $`git push -q origin ${pinned} main`.env(ctx.env).cwd(ctx.work).quiet();
+  await $`git symbolic-ref HEAD refs/heads/${pinned}`.env(ctx.env).cwd(ctx.upstream).quiet();
+
+  const clone = await createWorkspaceClone({
+    transports: ['https', 'ssh', 'http', 'file'],
+    source: { kind: 'git', url: ctx.upstream, ref: pinned },
+    directory: join(ctx.directory, 'clone'),
+  });
+
+  const head = await $`git rev-parse HEAD`.env(ctx.env).cwd(join(ctx.directory, 'clone')).text();
+
+  expect(clone).toStrictEqual({ ok: true, sha: pinned, branch: null });
+  expect(head.trim()).toBe(pinned);
+});
+
+test('it clones the target it is given and looks up no ref', async () => {
+  const ctx = await setupTest();
+
+  const pushed = await $`git rev-parse HEAD`
+    .env(ctx.env)
+    .cwd(ctx.work)
+    .text()
+    .then((text) => text.trim());
+
+  const clone = await createWorkspaceClone({
+    transports: ['https', 'ssh', 'http', 'file'],
+    source: { kind: 'git', url: ctx.upstream, ref: 'no-such-branch' },
+    target: { sha: pushed, branch: 'main' },
+    directory: join(ctx.directory, 'clone'),
+  });
+
+  const branch = await $`git symbolic-ref --short HEAD`
+    .env(ctx.env)
+    .cwd(join(ctx.directory, 'clone'))
+    .text();
+
+  expect(clone).toStrictEqual({ ok: true, sha: pushed, branch: 'main' });
+  expect(branch.trim()).toBe('main');
+});

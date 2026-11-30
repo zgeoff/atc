@@ -69,6 +69,43 @@ an imp, for a source with a token variable, whose token stays on the daemon's ho
 after a clone inside the imp fails. The image holds no git identity, so the daemon writes the daemon
 host's git name and email into the checkout.
 
+An execution provider can define `cloneSource`, to name a copy of the repository that is closer to
+the host, such as a mirror on the same machine. The daemon asks only where it clones on the target:
+the provider sets `cloneOnTarget`, the source is git, and the source has no credential. It asks
+inside the `resolve-ref` step and gives the provider a limited time to answer, which
+[read-clone-source.ts](../../../packages/daemon/src/workspace/read-clone-source.ts) sets. The
+request and answer shapes live in [the design](../../design/clone-source.md). When the answer passes
+its checks, the daemon skips the ref lookup and clones from the answer's URL. The checks hold when:
+
+- the answer's commit is a full commit ID, equal to the ref when the ref is one and else to the
+  pinned commit when there is one;
+- its branch is null for a ref that is a commit ID, and else null or a valid branch name with no
+  `refs/` prefix;
+- its URL is a `git://`, `http://` or `https://` URL of the form `scheme://host/path`, with no user
+  name, password, query, fragment, backslash or whitespace, because git and the URL parser read
+  those differently.
+
+The clone from a source is the blobless clone above, with two differences. It adds the URL's scheme
+to the protocols git may use for that one clone, and it sets `origin` to the repository's own URL
+once it has cloned, so no remote and no config value keeps the source's URL. The clone checks out
+`<commit>^{commit}` and fails unless HEAD is that commit, because a branch named like a commit ID
+would win over the commit otherwise. The daemon's own clone checks out the commit the same way. The
+daemon times the clone from a source as its own `clone-source` step.
+
+The daemon logs each failure below with the session ID and the reason, with user names, passwords,
+queries and fragments stripped from any URL in it. Each one falls back, except a clone that holds
+submodules or LFS files, which fails the spawn:
+
+- A provider that answers with no source, throws, answers too late or fails a check sends the spawn
+  down the path above, from the ref lookup on.
+- A clone from the source that fails for any other reason than submodules or LFS files empties the
+  directory and clones the answer's commit from the repository's own URL in the `guest-clone` step,
+  with no ref lookup. The upload follows when that clone fails, with the same commit and no ref
+  lookup. When the host cannot empty the directory, the daemon logs it and the upload follows, with
+  no second clone.
+- A clone from the source that holds submodules or LFS files fails the spawn, as any other clone
+  does.
+
 A git command whose output stays open after git exits, because a helper it started still holds it,
 fails its step with `git_output_open` after a bounded wait. Each git command leads its own process
 group, so the kill reaches those helpers.
