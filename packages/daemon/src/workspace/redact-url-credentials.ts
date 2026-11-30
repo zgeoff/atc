@@ -17,13 +17,13 @@ export function redactURLCredentials(text: string): string {
     const at = match.lastIndexOf('@');
 
     if (at !== -1 && /[/?#'"]/u.test(match.slice(schemeEnd, at))) {
-      return `${scheme}[redacted]${suffix}`;
+      return `${scheme}[redacted]`;
     }
 
     const hostAndPath = match.slice(Math.max(at + 1, schemeEnd));
     const end = hostAndPath.search(/[?#]/u);
 
-    // A query or fragment may end in punctuation that belongs to the secret, so drop the suffix.
+    // Punctuation after a query, a fragment or a redacted URL may belong to the secret, so drop it.
     return end === -1
       ? `${scheme}${hostAndPath}${suffix}`
       : `${scheme}${hostAndPath.slice(0, end)}`;

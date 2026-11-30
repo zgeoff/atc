@@ -5,18 +5,18 @@ test.each([
   [
     'a user name and password',
     'https://ada:pw@example.test/repo.git',
-    'https://example.test/repo.git',
+    "https://example.test/repo.git':",
   ],
-  ['a user name alone', 'git://ada@example.test/repo.git', 'git://example.test/repo.git'],
+  ['a user name alone', 'git://ada@example.test/repo.git', "git://example.test/repo.git':"],
   [
     'a closing parenthesis in the password',
     'https://ada:pw)tail@example.test/repo.git',
-    'https://example.test/repo.git',
+    "https://example.test/repo.git':",
   ],
   [
     'a backslash before the user name',
     String.raw`https://\ada:pw@example.test/repo.git`,
-    'https://example.test/repo.git',
+    "https://example.test/repo.git':",
   ],
   [
     'a question mark in the password',
@@ -51,7 +51,7 @@ test.each([
   [
     'a space in the password',
     'https://ada:pa ss@example.test/repo.git',
-    'https://example.test/repo.git',
+    "https://example.test/repo.git':",
   ],
   [
     'a double quote in the password',
@@ -60,7 +60,7 @@ test.each([
   ],
 ])('#redactURLCredentials drops %s', (_name, url, expected) => {
   expect(redactURLCredentials(`unable to access '${url}': refused`)).toBe(
-    `unable to access '${expected}': refused`,
+    `unable to access '${expected} refused`,
   );
 });
 
