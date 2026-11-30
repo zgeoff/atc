@@ -2,13 +2,13 @@
 
 - **Status:** draft
 
-A session on an imp target clones its workspace inside the new imp, from the repo's own URL. On one
-imp host, over 17 spawns, the ref lookup and that clone took a median 7.4 s of a 9.4 s spawn. An
-execution provider can now name a closer copy of the repo, such as a mirror on the same host, and
-the target clones from it in place of the ref lookup and the clone from GitHub. The imp provider
-gets that copy from a mirror service, a separate program that atc reaches through an oRPC contract
-that atc publishes. A prototype on one imp host did the same work in about 2.9 s: a mirror fetch of
-0.8 s, a blobless clone of 0.5 s and a checkout of 1.6 s.
+For a session on an imp target, atc clones the workspace inside the new imp, from the repo's own
+URL. On one imp host, over 17 spawns, the ref lookup and that clone took a median 7.4 s of a 9.4 s
+spawn. An execution provider can now name a closer copy of the repo, such as a mirror on the same
+host, and atc clones from that copy in place of the ref lookup and the clone from GitHub. The imp
+provider gets that copy from a mirror service, a separate program that atc reaches through an oRPC
+contract that atc publishes. A prototype on one imp host did the same work in about 2.9 s: a mirror
+fetch of 0.8 s, a blobless clone of 0.5 s and a checkout of 1.6 s.
 
 Once the owner approves this design, build each part below from it. Read
 [workspaces](../architecture/execution/workspaces.md) for today's clone, which this design changes.
@@ -31,7 +31,8 @@ flowchart LR
 | 2     | the `cloneSource` hook on `ExecutionProvider`, and the guest clone from the source it names |
 | 3     | the `cloneMirror` imp target option, and the imp provider's mirror client                   |
 
-Each part ships alone. A target clones as it does today until its config sets `cloneMirror`.
+Each part ships alone. atc clones on a target as it does today until the target's config sets
+`cloneMirror`.
 
 ## Contracts
 
@@ -114,13 +115,13 @@ export const cloneMirrorContract = {
 
 ### Where the daemon asks for a source
 
-- The daemon calls `cloneSource` only where it clones on the target today: the provider sets
-  `cloneOnTarget`, the source is git, and the source has no credential.
+- The daemon calls `cloneSource` only where it clones on the target today, which is when the
+  provider sets `cloneOnTarget`, the source is git, and the source has no credential.
 - The daemon calls `cloneSource` inside the `resolve-ref` step, with a 10 s limit, and skips
   `resolveRemoteRef` when the call returns a `CloneSource` that passes the checks below.
 - The daemon also calls `cloneSource` when the source pins a commit or its ref is a commit ID,
   because the closer copy still speeds the clone.
-- A provider with no `cloneSource` clones as it does today.
+- For a provider with no `cloneSource`, the daemon clones as it does today.
 
 ### The checks on a `CloneSource`
 
@@ -157,10 +158,10 @@ fallback.
 - The guest clone script takes two URLs: the one it clones from, and the source's own URL, which it
   sets as `origin`'s URL. Today both are the source's own URL.
 - For a clone from the `CloneSource` URL, `GIT_ALLOW_PROTOCOL` is the operator's `gitTransports`
-  without ssh, as today, plus the `CloneSource` URL's scheme. The scheme goes in whatever
+  without ssh, as today, plus the `CloneSource` URL's scheme. The guest allows the scheme whatever
   `gitTransports` holds, because the operator configured the provider that named the URL. The
   source's own URL still passes today's check against `gitTransports`.
-- The clone keeps no remote and no config value that names the `CloneSource` URL. git fetches a
+- The clone keeps no remote and no config value that holds the `CloneSource` URL. git fetches a
   later missing blob from `origin`.
 - The script's blobless clone, its checks and its cleanup stay as they are.
 
@@ -174,9 +175,8 @@ fallback.
 
 ## Decisions
 
-- **The provider names the source.** Only the provider knows what its hosts can reach, so a mirror
-  on an imp host, a cache near a sprite and a bare repo beside a local daemon each fit the same
-  hook.
+- **The provider names the source.** Only the provider knows what its hosts can reach. One hook fits
+  a mirror on an imp host, a cache near a sprite and a bare repo beside a local daemon.
 - **The mirror is a separate service.** It needs storage, upkeep and a server that hosts reach, and
   those belong to whoever runs the hosts. atc owns only the contract and the client.
 - **The source's answer replaces the ref lookup.** A mirror that fetches before it answers is as
