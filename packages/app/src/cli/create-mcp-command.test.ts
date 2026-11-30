@@ -29,7 +29,8 @@ test('it reads a session record through a tool call', async () => {
     build: stub.daemon.build,
   });
 
-  const ctx = await { home: stub.home, daemon: stub.daemon, mcp };
+  const ctx = { home: stub.home, daemon: stub.daemon, mcp };
+
   const session = await ctx.mcp.spawnSession({ cwd: ctx.home, prompt: 'say hi' });
   const read = await ctx.mcp.sendToolCall('atc_session_get', { session });
 
@@ -52,7 +53,7 @@ test('it pages a session transcript through a tool call', async () => {
     build: stub.daemon.build,
   });
 
-  const ctx = await { home: stub.home, daemon: stub.daemon, mcp };
+  const ctx = { home: stub.home, daemon: stub.daemon, mcp };
 
   writeFileSync(
     join(ctx.home, 'fake-transcript.jsonl'),
@@ -101,7 +102,8 @@ test('it reads fleet events through a tool call', async () => {
     build: stub.daemon.build,
   });
 
-  const ctx = await { home: stub.home, daemon: stub.daemon, mcp };
+  const ctx = { home: stub.home, daemon: stub.daemon, mcp };
+
   const session = await ctx.mcp.spawnSession({ cwd: ctx.home });
   const read = await ctx.mcp.sendToolCall('atc_events_read', { waitMs: 4000 });
 
@@ -117,7 +119,8 @@ test('it returns the whole text of a note its event previews, and the preview on
     build: stub.daemon.build,
   });
 
-  const ctx = await { home: stub.home, daemon: stub.daemon, mcp };
+  const ctx = { home: stub.home, daemon: stub.daemon, mcp };
+
   const session = await ctx.mcp.spawnSession({ cwd: ctx.home });
 
   const whole = `${'option '.repeat(150)}end`;
@@ -182,7 +185,8 @@ test('it ends an events long-poll with no events when its wait runs out', async 
     build: stub.daemon.build,
   });
 
-  const ctx = await { home: stub.home, daemon: stub.daemon, mcp };
+  const ctx = { home: stub.home, daemon: stub.daemon, mcp };
+
   const polled = await ctx.mcp.sendToolCall('atc_events_read', { waitMs: 100 });
 
   expect(polled).toStrictEqual({
@@ -200,8 +204,7 @@ test('it answers a session list while an events long-poll is still waiting', asy
     build: stub.daemon.build,
   });
 
-  const ctx = await { home: stub.home, daemon: stub.daemon, mcp };
-
+  const ctx = { home: stub.home, daemon: stub.daemon, mcp };
   const poll = ctx.mcp.sendToolCall('atc_events_read', { waitMs: 4000 });
   const list = ctx.mcp.sendToolCall('atc_sessions_list', {});
 
@@ -222,8 +225,7 @@ test('it ends an events long-poll when a session starts', async () => {
     build: stub.daemon.build,
   });
 
-  const ctx = await { home: stub.home, daemon: stub.daemon, mcp };
-
+  const ctx = { home: stub.home, daemon: stub.daemon, mcp };
   const poll = ctx.mcp.sendToolCall('atc_events_read', { waitMs: 4000 });
 
   const session = await ctx.mcp.spawnSession({ cwd: ctx.home });
@@ -257,7 +259,7 @@ test('it reports a rename it skipped because the agent named the session itself'
     build: stub.daemon.build,
   });
 
-  const ctx = await { home: stub.home, mcp };
+  const ctx = { home: stub.home, mcp };
 
   writeFileSync(
     join(ctx.home, 'fake-transcript.jsonl'),
@@ -301,7 +303,8 @@ test('it renames a session the agent has not named', async () => {
     build: stub.daemon.build,
   });
 
-  const ctx = await { home: stub.home, mcp };
+  const ctx = { home: stub.home, mcp };
+
   const session = await ctx.mcp.spawnSession({ cwd: ctx.home, name: 'typed' });
   const updated = await ctx.mcp.sendToolCall('atc_session_update', { session, name: 'from-mcp' });
   const listed = await ctx.mcp.sendToolCall('atc_sessions_list', {});
@@ -322,7 +325,8 @@ test("it adds to a session's scope through the MCP tool from outside the session
     build: stub.daemon.build,
   });
 
-  const ctx = await { home: stub.home, daemon: stub.daemon, fixture, mcp };
+  const ctx = { home: stub.home, daemon: stub.daemon, fixture, mcp };
+
   const session = await ctx.mcp.spawnSession({ cwd: ctx.fixture.work, name: 'worker' });
 
   const added = await ctx.mcp.sendToolCall('atc_session_scope_add', {
@@ -349,7 +353,8 @@ test("it refuses the session's own MCP identity when it adds to its own scope", 
     build: stub.daemon.build,
   });
 
-  const ctx = await { home: stub.home, daemon: stub.daemon, fixture, mcp };
+  const ctx = { home: stub.home, daemon: stub.daemon, fixture, mcp };
+
   const session = await ctx.mcp.spawnSession({ cwd: ctx.fixture.work, name: 'worker' });
 
   const own = await startInProcessMCP({
@@ -527,7 +532,8 @@ test('it nests a spawn from inside a session under that session', async () => {
     build: stub.daemon.build,
   });
 
-  const ctx = await { home: stub.home, daemon: stub.daemon, mcp };
+  const ctx = { home: stub.home, daemon: stub.daemon, mcp };
+
   const wrangler = await ctx.mcp.spawnSession({ cwd: ctx.home, name: 'wrangler' });
 
   const inner = await startInProcessMCP({
@@ -550,7 +556,8 @@ test('it spawns a top-level session from inside a session when detached is set',
     build: stub.daemon.build,
   });
 
-  const ctx = await { home: stub.home, daemon: stub.daemon, mcp };
+  const ctx = { home: stub.home, daemon: stub.daemon, mcp };
+
   const wrangler = await ctx.mcp.spawnSession({ cwd: ctx.home, name: 'wrangler' });
 
   const inner = await startInProcessMCP({
@@ -578,7 +585,8 @@ test('it leaves a detached spawn unpinned and forgettable when its caller is pin
     build: stub.daemon.build,
   });
 
-  const ctx = await { home: stub.home, daemon: stub.daemon, mcp };
+  const ctx = { home: stub.home, daemon: stub.daemon, mcp };
+
   const wrangler = await ctx.mcp.spawnSession({ cwd: ctx.home, name: 'wrangler' });
 
   const inner = await startInProcessMCP({
@@ -617,7 +625,8 @@ test('it forgets a detached sub-session while its former parent stays pinned', a
     build: stub.daemon.build,
   });
 
-  const ctx = await { home: stub.home, daemon: stub.daemon, mcp };
+  const ctx = { home: stub.home, daemon: stub.daemon, mcp };
+
   const wrangler = await ctx.mcp.spawnSession({ cwd: ctx.home, name: 'wrangler' });
 
   const inner = await startInProcessMCP({
@@ -669,7 +678,8 @@ test('it forgets its own sub-session from inside its pinned session and stays pi
     build: stub.daemon.build,
   });
 
-  const ctx = await { home: stub.home, daemon: stub.daemon, mcp };
+  const ctx = { home: stub.home, daemon: stub.daemon, mcp };
+
   const wrangler = await ctx.mcp.spawnSession({ cwd: ctx.home, name: 'wrangler' });
 
   const inner = await startInProcessMCP({
@@ -704,7 +714,8 @@ test('it refuses a forget from inside another session of a sub-session of a pinn
     build: stub.daemon.build,
   });
 
-  const ctx = await { home: stub.home, daemon: stub.daemon, mcp };
+  const ctx = { home: stub.home, daemon: stub.daemon, mcp };
+
   const wrangler = await ctx.mcp.spawnSession({ cwd: ctx.home, name: 'wrangler' });
 
   const inner = await startInProcessMCP({
@@ -737,7 +748,7 @@ test('it spawns a top-level session when the caller id matches no session', asyn
     build: stub.daemon.build,
   });
 
-  const ctx = await { home: stub.home, daemon: stub.daemon, mcp };
+  const ctx = { home: stub.home, daemon: stub.daemon, mcp };
 
   const stray = await startInProcessMCP({
     socketPath: ctx.daemon.socketPath,
