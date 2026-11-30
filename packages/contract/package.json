@@ -13,6 +13,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./clone-mirror": "./src/clone-mirror/index.ts",
     "./light": "./src/light/index.ts",
     "./schema": "./src/schema/index.ts"
   },

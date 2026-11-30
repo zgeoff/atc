@@ -1,3 +1,28 @@
+// clone-mirror/clone-mirror-contract.d.ts
+import type { ContractRouterClient, InferContractRouterInputs } from '@orpc/contract';
+import { z } from 'zod';
+export declare const cloneMirrorContract: {
+    fetch: import("@orpc/contract").ContractProcedureBuilderWithInputOutput<z.ZodObject<{
+        url: z.ZodString;
+        ref: z.ZodString;
+        sha: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>, z.ZodDiscriminatedUnion<[z.ZodObject<{
+        ok: z.ZodLiteral<true>;
+        url: z.ZodString;
+        sha: z.ZodString;
+        branch: z.ZodNullable<z.ZodString>;
+    }, z.core.$strip>, z.ZodObject<{
+        ok: z.ZodLiteral<false>;
+        reason: z.ZodString;
+    }, z.core.$strip>], "ok">, Record<never, never>, Record<never, never>>;
+};
+export type CloneMirrorClient = ContractRouterClient<typeof cloneMirrorContract>;
+export type CloneMirrorFetchInput = InferContractRouterInputs<typeof cloneMirrorContract>['fetch'];
+export type CloneMirrorFetchOutput = Awaited<ReturnType<CloneMirrorClient['fetch']>>;
+
+// clone-mirror/index.d.ts
+export * from './clone-mirror-contract.js';
+
 // config/agent-list.d.ts
 import { z } from 'zod';
 export declare const AGENT_ENTRY_SCHEMA: z.ZodObject<{
