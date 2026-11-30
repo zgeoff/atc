@@ -5,8 +5,6 @@ type CloneSourceCheck =
   | { readonly ok: true; readonly source: CloneSource; readonly scheme: string }
   | { readonly ok: false; readonly reason: string };
 
-const SOURCE_SCHEMES = new Set(['git:', 'http:', 'https:']);
-
 export function checkCloneSource(
   request: CloneSourceRequest,
   answer: CloneSource,
@@ -31,29 +29,26 @@ export function checkCloneSource(
     return { ok: false, reason: branchReason };
   }
 
-  const url = URL.parse(answer.url);
+  const scheme = findSourceScheme(answer.url);
 
-  if (url === null || !SOURCE_SCHEMES.has(url.protocol)) {
-    return { ok: false, reason: 'its URL is not a git, http or https URL' };
-  }
-
-  if (url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== '') {
-    return { ok: false, reason: 'its URL holds a user name, password, query or fragment' };
+  if (scheme === null) {
+    return { ok: false, reason: 'its URL is not a plain git, http or https URL' };
   }
 
   return {
     ok: true,
     source: { ok: true, url: answer.url, sha: answer.sha, branch: answer.branch },
-    scheme: url.protocol.slice(0, -1),
+    scheme,
   };
 }
 
-// A branch name by git's own rules, as `git check-ref-format --branch` applies them.
+// A branch name by git's own rules, as `git check-ref-format --branch` applies them, except that
+// `refs/` and `HEAD` are never a branch here.
 const INVALID_BRANCH_PATTERNS = [
   /^-/u,
-  /^@$/u,
+  /^HEAD$/u,
   /^\/|\/$|\/\/|\.\.|@\{|\.$/u,
-  /[\s~^:?*[\\]/u,
+  /[ ~^:?*[\\]/u,
   /(?:^|\/)\./u,
   /\.lock(?:\/|$)/u,
 ];
@@ -84,4 +79,18 @@ function isControlCharacter(character: string): boolean {
   const code = character.codePointAt(0) ?? 0;
 
   return code < 0x20 || code === 0x7f;
+}
+
+// Git and the URL parser read a backslash, a lone scheme colon and the end of the authority
+// differently, so the URL must be plain: a host, a path, and nothing git could read as a credential.
+const SOURCE_URL_PATTERN = /^(?<scheme>git|https?):\/\/[^\s\\/?#@]+(?:\/[^\s\\?#]*)?$/u;
+
+function findSourceScheme(url: string): string | null {
+  const match = SOURCE_URL_PATTERN.exec(url);
+
+  if (match === null || [...url].some((character) => isControlCharacter(character))) {
+    return null;
+  }
+
+  return URL.canParse(url) ? (match.groups?.['scheme'] ?? null) : null;
 }

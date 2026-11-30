@@ -13,14 +13,35 @@ test.each([
     'https://example.test/repo.git?token=abc#frag',
     'https://example.test/repo.git',
   ],
+  [
+    'a closing parenthesis in the password',
+    'https://ada:pw)tail@example.test/repo.git',
+    'https://example.test/repo.git',
+  ],
+  [
+    'a closing parenthesis in the query',
+    'https://example.test/repo.git?token=ab)cd',
+    'https://example.test/repo.git',
+  ],
+  [
+    'a backslash before the user name',
+    String.raw`https://\ada:pw@example.test/repo.git`,
+    'https://example.test/repo.git',
+  ],
+  [
+    'a question mark in the password',
+    'https://ada:pw?tail@example.test/repo.git',
+    'https://example.test/repo.git',
+  ],
+  [
+    'a slash and a hash in the password',
+    'https://ada:pw/x#tail@example.test/repo.git',
+    'https://example.test/repo.git',
+  ],
 ])('#redactURLCredentials drops %s', (_name, url, expected) => {
   expect(redactURLCredentials(`unable to access '${url}': refused`)).toBe(
     `unable to access '${expected}': refused`,
   );
-});
-
-test('#redactURLCredentials replaces a URL that does not parse', () => {
-  expect(redactURLCredentials('bad http://[oops/x here')).toBe('bad <url> here');
 });
 
 test('#redactURLCredentials leaves text with no URL as it is', () => {

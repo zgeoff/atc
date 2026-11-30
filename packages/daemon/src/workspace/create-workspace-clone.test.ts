@@ -412,3 +412,28 @@ test('it checks out the commit a ref names when a branch carries the name of tha
   expect(clone).toStrictEqual({ ok: true, sha: pinned, branch: null });
   expect(head.trim()).toBe(pinned);
 });
+
+test('it clones the target it is given and looks up no ref', async () => {
+  const ctx = await setupTest();
+
+  const pushed = await $`git rev-parse HEAD`
+    .env(ctx.env)
+    .cwd(ctx.work)
+    .text()
+    .then((text) => text.trim());
+
+  const clone = await createWorkspaceClone({
+    transports: ['https', 'ssh', 'http', 'file'],
+    source: { kind: 'git', url: ctx.upstream, ref: 'no-such-branch' },
+    target: { sha: pushed, branch: 'main' },
+    directory: join(ctx.directory, 'clone'),
+  });
+
+  const branch = await $`git symbolic-ref --short HEAD`
+    .env(ctx.env)
+    .cwd(join(ctx.directory, 'clone'))
+    .text();
+
+  expect(clone).toStrictEqual({ ok: true, sha: pushed, branch: 'main' });
+  expect(branch.trim()).toBe('main');
+});

@@ -11,6 +11,9 @@ interface CloneRequest {
   readonly directory: string;
   readonly credential?: GitCredential;
 
+  // A commit and branch the caller already holds, so no ref lookup runs.
+  readonly target?: { readonly sha: string; readonly branch: string | null };
+
   readonly transports: readonly string[];
 }
 
@@ -52,7 +55,10 @@ async function createCloneAtRef(
   env: Readonly<Record<string, string>>,
   args: readonly string[],
 ): Promise<CloneRefusal | CreatedClone | IncompleteCheckout> {
-  const target = await resolveRemoteRef(request, env, args);
+  const target =
+    request.target === undefined
+      ? await resolveRemoteRef(request, env, args)
+      : { ok: true as const, ...request.target };
 
   if (!target.ok) {
     return target;

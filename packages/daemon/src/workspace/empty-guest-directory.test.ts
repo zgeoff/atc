@@ -23,7 +23,21 @@ function setupTest() {
 test('it removes every entry of the directory and keeps the directory', async () => {
   const ctx = setupTest();
 
-  await emptyGuestDirectory(ctx.provider, { host: 'h', directory: ctx.directory });
+  const emptied = await emptyGuestDirectory(ctx.provider, { host: 'h', directory: ctx.directory });
 
+  expect(emptied).toStrictEqual({ ok: true });
   expect(readdirSync(ctx.directory)).toStrictEqual([]);
+});
+
+test('it returns the reason when the command exits nonzero', async () => {
+  const ctx = setupTest();
+
+  const provider = buildStubMemoryProvider({
+    kind: 'local-pty',
+    runCommand: () => Promise.resolve({ exitCode: 1, stdout: '', stderr: 'permission denied\n' }),
+  });
+
+  const emptied = await emptyGuestDirectory(provider, { host: 'h', directory: ctx.directory });
+
+  expect(emptied).toStrictEqual({ ok: false, reason: 'permission denied' });
 });

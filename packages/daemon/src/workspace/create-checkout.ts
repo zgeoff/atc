@@ -1,6 +1,7 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { StepTimer } from '@atc/core';
+import type { ExecutionProvider } from '@atc/plugin-api';
 import { AtcError } from '@atcx/contract/light';
 import { createGuestClone } from './create-guest-clone';
 import { createWorkspaceClone } from './create-workspace-clone';
@@ -45,12 +46,12 @@ export async function createCheckout(
     return onTarget.checkout;
   }
 
-  return transferCleanClone(request, deps, { ...options, pinned: onTarget.pinned });
+  return transferCleanClone(request, deps, {
+    ...options,
+    pinned: onTarget.pinned,
+    ...(onTarget.target === undefined ? {} : { target: onTarget.target }),
+  });
 }
-
-// A clone with these refusals fails the spawn, since a clone from the source's own URL would hold
-// the same submodules or LFS files.
-const FINAL_CLONE_CODES = new Set(['has_submodules', 'lfs_unsupported']);
 
 async function tryCreateCloneOnTarget(
   request: MaterializeRequest,
@@ -58,7 +59,7 @@ async function tryCreateCloneOnTarget(
   options: CloneOnTargetOptions,
 ): Promise<
   | { readonly kind: 'cloned'; readonly checkout: Checkout }
-  | { readonly kind: 'upload'; readonly pinned: PinnedSource }
+  | { readonly kind: 'upload'; readonly pinned: PinnedSource; readonly target?: Checkout }
 > {
   const pinned = options.pinned;
   const landing = options.landing;
@@ -118,81 +119,133 @@ async function tryCreateCloneOnTarget(
 
   // The host holds no ssh key, so a clone over ssh would fail there.
   const hostTransports = transports.filter((transport) => transport !== 'ssh');
+  const fromSource = 'accepted' in resolved;
 
-  if ('accepted' in resolved) {
-    const fromSource = await timer
-      .withStep('clone-source', () =>
-        createGuestClone(provider, {
-          host: landing.host,
-          directory: landing.directory,
-          url: resolved.accepted.source.url,
-          originURL: pinned.cloneURL,
-          sha: target.sha,
-          branch: target.branch,
-          transports: [...hostTransports, resolved.accepted.scheme],
-        }),
-      )
-      .catch((error: unknown) => {
-        if (error instanceof AtcError && FINAL_CLONE_CODES.has(error.code)) {
-          throw toDaemonError(error, 'transfer_failed', 'cloning');
-        }
+  if (fromSource) {
+    const attempt = await tryGuestClone(provider, timer, 'clone-source', {
+      host: landing.host,
+      directory: landing.directory,
+      url: resolved.accepted.source.url,
+      originURL: pinned.cloneURL,
+      sha: target.sha,
+      branch: target.branch,
+      transports: [...hostTransports, resolved.accepted.scheme],
+    });
 
-        return {
-          ok: false as const,
-          reason: error instanceof Error ? error.message : String(error),
-        };
-      });
-
-    if (fromSource.ok) {
+    if (attempt.ok) {
       return { kind: 'cloned', checkout: target };
     }
 
-    writeFallbackLog(log, `the clone from the clone source failed: ${fromSource.reason}`);
+    writeFallbackLog(log, `the clone from the clone source failed: ${attempt.reason}`);
 
-    await emptyGuestDirectory(provider, landing).catch(() => {});
+    await requireEmptyGuestDirectory(provider, landing);
   }
 
-  const clone = await timer
-    .withStep('guest-clone', () =>
-      createGuestClone(provider, {
-        host: landing.host,
-        directory: landing.directory,
-        url: pinned.cloneURL,
-        originURL: pinned.cloneURL,
-        sha: target.sha,
-        branch: target.branch,
-        transports: hostTransports,
-      }),
-    )
-    .catch((error: unknown) => {
-      throw toDaemonError(error, 'transfer_failed', 'cloning');
-    });
+  const fallback = {
+    host: landing.host,
+    directory: landing.directory,
+    url: pinned.cloneURL,
+    originURL: pinned.cloneURL,
+    sha: target.sha,
+    branch: target.branch,
+    transports: hostTransports,
+  };
+
+  const clone = fromSource
+    ? await tryGuestClone(provider, timer, 'guest-clone', fallback)
+    : await timer
+        .withStep('guest-clone', () => createGuestClone(provider, fallback))
+        .catch((error: unknown) => {
+          throw toDaemonError(error, 'transfer_failed', 'cloning');
+        });
 
   if (!clone.ok) {
     deps.log(
       `atc: workspace for session ${request.sessionID} could not clone inside its host, so the daemon uploads it: ${redactURLCredentials(clone.reason)}`,
     );
 
-    return { kind: 'upload', pinned: { ...pinned, sha: target.sha } };
+    if ('threw' in clone && clone.threw) {
+      await requireEmptyGuestDirectory(provider, landing);
+    }
+
+    return fromSource
+      ? { kind: 'upload', pinned, target }
+      : { kind: 'upload', pinned: { ...pinned, sha: target.sha } };
   }
 
   return { kind: 'cloned', checkout: target };
 }
 
+type GuestAttempt =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: string; readonly threw: boolean };
+
+// A clone with these refusals fails the spawn, since a clone from the source's own URL would hold
+// the same submodules or LFS files.
+const FINAL_CLONE_CODES = new Set(['has_submodules', 'lfs_unsupported']);
+
+// A clone that fails for any reason but submodules or LFS files falls back, and one that throws
+// may leave files behind.
+async function tryGuestClone(
+  provider: ExecutionProvider,
+  timer: StepTimer,
+  step: string,
+  request: Parameters<typeof createGuestClone>[1],
+): Promise<GuestAttempt> {
+  try {
+    const clone = await timer.withStep(step, () => createGuestClone(provider, request));
+
+    return clone.ok ? clone : { ok: false, reason: clone.reason, threw: false };
+  } catch (error) {
+    if (error instanceof AtcError && FINAL_CLONE_CODES.has(error.code)) {
+      throw toDaemonError(error, 'transfer_failed', 'cloning');
+    }
+
+    return {
+      ok: false,
+      reason: error instanceof Error ? error.message : String(error),
+      threw: true,
+    };
+  }
+}
+
+async function requireEmptyGuestDirectory(
+  provider: ExecutionProvider,
+  landing: Landing,
+): Promise<void> {
+  const emptied = await emptyGuestDirectory(provider, landing).catch((error: unknown) => {
+    throw toDaemonError(error, 'transfer_failed', 'cloning');
+  });
+
+  if (!emptied.ok) {
+    throw new AtcError(
+      'transfer_failed',
+      `cannot empty the workspace after a failed clone: ${emptied.reason}`,
+      { phase: 'cloning' },
+    );
+  }
+}
+
+interface UploadOptions extends CreateCheckoutOptions {
+  // A commit and branch the source named, so the upload runs no ref lookup.
+  readonly target?: Checkout;
+}
+
 async function transferCleanClone(
   request: MaterializeRequest,
   deps: MaterializeDeps,
-  options: CreateCheckoutOptions,
+  options: UploadOptions,
 ): Promise<Checkout> {
   const landing = options.landing;
   const timer = options.timer;
 
-  const clone = await createCleanClone(
-    options.pinned,
-    join(options.staging, 'clone'),
-    options.transports,
+  const clone = await createCleanClone({
+    pinned: options.pinned,
+    directory: join(options.staging, 'clone'),
+    transports: options.transports,
     timer,
-  );
+    target: options.target,
+  });
 
   await rm(options.staging, { recursive: true, force: true });
 
@@ -214,18 +267,27 @@ async function transferCleanClone(
   return { sha: clone.sha, branch: clone.branch };
 }
 
+interface CleanCloneRequest {
+  readonly pinned: PinnedSource;
+  readonly directory: string;
+  readonly transports: readonly string[];
+  readonly timer: StepTimer;
+  readonly target: Checkout | undefined;
+}
+
 interface CleanClone {
   readonly sha: string;
   readonly branch: string | null;
   readonly archive: Uint8Array;
 }
 
-async function createCleanClone(
-  pinned: PinnedSource,
-  directory: string,
-  transports: readonly string[],
-  timer: StepTimer,
-): Promise<CleanClone> {
+async function createCleanClone(request: CleanCloneRequest): Promise<CleanClone> {
+  const pinned = request.pinned;
+  const directory = request.directory;
+  const transports = request.transports;
+  const timer = request.timer;
+  const target = request.target;
+
   const clone = await timer.withStep('clone', () =>
     createWorkspaceClone({
       source: {
@@ -236,6 +298,7 @@ async function createCleanClone(
       },
       directory,
       transports,
+      ...(target === undefined ? {} : { target }),
       ...(pinned.credential === undefined ? {} : { credential: pinned.credential }),
     }),
   );

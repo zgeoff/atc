@@ -80,7 +80,9 @@ when:
   pinned commit when there is one;
 - its branch is null for a ref that is a commit ID, and else null or a valid branch name with no
   `refs/` prefix;
-- its URL is a `git://`, `http://` or `https://` URL with no user name, password, query or fragment.
+- its URL is a `git://`, `http://` or `https://` URL of the form `scheme://host/path`, with no user
+  name, password, query, fragment, backslash or whitespace, because git and the URL parser read
+  those differently.
 
 The clone from a source is the blobless clone above, with two differences. It adds the URL's scheme
 to the protocols git may use for that one clone, and it sets `origin` to the repository's own URL
@@ -96,7 +98,9 @@ and fragments stripped from any URL in it:
   down the path above, from the ref lookup on.
 - A clone from the source that fails for any other reason than submodules or LFS files empties the
   directory and clones the answer's commit from the repository's own URL in the `guest-clone` step,
-  with no ref lookup. The upload follows when that clone fails.
+  with no ref lookup. The upload follows when that clone fails, with the same commit and no ref
+  lookup. When the host cannot empty the directory, the spawn fails, because the upload would unpack
+  over what the failed clone left.
 - A clone from the source that holds submodules or LFS files fails the spawn, as any other clone
   does.
 
