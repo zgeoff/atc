@@ -1,7 +1,7 @@
 import { Body } from './body.tsx';
 import { Face } from './face.tsx';
 import type { FaceState } from './face.tsx';
-import { Ambient, getColor, getURL } from './kit.ts';
+import { kit } from './kit.ts';
 import type { TokenName } from './kit.ts';
 import { buildPalette } from './palette.ts';
 import type { AgentKind, Palette } from './palette.ts';
@@ -72,10 +72,10 @@ export function Agent(props: AgentProps) {
       {props.flicker === undefined ? null : (
         <path
           d={`M0 ${round(-height - size / 2)}L${round(size)} ${round(-height)}L0 ${round(-height + size / 2)}L${round(-size)} ${round(-height)}Z`}
-          fill={getColor('white')}
+          fill={kit.getColor('white')}
           opacity={0}
         >
-          <Ambient
+          <kit.Ambient
             attribute="opacity"
             periodS={props.flicker[0]}
             values={[0, 0.45, 0, 0]}
@@ -91,11 +91,11 @@ export function Agent(props: AgentProps) {
             cx={0}
             cy={round(-height - size * 0.5 - 3)}
             r={2.6}
-            fill={getColor('white')}
-            filter={getURL('glow')}
+            fill={kit.getColor('white')}
+            filter={kit.getURL('glow')}
             opacity={0}
           >
-            <Ambient
+            <kit.Ambient
               attribute="opacity"
               periodS={1.2}
               values={[0, 1, 0, 1, 0, 0]}
@@ -122,7 +122,7 @@ function renderMark(kind: AgentKind, size: number, color: TokenName) {
   const reach = size * 0.44;
 
   if (kind === 'claude') {
-    return <circle r={round(reach * 0.62)} fill={getColor(color)} />;
+    return <circle r={round(reach * 0.62)} fill={kit.getColor(color)} />;
   }
 
   if (kind === 'codex') {
@@ -135,7 +135,7 @@ function renderMark(kind: AgentKind, size: number, color: TokenName) {
         width={round(2 * radius)}
         height={round(2 * radius)}
         fill="none"
-        stroke={getColor(color)}
+        stroke={kit.getColor(color)}
         stroke-width={round(size * 0.12)}
       />
     );
@@ -146,7 +146,7 @@ function renderMark(kind: AgentKind, size: number, color: TokenName) {
   return (
     <path
       d={`M0 ${round(-radius)}L${round(radius * 0.87)} ${round(radius * 0.5)}L${round(-radius * 0.87)} ${round(radius * 0.5)}Z`}
-      fill={getColor(color)}
+      fill={kit.getColor(color)}
     />
   );
 }

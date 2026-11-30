@@ -1,4 +1,4 @@
-import type { Spot } from './layout.ts';
+import type { Spot } from './types.ts';
 
 // A curve that bows `bow` px to the right of its direction of travel at its middle.
 export function buildBowedPath(from: Spot, to: Spot, bow: number): string {

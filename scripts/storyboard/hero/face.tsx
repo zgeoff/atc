@@ -1,4 +1,4 @@
-import { Ambient, getColor } from './kit.ts';
+import { kit } from './kit.ts';
 import type { TokenName } from './kit.ts';
 import { roundTenth } from './round-tenth.ts';
 import { Track } from './track.tsx';
@@ -41,7 +41,7 @@ export function Face(props: FaceProps) {
           width={round(width)}
           height={round(tall)}
           rx={1.5}
-          fill={getColor('screen')}
+          fill={kit.getColor('screen')}
           opacity={0.92}
         />
         {renderState(props, { left, top, width, tall })}
@@ -79,10 +79,10 @@ function renderState(props: FaceProps, screen: Screen) {
           y={round(screen.top + screen.tall * (0.2 + 0.27 * index))}
           width={round(barWidth)}
           height={round(Math.max(1.3, size * 0.08))}
-          fill={getColor(props.lit)}
+          fill={kit.getColor(props.lit)}
           opacity={Number((0.95 - index * 0.15).toFixed(2))}
         >
-          <Ambient
+          <kit.Ambient
             attribute="width"
             periodS={1.6}
             values={[0, round(barWidth), round(barWidth)]}
@@ -107,11 +107,11 @@ function renderState(props: FaceProps, screen: Screen) {
               cx={round(radius * Math.cos(angle))}
               cy={round(radius * Math.sin(angle))}
               r={round(size * 0.07 + 0.3)}
-              fill={getColor(props.lit)}
+              fill={kit.getColor(props.lit)}
               opacity={opacity}
             />
           ))}
-          <Ambient attribute="transform" transform="rotate" periodS={1} values={[0, 360]} />
+          <kit.Ambient attribute="transform" transform="rotate" periodS={1} values={[0, 360]} />
         </g>
       </g>
     );
@@ -125,9 +125,9 @@ function renderState(props: FaceProps, screen: Screen) {
         width={round(screen.width)}
         height={round(screen.tall)}
         rx={1.5}
-        fill={getColor('screenAlert')}
+        fill={kit.getColor('screenAlert')}
       >
-        <Ambient attribute="opacity" periodS={0.8} values={[0.95, 0.1, 0.95]} />
+        <kit.Ambient attribute="opacity" periodS={0.8} values={[0.95, 0.1, 0.95]} />
       </rect>
     );
   }
@@ -139,9 +139,9 @@ function renderState(props: FaceProps, screen: Screen) {
         y={round(screen.top + screen.tall * 0.5)}
         width={round(screen.width * 0.35)}
         height={1.3}
-        fill={getColor('faint')}
+        fill={kit.getColor('faint')}
       >
-        <Ambient
+        <kit.Ambient
           attribute="opacity"
           periodS={4}
           values={[0.3, 1, 0.3]}
@@ -173,7 +173,7 @@ function renderBoot(props: FaceProps, screen: Screen) {
         height={round(barHeight)}
         rx={1}
         fill="none"
-        stroke={getColor(props.lit)}
+        stroke={kit.getColor(props.lit)}
         stroke-opacity={0.5}
         stroke-width={0.8}
       />
@@ -183,7 +183,7 @@ function renderBoot(props: FaceProps, screen: Screen) {
         width={0}
         height={round(barHeight)}
         rx={1}
-        fill={getColor(props.lit)}
+        fill={kit.getColor(props.lit)}
       >
         {props.bootFrom === undefined ? null : (
           <Track

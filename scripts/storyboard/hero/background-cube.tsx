@@ -1,7 +1,7 @@
 import { Agent } from './agent.tsx';
+import { BACKGROUND_SIZE } from './constants.ts';
 import type { FaceState } from './face.tsx';
 import { GlowPad } from './glow-pad.tsx';
-import { BACKGROUND_SIZE } from './layout.ts';
 import type { AgentKind } from './palette.ts';
 
 interface BackgroundCubeProps {

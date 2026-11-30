@@ -1,4 +1,4 @@
-import { Animate } from './kit.ts';
+import { kit } from './kit.ts';
 import type { When } from './when.ts';
 
 export type TrackKey = readonly [offsetS: number, value: string | number];
@@ -21,7 +21,7 @@ export function Track(props: TrackProps) {
   const startS = props.when.offsetS + first;
 
   return (
-    <Animate
+    <kit.Animate
       attribute={props.attribute}
       at={props.when.reference}
       lead={{ steps: -startS / STEP_S }}

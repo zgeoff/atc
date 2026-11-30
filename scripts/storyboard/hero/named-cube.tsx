@@ -1,7 +1,7 @@
 import { Agent } from './agent.tsx';
 import type { AgentFace } from './agent.tsx';
+import { NAMED_SIZE } from './constants.ts';
 import { GlowPad } from './glow-pad.tsx';
-import { NAMED_SIZE } from './layout.ts';
 import type { AgentKind } from './palette.ts';
 import { Squash } from './squash.tsx';
 import type { SquashSpan } from './squash.tsx';

@@ -1,7 +1,7 @@
 import { Body } from './body.tsx';
+import { BEACON, GATEWAY, TOWER_FOOT } from './constants.ts';
 import { formatPoints } from './format-points.ts';
-import { Ambient, getColor } from './kit.ts';
-import { BEACON, GATEWAY, TOWER_FOOT } from './layout.ts';
+import { kit } from './kit.ts';
 import type { Palette } from './palette.ts';
 
 const STONE: Palette = { top: 'stoneTop', left: 'stoneLeft', right: 'stoneRight' };
@@ -15,7 +15,7 @@ export function Tower() {
 
   return (
     <>
-      <ellipse cx={x} cy={foot + 2} rx={20} ry={8} fill={getColor('ground')} opacity={0.35} />
+      <ellipse cx={x} cy={foot + 2} rx={20} ry={8} fill={kit.getColor('ground')} opacity={0.35} />
       <g transform={`translate(${x} ${foot})`}>
         <Body size={14} palette={STONE} height={5} />
       </g>
@@ -37,7 +37,7 @@ export function Tower() {
         y1={foot - 75}
         x2={x}
         y2={BEACON.y + 9}
-        stroke={getColor('mast')}
+        stroke={kit.getColor('mast')}
         stroke-width={1.3}
       />
     </>
@@ -71,7 +71,7 @@ function renderCab(size: number, height: number) {
           left(-1.2, 0.62),
           left(-size + 1.2, 0.62),
         ])}
-        fill={getColor('claudeTop')}
+        fill={kit.getColor('claudeTop')}
         opacity={0.55}
       />
       <polygon
@@ -81,7 +81,7 @@ function renderCab(size: number, height: number) {
           right(size - 1.2, 0.62),
           right(1.2, 0.62),
         ])}
-        fill={getColor('teal')}
+        fill={kit.getColor('teal')}
         opacity={0.38}
       />
       <polygon
@@ -91,12 +91,12 @@ function renderCab(size: number, height: number) {
           left(-size * 0.55, 0.62),
           left(-size + 1.2, 0.62),
         ])}
-        fill={getColor('white')}
+        fill={kit.getColor('white')}
         opacity={0.2}
       >
-        <Ambient attribute="opacity" periodS={2.4} values={[0.05, 0.35, 0.05]} />
+        <kit.Ambient attribute="opacity" periodS={2.4} values={[0.05, 0.35, 0.05]} />
       </polygon>
-      <g stroke={getColor('glassRight')} stroke-width={0.9}>
+      <g stroke={kit.getColor('glassRight')} stroke-width={0.9}>
         {leftMullions.map((x) => (
           <line
             x1={x.toFixed(1)}

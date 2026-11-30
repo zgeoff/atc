@@ -1,5 +1,5 @@
 import { CUT_S, UNIT_S } from './constants.ts';
-import { getColor } from './kit.ts';
+import { kit } from './kit.ts';
 import type { TokenName } from './kit.ts';
 import { Track } from './track.tsx';
 import type { When } from './when.ts';
@@ -27,7 +27,7 @@ export function Ripple(props: RippleProps) {
       rx={4}
       ry={2}
       fill="none"
-      stroke={getColor(props.tone)}
+      stroke={kit.getColor(props.tone)}
       stroke-width={2.2}
       opacity={0}
     >

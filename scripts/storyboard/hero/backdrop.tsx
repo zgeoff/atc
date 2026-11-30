@@ -1,5 +1,5 @@
-import { Ambient, getColor, getURL } from './kit.ts';
-import { GATEWAY, IMPZ, LAPTOP, SPRITES } from './layout.ts';
+import { GATEWAY, IMPZ, LAPTOP, SPRITES } from './constants.ts';
+import { kit } from './kit.ts';
 import { starData } from './star-data.ts';
 
 const LINKS = [
@@ -24,12 +24,12 @@ const LINKS = [
 export function Backdrop() {
   return (
     <>
-      <rect width={1000} height={620} fill={getURL('sky')} />
-      <ellipse cx={300} cy={420} rx={330} ry={190} fill={getURL('nebula')} />
-      <ellipse cx={720} cy={220} rx={300} ry={190} fill={getURL('nebula')} />
+      <rect width={1000} height={620} fill={kit.getURL('sky')} />
+      <ellipse cx={300} cy={420} rx={330} ry={190} fill={kit.getURL('nebula')} />
+      <ellipse cx={720} cy={220} rx={300} ry={190} fill={kit.getURL('nebula')} />
       {starData.map((star) => (
-        <circle cx={star.x} cy={star.y} r={star.radius} fill={getColor('star')}>
-          <Ambient
+        <circle cx={star.x} cy={star.y} r={star.radius} fill={kit.getColor('star')}>
+          <kit.Ambient
             attribute="opacity"
             periodS={star.periodS}
             values={[0.15, 0.8, 0.15]}
@@ -47,12 +47,12 @@ export function Backdrop() {
           <path
             d={`M${fromX} ${fromY} Q ${middleX} ${middleY} ${toX} ${toY}`}
             fill="none"
-            stroke={getColor('link')}
+            stroke={kit.getColor('link')}
             stroke-opacity={0.2}
             stroke-width={1.2}
             stroke-dasharray="2 6"
           >
-            <Ambient attribute="stroke-dashoffset" periodS={1.5} values={[0, -16]} />
+            <kit.Ambient attribute="stroke-dashoffset" periodS={1.5} values={[0, -16]} />
           </path>
         );
       })}
