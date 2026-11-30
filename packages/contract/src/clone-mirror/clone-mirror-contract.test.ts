@@ -50,10 +50,10 @@ test.each([
   ],
   ['a refusal', { ok: false, reason: 'the mirror holds no copy of that repo' }],
 ])('#cloneMirrorContract.fetch output: %s', async (_label, output) => {
-  const result =
+  const result: unknown =
     await cloneMirrorContract.fetch['~orpc'].outputSchema?.['~standard'].validate(output);
 
-  expect<unknown>(result).toStrictEqual({ value: output });
+  expect(result).toStrictEqual({ value: output });
 });
 
 test.each<[string, unknown, string[][]]>([
