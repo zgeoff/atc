@@ -39,12 +39,13 @@ another session's lines read.
 The spawn picker asks the daemon for its agents as it opens and lists only those the daemon reports
 as able to start on some target, so every row is a session that can start. An agent whose binary is
 missing from the daemon's host still shows up when a remote target, such as an imp, can run it, and
-the target step then offers only the targets in that agent's `spawnTargets`. The daemon resolves
-each binary on its own host, so a remote daemon's menu shows what that host and its remote targets
-can run. A picker with one row is no choice, so the flow takes that agent without showing the
-picker. The opening selection is the last agent the owner spawned on purpose, which the daemon
-records when that spawn's agent reports its start, so a fleet restore never changes it. An MCP spawn
-without an agent ignores that value and runs Claude Code.
+the target step then lets the owner pick only a target in that agent's `spawnTargets`. It shows an
+unavailable target too, as a row the owner can't pick. The daemon resolves each binary on its own
+host, so a remote daemon's menu shows what that host and its remote targets can run. A picker with
+one row is no choice, so the flow takes that agent without showing the picker. The opening selection
+is the last agent the owner spawned on purpose, which the daemon records when that spawn's agent
+reports its start, so a fleet restore never changes it. An MCP spawn without an agent ignores that
+value and runs Claude Code.
 
 The target step follows the same rule: it lists only the targets that can run the chosen source, and
 takes the only one without a picker ([targets](../execution/targets.md)).

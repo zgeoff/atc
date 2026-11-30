@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { stripVTControlCharacters } from 'node:util';
 import { parseConfig } from '@atc/config';
 import { buildStubHarnessPlugins } from '@atc/config/test-utils/build-stub-harness-plugins';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
@@ -1950,10 +1951,13 @@ test('it offers only the targets that run the chosen agent when the agent is not
 
   const shown = ctx.terminal.getTextSince(mark);
 
-  expect(shown).toInclude('cloudbox');
-  expect(shown).toInclude('edgebox');
-  expect(shown).not.toInclude('sparebox');
-  expect(shown).not.toInclude('local');
+  const rows = new Set(
+    [...stripVTControlCharacters(shown).matchAll(/(?<id>\w+) {2}(?:imp|local-pty)/gu)].map(
+      (row) => row.groups?.['id'],
+    ),
+  );
+
+  expect([...rows]).toStrictEqual(['cloudbox', 'edgebox']);
 });
 
 test('it leaves an agent that only a remote target runs out of the adopt menu', async () => {
