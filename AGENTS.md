@@ -8,7 +8,8 @@ peer messages, one JSON message per line. `docs/README.md` indexes the docs, and
 ## Required reading
 
 The rules a task needs are not repeated here. Load the skill for the work before starting it. The
-skills are in `.agents/skills/`, and `.claude/skills` links to that folder.
+shared skills are in your agent's own install. This repo's own skills are in `.agents/skills/`, and
+`.claude/skills` links to that folder.
 
 | Skill                | Load before                                                                                            |
 | -------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -26,12 +27,11 @@ skills are in `.agents/skills/`, and `.claude/skills` links to that folder.
 
 When you write or edit a skill:
 
-1. Load the `skill-writing`, `cold-read` and `deslop` skills from `.agents/skills/`. repo-sync
-   delivers them there at the `zgeoff/skills` commit that `zgeoff/tools` pins, so install none of
-   them yourself.
-2. Do every step in the "Check it" section of `.agents/skills/skill-writing/SKILL.md`. In the PR
-   template's Checks section, tick the Deslop and Cold read lines, each with the short hash of the
-   commit you checked, and leave the chex line for CI.
+1. Load the `skill-writing`, `cold-read` and `deslop` skills from your agent's own install. This
+   repo keeps no copy of them.
+2. Do every step in the "Check it" section of the `skill-writing` skill. In the PR template's Checks
+   section, tick the Deslop and Cold read lines, each with the short hash of the commit you checked,
+   and leave the chex line for CI.
 
 ## Repo structure
 
