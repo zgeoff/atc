@@ -96,6 +96,8 @@ if [[ $dry_run == true ]]; then
     const check = contract.checkDaemon({ daemon: 'atc/$version', features: contract.DAEMON_FEATURES });
     if (check.verdict !== 'match') throw new Error('checkDaemon gave ' + check.verdict);
     if (typeof light.resolveAtcPaths !== 'function') throw new Error('$contract/light exports no resolveAtcPaths');
+    const mirror = await import('$contract/clone-mirror');
+    if (typeof mirror.cloneMirrorContract?.fetch?.['~orpc'] !== 'object' || mirror.cloneMirrorContract.fetch['~orpc'] === null) throw new Error('$contract/clone-mirror exports no cloneMirrorContract.fetch');
     console.log('node imports $contract, which exports ' + Object.keys(contract).length + ' names');
     const client = await import('$client');
     const connection = await import('$client/connection');
@@ -111,6 +113,8 @@ if [[ $dry_run == true ]]; then
 import { DAEMON_CONTRACT, HELLO_RESULT_SCHEMA, checkDaemon } from '$contract';
 import type { DaemonEvent, PublishedRecord, SessionID } from '$contract';
 import { SESSION_ENV_NAMES, resolveAtcPaths } from '$contract/light';
+import { cloneMirrorContract } from '$contract/clone-mirror';
+import type { CloneMirrorFetchInput, CloneMirrorFetchOutput } from '$contract/clone-mirror';
 import { AtcError, connect, readDaemonSocketPaths } from '$client';
 import type { AtcClient, ConnectOptions } from '$client';
 import { openDaemonConnection } from '$client/connection';
@@ -123,6 +127,8 @@ export const hello = DAEMON_CONTRACT.daemon.hello;
 export const socket: string = resolveAtcPaths({}).socketPath;
 export const names = SESSION_ENV_NAMES.sessionID;
 export type Read = [DaemonEvent, PublishedRecord, SessionID];
+export const mirrorFetch = cloneMirrorContract.fetch;
+export type MirrorRound = [CloneMirrorFetchInput, CloneMirrorFetchOutput];
 
 export async function watch(options: ConnectOptions): Promise<string[]> {
   await using atc: AtcClient = await connect(options);
