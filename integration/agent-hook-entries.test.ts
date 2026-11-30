@@ -42,6 +42,7 @@ async function setupTest() {
     GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_CONFIG_COUNT: undefined,
+    GIT_CONFIG_PARAMETERS: undefined,
     CLAUDE_PROJECT_DIR: project,
   };
 
