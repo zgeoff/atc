@@ -6,6 +6,11 @@
     "es2024": true
   },
   "rules": {
+    // storyboard loads each scene's tokens.ts and scene.tsx by name, through their default export
+    "zgeoff/file-named-for-export": [
+      "error",
+      { "loaderFiles": [{ "files": ["scripts/storyboard/*/{tokens.ts,scene.tsx}"] }] }
+    ],
     // Bun's synchronous spawn can lose a child's exit and spin its caller
     // forever (oven-sh/bun#34069); an async spawn keeps the caller's event
     // loop and its timeouts alive. The property rule catches access and
@@ -51,8 +56,7 @@
         "allow": ["jest-extended", "**/augment-bun-test.ts", "./point-bun-pty-at-copy"]
       }
     ],
-    "zgeoff/feature-folders": "error",
-    "zgeoff/file-named-for-export": "error"
+    "zgeoff/feature-folders": "error"
   },
   "overrides": [
     {
@@ -76,29 +80,6 @@
           }
         ]
       }
-    },
-    {
-      // storyboard loads each scene's tokens.ts and scene.tsx by name, through their default export
-      "files": ["scripts/storyboard/**"],
-      "rules": {
-        "zgeoff/file-named-for-export": [
-          "error",
-          { "loaderFiles": [{ "files": ["scripts/storyboard/*/{tokens.ts,scene.tsx}"] }] }
-        ]
-      }
-    },
-    {
-      // storyboard writes its two check suites into the scenes folder, beside no module, and the
-      // browser suite registers its tests through describeFrameChecks
-      "files": [
-        "scripts/storyboard/storyboard.test.ts",
-        "scripts/storyboard/storyboard.browser.test.ts"
-      ],
-      "rules": { "zgeoff/test-beside-module": "off" }
-    },
-    {
-      "files": ["scripts/storyboard/storyboard.browser.test.ts"],
-      "rules": { "zgeoff/setup-test-only": "off" }
     },
     {
       // an integration flow crosses packages, so no one module sits beside it
