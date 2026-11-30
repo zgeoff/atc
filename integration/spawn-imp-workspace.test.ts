@@ -306,7 +306,15 @@ test('it clones inside the imp from the mirror that the cloneMirror service name
   const origin = await $`git config remote.origin.url`.env(ctx.env).cwd(destination).text();
 
   expect(stub.requests).toStrictEqual([{ url: ctx.upstream, ref: 'main' }]);
-  expect(server.requests).not.toBeEmpty();
+
+  // A request for info/refs is recorded even when the mirror lacks the repository, so only the
+  // pack request and the absence of a fallback log show that the clone came from the mirror.
+  expect(server.requests).toContain('/mirror.git/git-upload-pack');
+
+  expect(daemon.logs.filter((line) => line.includes('falls back to the repository'))).toStrictEqual(
+    [],
+  );
+
   expect(origin.trim()).toBe(ctx.upstream);
 });
 
