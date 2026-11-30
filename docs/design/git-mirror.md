@@ -7,7 +7,8 @@ A session on an imp target clones its workspace from GitHub inside the new imp. 
 bare mirror of each public GitHub repo on the imp host, fetches into it in place of the ref lookup,
 and the imp clones from the mirror over its bridge to the host. A prototype on geoffcloud, 3 runs
 each, did the same work in about 2.9 s: a host fetch of 0.8 s, a blobless clone from the mirror of
-0.5 s, and a checkout of 1.6 s.
+0.5 s, and a checkout of 1.6 s. A typical spawn then takes about 5 s in place of 9.4 s. The owner
+approves the design, and the builder of each part below starts from it.
 
 ## Shape
 
@@ -100,8 +101,9 @@ IMP_HOST_TCP_PORTS=9418   # comma-separated; empty by default
 
 ### What happens on each failure
 
-Every failure leaves the spawn on the path a target with no mirror takes: `resolveRemoteRef`, then a
-clone from the repo's own URL.
+Each failure but one leaves the spawn on the path a target with no mirror takes: `resolveRemoteRef`,
+then a clone from the repo's own URL. A ref that the freshly fetched mirror lacks fails the spawn
+with `ref_not_found`, as `resolveRemoteRef` would.
 
 | Failure                                                       | Outcome                                                               |
 | ------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -142,9 +144,10 @@ The daemon logs each `no_mirror` reason and each guest mirror failure with the s
 
 ### The mirror's upkeep
 
-- A background `git clone --mirror` writes to a staging directory under `dir`. When it succeeds, the
-  daemon renames it into place, then writes `git-daemon-export-ok` into it. The `git daemon` serves
-  only a directory that holds that file. The daemon removes leftover staging directories at startup.
+- A background clone makes a bare repo in a staging directory under `dir`, sets the fetch refspecs
+  to `refs/heads/*` and `refs/tags/*`, and fetches. When it succeeds, the daemon renames it into
+  place, then writes `git-daemon-export-ok` into it. The `git daemon` serves only a directory that
+  holds that file. The daemon removes leftover staging directories at startup.
 - One background clone runs at a time. It has 10 minutes. It stops at 2 GiB, and the daemon then
   skips that repo for 7 days.
 - The daemon starts no background clone while the mirrors under `dir` total 10 GiB or more.
