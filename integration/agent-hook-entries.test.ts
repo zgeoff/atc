@@ -18,8 +18,8 @@ async function setupTest() {
     cpSync(join(repoDir, '.claude', file), join(project, '.claude', file));
   }
 
-  // the gate skips a skill that no skills folder holds; the hooks run with no HOME, so the
-  // user's own skills stay out
+  // the gate skips a skill that no skills folder holds; the isolated HOME below keeps the
+  // user's own skills out
   mkdirSync(join(project, '.claude/skills/code-style'), { recursive: true });
 
   writeFileSync(
@@ -36,10 +36,16 @@ async function setupTest() {
   writeFileSync(transcriptPath, '');
 
   // the user's git config, such as an init template, must not change which files git reports
-  await run(['git', 'init', '--quiet'], {
-    cwd: project,
-    env: { PATH: process.env['PATH'], HOME: temporaryDirectory.path, GIT_CONFIG_NOSYSTEM: '1' },
-  });
+  const env = {
+    PATH: process.env['PATH'],
+    HOME: temporaryDirectory.path,
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_COUNT: undefined,
+    CLAUDE_PROJECT_DIR: project,
+  };
+
+  await run(['git', 'init', '--quiet'], { cwd: project, env });
 
   const settingsText = readFileSync(join(project, '.claude/settings.json'), 'utf8');
   const commandSchema = z.object({ type: z.literal('command'), command: z.string() });
@@ -69,7 +75,7 @@ async function setupTest() {
     project,
     transcriptPath,
     bashCommands,
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
+    env,
   };
 }
 
