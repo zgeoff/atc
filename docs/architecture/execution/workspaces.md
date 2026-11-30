@@ -72,7 +72,7 @@ host's git name and email into the checkout.
 An execution provider can define `cloneSource`, to name a copy of the repository that is closer to
 the host, such as a mirror on the same machine. The daemon asks only where it clones on the target:
 the provider sets `cloneOnTarget`, the source is git, and the source has no credential. It asks
-inside the `resolve-ref` step and gives the provider 10 seconds to answer, which
+inside the `resolve-ref` step and gives the provider a limited time to answer, which
 [read-clone-source.ts](../../../packages/daemon/src/workspace/read-clone-source.ts) sets. The
 request and answer shapes live in [the design](../../design/clone-source.md). When the answer passes
 its checks, the daemon skips the ref lookup and clones from the answer's URL. The checks hold when:
