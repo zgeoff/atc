@@ -70,8 +70,7 @@ function collectAgentPicks(
     agent.spawnTargets.some((id) => inPlaceTargets.has(id)),
   );
 
-  // With no adoptable agent, keep the spawnable ones so the target step says why nothing adopts.
-  const offered = resume && adoptable.length > 0 ? adoptable : spawnable;
+  const offered = resume ? adoptable : spawnable;
 
   return offered.map((agent) => ({ agent: agent.id, label: agent.label }));
 }

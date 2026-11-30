@@ -1931,6 +1931,13 @@ test('it offers only the targets that run the chosen agent when the agent is not
         default: false,
         capabilities: { transfer: true, run: true },
       },
+      {
+        id: 'sparebox',
+        provider: 'imp',
+        available: true,
+        default: false,
+        capabilities: { transfer: true, run: true },
+      },
     ],
     sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
   });
@@ -1945,6 +1952,7 @@ test('it offers only the targets that run the chosen agent when the agent is not
 
   expect(shown).toInclude('cloudbox');
   expect(shown).toInclude('edgebox');
+  expect(shown).not.toInclude('sparebox');
   expect(shown).not.toInclude('local');
 });
 
@@ -2652,7 +2660,7 @@ test('it shows why no target can run an agent whose broker no target reaches', a
   expect(ctx.daemon.collectSent('session.spawn')).toStrictEqual([]);
 });
 
-test('it shows why no target can adopt when none runs on the daemon host', async () => {
+test('it shows why no agent can adopt when no target runs on the daemon host', async () => {
   const ctx = setupTest();
 
   const picker = createSpawnPicker({
@@ -2662,6 +2670,8 @@ test('it shows why no target can adopt when none runs on the daemon host', async
   });
 
   picker.open(true);
+
+  const mark = ctx.terminal.countChunks();
 
   await ctx.daemon.answer('agents.list', {
     agents: [
@@ -2681,13 +2691,7 @@ test('it shows why no target can adopt when none runs on the daemon host', async
     sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
   });
 
-  await ctx.daemon.answer('sources.list', { source: 'dirs', scope: null, candidates: [] });
-
-  const mark = ctx.terminal.countChunks();
-
-  picker.applyKey(Buffer.from(KEYS.enter));
-
-  expect(ctx.terminal.getTextSince(mark)).toInclude('no target on this host can adopt a session');
+  expect(ctx.terminal.getTextSince(mark)).toInclude('no agent can adopt a session');
   expect(ctx.daemon.collectSent('session.spawn')).toStrictEqual([]);
 });
 
