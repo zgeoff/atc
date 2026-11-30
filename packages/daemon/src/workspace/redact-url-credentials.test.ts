@@ -31,12 +31,17 @@ test.each([
   [
     'a question mark in the password',
     'https://ada:pw?tail@example.test/repo.git',
-    'https://example.test/repo.git',
+    'https://[redacted]',
   ],
   [
     'a slash and a hash in the password',
     'https://ada:pw/x#tail@example.test/repo.git',
-    'https://example.test/repo.git',
+    'https://[redacted]',
+  ],
+  [
+    'text after an at sign in the query',
+    'https://mirror.test/x?q=sample)@tail',
+    'https://[redacted]',
   ],
 ])('#redactURLCredentials drops %s', (_name, url, expected) => {
   expect(redactURLCredentials(`unable to access '${url}': refused`)).toBe(

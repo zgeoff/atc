@@ -59,7 +59,11 @@ async function tryCreateCloneOnTarget(
   options: CloneOnTargetOptions,
 ): Promise<
   | { readonly kind: 'cloned'; readonly checkout: Checkout }
-  | { readonly kind: 'upload'; readonly pinned: PinnedSource; readonly target?: Checkout }
+  | {
+      readonly kind: 'upload';
+      readonly pinned: PinnedSource;
+      readonly target?: Checkout;
+    }
 > {
   const pinned = options.pinned;
   const landing = options.landing;
@@ -156,7 +160,7 @@ async function tryCreateCloneOnTarget(
     : await timer
         .withStep('guest-clone', () => createGuestClone(provider, fallback))
         .catch((error: unknown) => {
-          throw toDaemonError(error, 'transfer_failed', 'cloning');
+          throw toRedactedError(error, 'transfer_failed', 'cloning');
         });
 
   if (!clone.ok) {
@@ -164,9 +168,7 @@ async function tryCreateCloneOnTarget(
       `atc: workspace for session ${request.sessionID} could not clone inside its host, so the daemon uploads it: ${redactURLCredentials(clone.reason)}`,
     );
 
-    if ('threw' in clone && clone.threw) {
-      await requireEmptyGuestDirectory(provider, landing);
-    }
+    await requireEmptyGuestDirectory(provider, landing);
 
     return fromSource
       ? { kind: 'upload', pinned, target }
@@ -176,16 +178,13 @@ async function tryCreateCloneOnTarget(
   return { kind: 'cloned', checkout: target };
 }
 
-type GuestAttempt =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly reason: string; readonly threw: boolean };
+type GuestAttempt = { readonly ok: true } | { readonly ok: false; readonly reason: string };
 
 // A clone with these refusals fails the spawn, since a clone from the source's own URL would hold
 // the same submodules or LFS files.
 const FINAL_CLONE_CODES = new Set(['has_submodules', 'lfs_unsupported']);
 
-// A clone that fails for any reason but submodules or LFS files falls back, and one that throws
-// may leave files behind.
+// A clone that fails for any reason but submodules or LFS files falls back.
 async function tryGuestClone(
   provider: ExecutionProvider,
   timer: StepTimer,
@@ -195,18 +194,32 @@ async function tryGuestClone(
   try {
     const clone = await timer.withStep(step, () => createGuestClone(provider, request));
 
-    return clone.ok ? clone : { ok: false, reason: clone.reason, threw: false };
+    return clone;
   } catch (error) {
     if (error instanceof AtcError && FINAL_CLONE_CODES.has(error.code)) {
-      throw toDaemonError(error, 'transfer_failed', 'cloning');
+      throw toRedactedError(error, 'transfer_failed', 'cloning');
     }
 
     return {
       ok: false,
       reason: error instanceof Error ? error.message : String(error),
-      threw: true,
     };
   }
+}
+
+// A command's error text can carry the origin URL, which can hold a credential.
+function toRedactedError(
+  error: unknown,
+  code: Parameters<typeof toDaemonError>[1],
+  phase: Parameters<typeof toDaemonError>[2],
+): AtcError {
+  const daemonError = toDaemonError(error, code, phase);
+
+  return new AtcError(
+    daemonError.code,
+    redactURLCredentials(daemonError.message),
+    daemonError.data,
+  );
 }
 
 async function requireEmptyGuestDirectory(
@@ -214,13 +227,13 @@ async function requireEmptyGuestDirectory(
   landing: Landing,
 ): Promise<void> {
   const emptied = await emptyGuestDirectory(provider, landing).catch((error: unknown) => {
-    throw toDaemonError(error, 'transfer_failed', 'cloning');
+    throw toRedactedError(error, 'transfer_failed', 'cloning');
   });
 
   if (!emptied.ok) {
     throw new AtcError(
       'transfer_failed',
-      `cannot empty the workspace after a failed clone: ${emptied.reason}`,
+      `cannot empty the workspace after a failed clone: ${redactURLCredentials(emptied.reason)}`,
       { phase: 'cloning' },
     );
   }
