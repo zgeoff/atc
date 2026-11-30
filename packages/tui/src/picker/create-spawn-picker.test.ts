@@ -1874,7 +1874,7 @@ test('it lists an agent that is not installed on the daemon host when a remote t
       },
       {
         id: 'cloudbox',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -1920,21 +1920,21 @@ test('it offers only the targets that run the chosen agent when the agent is not
       },
       {
         id: 'cloudbox',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
       },
       {
         id: 'edgebox',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
       },
       {
         id: 'sparebox',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -1953,7 +1953,9 @@ test('it offers only the targets that run the chosen agent when the agent is not
 
   const rows = new Set(
     [
-      ...stripVTControlCharacters(shown).matchAll(/(?<![\w-])(?<id>[\w-]+) {2}(?:imp|local-pty)/gu),
+      ...stripVTControlCharacters(shown).matchAll(
+        /(?<![\w-])(?<id>[\w-]+) {2}(?:remote-vm|local-pty)/gu,
+      ),
     ].map((row) => row.groups?.['id']),
   );
 
@@ -2007,7 +2009,7 @@ test('it leaves an agent that only a remote target runs out of the adopt menu', 
       },
       {
         id: 'cloudbox',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
