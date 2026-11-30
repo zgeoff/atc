@@ -475,7 +475,7 @@ test('it reports the gateway manifest version, not the app manifest version, in 
       "  name: 'gateway-manifest',",
       '  setup(build) {',
       String.raw`    build.onLoad({ filter: /packages[/\\]gateway[/\\]package\.json$/ }, () => ({`,
-      `      contents: "export default { name: '@atc/gateway', version: '9.1.0' };",`,
+      `      contents: "export default { name: '@atc/gateway', version: '0.0.0-gateway-test' };",`,
       "      loader: 'js',",
       '    }));',
       '  },',
@@ -504,22 +504,25 @@ test('it reports the gateway manifest version, not the app manifest version, in 
     ].join('\n'),
   );
 
-  invariant(pkg.version !== '9.1.0', 'the app manifest must hold another version than 9.1.0');
+  invariant(
+    pkg.version !== '0.0.0-gateway-test',
+    'the app manifest must hold another version than the fake gateway version',
+  );
 
   const ran = await run(['bun', '--preload', preload, script], { cwd: ctx.directory });
 
   expect({ exitCode: ran.exitCode, stdout: ran.stdout }).toStrictEqual({
     exitCode: 0,
-    stdout: '["9.1.0","atc-gateway/9.1.0"]\n',
+    stdout: '["0.0.0-gateway-test","atc-gateway/0.0.0-gateway-test"]\n',
   });
 });
 
 test('it prints the version it is given, not the app package version, on --version', async () => {
   const ctx = setupTest();
 
-  await runGatewayCLI(['--version'], {}, ctx.io, '9.1.0');
+  await runGatewayCLI(['--version'], {}, ctx.io, '0.0.0-gateway-test');
 
-  expect(ctx.io.print).toHaveBeenCalledExactlyOnceWith('9.1.0');
+  expect(ctx.io.print).toHaveBeenCalledExactlyOnceWith('0.0.0-gateway-test');
 });
 
 test('it serves under the build of the version it is given, not the app package version', async () => {
@@ -529,10 +532,10 @@ test('it serves under the build of the version it is given, not the app package 
     ['serve', '--public-url', 'https://atc.example.com', '--registry', 'registry.json'],
     { ATC_GATEWAY_STATE_DIR: 'from-env' },
     ctx.io,
-    '9.1.0',
+    '0.0.0-gateway-test',
   );
 
-  expect(ctx.io.runGateway).toHaveBeenCalledExactlyOnceWith('atc-gateway/9.1.0', {
+  expect(ctx.io.runGateway).toHaveBeenCalledExactlyOnceWith('atc-gateway/0.0.0-gateway-test', {
     host: '127.0.0.1',
     port: 8414,
     publicURL: 'https://atc.example.com',
