@@ -1,6 +1,8 @@
-import { collectSessionContainers } from '@atc/execution-docker/test-utils/collect-session-containers';
-import { readDockerLines } from '@atc/execution-docker/test-utils/read-docker-lines';
-import { runDocker } from '@atc/execution-docker/test-utils/run-docker';
+import {
+  collectSessionContainers,
+  readDockerLines,
+  runDocker,
+} from '@atc/execution-docker/docker-cli';
 import type { Endpoints } from '@wringer/core';
 import { waitFor } from '@zgeoff/testing';
 import { dockerTokenValue } from './constants.ts';

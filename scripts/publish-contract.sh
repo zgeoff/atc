@@ -166,7 +166,7 @@ EOF
   # tarball's own dependencies on the consumer's side
   cp "$root/scripts/smoke-client.mjs" "$consumer/smoke-client.mjs"
   mkfifo "$work/stub-output"
-  bun "$root/scripts/serve-stub-daemon.ts" > "$work/stub-output" &
+  bun "$root/packages/client/src/test-utils/serve-stub-daemon.ts" > "$work/stub-output" &
   stub_pid=$!
   read -r socket_path < "$work/stub-output"
   (cd "$consumer" && node smoke-client.mjs "$socket_path")

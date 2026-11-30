@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
+import { runDocker } from '@atc/execution-docker/docker-cli';
 import { createStandInImage } from '@atc/execution-docker/test-utils/create-stand-in-image';
-import { runDocker } from '@atc/execution-docker/test-utils/run-docker';
 import { buildWarmupReport } from './build-warmup-report';
 
 interface DockerWarmup {

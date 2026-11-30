@@ -1,4 +1,4 @@
-import { startStubDaemon } from '@atcx/client/test-utils/start-stub-daemon';
+import { startStubDaemon } from './start-stub-daemon';
 
 // A stub daemon for the checks that run @atcx/client outside the repository: it prints its socket
 // path, answers every call with an empty answer, and sends an event to each subscriber until it is
