@@ -94,21 +94,22 @@
       "rules": { "zgeoff/test-beside-module": "off" }
     },
     {
-      // the generic packages name no execution provider in their text; the imp execution plugin
-      // may, so the execution glob lists every other provider
+      // the generic packages name no execution provider in their text; the imp execution plugin,
+      // and the app files that ship it or test it, must, so these globs leave them out
       "files": [
-        "packages/*/src/**",
+        "packages/[!a]*/src/**",
         "packages/{harnesses,sources}/*/**",
-        "packages/execution/{docker,local,sprites}/**"
+        "packages/execution/{docker,local,sprites}/**",
+        "packages/app/src/*.ts",
+        "packages/app/src/{agents,auth,config,daemon,daemon-connection,events,gateway,mcp,message-get,remote-daemon,send,service-token,sources,test-utils,tui,workspaces}/**",
+        "packages/app/src/cli/{build,create,format,process,run-atc,run-command,types}*",
+        "packages/app/src/cli/run-session-action.ts",
+        "packages/app/src/plugins/{build,create-plugin,create-provider,load,pick,shipped-harness}*",
+        "packages/app/src/plugins/create-shipped-execution-provider.ts"
       ],
       "rules": {
         "zgeoff/no-restricted-words": ["error", { "words": ["imp", "impd", "impz"] }]
       }
-    },
-    {
-      // the composition root that ships the imp plugin names its provider id
-      "files": ["packages/app/src/plugins/shipped-execution-plugins.ts"],
-      "rules": { "zgeoff/no-restricted-words": "off" }
     },
     {
       // the deprecation code reads the old broker placeholder, which names imp
@@ -116,13 +117,9 @@
       "rules": { "zgeoff/no-restricted-words": "off" }
     },
     {
-      // these tests feed the shipped imp plugin its provider id, or read the stored broker
-      // placeholder that names imp
+      // these tests read the stored broker placeholder, which names imp
       "files": [
-        "packages/app/src/cli/run-session-action.test.ts",
         "packages/app/src/config/build-migrated-config.test.ts",
-        "packages/app/src/plugins/create-shipped-execution-provider.test.ts",
-        "packages/app/src/plugins/shipped-execution-plugins.test.ts",
         "packages/config/src/config-file/config.test.ts"
       ],
       "rules": { "zgeoff/no-restricted-words": "off" }
