@@ -1,18 +1,23 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { parseConfig } from '@atc/config';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { getRecords } from '@atc/core/test-utils/get-records';
 import { getString } from '@atc/core/test-utils/get-string';
+import type { RestoreSettled } from '@atc/daemon';
+import { createLocalPTYProvider } from '@atc/execution-local';
 import { buildHookSettingsPath } from '@atc/harness-claude';
 import { createStubRecordingClaude } from '@atc/harness-claude/test-utils/create-stub-recording-claude';
 import { createStubAppServerCodex } from '@atc/harness-codex/test-utils/create-stub-app-server-codex';
 import { startCodexTerminalThread } from '@atc/harness-codex/test-utils/start-codex-terminal-thread';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
-import { waitFor } from '@zgeoff/testing';
+import { createStateStore } from '@atc/store';
+import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
+import { toSessionID } from '@atcx/contract';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -22,8 +27,53 @@ import { buildAgentAdapters } from './build-agent-adapters';
 
 function setupTest() {
   const temporaryDirectory = createTempDir('agent-adapters-');
+  const settles: RestoreSettled[] = [];
 
-  return { directory: temporaryDirectory.path };
+  return {
+    directory: temporaryDirectory.path,
+    settles,
+    marker: join(temporaryDirectory.path, 'claude-starts.log'),
+    buildGatewayOptions: () => {
+      const fakeClaude = createStubRecordingClaude(temporaryDirectory.path);
+
+      return {
+        adapters: buildAgentAdapters(
+          parseConfig(SHIPPED_HARNESS_PLUGINS, {
+            authProfiles: {
+              glm: { secret: 'glm', host: 'api.z.ai', header: 'authorization', scheme: 'bearer' },
+            },
+            agents: {
+              claude: { bin: fakeClaude },
+              glm: {
+                kind: 'claude',
+                bin: fakeClaude,
+                baseURL: 'https://api.z.ai/api/anthropic',
+                auth: {
+                  profiles: ['glm'],
+                  placeholderEnv: { ANTHROPIC_AUTH_TOKEN: 'broker-placeholder' },
+                },
+              },
+              zai: { kind: 'claude', bin: fakeClaude, baseURL: 'https://api.z.ai/api/anthropic' },
+            },
+          }),
+          buildMockHostServices(),
+        ),
+        targets: [
+          {
+            id: 'local',
+            kind: 'local-pty',
+            options: {},
+            identity: 'local-pty:test',
+            provider: createLocalPTYProvider(),
+          },
+        ],
+        defaultTarget: 'local',
+        onRestoreSettled: (settled: RestoreSettled) => {
+          settles.push(settled);
+        },
+      };
+    },
+  };
 }
 
 test('it builds two claude adapters with distinct ids and spawn plans from one registry', () => {
@@ -1922,4 +1972,139 @@ test('it raises no attention for an approval a turn of the old thread asks for a
     state: 'working',
     lastMsg: 'started',
   });
+});
+
+test('it refuses a local spawn of a gateway with auth and starts no harness', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({ options: () => ctx.buildGatewayOptions() });
+
+  const spawn = daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.directory,
+    agent: 'glm',
+    target: 'local',
+  });
+
+  await Promise.allSettled([spawn]);
+
+  const listed = await daemon.client.sendRequest('session.list');
+
+  expect(spawn).rejects.toMatchObject({ code: 'auth_target_unsupported' });
+  expect(listed).toStrictEqual({ sessions: [] });
+  expect(existsSync(ctx.marker)).toBeFalse();
+});
+
+test('it starts the harness of a gateway without auth on a local spawn', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({ options: () => ctx.buildGatewayOptions() });
+
+  await daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.directory,
+    agent: 'zai',
+    target: 'local',
+  });
+
+  await waitFor(() => {
+    expect(existsSync(ctx.marker)).toBeTrue();
+  });
+});
+
+test('it refuses a local spawn that resumes a session of a gateway with auth and starts no harness', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({ options: () => ctx.buildGatewayOptions() });
+
+  const spawn = daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.directory,
+    agent: 'glm',
+    target: 'local',
+    resume: 'a1',
+  });
+
+  await Promise.allSettled([spawn]);
+
+  const listed = await daemon.client.sendRequest('session.list');
+
+  expect(spawn).rejects.toMatchObject({ code: 'auth_target_unsupported' });
+  expect(listed).toStrictEqual({ sessions: [] });
+  expect(existsSync(ctx.marker)).toBeFalse();
+});
+
+test('it refuses to adopt a restored local session of a gateway with auth and starts no harness', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({ options: () => ctx.buildGatewayOptions() });
+
+  const transcriptPath = join(ctx.directory, 'transcript.jsonl');
+
+  writeFileSync(transcriptPath, '');
+
+  // The stored fleet is read when the daemon starts, so it is written while
+  // the daemon is stopped.
+  await daemon.stop();
+
+  const store = await createStateStore(daemon.dbPath);
+
+  registerTestCleanup(() => store.stop());
+
+  await store.writeFleet([
+    buildMockFleetEntry({
+      sessionID: toSessionID('s1'),
+      cwd: ctx.directory,
+      agent: 'glm',
+      exited: true,
+      transcriptPath,
+      target: 'local',
+      targetIdentity: 'local-pty:test',
+    }),
+  ]);
+
+  await daemon.restart();
+  await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  const adopt = daemon.client.sendRequest('session.adopt', { session: 's1' });
+
+  await Promise.allSettled([adopt]);
+
+  expect(adopt).rejects.toMatchObject({ code: 'auth_target_unsupported' });
+  expect(existsSync(ctx.marker)).toBeFalse();
+});
+
+test('it restores a local session of a gateway with auth without starting its harness', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({ options: () => ctx.buildGatewayOptions() });
+
+  const transcriptPath = join(ctx.directory, 'transcript.jsonl');
+
+  writeFileSync(transcriptPath, '');
+
+  // The stored fleet is read when the daemon starts, so it is written while
+  // the daemon is stopped.
+  await daemon.stop();
+
+  const store = await createStateStore(daemon.dbPath);
+
+  registerTestCleanup(() => store.stop());
+
+  await store.writeFleet([
+    buildMockFleetEntry({
+      cwd: ctx.directory,
+      agent: 'glm',
+      target: 'local',
+      targetIdentity: 'local-pty:test',
+      transcriptPath,
+    }),
+  ]);
+
+  await daemon.restart();
+  await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  await waitFor(() => {
+    expect(ctx.settles).toHaveLength(1);
+  });
+
+  expect(ctx.settles).toStrictEqual([{ restored: 1, outcome: 'finished' }]);
+  expect(existsSync(ctx.marker)).toBeFalse();
 });

@@ -1,15 +1,38 @@
 import { expect, test } from 'bun:test';
+import { randomUUID } from 'node:crypto';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
+import { getRecord } from '@atc/core/test-utils/get-record';
+import { buildStubAttentionAdapter } from '@atc/daemon/test-utils/build-stub-attention-adapter';
+import { buildStubTargets } from '@atc/daemon/test-utils/build-stub-targets';
 import { startTestDaemon } from '@atc/daemon/test-utils/start-test-daemon';
 import { buildStubFleetCaller } from '@atc/fleet-api/test-utils/build-stub-fleet-caller';
 import { createDaemonClient } from '@atc/protocol/client';
+import { startStubStalledClient } from '@atc/protocol/test-utils/start-stub-stalled-client';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTestFleetClient } from '../test-utils/create-test-fleet-client';
 import { createTransportCaller } from './create-transport-caller';
 import { readEventTexts } from './read-event-texts';
+import { runTool } from './run-tool';
 
 async function setupTest() {
-  const daemon = await startTestDaemon({ prefix: 'atc-read-event-texts-' });
+  const harnesses: string[] = [];
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-read-event-texts-',
+    options: () => ({
+      adapter: buildStubAttentionAdapter(),
+      targets: buildStubTargets(
+        [
+          { id: 'local', provider: 'local-pty', options: {} },
+          { id: 'box', provider: 'local-pty', options: { size: 2 } },
+        ],
+        { spawned: harnesses },
+      ),
+      defaultTarget: 'local',
+      targetErrors: [],
+      principals: new Map([['client-a', ['local']]]),
+    }),
+  });
 
   const caller = createTransportCaller(daemon.socketPath, daemon.build, (path) =>
     createDaemonClient(path),
@@ -17,7 +40,7 @@ async function setupTest() {
 
   registerTestCleanup(() => caller.stop());
 
-  return { caller };
+  return { daemon, caller };
 }
 
 test('it adds the whole text of each note to its event and passes the rest of the page through', async () => {
@@ -580,5 +603,102 @@ test('it keeps a note text that arrives just inside the deadline', () => {
     ],
     cursor: 'c1',
     more: false,
+  });
+});
+
+test('it reads the whole text of only the notes of sessions a principal may see in one events read', async () => {
+  const ctx = await setupTest();
+
+  const shownSpawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
+    target: 'local',
+    resume: `a-${randomUUID()}`,
+  });
+
+  const shown = String(getRecord(shownSpawned, 'session')['id']);
+
+  const hiddenSpawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
+    target: 'box',
+    resume: `a-${randomUUID()}`,
+  });
+
+  const hidden = String(getRecord(hiddenSpawned, 'session')['id']);
+
+  await ctx.daemon.sendHookLines({
+    atcId: hidden,
+    event: 'Note',
+    payload: { kind: 'note', label: 'l', text: 'secret plan' },
+  });
+
+  await ctx.daemon.sendHookLines({
+    atcId: shown,
+    event: 'Note',
+    payload: { kind: 'note', label: 'l', text: 'open plan' },
+  });
+
+  await waitFor(async () => {
+    const owner = await ctx.daemon.client.sendRequest('events.read', { waitMs: 0 });
+
+    expect(JSON.stringify(owner)).toContain('open plan');
+    expect(JSON.stringify(owner)).toContain('secret plan');
+  });
+
+  const read = await runTool(
+    createTestFleetClient(ctx.caller, { id: 'client-a', name: 'Lantern Notes' }),
+    'atc_events_read',
+    {},
+    { callerSessionID: null },
+  );
+
+  expect(read.text).not.toContain('secret plan');
+  expect(read.text).not.toContain(hidden);
+
+  expect(read.structured).toMatchObject({
+    events: [{ kind: 'note', session: shown, text: 'open plan', complete: true }],
+    more: false,
+  });
+});
+
+test('it reads the first of many large notes a principal may see while another connection never reads', async () => {
+  const ctx = await setupTest();
+
+  // The daemon's output to this connection backs up because it stops reading after the handshake answer.
+  const slow = await startStubStalledClient(ctx.daemon.socketPath, 'atc/test-build');
+
+  const shownSpawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
+    target: 'local',
+    resume: `a-${randomUUID()}`,
+  });
+
+  const shown = String(getRecord(shownSpawned, 'session')['id']);
+
+  await ctx.daemon.sendHookLines(
+    ...Array.from({ length: 50 }, (_, index) => ({
+      atcId: shown,
+      event: 'Note',
+      payload: { kind: 'note', label: 'l', text: String(index).padEnd(60_000, 'x') },
+    })),
+  );
+
+  await waitFor(async () => {
+    const owner = await ctx.daemon.client.sendRequest('events.read', { limit: 50 });
+
+    expect(owner['events']).toBeArrayOfSize(50);
+  });
+
+  const read = await runTool(
+    createTestFleetClient(ctx.caller, { id: 'client-a', name: 'Lantern Notes' }),
+    'atc_events_read',
+    { limit: 50 },
+    { callerSessionID: null },
+  );
+
+  expect(slow.chunks).toBeArrayOfSize(1);
+
+  expect(read.structured).toMatchObject({
+    events: [{ kind: 'note', session: shown, text: '0'.padEnd(60_000, 'x'), complete: true }],
+    more: true,
   });
 });

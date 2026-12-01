@@ -5,9 +5,15 @@ import { buildPagedFleetCaller } from '@atc/fleet-api/test-utils/build-paged-fle
 import { buildStubFleetCaller } from '@atc/fleet-api/test-utils/build-stub-fleet-caller';
 import { FLEET_CONTRACT, GRANT_SCOPES } from '@atcx/contract';
 import { AtcError, CONTRACT_MAJOR } from '@atcx/contract/light';
+import { parseServiceTokenFile } from '@zgeoff/mcp-auth';
 import type { SecurityEvent } from '@zgeoff/mcp-auth';
+import { createTestDatabase } from '@zgeoff/mcp-auth/testing';
+import { systemClock } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import invariant from 'tiny-invariant';
+import { SERVICE_TOKEN_PREFIX } from '../auth/constants';
+import { openATCAuth } from '../auth/open-atc-auth';
 import type { VerifiedAccess } from '../auth/types';
 import { buildMockServiceAccess } from '../test-utils/build-mock-service-access';
 import { buildRPCRequest } from '../test-utils/build-rpc-request';
@@ -29,6 +35,36 @@ function setupTest() {
     clock,
     security,
     allAccess,
+    openServiceTokenVerifier: async (token: string) => {
+      const sqlite = createTestDatabase();
+
+      registerTestCleanup(() => {
+        sqlite.close();
+      });
+
+      const file = parseServiceTokenFile(
+        JSON.stringify({
+          resource: 'https://gateway.test/mcp',
+          clients: { ci: { scopes: ['read'], tokens: [token] } },
+        }),
+        { prefix: SERVICE_TOKEN_PREFIX, scopes: GRANT_SCOPES },
+      );
+
+      invariant(file.ok, 'the service token file did not parse');
+
+      const auth = await openATCAuth({
+        database: sqlite,
+        origin: 'https://gateway.test',
+        clock: systemClock,
+        security: { record: () => {} },
+        serviceTokens: file.file,
+        onGrantRevoked: () => {},
+      });
+
+      registerTestCleanup(() => auth.close());
+
+      return (bearer: string) => auth.verify(bearer);
+    },
     createRoute: (setup: RouteSetup) =>
       createRPCRoute({
         router: createFleetRouter({ caller: setup.caller, contract: FLEET_CONTRACT, clock }),
@@ -116,6 +152,40 @@ test('it answers 401 with the invalid_token challenge for a bearer that does not
     401,
     'Bearer error="invalid_token", resource_metadata="https://gateway.test/.well-known/oauth-protected-resource/mcp"',
     ['invalid_token'],
+  ]);
+});
+
+test('it answers 401 for an unknown service token, and calls no procedure, when the verifier holds another service token', async () => {
+  const ctx = setupTest();
+
+  const verify = await ctx.openServiceTokenVerifier(`atcs_${'a'.repeat(40)}`);
+
+  const caller = buildStubFleetCaller();
+  const route = ctx.createRoute({ caller, verify });
+
+  const response = await route(buildRPCRequest('dirs/list', {}, `atcs_${'z'.repeat(40)}`));
+
+  expect([
+    response.status,
+    ctx.security.map((event) => event.reason),
+    caller.requests,
+  ]).toStrictEqual([401, ['invalid_token'], []]);
+});
+
+test('it answers a procedure for a service token the verifier holds, as the principal of its client', async () => {
+  const ctx = setupTest();
+  const token = `atcs_${'a'.repeat(40)}`;
+
+  const verify = await ctx.openServiceTokenVerifier(token);
+
+  const caller = buildStubFleetCaller({ answer: () => ({ dirs: [] }) });
+  const route = ctx.createRoute({ caller, verify });
+
+  const response = await route(buildRPCRequest('dirs/list', {}, token));
+
+  expect([response.status, caller.requests.map((request) => request.principal)]).toStrictEqual([
+    200,
+    [{ id: 'service:ci', name: 'service:ci' }],
   ]);
 });
 

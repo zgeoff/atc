@@ -1,28 +1,159 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
+import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
+import { buildMockRestartResult } from '@atc/protocol/test-utils/build-mock-restart-result';
 import { buildPeerRequestLine } from '@atc/protocol/test-utils/build-peer-request-line';
 import { buildStubPeerSocket } from '@atc/protocol/test-utils/build-stub-peer-socket';
 import { openRawDaemonClient as openDaemonClient } from '@atc/protocol/test-utils/open-raw-daemon-client';
 import { parsePeerFrame } from '@atc/protocol/test-utils/parse-peer-frame';
 import type { PeerFrame } from '@atc/protocol/test-utils/parse-peer-frame';
 import { MAX_LINE, PROTOCOL_V } from '@atc/protocol/wire';
+import { createStateStore } from '@atc/store';
+import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import type { DaemonEvent, SessionID } from '@atcx/contract';
 import { toSessionID } from '@atcx/contract';
 import { CONTRACT_MAJOR } from '@atcx/contract/light';
-import { waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
 import { buildTargetAccessFromGrants } from '../auth/build-target-access-from-grants';
+import { createRuntimeAuthBinder } from '../auth/create-runtime-auth-binder';
 import { isTreeInReach } from '../auth/is-tree-in-reach';
+import { createSessionManager } from '../sessions/create-session-manager';
+import { buildMockAgentEntry } from '../test-utils/build-mock-agent-entry';
+import { buildMockAgentList } from '../test-utils/build-mock-agent-list';
+import { buildMockAuthBinding } from '../test-utils/build-mock-auth-binding';
+import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
+import { buildMockTargetEntry } from '../test-utils/build-mock-target-entry';
+import { buildStubBinderBroker } from '../test-utils/build-stub-binder-broker';
 import { buildStubDaemonContext } from '../test-utils/build-stub-daemon-context';
+import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
+import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { startConnectionListener } from '../test-utils/start-connection-listener';
 import type { DaemonContext } from '../types';
 import { createDaemonConnection } from './create-daemon-connection';
+import { createEventSignal } from './create-event-signal';
+import { createEventTrail } from './create-event-trail';
 
 function setupTest() {
   const temporaryDirectory = createTempDir('atc-daemon-connection-');
 
-  return { socketPath: join(temporaryDirectory.path, 'daemon.sock') };
+  const openStore = async () => {
+    const dbPath = join(temporaryDirectory.path, 'state.db');
+
+    createMigratedStateDB(dbPath);
+
+    const store = await createStateStore(dbPath);
+
+    registerTestCleanup(() => store.stop());
+
+    return store;
+  };
+
+  return {
+    socketPath: join(temporaryDirectory.path, 'daemon.sock'),
+    createGrantedSession: async () => {
+      const store = await openStore();
+
+      const host = buildStubBinderBroker('atc-');
+      const binder = createRuntimeAuthBinder(store, []);
+      const hostKey = toSessionID('s-grant');
+
+      host.setIdentity({
+        name: 'atc-runtime',
+        scope: 'manage',
+        hosts: ['atc-*'],
+        grantable: ['glm', 'judge'],
+      });
+
+      host.createSecret('glm', 'custom', [
+        { host: 'api.z.ai', header: 'authorization', scheme: 'bearer' },
+      ]);
+
+      host.createSecret('judge', 'custom', [
+        { host: 'judge.example', header: 'authorization', scheme: 'bearer' },
+      ]);
+
+      const attemptID = await binder.createBinding(host, {
+        hostKey,
+        target: 'box',
+        targetIdentity: 'remote-vm:test',
+        binding: buildMockAuthBinding({
+          profiles: ['glm'],
+          secrets: [
+            {
+              secret: 'glm',
+              kind: 'custom',
+              rules: [{ host: 'api.z.ai', header: 'authorization', scheme: 'bearer' }],
+            },
+          ],
+          hash: 'h1',
+        }),
+      });
+
+      await binder.updateReady(hostKey, attemptID);
+
+      host.calls.length = 0;
+
+      return {
+        hostKey,
+        host,
+        readGrants: () => store.readAuthGrants(hostKey),
+        contextOverrides: {
+          revokeSessionAuth: async (id: SessionID) => {
+            await binder.revokeBinding(host, id);
+
+            return true;
+          },
+          updateSessionAuth: async (id: SessionID) => {
+            const revision = await binder.updateBinding(
+              host,
+              id,
+              buildMockAuthBinding({
+                profiles: ['judge'],
+                secrets: [
+                  {
+                    secret: 'judge',
+                    kind: 'custom',
+                    rules: [{ host: 'judge.example', header: 'authorization', scheme: 'bearer' }],
+                  },
+                ],
+                hash: 'h2',
+              }),
+            );
+
+            return { revision, restartPending: [] };
+          },
+        },
+      };
+    },
+    createTrail: async () => {
+      const store = await openStore();
+
+      const manager = createSessionManager({
+        legacyBrokerPlaceholders: [],
+        fallback: null,
+        store,
+        statusPath: join(temporaryDirectory.path, 'status.json'),
+        adapters: [buildStubHarnessAdapter()],
+        targets: [
+          buildMockExecutionTarget({
+            id: 'local',
+            identity: 'local-pty:test',
+            provider: buildStubMemoryProvider({ kind: 'local-pty' }),
+          }),
+        ],
+      });
+
+      registerTestCleanup(() => {
+        manager.detachAll();
+      });
+
+      const clock = buildStubClock(1_000_000);
+
+      return createEventTrail({ manager, store, clock, eventSignal: createEventSignal(clock) });
+    },
+  };
 }
 
 test('it answers a peer client request with what its procedure returns', async () => {
@@ -637,6 +768,58 @@ test.each([
     hello: {},
     as: 'narrow',
   },
+  {
+    label: 'the handshake',
+    method: 'workspaces.prune',
+    params: {},
+    hello: { principal: 'narrow' },
+    as: undefined,
+  },
+  {
+    label: 'the handshake',
+    method: 'daemon.restarted',
+    params: {},
+    hello: { principal: 'narrow' },
+    as: undefined,
+  },
+  {
+    label: 'the handshake',
+    method: 'fleet.restore',
+    params: {},
+    hello: { principal: 'narrow' },
+    as: undefined,
+  },
+  {
+    label: 'the handshake',
+    method: 'session.auth.revoke',
+    params: { session: 's-grant' },
+    hello: { principal: 'narrow' },
+    as: undefined,
+  },
+  {
+    label: 'the handshake',
+    method: 'session.auth.rebind',
+    params: { session: 's-grant' },
+    hello: { principal: 'narrow' },
+    as: undefined,
+  },
+  { label: 'a request header', method: 'workspaces.prune', params: {}, hello: {}, as: 'narrow' },
+  { label: 'a request header', method: 'daemon.restarted', params: {}, hello: {}, as: 'narrow' },
+  { label: 'a request header', method: 'fleet.restore', params: {}, hello: {}, as: 'narrow' },
+  {
+    label: 'a request header',
+    method: 'session.auth.revoke',
+    params: { session: 's-grant' },
+    hello: {},
+    as: 'narrow',
+  },
+  {
+    label: 'a request header',
+    method: 'session.auth.rebind',
+    params: { session: 's-grant' },
+    hello: {},
+    as: 'narrow',
+  },
 ])('it refuses a principal given in $label the owner-only $method', async (row) => {
   const ctx = setupTest();
 
@@ -656,6 +839,36 @@ test.each([
   });
 });
 
+test.each(['session.auth.revoke', 'session.auth.rebind'])(
+  'it refuses %s to a principal, leaves the session grant held and never reaches the broker',
+  async (method) => {
+    const ctx = setupTest();
+
+    const session = await ctx.createGrantedSession();
+    const grantsBefore = await session.readGrants();
+
+    startConnectionListener(ctx.socketPath, buildStubDaemonContext(session.contextOverrides));
+
+    const client = await openDaemonClient(ctx.socketPath);
+
+    onTestFinished(() => {
+      client.stop();
+    });
+
+    await client.sendHello('atc/test', { principal: 'narrow' });
+
+    const refused = client.sendRequest(method, { session: session.hostKey });
+
+    await Promise.allSettled([refused]);
+
+    const grantsAfter = await session.readGrants();
+
+    expect(refused).rejects.toMatchObject({ code: 'unauthorized' });
+    expect(grantsAfter).toStrictEqual(grantsBefore);
+    expect(session.host.calls).toStrictEqual([]);
+  },
+);
+
 test("it runs an owner-only procedure for the daemon's owner", async () => {
   const ctx = setupTest();
   const quit = mock(() => {});
@@ -674,6 +887,260 @@ test("it runs an owner-only procedure for the daemon's owner", async () => {
 
   expect(answer).toStrictEqual({});
   expect(quit).toHaveBeenCalledOnce();
+});
+
+test.each([
+  {
+    method: 'fleet.restore',
+    params: {},
+    overrides: { restoreFleet: () => Promise.resolve(0) },
+    answer: { restored: 0 },
+  },
+  {
+    method: 'daemon.backup',
+    params: { path: '/owner-backup.db' },
+    overrides: { writeStateBackup: () => Promise.resolve(4096) },
+    answer: { path: '/owner-backup.db', bytes: 4096 },
+  },
+  {
+    method: 'daemon.restarted',
+    params: { result: buildMockRestartResult() },
+    overrides: { announceRestart: () => Promise.resolve() },
+    answer: {},
+  },
+])('it runs the owner-only $method for the daemon owner', async (row) => {
+  const ctx = setupTest();
+
+  startConnectionListener(ctx.socketPath, buildStubDaemonContext(row.overrides));
+
+  const client = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    client.stop();
+  });
+
+  await client.sendHello('atc/test');
+
+  expect(client.sendRequest(row.method, row.params)).resolves.toStrictEqual(row.answer);
+});
+
+test.each(['session.auth.revoke', 'session.auth.rebind'])(
+  'it runs the owner-only %s for the daemon owner, which answers a missing session with no_such_session',
+  async (method) => {
+    const ctx = setupTest();
+
+    startConnectionListener(
+      ctx.socketPath,
+      buildStubDaemonContext({
+        revokeSessionAuth: () => Promise.resolve(false),
+        updateSessionAuth: () => Promise.resolve(null),
+      }),
+    );
+
+    const client = await openDaemonClient(ctx.socketPath);
+
+    onTestFinished(() => {
+      client.stop();
+    });
+
+    await client.sendHello('atc/test');
+
+    expect(client.sendRequest(method, {})).rejects.toMatchObject({ code: 'no_such_session' });
+  },
+);
+
+test('it keeps answering the owner connection after it refuses an owner-only method to a principal connection', async () => {
+  const ctx = setupTest();
+
+  startConnectionListener(ctx.socketPath, buildStubDaemonContext());
+
+  const owner = await openDaemonClient(ctx.socketPath);
+  const principal = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    owner.stop();
+    principal.stop();
+  });
+
+  await owner.sendHello('atc/test');
+  await principal.sendHello('atc/test', { principal: 'narrow' });
+
+  const refused = principal.sendRequest('fleet.restore', {});
+
+  await Promise.allSettled([refused]);
+
+  const pinged = await owner.sendRequest('daemon.ping', {});
+
+  expect(refused).rejects.toMatchObject({
+    code: 'unauthorized',
+    message: "fleet.restore is open to the daemon's owner only",
+  });
+
+  expect(pinged).toStrictEqual({});
+});
+
+test("it reads events for a principal connection under the principal's access, and for the owner under none", async () => {
+  const ctx = setupTest();
+
+  const readEvents = mock<DaemonContext['readEvents']>(() =>
+    Promise.resolve({ events: [], more: false }),
+  );
+
+  startConnectionListener(
+    ctx.socketPath,
+    buildStubDaemonContext({
+      readEvents,
+      buildTargetAccess: () =>
+        buildTargetAccessFromGrants([{ target: 'box', targetIdentity: 'remote:a' }]),
+    }),
+  );
+
+  const owner = await openDaemonClient(ctx.socketPath);
+  const principal = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    owner.stop();
+    principal.stop();
+  });
+
+  await owner.sendHello('atc/test');
+  await principal.sendHello('atc/test', { principal: 'narrow' });
+  await owner.sendRequest('events.read', { from: 'start' });
+  await principal.sendRequest('events.read', { from: 'start' });
+
+  const [ownerRead, principalRead] = readEvents.mock.calls.map(([params]) => params.access);
+
+  expect(ownerRead).toBeNull();
+
+  expect([
+    principalRead?.canUse({ target: 'box', targetIdentity: 'remote:a' }),
+    principalRead?.canUse({ target: 'spare', targetIdentity: 'remote:a' }),
+  ]).toStrictEqual([true, false]);
+});
+
+test('it returns a stored restart from events.read to the owner connection', async () => {
+  const ctx = setupTest();
+
+  const trail = await ctx.createTrail();
+
+  await trail.recordRestart(buildMockRestartResult({ runID: 'run-willow' }));
+
+  startConnectionListener(
+    ctx.socketPath,
+    buildStubDaemonContext({ readEvents: trail.readEvents, isSessionVisible: () => true }),
+  );
+
+  const owner = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    owner.stop();
+  });
+
+  await owner.sendHello('atc/test');
+
+  expect(owner.sendRequest('events.read', { from: 'start' })).resolves.toMatchObject({
+    events: [{ kind: 'daemon-restarted', result: { runID: 'run-willow' } }],
+  });
+});
+
+test('it returns no stored restart from events.read to a principal connection reading from the start', async () => {
+  const ctx = setupTest();
+
+  const trail = await ctx.createTrail();
+
+  await trail.recordRestart(buildMockRestartResult({ runID: 'run-maple' }));
+
+  startConnectionListener(
+    ctx.socketPath,
+    buildStubDaemonContext({
+      readEvents: trail.readEvents,
+      isSessionVisible: () => true,
+      buildTargetAccess: () =>
+        buildTargetAccessFromGrants([{ target: 'local', targetIdentity: 'local-pty:test' }]),
+    }),
+  );
+
+  const principal = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    principal.stop();
+  });
+
+  await principal.sendHello('atc/test', { principal: 'narrow' });
+
+  expect(principal.sendRequest('events.read', { from: 'start' })).resolves.toStrictEqual({
+    events: [],
+    cursor: expect.toBeString(),
+    more: false,
+  });
+});
+
+test('it answers a method no procedure defines from a principal connection as unknown', async () => {
+  const ctx = setupTest();
+
+  startConnectionListener(ctx.socketPath, buildStubDaemonContext());
+
+  const client = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    client.stop();
+  });
+
+  await client.sendHello('atc/test', { principal: 'narrow' });
+
+  expect(client.sendRequest('daemon.nuke', {})).rejects.toMatchObject({
+    code: 'unknown_method',
+    message: "unknown method 'daemon.nuke'",
+  });
+});
+
+test('it sends a daemon restart to an owner connection and never to a principal connection', async () => {
+  const ctx = setupTest();
+  const connections = startConnectionListener(ctx.socketPath, buildStubDaemonContext());
+
+  const owner = await openDaemonClient(ctx.socketPath);
+  const principal = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    owner.stop();
+    principal.stop();
+  });
+
+  const ownerEvents: DaemonEvent[] = [];
+  const principalEvents: DaemonEvent[] = [];
+
+  owner.onEvent = (event) => {
+    ownerEvents.push(event);
+  };
+
+  principal.onEvent = (event) => {
+    principalEvents.push(event);
+  };
+
+  await owner.sendHello('atc/test');
+  await principal.sendHello('atc/test', { principal: 'narrow' });
+
+  const restarted = {
+    version: PROTOCOL_V,
+    ev: 'DaemonRestarted',
+    result: buildMockRestartResult(),
+  };
+
+  for (const connection of connections) {
+    connection.sendEvent(restarted);
+    connection.sendEvent({ version: PROTOCOL_V, ev: 'SessionRemoved', sessionID: 's-after' });
+  }
+
+  await waitFor(() => {
+    expect(ownerEvents.map((event) => event.ev)).toStrictEqual([
+      'DaemonRestarted',
+      'SessionRemoved',
+    ]);
+
+    expect(principalEvents.map((event) => event.ev)).toContain('SessionRemoved');
+  });
+
+  expect(principalEvents.map((event) => event.ev)).toStrictEqual(['SessionRemoved']);
 });
 
 // The URL a peer request carries resolves dot segments before the daemon
@@ -914,13 +1381,21 @@ test.each([
     as: 'intruder',
     message: "principal 'intruder' is not listed in principals",
   },
-  {
-    label: 'an owner-only procedure',
-    method: 'daemon.quit',
+  ...[
+    'daemon.quit',
+    'daemon.backup',
+    'workspaces.prune',
+    'daemon.restarted',
+    'fleet.restore',
+    'session.auth.revoke',
+    'session.auth.rebind',
+  ].map((method) => ({
+    label: `the owner-only ${method}`,
+    method,
     params: {},
     as: 'ci',
-    message: "daemon.quit is open to the daemon's owner only",
-  },
+    message: `${method} is open to the daemon's owner only`,
+  })),
 ])('it refuses a TCP peer request that acts as $label', async (row) => {
   const ctx = setupTest();
   const listed: Readonly<Record<string, boolean>> = { ci: true };
@@ -949,6 +1424,141 @@ test.each([
     message: row.message,
   });
 });
+
+test.each([
+  { method: 'daemon.ping', answer: {} },
+  { method: 'session.list', answer: { sessions: [] } },
+  { method: 'fleet.list', answer: { fleet: [] } },
+  { method: 'session.detach', answer: {} },
+  { method: 'dirs.list', answer: { dirs: [] } },
+  { method: 'events.read', answer: { events: [], cursor: expect.toBeString(), more: false } },
+])('it answers a TCP peer request for $method from a listed principal', async (row) => {
+  const ctx = setupTest();
+  const tokens: Readonly<Record<string, string>> = { 'tok-good': 'fp-1' };
+
+  startConnectionListener(
+    ctx.socketPath,
+    buildStubDaemonContext({
+      hasListedPrincipal: (principal) => principal === 'ci',
+      readSpawnDirs: () => Promise.resolve([]),
+      readEvents: () => Promise.resolve({ events: [], more: false }),
+      isSessionVisible: () => true,
+    }),
+    {
+      verifyHandshake: (presented) => Promise.resolve(tokens[presented ?? ''] ?? null),
+      recordFailure: () => {},
+      recordRefusedPrincipal: () => {},
+    },
+  );
+
+  const client = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    client.stop();
+  });
+
+  await client.sendHello('atc/test', { token: 'tok-good' });
+
+  expect(client.sendRequest(row.method, {}, 'ci')).resolves.toStrictEqual(row.answer);
+});
+
+test('it answers a TCP peer request for agents.list from a listed principal with the agents its access reaches', async () => {
+  const ctx = setupTest();
+  const tokens: Readonly<Record<string, string>> = { 'tok-good': 'fp-1' };
+
+  startConnectionListener(
+    ctx.socketPath,
+    buildStubDaemonContext({
+      hasListedPrincipal: (principal) => principal === 'ci',
+      findTargetIdentity: () => 'local-pty:test',
+      buildTargetAccess: () =>
+        buildTargetAccessFromGrants([{ target: 'local', targetIdentity: 'local-pty:test' }]),
+      collectAgents: () =>
+        buildMockAgentList({
+          agents: [buildMockAgentEntry({ spawnTargets: ['local', 'box'] })],
+          targets: [buildMockTargetEntry({ id: 'local' }), buildMockTargetEntry({ id: 'box' })],
+        }),
+    }),
+    {
+      verifyHandshake: (presented) => Promise.resolve(tokens[presented ?? ''] ?? null),
+      recordFailure: () => {},
+      recordRefusedPrincipal: () => {},
+    },
+  );
+
+  const client = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    client.stop();
+  });
+
+  await client.sendHello('atc/test', { token: 'tok-good' });
+
+  expect(client.sendRequest('agents.list', {}, 'ci')).resolves.toMatchObject({
+    agents: [{ id: 'claude', spawnTargets: ['local'] }],
+    targets: [{ id: 'local' }],
+  });
+});
+
+test.each([
+  ['sources.list', 'bad_args'],
+  ['sources.interpret', 'bad_args'],
+  ['git.probe', 'bad_args'],
+  ['session.spawn', 'bad_args'],
+  ['session.kill', 'no_such_session'],
+  ['session.ack', 'no_such_session'],
+  ['session.forget', 'no_such_session'],
+  ['session.resumeCommand', 'no_such_session'],
+  ['session.update', 'no_such_session'],
+  ['session.attach', 'no_such_session'],
+  ['session.input', 'no_such_session'],
+  ['session.submit', 'no_such_session'],
+  ['session.resize', 'bad_args'],
+  ['session.screen', 'no_such_session'],
+  ['session.menu', 'no_such_session'],
+  ['session.choose', 'bad_args'],
+  ['session.eject', 'no_such_session'],
+  ['session.adopt', 'no_such_session'],
+  ['permission.respond', 'bad_args'],
+  ['session.get', 'no_such_session'],
+  ['session.read', 'no_such_session'],
+  ['session.message', 'bad_args'],
+  ['session.tap', 'no_such_session'],
+  ['message.get', 'bad_args'],
+  ['note.get', 'bad_args'],
+  ['answer.get', 'bad_args'],
+  ['message.ack', 'bad_args'],
+  ['notice.ack', 'bad_args'],
+])(
+  'it admits %s over TCP from a listed principal, which answers it with %s',
+  async (method, code) => {
+    const ctx = setupTest();
+    const tokens: Readonly<Record<string, string>> = { 'tok-good': 'fp-1' };
+
+    startConnectionListener(
+      ctx.socketPath,
+      buildStubDaemonContext({
+        hasListedPrincipal: (principal) => principal === 'ci',
+        canSeeSession: () => false,
+      }),
+      {
+        verifyHandshake: (presented) => Promise.resolve(tokens[presented ?? ''] ?? null),
+        recordFailure: () => {},
+        recordRefusedPrincipal: () => {},
+      },
+    );
+
+    const client = await openDaemonClient(ctx.socketPath);
+
+    onTestFinished(() => {
+      client.stop();
+    });
+
+    await client.sendHello('atc/test', { token: 'tok-good' });
+
+    expect(client.sendRequest(method, {}, 'ci')).rejects.toMatchObject({ code });
+  },
+);
 
 test('it closes a peer client whose event handler throws, with the reason', async () => {
   const ctx = setupTest();

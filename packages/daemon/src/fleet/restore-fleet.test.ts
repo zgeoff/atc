@@ -7,6 +7,7 @@ import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import { buildTargetIdentity, createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { seedReadyMaterialization } from '@atc/store/test-utils/seed-ready-materialization';
 import type { SessionID } from '@atcx/contract';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
@@ -19,6 +20,7 @@ import type { SessionRuntime } from '../sessions/create-session-runtime';
 import type { Session } from '../sessions/session';
 import { startHeadlessTurn } from '../sessions/start-headless-turn';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
+import { buildStubBrokeredAgentAdapter } from '../test-utils/build-stub-brokered-agent-adapter';
 import { buildStubHeadlessRunner } from '../test-utils/build-stub-headless-runner';
 import { buildStubLog } from '../test-utils/build-stub-log';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
@@ -1338,6 +1340,96 @@ test("it lists the plugin refusal of a local session whose agent's configured pl
     },
   ]);
 
+  expect(local.harnesses).toStrictEqual([]);
+});
+
+test('it lists a session as headless with the broker refusal once its agent takes the broker credential on a target that reaches no broker', async () => {
+  const ctx = await setupTest();
+
+  let isBrokered = false;
+
+  const glm = buildStubBrokeredAgentAdapter({
+    id: 'glm',
+    brokerRequired: true,
+    isSelected: () => isBrokered,
+  });
+
+  const local = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
+    fallback: buildMockAgentAdapter(),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [glm],
+    targets: [
+      {
+        id: 'local',
+        kind: 'local-pty',
+        options: {},
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: local,
+      },
+    ],
+  });
+
+  registerTestCleanup(() => {
+    manager.detachAll();
+  });
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-glm'),
+      cwd: ctx.directory,
+      agent: 'glm',
+      agentSessionID: toAgentSessionID('c-glm'),
+    }),
+  ]);
+
+  const recorded = await seedReadyMaterialization(
+    { store: ctx.store, clock: buildStubClock(1_000_000) },
+    {
+      sessionID: toSessionID('s-glm'),
+      target: 'local',
+      directory: ctx.directory,
+      sourceKind: 'path',
+    },
+  );
+
+  isBrokered = true;
+
+  const restored = await restoreFleet({
+    manager,
+    store: ctx.store,
+    findRuntime: () => {},
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+    retryDelaysMs: [],
+  });
+
+  await restored.settled;
+
+  const stored = await ctx.store.readMaterialization(toSessionID('s-glm'));
+
+  const refusal =
+    "agent 'glm' takes its credential from a credential broker, which target 'local' does not reach";
+
+  expect(manager.sessions).toMatchObject([
+    {
+      id: 's-glm',
+      pty: null,
+      lastMsg: refusal,
+      restoreRefusal: { code: 'auth_target_unsupported', message: refusal },
+      workspace: {
+        repoURL: 'https://example.com/acme/app.git',
+        sha: '0123456789abcdef0123456789abcdef01234567',
+        materializedAt: 1_000_000,
+      },
+    },
+  ]);
+
+  expect(stored).toStrictEqual(recorded);
   expect(local.harnesses).toStrictEqual([]);
 });
 
