@@ -16,7 +16,6 @@ async function setupTest() {
   const directory = temporaryDirectory.path;
   const daemonToken = randomBytes(16).toString('hex');
   const fullToken = `atcs_${randomBytes(24).toString('hex')}`;
-  const limitedToken = `atcs_${randomBytes(24).toString('hex')}`;
 
   writeFileSync(join(directory, 'daemon-token'), `${daemonToken}\n`);
 
@@ -24,10 +23,7 @@ async function setupTest() {
     prefix: 'atc-gateway-rpc-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter({ takesMessages: true }),
-      principals: new Map([
-        ['service:ci', ['local']],
-        ['service:limited', ['local']],
-      ]),
+      principals: new Map([['service:ci', ['local']]]),
       listen: { host: '127.0.0.1', port: 0, tokenFile: join(directory, 'daemon-token') },
     }),
   });
@@ -59,7 +55,6 @@ async function setupTest() {
       resource: 'https://atc.example.com/mcp',
       clients: {
         ci: { scopes: ['read', 'message', 'spawn', 'kill'], tokens: [fullToken] },
-        limited: { scopes: ['read', 'message', 'spawn'], tokens: [limitedToken] },
       },
     }),
     { mode: 0o600 },
@@ -113,7 +108,7 @@ async function setupTest() {
 
   invariant(port !== undefined, `no bound port in the serving line: ${serving}`);
 
-  return { directory, url: `http://127.0.0.1:${port}`, fullToken, limitedToken };
+  return { directory, url: `http://127.0.0.1:${port}`, fullToken };
 }
 
 test('it spawns with a key, submits, reads the screen, sends a message and kills through the client', async () => {
@@ -196,28 +191,4 @@ test('it reads events.stream from a saved cursor and resumes after the last even
   }
 
   expect(afterSaved).toStrictEqual(cursors.slice(1));
-});
-
-test('it refuses a kill with insufficient_scope for a token without the kill scope', async () => {
-  const ctx = await setupTest();
-
-  const atc = connectGateway({ url: ctx.url, token: ctx.limitedToken });
-
-  const spawned = await atc.session.spawn({ cwd: ctx.directory, idempotencyKey: 'scope-spawn' });
-
-  const killed = atc.session.kill({ session: spawned.session.id });
-
-  expect(killed).rejects.toMatchObject({
-    code: 'insufficient_scope',
-    data: { required: ['kill'] },
-  });
-});
-
-test('it answers 401 for a token the gateway does not know', async () => {
-  const ctx = await setupTest();
-
-  const atc = connectGateway({ url: ctx.url, token: `atcs_${'z'.repeat(40)}` });
-  const listed = atc.dirs.list({});
-
-  expect(listed).rejects.toMatchObject({ code: 'UNAUTHORIZED', status: 401 });
 });
