@@ -1,7 +1,7 @@
 import { configFile, loadConfig } from '@atc/config';
 import type { Config } from '@atc/config';
+import { SHIPPED_LEGACY_BROKER_PLACEHOLDERS } from './shipped-execution-plugins';
 import { SHIPPED_HARNESS_PLUGINS } from './shipped-harness-plugins';
-import { SHIPPED_LEGACY_BROKER_PLACEHOLDERS } from './shipped-legacy-broker-placeholders';
 
 export function loadShippedConfig(
   file?: string,

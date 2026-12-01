@@ -1,4 +1,12 @@
+import { IMP_LEGACY_BROKER_PLACEHOLDERS } from '@atc/execution-imp/imp-legacy-broker-placeholders';
 import type { ExecutionPlugin } from './types';
+
+// atc reads config before any plugin loads, so the list comes from a light entry of each plugin's
+// package, never from the plugin definition. It sits in this module so a build that drops a
+// provider drops its list with it.
+export const SHIPPED_LEGACY_BROKER_PLACEHOLDERS: readonly string[] = [
+  ...IMP_LEGACY_BROKER_PLACEHOLDERS,
+];
 
 // Each provider's modules load only for a config that names it, so a daemon
 // with no imp target never loads the imp client.

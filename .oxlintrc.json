@@ -87,7 +87,7 @@
         "packages/app/src/{agents,auth,config,daemon,daemon-connection,events,gateway,mcp,message-get,remote-daemon,send,service-token,sources,test-utils,tui,workspaces}/**",
         "packages/app/src/cli/{build,create,format,process,run-atc,run-command,types}*",
         "packages/app/src/cli/run-session-action.ts",
-        "packages/app/src/plugins/{build-harness-plugins,create-plugin-contract,create-provider-state-dir,create-shipped-execution-provider,load-execution-plugins,load-shipped-config,pick-provider-state-dir,shipped-harness-plugins}.ts"
+        "packages/app/src/plugins/{build-harness-plugins,build-shipped-daemon-options,create-plugin-contract,create-provider-state-dir,create-shipped-execution-provider,load-execution-plugins,load-shipped-config,pick-provider-state-dir,run-shipped-config-migrate,shipped-harness-plugins,types}.ts"
       ],
       "rules": {
         "zgeoff/no-restricted-words": ["error", { "words": ["imp", "impd", "impz"] }]

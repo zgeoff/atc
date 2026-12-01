@@ -1,7 +1,7 @@
 import { configFile } from '@atc/config';
 import { runConfigMigrate } from '../config/run-config-migrate';
 import type { ConfigMigrateIO } from '../config/types';
-import { SHIPPED_LEGACY_BROKER_PLACEHOLDERS } from './shipped-legacy-broker-placeholders';
+import { SHIPPED_LEGACY_BROKER_PLACEHOLDERS } from './shipped-execution-plugins';
 
 export function runShippedConfigMigrate(
   file: string | null,
