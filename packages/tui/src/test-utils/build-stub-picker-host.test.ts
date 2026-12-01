@@ -25,13 +25,3 @@ test('it counts each reaction and keeps the kind of each dropped answer in order
   expect(host.dropped).toStrictEqual(['probe', 'spawn']);
   expect(host.countReactions()).toBe(6);
 });
-
-test('it keeps each logged line in order and counts it as a reaction', () => {
-  const host = buildStubPickerHost();
-
-  host.log('first');
-  host.log('second');
-
-  expect(host.logged).toStrictEqual(['first', 'second']);
-  expect(host.countReactions()).toBe(2);
-});

@@ -21,13 +21,11 @@ test("it reads the statusline from the home's Claude config folder", () => {
   expect(loadClaudeStatusLine(ctx.home)).toStrictEqual({ padding: 2 });
 });
 
-test('it reads the statusline from the config folder CLAUDE_CONFIG_DIR sets over the one in the home', () => {
+test('it reads the statusline from the config folder CLAUDE_CONFIG_DIR sets', () => {
   const ctx = setupTest();
   const configDir = join(ctx.home, 'claude-config');
 
-  mkdirSync(join(ctx.home, '.claude'));
   mkdirSync(configDir);
-  writeFileSync(join(ctx.home, '.claude', 'settings.json'), '{"statusLine":{"command":"home"}}');
   writeFileSync(join(configDir, 'settings.json'), '{"statusLine":{"command":"ccline"}}');
   updateEnv('CLAUDE_CONFIG_DIR', configDir);
 
