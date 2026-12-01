@@ -239,6 +239,27 @@ test('it records a hook line in the trail under the event its adapter planned', 
   });
 });
 
+test('it moves a session to error with the error text when a hook reports a failed turn', async () => {
+  const ctx = await setupTest({
+    hooks: {
+      StopFailure: [{ kind: 'error', message: "API Error: You've hit your weekly limit" }],
+    },
+  });
+
+  const session = await ctx.seed.session('worker');
+
+  await ctx.hooks.applyHookEvent({
+    atcId: session.id,
+    event: 'StopFailure',
+    payload: { error: 'rate_limit' },
+  });
+
+  expect([session.state, session.lastMsg]).toStrictEqual([
+    'error',
+    "API Error: You've hit your weekly limit",
+  ]);
+});
+
 test('it passes back the harness state the same session last returned', async () => {
   const ctx = await setupTest({ hooks: {} });
 
