@@ -1,12 +1,15 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chownSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { getRecord } from '@atc/core/test-utils/get-record';
+import { grantTraversal } from '@atc/core/test-utils/grant-traversal';
 import { readJSONRecord } from '@atc/core/test-utils/read-json-record';
+import { resolveUnprivilegedUser } from '@atc/core/test-utils/resolve-unprivileged-user';
 import { buildMockExecutionTarget } from '@atc/daemon/test-utils/build-mock-execution-target';
 import { createStubDirProvider } from '@atc/execution-local/test-utils/create-stub-dir-provider';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
+import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
@@ -221,27 +224,43 @@ test('it refuses a spawn whose worktree is not a git worktree and leaves no reco
   expect(existsSync(ctx.records)).toBeFalse();
 });
 
-// Root writes past file modes, so a read-only record holds only for a
-// session that runs as another user.
-test.skipIf(process.getuid?.() === 0)(
-  "it refuses the session's own write to its record",
-  async () => {
-    const ctx = await setupTest();
+test("it refuses the session's own write to its record", async () => {
+  const ctx = await setupTest();
 
-    const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
-      cwd: ctx.fixture.work,
-      target: 'box',
-    });
+  const user = resolveUnprivilegedUser();
 
-    const path = join(ctx.records, `${String(getRecord(spawned, 'session')['id'])}.json`);
+  const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.fixture.work,
+    target: 'box',
+  });
 
-    expect(statSync(path).mode & 0o777).toBe(0o444);
+  const path = join(ctx.records, `${String(getRecord(spawned, 'session')['id'])}.json`);
+  const before = readFileSync(path, 'utf8');
 
-    expect(() => {
-      writeFileSync(path, '{"scope":"everything"}');
-    }).toThrow(expect.objectContaining({ code: 'EACCES' }));
-  },
-);
+  expect(statSync(path).mode & 0o777).toBe(0o444);
+
+  // The session's agent runs as the user that owns the record, and the kernel refuses its write
+  // only when that user is not root.
+  chownSync(ctx.records, user.uid, user.gid);
+  chownSync(path, user.uid, user.gid);
+  registerTestCleanup(grantTraversal(ctx.daemon.directory, user));
+
+  // dash exits 2 on a refused redirection and bash exits 1, so pin the code the test reads.
+  const write = await runLocalCommand(
+    {
+      argv: ['sh', '-c', 'printf %s "$1" > "$2" || exit 1', 'sh', '{"scope":"everything"}', path],
+      cwd: '/',
+    },
+    user,
+  );
+
+  expect({ exitCode: write.exitCode, stderr: write.stderr }).toStrictEqual({
+    exitCode: 1,
+    stderr: expect.stringContaining('Permission denied'),
+  });
+
+  expect(readFileSync(path, 'utf8')).toBe(before);
+});
 
 test('it adds scope from a client outside the session and rewrites the record', async () => {
   const ctx = await setupTest();

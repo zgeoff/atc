@@ -22,22 +22,28 @@ export function grantTraversal(path: string, user: UnprivilegedUser): () => void
 
   let current = path;
 
-  for (;;) {
-    const info = statSync(current);
-    const mode = info.mode & 0o7777;
+  try {
+    for (;;) {
+      const info = statSync(current);
+      const mode = info.mode & 0o7777;
 
-    if (info.isDirectory() && (mode & 0o001) === 0) {
-      chmodSync(current, mode | 0o001);
+      if (info.isDirectory() && (mode & 0o001) === 0) {
+        chmodSync(current, mode | 0o001);
 
-      changed.push({ path: current, mode });
+        changed.push({ path: current, mode });
+      }
+
+      const parent = dirname(current);
+
+      if (parent === current) {
+        return restore;
+      }
+
+      current = parent;
     }
-
-    const parent = dirname(current);
-
-    if (parent === current) {
-      return restore;
-    }
-
-    current = parent;
+  } catch (error) {
+    // A failure part way up leaves no caller holding the restore, so put back what changed here.
+    restore();
+    throw error;
   }
 }

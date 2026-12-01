@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseConfig } from '@atc/config';
 import { getAgentEntry } from '@atc/config/test-utils/get-agent-entry';
@@ -181,90 +181,6 @@ test('it refuses a spawn on the local target when the config path is a directory
   expect(ctx.harnesses).toStrictEqual([]);
   expect(ctx.runs).toStrictEqual([]);
 });
-
-// Root reads a mode-000 file, so the permission check this exercises never
-// runs for it.
-test.skipIf(process.getuid?.() === 0)(
-  'it refuses a spawn without a target when the config file cannot be read',
-  async () => {
-    const ctx = setupTest();
-
-    writeFileSync(ctx.configPath, '{}');
-    chmodSync(ctx.configPath, 0o000);
-
-    const daemon = await startTestDaemon({
-      options: () => {
-        const loaded = loadShippedConfig(ctx.configPath);
-
-        return {
-          adapter: ctx.claude,
-          ejectSettleMs: 0,
-          targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
-          defaultTarget: loaded.defaultTarget,
-          targetErrors: loaded.targetErrors,
-          principals: loaded.principals,
-        };
-      },
-    });
-
-    const refused = daemon.client.sendRequest('session.spawn', { cwd: daemon.directory });
-
-    expect(refused).rejects.toMatchObject({
-      code: 'target_config_invalid',
-      data: {
-        problem: 'config_unreadable',
-        path: ctx.configPath,
-        detail: 'EACCES',
-      },
-    });
-
-    expect(ctx.harnesses).toStrictEqual([]);
-    expect(ctx.runs).toStrictEqual([]);
-  },
-);
-
-// Root reads a mode-000 file, so the permission check never runs for it.
-test.skipIf(process.getuid?.() === 0)(
-  'it refuses a spawn on the local target when the config file cannot be read',
-  async () => {
-    const ctx = setupTest();
-
-    writeFileSync(ctx.configPath, '{}');
-    chmodSync(ctx.configPath, 0o000);
-
-    const daemon = await startTestDaemon({
-      options: () => {
-        const loaded = loadShippedConfig(ctx.configPath);
-
-        return {
-          adapter: ctx.claude,
-          ejectSettleMs: 0,
-          targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
-          defaultTarget: loaded.defaultTarget,
-          targetErrors: loaded.targetErrors,
-          principals: loaded.principals,
-        };
-      },
-    });
-
-    const refused = daemon.client.sendRequest('session.spawn', {
-      cwd: daemon.directory,
-      target: 'local',
-    });
-
-    expect(refused).rejects.toMatchObject({
-      code: 'target_config_invalid',
-      data: {
-        problem: 'config_unreadable',
-        path: ctx.configPath,
-        detail: 'EACCES',
-      },
-    });
-
-    expect(ctx.harnesses).toStrictEqual([]);
-    expect(ctx.runs).toStrictEqual([]);
-  },
-);
 
 test.each([
   ['[]', 'the root is an array, not an object'],

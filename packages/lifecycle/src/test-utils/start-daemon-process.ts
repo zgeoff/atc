@@ -2,6 +2,7 @@ import { once } from 'node:events';
 import {
   existsSync,
   lchownSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -77,31 +78,42 @@ export function startDaemonProcess(config: Readonly<DaemonProcessConfig>) {
     }
 
     const user = config.user;
+    let subprocess: Subprocess;
 
-    if (user !== undefined) {
-      chownTree(config.home, user);
+    // A failed grant or spawn happens before the stop below is registered, so it puts the modes
+    // back itself.
+    try {
+      if (user !== undefined) {
+        chownTree(config.home, user);
 
-      restores.push(grantTraversal(config.home, user));
+        restores.push(grantTraversal(config.home, user));
 
-      for (const part of config.command) {
-        if (isAbsolute(part)) {
-          restores.push(grantTraversal(part, user));
+        for (const part of config.command) {
+          if (isAbsolute(part)) {
+            restores.push(grantTraversal(part, user));
+          }
         }
       }
-    }
 
-    const subprocess = Bun.spawn([...config.command, 'daemon', ...(config.args ?? [])], {
-      env: Object.fromEntries(
-        Object.entries(daemonEnv).filter(
-          (entry): entry is [string, string] => entry[1] !== undefined,
+      subprocess = Bun.spawn([...config.command, 'daemon', ...(config.args ?? [])], {
+        env: Object.fromEntries(
+          Object.entries(daemonEnv).filter(
+            (entry): entry is [string, string] => entry[1] !== undefined,
+          ),
         ),
-      ),
-      stdout: 'ignore',
-      stderr: Bun.file(stderrPath),
+        stdout: 'ignore',
+        stderr: Bun.file(stderrPath),
 
-      detached: true,
-      ...user,
-    });
+        detached: true,
+        ...user,
+      });
+    } catch (error) {
+      for (const restore of restores.toReversed()) {
+        restore();
+      }
+
+      throw error;
+    }
 
     groups.push(subprocess.pid);
 
@@ -264,12 +276,16 @@ export function startDaemonProcess(config: Readonly<DaemonProcessConfig>) {
   };
 }
 
-// lchown changes a link itself and never the file it points at, so a link in the home cannot
-// reach a file outside it.
+// lchown changes a link itself and never the file it points at, and the walk reads each folder
+// itself, so it never follows a link out of the home.
 function chownTree(path: string, user: UnprivilegedUser): void {
   lchownSync(path, user.uid, user.gid);
 
-  for (const entry of readdirSync(path, { recursive: true, encoding: 'utf8' })) {
-    lchownSync(join(path, entry), user.uid, user.gid);
+  if (!lstatSync(path).isDirectory()) {
+    return;
+  }
+
+  for (const entry of readdirSync(path)) {
+    chownTree(join(path, entry), user);
   }
 }
