@@ -1,8 +1,8 @@
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { systemClock } from '@zgeoff/std';
 import { PROCESS_IO } from '../cli/process-io';
-import type { ConfigMigrateIO } from '../types';
 import { buildMigratedConfig } from './build-migrated-config';
+import type { ConfigMigrateIO } from './types';
 
 const CONFIG_MIGRATE_IO: ConfigMigrateIO = {
   ...PROCESS_IO,
