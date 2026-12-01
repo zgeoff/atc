@@ -10,6 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { parseConfig } from '@atc/config';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { buildStubBrokeredGatewayAdapter } from '@atc/daemon/test-utils/build-stub-brokered-gateway-adapter';
@@ -19,14 +20,18 @@ import { createStubImpPort } from '@atc/execution-imp/test-utils/create-stub-imp
 import { startStubCloneMirror } from '@atc/execution-imp/test-utils/start-stub-clone-mirror';
 import { createLocalPTYProvider } from '@atc/execution-local';
 import { createStubEchoClaude } from '@atc/harness-claude/test-utils/create-stub-echo-claude';
+import { createStubRecordingClaude } from '@atc/harness-claude/test-utils/create-stub-recording-claude';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
+import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
 import { buildTargetIdentity, createStateStore } from '@atc/store';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { $ } from 'bun';
 import invariant from 'tiny-invariant';
+import { buildAgentAdapters } from '../agents/build-agent-adapters';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
 import { SHIPPED_EXECUTION_PLUGINS } from './shipped-execution-plugins';
+import { SHIPPED_HARNESS_PLUGINS } from './shipped-harness-plugins';
 
 async function setupTest() {
   const git = await createGitFixture({ prefix: 'atc-imp-workspace-git-' });
@@ -47,6 +52,45 @@ async function setupTest() {
   return {
     port,
     provider,
+    marker: join(temporaryDirectory.path, 'claude-starts.log'),
+    buildGatewayOptions: () => {
+      const fakeClaude = createStubRecordingClaude(temporaryDirectory.path);
+
+      return {
+        adapters: buildAgentAdapters(
+          parseConfig(SHIPPED_HARNESS_PLUGINS, {
+            authProfiles: {
+              glm: { secret: 'glm', host: 'api.z.ai', header: 'authorization', scheme: 'bearer' },
+            },
+            agents: {
+              claude: { bin: fakeClaude },
+              glm: {
+                kind: 'claude',
+                bin: fakeClaude,
+                baseURL: 'https://api.z.ai/api/anthropic',
+                auth: {
+                  profiles: ['glm'],
+                  placeholderEnv: { ANTHROPIC_AUTH_TOKEN: 'broker-placeholder' },
+                },
+              },
+              zai: { kind: 'claude', bin: fakeClaude, baseURL: 'https://api.z.ai/api/anthropic' },
+            },
+          }),
+          buildMockHostServices(),
+        ),
+        targets: [
+          {
+            id: 'local',
+            kind: 'local-pty',
+            options: {},
+            identity: 'local-pty:test',
+            provider: createLocalPTYProvider(),
+          },
+          { id: 'box', kind: 'imp', options: {}, identity: 'imp:test', provider },
+        ],
+        defaultTarget: 'local',
+      };
+    },
     directory: temporaryDirectory.path,
     upstream: git.upstream,
     work: git.work,
@@ -5385,4 +5429,181 @@ test('it refuses a workspace spawn on an imp without gzip with a transfer error 
       'u',
     ),
   );
+});
+
+test('it refuses an imp spawn of a gateway with auth before touching impd', async () => {
+  const ctx = await setupTest();
+  const daemon = await startTestDaemon({ options: () => ctx.buildGatewayOptions() });
+
+  const spawn = daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.directory,
+    agent: 'glm',
+    target: 'box',
+  });
+
+  await Promise.allSettled([spawn]);
+
+  expect(spawn).rejects.toMatchObject({ code: 'auth_target_unsupported' });
+  expect(ctx.port.calls).toStrictEqual([]);
+  expect(ctx.port.sessionRequests).toStrictEqual([]);
+  expect(existsSync(ctx.marker)).toBeFalse();
+});
+
+test('it lists a gateway with auth as able to spawn, since a target with a broker binding can start it', async () => {
+  const ctx = await setupTest();
+  const daemon = await startTestDaemon({ options: () => ctx.buildGatewayOptions() });
+  const answer = await daemon.client.sendRequest('agents.list');
+
+  expect(answer['agents']).toStrictEqual([
+    {
+      id: 'claude',
+      label: 'Claude',
+      kind: 'claude',
+      installed: true,
+      brokerAuth: false,
+      brokerRequired: false,
+      spawnTargets: ['local', 'box'],
+      capabilities: {
+        spawn: true,
+        readTranscript: true,
+        message: true,
+        attach: true,
+        screen: true,
+        input: true,
+      },
+      models: null,
+      spawnOptions: {
+        model: {
+          supported: true,
+          values: null,
+          examples: [
+            { value: 'best', resolvesTo: null },
+            { value: 'fable', resolvesTo: null },
+            { value: 'opus', resolvesTo: null },
+            { value: 'sonnet', resolvesTo: null },
+            { value: 'haiku', resolvesTo: null },
+            { value: 'opus[1m]', resolvesTo: null },
+            { value: 'sonnet[1m]', resolvesTo: null },
+            { value: 'opusplan', resolvesTo: null },
+          ],
+          default: null,
+          backendEffect: 'applied',
+          note: 'An alias or a full model name, passed as --model.',
+          available: true,
+        },
+        effort: {
+          supported: true,
+          values: ['low', 'medium', 'high', 'xhigh', 'max'],
+          examples: [],
+          default: null,
+          backendEffect: 'applied',
+          note: 'Passed as --effort. Which levels a session honours depends on its model.',
+          available: true,
+        },
+        pluginDirs: {
+          supported: true,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: 'applied',
+          note: "Each folder passed as --plugin-dir, after the folders the agent's config sets. An absolute path or one that starts with ~/ on the daemon's machine, without a .. segment; a path that does not exist or is not a folder, or a remote target, refuses the spawn.",
+          available: true,
+        },
+      },
+    },
+    {
+      id: 'glm',
+      label: 'glm',
+      kind: 'gateway',
+      installed: true,
+      brokerAuth: true,
+      brokerRequired: true,
+      spawnTargets: ['box'],
+      capabilities: {
+        spawn: true,
+        readTranscript: true,
+        message: true,
+        attach: true,
+        screen: true,
+        input: true,
+      },
+      models: null,
+      spawnOptions: {
+        model: {
+          supported: true,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: 'applied',
+          note: "A tier alias the gateway's env maps, or a model name the provider accepts, passed as --model.",
+          available: true,
+        },
+        effort: {
+          supported: true,
+          values: ['low', 'medium', 'high', 'xhigh', 'max'],
+          examples: [],
+          default: null,
+          backendEffect: 'unverified',
+          note: "Passed as --effort; the gateway's provider may ignore it.",
+          available: true,
+        },
+        pluginDirs: {
+          supported: true,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: 'applied',
+          note: "Each folder passed as --plugin-dir, after the folders the agent's config sets. An absolute path or one that starts with ~/ on the daemon's machine, without a .. segment; a path that does not exist or is not a folder, or a remote target, refuses the spawn.",
+          available: false,
+        },
+      },
+    },
+    {
+      id: 'zai',
+      label: 'zai',
+      kind: 'gateway',
+      installed: true,
+      brokerAuth: false,
+      brokerRequired: false,
+      spawnTargets: ['local', 'box'],
+      capabilities: {
+        spawn: true,
+        readTranscript: true,
+        message: true,
+        attach: true,
+        screen: true,
+        input: true,
+      },
+      models: null,
+      spawnOptions: {
+        model: {
+          supported: true,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: 'applied',
+          note: "A tier alias the gateway's env maps, or a model name the provider accepts, passed as --model.",
+          available: true,
+        },
+        effort: {
+          supported: true,
+          values: ['low', 'medium', 'high', 'xhigh', 'max'],
+          examples: [],
+          default: null,
+          backendEffect: 'unverified',
+          note: "Passed as --effort; the gateway's provider may ignore it.",
+          available: true,
+        },
+        pluginDirs: {
+          supported: true,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: 'applied',
+          note: "Each folder passed as --plugin-dir, after the folders the agent's config sets. An absolute path or one that starts with ~/ on the daemon's machine, without a .. segment; a path that does not exist or is not a folder, or a remote target, refuses the spawn.",
+          available: true,
+        },
+      },
+    },
+  ]);
 });
