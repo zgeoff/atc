@@ -6,7 +6,6 @@ import { dirname, join } from 'node:path';
 import { buildDaemonStatePaths, collectTargets } from '@atc/config';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { getRecord } from '@atc/core/test-utils/get-record';
-import { tryCreateListeners } from '@atc/core/test-utils/try-create-listeners';
 import { startDaemon } from '@atc/daemon';
 import { createLocalPTYProvider } from '@atc/execution-local';
 import { claimDaemonLock } from '@atc/lifecycle';
@@ -1341,120 +1340,110 @@ test('it logs a refusal after the window as a new line after the count of the fo
   ]);
 });
 
-// These peers dial from loopback aliases past 127.0.0.1, which Linux routes
-// on its own and stock macOS lacks, so a host without them skips the test.
-test.skipIf(!tryCreateListeners(['127.0.0.2', '127.0.0.3', '127.0.0.4', '127.0.0.5']))(
-  'it logs a line for each new peer while the cap of refusal windows has room',
-  async () => {
-    const daemon = await startTestDaemon({
-      options: (paths) => {
-        writeFileSync(join(paths.directory, 'gateway-token'), `${'a'.repeat(32)}\n`);
+test('it logs a line for each new peer while the cap of refusal windows has room', async () => {
+  const daemon = await startTestDaemon({
+    options: (paths) => {
+      writeFileSync(join(paths.directory, 'gateway-token'), `${'a'.repeat(32)}\n`);
 
-        return {
-          adapter: buildMockAgentAdapter(),
-          principals: new Map(),
-          listen: {
-            host: '127.0.0.1',
-            port: 0,
-            tokenFile: join(paths.directory, 'gateway-token'),
-            maxRefusalWindows: 4,
-          },
-        };
-      },
+      return {
+        adapter: buildMockAgentAdapter(),
+        principals: new Map(),
+        listen: {
+          host: '127.0.0.1',
+          port: 0,
+          tokenFile: join(paths.directory, 'gateway-token'),
+          maxRefusalWindows: 4,
+        },
+      };
+    },
+  });
+
+  for (const localAddress of [
+    '127.0.0.2',
+    '127.0.0.3',
+    '127.0.0.4',
+    '127.0.0.5',
+    '127.0.0.2',
+    '127.0.0.3',
+  ]) {
+    const closed = Promise.withResolvers<void>();
+
+    const peer = createConnection({
+      host: '127.0.0.1',
+      port: daemon.daemon.listenPort ?? 0,
+      localAddress,
+    })
+      .on('error', closed.reject)
+      .on('close', () => {
+        closed.resolve();
+      })
+      .end('not a handshake\n');
+
+    registerTestCleanup(() => {
+      peer.destroy();
     });
 
-    for (const localAddress of [
-      '127.0.0.2',
-      '127.0.0.3',
-      '127.0.0.4',
-      '127.0.0.5',
-      '127.0.0.2',
-      '127.0.0.3',
-    ]) {
-      const closed = Promise.withResolvers<void>();
+    await closed.promise;
+  }
 
-      const peer = createConnection({
-        host: '127.0.0.1',
-        port: daemon.daemon.listenPort ?? 0,
-        localAddress,
+  expect(daemon.logs.slice(1)).toStrictEqual([
+    'atc tcp event=handshake_refused peer=127.0.0.2 reason=unexpected_line count=1',
+    'atc tcp event=handshake_refused peer=127.0.0.3 reason=unexpected_line count=1',
+    'atc tcp event=handshake_refused peer=127.0.0.4 reason=unexpected_line count=1',
+    'atc tcp event=handshake_refused peer=127.0.0.5 reason=unexpected_line count=1',
+  ]);
+});
+
+test('it folds refusals from peers past the cap of refusal windows into one overflow line', async () => {
+  const daemon = await startTestDaemon({
+    options: (paths) => {
+      writeFileSync(join(paths.directory, 'gateway-token'), `${'a'.repeat(32)}\n`);
+
+      return {
+        adapter: buildMockAgentAdapter(),
+        principals: new Map(),
+        listen: {
+          host: '127.0.0.1',
+          port: 0,
+          tokenFile: join(paths.directory, 'gateway-token'),
+          maxRefusalWindows: 2,
+        },
+      };
+    },
+  });
+
+  for (const localAddress of Array.from({ length: 4 }, () => [
+    '127.0.0.2',
+    '127.0.0.3',
+    '127.0.0.4',
+    '127.0.0.5',
+  ]).flat()) {
+    const closed = Promise.withResolvers<void>();
+
+    const peer = createConnection({
+      host: '127.0.0.1',
+      port: daemon.daemon.listenPort ?? 0,
+      localAddress,
+    })
+      .on('error', closed.reject)
+      .on('close', () => {
+        closed.resolve();
       })
-        .on('error', closed.reject)
-        .on('close', () => {
-          closed.resolve();
-        })
-        .end('not a handshake\n');
+      .end('not a handshake\n');
 
-      registerTestCleanup(() => {
-        peer.destroy();
-      });
-
-      await closed.promise;
-    }
-
-    expect(daemon.logs.slice(1)).toStrictEqual([
-      'atc tcp event=handshake_refused peer=127.0.0.2 reason=unexpected_line count=1',
-      'atc tcp event=handshake_refused peer=127.0.0.3 reason=unexpected_line count=1',
-      'atc tcp event=handshake_refused peer=127.0.0.4 reason=unexpected_line count=1',
-      'atc tcp event=handshake_refused peer=127.0.0.5 reason=unexpected_line count=1',
-    ]);
-  },
-);
-
-// These peers dial from loopback aliases past 127.0.0.1, which Linux routes
-// on its own and stock macOS lacks, so a host without them skips the test.
-test.skipIf(!tryCreateListeners(['127.0.0.2', '127.0.0.3', '127.0.0.4', '127.0.0.5']))(
-  'it folds refusals from peers past the cap of refusal windows into one overflow line',
-  async () => {
-    const daemon = await startTestDaemon({
-      options: (paths) => {
-        writeFileSync(join(paths.directory, 'gateway-token'), `${'a'.repeat(32)}\n`);
-
-        return {
-          adapter: buildMockAgentAdapter(),
-          principals: new Map(),
-          listen: {
-            host: '127.0.0.1',
-            port: 0,
-            tokenFile: join(paths.directory, 'gateway-token'),
-            maxRefusalWindows: 2,
-          },
-        };
-      },
+    registerTestCleanup(() => {
+      peer.destroy();
     });
 
-    for (const localAddress of Array.from({ length: 4 }, () => [
-      '127.0.0.2',
-      '127.0.0.3',
-      '127.0.0.4',
-      '127.0.0.5',
-    ]).flat()) {
-      const closed = Promise.withResolvers<void>();
+    await closed.promise;
+  }
 
-      const peer = createConnection({
-        host: '127.0.0.1',
-        port: daemon.daemon.listenPort ?? 0,
-        localAddress,
-      })
-        .on('error', closed.reject)
-        .on('close', () => {
-          closed.resolve();
-        })
-        .end('not a handshake\n');
-
-      registerTestCleanup(() => {
-        peer.destroy();
-      });
-
-      await closed.promise;
-    }
-
-    expect(daemon.logs.slice(1)).toStrictEqual([
-      'atc tcp event=handshake_refused peer=127.0.0.2 reason=unexpected_line count=1',
-      'atc tcp event=handshake_refused peer=127.0.0.3 reason=unexpected_line count=1',
-      'atc tcp event=refused peer=overflow count=1',
-    ]);
-  },
-);
+  expect(daemon.logs.slice(1)).toStrictEqual([
+    'atc tcp event=handshake_refused peer=127.0.0.2 reason=unexpected_line count=1',
+    'atc tcp event=handshake_refused peer=127.0.0.3 reason=unexpected_line count=1',
+    'atc tcp event=refused peer=overflow count=1',
+  ]);
+});
 
 test('it refuses a listener whose port another socket holds', () => {
   const ctx = setupTest();

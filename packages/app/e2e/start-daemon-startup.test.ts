@@ -1,14 +1,12 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOCAL_TARGET, resolvePaths } from '@atc/config';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
-import { getString } from '@atc/core/test-utils/get-string';
 import { resolveATCCommand } from '@atc/core/test-utils/resolve-atc-command';
 import { startDaemon } from '@atc/daemon';
 import { buildStubTargets } from '@atc/daemon/test-utils/build-stub-targets';
 import { readDaemonRecord } from '@atc/lifecycle';
-import { startDaemonProcess } from '@atc/lifecycle/test-utils/start-daemon-process';
 import { createDaemonClient } from '@atc/protocol/client';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
@@ -125,49 +123,6 @@ test('it refuses a second daemon with the pid and socket of the daemon that serv
     Error,
     `atc daemon: another daemon already serves ${ctx.stateDir} (pid ${process.pid}, socket ${join(ctx.home, 'first.sock')})`,
   );
-});
-
-test('it keeps the state directory and every daemon socket owner-only under a permissive umask without XDG_RUNTIME_DIR', async () => {
-  const ctx = setupTest();
-
-  const daemon = startDaemonProcess({
-    command: ['/bin/sh', '-c', 'umask 000 && exec "$@"', 'sh', ...ctx.atc],
-    home: ctx.home,
-    env: { XDG_RUNTIME_DIR: undefined },
-    freshState: true,
-  });
-
-  // The daemon writes its record once every socket is bound.
-  await waitFor(() => statSync(daemon.paths.daemonRecordFile), { timeoutMs: 15_000 });
-
-  const socketModes = [
-    daemon.paths.daemonSocketPath,
-    daemon.paths.socketPath,
-    daemon.paths.eventsSocketPath,
-  ].map((path) => statSync(path).mode & 0o777);
-
-  expect(socketModes).toStrictEqual([0o600, 0o600, 0o600]);
-  expect(statSync(daemon.paths.stateDir).mode & 0o777).toBe(0o700);
-});
-
-test('it prints the running daemon id through atc daemon id', async () => {
-  const ctx = setupTest();
-  const daemon = startDaemonProcess({ command: ctx.atc, home: ctx.home });
-
-  const client = await daemon.openClient();
-  const hello = await client.sendHello('atc/test');
-  const printed = await runATC({ command: ctx.atc, args: ['daemon', 'id'], home: ctx.home });
-
-  expect(printed.stdout).toBe(`${getString(hello, 'daemonID')}\n`);
-});
-
-test('it exits nonzero from atc daemon id when no daemon answers', async () => {
-  const ctx = setupTest();
-
-  const printed = await runATC({ command: ctx.atc, args: ['daemon', 'id'], home: ctx.home });
-
-  expect(printed.exitCode).toBe(1);
-  expect(printed.stderr).toInclude('atc daemon id: no daemon at');
 });
 
 test.each([

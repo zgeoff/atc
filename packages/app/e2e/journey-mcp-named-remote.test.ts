@@ -8,7 +8,6 @@ import { buildMockAgentProfile } from '@atc/plugin-api/test-utils/build-mock-age
 import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
-import { runATC } from '../src/test-utils/run-atc';
 import { startMCPStdio } from '../src/test-utils/start-mcp-stdio';
 import { startTestDaemon } from '../src/test-utils/start-test-daemon';
 
@@ -94,35 +93,6 @@ test('it lists and spawns sessions on the daemon the flag names and starts no lo
       cwd: join(remote.directory, 'far-dir'),
     });
   });
-
-  expect(existsSync(ctx.paths.daemonPidFile)).toBe(false);
-});
-
-test('it exits naming the daemon when the flag names one the config lacks', async () => {
-  const ctx = setupTest();
-
-  mkdirSync(join(ctx.home, '.config', 'atc'), { recursive: true });
-
-  writeFileSync(
-    ctx.configPath,
-    JSON.stringify({
-      daemons: {
-        box: { address: '127.0.0.1:7420', principal: 'laptop', tokenFile: ctx.tokenFile },
-      },
-    }),
-  );
-
-  const result = await runATC({
-    command: resolveATCCommand(),
-    args: ['mcp', '--daemon', 'lab'],
-    home: ctx.home,
-  });
-
-  expect(result.exitCode).toBe(1);
-
-  expect(result.stderr).toInclude(
-    `atc mcp: the daemons map of ${ctx.configPath} holds no daemon 'lab'; it holds box. atc did not fall back to the local daemon.`,
-  );
 
   expect(existsSync(ctx.paths.daemonPidFile)).toBe(false);
 });

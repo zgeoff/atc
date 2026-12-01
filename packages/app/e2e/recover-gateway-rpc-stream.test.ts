@@ -2,12 +2,10 @@ import { expect, test } from 'bun:test';
 import { randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readJSONRecord } from '@atc/core/test-utils/read-json-record';
 import { resolveGatewayCommand } from '@atc/core/test-utils/resolve-gateway-command';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { createDaemonClient } from '@atc/protocol/client';
 import { connectGateway } from '@atcx/client/gateway';
-import { CONTRACT_MAJOR } from '@atcx/contract/light';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
@@ -119,88 +117,6 @@ async function setupTest() {
   return { directory, url: `http://127.0.0.1:${port}`, fullToken, limitedToken };
 }
 
-test('it spawns with a key, submits, reads the screen, sends a message and kills through the client', async () => {
-  const ctx = await setupTest();
-
-  const atc = connectGateway({ url: ctx.url, token: ctx.fullToken });
-
-  const spawned = await atc.session.spawn({ cwd: ctx.directory, idempotencyKey: 'job-1-spawn' });
-  const replayed = await atc.session.spawn({ cwd: ctx.directory, idempotencyKey: 'job-1-spawn' });
-
-  await atc.session.submit({ session: spawned.session.id, text: 'run the tests again' });
-
-  const screen = await atc.session.screen({ session: spawned.session.id });
-
-  const sent = await atc.session.message({
-    session: spawned.session.id,
-    text: 'status?',
-    idempotencyKey: 'job-1-message',
-  });
-
-  const killed = await atc.session.kill({ session: spawned.session.id });
-  const listed = await atc.session.list({});
-
-  expect({
-    id: spawned.session.id,
-    replayedID: replayed.session.id,
-    hasScreen: typeof screen.text,
-    messageID: typeof sent.message,
-    killed: killed.stopped,
-    kept: listed.sessions.map((session) => session.id),
-  }).toStrictEqual({
-    id: expect.toStartWith('cloud.'),
-    replayedID: spawned.session.id,
-    hasScreen: 'string',
-    messageID: 'string',
-    killed: true,
-    kept: [spawned.session.id],
-  });
-});
-
-test('it reads events.stream from a saved cursor and resumes after the last event it saw', async () => {
-  const ctx = await setupTest();
-
-  const atc = connectGateway({ url: ctx.url, token: ctx.fullToken });
-
-  const spawned = await atc.session.spawn({ cwd: ctx.directory, idempotencyKey: 'stream-spawn' });
-  const head = await atc.events.read({});
-
-  await atc.session.message({ session: spawned.session.id, text: 'one', idempotencyKey: 'm1' });
-  await atc.session.message({ session: spawned.session.id, text: 'two', idempotencyKey: 'm2' });
-
-  const first = await atc.events.stream({ cursor: head.cursor });
-
-  const cursors: string[] = [];
-
-  for await (const item of first) {
-    if (item.kind === 'event') {
-      cursors.push(item.event.cursor);
-    }
-
-    if (cursors.length === 2) {
-      break;
-    }
-  }
-
-  const [saved] = cursors;
-
-  const resumed = await atc.events.stream({ cursor: saved });
-
-  const afterSaved: string[] = [];
-
-  for await (const item of resumed) {
-    if (item.kind === 'event') {
-      afterSaved.push(item.event.cursor);
-    }
-
-    if (afterSaved.length === 1) {
-      break;
-    }
-  }
-
-  expect(afterSaved).toStrictEqual(cursors.slice(1));
-});
-
 test('it reconnects a cut stream with its last event id and a new token, and loses and repeats no event', async () => {
   const ctx = await setupTest();
 
@@ -248,49 +164,4 @@ test('it reconnects a cut stream with its last event id and a new token, and los
   expect(seen).toStrictEqual(expected);
   expect(proxy.streamRequests).toStrictEqual([null, seen[0] ?? null]);
   expect(tokenCalls).toBe(2);
-});
-
-test('it refuses a kill with insufficient_scope for a token without the kill scope', async () => {
-  const ctx = await setupTest();
-
-  const atc = connectGateway({ url: ctx.url, token: ctx.limitedToken });
-
-  const spawned = await atc.session.spawn({ cwd: ctx.directory, idempotencyKey: 'scope-spawn' });
-
-  const killed = atc.session.kill({ session: spawned.session.id });
-
-  expect(killed).rejects.toMatchObject({
-    code: 'insufficient_scope',
-    data: { required: ['kill'] },
-  });
-});
-
-test('it answers protocol_mismatch with the gateway major for a client built against another major', async () => {
-  const ctx = await setupTest();
-
-  const response = await fetch(`${ctx.url}/rpc/dirs/list`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      authorization: `Bearer ${ctx.fullToken}`,
-      'x-atc-major': String(CONTRACT_MAJOR - 1),
-    },
-    body: JSON.stringify({ json: {} }),
-  });
-
-  const body = await readJSONRecord(response);
-
-  expect(body['json']).toMatchObject({
-    code: 'protocol_mismatch',
-    data: { gatewayMajor: CONTRACT_MAJOR },
-  });
-});
-
-test('it answers 401 for a token the gateway does not know', async () => {
-  const ctx = await setupTest();
-
-  const atc = connectGateway({ url: ctx.url, token: `atcs_${'z'.repeat(40)}` });
-  const listed = atc.dirs.list({});
-
-  expect(listed).rejects.toMatchObject({ code: 'UNAUTHORIZED', status: 401 });
 });

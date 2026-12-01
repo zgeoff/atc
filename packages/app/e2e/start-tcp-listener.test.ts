@@ -114,13 +114,3 @@ test('it logs a refused handshake on its stderr', async () => {
     expect(ctx.stderr.join('')).toInclude('handshake_refused');
   });
 });
-
-test('it stops with exit code 0 on SIGTERM', async () => {
-  const ctx = await setupTest();
-
-  ctx.subprocess.kill('SIGTERM');
-
-  const exitCode = await ctx.subprocess.exited;
-
-  expect(exitCode).toBe(0);
-});

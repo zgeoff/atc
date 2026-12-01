@@ -58,12 +58,12 @@ if [ "$source_suites" = true ]; then
   [ "${#files[@]}" -eq 0 ] || refuse "${files[0]}"
   for suite in packages/app/e2e/*.test.ts; do
     case "$suite" in
-      packages/app/e2e/daemon-* | packages/app/e2e/docker-* | packages/app/e2e/gateway-*) ;;
+      packages/app/e2e/*-daemon-* | packages/app/e2e/*-docker-* | packages/app/e2e/*-gateway-*) ;;
       *) files+=("$suite") ;;
     esac
   done
 elif [ "${#files[@]}" -eq 0 ]; then
-  files=(packages/app/e2e/daemon-*.test.ts packages/app/e2e/gateway-*.test.ts)
+  files=(packages/app/e2e/*-daemon-*.test.ts packages/app/e2e/*-gateway-*.test.ts)
 fi
 
 exec "${command[@]}" ${options[@]+"${options[@]}"} "${files[@]}"

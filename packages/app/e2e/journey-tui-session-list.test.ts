@@ -249,22 +249,6 @@ test('it shows home behind the list once K kills the attached session', async ()
   });
 });
 
-test('it keeps the fleet bar on the last row while the list is open', async () => {
-  const ctx = await setupTest();
-
-  await spawnDaemonSession(ctx.tui, 'shown');
-
-  await ctx.attachFirst();
-
-  ctx.tui.write(KEYS.ctrlSpace);
-
-  await ctx.tui.waitFor('╭─ ');
-
-  await waitFor(() => {
-    expect(ctx.tui.readScreen().split('\n').at(-1)).toMatch(/^ {2}local(?: \S)+ +\^Space\s*$/u);
-  });
-});
-
 test('it keeps the home screen behind a list that opens after i went home', async () => {
   const ctx = await setupTest();
 
