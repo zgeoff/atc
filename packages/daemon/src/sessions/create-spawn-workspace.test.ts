@@ -2844,7 +2844,7 @@ test('it refuses a git source without a cwd whose root it cannot write after one
     runCommand: (spec) =>
       spec.argv[2]?.startsWith('mkdir -p')
         ? Promise.resolve({
-            exitCode: 1,
+            exitCode: 3,
             stdout: '',
             stderr: `mkdir: cannot create directory '${root}': Permission denied`,
           })
