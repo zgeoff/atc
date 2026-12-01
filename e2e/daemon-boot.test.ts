@@ -106,6 +106,7 @@ console.log('connected');
   const autostarted = existsSync(ctx.paths.dbFile);
 
   const daemon = await startDaemon({
+    legacyBrokerPlaceholders: [],
     socketPath: ctx.sockPath,
     reporterSocketPath: ctx.paths.socketPath,
     dbPath: ctx.paths.dbFile,
@@ -181,6 +182,7 @@ test('it reports a codex hello as the last-used agent instead of coercing it to 
   await store.writeLastUsedAgent('codex');
 
   const daemon = await startDaemon({
+    legacyBrokerPlaceholders: [],
     socketPath: ctx.sockPath,
     reporterSocketPath: join(ctx.directory, 'reporter.sock'),
     build: 'atc/test-build',
@@ -227,6 +229,7 @@ test('it finds a running daemon through the state directory when XDG_RUNTIME_DIR
   mkdirSync(join(ctx.directory, 'run'));
 
   const daemon = await startDaemon({
+    legacyBrokerPlaceholders: [],
     socketPath: join(ctx.directory, 'run', 'atc-daemon.sock'),
     reporterSocketPath: join(ctx.directory, 'run', 'atc.sock'),
     build: 'atc/test-build',
@@ -344,6 +347,7 @@ test('it never reports a wait when a daemon answers on the first try', async () 
   const ctx = setupTest();
 
   const daemon = await startDaemon({
+    legacyBrokerPlaceholders: [],
     socketPath: ctx.sockPath,
     reporterSocketPath: join(ctx.directory, 'reporter.sock'),
     build: 'atc/test-build',
@@ -390,6 +394,7 @@ test('it finds a running daemon through the record at the paths it is given', as
   mkdirSync(join(ctx.directory, 'run'));
 
   const daemon = await startDaemon({
+    legacyBrokerPlaceholders: [],
     socketPath: join(ctx.directory, 'run', 'atc-daemon.sock'),
     reporterSocketPath: join(ctx.directory, 'run', 'atc.sock'),
     build: 'atc/test-build',

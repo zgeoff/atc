@@ -94,8 +94,8 @@ export interface RuntimeAuthBinder {
 
 export function createRuntimeAuthBinder(
   store: RuntimeAuthStore,
+  legacyBrokerPlaceholders: readonly string[],
   now: () => number = systemClock.now,
-  legacyBrokerPlaceholders: readonly string[] = [],
 ): RuntimeAuthBinder {
   const withHostLock = makeKeyedLock();
   const admissions = createLaunchAdmissions();

@@ -118,13 +118,13 @@ interface ConfigContext {
   readonly state?: string;
 
   // values of older releases that atc reads as the current broker placeholder
-  readonly legacyBrokerPlaceholders?: readonly string[];
+  readonly legacyBrokerPlaceholders: readonly string[];
 }
 
 export function loadConfig(
   plugins: readonly AgentConfigPlugin[],
-  file: string = configFile,
-  context: ConfigContext = {},
+  file: string,
+  context: ConfigContext,
 ): Config {
   const state = context.state ?? stateDir;
 
@@ -254,7 +254,7 @@ export function parseConfig(
   plugins: readonly AgentConfigPlugin[],
   raw: unknown,
   file: string = configFile,
-  context: Pick<ConfigContext, 'home' | 'legacyBrokerPlaceholders'> = {},
+  context: Partial<Pick<ConfigContext, 'home' | 'legacyBrokerPlaceholders'>> = {},
 ): Config {
   const home = context.home ?? resolveHomeDir();
   const legacyBrokerPlaceholders = context.legacyBrokerPlaceholders ?? [];

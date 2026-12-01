@@ -47,6 +47,7 @@ async function setupTest(config: SetupTestConfig) {
   });
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: null,
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),

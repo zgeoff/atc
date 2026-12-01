@@ -29,6 +29,7 @@ test('it waits for a managed daemon instead of starting one while the unit is do
   expect(existsSync(ctx.paths.daemonRecordFile)).toBe(false);
 
   const daemon = await startDaemon({
+    legacyBrokerPlaceholders: [],
     socketPath: ctx.paths.daemonSocketPath,
     reporterSocketPath: ctx.paths.socketPath,
     dbPath: ctx.paths.dbFile,
@@ -62,6 +63,7 @@ test('it reconnects a client after a managed daemon restarts without starting a 
     statusPath: ctx.paths.statusFile,
     build: createHostServices().build,
     targets: [buildLocalTarget()],
+    legacyBrokerPlaceholders: [],
     adapter: buildMockAgentAdapter(),
   };
 
@@ -123,6 +125,7 @@ test('it reconnects again when a replacement closes during the fleet refresh', a
     statusPath: ctx.paths.statusFile,
     build: createHostServices().build,
     targets: [buildLocalTarget()],
+    legacyBrokerPlaceholders: [],
     adapter: buildMockAgentAdapter(),
   };
 
@@ -176,6 +179,7 @@ test('it keeps help open when a managed daemon returns', async () => {
     statusPath: ctx.paths.statusFile,
     build: createHostServices().build,
     targets: [buildLocalTarget()],
+    legacyBrokerPlaceholders: [],
     adapter: buildMockAgentAdapter(),
   };
 

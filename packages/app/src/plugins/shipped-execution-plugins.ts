@@ -4,7 +4,7 @@ import type { ExecutionTargetConfig, PluginDefinition } from '@atc/plugin-api';
 export type ExecutionPlugin = PluginDefinition<'execution', ExecutionTargetConfig>;
 
 // Reading config and binding hashes run before any plugin loads, so each plugin's legacy
-// placeholders come from a light entry of its package that the plugin's definition reuses.
+// placeholders come from a light entry of its package, which loads none of the plugin's modules.
 export const SHIPPED_LEGACY_BROKER_PLACEHOLDERS: readonly string[] = [
   ...IMP_LEGACY_BROKER_PLACEHOLDERS,
 ];

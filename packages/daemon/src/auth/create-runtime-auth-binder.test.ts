@@ -31,7 +31,7 @@ async function setupTest() {
     store,
     host: buildStubBinderBroker('atc-'),
     broker: buildStubCredentialBroker('atc-'),
-    binder: createRuntimeAuthBinder(store, undefined, ['old-broker-placeholder']),
+    binder: createRuntimeAuthBinder(store, ['old-broker-placeholder']),
   };
 }
 

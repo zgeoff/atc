@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startTestDaemon } from '@atc/app/test-utils/start-test-daemon';
-import { loadConfig, parseConfig } from '@atc/config';
+import { parseConfig } from '@atc/config';
 import { getAgentEntry } from '@atc/config/test-utils/get-agent-entry';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { buildStubHeadlessRunner } from '@atc/daemon/test-utils/build-stub-headless-runner';
@@ -14,6 +14,7 @@ import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entr
 import { toSessionID } from '@atcx/contract';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { loadShippedConfig } from '../packages/app/src/plugins/load-shipped-config';
 import { SHIPPED_HARNESS_PLUGINS } from '../packages/app/src/plugins/shipped-harness-plugins';
 
 function setupTest() {
@@ -42,7 +43,7 @@ test('it refuses a spawn without a target when an existing config holds invalid 
 
   const daemon = await startTestDaemon({
     options: () => {
-      const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+      const loaded = loadShippedConfig(ctx.configPath);
 
       return {
         adapter: ctx.claude,
@@ -77,7 +78,7 @@ test('it refuses a spawn on the local target when an existing config holds inval
 
   const daemon = await startTestDaemon({
     options: () => {
-      const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+      const loaded = loadShippedConfig(ctx.configPath);
 
       return {
         adapter: ctx.claude,
@@ -115,7 +116,7 @@ test('it refuses a spawn without a target when the config path is a directory', 
 
   const daemon = await startTestDaemon({
     options: () => {
-      const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+      const loaded = loadShippedConfig(ctx.configPath);
 
       return {
         adapter: ctx.claude,
@@ -150,7 +151,7 @@ test('it refuses a spawn on the local target when the config path is a directory
 
   const daemon = await startTestDaemon({
     options: () => {
-      const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+      const loaded = loadShippedConfig(ctx.configPath);
 
       return {
         adapter: ctx.claude,
@@ -193,7 +194,7 @@ test.skipIf(process.getuid?.() === 0)(
 
     const daemon = await startTestDaemon({
       options: () => {
-        const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+        const loaded = loadShippedConfig(ctx.configPath);
 
         return {
           adapter: ctx.claude,
@@ -233,7 +234,7 @@ test.skipIf(process.getuid?.() === 0)(
 
     const daemon = await startTestDaemon({
       options: () => {
-        const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+        const loaded = loadShippedConfig(ctx.configPath);
 
         return {
           adapter: ctx.claude,
@@ -277,7 +278,7 @@ test.each([
 
   const daemon = await startTestDaemon({
     options: () => {
-      const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+      const loaded = loadShippedConfig(ctx.configPath);
 
       return {
         adapter: ctx.claude,
@@ -317,7 +318,7 @@ test.each([
 
   const daemon = await startTestDaemon({
     options: () => {
-      const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+      const loaded = loadShippedConfig(ctx.configPath);
 
       return {
         adapter: ctx.claude,
@@ -355,7 +356,7 @@ test('it refuses a spawn without a target when a config file sets agents beside 
 
   const daemon = await startTestDaemon({
     options: () => {
-      const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+      const loaded = loadShippedConfig(ctx.configPath);
 
       return {
         adapter: ctx.claude,
@@ -392,7 +393,7 @@ test('it refuses a spawn on the local target when a config file sets agents besi
 
   const daemon = await startTestDaemon({
     options: () => {
-      const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+      const loaded = loadShippedConfig(ctx.configPath);
 
       return {
         adapter: ctx.claude,
@@ -444,7 +445,7 @@ test('it refuses input to a restored local session without running a turn when t
         }),
       ]);
 
-      const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+      const loaded = loadShippedConfig(ctx.configPath);
 
       await store.stop();
 
@@ -483,7 +484,7 @@ test('it lists the config problem, no targets, and no default target when the co
 
   const daemon = await startTestDaemon({
     options: () => {
-      const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+      const loaded = loadShippedConfig(ctx.configPath);
 
       return {
         adapter: ctx.claude,
@@ -523,7 +524,7 @@ test('it lists no sessions and keeps answering when the config holds invalid JSO
 
   const daemon = await startTestDaemon({
     options: () => {
-      const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+      const loaded = loadShippedConfig(ctx.configPath);
 
       return {
         adapter: ctx.claude,
@@ -544,7 +545,7 @@ test('it spawns a session without a target on the local target when no config ex
 
   const daemon = await startTestDaemon({
     options: () => {
-      const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+      const loaded = loadShippedConfig(ctx.configPath);
 
       return {
         adapter: ctx.claude,
@@ -568,7 +569,7 @@ test('it writes a first-run config with the three built-in sources and no old so
 
   await startTestDaemon({
     options: () => {
-      const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+      const loaded = loadShippedConfig(ctx.configPath);
 
       return {
         adapter: ctx.claude,
@@ -608,7 +609,7 @@ test('it refuses a spawn of an agent missing from this host with the config prob
 
   const daemon = await startTestDaemon({
     options: () => {
-      const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+      const loaded = loadShippedConfig(ctx.configPath);
 
       return {
         adapter: ctx.claude,
@@ -652,7 +653,7 @@ test('it refuses a spawn of an agent missing from this host as not installed whe
 
   const daemon = await startTestDaemon({
     options: () => {
-      const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+      const loaded = loadShippedConfig(ctx.configPath);
 
       return {
         adapter: ctx.claude,
@@ -699,7 +700,7 @@ test.each([
 
   const daemon = await startTestDaemon({
     options: () => {
-      const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+      const loaded = loadShippedConfig(ctx.configPath);
 
       return {
         adapter: ctx.claude,
@@ -733,7 +734,7 @@ test('it keeps a config value out of the listed target error of a config that is
 
   const daemon = await startTestDaemon({
     options: () => {
-      const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+      const loaded = loadShippedConfig(ctx.configPath);
 
       return {
         adapter: ctx.claude,
@@ -782,7 +783,7 @@ test.each([
 
     const daemon = await startTestDaemon({
       options: () => {
-        const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+        const loaded = loadShippedConfig(ctx.configPath);
 
         return {
           adapter: ctx.claude,
@@ -838,7 +839,7 @@ test.each([
           }),
         ]);
 
-        const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+        const loaded = loadShippedConfig(ctx.configPath);
 
         await store.stop();
 
@@ -879,7 +880,7 @@ test('it gives a principal legacy rights over a restored local session when no c
         }),
       ]);
 
-      const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+      const loaded = loadShippedConfig(ctx.configPath);
 
       await store.stop();
 
@@ -928,7 +929,7 @@ test.each([
           }),
         ]);
 
-        const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+        const loaded = loadShippedConfig(ctx.configPath);
 
         await store.stop();
 
@@ -970,7 +971,7 @@ test('it hides a restored local session from a principal when the config path is
         }),
       ]);
 
-      const loaded = loadConfig(SHIPPED_HARNESS_PLUGINS, ctx.configPath);
+      const loaded = loadShippedConfig(ctx.configPath);
 
       await store.stop();
 

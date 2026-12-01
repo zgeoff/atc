@@ -9,7 +9,7 @@ export function loadShippedConfig(
   file?: string,
   paths: { readonly home?: string; readonly state?: string } = {},
 ): Config {
-  return loadConfig(SHIPPED_HARNESS_PLUGINS, file, {
+  return loadConfig(SHIPPED_HARNESS_PLUGINS, file ?? configFile, {
     ...paths,
     legacyBrokerPlaceholders: SHIPPED_LEGACY_BROKER_PLACEHOLDERS,
   });

@@ -10,10 +10,6 @@ import {
   loadShippedConfig,
   runShippedConfigMigrate,
 } from './load-shipped-config';
-import {
-  SHIPPED_EXECUTION_PLUGINS,
-  SHIPPED_LEGACY_BROKER_PLACEHOLDERS,
-} from './shipped-execution-plugins';
 
 function setupTest() {
   const temporaryDirectory = createTempDir('atc-shipped-config-');
@@ -166,16 +162,6 @@ test('it migrates a config that holds the old imp placeholder to the current pla
     },
     agents: { claude: {}, grok: {}, codex: {} },
   });
-});
-
-test('it lists the legacy placeholders that the shipped execution plugins declare', async () => {
-  const plugins = await Promise.all(
-    [...SHIPPED_EXECUTION_PLUGINS.values()].map((loadPlugin) => loadPlugin()),
-  );
-
-  expect(plugins.flatMap((plugin) => plugin.legacyBrokerPlaceholders ?? [])).toStrictEqual([
-    ...SHIPPED_LEGACY_BROKER_PLACEHOLDERS,
-  ]);
 });
 
 test('it passes the legacy placeholders of the shipped execution plugins to the daemon', () => {

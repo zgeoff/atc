@@ -46,7 +46,7 @@ async function setupTest(config: SetupTestConfig) {
 
   registerTestCleanup(() => store.stop());
 
-  const authBinder = createRuntimeAuthBinder(store);
+  const authBinder = createRuntimeAuthBinder(store, []);
 
   const startMessageBridge = mock<SessionCallbacks['startMessageBridge']>(() =>
     Promise.resolve(null),

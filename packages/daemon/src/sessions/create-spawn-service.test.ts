@@ -48,6 +48,7 @@ async function setupTest(config: SetupTestConfig) {
   const runtimes = new Map<SessionID, SessionRuntime>();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: null,
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),

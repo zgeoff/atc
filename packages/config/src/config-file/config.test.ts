@@ -1109,6 +1109,7 @@ test('#loadConfig writes the default config when the file is missing', () => {
   const file = join(ctx.directory, 'config.json');
 
   loadConfig(buildStubHarnessPlugins(), file, {
+    legacyBrokerPlaceholders: [],
     home: join(ctx.directory, 'home'),
     state: join(ctx.directory, 'state'),
   });
@@ -1134,6 +1135,7 @@ test('#loadConfig leaves only the config file in its directory after it writes t
   const ctx = setupTest();
 
   loadConfig(buildStubHarnessPlugins(), join(ctx.directory, 'atc', 'config.json'), {
+    legacyBrokerPlaceholders: [],
     home: join(ctx.directory, 'home'),
     state: join(ctx.directory, 'state'),
   });
@@ -1146,6 +1148,7 @@ test('#loadConfig returns the defaults when the file is missing', () => {
 
   expect(
     loadConfig(buildStubHarnessPlugins(), join(ctx.directory, 'config.json'), {
+      legacyBrokerPlaceholders: [],
       home: join(ctx.directory, 'home'),
       state: join(ctx.directory, 'state'),
     }),
@@ -1210,6 +1213,7 @@ test('#loadConfig reads an existing file against the home it is given', () => {
 
   expect(
     loadConfig(buildStubHarnessPlugins(), file, {
+      legacyBrokerPlaceholders: [],
       home: join(ctx.directory, 'home'),
       state: join(ctx.directory, 'state'),
     }),
@@ -1261,6 +1265,7 @@ test('#loadConfig creates the state directory it is given', () => {
   const state = join(ctx.directory, 'state', 'atc');
 
   loadConfig(buildStubHarnessPlugins(), join(ctx.directory, 'config.json'), {
+    legacyBrokerPlaceholders: [],
     home: join(ctx.directory, 'home'),
     state,
   });
@@ -1275,6 +1280,7 @@ test('#loadConfig never overwrites an existing file it cannot use', () => {
   writeFileSync(file, '{ "agents": ');
 
   loadConfig(buildStubHarnessPlugins(), file, {
+    legacyBrokerPlaceholders: [],
     home: join(ctx.directory, 'home'),
     state: join(ctx.directory, 'state'),
   });
@@ -1290,6 +1296,7 @@ test('#loadConfig leaves every target unusable when the file cannot be read', ()
 
   expect(
     loadConfig(buildStubHarnessPlugins(), file, {
+      legacyBrokerPlaceholders: [],
       home: join(ctx.directory, 'home'),
       state: join(ctx.directory, 'state'),
     }),
@@ -1348,6 +1355,7 @@ test('#loadConfig leaves every target unusable when the file is not valid JSON',
 
   expect(
     loadConfig(buildStubHarnessPlugins(), file, {
+      legacyBrokerPlaceholders: [],
       home: join(ctx.directory, 'home'),
       state: join(ctx.directory, 'state'),
     }),

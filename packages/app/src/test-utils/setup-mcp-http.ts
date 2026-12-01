@@ -46,6 +46,7 @@ export async function setupMCPHTTP(options: MCPHTTPSetupOptions = {}) {
       reporterSocketPath: join(temporaryDirectory.path, 'reporter.sock'),
       build: 'atc/test-build',
       targets: [buildLocalTarget()],
+      legacyBrokerPlaceholders: [],
       adapter: buildMockAgentAdapter(),
       dbPath: join(temporaryDirectory.path, 'state.db'),
       statusPath: join(temporaryDirectory.path, 'status.json'),

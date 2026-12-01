@@ -46,6 +46,7 @@ async function setupTest(config: SetupTestConfig) {
   const adapter = buildStubHarnessAdapter({ hooks: config.hooks, takesMessages: true });
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: null,
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),
