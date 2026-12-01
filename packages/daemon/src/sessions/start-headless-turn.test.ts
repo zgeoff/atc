@@ -14,6 +14,7 @@ import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-tar
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
 import { buildStubHeadlessRunner } from '../test-utils/build-stub-headless-runner';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
+import { createPublishedRecords } from './create-published-records';
 import { createSessionManager } from './create-session-manager';
 import { createSessionRuntime } from './create-session-runtime';
 import type { SessionRuntime } from './create-session-runtime';
@@ -57,6 +58,14 @@ async function setupTest() {
 
   registerTestCleanup(() => {
     manager.detachAll();
+  });
+
+  manager.records = createPublishedRecords({
+    store,
+    daemonID: store.daemonID,
+    localDir: join(temporaryDirectory.path, 'records'),
+    ghBin: 'gh',
+    now: () => 0,
   });
 
   const recordTurnEvent = mock<(sessionID: SessionID, ev: Readonly<AdapterEvent>) => void>();
@@ -104,6 +113,7 @@ test('it starts a headless run that resumes the agent session of the session', a
       resume: toAgentSessionID('a-1'),
       sessionID: session.id,
       reporterSocket: join(ctx.directory, 'reporter.sock'),
+      recordPath: join(ctx.directory, 'records', `${session.id}.json`),
     },
   ]);
 });

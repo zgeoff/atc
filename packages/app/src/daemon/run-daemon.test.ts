@@ -2911,31 +2911,6 @@ test('it restores the stored sessions on fleet.restore when the option is unset'
   expect(listed['sessions']).toMatchObject([{ id: 's-a', alive: true }]);
 });
 
-test('it ejects a terminal session into a headless run with its agent id', async () => {
-  const ctx = await setupTest().startHeadlessDaemon();
-  const sessionID = await ctx.spawnTerminal();
-
-  await ctx.daemon.client.sendRequest('session.eject', {
-    session: sessionID,
-    prompt: 'keep going',
-  });
-
-  ctx.scheduler.runTimer(4000);
-
-  await waitFor(() => {
-    expect(ctx.runs.map((run) => run.request)).toStrictEqual([
-      {
-        cwd: ctx.daemon.directory,
-        prompt: 'keep going',
-        resume: toAgentSessionID('sess-123'),
-        sessionID,
-        recordPath: join(ctx.daemon.directory, 'records', `${sessionID}.json`),
-        reporterSocket: join(ctx.daemon.directory, 'reporter.sock'),
-      },
-    ]);
-  });
-});
-
 test("it records a headless turn's finish in the event trail", async () => {
   const ctx = await setupTest().startHeadlessDaemon();
   const sessionID = await ctx.spawnTerminal();

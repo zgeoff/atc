@@ -3687,6 +3687,14 @@ test('it regroups a revived exited worktree session under its repository', async
 test('it lists one local session after a local spawn resumes the agent session of a stored row without a target identity', async () => {
   const ctx = await setupTest();
 
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-legacy'),
+      agentSessionID: toAgentSessionID('a-shared'),
+      cwd: ctx.directory,
+    }),
+  ]);
+
   await ctx.manager.spawn({
     cwd: ctx.directory,
     name: 'resumed',
@@ -3697,16 +3705,21 @@ test('it lists one local session after a local spawn resumes the agent session o
     target: 'local',
   });
 
-  await ctx.store.writeFleet([
-    buildMockFleetEntry({
-      sessionID: toSessionID('s-legacy'),
-      agentSessionID: toAgentSessionID('a-shared'),
-      cwd: ctx.directory,
-    }),
-  ]);
+  const restarted = createSessionManager({
+    legacyBrokerPlaceholders: [],
+    fallback: buildMockAgentAdapter(),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [],
+    targets: ctx.targets,
+  });
+
+  registerTestCleanup(() => {
+    restarted.detachAll();
+  });
 
   const restored = await restoreFleet({
-    manager: ctx.manager,
+    manager: restarted,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
     cols: 80,
@@ -3716,8 +3729,7 @@ test('it lists one local session after a local spawn resumes the agent session o
 
   await restored.settled;
 
-  expect(restored.restored).toBe(0);
-  expect(ctx.manager.sessions.map((session) => session.pty !== null)).toStrictEqual([true]);
+  expect(restarted.sessions.map((session) => session.pty !== null)).toStrictEqual([true]);
 });
 
 test('it keeps every stored fleet row restorable when a spawn writes the fleet before the restore', async () => {

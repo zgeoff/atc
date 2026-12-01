@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { buildMockPublishedRecord } from '@atc/protocol/test-utils/build-mock-published-record';
-import { toSessionID } from '@atcx/contract';
+import { AtcError, toSessionID } from '@atcx/contract';
 import { call } from '@orpc/server';
 import { buildMockProcedureContext } from '../test-utils/build-mock-procedure-context';
 import { buildStubDaemonContext } from '../test-utils/build-stub-daemon-context';
@@ -294,6 +294,23 @@ test.each([
     call(
       DAEMON_ROUTER.session.input,
       { session: 's-12', data: 'hasty\n' },
+      { context: buildMockProcedureContext({ ctx }) },
+    ),
+  ).rejects.toMatchObject({ code, message });
+});
+
+test.each([
+  ['bad_args', "plugin folder '/plugins/band' does not exist"],
+  ['unsupported_operation', 'the agent refuses this start'],
+] as const)('#session.adopt passes on the %s refusal that the session throws', (code, message) => {
+  const ctx = buildStubDaemonContext({
+    adoptSession: () => Promise.reject(new AtcError(code, message)),
+  });
+
+  expect(
+    call(
+      DAEMON_ROUTER.session.adopt,
+      { session: 's-13', cols: 90, rows: 28 },
       { context: buildMockProcedureContext({ ctx }) },
     ),
   ).rejects.toMatchObject({ code, message });
