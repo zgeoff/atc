@@ -15,6 +15,9 @@ function setupTest() {
     'journey-docker-target',
     'start-gateway-serve',
     'stop-tui-quit',
+    'cli-daemonize-flow',
+    'cli-dockerfile-build',
+    'cli-gatewayless-run',
   ]) {
     writeFileSync(join(temporaryDirectory.path, 'packages', 'app', 'e2e', `${name}.test.ts`), '');
   }
@@ -56,7 +59,8 @@ test('it runs the command on every suite but the binary smoke suites with --sour
 
   expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
     exitCode: 0,
-    stdout: '--randomize packages/app/e2e/stop-tui-quit.test.ts\n',
+    stdout:
+      '--randomize packages/app/e2e/cli-daemonize-flow.test.ts packages/app/e2e/cli-dockerfile-build.test.ts packages/app/e2e/cli-gatewayless-run.test.ts packages/app/e2e/stop-tui-quit.test.ts\n',
   });
 });
 

@@ -105,7 +105,7 @@ jobs:
       - name: Smoke test the compiled binary
         env:
           ATC_BIN: ${{ github.workspace }}/dist/atc-${{ matrix.target }}
-        run: bun run test:e2e packages/app/e2e/daemon-*.test.ts
+        run: bun run test:e2e packages/app/e2e/*-daemon-*.test.ts
 
       # The first docker e2e test builds the stand-in image and starts its first containers
       # inside its 15 s limit, so a fresh runner pays that first use here instead.
@@ -121,7 +121,7 @@ jobs:
         if: matrix.target == 'linux-x64'
         env:
           ATC_BIN: ${{ github.workspace }}/dist/atc-${{ matrix.target }}
-        run: bun run test:e2e packages/app/e2e/docker-*.test.ts
+        run: bun run test:e2e packages/app/e2e/*-docker-*.test.ts
 
       # The checks workflow runs the provider tests on Linux alone, and these
       # are the only macOS runners CI starts.
@@ -146,4 +146,4 @@ jobs:
         if: matrix.target == 'linux-x64'
         env:
           ATC_GATEWAY_BIN: ${{ github.workspace }}/dist/atc-gateway-linux-x64
-        run: bun run test:e2e packages/app/e2e/gateway-*.test.ts
+        run: bun run test:e2e packages/app/e2e/*-gateway-*.test.ts

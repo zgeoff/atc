@@ -190,7 +190,7 @@ jobs:
           --reporter=junit --reporter-outfile="$RUNNER_TEMP/test-times.xml"
 
       # the e2e lane, on the suites the binaries workflow does not run against
-      # a compiled binary; the unit run above leaves packages/app/e2e/ out
+      # a compiled binary; the unit run above leaves e2e/ out
       - name: Test e2e
         if: ${{ !cancelled() }}
         env:
