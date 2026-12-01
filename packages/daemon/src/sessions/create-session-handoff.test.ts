@@ -4,6 +4,7 @@ import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { AgentAdapter, HeadlessRunner } from '@atc/plugin-api';
 import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { seedReadyMaterialization } from '@atc/store/test-utils/seed-ready-materialization';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
@@ -72,6 +73,7 @@ async function setupTest(config: SetupTestConfig) {
 
   return {
     directory: temporaryDirectory.path,
+    store,
     clock,
     provider,
     manager,
@@ -296,11 +298,31 @@ test('it refuses to adopt a session whose agent now takes the broker credential 
     expect(session.pty).toBeNull();
   });
 
+  const workspace = {
+    repoURL: 'file:///src',
+    sha: 'a'.repeat(40),
+    ref: 'main',
+    materializedAt: 1,
+  };
+
+  session.workspace = workspace;
+
+  const recorded = await seedReadyMaterialization(
+    { store: ctx.store, clock: ctx.clock },
+    { sessionID: session.id, target: 'local', directory: ctx.directory, sourceKind: 'path' },
+  );
+
   isBrokered = true;
 
-  expect(ctx.handoff.adoptSession(session.id, 100, 30, null)).rejects.toMatchObject({
-    code: 'auth_target_unsupported',
-  });
+  const adopted = ctx.handoff.adoptSession(session.id, 100, 30, null);
+
+  expect(adopted).rejects.toMatchObject({ code: 'auth_target_unsupported' });
+
+  await adopted.catch(() => null);
+
+  const stored = await ctx.store.readMaterialization(session.id);
 
   expect(ctx.provider.harnesses).toHaveLength(1);
+  expect(session.workspace).toStrictEqual(workspace);
+  expect(stored).toStrictEqual(recorded);
 });

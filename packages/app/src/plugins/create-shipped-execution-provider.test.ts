@@ -7,12 +7,14 @@ import { createStubImpPort } from '@atc/execution-imp/test-utils/create-stub-imp
 import { LOCAL_PTY_PLUGIN, createLocalPTYProvider } from '@atc/execution-local';
 import { createStubExecutionProvider } from '@atc/execution-local/test-utils/create-stub-execution-provider';
 import { createStubEchoClaude } from '@atc/harness-claude/test-utils/create-stub-echo-claude';
+import { getHostCredentials } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildMockAuthProfile } from '@atc/plugin-api/test-utils/build-mock-auth-profile';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
 import { AtcError } from '@atcx/contract/light';
 import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
+import invariant from 'tiny-invariant';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
 import { createShippedExecutionProvider } from './create-shipped-execution-provider';
 
@@ -871,4 +873,30 @@ test('it keeps a session running when its host refuses to sleep', async () => {
       }),
     ],
   });
+});
+
+test.each([
+  {
+    provider: 'imp',
+    options: { url: 'http://impd.example:7070', tokenEnv: 'FIXTURE_IMP_TOKEN' },
+    kind: 'broker',
+  },
+  { provider: 'local-pty', options: {}, kind: 'none' },
+])('it builds the shipped $provider provider with $kind host credentials', (row) => {
+  const built = createShippedExecutionProvider({
+    plugins: [LOCAL_PTY_PLUGIN, IMP_PLUGIN],
+    config: { id: 'target', provider: row.provider, options: row.options },
+    host: buildMockHostServices({ version: '1.0.0' }),
+    stateDir: createTempDir('atc-shipped-provider-').path,
+    env: { FIXTURE_IMP_TOKEN: 'fixture-token' },
+    authProfiles: new Map(),
+  });
+
+  onTestFinished(async () => {
+    await built.provider?.dispose();
+  });
+
+  invariant(built.provider);
+
+  expect(getHostCredentials(built.provider).kind).toBe(row.kind);
 });

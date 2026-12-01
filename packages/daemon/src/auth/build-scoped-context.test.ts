@@ -241,3 +241,58 @@ test('it lists the targets the daemon could not read to the access only when the
     { scope: 'target', target: 'box', problem: 'unknown provider' },
   ]);
 });
+
+test('it refuses a spawn on a requested target outside the access, without reaching the daemon', () => {
+  const resolveSpawnTarget = mock<DaemonContext['resolveSpawnTarget']>(
+    (requested) => requested ?? 'local',
+  );
+
+  const ctx = buildStubDaemonContext({
+    findTargetIdentity: (target) => `test:${target}`,
+    resolveSpawnTarget,
+  });
+
+  const scoped = buildScopedContext(
+    ctx,
+    buildTargetAccessFromGrants([{ target: 'local', targetIdentity: 'test:local' }]),
+    'principal-a',
+  );
+
+  expect(() => scoped.resolveSpawnTarget('box')).toThrow(
+    expect.objectContaining({ code: 'target_forbidden', data: { target: 'box' } }),
+  );
+
+  expect(resolveSpawnTarget).not.toHaveBeenCalled();
+});
+
+test('it refuses a spawn whose default target lies outside the access', () => {
+  const ctx = buildStubDaemonContext({
+    findTargetIdentity: (target) => `test:${target}`,
+    resolveSpawnTarget: () => 'box',
+  });
+
+  const scoped = buildScopedContext(
+    ctx,
+    buildTargetAccessFromGrants([{ target: 'local', targetIdentity: 'test:local' }]),
+    'principal-a',
+  );
+
+  expect(() => scoped.resolveSpawnTarget(undefined)).toThrow(
+    expect.objectContaining({ code: 'target_forbidden', data: { target: 'box' } }),
+  );
+});
+
+test('it resolves a spawn target inside the access to the daemon choice', () => {
+  const ctx = buildStubDaemonContext({
+    findTargetIdentity: (target) => `test:${target}`,
+    resolveSpawnTarget: (requested) => requested ?? 'local',
+  });
+
+  const scoped = buildScopedContext(
+    ctx,
+    buildTargetAccessFromGrants([{ target: 'local', targetIdentity: 'test:local' }]),
+    'principal-a',
+  );
+
+  expect(scoped.resolveSpawnTarget(undefined)).toBe('local');
+});

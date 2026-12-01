@@ -708,22 +708,34 @@ test.each([
   {
     label: 'the handshake',
     method: 'session.auth.revoke',
-    params: {},
+    params: { session: 's-grant' },
     hello: { principal: 'narrow' },
     as: undefined,
   },
   {
     label: 'the handshake',
     method: 'session.auth.rebind',
-    params: {},
+    params: { session: 's-grant' },
     hello: { principal: 'narrow' },
     as: undefined,
   },
   { label: 'a request header', method: 'workspaces.prune', params: {}, hello: {}, as: 'narrow' },
   { label: 'a request header', method: 'daemon.restarted', params: {}, hello: {}, as: 'narrow' },
   { label: 'a request header', method: 'fleet.restore', params: {}, hello: {}, as: 'narrow' },
-  { label: 'a request header', method: 'session.auth.revoke', params: {}, hello: {}, as: 'narrow' },
-  { label: 'a request header', method: 'session.auth.rebind', params: {}, hello: {}, as: 'narrow' },
+  {
+    label: 'a request header',
+    method: 'session.auth.revoke',
+    params: { session: 's-grant' },
+    hello: {},
+    as: 'narrow',
+  },
+  {
+    label: 'a request header',
+    method: 'session.auth.rebind',
+    params: { session: 's-grant' },
+    hello: {},
+    as: 'narrow',
+  },
 ])('it refuses a principal given in $label the owner-only $method', async (row) => {
   const ctx = setupTest();
 
@@ -742,6 +754,36 @@ test.each([
     message: `${row.method} is open to the daemon's owner only`,
   });
 });
+
+test.each(['session.auth.revoke', 'session.auth.rebind'])(
+  'it refuses %s to a principal and reaches neither the revoke nor the rebind of the session grant',
+  async (method) => {
+    const ctx = setupTest();
+    const revokeSessionAuth = mock<DaemonContext['revokeSessionAuth']>(() => Promise.resolve(true));
+    const updateSessionAuth = mock<DaemonContext['updateSessionAuth']>(() => Promise.resolve(null));
+
+    startConnectionListener(
+      ctx.socketPath,
+      buildStubDaemonContext({ revokeSessionAuth, updateSessionAuth }),
+    );
+
+    const client = await openDaemonClient(ctx.socketPath);
+
+    onTestFinished(() => {
+      client.stop();
+    });
+
+    await client.sendHello('atc/test', { principal: 'narrow' });
+
+    const refused = client.sendRequest(method, { session: 's-grant' });
+
+    await Promise.allSettled([refused]);
+
+    expect(refused).rejects.toMatchObject({ code: 'unauthorized' });
+    expect(revokeSessionAuth).not.toHaveBeenCalled();
+    expect(updateSessionAuth).not.toHaveBeenCalled();
+  },
+);
 
 test("it runs an owner-only procedure for the daemon's owner", async () => {
   const ctx = setupTest();
@@ -1010,6 +1052,8 @@ test('it sends a daemon restart to an owner connection and never to a principal 
       'DaemonRestarted',
       'SessionRemoved',
     ]);
+
+    expect(principalEvents.map((event) => event.ev)).toContain('SessionRemoved');
   });
 
   expect(principalEvents.map((event) => event.ev)).toStrictEqual(['SessionRemoved']);

@@ -7,6 +7,7 @@ import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import { buildTargetIdentity, createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { seedReadyMaterialization } from '@atc/store/test-utils/seed-ready-materialization';
 import type { SessionID } from '@atcx/contract';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
@@ -1385,6 +1386,16 @@ test('it lists a session as headless with the broker refusal once its agent take
     }),
   ]);
 
+  const recorded = await seedReadyMaterialization(
+    { store: ctx.store, clock: buildStubClock(1_000_000) },
+    {
+      sessionID: toSessionID('s-glm'),
+      target: 'local',
+      directory: ctx.directory,
+      sourceKind: 'path',
+    },
+  );
+
   isBrokered = true;
 
   const restored = await restoreFleet({
@@ -1399,6 +1410,8 @@ test('it lists a session as headless with the broker refusal once its agent take
 
   await restored.settled;
 
+  const stored = await ctx.store.readMaterialization(toSessionID('s-glm'));
+
   const refusal =
     "agent 'glm' takes its credential from a credential broker, which target 'local' does not reach";
 
@@ -1408,9 +1421,15 @@ test('it lists a session as headless with the broker refusal once its agent take
       pty: null,
       lastMsg: refusal,
       restoreRefusal: { code: 'auth_target_unsupported', message: refusal },
+      workspace: {
+        repoURL: 'https://example.com/acme/app.git',
+        sha: '0123456789abcdef0123456789abcdef01234567',
+        materializedAt: 1_000_000,
+      },
     },
   ]);
 
+  expect(stored).toStrictEqual(recorded);
   expect(local.harnesses).toStrictEqual([]);
 });
 

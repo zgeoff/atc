@@ -788,39 +788,6 @@ test('it answers permission.respond for a request of a session outside the princ
   expect(answered).toStrictEqual(unknown);
 });
 
-test('it refuses a principal a workspace spawn on a target it may not use for the target alone', async () => {
-  const ctx = setupTest();
-
-  const daemon = await startTestDaemon({
-    options: () => {
-      const targets = collectTargets(
-        { local: { provider: 'local-pty' }, box: { provider: 'local-pty', size: 2 } },
-        undefined,
-      );
-
-      return {
-        adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
-        defaultTarget: targets.defaultTarget,
-        targetErrors: targets.errors,
-        principals: collectPrincipals({
-          narrow: { targets: ['local'] },
-          wide: { targets: ['local', 'box'] },
-        }).principals,
-      };
-    },
-  });
-
-  const refused = daemon.client.sendRequest(
-    'session.spawn',
-    { cwd: daemon.directory, target: 'box', workspace: { kind: 'path', path: daemon.directory } },
-    'narrow',
-  );
-
-  expect(refused).rejects.toMatchObject({ code: 'target_forbidden', data: { target: 'box' } });
-  expect(ctx.harnesses).toBeEmpty();
-});
-
 test('it lists a principal only the directories of spawns on targets it may use', async () => {
   const ctx = setupTest();
 
