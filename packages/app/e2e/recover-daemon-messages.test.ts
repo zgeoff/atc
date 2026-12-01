@@ -352,16 +352,24 @@ test('it keeps a message answered through the answer command across a daemon res
     text: 'list the open branches',
   });
 
+  const laterID = getString(later, 'message');
+
+  // The revived session starts a tap process that must attach before the inbox drains, and a
+  // slow host takes longer than waitFor's default to do that. The daemon holds this request
+  // until the message leaves the queued status, and the lane's per-test limit bounds the wait.
+  const laterRead = await revived.sendRequest('message.get', { message: laterID, waitMs: 30_000 });
+
   const tapped = await waitFor(() => {
     const read = readFileSync(join(ctx.home, 'tap.jsonl'), 'utf8');
 
-    expect(read).toInclude(getString(later, 'message'));
+    expect(read).toInclude(laterID);
 
     return read;
   });
 
   const read = await revived.sendRequest('message.get', { message: messageID });
 
+  expect(laterRead).toMatchObject({ status: 'delivered' });
   expect(read).toMatchObject({ status: 'answered', answer: 'the notes are tidy' });
   expect(tapped.split('\n').filter((line) => line.includes(messageID))).toHaveLength(1);
 });
