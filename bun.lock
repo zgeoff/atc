@@ -555,7 +555,7 @@
     "@xterm/addon-serialize": "0.14.0",
     "@xterm/addon-unicode-graphemes": "0.4.0",
     "@xterm/headless": "6.0.0",
-    "@zgeoff/agent-hooks": "0.3.9",
+    "@zgeoff/agent-hooks": "0.3.10",
     "@zgeoff/bun-test-extended": "0.2.4",
     "@zgeoff/chex": "0.4.8",
     "@zgeoff/diet": "0.3.8",
@@ -1137,7 +1137,7 @@
 
     "@xterm/headless": ["@xterm/headless@6.0.0", "", {}, "sha512-5Yj1QINYCyzrZtf8OFIHi47iQtI+0qYFPHmouEfG8dHNxbZ9Tb9YGSuLcsEwj9Z+OL75GJqPyJbyoFer80a2Hw=="],
 
-    "@zgeoff/agent-hooks": ["@zgeoff/agent-hooks@0.3.9", "", { "bin": { "agent-hooks": "dist/cli.js" } }, "sha512-WXlNADUa/kDl44evt+3u7pKA5lS7Ntnf0xxzOggfmknGwAMpK3pPpwch4bI5aeFQvUid60zKKTwQ2QHDOW47UQ=="],
+    "@zgeoff/agent-hooks": ["@zgeoff/agent-hooks@0.3.10", "", { "bin": { "agent-hooks": "dist/cli.js" } }, "sha512-WBcESfA+T6e4xpv+DCp2iCgg6XWMRj0abpkUJKGQVt9Vc9x0bgB/xzwnOVVApTPAqTlHIim0zeztm4nVzM+G2Q=="],
 
     "@zgeoff/bun-test-extended": ["@zgeoff/bun-test-extended@0.2.4", "", { "dependencies": { "jest-extended": "7.0.0", "jest-matcher-utils": "30.5.2" } }, "sha512-pjHhfUFSQVOG97CPobmUJ3v1xbigRe5DOD+7VDoe5IIYvAOMkctmkHznj4EKKnZSpQp0b3/jqvYuzIFrpeaZMw=="],
 
