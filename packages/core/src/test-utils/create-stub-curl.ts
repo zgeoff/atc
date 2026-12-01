@@ -1,9 +1,11 @@
 import { createStubBin } from '@zgeoff/testing/bin';
 
-export function createStubCurl(directory: string, downloads: string): string {
+export function createStubCurl(directory: string, downloads: string, callsFile?: string): string {
+  const recordCall = callsFile === undefined ? '' : `echo "$*" >> "${callsFile}"\n`;
+
   return createStubBin(directory, 'curl', {
     script: `#!/usr/bin/env bash
-out=""
+${recordCall}out=""
 url=""
 while [ "$#" -gt 0 ]; do
   case "$1" in

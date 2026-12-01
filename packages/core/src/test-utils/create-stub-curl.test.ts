@@ -32,6 +32,22 @@ test('it writes the download named by the last segment of the URL', async () => 
   expect(readFileSync(out, 'utf8')).toBe('tool bytes');
 });
 
+test('it appends the arguments of each call to the calls file', async () => {
+  const ctx = setupTest();
+  const callsFile = join(ctx.directory, 'calls');
+  const curl = createStubCurl(join(ctx.directory, 'recording-bin'), ctx.downloads, callsFile);
+
+  writeFileSync(join(ctx.downloads, 'tool_v1_linux'), 'tool bytes');
+
+  await $`${curl} -fsSL -o ${join(ctx.directory, 'one')} https://example.test/tool_v1_linux`.quiet();
+  await $`${curl} -sS -o ${join(ctx.directory, 'two')} https://example.test/tool_v1_linux`.quiet();
+
+  expect(readFileSync(callsFile, 'utf8')).toBe(
+    `-fsSL -o ${join(ctx.directory, 'one')} https://example.test/tool_v1_linux\n` +
+      `-sS -o ${join(ctx.directory, 'two')} https://example.test/tool_v1_linux\n`,
+  );
+});
+
 test('it fails as a 404 does when the downloads folder holds no such file', async () => {
   const ctx = setupTest();
 
