@@ -6,6 +6,7 @@ import { getAgentEntry } from '@atc/config/test-utils/get-agent-entry';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { buildStubHeadlessRunner } from '@atc/daemon/test-utils/build-stub-headless-runner';
 import { buildStubTargets } from '@atc/daemon/test-utils/build-stub-targets';
+import type { TestDaemonConfig } from '@atc/daemon/test-utils/start-test-daemon';
 import { createCodexAdapter } from '@atc/harness-codex';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildTargetIdentity, createStateStore } from '@atc/store';
@@ -30,6 +31,8 @@ function setupTest() {
     claude: buildMockAgentAdapter({ headlessRunner: headless.runner }),
     harnesses,
     runs: headless.runs,
+    startDaemon: <const Config extends TestDaemonConfig>(config: Config) =>
+      startTestDaemon<Config>({ prefix: 'atc-shipped-config-daemon-', ...config }),
   };
 }
 
@@ -94,7 +97,7 @@ test('it refuses a spawn without a target when an existing config holds invalid 
 
   writeFileSync(ctx.file, '{ "targets": { "box": { "provider": "imp" } },');
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     options: () => {
       const loaded = loadShippedConfig(ctx.file);
 
@@ -129,7 +132,7 @@ test('it refuses a spawn on the local target when an existing config holds inval
 
   writeFileSync(ctx.file, '{ "targets": { "box": { "provider": "imp" } },');
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     options: () => {
       const loaded = loadShippedConfig(ctx.file);
 
@@ -167,7 +170,7 @@ test('it refuses a spawn without a target when the config path is a directory', 
 
   mkdirSync(ctx.file);
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     options: () => {
       const loaded = loadShippedConfig(ctx.file);
 
@@ -202,7 +205,7 @@ test('it refuses a spawn on the local target when the config path is a directory
 
   mkdirSync(ctx.file);
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     options: () => {
       const loaded = loadShippedConfig(ctx.file);
 
@@ -245,7 +248,7 @@ test.each([
 
   writeFileSync(ctx.file, text);
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     options: () => {
       const loaded = loadShippedConfig(ctx.file);
 
@@ -285,7 +288,7 @@ test.each([
 
   writeFileSync(ctx.file, text);
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     options: () => {
       const loaded = loadShippedConfig(ctx.file);
 
@@ -323,7 +326,7 @@ test('it refuses a spawn without a target when a config file sets agents beside 
 
   writeFileSync(ctx.file, JSON.stringify({ agents: { claude: {} }, claudeArgs: [] }));
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     options: () => {
       const loaded = loadShippedConfig(ctx.file);
 
@@ -360,7 +363,7 @@ test('it refuses a spawn on the local target when a config file sets agents besi
 
   writeFileSync(ctx.file, JSON.stringify({ agents: { claude: {} }, claudeArgs: [] }));
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     options: () => {
       const loaded = loadShippedConfig(ctx.file);
 
@@ -400,7 +403,7 @@ test('it refuses input to a restored local session without running a turn when t
 
   writeFileSync(ctx.file, '{ "claudeBin": ');
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     options: async (paths) => {
       const store = await createStateStore(paths.dbPath);
 
@@ -451,7 +454,7 @@ test('it lists the config problem, no targets, and no default target when the co
 
   writeFileSync(ctx.file, '{ "targets": ');
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     options: () => {
       const loaded = loadShippedConfig(ctx.file);
 
@@ -491,7 +494,7 @@ test('it lists no sessions and keeps answering when the config holds invalid JSO
 
   writeFileSync(ctx.file, '{ "targets": ');
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     options: () => {
       const loaded = loadShippedConfig(ctx.file);
 
@@ -512,7 +515,7 @@ test('it lists no sessions and keeps answering when the config holds invalid JSO
 test('it spawns a session without a target on the local target when no config exists', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     options: () => {
       const loaded = loadShippedConfig(ctx.file);
 
@@ -533,20 +536,10 @@ test('it spawns a session without a target on the local target when no config ex
   expect(ctx.harnesses).toStrictEqual(['local']);
 });
 
-test('it writes a first-run config with the three built-in sources and no old source key', async () => {
+test('it writes a first-run config with the three built-in sources and no old source key', () => {
   const ctx = setupTest();
 
-  await startTestDaemon({
-    options: () => {
-      const loaded = loadShippedConfig(ctx.file);
-
-      return {
-        adapter: ctx.claude,
-        targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
-        defaultTarget: loaded.defaultTarget,
-      };
-    },
-  });
+  loadShippedConfig(ctx.file);
 
   expect(JSON.parse(readFileSync(ctx.file, 'utf8'))).toStrictEqual({
     agents: { claude: {} },
@@ -576,7 +569,7 @@ test('it refuses a spawn of an agent missing from this host with the config prob
 
   writeFileSync(ctx.file, '{ "targets": ');
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     options: () => {
       const loaded = loadShippedConfig(ctx.file);
 
@@ -620,7 +613,7 @@ test('it refuses a spawn of an agent missing from this host as not installed whe
 
   writeFileSync(ctx.file, '{}');
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     options: () => {
       const loaded = loadShippedConfig(ctx.file);
 
@@ -667,7 +660,7 @@ test.each([
 
   writeFileSync(ctx.file, text);
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     options: () => {
       const loaded = loadShippedConfig(ctx.file);
 
@@ -701,7 +694,7 @@ test('it keeps a config value out of the listed target error of a config that is
     '{ "targets": { "local": { "provider": "local-pty" } }, "token": sk_fixture_NOT_A_SECRET_1234 }',
   );
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     options: () => {
       const loaded = loadShippedConfig(ctx.file);
 
@@ -750,7 +743,7 @@ test.each([
 
     writeFileSync(ctx.file, text);
 
-    const daemon = await startTestDaemon({
+    const daemon = await ctx.startDaemon({
       options: () => {
         const loaded = loadShippedConfig(ctx.file);
 
@@ -792,7 +785,7 @@ test.each([
 
     writeFileSync(ctx.file, text);
 
-    const daemon = await startTestDaemon({
+    const daemon = await ctx.startDaemon({
       options: async (paths) => {
         const store = await createStateStore(paths.dbPath);
 
@@ -835,7 +828,7 @@ test.each([
 test('it gives a principal legacy rights over a restored local session when no config exists', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     options: async (paths) => {
       const store = await createStateStore(paths.dbPath);
 
@@ -884,7 +877,7 @@ test.each([
 
     writeFileSync(ctx.file, text);
 
-    const daemon = await startTestDaemon({
+    const daemon = await ctx.startDaemon({
       options: async (paths) => {
         const store = await createStateStore(paths.dbPath);
 
@@ -926,7 +919,7 @@ test('it hides a restored local session from a principal when the config path is
 
   mkdirSync(ctx.file);
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     options: async (paths) => {
       const store = await createStateStore(paths.dbPath);
 

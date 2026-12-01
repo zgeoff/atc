@@ -4,6 +4,7 @@ import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { AdapterEvent } from '@atc/protocol';
 import type { EventMsg } from '@atc/protocol/wire';
 import { createStateStore } from '@atc/store';
+import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { buildMockMessageRecord } from '@atc/store/test-utils/build-mock-message-record';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
@@ -44,13 +45,14 @@ async function setupTest(config: SetupTestConfig) {
   const runtimes = new Map<SessionID, SessionRuntime>();
 
   const adapter = buildStubHarnessAdapter({ hooks: config.hooks, takesMessages: true });
+  const grokAdapter = buildStubHarnessAdapter({ id: 'grok', hooks: config.hooks });
 
   const manager = createSessionManager({
     legacyBrokerPlaceholders: [],
     fallback: null,
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),
-    adapters: [adapter],
+    adapters: [adapter, grokAdapter],
     targets: [
       buildMockExecutionTarget({
         id: 'local',
@@ -225,6 +227,52 @@ test('it writes the last-used agent when a spawned session reports its start', a
 
     expect(agent).toBe('claude');
   });
+});
+
+test('it writes grok as the last-used agent when a spawned grok session reports its start', async () => {
+  const ctx = await setupTest({ hooks: { SessionStart: [{ kind: 'started' }] } });
+
+  await ctx.store.writeLastUsedAgent('claude');
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    agent: 'grok',
+    cols: 80,
+    rows: 24,
+  });
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+
+  runtime.pendingLastUsed = true;
+
+  await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'SessionStart', payload: {} });
+
+  await waitFor(async () => {
+    const agent = await ctx.store.loadLastUsedAgent();
+
+    expect(agent).toBe('grok');
+  });
+});
+
+test('it keeps the stored last-used agent when a restored grok session reports its start', async () => {
+  const ctx = await setupTest({ hooks: { SessionStart: [{ kind: 'started' }] } });
+
+  const sessionID = toSessionID('restored-grok');
+
+  await ctx.store.writeLastUsedAgent('claude');
+
+  ctx.manager.restore(buildMockFleetEntry({ sessionID, cwd: ctx.directory, agent: 'grok' }));
+
+  await ctx.hooks.applyHookEvent({ atcId: sessionID, event: 'SessionStart', payload: {} });
+
+  const agent = await ctx.store.loadLastUsedAgent();
+
+  expect(ctx.onLastUsedUnchanged).toHaveBeenCalledExactlyOnceWith(sessionID);
+  expect(agent).toBe('claude');
 });
 
 test('it leaves the last-used agent when no spawn waits on the start a session reports', async () => {

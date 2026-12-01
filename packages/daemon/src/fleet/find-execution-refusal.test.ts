@@ -5,10 +5,13 @@ import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
+import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
 import { buildStubHeadlessRunner } from '../test-utils/build-stub-headless-runner';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { buildTargetOptionsFromConfig } from '../test-utils/build-target-options-from-config';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
+import type { TestDaemonConfig } from '../test-utils/start-test-daemon';
+import { findExecutionRefusal } from './find-execution-refusal';
 
 function setupTest() {
   const harnesses: string[] = [];
@@ -32,13 +35,107 @@ function setupTest() {
     harnesses,
     headless,
     providers,
+    startDaemon: <const Config extends TestDaemonConfig>(config: Config) =>
+      startTestDaemon<Config>({ prefix: 'atc-daemon-targets-', ...config }),
   };
 }
+
+test('it finds no refusal for a spawn on a target whose provider can spawn', () => {
+  const box = buildMockExecutionTarget({
+    id: 'box',
+    identity: 'local-pty:box',
+    provider: buildStubMemoryProvider({ kind: 'local-pty' }),
+  });
+
+  const refusal = findExecutionRefusal(
+    new Map([['box', box]]),
+    [],
+    { target: 'box', targetIdentity: 'local-pty:box' },
+    'spawn',
+  );
+
+  expect(refusal).toBeNull();
+});
+
+test('it refuses a spawn to a target the config does not hold with unknown_target', () => {
+  const refusal = findExecutionRefusal(
+    new Map(),
+    [],
+    { target: 'nope', targetIdentity: null },
+    'spawn',
+  );
+
+  expect(refusal).toMatchObject({ code: 'unknown_target', data: { target: 'nope' } });
+});
+
+test('it refuses a spawn to a target with no provider with target_unavailable', () => {
+  const box = buildMockExecutionTarget({ id: 'box', kind: 'remote-vm', provider: null });
+
+  const refusal = findExecutionRefusal(
+    new Map([['box', box]]),
+    [],
+    { target: 'box', targetIdentity: null },
+    'spawn',
+  );
+
+  expect(refusal).toMatchObject({
+    code: 'target_unavailable',
+    data: { target: 'box', provider: 'remote-vm' },
+  });
+});
+
+test('it refuses a spawn to a target whose identity changed with target_changed', () => {
+  const box = buildMockExecutionTarget({
+    id: 'box',
+    identity: 'local-pty:now',
+    provider: buildStubMemoryProvider({ kind: 'local-pty' }),
+  });
+
+  const refusal = findExecutionRefusal(
+    new Map([['box', box]]),
+    [],
+    { target: 'box', targetIdentity: 'local-pty:was' },
+    'spawn',
+  );
+
+  expect(refusal).toMatchObject({
+    code: 'target_changed',
+    data: { target: 'box', boundIdentity: 'local-pty:was', currentIdentity: 'local-pty:now' },
+  });
+});
+
+test('it refuses a spawn to a target the config marks malformed with target_config_invalid', () => {
+  const refusal = findExecutionRefusal(
+    new Map(),
+    [{ scope: 'target', target: 'box', problem: 'box needs a provider' }],
+    { target: 'box', targetIdentity: null },
+    'spawn',
+  );
+
+  expect(refusal).toMatchObject({
+    code: 'target_config_invalid',
+    data: { target: 'box', problem: 'box needs a provider' },
+  });
+});
+
+test('it refuses a spawn without a target when no default target exists', () => {
+  const refusal = findExecutionRefusal(
+    new Map(),
+    [],
+    { target: null, targetIdentity: null },
+    'spawn',
+  );
+
+  expect(refusal).toMatchObject({
+    code: 'target_config_invalid',
+    data: { problem: 'the targets map holds no local target and no defaultTarget is set' },
+  });
+});
 
 test('it spawns a session on the target the spawn names and records it in the fleet', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
@@ -85,7 +182,7 @@ test('it spawns a session on the target the spawn names and records it in the fl
 test('it spawns a session without a target on the local target when the config sets no targets', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
@@ -107,7 +204,7 @@ test('it spawns a session without a target on the local target when the config s
 test('it refuses a spawn to a target the config does not hold with unknown_target', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
@@ -129,7 +226,7 @@ test('it refuses a spawn to a target the config does not hold with unknown_targe
 test('it refuses a spawn to a target this daemon has no provider for with target_unavailable', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
@@ -160,7 +257,7 @@ test('it refuses a spawn to a target this daemon has no provider for with target
 test('it refuses a spawn to the local target when the targets map leaves it out', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
@@ -184,7 +281,7 @@ test('it refuses a spawn to the local target when the targets map leaves it out'
 test('it refuses a spawn without a target, and starts no terminal, for a malformed targets map', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
@@ -207,7 +304,7 @@ test('it refuses a spawn without a target, and starts no terminal, for a malform
 test('it refuses a spawn to local, and starts no terminal, for a malformed targets map', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
@@ -228,7 +325,7 @@ test('it refuses a spawn to local, and starts no terminal, for a malformed targe
 test('it refuses a spawn to a malformed target entry', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
@@ -254,7 +351,7 @@ test('it refuses a spawn to a malformed target entry', async () => {
 test('it spawns on a well-formed target beside a malformed target entry', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
@@ -281,7 +378,7 @@ test('it spawns on a well-formed target beside a malformed target entry', async 
 test('it refuses a spawn without a target, and starts no terminal, for an unknown defaultTarget', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
@@ -309,7 +406,7 @@ test('it refuses a spawn without a target, and starts no terminal, for an unknow
 test('it lists each target and each config error', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
@@ -415,7 +512,7 @@ test.each([
   async (_label, boundIdentity, targets, code) => {
     const ctx = setupTest();
 
-    const daemon = await startTestDaemon({
+    const daemon = await ctx.startDaemon({
       prefix: 'atc-daemon-targets-',
       options: async (paths) => {
         const store = await createStateStore(paths.dbPath);
@@ -455,7 +552,7 @@ test.each([
 test('it refuses input to a restored headless session on local once the targets map turns local off', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: async (paths) => {
       const store = await createStateStore(paths.dbPath);
@@ -510,7 +607,7 @@ test('it refuses input to a restored headless session whose provider runs no hea
     ],
   ]);
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: async (paths) => {
       const store = await createStateStore(paths.dbPath);
@@ -558,7 +655,7 @@ test('it refuses input to a restored headless session whose provider runs no hea
 test('it refuses input to a killed headless session on a working target, without running it', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: async (paths) => {
       const store = await createStateStore(paths.dbPath);
@@ -595,7 +692,7 @@ test('it refuses input to a killed headless session on a working target, without
 test('it runs a local headless turn through the runner once per request', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
@@ -664,7 +761,7 @@ test.each([
       ],
     ]);
 
-    const daemon = await startTestDaemon({
+    const daemon = await ctx.startDaemon({
       prefix: 'atc-daemon-targets-',
       options: () => ({
         adapter: ctx.adapter,
@@ -740,7 +837,7 @@ test.each([
       ],
     ]);
 
-    const daemon = await startTestDaemon({
+    const daemon = await ctx.startDaemon({
       prefix: 'atc-daemon-targets-',
       options: () => ({
         adapter: ctx.adapter,
@@ -815,7 +912,7 @@ test.each([
       ],
     ]);
 
-    const daemon = await startTestDaemon({
+    const daemon = await ctx.startDaemon({
       prefix: 'atc-daemon-targets-',
       options: () => ({
         adapter: ctx.adapter,
@@ -873,7 +970,7 @@ test.each([
 test('it revives a session on its target after a restart with the config unchanged', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
@@ -923,7 +1020,7 @@ test('it revives a session on its target after a restart with the config unchang
 test('it spawns a new session on the default a restart changed', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
@@ -978,7 +1075,7 @@ test('it spawns a new session on the default a restart changed', async () => {
 test('it keeps a restored session on its target after a restart changed the default', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
@@ -1029,7 +1126,7 @@ test('it keeps a restored session on its target after a restart changed the defa
 test('it revives a restored session without a stored target on the implicit local target', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: async (paths) => {
       const store = await createStateStore(paths.dbPath);

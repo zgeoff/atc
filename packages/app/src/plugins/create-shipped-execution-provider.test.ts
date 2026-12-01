@@ -7,6 +7,7 @@ import { getRecord } from '@atc/core/test-utils/get-record';
 import { getRecords } from '@atc/core/test-utils/get-records';
 import { readJSONRecord } from '@atc/core/test-utils/read-json-record';
 import { buildExecutionTargets } from '@atc/daemon';
+import type { TestDaemonConfig } from '@atc/daemon/test-utils/start-test-daemon';
 import { IMP_PLUGIN, createImpProvider } from '@atc/execution-imp';
 import { createStubImpPort } from '@atc/execution-imp/test-utils/create-stub-imp-port';
 import { getOnlyImpName } from '@atc/execution-imp/test-utils/get-only-imp-name';
@@ -70,7 +71,12 @@ function setupTest() {
       },
     });
 
-  return { port, startDaemon };
+  return {
+    port,
+    startDaemon,
+    startProviderDaemon: <const Config extends TestDaemonConfig>(config: Config) =>
+      startTestDaemon<Config>({ prefix: 'atc-daemon-provider-', ...config }),
+  };
 }
 
 test('it builds the shipped provider a target entry selects', () => {
@@ -246,7 +252,7 @@ test('it shows no error for a profile with a secret name impd refuses when no im
 test("it runs a sub-session on its parent's target as another session in its parent's imp", async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startProviderDaemon({
     options: (paths) => {
       const fakeClaude = createStubEchoClaude(paths.directory);
 
@@ -304,7 +310,7 @@ test("it runs a sub-session on its parent's target as another session in its par
 test("it puts a parent's imp to sleep once its only session is killed", async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startProviderDaemon({
     options: (paths) => {
       const fakeClaude = createStubEchoClaude(paths.directory);
 
@@ -354,7 +360,7 @@ test("it puts a parent's imp to sleep once its only session is killed", async ()
 test("it wakes a sleeping parent's imp to start a sub-session there", async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startProviderDaemon({
     options: (paths) => {
       const fakeClaude = createStubEchoClaude(paths.directory);
 
@@ -415,7 +421,7 @@ test("it wakes a sleeping parent's imp to start a sub-session there", async () =
 test('it gives a sub-session without a target a host of its own on the default target', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startProviderDaemon({
     options: (paths) => {
       const fakeClaude = createStubEchoClaude(paths.directory);
 
@@ -468,7 +474,7 @@ test('it gives a sub-session without a target a host of its own on the default t
 test('it gives a sub-session on another imp target an imp of its own', async () => {
   const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startProviderDaemon({
     options: (paths) => {
       const fakeClaude = createStubEchoClaude(paths.directory);
 
@@ -518,9 +524,10 @@ test('it gives a sub-session on another imp target an imp of its own', async () 
 });
 
 test('it streams the output of a session harness on the local pty provider', async () => {
+  const ctx = setupTest();
   const provider = createLocalPTYProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startProviderDaemon({
     prefix: 'atc-daemon-provider-',
     options: () => ({
       adapter: buildMockAgentAdapter({
@@ -558,9 +565,10 @@ test('it streams the output of a session harness on the local pty provider', asy
 });
 
 test('it types input into a session harness on the local pty provider', async () => {
+  const ctx = setupTest();
   const provider = createLocalPTYProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startProviderDaemon({
     prefix: 'atc-daemon-provider-',
     options: () => ({
       adapter: buildMockAgentAdapter({
@@ -597,9 +605,10 @@ test('it types input into a session harness on the local pty provider', async ()
 });
 
 test('it kills a session harness on the local pty provider', async () => {
+  const ctx = setupTest();
   const provider = createLocalPTYProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startProviderDaemon({
     prefix: 'atc-daemon-provider-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -627,12 +636,14 @@ test('it kills a session harness on the local pty provider', async () => {
 });
 
 test('it refuses a spawn with unsupported_operation when the provider cannot spawn', async () => {
+  const ctx = setupTest();
+
   const provider = createStubExecutionProvider({
     kind: 'no-spawn',
     capabilities: { spawn: false },
   });
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startProviderDaemon({
     prefix: 'atc-daemon-provider-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -657,12 +668,14 @@ test('it refuses a spawn with unsupported_operation when the provider cannot spa
 });
 
 test('it refuses input with unsupported_operation when the provider takes no input', async () => {
+  const ctx = setupTest();
+
   const provider = createStubExecutionProvider({
     kind: 'no-input',
     capabilities: { input: false },
   });
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startProviderDaemon({
     prefix: 'atc-daemon-provider-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -687,9 +700,10 @@ test('it refuses input with unsupported_operation when the provider takes no inp
 });
 
 test('it refuses a kill with unsupported_operation when the provider cannot end a harness', async () => {
+  const ctx = setupTest();
   const provider = createStubExecutionProvider({ kind: 'no-kill', capabilities: { kill: false } });
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startProviderDaemon({
     prefix: 'atc-daemon-provider-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -717,12 +731,14 @@ test('it refuses a kill with unsupported_operation when the provider cannot end 
 });
 
 test('it refuses an attach with unsupported_operation when the provider streams no output', async () => {
+  const ctx = setupTest();
+
   const provider = createStubExecutionProvider({
     kind: 'no-attach',
     capabilities: { attach: false },
   });
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startProviderDaemon({
     prefix: 'atc-daemon-provider-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -748,12 +764,14 @@ test('it refuses an attach with unsupported_operation when the provider streams 
 });
 
 test('it takes a resize from an attached client on a provider that cannot resize', async () => {
+  const ctx = setupTest();
+
   const provider = createStubExecutionProvider({
     kind: 'no-resize',
     capabilities: { resize: false },
   });
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startProviderDaemon({
     prefix: 'atc-daemon-provider-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -787,12 +805,14 @@ test('it takes a resize from an attached client on a provider that cannot resize
 });
 
 test('it puts the host of a killed session to sleep on a provider that can suspend it', async () => {
+  const ctx = setupTest();
+
   const provider = createStubExecutionProvider({
     kind: 'sleepy',
     capabilities: { suspend: true, destroy: true },
   });
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startProviderDaemon({
     prefix: 'atc-daemon-provider-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -830,12 +850,14 @@ test('it puts the host of a killed session to sleep on a provider that can suspe
 });
 
 test('it refuses a second kill with confirmation_required on a provider that can destroy the host', async () => {
+  const ctx = setupTest();
+
   const provider = createStubExecutionProvider({
     kind: 'sleepy',
     capabilities: { suspend: true, destroy: true },
   });
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startProviderDaemon({
     prefix: 'atc-daemon-provider-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -872,6 +894,8 @@ test('it refuses a second kill with confirmation_required on a provider that can
 });
 
 test('it keeps a session running when its host refuses to sleep', async () => {
+  const ctx = setupTest();
+
   const provider = createStubExecutionProvider({
     kind: 'sleepy',
     capabilities: { suspend: true, destroy: true },
@@ -884,7 +908,7 @@ test('it keeps a session running when its host refuses to sleep', async () => {
     }),
   );
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startProviderDaemon({
     prefix: 'atc-daemon-provider-',
     options: () => ({
       adapter: buildMockAgentAdapter(),

@@ -13,6 +13,7 @@ import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { getRecord } from '@atc/core/test-utils/get-record';
+import { resolveUnprivilegedUser } from '@atc/core/test-utils/resolve-unprivileged-user';
 import type { ExecutionProvider } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
@@ -29,6 +30,7 @@ import { buildStubDirProvider } from '../test-utils/build-stub-dir-provider';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { startGitHTTPServer } from '../test-utils/start-git-http-server';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
+import type { TestDaemonConfig } from '../test-utils/start-test-daemon';
 
 async function setupTest() {
   const git = await createGitFixture({ prefix: 'atc-workspace-' });
@@ -39,6 +41,8 @@ async function setupTest() {
     upstream: git.upstream,
     work: git.work,
     sha: git.sha,
+    startDaemon: <const Config extends TestDaemonConfig>(config: Config) =>
+      startTestDaemon<Config>({ prefix: 'atc-workspace-daemon-', ...config }),
   };
 }
 
@@ -48,7 +52,7 @@ test('it materializes a path source at its pushed HEAD on the target and verifie
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -170,7 +174,7 @@ test('it verifies the target checkout itself when the daemon env points git at a
 
   updateEnv('GIT_DIR', join(decoy, '.git'));
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -215,7 +219,7 @@ test('it fails the spawn when the target checkout has no commit at HEAD, and rem
     },
   });
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -267,7 +271,7 @@ test('it fails the spawn when the target checkout lacks a tracked file, and remo
     },
   });
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -334,7 +338,7 @@ test('it removes only the directory it created when a symlink in the requested p
     },
   });
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -372,7 +376,7 @@ test('it removes only the directory it created when a symlink in the requested p
 test('it records a ready workspace and lists it again on the session after a restart', async () => {
   const ctx = await setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -435,7 +439,7 @@ test('it refuses a path source whose HEAD was never pushed, transferring nothing
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -481,7 +485,7 @@ test('it refuses a path source with uncommitted changes as workspace_dirty when 
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -521,7 +525,7 @@ test('it materializes the committed HEAD of a dirty path source and leaves its c
   const ctx = await setupTest();
   const committed = await $`git show ${ctx.sha}:README.md`.env(ctx.env).cwd(ctx.work).text();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -584,7 +588,7 @@ test('it materializes the committed HEAD of a dirty path source and leaves its c
 test('it materializes the committed HEAD of a dirty path source when dirt is allowed with a warning', async () => {
   const ctx = await setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -635,7 +639,7 @@ test('it refuses a dirty path source whose HEAD was never pushed, transferring n
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -680,7 +684,7 @@ test('it refuses a path source that uses submodules, transferring nothing', asyn
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -727,7 +731,7 @@ test('it refuses a git source that tracks LFS paths, transferring nothing and le
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -776,7 +780,7 @@ test('it refuses a path source whose git config rewrites its origin into a URL w
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -816,9 +820,11 @@ test('it refuses a path source whose git config rewrites its origin into a URL w
 });
 
 test('it refuses a git source whose URL carries a token', async () => {
+  const ctx = await setupTest();
+
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -857,7 +863,7 @@ test('it keeps a workspace credential out of every row, the session, the fleet, 
 
   const server = startGitHTTPServer(ctx.directory, ctx.env);
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -910,7 +916,7 @@ test("it keeps a workspace credential out of a refusal that carries git's error,
 
   const server = startGitHTTPServer(ctx.directory, ctx.env);
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -975,7 +981,7 @@ test('it clones with the workspace credential and starts the harness without it 
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -1047,7 +1053,7 @@ test('it starts a revived harness after a restart without the workspace credenti
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: async (paths) => {
       const store = await createStateStore(paths.dbPath);
@@ -1135,7 +1141,7 @@ test('it fails the spawn when the target checkout is not at the pinned commit, a
     },
   });
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -1200,7 +1206,7 @@ test.each([['transfer'], ['run']] as const)(
 
     const box = buildStubDirProvider({ lacking: [capability] });
 
-    const daemon = await startTestDaemon({
+    const daemon = await ctx.startDaemon({
       prefix: 'atc-workspace-daemon-',
       options: () => ({
         adapter: buildMockAgentAdapter(),
@@ -1254,7 +1260,7 @@ test('it fails a materialization that a restart interrupts and lists no session 
   const held = Promise.withResolvers<undefined>();
   const box = buildStubDirProvider({ afterTransfer: () => held.promise });
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -1333,7 +1339,7 @@ test("it logs the failure of an interrupted materialization that resumes into th
   const held = Promise.withResolvers<undefined>();
   const box = buildStubDirProvider({ afterTransfer: () => held.promise });
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -1405,7 +1411,7 @@ test('it refuses to materialize under a parent it cannot create, with the cause'
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -1453,7 +1459,7 @@ test('it refuses to materialize where a dangling symlink stands and leaves it as
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -1502,7 +1508,7 @@ test('it refuses to materialize into a directory that already exists and leaves 
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -1556,7 +1562,7 @@ test('it removes the checkout it created and keeps the files beside it when its 
     },
   });
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -1604,7 +1610,7 @@ test('it spawns a retry into the directory a harness that failed to start left',
     }),
   });
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -1666,7 +1672,7 @@ test.each([
       },
     });
 
-    const daemon = await startTestDaemon({
+    const daemon = await ctx.startDaemon({
       prefix: 'atc-workspace-daemon-',
       options: () => ({
         adapter: buildMockAgentAdapter(),
@@ -1766,7 +1772,7 @@ test.each([
       dispose: host.dispose,
     };
 
-    const daemon = await startTestDaemon({
+    const daemon = await ctx.startDaemon({
       prefix: 'atc-workspace-daemon-',
       options: () => ({
         adapter: buildMockAgentAdapter(),
@@ -1858,7 +1864,7 @@ test('it refuses a local spawn through a symlink into a checkout that a failed w
     dispose: host.dispose,
   };
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -1952,7 +1958,7 @@ test('it starts a local spawn beside a checkout that a failed workspace spawn re
     dispose: host.dispose,
   };
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -2043,7 +2049,7 @@ test('it keeps a checkout that a local spawn still starting runs inside when its
     dispose: host.dispose,
   };
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -2158,7 +2164,7 @@ test('it keeps a checkout that a local spawn starts inside while its failed work
     dispose: host.dispose,
   };
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -2269,7 +2275,7 @@ test('it refuses a local spawn in a relative directory while a failed workspace 
     dispose: host.dispose,
   };
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -2325,7 +2331,7 @@ test('it refuses a workspace spawn whose cwd is relative before anything runs', 
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -2360,9 +2366,11 @@ test('it refuses a workspace spawn whose cwd is relative before anything runs', 
 });
 
 test('it refuses a directory outside git as the workspace of a target off the daemon host', async () => {
+  const ctx = await setupTest();
+
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -2401,7 +2409,9 @@ test('it refuses a directory outside git as the workspace of a target off the da
 });
 
 test('it runs a local session in a directory outside git as it stands', async () => {
-  const daemon = await startTestDaemon({
+  const ctx = await setupTest();
+
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -2447,7 +2457,7 @@ test('it runs a local session in a directory outside git as it stands', async ()
 test('it refuses to run a local repository in place when git cannot read its config', async () => {
   const ctx = await setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -2485,7 +2495,7 @@ test('it refuses to run a local repository in place when git cannot read its con
 test('it refuses to run a local repository in place when git does not trust its owner', async () => {
   const ctx = await setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -2526,7 +2536,7 @@ test('it refuses to run a local repository in place when git does not trust its 
 test('it runs a local spawn without a workspace in a repository git cannot read', async () => {
   const ctx = await setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -2559,7 +2569,9 @@ test('it runs a local spawn without a workspace in a repository git cannot read'
 });
 
 test('it refuses a local directory outside git as the workspace of a spawn elsewhere', async () => {
-  const daemon = await startTestDaemon({
+  const ctx = await setupTest();
+
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -2600,7 +2612,7 @@ test('it refuses a local directory outside git as the workspace of a spawn elsew
 test('it materializes a git source on the local target like on any other', async () => {
   const ctx = await setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -2645,7 +2657,7 @@ test('it materializes a git source without a cwd under the home on the local tar
 
   const home = join(ctx.directory, 'home');
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -2701,7 +2713,7 @@ test('it groups a git source without a cwd that lands at the base of a root insi
 
   await $`git init -q`.env(ctx.env).cwd(enclosing).quiet();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -2736,7 +2748,7 @@ test('it lands concurrent spawns of one repository without a cwd beside a direct
   mkdirSync(base, { recursive: true });
   writeFileSync(join(base, 'mine.txt'), 'keep\n');
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -2799,7 +2811,7 @@ test('it lands a git source without a cwd under the root the config sets for its
 
   const root = join(ctx.directory, 'roots', 'box');
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -2838,20 +2850,19 @@ test('it refuses a git source without a cwd whose root it cannot write after one
   const ctx = await setupTest();
 
   const root = join(ctx.directory, 'read-only');
+  const user = resolveUnprivilegedUser();
+
+  mkdirSync(root, { mode: 0o555 });
 
   const box = buildStubMemoryProvider({
     kind: 'fixture-dir',
+
+    // The workspace is made by the user the host runs its commands as, which cannot write the root.
     runCommand: (spec) =>
-      spec.argv[2]?.startsWith('mkdir -p')
-        ? Promise.resolve({
-            exitCode: 3,
-            stdout: '',
-            stderr: `mkdir: cannot create directory '${root}': Permission denied`,
-          })
-        : runLocalCommand(spec),
+      spec.argv[2]?.startsWith('mkdir -p') ? runLocalCommand(spec, user) : runLocalCommand(spec),
   });
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -2900,7 +2911,9 @@ test('it refuses a git source without a cwd whose root it cannot write after one
 });
 
 test('it refuses a spawn without a cwd or a workspace as bad_args', async () => {
-  const daemon = await startTestDaemon({
+  const ctx = await setupTest();
+
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -2937,7 +2950,7 @@ test('it refuses a spawn without a cwd whose workspace is not a git source befor
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -2977,7 +2990,7 @@ test('it refuses a spawn without a cwd whose workspace is not a git source befor
 test('it runs a local spawn without a workspace in its directory as it stands', async () => {
   const ctx = await setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -3019,7 +3032,7 @@ test('it runs a local spawn without a workspace in its directory as it stands', 
 test('it checks out the sha of a git source that holds both on the branch its ref names', async () => {
   const ctx = await setupTest();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -3077,9 +3090,11 @@ test('it checks out the sha of a git source that holds both on the branch its re
 });
 
 test("it runs git from the daemon's PATH for a git spawn on an allowed transport", async () => {
+  const ctx = await setupTest();
+
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -3122,7 +3137,7 @@ test('it refuses a git source on a local transport before it runs git, transferr
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -3174,7 +3189,7 @@ test('it refuses a path source whose origin is a local repository, in git, trans
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -3215,7 +3230,7 @@ test('it holds a probe to the configured transports whatever transports it carri
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -3254,7 +3269,7 @@ test('it holds a spawn to the configured transports whatever transports it carri
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -3293,7 +3308,7 @@ test('it refuses a git source that carries transports of its own as bad_args', a
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -3339,7 +3354,7 @@ test('it holds git to the configured transports whatever the daemon environment 
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -3385,7 +3400,7 @@ test('it materializes a spawn from the owner/repo shorthand at its GitHub https 
 
   updateEnv('GIT_CONFIG_GLOBAL', join(ctx.directory, 'gitconfig'));
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -3421,9 +3436,11 @@ test('it materializes a spawn from the owner/repo shorthand at its GitHub https 
 });
 
 test("it runs git from the daemon's PATH for a probe under a valid transport list", async () => {
+  const ctx = await setupTest();
+
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -3458,9 +3475,11 @@ test("it runs git from the daemon's PATH for a probe under a valid transport lis
 });
 
 test('it refuses a probe under an invalid transport list before any git runs', async () => {
+  const ctx = await setupTest();
+
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -3509,9 +3528,11 @@ test('it refuses a probe under an invalid transport list before any git runs', a
 });
 
 test('it refuses a git spawn under an invalid transport list before any git runs', async () => {
+  const ctx = await setupTest();
+
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -3565,7 +3586,7 @@ test("it runs git from the daemon's PATH for a checkout spawn under a valid tran
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -3608,7 +3629,7 @@ test('it refuses a checkout spawn under an invalid transport list before any git
 
   const box = buildStubDirProvider();
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -3658,7 +3679,9 @@ test('it refuses a checkout spawn under an invalid transport list before any git
 });
 
 test('it spawns a local session under an invalid transport list', async () => {
-  const daemon = await startTestDaemon({
+  const ctx = await setupTest();
+
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -3692,7 +3715,9 @@ test('it spawns a local session under an invalid transport list', async () => {
 });
 
 test('it spawns a local session in a directory outside git under an invalid transport list', async () => {
-  const daemon = await startTestDaemon({
+  const ctx = await setupTest();
+
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -3741,7 +3766,7 @@ test.each([
 
   updateEnv('ATC_TEST_WORKSPACE_CRED', 'fixture-not-a-secret');
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
@@ -3794,11 +3819,13 @@ test.each([
     new Map([['ATC_TEST_WORKSPACE_CRED', ['git.example.test']]]),
   ],
 ])('it refuses a probe with %s before any git runs', async (_case, gitCredentials) => {
+  const ctx = await setupTest();
+
   const box = buildStubDirProvider();
 
   updateEnv('ATC_TEST_WORKSPACE_CRED', 'fixture-not-a-secret');
 
-  const daemon = await startTestDaemon({
+  const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: () => ({
       adapter: buildMockAgentAdapter(),
