@@ -17,3 +17,4 @@ export * from './daemon-process/run-systemctl';
 export * from './boot/try-open-daemon';
 export * from './restart/verify-restored-fleet';
 export * from './daemon-files/write-daemon-record';
+export * from './daemon-files/write-pid-file';

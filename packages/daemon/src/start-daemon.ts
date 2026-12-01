@@ -1,4 +1,4 @@
-import { unlinkSync, writeFileSync } from 'node:fs';
+import { unlinkSync } from 'node:fs';
 import { dirname } from 'node:path';
 import {
   DEFAULT_GIT_TRANSPORTS,
@@ -7,7 +7,7 @@ import {
   buildDaemonStatePaths,
   loadListenerTokens,
 } from '@atc/config';
-import { claimDaemonLock, readDaemonRecord, writeDaemonRecord } from '@atc/lifecycle';
+import { claimDaemonLock, readDaemonRecord, writeDaemonRecord, writePidFile } from '@atc/lifecycle';
 import type { HarnessRelay } from '@atc/plugin-api';
 import { PROTOCOL_V } from '@atc/protocol/wire';
 import type { EventMsg } from '@atc/protocol/wire';
@@ -84,7 +84,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
   }
 
   if (opts.pidPath !== undefined) {
-    writeFileSync(opts.pidPath, String(process.pid));
+    writePidFile(opts.pidPath, process.pid);
   }
 
   const store = await createStateStore(opts.dbPath);

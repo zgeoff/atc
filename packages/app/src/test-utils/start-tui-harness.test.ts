@@ -1,9 +1,10 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolvePaths } from '@atc/config';
 import { buildStubWaitClock } from '@atc/core/test-utils/build-stub-wait-clock';
 import { KEYS } from '@atc/core/test-utils/keys';
+import { writePidFile } from '@atc/lifecycle';
 import { waitFor } from '@zgeoff/testing';
 import { startTUIHarness } from './start-tui-harness';
 
@@ -331,7 +332,7 @@ test('it stops the daemon its pid file holds and removes the home once the test 
     daemon.kill('SIGKILL');
   });
 
-  writeFileSync(tui.paths.daemonPidFile, String(daemon.pid));
+  writePidFile(tui.paths.daemonPidFile, daemon.pid);
 
   onTestFinished(async () => {
     await daemon.exited;
