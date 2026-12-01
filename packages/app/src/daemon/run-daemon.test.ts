@@ -1,5 +1,6 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
+import { chmod, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { LOCAL_TARGET, buildDaemonStatePaths } from '@atc/config';
 import { buildMockAgentEntry } from '@atc/config/test-utils/build-mock-agent-entry';
@@ -29,7 +30,7 @@ import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-sta
 import { readOnlyEffectRef } from '@atc/store/test-utils/read-only-effect-ref';
 import { toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
 import type { DaemonEvent } from '@atcx/contract';
-import { registerTestCleanup, waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { startStubAgentDaemon } from '../test-utils/start-stub-agent-daemon';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
@@ -2744,4 +2745,552 @@ test('it spawns claude when a spawn omits agent after another agent was last use
   });
 
   expect(spawned['session']).toMatchObject({ agent: 'claude' });
+});
+
+test('it starts the next stored session once the default boot cap passes', async () => {
+  const clock = buildStubClock(0);
+  const planSpawn = mock(() => ({ bin: 'sleep', args: ['30'] }));
+
+  updateEnv('ATC_RESTORE_BOOT_TIMEOUT_MS', undefined);
+
+  await startTestDaemon({
+    options: async (paths) => {
+      const seed = await createStateStore(paths.dbPath);
+
+      registerTestCleanup(() => seed.stop());
+
+      await seed.writeFleet([
+        buildMockFleetEntry({ sessionID: toSessionID('s-a'), cwd: paths.directory }),
+        buildMockFleetEntry({ sessionID: toSessionID('s-b'), cwd: paths.directory }),
+      ]);
+
+      await seed.stop();
+
+      return {
+        adapter: buildMockAgentAdapter({ planSpawn }),
+        restoreFleetOnRestart: true,
+        clock,
+      };
+    },
+  });
+
+  await waitFor(() => {
+    expect(clock.collectPending()).toStrictEqual([15_000]);
+  });
+
+  clock.advance(14_999);
+
+  const spawnsBeforeCap = planSpawn.mock.calls.length;
+
+  clock.advance(1);
+
+  await waitFor(() => {
+    expect(planSpawn).toHaveBeenCalledTimes(2);
+  });
+
+  expect(spawnsBeforeCap).toBe(1);
+});
+
+test('it caps the boot wait at the restore boot timeout setting', async () => {
+  const clock = buildStubClock(0);
+
+  updateEnv('ATC_RESTORE_BOOT_TIMEOUT_MS', '250');
+
+  await startTestDaemon({
+    options: async (paths) => {
+      const seed = await createStateStore(paths.dbPath);
+
+      registerTestCleanup(() => seed.stop());
+
+      await seed.writeFleet([
+        buildMockFleetEntry({ sessionID: toSessionID('s-a'), cwd: paths.directory }),
+        buildMockFleetEntry({ sessionID: toSessionID('s-b'), cwd: paths.directory }),
+      ]);
+
+      await seed.stop();
+
+      return {
+        adapter: buildMockAgentAdapter({ planSpawn: () => ({ bin: 'sleep', args: ['30'] }) }),
+        restoreFleetOnRestart: true,
+        clock,
+      };
+    },
+  });
+
+  await waitFor(() => {
+    expect(clock.collectPending()).toStrictEqual([250]);
+  });
+});
+
+test('it sends no message to the sessions it restores after a restart', async () => {
+  const clock = buildStubClock(0);
+  const settles: RestoreSettled[] = [];
+
+  const daemon = await startTestDaemon({
+    options: async (paths) => {
+      const seed = await createStateStore(paths.dbPath);
+
+      registerTestCleanup(() => seed.stop());
+
+      await seed.writeFleet([
+        buildMockFleetEntry({
+          sessionID: toSessionID('s-a'),
+          agentSessionID: toAgentSessionID('a-a'),
+          cwd: paths.directory,
+        }),
+        buildMockFleetEntry({ sessionID: toSessionID('s-b'), cwd: paths.directory }),
+      ]);
+
+      await seed.recordEvent(
+        { atcId: toSessionID('s-a'), event: 'UserPromptSubmit', payload: { session_id: 'a-a' } },
+        { kind: 'working' },
+      );
+
+      await seed.stop();
+
+      return {
+        adapter: buildMockAgentAdapter({ takesMessages: true }),
+        restoreFleetOnRestart: true,
+        restoreBootTimeoutMs: 10,
+        clock,
+        onRestoreSettled: (settled) => {
+          settles.push(settled);
+        },
+      };
+    },
+  });
+
+  await waitFor(() => {
+    expect(clock.collectPending()).toStrictEqual([10]);
+  });
+
+  clock.advance(10);
+
+  await waitFor(() => {
+    expect(settles).toStrictEqual([{ restored: 2, outcome: 'finished' }]);
+  });
+
+  const store = await createStateStore(daemon.dbPath);
+
+  registerTestCleanup(() => store.stop());
+
+  const pendingA = await store.readPendingMessages({ atcID: toSessionID('s-a') });
+  const pendingB = await store.readPendingMessages({ atcID: toSessionID('s-b') });
+
+  expect(pendingA).toStrictEqual([]);
+  expect(pendingB).toStrictEqual([]);
+});
+
+test('it starts none of the stored sessions when the option is unset', async () => {
+  const planSpawn = mock(() => ({ bin: 'sleep', args: ['30'] }));
+  const skips: string[] = [];
+
+  const daemon = await startTestDaemon({
+    options: async (paths) => {
+      const seed = await createStateStore(paths.dbPath);
+
+      registerTestCleanup(() => seed.stop());
+
+      await seed.writeFleet([
+        buildMockFleetEntry({ sessionID: toSessionID('s-a'), cwd: paths.directory }),
+      ]);
+
+      await seed.stop();
+
+      return {
+        adapter: buildMockAgentAdapter({ planSpawn }),
+        onRestoreSkipped: (reason) => {
+          skips.push(reason);
+        },
+      };
+    },
+  });
+
+  const listed = await daemon.client.sendRequest('session.list');
+
+  expect(skips).toStrictEqual(['disabled']);
+  expect(listed['sessions']).toStrictEqual([]);
+  expect(planSpawn.mock.calls).toStrictEqual([]);
+});
+
+test('it restores the stored sessions on fleet.restore when the option is unset', async () => {
+  const daemon = await startTestDaemon({
+    options: async (paths) => {
+      const seed = await createStateStore(paths.dbPath);
+
+      registerTestCleanup(() => seed.stop());
+
+      await seed.writeFleet([
+        buildMockFleetEntry({ sessionID: toSessionID('s-a'), cwd: paths.directory }),
+      ]);
+
+      await seed.stop();
+
+      return { adapter: buildMockAgentAdapter() };
+    },
+  });
+
+  await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  const listed = await daemon.client.sendRequest('session.list');
+
+  expect(listed['sessions']).toMatchObject([{ id: 's-a', alive: true }]);
+});
+
+test('it restores one local session after a local spawn resumes the agent session of a stored row without a target identity', async () => {
+  const daemon = await startTestDaemon({
+    options: async (paths) => {
+      const seed = await createStateStore(paths.dbPath);
+
+      registerTestCleanup(() => seed.stop());
+
+      await seed.writeFleet([
+        buildMockFleetEntry({
+          sessionID: toSessionID('s-legacy'),
+          agentSessionID: toAgentSessionID('a-shared'),
+          cwd: paths.directory,
+        }),
+      ]);
+
+      await seed.stop();
+
+      return { adapter: buildMockAgentAdapter() };
+    },
+  });
+
+  await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+    resume: 'a-shared',
+    target: 'local',
+  });
+
+  await daemon.restart();
+  await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  const listed = await daemon.client.sendRequest('session.list');
+
+  expect(listed['sessions']).toMatchObject([{ alive: true }]);
+});
+
+test('it restores the rest of the fleet past rows whose repository cannot be resolved', async () => {
+  const locked = createTempDir('atc-daemon-fleet-locked-').path;
+  const clock = buildStubClock(0);
+  const settles: RestoreSettled[] = [];
+
+  await mkdir(join(locked, 'work'));
+  await chmod(locked, 0o000);
+
+  registerTestCleanup(() => chmod(locked, 0o700));
+
+  const daemon = await startTestDaemon({
+    options: async (paths) => {
+      const seed = await createStateStore(paths.dbPath);
+
+      registerTestCleanup(() => seed.stop());
+
+      await seed.writeFleet([
+        buildMockFleetEntry({ sessionID: toSessionID('s-local'), cwd: paths.directory }),
+        buildMockFleetEntry({
+          sessionID: toSessionID('s-cloud'),
+          cwd: join(paths.directory, 'cloud-main'),
+          target: 'cloud',
+          exited: true,
+        }),
+        buildMockFleetEntry({ sessionID: toSessionID('s-locked'), cwd: join(locked, 'work') }),
+        buildMockFleetEntry({
+          sessionID: toSessionID('s-killed'),
+          cwd: paths.directory,
+          exited: true,
+        }),
+        buildMockFleetEntry({ sessionID: toSessionID('s-after'), cwd: paths.directory }),
+      ]);
+
+      await seed.stop();
+
+      return {
+        adapter: buildMockAgentAdapter(),
+        restoreFleetOnRestart: true,
+        restoreBootTimeoutMs: 10,
+        clock,
+        onRestoreSettled: (settled) => {
+          settles.push(settled);
+        },
+      };
+    },
+  });
+
+  await waitFor(() => {
+    expect(clock.collectPending()).toStrictEqual([10]);
+  });
+
+  clock.advance(10);
+
+  await waitFor(() => {
+    expect(clock.collectPending()).toStrictEqual([10]);
+  });
+
+  clock.advance(10);
+
+  await waitFor(() => {
+    expect(settles).toHaveLength(1);
+  });
+
+  const listed = await daemon.client.sendRequest('session.list');
+
+  expect(listed['sessions']).toIncludeSameMembers([
+    expect.objectContaining({ id: 's-local', mode: 'pty', alive: true }),
+    expect.objectContaining({ id: 's-cloud', alive: false }),
+    expect.objectContaining({ id: 's-locked' }),
+    expect.objectContaining({ id: 's-killed', alive: false }),
+    expect.objectContaining({ id: 's-after', mode: 'pty', alive: true }),
+  ]);
+});
+
+test('it forgets an exited session on a target the daemon cannot use', async () => {
+  const settles: RestoreSettled[] = [];
+
+  const daemon = await startTestDaemon({
+    options: async (paths) => {
+      const seed = await createStateStore(paths.dbPath);
+
+      registerTestCleanup(() => seed.stop());
+
+      await seed.writeFleet([
+        buildMockFleetEntry({
+          sessionID: toSessionID('s-cloud'),
+          cwd: join(paths.directory, 'cloud-main'),
+          target: 'cloud',
+          exited: true,
+        }),
+      ]);
+
+      await seed.stop();
+
+      return {
+        adapter: buildMockAgentAdapter(),
+        restoreFleetOnRestart: true,
+        onRestoreSettled: (settled) => {
+          settles.push(settled);
+        },
+      };
+    },
+  });
+
+  await waitFor(() => {
+    expect(settles).toStrictEqual([{ restored: 1, outcome: 'finished' }]);
+  });
+
+  await daemon.client.sendRequest('session.forget', { session: 's-cloud' });
+
+  const after = await daemon.client.sendRequest('session.list');
+
+  expect(after['sessions']).toStrictEqual([]);
+});
+
+test('it lists a restored exited worktree session under the worktree itself', async () => {
+  const settles: RestoreSettled[] = [];
+
+  const daemon = await startTestDaemon({
+    options: async (paths) => {
+      const worktree = join(paths.directory, 'wt');
+
+      await mkdir(worktree);
+
+      await Bun.write(
+        join(worktree, '.git'),
+        `gitdir: ${paths.directory}/main/.git/worktrees/wt\n`,
+      );
+
+      const seed = await createStateStore(paths.dbPath);
+
+      registerTestCleanup(() => seed.stop());
+
+      await seed.writeFleet([
+        buildMockFleetEntry({ sessionID: toSessionID('s-wt'), cwd: worktree, exited: true }),
+      ]);
+
+      await seed.stop();
+
+      return {
+        adapter: buildMockAgentAdapter(),
+        restoreFleetOnRestart: true,
+        onRestoreSettled: (settled) => {
+          settles.push(settled);
+        },
+      };
+    },
+  });
+
+  await waitFor(() => {
+    expect(settles).toStrictEqual([{ restored: 1, outcome: 'finished' }]);
+  });
+
+  const listed = await daemon.client.sendRequest('session.list');
+
+  expect(listed['sessions']).toMatchObject([
+    { id: 's-wt', repoRoot: join(daemon.directory, 'wt') },
+  ]);
+});
+
+test('it regroups a revived exited worktree session under its repository', async () => {
+  const settles: RestoreSettled[] = [];
+
+  const daemon = await startTestDaemon({
+    options: async (paths) => {
+      const worktree = join(paths.directory, 'wt');
+
+      await mkdir(worktree);
+
+      await Bun.write(
+        join(worktree, '.git'),
+        `gitdir: ${paths.directory}/main/.git/worktrees/wt\n`,
+      );
+
+      const seed = await createStateStore(paths.dbPath);
+
+      registerTestCleanup(() => seed.stop());
+
+      await seed.writeFleet([
+        buildMockFleetEntry({ sessionID: toSessionID('s-wt'), cwd: worktree, exited: true }),
+      ]);
+
+      await seed.stop();
+
+      return {
+        adapter: buildMockAgentAdapter(),
+        restoreFleetOnRestart: true,
+        onRestoreSettled: (settled) => {
+          settles.push(settled);
+        },
+      };
+    },
+  });
+
+  await waitFor(() => {
+    expect(settles).toStrictEqual([{ restored: 1, outcome: 'finished' }]);
+  });
+
+  await daemon.client.sendRequest('session.adopt', { session: 's-wt', cols: 80, rows: 24 });
+
+  const after = await daemon.client.sendRequest('session.list');
+
+  expect(after['sessions']).toMatchObject([
+    { id: 's-wt', alive: true, repoRoot: join(daemon.directory, 'main') },
+  ]);
+});
+
+test('it keeps every stored fleet row restorable when a spawn writes the fleet before the restore', async () => {
+  const daemon = await startTestDaemon({
+    prefix: 'atc-daemon-fleet-',
+    options: async (paths) => {
+      const store = await createStateStore(paths.dbPath);
+
+      registerTestCleanup(() => store.stop());
+
+      await store.writeFleet([
+        buildMockFleetEntry({
+          sessionID: toSessionID('s-live-a'),
+          name: 'live-a',
+          cwd: paths.directory,
+        }),
+        buildMockFleetEntry({
+          sessionID: toSessionID('s-live-b'),
+          name: 'live-b',
+          cwd: paths.directory,
+        }),
+        buildMockFleetEntry({
+          sessionID: toSessionID('s-exited-a'),
+          name: 'exited-a',
+          cwd: paths.directory,
+          exited: true,
+        }),
+        buildMockFleetEntry({
+          sessionID: toSessionID('s-exited-b'),
+          name: 'exited-b',
+          cwd: paths.directory,
+          exited: true,
+        }),
+      ]);
+
+      await store.stop();
+
+      return { adapter: buildMockAgentAdapter() };
+    },
+  });
+
+  await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    agent: 'claude',
+    name: 'fresh',
+    cols: 80,
+    rows: 24,
+  });
+
+  const restored = await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+  const listed = await daemon.client.sendRequest('session.list');
+
+  expect(restored).toStrictEqual({ restored: 4 });
+
+  expect(listed['sessions']).toIncludeSameMembers([
+    expect.objectContaining({ id: 's-live-a', name: 'live-a', alive: true }),
+    expect.objectContaining({ id: 's-live-b', name: 'live-b', alive: true }),
+    expect.objectContaining({ id: 's-exited-a', name: 'exited-a', alive: false }),
+    expect.objectContaining({ id: 's-exited-b', name: 'exited-b', alive: false }),
+    expect.objectContaining({ name: 'fresh', alive: true }),
+  ]);
+});
+
+test('it keeps every stored fleet row when a rename and a deliberate kill write the fleet before the restore', async () => {
+  const daemon = await startTestDaemon({
+    prefix: 'atc-daemon-fleet-',
+    options: async (paths) => {
+      const store = await createStateStore(paths.dbPath);
+
+      registerTestCleanup(() => store.stop());
+
+      await store.writeFleet([
+        buildMockFleetEntry({
+          sessionID: toSessionID('s-live-a'),
+          name: 'live-a',
+          cwd: paths.directory,
+        }),
+        buildMockFleetEntry({
+          sessionID: toSessionID('s-exited-a'),
+          name: 'exited-a',
+          cwd: paths.directory,
+          exited: true,
+        }),
+      ]);
+
+      await store.stop();
+
+      return { adapter: buildMockAgentAdapter() };
+    },
+  });
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    agent: 'claude',
+    name: 'fresh',
+    cols: 80,
+    rows: 24,
+  });
+
+  const sessionID = getRecord(spawned, 'session')['id'];
+
+  await daemon.client.sendRequest('session.update', { session: sessionID, name: 'renamed' });
+  await daemon.client.sendRequest('session.kill', { session: sessionID });
+  await daemon.client.sendRequest('session.kill', { session: sessionID });
+
+  const restored = await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+  const listed = await daemon.client.sendRequest('session.list');
+
+  expect(restored).toStrictEqual({ restored: 2 });
+
+  expect(listed['sessions']).toIncludeSameMembers([
+    expect.objectContaining({ id: 's-live-a', name: 'live-a', alive: true }),
+    expect.objectContaining({ id: 's-exited-a', name: 'exited-a', alive: false }),
+  ]);
 });
