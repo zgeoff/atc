@@ -1,7 +1,8 @@
 # Development
 
 atc is a Bun workspace with the app in `packages/app`. The repo's [AGENTS.md](../../AGENTS.md) holds
-the layout and the runtime rules, and this runbook covers setting up a checkout and running it.
+the layout and the runtime rules, and this runbook is for a contributor who sets up a checkout, runs
+it, and tests it.
 
 ## Setting up
 
