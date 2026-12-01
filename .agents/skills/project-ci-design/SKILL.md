@@ -20,9 +20,9 @@ metadata:
 ## Departures
 
 - Add each CI step to [`checks.yml`](../../../.github/workflows/checks.yml), atc's own workflow. The
-  Jobs section of [ci-design](../ci-design/SKILL.md) puts each package script in `bun-checks.yml`,
-  but that workflow has no input for what atc's jobs need: test temp files on tmpfs, an 8 GB memory
-  cap, and pinned builds of the Claude Code and Codex CLIs for the bridge tests.
+  Jobs section of the `ci-design` skill puts each package script in `bun-checks.yml`, but that
+  workflow has no input for what atc's jobs need: test temp files on tmpfs, an 8 GB memory cap, and
+  pinned builds of the Claude Code and Codex CLIs for the bridge tests.
 
 ## The required checks
 
