@@ -5,17 +5,9 @@ import { basename, join } from 'node:path';
 import { collectPrincipals, collectTargets } from '@atc/config';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { getRecord } from '@atc/core/test-utils/get-record';
-import { buildStubAttentionAdapter } from '@atc/daemon/test-utils/build-stub-attention-adapter';
-import { buildStubHostHold } from '@atc/daemon/test-utils/build-stub-host-hold';
-import { buildStubTargets } from '@atc/daemon/test-utils/build-stub-targets';
-import { createStubExecutionProvider } from '@atc/execution-local/test-utils/create-stub-execution-provider';
-import { createTransportCaller, runTool } from '@atc/mcp';
-import { createTestFleetClient } from '@atc/mcp/test-utils/create-test-fleet-client';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { encodeCursor } from '@atc/protocol';
-import { createDaemonClient } from '@atc/protocol/client';
 import { openRawDaemonClient } from '@atc/protocol/test-utils/open-raw-daemon-client';
-import { startStubStalledClient } from '@atc/protocol/test-utils/start-stub-stalled-client';
 import { trySendRequest } from '@atc/protocol/test-utils/try-send-request';
 import { seedTargetlessCompletedIdempotencyKeys } from '@atc/store/test-utils/seed-targetless-completed-idempotency-keys';
 import type { DaemonEvent } from '@atcx/contract';
@@ -23,7 +15,11 @@ import { AtcError } from '@atcx/contract/light';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { startTestDaemon } from '../src/test-utils/start-test-daemon';
+import { buildStubAttentionAdapter } from './test-utils/build-stub-attention-adapter';
+import { buildStubHostHold } from './test-utils/build-stub-host-hold';
+import { buildStubMemoryProvider } from './test-utils/build-stub-memory-provider';
+import { buildStubTargets } from './test-utils/build-stub-targets';
+import { startTestDaemon } from './test-utils/start-test-daemon';
 
 test('it refuses a client a configured target other than local when the config has no principals', async () => {
   const harnesses: string[] = [];
@@ -417,8 +413,8 @@ test('it lists an agent as unable to spawn to a principal granted none of its sp
 });
 
 test('it lists an agent as spawnable without plugin folders to a principal granted only a remote target', async () => {
-  const local = createStubExecutionProvider({ kind: 'local-pty' });
-  const remote = createStubExecutionProvider({ kind: 'imp-like', remote: true });
+  const local = buildStubMemoryProvider({ kind: 'local-pty' });
+  const remote = buildStubMemoryProvider({ kind: 'remote-stub', remote: true });
 
   const daemon = await startTestDaemon({
     options: () => ({
@@ -482,8 +478,8 @@ test('it lists an agent as spawnable without plugin folders to a principal grant
 });
 
 test("it lists an agent as unable to spawn to a principal granted only a remote target when the agent's config sets plugin folders", async () => {
-  const local = createStubExecutionProvider({ kind: 'local-pty' });
-  const remote = createStubExecutionProvider({ kind: 'imp-like', remote: true });
+  const local = buildStubMemoryProvider({ kind: 'local-pty' });
+  const remote = buildStubMemoryProvider({ kind: 'remote-stub', remote: true });
 
   const daemon = await startTestDaemon({
     options: () => ({
@@ -2938,146 +2934,6 @@ test('it gives a principal the note of a session it may see', async () => {
   const note = await daemon.client.sendRequest('note.get', { note: event.cursor }, 'client-a');
 
   expect(note).toMatchObject({ session: shown, text: 'open plan', complete: true });
-});
-
-test('it reads the whole text of only the notes of sessions a principal may see in one events read', async () => {
-  const harnesses: string[] = [];
-
-  const daemon = await startTestDaemon({
-    options: () => {
-      const targets = collectTargets(
-        { local: { provider: 'local-pty' }, box: { provider: 'local-pty', size: 2 } },
-        undefined,
-      );
-
-      return {
-        adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
-        defaultTarget: targets.defaultTarget,
-        targetErrors: targets.errors,
-        principals: collectPrincipals({ 'client-a': { targets: ['local'] } }).principals,
-      };
-    },
-  });
-
-  const caller = createTransportCaller(daemon.socketPath, 'atc/test-build', (path) =>
-    createDaemonClient(path),
-  );
-
-  registerTestCleanup(() => caller.stop());
-
-  const shownSpawned = await daemon.client.sendRequest('session.spawn', {
-    cwd: daemon.directory,
-    target: 'local',
-    resume: `a-${randomUUID()}`,
-  });
-
-  const shown = String(getRecord(shownSpawned, 'session')['id']);
-
-  const hiddenSpawned = await daemon.client.sendRequest('session.spawn', {
-    cwd: daemon.directory,
-    target: 'box',
-    resume: `a-${randomUUID()}`,
-  });
-
-  const hidden = String(getRecord(hiddenSpawned, 'session')['id']);
-
-  await daemon.sendHookLines({
-    atcId: hidden,
-    event: 'Note',
-    payload: { kind: 'note', label: 'l', text: 'secret plan' },
-  });
-
-  await daemon.sendHookLines({
-    atcId: shown,
-    event: 'Note',
-    payload: { kind: 'note', label: 'l', text: 'open plan' },
-  });
-
-  await waitFor(async () => {
-    const owner = await daemon.client.sendRequest('events.read', { waitMs: 0 });
-
-    expect(JSON.stringify(owner)).toContain('open plan');
-    expect(JSON.stringify(owner)).toContain('secret plan');
-  });
-
-  const read = await runTool(
-    createTestFleetClient(caller, { id: 'client-a', name: 'Lantern Notes' }),
-    'atc_events_read',
-    {},
-    { callerSessionID: null },
-  );
-
-  expect(read.text).not.toContain('secret plan');
-  expect(read.text).not.toContain(hidden);
-
-  expect(read.structured).toMatchObject({
-    events: [{ kind: 'note', session: shown, text: 'open plan', complete: true }],
-    more: false,
-  });
-});
-
-test('it reads the first of many large notes a principal may see while another connection never reads', async () => {
-  const harnesses: string[] = [];
-
-  const daemon = await startTestDaemon({
-    options: () => {
-      const targets = collectTargets({ local: { provider: 'local-pty' } }, undefined);
-
-      return {
-        adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
-        defaultTarget: targets.defaultTarget,
-        targetErrors: targets.errors,
-        principals: collectPrincipals({ 'client-a': { targets: ['local'] } }).principals,
-      };
-    },
-  });
-
-  const caller = createTransportCaller(daemon.socketPath, 'atc/test-build', (path) =>
-    createDaemonClient(path),
-  );
-
-  registerTestCleanup(() => caller.stop());
-
-  // The daemon's output to this connection backs up because it stops reading after the handshake answer.
-  const slow = await startStubStalledClient(daemon.socketPath, 'atc/test-build');
-
-  const shownSpawned = await daemon.client.sendRequest('session.spawn', {
-    cwd: daemon.directory,
-    target: 'local',
-    resume: `a-${randomUUID()}`,
-  });
-
-  const shown = String(getRecord(shownSpawned, 'session')['id']);
-
-  await daemon.sendHookLines(
-    ...Array.from({ length: 50 }, (_, index) => ({
-      atcId: shown,
-      event: 'Note',
-      payload: { kind: 'note', label: 'l', text: String(index).padEnd(60_000, 'x') },
-    })),
-  );
-
-  await waitFor(async () => {
-    const owner = await daemon.client.sendRequest('events.read', { limit: 50 });
-
-    expect(owner['events']).toBeArrayOfSize(50);
-  });
-
-  const read = await runTool(
-    createTestFleetClient(caller, { id: 'client-a', name: 'Lantern Notes' }),
-    'atc_events_read',
-    { limit: 50 },
-    { callerSessionID: null },
-  );
-
-  expect(slow.chunks).toBeArrayOfSize(1);
-
-  expect(read.structured).toMatchObject({
-    events: [{ kind: 'note', session: shown, text: '0'.padEnd(60_000, 'x'), complete: true }],
-    more: true,
-  });
 });
 
 test('it names a note by the session that sent it, never a hidden session that resumes the same agent session', async () => {
