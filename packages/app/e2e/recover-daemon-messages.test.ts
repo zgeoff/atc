@@ -389,12 +389,23 @@ test('it keeps a message answered through the answer command across a daemon res
 
   const read = await revived.sendRequest('message.get', { message: messageID });
 
-  expect({ status: laterRead['status'], text: laterRead['text'] }).toStrictEqual({
+  expect({
+    message: laterRead['message'],
+    status: laterRead['status'],
+    text: laterRead['text'],
+  }).toStrictEqual({
+    message: laterID,
     status: 'delivered',
     text: 'list the open branches',
   });
 
-  expect({ status: read['status'], text: read['text'], answer: read['answer'] }).toStrictEqual({
+  expect({
+    message: read['message'],
+    status: read['status'],
+    text: read['text'],
+    answer: read['answer'],
+  }).toStrictEqual({
+    message: messageID,
     status: 'answered',
     text: 'tidy the release notes',
     answer: 'the notes are tidy',
