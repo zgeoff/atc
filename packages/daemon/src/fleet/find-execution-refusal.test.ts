@@ -201,28 +201,6 @@ test('it spawns a session without a target on the local target when the config s
   expect(ctx.harnesses).toStrictEqual(['local']);
 });
 
-test('it refuses a spawn to a target the config does not hold with unknown_target', async () => {
-  const ctx = setupTest();
-
-  const daemon = await ctx.startDaemon({
-    prefix: 'atc-daemon-targets-',
-    options: () => ({
-      adapter: ctx.adapter,
-      ejectSettleMs: 0,
-      ...buildTargetOptionsFromConfig({}, ctx.providers),
-    }),
-  });
-
-  const spawn = daemon.client.sendRequest('session.spawn', {
-    cwd: daemon.directory,
-    target: 'nope',
-  });
-
-  expect(spawn).rejects.toMatchObject({ code: 'unknown_target', data: { target: 'nope' } });
-  expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
-  expect(ctx.harnesses).toStrictEqual([]);
-});
-
 test('it refuses a spawn to a target this daemon has no provider for with target_unavailable', async () => {
   const ctx = setupTest();
 

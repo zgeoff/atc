@@ -700,3 +700,41 @@ test('it refuses a git spawn with a credentialRef the config does not list befor
   expect(spawned).rejects.toMatchObject({ code: 'bad_args' });
   expect(existsSync(join(ctx.directory, 'git-ran'))).toBeFalse();
 });
+
+test('it refuses a spawn to a target the config does not hold and starts no session', async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+    defaultTarget: 'local',
+  });
+
+  const spawn = ctx.spawns.spawnSession(
+    () => ({
+      cwd: ctx.directory,
+      name: 'builder',
+      prompt: '',
+      cols: 100,
+      rows: 30,
+      resume: false,
+      namedBy: 'user',
+      agent: 'claude',
+      parent: null,
+      spawner: null,
+      atcAccess: null,
+      overrides: {},
+      target: 'nope',
+      workspace: null,
+      scope: null,
+      autoDir: false,
+    }),
+    null,
+    null,
+  );
+
+  await spawn.catch(() => null);
+
+  expect(spawn).rejects.toMatchObject({ code: 'unknown_target', data: { target: 'nope' } });
+  expect(ctx.manager.collectDescriptors()).toStrictEqual([]);
+  expect(provider.harnesses).toStrictEqual([]);
+});

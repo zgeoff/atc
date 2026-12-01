@@ -9,8 +9,9 @@ import {
   rmSync,
 } from 'node:fs';
 import { connect } from 'node:net';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { resolvePaths } from '@atc/config';
+import { grantTraversal } from '@atc/core/test-utils/grant-traversal';
 import { killProcessGroup } from '@atc/core/test-utils/kill-process-group';
 import type { UnprivilegedUser } from '@atc/core/test-utils/resolve-unprivileged-user';
 import { createDaemonClient } from '@atc/protocol/client';
@@ -78,6 +79,13 @@ export function startDaemonProcess(config: Readonly<DaemonProcessConfig>) {
 
     if (user !== undefined) {
       chownTree(config.home, user);
+      grantTraversal(config.home, user);
+
+      for (const part of config.command) {
+        if (isAbsolute(part)) {
+          grantTraversal(part, user);
+        }
+      }
     }
 
     const subprocess = Bun.spawn([...config.command, 'daemon', ...(config.args ?? [])], {

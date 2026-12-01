@@ -13,6 +13,7 @@ import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { getRecord } from '@atc/core/test-utils/get-record';
+import { grantTraversal } from '@atc/core/test-utils/grant-traversal';
 import { resolveUnprivilegedUser } from '@atc/core/test-utils/resolve-unprivileged-user';
 import type { ExecutionProvider } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
@@ -2853,6 +2854,7 @@ test('it refuses a git source without a cwd whose root it cannot write after one
   const user = resolveUnprivilegedUser();
 
   mkdirSync(root, { mode: 0o555 });
+  grantTraversal(root, user);
 
   const box = buildStubMemoryProvider({
     kind: 'fixture-dir',

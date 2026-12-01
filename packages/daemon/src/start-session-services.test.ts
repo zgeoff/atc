@@ -3,6 +3,7 @@ import { chownSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from
 import { join } from 'node:path';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { getRecord } from '@atc/core/test-utils/get-record';
+import { grantTraversal } from '@atc/core/test-utils/grant-traversal';
 import { readJSONRecord } from '@atc/core/test-utils/read-json-record';
 import { resolveUnprivilegedUser } from '@atc/core/test-utils/resolve-unprivileged-user';
 import type { AgentAdapter } from '@atc/plugin-api';
@@ -269,7 +270,9 @@ test("it refuses the session's own write to its record", async () => {
   const before = readFileSync(path, 'utf8');
 
   // The session's agent runs as the user that owns the record, so the write comes from that user.
+  chownSync(records, user.uid, user.gid);
   chownSync(path, user.uid, user.gid);
+  grantTraversal(daemon.directory, user);
 
   const write = await runLocalCommand(
     { argv: ['sh', '-c', 'printf %s "$1" > "$2"', 'sh', '{"scope":"everything"}', path], cwd: '/' },

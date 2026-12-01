@@ -33,6 +33,36 @@ import { loadExecutionPlugins } from './load-execution-plugins';
 function setupTest() {
   const port = createStubImpPort();
 
+  // The stub port stands in for the impd client the plugin would build, and the shipped provider
+  // module builds everything around it.
+  const createImpTarget = (
+    directory: string,
+    id: string,
+    guestDir: string,
+    runtime: Omit<NonNullable<Parameters<typeof createImpProvider>[2]>, 'version'> = {},
+  ) => {
+    const plugin = {
+      ...IMP_PLUGIN,
+      create: (_config: unknown, host: Parameters<typeof IMP_PLUGIN.create>[1]) =>
+        createImpProvider(port, { guestDir }, { ...runtime, version: host.version }),
+    };
+
+    const [target] = buildExecutionTargets([{ id, provider: 'imp', options: {} }], (config) =>
+      createShippedExecutionProvider({
+        plugins: [plugin],
+        config,
+        host: buildMockHostServices({ version: '1.0.0' }),
+        stateDir: directory,
+        env: {},
+        authProfiles: new Map(),
+      }),
+    ).targets;
+
+    invariant(target);
+
+    return target;
+  };
+
   const startDaemon = () =>
     startTestDaemon({
       prefix: 'atc-daemon-imp-',
@@ -52,17 +82,10 @@ function setupTest() {
               identity: buildTargetIdentity(LOCAL_TARGET.provider, LOCAL_TARGET.options),
               provider: createLocalPTYProvider(),
             },
-            {
-              id: 'box',
-              kind: 'imp',
-              options: {},
-              identity: 'imp:test',
-              provider: createImpProvider(
-                port,
-                { guestDir: join(paths.directory, 'g') },
-                { reconnectDelaysMs: [0, 0, 0], reattachWindowMs: 100, version: '1.0.0' },
-              ),
-            },
+            createImpTarget(paths.directory, 'box', join(paths.directory, 'g'), {
+              reconnectDelaysMs: [0, 0, 0],
+              reattachWindowMs: 100,
+            }),
           ],
           defaultTarget: 'box',
 
@@ -73,6 +96,8 @@ function setupTest() {
 
   return {
     port,
+    createImpTarget,
+    boxIdentity: buildTargetIdentity('imp', {}, IMP_PLUGIN.identity),
     startDaemon,
     startProviderDaemon: <const Config extends TestDaemonConfig>(config: Config) =>
       startTestDaemon<Config>({ prefix: 'atc-daemon-provider-', ...config }),
@@ -266,17 +291,9 @@ test("it runs a sub-session on its parent's target as another session in its par
             identity: 'local-pty:test',
             provider: createLocalPTYProvider(),
           },
-          ...['box', 'other'].map((id) => ({
-            id,
-            kind: 'imp',
-            options: { image: id },
-            identity: `imp:${id}`,
-            provider: createImpProvider(
-              ctx.port,
-              { guestDir: join(paths.directory, id) },
-              { version: '1.0.0' },
-            ),
-          })),
+          ...['box', 'other'].map((id) =>
+            ctx.createImpTarget(paths.directory, id, join(paths.directory, id)),
+          ),
         ],
         defaultTarget: 'local',
       };
@@ -324,17 +341,9 @@ test("it puts a parent's imp to sleep once its only session is killed", async ()
             identity: 'local-pty:test',
             provider: createLocalPTYProvider(),
           },
-          ...['box', 'other'].map((id) => ({
-            id,
-            kind: 'imp',
-            options: { image: id },
-            identity: `imp:${id}`,
-            provider: createImpProvider(
-              ctx.port,
-              { guestDir: join(paths.directory, id) },
-              { version: '1.0.0' },
-            ),
-          })),
+          ...['box', 'other'].map((id) =>
+            ctx.createImpTarget(paths.directory, id, join(paths.directory, id)),
+          ),
         ],
         defaultTarget: 'local',
       };
@@ -374,17 +383,9 @@ test("it wakes a sleeping parent's imp to start a sub-session there", async () =
             identity: 'local-pty:test',
             provider: createLocalPTYProvider(),
           },
-          ...['box', 'other'].map((id) => ({
-            id,
-            kind: 'imp',
-            options: { image: id },
-            identity: `imp:${id}`,
-            provider: createImpProvider(
-              ctx.port,
-              { guestDir: join(paths.directory, id) },
-              { version: '1.0.0' },
-            ),
-          })),
+          ...['box', 'other'].map((id) =>
+            ctx.createImpTarget(paths.directory, id, join(paths.directory, id)),
+          ),
         ],
         defaultTarget: 'local',
       };
@@ -435,17 +436,9 @@ test('it gives a sub-session without a target a host of its own on the default t
             identity: 'local-pty:test',
             provider: createLocalPTYProvider(),
           },
-          ...['box', 'other'].map((id) => ({
-            id,
-            kind: 'imp',
-            options: { image: id },
-            identity: `imp:${id}`,
-            provider: createImpProvider(
-              ctx.port,
-              { guestDir: join(paths.directory, id) },
-              { version: '1.0.0' },
-            ),
-          })),
+          ...['box', 'other'].map((id) =>
+            ctx.createImpTarget(paths.directory, id, join(paths.directory, id)),
+          ),
         ],
         defaultTarget: 'local',
       };
@@ -488,17 +481,9 @@ test('it gives a sub-session on another imp target an imp of its own', async () 
             identity: 'local-pty:test',
             provider: createLocalPTYProvider(),
           },
-          ...['box', 'other'].map((id) => ({
-            id,
-            kind: 'imp',
-            options: { image: id },
-            identity: `imp:${id}`,
-            provider: createImpProvider(
-              ctx.port,
-              { guestDir: join(paths.directory, id) },
-              { version: '1.0.0' },
-            ),
-          })),
+          ...['box', 'other'].map((id) =>
+            ctx.createImpTarget(paths.directory, id, join(paths.directory, id)),
+          ),
         ],
         defaultTarget: 'local',
       };
@@ -1294,7 +1279,7 @@ test('it revives a remote harness with only the variables atc sets, never the da
       sessionID: toSessionID('0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0'),
       cwd: daemon.directory,
       target: 'box',
-      targetIdentity: 'imp:test',
+      targetIdentity: ctx.boxIdentity,
     }),
   ]);
 
