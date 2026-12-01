@@ -17,12 +17,15 @@ import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
 import { buildTargetAccessFromGrants } from '../auth/build-target-access-from-grants';
+import { createRuntimeAuthBinder } from '../auth/create-runtime-auth-binder';
 import { isTreeInReach } from '../auth/is-tree-in-reach';
 import { createSessionManager } from '../sessions/create-session-manager';
 import { buildMockAgentEntry } from '../test-utils/build-mock-agent-entry';
 import { buildMockAgentList } from '../test-utils/build-mock-agent-list';
+import { buildMockAuthBinding } from '../test-utils/build-mock-auth-binding';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
 import { buildMockTargetEntry } from '../test-utils/build-mock-target-entry';
+import { buildStubBinderBroker } from '../test-utils/build-stub-binder-broker';
 import { buildStubDaemonContext } from '../test-utils/build-stub-daemon-context';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
@@ -35,16 +38,97 @@ import { createEventTrail } from './create-event-trail';
 function setupTest() {
   const temporaryDirectory = createTempDir('atc-daemon-connection-');
 
+  const openStore = async () => {
+    const dbPath = join(temporaryDirectory.path, 'state.db');
+
+    createMigratedStateDB(dbPath);
+
+    const store = await createStateStore(dbPath);
+
+    registerTestCleanup(() => store.stop());
+
+    return store;
+  };
+
   return {
     socketPath: join(temporaryDirectory.path, 'daemon.sock'),
+    createGrantedSession: async () => {
+      const store = await openStore();
+
+      const host = buildStubBinderBroker('atc-');
+      const binder = createRuntimeAuthBinder(store, []);
+      const hostKey = toSessionID('s-grant');
+
+      host.setIdentity({
+        name: 'atc-runtime',
+        scope: 'manage',
+        hosts: ['atc-*'],
+        grantable: ['glm', 'judge'],
+      });
+
+      host.createSecret('glm', 'custom', [
+        { host: 'api.z.ai', header: 'authorization', scheme: 'bearer' },
+      ]);
+
+      host.createSecret('judge', 'custom', [
+        { host: 'judge.example', header: 'authorization', scheme: 'bearer' },
+      ]);
+
+      const attemptID = await binder.createBinding(host, {
+        hostKey,
+        target: 'box',
+        targetIdentity: 'remote-vm:test',
+        binding: buildMockAuthBinding({
+          profiles: ['glm'],
+          secrets: [
+            {
+              secret: 'glm',
+              kind: 'custom',
+              rules: [{ host: 'api.z.ai', header: 'authorization', scheme: 'bearer' }],
+            },
+          ],
+          hash: 'h1',
+        }),
+      });
+
+      await binder.updateReady(hostKey, attemptID);
+
+      host.calls.length = 0;
+
+      return {
+        hostKey,
+        host,
+        readGrants: () => store.readAuthGrants(hostKey),
+        contextOverrides: {
+          revokeSessionAuth: async (id: SessionID) => {
+            await binder.revokeBinding(host, id);
+
+            return true;
+          },
+          updateSessionAuth: async (id: SessionID) => {
+            const revision = await binder.updateBinding(
+              host,
+              id,
+              buildMockAuthBinding({
+                profiles: ['judge'],
+                secrets: [
+                  {
+                    secret: 'judge',
+                    kind: 'custom',
+                    rules: [{ host: 'judge.example', header: 'authorization', scheme: 'bearer' }],
+                  },
+                ],
+                hash: 'h2',
+              }),
+            );
+
+            return { revision, restartPending: [] };
+          },
+        },
+      };
+    },
     createTrail: async () => {
-      const dbPath = join(temporaryDirectory.path, 'state.db');
-
-      createMigratedStateDB(dbPath);
-
-      const store = await createStateStore(dbPath);
-
-      registerTestCleanup(() => store.stop());
+      const store = await openStore();
 
       const manager = createSessionManager({
         legacyBrokerPlaceholders: [],
@@ -760,27 +844,10 @@ test.each(['session.auth.revoke', 'session.auth.rebind'])(
   async (method) => {
     const ctx = setupTest();
 
-    const grants = new Set(['s-grant']);
+    const session = await ctx.createGrantedSession();
+    const grantsBefore = await session.readGrants();
 
-    const brokerCalls: string[] = [];
-
-    startConnectionListener(
-      ctx.socketPath,
-      buildStubDaemonContext({
-        revokeSessionAuth: (id) => {
-          brokerCalls.push(`revoke ${id}`);
-
-          return Promise.resolve(grants.delete(id));
-        },
-        updateSessionAuth: (id) => {
-          brokerCalls.push(`rebind ${id}`);
-
-          const rebound = grants.has(id) ? { revision: 2, restartPending: [] } : null;
-
-          return Promise.resolve(rebound);
-        },
-      }),
-    );
+    startConnectionListener(ctx.socketPath, buildStubDaemonContext(session.contextOverrides));
 
     const client = await openDaemonClient(ctx.socketPath);
 
@@ -790,13 +857,15 @@ test.each(['session.auth.revoke', 'session.auth.rebind'])(
 
     await client.sendHello('atc/test', { principal: 'narrow' });
 
-    const refused = client.sendRequest(method, { session: 's-grant' });
+    const refused = client.sendRequest(method, { session: session.hostKey });
 
     await Promise.allSettled([refused]);
 
+    const grantsAfter = await session.readGrants();
+
     expect(refused).rejects.toMatchObject({ code: 'unauthorized' });
-    expect(brokerCalls).toStrictEqual([]);
-    expect([...grants]).toStrictEqual(['s-grant']);
+    expect(grantsAfter).toStrictEqual(grantsBefore);
+    expect(session.host.calls).toStrictEqual([]);
   },
 );
 
