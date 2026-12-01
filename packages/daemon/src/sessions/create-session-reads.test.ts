@@ -171,9 +171,15 @@ test('it counts only the own trail rows of the session under an access', async (
   });
 
   await ctx.store.recordEvent(
-    { atcId: toSessionID('s-earlier'), event: 'Stop', payload: { session_id: 'a-1' } },
+    { atcId: session.id, event: 'Stop', payload: { session_id: 'a-1' } },
     null,
     1_700_000_000_000,
+  );
+
+  await ctx.store.recordEvent(
+    { atcId: toSessionID('s-earlier'), event: 'Stop', payload: { session_id: 'a-1' } },
+    null,
+    1_700_000_500_000,
   );
 
   const access = buildTargetAccessFromGrants([
@@ -182,7 +188,14 @@ test('it counts only the own trail rows of the session under an access', async (
 
   const record = await ctx.reads.readSessionRecord(session.id, access);
 
-  expect(record).toMatchObject({ lastActivityAt: session.createdAt });
+  expect(record).toStrictEqual({
+    session: expect.objectContaining({ id: session.id, name: 'worker' }),
+    prompt: null,
+    lastActivityAt: 1_700_000_000_000,
+    pending: null,
+    result: null,
+    sessionRecord: null,
+  });
 });
 
 test('it reads no record for a session the manager does not hold', async () => {

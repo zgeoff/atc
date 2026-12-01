@@ -112,12 +112,23 @@ test('it ends the terminal of an ejected session and starts its turn once the ej
     resume: toAgentSessionID('a-1'),
   });
 
+  const [terminal] = ctx.provider.harnesses;
+
+  invariant(terminal);
+
   const ejected = ctx.handoff.yankSession(session.id, 'finish the review');
 
   ctx.clock.advance(4000);
 
   expect(ejected).toBe('ok');
   expect(session.mode).toBe('headless');
+
+  await waitFor(
+    () => {
+      expect(terminal.readExit()).not.toBeNull();
+    },
+    { timeoutMs: 2000 },
+  );
 
   await waitFor(() => {
     expect(ctx.startHeadlessTurn).toHaveBeenCalledExactlyOnceWith(session.id, 'finish the review');
@@ -192,8 +203,18 @@ test('it starts a terminal that resumes an ended session and sizes it for its cl
 
   const adopted = await ctx.handoff.adoptSession(session.id, 100, 30, null);
 
+  const [, revived] = ctx.provider.harnesses;
+
+  invariant(revived);
+
   expect(adopted).toBe('ok');
   expect(ctx.provider.harnesses).toHaveLength(2);
+
+  expect({ cols: revived.spec.cols, rows: revived.spec.rows }).toStrictEqual({
+    cols: 100,
+    rows: 30,
+  });
+
   expect(ctx.scheduleResize).toHaveBeenCalledExactlyOnceWith(session.id);
 });
 
