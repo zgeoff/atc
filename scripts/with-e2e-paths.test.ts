@@ -7,11 +7,11 @@ import { run } from '@zgeoff/testing/process';
 function setupTest() {
   const temporaryDirectory = createTempDir('atc-with-e2e-paths-');
 
-  mkdirSync(join(temporaryDirectory.path, 'e2e'));
+  mkdirSync(join(temporaryDirectory.path, 'packages', 'app', 'e2e'), { recursive: true });
   mkdirSync(join(temporaryDirectory.path, 'src'));
 
   for (const name of ['daemon-boot', 'gateway-serve', 'tui-quit']) {
-    writeFileSync(join(temporaryDirectory.path, 'e2e', `${name}.test.ts`), '');
+    writeFileSync(join(temporaryDirectory.path, 'packages', 'app', 'e2e', `${name}.test.ts`), '');
   }
 
   writeFileSync(join(temporaryDirectory.path, 'src', 'a.test.ts'), '');
@@ -29,7 +29,8 @@ test('it runs the command on the binary smoke suites when no file follows', asyn
 
   expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
     exitCode: 0,
-    stdout: '--timeout 15000 e2e/daemon-boot.test.ts e2e/gateway-serve.test.ts\n',
+    stdout:
+      '--timeout 15000 packages/app/e2e/daemon-boot.test.ts packages/app/e2e/gateway-serve.test.ts\n',
   });
 });
 
@@ -50,7 +51,7 @@ test('it runs the command on every suite but the binary smoke suites with --sour
 
   expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
     exitCode: 0,
-    stdout: '--randomize e2e/tui-quit.test.ts\n',
+    stdout: '--randomize packages/app/e2e/tui-quit.test.ts\n',
   });
 });
 
@@ -64,7 +65,7 @@ test('it refuses --source-suites beside an e2e file', async () => {
       'echo',
       '--',
       '--source-suites',
-      'e2e/tui-quit.test.ts',
+      'packages/app/e2e/tui-quit.test.ts',
     ],
     { cwd: ctx.directory },
   );
@@ -79,13 +80,19 @@ test('it runs the command on the e2e files that follow', async () => {
   const ctx = setupTest();
 
   const result = await run(
-    ['bash', join(import.meta.dir, 'with-e2e-paths.sh'), 'echo', '--', 'e2e/tui-quit.test.ts'],
+    [
+      'bash',
+      join(import.meta.dir, 'with-e2e-paths.sh'),
+      'echo',
+      '--',
+      'packages/app/e2e/tui-quit.test.ts',
+    ],
     { cwd: ctx.directory },
   );
 
   expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
     exitCode: 0,
-    stdout: 'e2e/tui-quit.test.ts\n',
+    stdout: 'packages/app/e2e/tui-quit.test.ts\n',
   });
 });
 
@@ -101,7 +108,7 @@ test('it adds the binary smoke suites after options when no e2e file follows', a
       '-t',
       'attaches a client',
       '--reporter-outfile',
-      'e2e/results.xml',
+      'packages/app/e2e/results.xml',
       '--bail',
     ],
     { cwd: ctx.directory },
@@ -110,7 +117,7 @@ test('it adds the binary smoke suites after options when no e2e file follows', a
   expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
     exitCode: 0,
     stdout:
-      '-t attaches a client --reporter-outfile e2e/results.xml --bail e2e/daemon-boot.test.ts e2e/gateway-serve.test.ts\n',
+      '-t attaches a client --reporter-outfile packages/app/e2e/results.xml --bail packages/app/e2e/daemon-boot.test.ts packages/app/e2e/gateway-serve.test.ts\n',
   });
 });
 
@@ -123,7 +130,7 @@ test('it keeps options beside the e2e files that follow', async () => {
       join(import.meta.dir, 'with-e2e-paths.sh'),
       'echo',
       '--',
-      'e2e/tui-quit.test.ts',
+      'packages/app/e2e/tui-quit.test.ts',
       '--test-name-pattern=quits',
     ],
     { cwd: ctx.directory },
@@ -131,7 +138,7 @@ test('it keeps options beside the e2e files that follow', async () => {
 
   expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
     exitCode: 0,
-    stdout: '--test-name-pattern=quits e2e/tui-quit.test.ts\n',
+    stdout: '--test-name-pattern=quits packages/app/e2e/tui-quit.test.ts\n',
   });
 });
 
@@ -149,22 +156,22 @@ test('it keeps the order and worker options of the CI e2e run', async () => {
       '--randomize',
       '--seed',
       '42',
-      'e2e/tui-quit.test.ts',
+      'packages/app/e2e/tui-quit.test.ts',
     ],
     { cwd: ctx.directory },
   );
 
   expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
     exitCode: 0,
-    stdout: '--parallel=4 --no-isolate --randomize --seed 42 e2e/tui-quit.test.ts\n',
+    stdout: '--parallel=4 --no-isolate --randomize --seed 42 packages/app/e2e/tui-quit.test.ts\n',
   });
 });
 
 test.each([
   ['an option it does not list', '--env-file'],
-  ['a path filter', 'e2e/daemon-'],
-  ['a test file outside e2e/', 'src/a.test.ts'],
-  ['a path that climbs out of e2e/', 'e2e/../src/a.test.ts'],
+  ['a path filter', 'packages/app/e2e/daemon-'],
+  ['a test file outside packages/app/e2e/', 'src/a.test.ts'],
+  ['a path that climbs out of packages/app/e2e/', 'packages/app/e2e/../src/a.test.ts'],
 ])('it refuses %s and runs nothing', async (_label, argument) => {
   const ctx = setupTest();
 

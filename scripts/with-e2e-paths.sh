@@ -3,7 +3,7 @@
 # smoke suites when no e2e test file follows, or every other e2e suite with
 # --source-suites, which CI runs from source. It takes only e2e test files and
 # the `bun test` options listed below, and refuses anything else, so `bun run
-# test:e2e` never runs a test outside e2e/ under the e2e lane limit.
+# test:e2e` never runs a test outside packages/app/e2e/ under the e2e lane limit.
 set -euo pipefail
 
 command=()
@@ -20,7 +20,7 @@ refuse() {
   exit 2
 }
 
-root="$(pwd -P)/e2e/"
+root="$(pwd -P)/packages/app/e2e/"
 options=()
 files=()
 source_suites=false
@@ -56,14 +56,14 @@ done
 
 if [ "$source_suites" = true ]; then
   [ "${#files[@]}" -eq 0 ] || refuse "${files[0]}"
-  for suite in e2e/*.test.ts; do
+  for suite in packages/app/e2e/*.test.ts; do
     case "$suite" in
-      e2e/daemon-* | e2e/docker-* | e2e/gateway-*) ;;
+      packages/app/e2e/daemon-* | packages/app/e2e/docker-* | packages/app/e2e/gateway-*) ;;
       *) files+=("$suite") ;;
     esac
   done
 elif [ "${#files[@]}" -eq 0 ]; then
-  files=(e2e/daemon-*.test.ts e2e/gateway-*.test.ts)
+  files=(packages/app/e2e/daemon-*.test.ts packages/app/e2e/gateway-*.test.ts)
 fi
 
 exec "${command[@]}" ${options[@]+"${options[@]}"} "${files[@]}"

@@ -70,7 +70,7 @@ test('it fails on more import rule directives than the baseline', async () => {
   );
 
   await Bun.write(
-    join(ctx.directory, 'e2e/journey.test.ts'),
+    join(ctx.directory, 'scripts/journey.test.ts'),
     "// oxlint-disable-next-line import/no-cycle\nimport { A } from './a';\n\nexport const B = A;\n",
   );
 
@@ -88,7 +88,7 @@ test('it fails on more import rule directives than the baseline', async () => {
     exitCode: 1,
     stdout: 'check-disable-baseline: 3 directives, baseline 1\n',
     stderr:
-      'import rule disabled: packages/tui/src/a.ts:1\nimport rule disabled: packages/tui/src/a.ts:3\nimport rule disabled: e2e/journey.test.ts:1\ncheck-disable-baseline: 2 more than the baseline in scripts/disable-baseline.json\n',
+      'import rule disabled: packages/tui/src/a.ts:1\nimport rule disabled: packages/tui/src/a.ts:3\nimport rule disabled: scripts/journey.test.ts:1\ncheck-disable-baseline: 2 more than the baseline in scripts/disable-baseline.json\n',
   });
 });
 
