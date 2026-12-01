@@ -1,23 +1,30 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { chmod, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { LOCAL_TARGET, buildDaemonStatePaths } from '@atc/config';
+import { LOCAL_TARGET, buildDaemonStatePaths, parseConfig } from '@atc/config';
 import { buildMockAgentEntry } from '@atc/config/test-utils/build-mock-agent-entry';
+import { getAgentEntry } from '@atc/config/test-utils/get-agent-entry';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
+import { buildStubTimeoutScheduler } from '@atc/core/test-utils/build-stub-timeout-scheduler';
+import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { getString } from '@atc/core/test-utils/get-string';
 import type { RestoreSettled } from '@atc/daemon';
 import { buildStubHarnessAdapter } from '@atc/daemon/test-utils/build-stub-harness-adapter';
+import { buildStubHeadlessRunner } from '@atc/daemon/test-utils/build-stub-headless-runner';
 import type { StubMemoryHarness } from '@atc/daemon/test-utils/build-stub-memory-provider';
 import { buildStubTargets } from '@atc/daemon/test-utils/build-stub-targets';
 import { createStubFailingAgentAdapter } from '@atc/daemon/test-utils/create-stub-failing-agent-adapter';
+import { startGitHTTPServer } from '@atc/daemon/test-utils/start-git-http-server';
 import { startStubTap } from '@atc/daemon/test-utils/start-stub-tap';
 import type { TestDaemonConfig } from '@atc/daemon/test-utils/start-test-daemon';
 import { createStubExecutionProvider } from '@atc/execution-local/test-utils/create-stub-execution-provider';
 import { createStubSoftKillProvider } from '@atc/execution-local/test-utils/create-stub-soft-kill-provider';
 import { createClaudeAdapter } from '@atc/harness-claude';
+import { createGrokAdapter } from '@atc/harness-grok';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
+import { buildMockAgentProfile } from '@atc/plugin-api/test-utils/build-mock-agent-profile';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
 import { openRawDaemonClient as openDaemonClient } from '@atc/protocol/test-utils/open-raw-daemon-client';
 import { spawnNamedSession } from '@atc/protocol/test-utils/spawn-named-session';
@@ -30,8 +37,10 @@ import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-sta
 import { readOnlyEffectRef } from '@atc/store/test-utils/read-only-effect-ref';
 import { toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
 import type { DaemonEvent } from '@atcx/contract';
+import { AtcError } from '@atcx/contract/light';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { SHIPPED_HARNESS_PLUGINS } from '../plugins/shipped-harness-plugins';
 import { startStubAgentDaemon } from '../test-utils/start-stub-agent-daemon';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
 
@@ -94,6 +103,81 @@ function setupTest() {
       const inside = await daemon.openClient({ session: sender });
 
       return { daemon, sender, recipient, inside, noteIgnored };
+    },
+    startHeadlessDaemon: async () => {
+      const headless = buildStubHeadlessRunner();
+      const scheduler = buildStubTimeoutScheduler();
+
+      const git = await createGitFixture({ prefix: 'atc-headless-workspace-' });
+
+      const server = startGitHTTPServer(git.directory, git.env);
+
+      const daemon = await startTestDaemon({
+        prefix: 'atc-headless-',
+        options: () => ({
+          adapter: buildMockAgentAdapter({ headlessRunner: headless.runner }),
+          gitTransports: ['https', 'ssh', 'http', 'file'],
+          gitCredentials: new Map([['ATC_TEST_WORKSPACE_CRED', [new URL(server.url).host]]]),
+          scheduleEjectSettle: scheduler.schedule,
+        }),
+      });
+
+      const spawnTerminal = async () => {
+        const spawned = await daemon.client.sendRequest('session.spawn', {
+          cwd: daemon.directory,
+          name: 'handoff',
+          resume: 'sess-123',
+          cols: 80,
+          rows: 24,
+        });
+
+        return toSessionID(String(getRecord(spawned, 'session')['id']));
+      };
+
+      return {
+        daemon,
+        runs: headless.runs,
+        waitForRun: headless.waitForRun,
+        scheduler,
+        spawnTerminal,
+        upstreamURL: `${server.url}upstream.git`,
+      };
+    },
+    startPluginDirsDaemon: (config: { readonly isConfigured?: boolean } = {}) => {
+      const headless = buildStubHeadlessRunner();
+      const scheduler = buildStubTimeoutScheduler();
+      const home = createTempDir('atc-headless-home-');
+      const folderName = config.isConfigured === true ? 'shared' : 'band';
+      const folder = join(home.path, 'plugins', folderName);
+
+      mkdirSync(folder, { recursive: true });
+
+      const pluginDirs = {
+        supported: true,
+        values: null,
+        examples: [],
+        default: null,
+        backendEffect: 'applied',
+        note: null,
+      } as const;
+
+      return startTestDaemon({
+        prefix: 'atc-headless-',
+        options: () => ({
+          adapter: buildMockAgentAdapter({
+            headlessRunner: headless.runner,
+            profile: buildMockAgentProfile({
+              label: 'Claude',
+              kind: 'claude',
+              bin: 'sh',
+              spawnOptions: { pluginDirs },
+              ...(config.isConfigured === true ? { pluginDirs: [folder] } : {}),
+            }),
+          }),
+          homeDir: home.path,
+          scheduleEjectSettle: scheduler.schedule,
+        }),
+      }).then((daemon) => ({ daemon, headless, scheduler, folder, home: home.path }));
     },
   };
 }
@@ -3293,4 +3377,807 @@ test('it keeps every stored fleet row when a rename and a deliberate kill write 
     expect.objectContaining({ id: 's-live-a', name: 'live-a', alive: true }),
     expect.objectContaining({ id: 's-exited-a', name: 'exited-a', alive: false }),
   ]);
+});
+
+test('it answers the eject of a terminal session with an empty reply', async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+
+  const ejected = await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'keep going',
+  });
+
+  expect(ejected).toStrictEqual({});
+});
+
+test('it ejects a terminal session into a headless run with its agent id', async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'keep going',
+  });
+
+  ctx.scheduler.runTimer(4000);
+
+  await waitFor(() => {
+    expect(ctx.runs.map((run) => run.request)).toStrictEqual([
+      {
+        cwd: ctx.daemon.directory,
+        prompt: 'keep going',
+        resume: toAgentSessionID('sess-123'),
+        sessionID,
+        recordPath: join(ctx.daemon.directory, 'records', `${sessionID}.json`),
+        reporterSocket: join(ctx.daemon.directory, 'reporter.sock'),
+      },
+    ]);
+  });
+});
+
+test("it ejects a session into a headless run with the spawn's plugin folders, ~ expanded", async () => {
+  const ctx = await setupTest().startPluginDirsDaemon();
+
+  const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
+    resume: 'sess-123',
+    pluginDirs: ['~/plugins/band'],
+    cols: 80,
+    rows: 24,
+  });
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: getRecord(spawned, 'session')['id'],
+    prompt: 'keep going',
+  });
+
+  ctx.scheduler.runTimer(4000);
+
+  const run = await ctx.headless.waitForRun(0);
+
+  expect(run.request.pluginDirs).toStrictEqual([ctx.folder]);
+});
+
+test('it lists an ejected session as a running headless session', async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'keep going',
+  });
+
+  ctx.scheduler.runTimer(4000);
+
+  await waitFor(() => {
+    expect(ctx.runs).toHaveLength(1);
+  });
+
+  const listed = await ctx.daemon.client.sendRequest('session.list');
+
+  expect(listed['sessions']).toMatchObject([{ mode: 'headless', alive: true, state: 'working' }]);
+});
+
+test('it starts the headless run of an ejected workspace session without its workspace credential', async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+
+  updateEnv('ATC_TEST_WORKSPACE_CRED', 'fixture-not-a-secret');
+
+  const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: join(ctx.daemon.directory, 'ws'),
+    resume: 'sess-ws',
+    workspace: {
+      kind: 'git',
+      url: ctx.upstreamURL,
+      ref: 'main',
+      credentialRef: { kind: 'env', name: 'ATC_TEST_WORKSPACE_CRED' },
+    },
+  });
+
+  const sessionID = toSessionID(String(getRecord(spawned, 'session')['id']));
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'keep going',
+  });
+
+  ctx.scheduler.runTimer(4000);
+
+  await waitFor(() => {
+    expect(ctx.runs.map((run) => run.request)).toStrictEqual([
+      {
+        cwd: join(ctx.daemon.directory, 'ws'),
+        prompt: 'keep going',
+        resume: toAgentSessionID('sess-ws'),
+        sessionID,
+        withheldEnv: ['ATC_TEST_WORKSPACE_CRED', 'GIT_ASKPASS', 'ATC_GIT_ASKPASS_SECRET'],
+        recordPath: join(ctx.daemon.directory, 'records', `${sessionID}.json`),
+        reporterSocket: join(ctx.daemon.directory, 'reporter.sock'),
+      },
+    ]);
+  });
+});
+
+test('it reports a finished headless turn as done', async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+
+  await ctx.daemon.client.sendRequest('session.eject', { session: sessionID });
+
+  ctx.scheduler.runTimer(4000);
+
+  const run = await ctx.waitForRun(0);
+
+  run.events.onDone('wrapped up cleanly');
+
+  await waitFor(() => {
+    expect(
+      ctx.daemon.events
+        .filter((event) => event.ev === 'SessionState')
+        .map((event) => event.session),
+    ).toPartiallyContain({
+      id: sessionID,
+      state: 'done',
+      lastMsg: 'wrapped up cleanly',
+    });
+  });
+});
+
+test('it reports a failed headless turn as an error', async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+
+  await ctx.daemon.client.sendRequest('session.eject', { session: sessionID });
+
+  ctx.scheduler.runTimer(4000);
+
+  const run = await ctx.waitForRun(0);
+
+  run.events.onFailed('stuck on a decision');
+
+  await waitFor(() => {
+    expect(
+      ctx.daemon.events
+        .filter((event) => event.ev === 'SessionState')
+        .map((event) => event.session),
+    ).toPartiallyContain({
+      id: sessionID,
+      state: 'error',
+      lastMsg: 'stuck on a decision',
+    });
+  });
+});
+
+test("it keeps a finished headless turn's whole final message as the latest result", async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+
+  const result = `Fixed the auth bug.\n\n${'The token refresh now retries once. '.repeat(10)}`;
+
+  const sessionID = await ctx.spawnTerminal();
+
+  await ctx.daemon.client.sendRequest('session.eject', { session: sessionID });
+
+  ctx.scheduler.runTimer(4000);
+
+  const run = await ctx.waitForRun(0);
+
+  run.events.onDone(result);
+
+  await waitFor(() => {
+    expect(
+      ctx.daemon.events
+        .filter((event) => event.ev === 'SessionState')
+        .map((event) => event.session),
+    ).toPartiallyContain({ id: sessionID, state: 'done' });
+  });
+
+  const record = await ctx.daemon.client.sendRequest('session.get', { session: sessionID });
+
+  expect(record['result']).toBe(result);
+});
+
+test("it shows a finished headless turn's result as the session's latest detail", async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+
+  await ctx.daemon.client.sendRequest('session.eject', { session: sessionID });
+
+  ctx.scheduler.runTimer(4000);
+
+  const run = await ctx.waitForRun(0);
+
+  run.events.onDone('all green after the retry fix');
+
+  await waitFor(() => {
+    expect(
+      ctx.daemon.events
+        .filter((event) => event.ev === 'SessionState')
+        .map((event) => event.session),
+    ).toPartiallyContain({
+      id: sessionID,
+      state: 'done',
+      lastDetail: 'all green after the retry fix',
+    });
+  });
+});
+
+test("it records a headless turn's prompt in the event trail", async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+  const empty = await ctx.daemon.client.sendRequest('events.read', {});
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'keep going',
+  });
+
+  ctx.scheduler.runTimer(4000);
+
+  const started = await ctx.daemon.client.sendRequest('events.read', {
+    cursor: empty['cursor'],
+    waitMs: 5000,
+  });
+
+  expect(started['events']).toStrictEqual([
+    expect.objectContaining({ session: sessionID, kind: 'working', detail: 'keep going' }),
+  ]);
+});
+
+test("it records a headless turn's finish in the event trail", async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+  const empty = await ctx.daemon.client.sendRequest('events.read', {});
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'keep going',
+  });
+
+  ctx.scheduler.runTimer(4000);
+
+  const started = await ctx.daemon.client.sendRequest('events.read', {
+    cursor: empty['cursor'],
+    waitMs: 5000,
+  });
+
+  const run = await ctx.waitForRun(0);
+
+  run.events.onDone('all green');
+
+  const finished = await ctx.daemon.client.sendRequest('events.read', {
+    cursor: started['cursor'],
+    waitMs: 5000,
+  });
+
+  expect(finished['events']).toStrictEqual([
+    expect.objectContaining({ session: sessionID, kind: 'done', detail: 'all green' }),
+  ]);
+});
+
+test('it records a stuck headless turn as needs-input in the event trail', async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+  const empty = await ctx.daemon.client.sendRequest('events.read', {});
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'keep going',
+  });
+
+  ctx.scheduler.runTimer(4000);
+
+  const started = await ctx.daemon.client.sendRequest('events.read', {
+    cursor: empty['cursor'],
+    waitMs: 5000,
+  });
+
+  const run = await ctx.waitForRun(0);
+
+  run.events.onFailed('stuck on a decision');
+
+  const stuck = await ctx.daemon.client.sendRequest('events.read', {
+    cursor: started['cursor'],
+    waitMs: 5000,
+  });
+
+  expect(stuck['events']).toStrictEqual([
+    expect.objectContaining({
+      session: sessionID,
+      kind: 'error',
+      detail: 'stuck on a decision',
+    }),
+  ]);
+});
+
+test('it starts the next headless turn from session input once idle', async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+
+  await ctx.daemon.client.sendRequest('session.eject', { session: sessionID });
+
+  ctx.scheduler.runTimer(4000);
+
+  const run = await ctx.waitForRun(0);
+
+  run.events.onDone('wrapped up cleanly');
+
+  await waitFor(() => {
+    expect(
+      ctx.daemon.events
+        .filter((event) => event.ev === 'SessionState')
+        .map((event) => event.session),
+    ).toPartiallyContain({ id: sessionID, state: 'done' });
+  });
+
+  const answered = await ctx.daemon.client.sendRequest('session.input', {
+    session: sessionID,
+    data: 'next task\n',
+  });
+
+  expect(answered).toStrictEqual({});
+
+  expect(ctx.runs.map((started) => started.request)).toStrictEqual([
+    {
+      cwd: ctx.daemon.directory,
+      prompt:
+        'Continue the task autonomously. Verify your work as you go and stop when it is complete.',
+      resume: toAgentSessionID('sess-123'),
+      sessionID,
+      recordPath: join(ctx.daemon.directory, 'records', `${sessionID}.json`),
+      reporterSocket: join(ctx.daemon.directory, 'reporter.sock'),
+    },
+    {
+      cwd: ctx.daemon.directory,
+      prompt: 'next task',
+      resume: toAgentSessionID('sess-123'),
+      sessionID,
+      recordPath: join(ctx.daemon.directory, 'records', `${sessionID}.json`),
+      reporterSocket: join(ctx.daemon.directory, 'reporter.sock'),
+    },
+  ]);
+});
+
+test('it refuses input to a headless session mid-run', async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+
+  await ctx.daemon.client.sendRequest('session.eject', { session: sessionID });
+
+  ctx.scheduler.runTimer(4000);
+
+  await waitFor(() => {
+    expect(ctx.runs).toHaveLength(1);
+  });
+
+  expect(
+    ctx.daemon.client.sendRequest('session.input', { session: sessionID, data: 'hasty\n' }),
+  ).rejects.toMatchObject({ code: 'too_slow' });
+});
+
+test('it adopts a headless session back into a terminal', async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+
+  await ctx.daemon.client.sendRequest('session.eject', { session: sessionID });
+
+  ctx.scheduler.runTimer(4000);
+
+  const run = await ctx.waitForRun(0);
+
+  run.events.onDone('wrapped up cleanly');
+
+  await waitFor(() => {
+    expect(
+      ctx.daemon.events
+        .filter((event) => event.ev === 'SessionState')
+        .map((event) => event.session),
+    ).toPartiallyContain({ id: sessionID, state: 'done' });
+  });
+
+  const adopted = await ctx.daemon.client.sendRequest('session.adopt', {
+    session: sessionID,
+    cols: 90,
+    rows: 28,
+  });
+
+  const listed = await ctx.daemon.client.sendRequest('session.list');
+
+  expect(adopted).toStrictEqual({});
+
+  expect(listed).toMatchObject({
+    sessions: [{ id: sessionID, mode: 'pty', alive: true, state: 'working' }],
+  });
+});
+
+test('it stops the headless run of a session whose adopt is refused while its terminal is set up', async () => {
+  const headless = buildStubHeadlessRunner();
+  const scheduler = buildStubTimeoutScheduler();
+  let refuseSpawn = false;
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-headless-',
+    options: () => ({
+      adapter: buildMockAgentAdapter({
+        headlessRunner: headless.runner,
+        planSpawn: () => {
+          if (refuseSpawn) {
+            throw new AtcError('unsupported_operation', 'the agent refuses this start');
+          }
+
+          return { bin: 'sleep', args: ['30'] };
+        },
+      }),
+      scheduleEjectSettle: scheduler.schedule,
+    }),
+  });
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    name: 'handoff',
+    resume: 'sess-123',
+    cols: 80,
+    rows: 24,
+  });
+
+  const sessionID = toSessionID(String(getRecord(spawned, 'session')['id']));
+
+  await daemon.client.sendRequest('session.eject', { session: sessionID, prompt: 'keep going' });
+
+  scheduler.runTimer(4000);
+
+  await headless.waitForRun(0);
+
+  refuseSpawn = true;
+
+  const adopted = daemon.client.sendRequest('session.adopt', {
+    session: sessionID,
+    cols: 80,
+    rows: 24,
+  });
+
+  await adopted.catch(() => null);
+
+  const listed = await daemon.client.sendRequest('session.list');
+
+  expect(adopted).rejects.toMatchObject({ code: 'unsupported_operation' });
+  expect(headless.runs.map((run) => run.stopped)).toStrictEqual([true]);
+  expect(listed['sessions']).toMatchObject([{ id: sessionID, mode: 'headless' }]);
+});
+
+test('it keeps the headless run of a session whose adopt is refused for a plugin folder that is gone', async () => {
+  const ctx = await setupTest().startPluginDirsDaemon();
+
+  const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
+    resume: 'sess-123',
+    pluginDirs: ['~/plugins/band'],
+    cols: 80,
+    rows: 24,
+  });
+
+  const sessionID = toSessionID(String(getRecord(spawned, 'session')['id']));
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'keep going',
+  });
+
+  ctx.scheduler.runTimer(4000);
+
+  await ctx.headless.waitForRun(0);
+
+  rmSync(ctx.folder, { recursive: true });
+
+  const adopted = ctx.daemon.client.sendRequest('session.adopt', {
+    session: sessionID,
+    cols: 80,
+    rows: 24,
+  });
+
+  await adopted.catch(() => null);
+
+  const listed = await ctx.daemon.client.sendRequest('session.list');
+
+  expect(adopted).rejects.toMatchObject({
+    code: 'bad_args',
+    message: `plugin folder '${ctx.folder}' does not exist`,
+  });
+
+  expect(ctx.headless.runs.map((run) => run.stopped)).toStrictEqual([false]);
+
+  expect(listed['sessions']).toMatchObject([
+    { id: sessionID, mode: 'headless', alive: true, state: 'working' },
+  ]);
+});
+
+test("it keeps the headless run of a session whose adopt is refused for a plugin folder the agent's config sets that is gone", async () => {
+  const ctx = await setupTest().startPluginDirsDaemon({ isConfigured: true });
+
+  const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
+    resume: 'sess-123',
+    cols: 80,
+    rows: 24,
+  });
+
+  const sessionID = toSessionID(String(getRecord(spawned, 'session')['id']));
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'keep going',
+  });
+
+  ctx.scheduler.runTimer(4000);
+
+  await ctx.headless.waitForRun(0);
+
+  rmSync(ctx.folder, { recursive: true });
+
+  const adopted = ctx.daemon.client.sendRequest('session.adopt', {
+    session: sessionID,
+    cols: 80,
+    rows: 24,
+  });
+
+  await adopted.catch(() => null);
+
+  const listed = await ctx.daemon.client.sendRequest('session.list');
+
+  expect(adopted).rejects.toMatchObject({
+    code: 'bad_args',
+    message: `plugin folder '${ctx.folder}' does not exist`,
+  });
+
+  expect(ctx.headless.runs.map((run) => run.stopped)).toStrictEqual([false]);
+
+  expect(listed['sessions']).toMatchObject([
+    { id: sessionID, mode: 'headless', alive: true, state: 'working' },
+  ]);
+});
+
+test('it keeps the terminal of a session whose eject is refused for a plugin folder that is gone', async () => {
+  const ctx = await setupTest().startPluginDirsDaemon();
+
+  const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
+    resume: 'sess-123',
+    pluginDirs: ['~/plugins/band'],
+    cols: 80,
+    rows: 24,
+  });
+
+  const sessionID = toSessionID(String(getRecord(spawned, 'session')['id']));
+
+  rmSync(ctx.folder, { recursive: true });
+
+  const ejected = ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'keep going',
+  });
+
+  await ejected.catch(() => null);
+
+  const listed = await ctx.daemon.client.sendRequest('session.list');
+
+  expect(ejected).rejects.toMatchObject({
+    code: 'bad_args',
+    message: `plugin folder '${ctx.folder}' does not exist`,
+  });
+
+  expect(listed['sessions']).toMatchObject([{ id: sessionID, mode: 'pty', alive: true }]);
+});
+
+test('it refuses the next headless turn from session input once its plugin folder is gone', async () => {
+  const ctx = await setupTest().startPluginDirsDaemon();
+
+  const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
+    resume: 'sess-123',
+    pluginDirs: ['~/plugins/band'],
+    cols: 80,
+    rows: 24,
+  });
+
+  const sessionID = toSessionID(String(getRecord(spawned, 'session')['id']));
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'keep going',
+  });
+
+  ctx.scheduler.runTimer(4000);
+
+  const run = await ctx.headless.waitForRun(0);
+
+  run.events.onDone('wrapped up cleanly');
+
+  rmSync(ctx.folder, { recursive: true });
+
+  const input = ctx.daemon.client.sendRequest('session.input', {
+    session: sessionID,
+    data: 'next task\n',
+  });
+
+  await input.catch(() => null);
+
+  expect(input).rejects.toMatchObject({
+    code: 'bad_args',
+    message: `plugin folder '${ctx.folder}' does not exist`,
+  });
+
+  expect(ctx.headless.runs).toHaveLength(1);
+});
+
+test('it refuses to eject a session that never reported an agent session id', async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+
+  const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
+    name: 'no-id',
+    cols: 80,
+    rows: 24,
+  });
+
+  expect(
+    ctx.daemon.client.sendRequest('session.eject', {
+      session: getRecord(spawned, 'session')['id'],
+    }),
+  ).rejects.toMatchObject({ code: 'no_such_session' });
+});
+
+test('it reports eject as unsupported without a headless runner', async () => {
+  const daemon = await startTestDaemon({
+    prefix: 'atc-headless-',
+    options: () => ({ adapter: buildMockAgentAdapter() }),
+  });
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    name: 'handoff',
+    resume: 'sess-123',
+    cols: 80,
+    rows: 24,
+  });
+
+  expect(
+    daemon.client.sendRequest('session.eject', { session: getRecord(spawned, 'session')['id'] }),
+  ).rejects.toMatchObject({ code: 'unsupported' });
+});
+
+test('it refuses to eject a grok session', async () => {
+  const headless = buildStubHeadlessRunner();
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-headless-',
+    options: (paths) => ({
+      adapter: buildMockAgentAdapter({ headlessRunner: headless.runner }),
+      adapters: [
+        createGrokAdapter(
+          getAgentEntry(
+            parseConfig(SHIPPED_HARNESS_PLUGINS, {
+              agents: { grok: { bin: 'bash', args: ['-c', 'sleep 30'] } },
+            }),
+            'grok',
+          ),
+          join(paths.directory, 'grok-home'),
+        ),
+      ],
+    }),
+  });
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    name: 'grok-handoff',
+    agent: 'grok',
+    resume: 'grok-sess-1',
+    cols: 80,
+    rows: 24,
+  });
+
+  expect(
+    daemon.client.sendRequest('session.eject', { session: getRecord(spawned, 'session')['id'] }),
+  ).rejects.toMatchObject({
+    code: 'unsupported',
+    message: "this session's agent has no headless handoff",
+  });
+});
+
+test('it starts no headless run for a refused grok eject', async () => {
+  const headless = buildStubHeadlessRunner();
+  const scheduler = buildStubTimeoutScheduler();
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-headless-',
+    options: (paths) => ({
+      adapter: buildMockAgentAdapter({ headlessRunner: headless.runner }),
+      adapters: [
+        createGrokAdapter(
+          getAgentEntry(
+            parseConfig(SHIPPED_HARNESS_PLUGINS, {
+              agents: { grok: { bin: 'bash', args: ['-c', 'sleep 30'] } },
+            }),
+            'grok',
+          ),
+          join(paths.directory, 'grok-home'),
+        ),
+      ],
+      scheduleEjectSettle: scheduler.schedule,
+    }),
+  });
+
+  const grok = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    name: 'grok-handoff',
+    agent: 'grok',
+    resume: 'grok-sess-1',
+    cols: 80,
+    rows: 24,
+  });
+
+  const claude = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    name: 'handoff',
+    resume: 'sess-123',
+    cols: 80,
+    rows: 24,
+  });
+
+  const claudeID = toSessionID(String(getRecord(claude, 'session')['id']));
+
+  await Promise.allSettled([
+    daemon.client.sendRequest('session.eject', { session: getRecord(grok, 'session')['id'] }),
+  ]);
+
+  await daemon.client.sendRequest('session.eject', { session: claudeID });
+
+  const delays = scheduler.collectDelays();
+
+  scheduler.runTimer(4000);
+
+  await waitFor(() => {
+    expect(headless.runs).toHaveLength(1);
+  });
+
+  expect(delays).toStrictEqual([4000]);
+  expect(headless.runs.map((run) => run.request.sessionID)).toStrictEqual([claudeID]);
+});
+
+test("it stops a killed session's headless run", async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+
+  await ctx.daemon.client.sendRequest('session.eject', { session: sessionID });
+
+  ctx.scheduler.runTimer(4000);
+
+  await waitFor(() => {
+    expect(ctx.runs).toHaveLength(1);
+  });
+
+  await ctx.daemon.client.sendRequest('session.kill', { session: sessionID });
+
+  const listed = await ctx.daemon.client.sendRequest('session.list');
+
+  expect(ctx.runs.map((run) => run.stopped)).toStrictEqual([true]);
+  expect(listed['sessions']).toStrictEqual([]);
+});
+
+test('it refuses input for a killed headless session', async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+
+  await ctx.daemon.client.sendRequest('session.eject', { session: sessionID });
+
+  ctx.scheduler.runTimer(4000);
+
+  await waitFor(() => {
+    expect(ctx.runs).toHaveLength(1);
+  });
+
+  await ctx.daemon.client.sendRequest('session.kill', { session: sessionID });
+
+  expect(
+    ctx.daemon.client.sendRequest('session.input', { session: sessionID, data: 'anything\n' }),
+  ).rejects.toMatchObject({ code: 'no_such_session' });
 });
