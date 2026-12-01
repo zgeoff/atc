@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { chmodSync, existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { collectAgents, parseConfig } from '@atc/config';
 import { getAgentEntry } from '@atc/config/test-utils/get-agent-entry';
@@ -57,77 +57,73 @@ async function setupTest() {
   };
 }
 
-// Root reads past file modes, so the host can read the settings file.
-test.skipIf(process.getuid?.() === 0)(
-  'it refuses a subscription launch in an existing folder whose settings file the host cannot read',
-  async () => {
-    const ctx = await setupTest();
+test('it refuses a subscription launch in an existing folder whose settings file the host cannot read', async () => {
+  const ctx = await setupTest();
 
-    ctx.port.setIdentity({
-      kind: 'token',
-      name: 'atc-runtime',
-      scope: 'manage',
-      imps: ['atc-*'],
-      grantable: ['claude-setup-token'],
-    });
+  ctx.port.setIdentity({
+    kind: 'token',
+    name: 'atc-runtime',
+    scope: 'manage',
+    imps: ['atc-*'],
+    grantable: ['claude-setup-token'],
+  });
 
-    ctx.port.createSecret('claude-setup-token', 'custom', [
-      { host: 'api.anthropic.com', header: 'authorization', scheme: 'bearer' },
-    ]);
+  ctx.port.createSecret('claude-setup-token', 'custom', [
+    { host: 'api.anthropic.com', header: 'authorization', scheme: 'bearer' },
+  ]);
 
-    const config = parseConfig(SHIPPED_HARNESS_PLUGINS, {
-      authProfiles: {
-        claude: {
-          secret: 'claude-setup-token',
-          host: 'api.anthropic.com',
-          header: 'authorization',
-          scheme: 'bearer',
-        },
+  const config = parseConfig(SHIPPED_HARNESS_PLUGINS, {
+    authProfiles: {
+      claude: {
+        secret: 'claude-setup-token',
+        host: 'api.anthropic.com',
+        header: 'authorization',
+        scheme: 'bearer',
       },
-      agents: { claude: { bin: ctx.fakeClaude, auth: { profiles: ['claude'] } } },
-    });
+    },
+    agents: { claude: { bin: ctx.fakeClaude, auth: { profiles: ['claude'] } } },
+  });
 
-    const daemon = await startTestDaemon({
-      prefix: 'atc-project-settings-daemon-',
-      options: () => ({
-        adapters: [
-          createClaudeAdapter(getAgentEntry(config, 'claude'), config, buildMockHostServices()),
-        ],
-        targets: [
-          { id: 'box', kind: 'imp', options: {}, identity: 'imp:test', provider: ctx.provider },
-        ],
-        defaultTarget: 'box',
-      }),
-    });
+  const daemon = await startTestDaemon({
+    prefix: 'atc-project-settings-daemon-',
+    options: () => ({
+      adapters: [
+        createClaudeAdapter(getAgentEntry(config, 'claude'), config, buildMockHostServices()),
+      ],
+      targets: [
+        { id: 'box', kind: 'imp', options: {}, identity: 'imp:test', provider: ctx.provider },
+      ],
+      defaultTarget: 'box',
+    }),
+  });
 
-    mkdirSync(join(ctx.work, '.claude'));
+  mkdirSync(join(ctx.work, '.claude'));
 
-    const settings = join(ctx.work, '.claude/settings.json');
+  const settings = join(ctx.work, '.claude/settings.json');
 
-    writeFileSync(settings, '{}');
-    chmodSync(settings, 0o000);
+  // A folder is no settings file for any user, root included.
+  mkdirSync(settings);
 
-    const spawn = daemon.client.sendRequest('session.spawn', {
-      cwd: ctx.work,
+  const spawn = daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.work,
+    agent: 'claude',
+    target: 'box',
+  });
+
+  await spawn.catch(() => null);
+
+  expect(spawn).rejects.toMatchObject({
+    code: 'auth_target_unsupported',
+    data: {
       agent: 'claude',
       target: 'box',
-    });
+      problem: 'project_settings_unreadable',
+      file: settings,
+    },
+  });
 
-    await spawn.catch(() => null);
-
-    expect(spawn).rejects.toMatchObject({
-      code: 'auth_target_unsupported',
-      data: {
-        agent: 'claude',
-        target: 'box',
-        problem: 'project_settings_unreadable',
-        file: settings,
-      },
-    });
-
-    expect(existsSync(ctx.starts)).toBeFalse();
-  },
-);
+  expect(existsSync(ctx.starts)).toBeFalse();
+});
 
 test('it ships the config of each harness plugin, in their order and with their fields', () => {
   expect(SHIPPED_HARNESS_PLUGINS.map((plugin) => [plugin.id, plugin.configFields])).toStrictEqual(
