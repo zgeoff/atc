@@ -1,9 +1,19 @@
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  chownSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
 import { connect } from 'node:net';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { resolvePaths } from '@atc/config';
+import { grantTraversal } from '@atc/core/test-utils/grant-traversal';
 import { killProcessGroup } from '@atc/core/test-utils/kill-process-group';
+import type { UnprivilegedUser } from '@atc/core/test-utils/resolve-unprivileged-user';
 import { createDaemonClient } from '@atc/protocol/client';
 import type { DaemonClient } from '@atc/protocol/client';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
@@ -24,6 +34,8 @@ interface DaemonProcessConfig {
   readonly freshState?: boolean;
 
   readonly writeReport?: (text: string) => void;
+
+  readonly user?: UnprivilegedUser;
 }
 
 interface DaemonBoot {
@@ -63,6 +75,19 @@ export function startDaemonProcess(config: Readonly<DaemonProcessConfig>) {
       createMigratedStateDB(paths.dbFile);
     }
 
+    const user = config.user;
+
+    if (user !== undefined) {
+      chownTree(config.home, user);
+      grantTraversal(config.home, user);
+
+      for (const part of config.command) {
+        if (isAbsolute(part)) {
+          grantTraversal(part, user);
+        }
+      }
+    }
+
     const subprocess = Bun.spawn([...config.command, 'daemon', ...(config.args ?? [])], {
       env: Object.fromEntries(
         Object.entries(daemonEnv).filter(
@@ -73,6 +98,7 @@ export function startDaemonProcess(config: Readonly<DaemonProcessConfig>) {
       stderr: Bun.file(stderrPath),
 
       detached: true,
+      ...user,
     });
 
     groups.push(subprocess.pid);
@@ -230,4 +256,12 @@ export function startDaemonProcess(config: Readonly<DaemonProcessConfig>) {
     },
     stop,
   };
+}
+
+function chownTree(path: string, user: UnprivilegedUser): void {
+  chownSync(path, user.uid, user.gid);
+
+  for (const entry of readdirSync(path, { recursive: true, encoding: 'utf8' })) {
+    chownSync(join(path, entry), user.uid, user.gid);
+  }
 }
