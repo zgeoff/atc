@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, mock, onTestFinished, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { LOCAL_TARGET, buildDaemonStatePaths } from '@atc/config';
@@ -18,6 +18,7 @@ import { createStubSoftKillProvider } from '@atc/execution-local/test-utils/crea
 import { createClaudeAdapter } from '@atc/harness-claude';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
+import { openRawDaemonClient as openDaemonClient } from '@atc/protocol/test-utils/open-raw-daemon-client';
 import { spawnNamedSession } from '@atc/protocol/test-utils/spawn-named-session';
 import { subscribeToSocketLines } from '@atc/protocol/test-utils/subscribe-to-socket-lines';
 import { waitForEvent } from '@atc/protocol/test-utils/wait-for-event';
@@ -51,6 +52,10 @@ function setupTest() {
         },
       }),
     startStubDaemon: () => startStubAgentDaemon(),
+    startGrokStubDaemon: () =>
+      startStubAgentDaemon({
+        agents: (bins) => ({ claude: { bin: bins.claude }, grok: { bin: bins.grok } }),
+      }),
     startDaemon: <const Config extends TestDaemonConfig>(config: Config) =>
       startTestDaemon<Config>({ prefix: 'atc-daemon-', ...config }),
     startNoticeDaemon: async (config: NoticeDaemonConfig = {}) => {
@@ -286,6 +291,35 @@ test('it releases nothing again when a stopped handle is disposed', async () => 
   const statePaths = buildDaemonStatePaths(dirname(started.dbPath));
 
   expect(existsSync(statePaths.recordFile)).toBeTrue();
+});
+
+test('it answers daemon.hello with the build and the id of the daemon it started', async () => {
+  const ctx = setupTest();
+
+  const stubbed = await ctx.startStubDaemon();
+  const client = await openDaemonClient(stubbed.daemon.socketPath);
+
+  onTestFinished(() => {
+    client.stop();
+  });
+
+  const ok = await client.sendHello('atc/test-build');
+
+  expect(ok).toStrictEqual({
+    daemon: stubbed.daemon.build,
+    daemonID: expect.stringMatching(/^[\da-f-]{36}$/u),
+    limits: { maxLine: 1_048_576, maxChunk: 65_536 },
+    idempotency: { completedRetentionMs: 86_400_000 },
+    lastUsedAgent: 'claude',
+    peerSession: null,
+    features: [
+      'events.read.from-start',
+      'daemon.hello.viewer',
+      'session.forget.workspace',
+      'session.host',
+      'full-replay',
+    ],
+  });
 });
 
 test('it spawns a session and broadcasts SessionAdded to every client', async () => {
@@ -2605,4 +2639,109 @@ test('it keeps the answer notice of an exited sender queued and hands it over on
       answer: 'the diff looks fine',
     });
   });
+});
+
+test('it spawns a grok session when a grok adapter is registered', async () => {
+  const ctx = setupTest();
+
+  const stubbed = await ctx.startGrokStubDaemon();
+
+  const ok = await stubbed.daemon.client.sendRequest('session.spawn', {
+    cwd: stubbed.daemon.directory,
+    agent: 'grok',
+    cols: 80,
+    rows: 24,
+  });
+
+  expect(ok['session']).toMatchObject({ agent: 'grok' });
+});
+
+test('it revives a grok session from a captured id when summary.json is missing', async () => {
+  const ctx = setupTest();
+
+  const stubbed = await ctx.startGrokStubDaemon();
+
+  const spawned = await stubbed.daemon.client.sendRequest('session.spawn', {
+    cwd: stubbed.daemon.directory,
+    agent: 'grok',
+    resume: 'g-revive',
+    cols: 80,
+    rows: 24,
+  });
+
+  const id = getRecord(spawned, 'session')['id'];
+
+  await stubbed.daemon.client.sendRequest('session.kill', { session: id });
+
+  const killed = await stubbed.daemon.client.sendRequest('session.list');
+
+  const adopted = await stubbed.daemon.client.sendRequest('session.adopt', {
+    session: id,
+    cols: 80,
+    rows: 24,
+  });
+
+  const listed = await stubbed.daemon.client.sendRequest('session.list');
+
+  expect(killed).toStrictEqual({ sessions: [expect.objectContaining({ id, alive: false })] });
+  expect(adopted).toStrictEqual({});
+  expect(listed).toStrictEqual({ sessions: [expect.objectContaining({ id, alive: true })] });
+});
+
+test('it keeps last-used on a spawn that has not reported SessionStart', async () => {
+  const ctx = setupTest();
+
+  const stubbed = await ctx.startGrokStubDaemon();
+
+  stubbed.agents.holdStart('grok');
+
+  await stubbed.daemon.client.sendRequest('session.spawn', {
+    cwd: stubbed.daemon.directory,
+    agent: 'grok',
+    cols: 80,
+    rows: 24,
+  });
+
+  // The store runs one write at a time in order, and the spawn's last write
+  // records its directory, so once that directory lists, every write the
+  // spawn made has landed.
+  await waitFor(async () => {
+    const listed = await stubbed.daemon.client.sendRequest('dirs.list');
+
+    expect(listed).toStrictEqual({ dirs: [stubbed.daemon.directory] });
+  });
+
+  const probe = await openDaemonClient(stubbed.daemon.socketPath);
+
+  registerTestCleanup(() => {
+    probe.stop();
+  });
+
+  const hello = await probe.sendHello(stubbed.daemon.build);
+
+  expect(hello).toMatchObject({ lastUsedAgent: 'claude' });
+});
+
+test('it spawns claude when a spawn omits agent after another agent was last used', async () => {
+  const ctx = setupTest();
+
+  const stubbed = await ctx.startGrokStubDaemon();
+
+  await stubbed.daemon.stop();
+
+  const store = await createStateStore(stubbed.daemon.dbPath);
+
+  registerTestCleanup(() => store.stop());
+
+  await store.writeLastUsedAgent('grok');
+  await store.stop();
+  await stubbed.daemon.restart();
+
+  const spawned = await stubbed.daemon.client.sendRequest('session.spawn', {
+    cwd: stubbed.daemon.directory,
+    cols: 80,
+    rows: 24,
+  });
+
+  expect(spawned['session']).toMatchObject({ agent: 'claude' });
 });

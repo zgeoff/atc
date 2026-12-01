@@ -1,13 +1,19 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { Database } from 'bun:sqlite';
+import { expect, mock, onTestFinished, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { collectPrincipals, collectTargets } from '@atc/config';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { getRecord } from '@atc/core/test-utils/get-record';
+import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { encodeCursor } from '@atc/protocol';
+import { buildMockRestartResult } from '@atc/protocol/test-utils/build-mock-restart-result';
 import { openRawDaemonClient } from '@atc/protocol/test-utils/open-raw-daemon-client';
+import { spawnNamedSession } from '@atc/protocol/test-utils/spawn-named-session';
 import { trySendRequest } from '@atc/protocol/test-utils/try-send-request';
+import { createStateStore } from '@atc/store';
+import { seedLaterEpochSessionOwner } from '@atc/store/test-utils/seed-later-epoch-session-owner';
 import { seedTargetlessCompletedIdempotencyKeys } from '@atc/store/test-utils/seed-targetless-completed-idempotency-keys';
 import type { DaemonEvent } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
@@ -22,7 +28,14 @@ import { startTestDaemon } from './test-utils/start-test-daemon';
 function setupTest() {
   const harnesses: string[] = [];
 
-  return { harnesses };
+  return {
+    harnesses,
+    startDaemon: () =>
+      startTestDaemon({
+        prefix: 'atc-daemon-',
+        options: () => ({ adapter: buildMockAgentAdapter() }),
+      }),
+  };
 }
 
 test('it refuses a client a spawn without a target when the local target holds other options and the config has no principals', async () => {
@@ -4465,4 +4478,817 @@ test('it lists a principal its sessions in the order it gets when no hidden sess
   expect(cleanFleetOrder).toIncludeSameMembers(['first', 'second', 'third']);
   expect(mixedSessionOrder).toStrictEqual(cleanSessionOrder);
   expect(mixedFleetOrder).toStrictEqual(cleanFleetOrder);
+});
+
+test('it counts a client connection while it is open', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  expect(daemon.daemon.countClients()).toBe(1);
+});
+
+test('it stops counting a client connection once it closes', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  daemon.client.stop();
+
+  await waitFor(() => {
+    expect(daemon.daemon.countClients()).toBe(0);
+  });
+});
+
+test('it answers daemon.ping after the handshake', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+  const pong = await daemon.client.sendRequest('daemon.ping');
+
+  expect(pong).toStrictEqual({});
+});
+
+test('it lists no sessions on a fresh daemon', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+  const list = await daemon.client.sendRequest('session.list');
+
+  expect(list).toStrictEqual({ sessions: [] });
+});
+
+test('it answers session.kill for an unknown session with no_such_session', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  expect(daemon.client.sendRequest('session.kill', { session: 'nope' })).rejects.toMatchObject({
+    code: 'no_such_session',
+  });
+});
+
+test('it stops a live session and its sub-sessions on a stop-only kill', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  const parent = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    parent,
+    cols: 80,
+    rows: 24,
+  });
+
+  const child = getRecord(spawned, 'session')['id'];
+
+  const answer = await daemon.client.sendRequest('session.kill', {
+    session: parent,
+    stopOnly: true,
+  });
+
+  const listed = await daemon.client.sendRequest('session.list');
+
+  expect(answer).toStrictEqual({ stopped: true });
+
+  expect(listed).toStrictEqual({
+    sessions: [
+      expect.objectContaining({ id: parent, alive: false }),
+      expect.objectContaining({ id: child, alive: false }),
+    ],
+  });
+});
+
+test('it leaves an exited session in the list on a stop-only kill', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  await daemon.client.sendRequest('session.kill', { session: id, stopOnly: true });
+
+  const again = await daemon.client.sendRequest('session.kill', { session: id, stopOnly: true });
+  const listed = await daemon.client.sendRequest('session.list');
+
+  expect(again).toStrictEqual({ stopped: false });
+  expect(listed).toStrictEqual({ sessions: [expect.objectContaining({ id, alive: false })] });
+});
+
+test('it removes an exited session on a second kill without stopOnly', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  const first = await daemon.client.sendRequest('session.kill', { session: id });
+  const second = await daemon.client.sendRequest('session.kill', { session: id });
+  const listed = await daemon.client.sendRequest('session.list');
+
+  expect(first).toStrictEqual({});
+  expect(second).toStrictEqual({});
+  expect(listed).toStrictEqual({ sessions: [] });
+});
+
+test('it answers a stop-only kill of an unknown session with no_such_session', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  expect(
+    daemon.client.sendRequest('session.kill', { session: 'nope', stopOnly: true }),
+  ).rejects.toMatchObject({ code: 'no_such_session' });
+});
+
+test('it answers session.ack for an unknown session with no_such_session', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  expect(daemon.client.sendRequest('session.ack', { session: 'nope' })).rejects.toMatchObject({
+    code: 'no_such_session',
+  });
+});
+
+test('it answers session.screen for an unknown session with no_such_session', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  expect(daemon.client.sendRequest('session.screen', { session: 'nope' })).rejects.toMatchObject({
+    code: 'no_such_session',
+  });
+});
+
+test('it answers session.resumeCommand for an unknown session with no_such_session', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  expect(
+    daemon.client.sendRequest('session.resumeCommand', { session: 'nope' }),
+  ).rejects.toMatchObject({ code: 'no_such_session' });
+});
+
+test('it rejects session.spawn without a cwd as bad_args', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  expect(daemon.client.sendRequest('session.spawn', {})).rejects.toMatchObject({
+    code: 'bad_args',
+  });
+});
+
+test('it reports agent claude when session.spawn omits agent', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  const ok = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+  });
+
+  expect(ok['session']).toMatchObject({ agent: 'claude' });
+});
+
+test('it answers session.spawn with an unknown parent as no_such_session', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  expect(
+    daemon.client.sendRequest('session.spawn', {
+      cwd: daemon.directory,
+      parent: 'ghost',
+      cols: 80,
+      rows: 24,
+    }),
+  ).rejects.toMatchObject({ code: 'no_such_session' });
+});
+
+test('it nests a spawn under its parent', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  const top = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+  });
+
+  const topID = getRecord(top, 'session')['id'];
+
+  const child = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    parent: topID,
+    cols: 80,
+    rows: 24,
+  });
+
+  expect(child['session']).toMatchObject({ parent: topID });
+});
+
+test('it lands a spawn under a sub-session beside that sub-session, under its parent', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  const top = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+  });
+
+  const topID = getRecord(top, 'session')['id'];
+
+  const child = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    parent: topID,
+    cols: 80,
+    rows: 24,
+  });
+
+  const grandchild = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    parent: getRecord(child, 'session')['id'],
+    cols: 80,
+    rows: 24,
+  });
+
+  expect(grandchild['session']).toMatchObject({ parent: topID });
+});
+
+test('it pins a sub-session on its own', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  const top = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+  });
+
+  const child = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    parent: getRecord(top, 'session')['id'],
+    cols: 80,
+    rows: 24,
+  });
+
+  const childID = getRecord(child, 'session')['id'];
+
+  await daemon.client.sendRequest('session.update', { session: childID, pinned: true });
+
+  expect(daemon.client.sendRequest('session.get', { session: childID })).resolves.toMatchObject({
+    session: { id: childID, pinned: true },
+  });
+});
+
+test('it refuses session.spawn with agent grok as unsupported and records no session', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  const spawn = daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    agent: 'grok',
+  });
+
+  await Promise.allSettled([spawn]);
+
+  const list = await daemon.client.sendRequest('session.list');
+  const fleet = await daemon.client.sendRequest('fleet.list');
+
+  expect(spawn).rejects.toMatchObject({ code: 'unsupported' });
+  expect(list).toStrictEqual({ sessions: [] });
+  expect(fleet).toStrictEqual({ fleet: [] });
+});
+
+test('it rejects session.spawn with an unregistered agent id as unsupported', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  expect(
+    daemon.client.sendRequest('session.spawn', { cwd: daemon.directory, agent: 'gemini' }),
+  ).rejects.toMatchObject({ code: 'unsupported' });
+});
+
+test('it rejects session.spawn with an empty agent id as bad_args', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  expect(
+    daemon.client.sendRequest('session.spawn', { cwd: daemon.directory, agent: '' }),
+  ).rejects.toMatchObject({ code: 'bad_args' });
+});
+
+test('it broadcasts SessionAttached with the session descriptor when a client attaches', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+  const actor = await daemon.openClient();
+
+  const sessionID = await spawnNamedSession(
+    (method, params) => actor.sendRequest(method, params),
+    'focus-me',
+    daemon.directory,
+  );
+
+  await actor.sendRequest('session.attach', { session: sessionID, cols: 80, rows: 24 });
+
+  const event = await waitFor(() => {
+    const found = daemon.events.find((daemonEvent) => daemonEvent.ev === 'SessionAttached');
+
+    invariant(found !== undefined, 'no SessionAttached yet');
+
+    return found;
+  });
+
+  expect(event).toMatchObject({
+    ev: 'SessionAttached',
+    session: {
+      id: sessionID,
+      name: 'focus-me',
+      cwd: daemon.directory,
+      agent: 'claude',
+      mode: 'pty',
+      alive: true,
+    },
+  });
+});
+
+test('it broadcasts SessionDetached when an attached client detaches', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+  const actor = await daemon.openClient();
+
+  const sessionID = await spawnNamedSession(
+    (method, params) => actor.sendRequest(method, params),
+    'focus-me',
+    daemon.directory,
+  );
+
+  await actor.sendRequest('session.attach', { session: sessionID, cols: 80, rows: 24 });
+  await actor.sendRequest('session.detach', { session: sessionID });
+
+  const event = await waitFor(() => {
+    const found = daemon.events.find((daemonEvent) => daemonEvent.ev === 'SessionDetached');
+
+    invariant(found !== undefined, 'no SessionDetached yet');
+
+    return found;
+  });
+
+  expect(event).toMatchObject({ ev: 'SessionDetached', session: { id: sessionID } });
+});
+
+test('it broadcasts SessionDetached when an attached client disconnects', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+  const actor = await daemon.openClient();
+
+  const sessionID = await spawnNamedSession(
+    (method, params) => actor.sendRequest(method, params),
+    'focus-me',
+    daemon.directory,
+  );
+
+  await actor.sendRequest('session.attach', { session: sessionID, cols: 80, rows: 24 });
+
+  await waitFor(() => {
+    expect(daemon.events).toPartiallyContain({ ev: 'SessionAttached' });
+  });
+
+  actor.stop();
+
+  const event = await waitFor(() => {
+    const found = daemon.events.find((daemonEvent) => daemonEvent.ev === 'SessionDetached');
+
+    invariant(found !== undefined, 'no SessionDetached yet');
+
+    return found;
+  });
+
+  expect(event).toMatchObject({ ev: 'SessionDetached', session: { id: sessionID } });
+});
+
+test('it broadcasts no SessionDetached for a detach without an attach', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+  const actor = await daemon.openClient();
+
+  const sessionID = await spawnNamedSession(
+    (method, params) => actor.sendRequest(method, params),
+    'focus-me',
+    daemon.directory,
+  );
+
+  await actor.sendRequest('session.detach', { session: sessionID });
+  await actor.sendRequest('session.attach', { session: sessionID, cols: 80, rows: 24 });
+
+  // The attach follows the detach, so its event arriving shows the daemon has already handled the detach.
+  await waitFor(() => {
+    expect(daemon.events).toPartiallyContain({ ev: 'SessionAttached' });
+  });
+
+  expect(daemon.events.filter((daemonEvent) => daemonEvent.ev === 'SessionDetached')).toBeEmpty();
+});
+
+test('it runs a configured hook with the same event JSON a watching client receives', async () => {
+  const daemon = await startTestDaemon({
+    prefix: 'atc-daemon-',
+    options: (paths) => ({
+      adapter: buildMockAgentAdapter(),
+      hooks: {
+        SessionAttached: [
+          {
+            command: `cat > '${join(paths.directory, 'hook.out')}'; printf '%s\n' "$ATC_EVENT" >> '${join(paths.directory, 'hook.out')}'`,
+          },
+        ],
+      },
+    }),
+  });
+
+  const actor = await daemon.openClient();
+
+  const sessionID = await spawnNamedSession(
+    (method, params) => actor.sendRequest(method, params),
+    'focus-me',
+    daemon.directory,
+  );
+
+  await actor.sendRequest('session.attach', { session: sessionID, cols: 80, rows: 24 });
+
+  const event = await waitFor(() => {
+    const found = daemon.events.find((daemonEvent) => daemonEvent.ev === 'SessionAttached');
+
+    invariant(found !== undefined, 'no SessionAttached yet');
+
+    return found;
+  });
+
+  const text = await waitFor(() => {
+    const written = readFileSync(join(daemon.directory, 'hook.out'), 'utf8');
+
+    invariant(written.endsWith('SessionAttached\n'), 'hook output still incomplete');
+
+    return written;
+  });
+
+  const [payload, eventName, rest] = text.split('\n');
+  const parsed: unknown = JSON.parse(payload ?? '');
+
+  // The hook reads the wire form, which carries the protocol version the
+  // client drops.
+  expect({ payload: parsed, eventName, rest }).toStrictEqual({
+    payload: { version: 15, ...event },
+    eventName: 'SessionAttached',
+    rest: '',
+  });
+});
+
+test('it answers session.get for an unknown session with no_such_session', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  expect(daemon.client.sendRequest('session.get', { session: 'nope' })).rejects.toMatchObject({
+    code: 'no_such_session',
+  });
+});
+
+test("it reads a spawned session's prompt through session.get", async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    prompt: 'fix the auth bug',
+    cols: 80,
+    rows: 24,
+  });
+
+  const id = getRecord(spawned, 'session')['id'];
+
+  const record = await daemon.client.sendRequest('session.get', { session: id });
+
+  expect(record).toStrictEqual({
+    session: expect.objectContaining({ id }),
+    prompt: 'fix the auth bug',
+    lastActivityAt: expect.toBeNumber(),
+    pending: null,
+    result: null,
+    sessionRecord: expect.objectContaining({
+      format: 'atc.session-record',
+      session: id,
+      revision: 1,
+    }),
+  });
+});
+
+test('it answers session.read for an unknown session with no_such_session', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  expect(daemon.client.sendRequest('session.read', { session: 'nope' })).rejects.toMatchObject({
+    code: 'no_such_session',
+  });
+});
+
+test('it answers session.read with unsupported for an agent atc cannot read the transcript of', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'worker',
+    daemon.directory,
+  );
+
+  expect(daemon.client.sendRequest('session.read', { session: id })).rejects.toMatchObject({
+    code: 'unsupported',
+  });
+});
+
+test('it rejects a session.read cursor the daemon never issued with bad_args', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  expect(
+    daemon.client.sendRequest('session.read', { session: 'nope', cursor: 'garbage' }),
+  ).rejects.toMatchObject({ code: 'bad_args' });
+});
+
+test('it rejects an events cursor passed to session.read with bad_args', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+  const events = await daemon.client.sendRequest('events.read', {});
+
+  expect(
+    daemon.client.sendRequest('session.read', { session: 'nope', cursor: events['cursor'] }),
+  ).rejects.toMatchObject({ code: 'bad_args' });
+});
+
+test('it rejects a transcript cursor passed to events.read with bad_args', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  const cursor = encodeCursor({ kind: 'transcript', path: join(daemon.directory, 'x'), offset: 0 });
+
+  expect(daemon.client.sendRequest('events.read', { cursor })).rejects.toMatchObject({
+    code: 'bad_args',
+  });
+});
+
+test('it answers events.read on an empty trail at once with no events and a cursor', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+  const answer = await daemon.client.sendRequest('events.read', {});
+
+  expect(answer).toStrictEqual({ events: [], cursor: expect.any(String), more: false });
+});
+
+test('it holds events.read open while no event arrives within waitMs', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  const read = daemon.client.sendRequest('events.read', { waitMs: 600_000 });
+
+  // The read fails when cleanup closes the client; settling it here keeps
+  // that failure from going unhandled.
+  void Promise.allSettled([read]);
+
+  // The ping goes out after the read on the same connection, so its answer
+  // shows the daemon has taken the read and is holding it.
+  await daemon.client.sendRequest('daemon.ping');
+
+  expect(Bun.peek.status(read)).toBe('pending');
+});
+
+test('it answers events.read with no events once waitMs passes without one', async () => {
+  const clock = buildStubClock(0);
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-daemon-',
+    options: () => ({ adapter: buildMockAgentAdapter(), clock }),
+  });
+
+  const read = daemon.client.sendRequest('events.read', { waitMs: 30_000 });
+
+  await waitFor(() => {
+    expect(clock.collectPending()).toStrictEqual([30_000]);
+  });
+
+  clock.advance(30_000);
+
+  const answer = await read;
+
+  expect(answer).toStrictEqual({ events: [], cursor: expect.any(String), more: false });
+});
+
+test('it stops only once the quit delay has passed after it answers daemon.quit', async () => {
+  const clock = buildStubClock(0);
+  const onQuit = mock(() => {});
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-daemon-',
+    options: () => ({ adapter: buildMockAgentAdapter(), clock, onQuit }),
+  });
+
+  const answer = await daemon.client.sendRequest('daemon.quit');
+
+  const pending = clock.collectPending();
+  const quitsBeforeDelay = onQuit.mock.calls.length;
+
+  clock.advance(80);
+
+  await waitFor(() => {
+    expect(onQuit).toHaveBeenCalledOnce();
+  });
+
+  expect(answer).toStrictEqual({});
+  expect(pending).toStrictEqual([80]);
+  expect(quitsBeforeDelay).toBe(0);
+});
+
+test('it broadcasts the restart result it receives as a DaemonRestarted event', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  const result = {
+    runID: 'run-maple',
+    code: 0,
+    pid: 4242,
+    build: 'atc/0.9.1',
+    listenPort: 7400,
+    restored: 2,
+    total: 2,
+    failed: [],
+    interrupted: [{ name: 'wren', id: 's-wren' }],
+    error: null,
+  };
+
+  const answer = await daemon.client.sendRequest('daemon.restarted', { result });
+
+  const event = await waitFor(() => {
+    const found = daemon.events.find((daemonEvent) => daemonEvent.ev === 'DaemonRestarted');
+
+    invariant(found !== undefined, 'no DaemonRestarted yet');
+
+    return found;
+  });
+
+  expect(answer).toStrictEqual({});
+  expect(event).toStrictEqual({ ev: 'DaemonRestarted', result });
+});
+
+test('it answers daemon.restarted and broadcasts the unchanged result when the event trail write fails', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  const db = new Database(join(daemon.directory, 'state.db'));
+
+  registerTestCleanup(() => {
+    db.close();
+  });
+
+  db.run('DROP TABLE restart_results');
+
+  const result = buildMockRestartResult({
+    runID: 'run-tamarack',
+    code: 1,
+    restored: 1,
+    total: 2,
+    failed: [{ name: 'plover', id: 's-plover', reason: 'its agent is not configured' }],
+  });
+
+  const answer = await daemon.client.sendRequest('daemon.restarted', { result });
+
+  const event = await waitFor(() => {
+    const found = daemon.events.find((daemonEvent) => daemonEvent.ev === 'DaemonRestarted');
+
+    invariant(found !== undefined, 'no DaemonRestarted yet');
+
+    return found;
+  });
+
+  expect(answer).toStrictEqual({});
+  expect(event).toStrictEqual({ ev: 'DaemonRestarted', result });
+  expect(daemon.logs).toContainEqual(expect.stringContaining('restart run run-tamarack'));
+});
+
+test('it answers daemon.hello with the same daemon id after a restart', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+  const first = await openRawDaemonClient(daemon.socketPath);
+
+  registerTestCleanup(() => {
+    first.stop();
+  });
+
+  const firstHello = await first.sendHello(daemon.build);
+
+  await daemon.restart();
+
+  const second = await openRawDaemonClient(daemon.socketPath);
+
+  registerTestCleanup(() => {
+    second.stop();
+  });
+
+  const secondHello = await second.sendHello(daemon.build);
+
+  expect(secondHello['daemonID']).toBe(firstHello['daemonID']);
+});
+
+test('it locates a spawned session on this daemon at the local target', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+  const probe = await openRawDaemonClient(daemon.socketPath);
+
+  registerTestCleanup(() => {
+    probe.stop();
+  });
+
+  const hello = await probe.sendHello(daemon.build);
+
+  const ok = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+  });
+
+  expect(ok['session']).toMatchObject({
+    locator: { daemonID: hello['daemonID'], targetID: 'local' },
+  });
+});
+
+test('it answers a kill whose fleet write meets a moved ownership epoch with stale_epoch', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+  });
+
+  const sessionID = getRecord(spawned, 'session')['id'];
+
+  const store = await createStateStore(daemon.dbPath);
+
+  registerTestCleanup(() => store.stop());
+
+  await waitFor(async () => {
+    const fleet = await store.loadFleet();
+
+    expect(fleet.map((entry) => String(entry.sessionID))).toContain(String(sessionID));
+  });
+
+  seedLaterEpochSessionOwner(
+    { dbPath: daemon.dbPath },
+    { session_id: String(sessionID), daemon_id: store.daemonID },
+  );
+
+  expect(daemon.client.sendRequest('session.kill', { session: sessionID })).rejects.toMatchObject({
+    code: 'stale_epoch',
+  });
 });

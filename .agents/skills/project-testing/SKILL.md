@@ -42,7 +42,9 @@ None.
   such as `start-daemon-boot`, and in the name of no other suite. CI runs those suites only in the
   smoke jobs of [`binaries.yml`](../../../.github/workflows/binaries.yml), with `ATC_BIN` and
   `ATC_GATEWAY_BIN` set to the compiled binaries, and never from source. To run the daemon and
-  gateway suites the same way, run `test:e2e` with no file and both variables set.
+  gateway suites the same way, run `test:e2e` with no file and both variables set. End a daemon
+  suite's name in `-linux` or `-macos` when only that OS can run it, and `ci:daemon-suites` runs it
+  only there.
 
 ## The test home
 
@@ -99,8 +101,8 @@ its path to `bun run test` or a lane's script. Otherwise rig finds no match and 
 - Never give a lane test a timeout of its own. Each lane's runner sets the limit in the table.
 - Run one e2e suite with `bun run test:e2e packages/app/e2e/<file>.test.ts`. Pass only e2e files and
   the options that [`with-e2e-paths.sh`](../../../scripts/with-e2e-paths.sh) lists. The script
-  refuses any other file. A unit test run there would get the e2e lane's 15 s limit in place of the
-  unit run's 5 s.
+  refuses any other file and any suite named for another OS. A unit test run there would get the e2e
+  lane's 15 s limit in place of the unit run's 5 s.
 - Write each `e2e/` suite to pass in any order. CI's test job runs every suite whose name has no
   `-daemon-`, `-docker-` or `-gateway-` from source, in random order.
 

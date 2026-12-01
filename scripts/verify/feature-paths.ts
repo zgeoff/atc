@@ -138,6 +138,7 @@ export const ignoredPaths = [
   'scripts/{build,check,collect,declaration,find,install,load,pack,pick,probe,publish,read,record,restore,run,stage,test,write}-*',
   'scripts/{deadcode.ts,with-e2e-paths.sh,disable-baseline.json}',
   'scripts/verify-gate/**',
+  'scripts/smoke/**',
 
   // The README hero builds from these files; no journey runs them.
   'scripts/storyboard/**',

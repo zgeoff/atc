@@ -102,10 +102,12 @@ jobs:
           ATC_BIN: ${{ github.workspace }}/dist/atc-${{ matrix.target }}
         run: '"$ATC_BIN" --version'
 
+      # The script runs every daemon suite for this runner's OS, so a suite named for one OS runs
+      # only on that OS's runners.
       - name: Smoke test the compiled binary
         env:
           ATC_BIN: ${{ github.workspace }}/dist/atc-${{ matrix.target }}
-        run: bun run test:e2e packages/app/e2e/*-daemon-*.test.ts
+        run: bun run --silent ci:daemon-suites
 
       # The first docker e2e test builds the stand-in image and starts its first containers
       # inside its 15 s limit, so a fresh runner pays that first use here instead.
