@@ -738,3 +738,19 @@ test('it refuses a spawn to a target the config does not hold and starts no sess
   expect(ctx.manager.collectDescriptors()).toStrictEqual([]);
   expect(provider.harnesses).toStrictEqual([]);
 });
+
+test('it expands a ~ in a requested plugin folder against the home of the daemon', async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+    defaultTarget: 'local',
+  });
+
+  expect(() => ctx.spawns.requirePluginDirs('local', [], ['~/plugins/band'])).toThrow(
+    expect.objectContaining({
+      code: 'bad_args',
+      message: "plugin folder '/home/wrangler/plugins/band' does not exist",
+    }),
+  );
+});

@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { AgentAdapter } from '@atc/plugin-api';
@@ -188,6 +189,37 @@ test('it refuses input for a headless session whose turn still runs', async () =
   const written = ctx.input.writeSessionInput(session.id, 'run the linter');
 
   expect(written).toBe('busy');
+  expect(ctx.startHeadlessTurn).not.toHaveBeenCalled();
+});
+
+test('it refuses input for a headless session once its plugin folder is gone, starting no turn', async () => {
+  const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
+
+  const folder = join(ctx.directory, 'plugins', 'band');
+
+  mkdirSync(folder, { recursive: true });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    overrides: { pluginDirs: [folder] },
+  });
+
+  ctx.manager.yankHeadless(session.id);
+
+  rmSync(folder, { recursive: true });
+
+  expect(() => ctx.input.writeSessionInput(session.id, 'next task\n')).toThrow(
+    expect.objectContaining({
+      code: 'bad_args',
+      message: `plugin folder '${folder}' does not exist`,
+    }),
+  );
+
   expect(ctx.startHeadlessTurn).not.toHaveBeenCalled();
 });
 

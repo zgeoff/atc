@@ -218,3 +218,83 @@ test('#session.message keys a send by its payload alone, leaving out the sender 
   expect(written.mock.calls[0]?.[0].keyed).toMatchObject({ key: 'k-7' });
   expect(written.mock.calls[0]?.[0].keyed).toStrictEqual(written.mock.calls[1]?.[0].keyed);
 });
+
+test('#session.eject answers an eject the session takes with an empty reply', async () => {
+  const ejectSession = mock<DaemonContext['ejectSession']>(() => 'ok');
+  const ctx = buildStubDaemonContext({ ejectSession });
+
+  const answer = await call(
+    DAEMON_ROUTER.session.eject,
+    { session: 's-8', prompt: 'keep going' },
+    { context: buildMockProcedureContext({ ctx }) },
+  );
+
+  expect(answer).toStrictEqual({});
+  expect(ejectSession).toHaveBeenCalledExactlyOnceWith(toSessionID('s-8'), 'keep going');
+});
+
+test.each([
+  ['unsupported', 'unsupported', "this session's agent has no headless handoff"],
+  ['no_transcript', 'session_dead', 'nothing to resume yet — the session has no saved transcript'],
+  [
+    'missing',
+    'no_such_session',
+    "session 's-9' has no live terminal with a captured agent session id",
+  ],
+] as const)('#session.eject refuses a %s eject as %s', (result, code, message) => {
+  const ctx = buildStubDaemonContext({ ejectSession: () => result });
+
+  expect(
+    call(
+      DAEMON_ROUTER.session.eject,
+      { session: 's-9', prompt: 'keep going' },
+      { context: buildMockProcedureContext({ ctx }) },
+    ),
+  ).rejects.toMatchObject({ code, message });
+});
+
+test('#session.adopt answers an adopt the session takes with an empty reply', async () => {
+  const ctx = buildStubDaemonContext({ adoptSession: () => Promise.resolve('ok') });
+
+  const answer = await call(
+    DAEMON_ROUTER.session.adopt,
+    { session: 's-10', cols: 90, rows: 28 },
+    { context: buildMockProcedureContext({ ctx }) },
+  );
+
+  expect(answer).toStrictEqual({});
+});
+
+test.each([
+  ['no_transcript', 'session_dead', 'nothing to resume yet — the session has no saved transcript'],
+  [
+    'missing',
+    'no_such_session',
+    "session 's-11' is not a dead or headless session with a captured agent session id",
+  ],
+] as const)('#session.adopt refuses a %s adopt as %s', (result, code, message) => {
+  const ctx = buildStubDaemonContext({ adoptSession: () => Promise.resolve(result) });
+
+  expect(
+    call(
+      DAEMON_ROUTER.session.adopt,
+      { session: 's-11', cols: 90, rows: 28 },
+      { context: buildMockProcedureContext({ ctx }) },
+    ),
+  ).rejects.toMatchObject({ code, message });
+});
+
+test.each([
+  ['busy', 'too_slow', "session 's-12' is mid-run; wait for the turn to end"],
+  ['missing', 'no_such_session', "no session 's-12'"],
+] as const)('#session.input refuses input for a %s session as %s', (result, code, message) => {
+  const ctx = buildStubDaemonContext({ writeSessionInput: () => result });
+
+  expect(
+    call(
+      DAEMON_ROUTER.session.input,
+      { session: 's-12', data: 'hasty\n' },
+      { context: buildMockProcedureContext({ ctx }) },
+    ),
+  ).rejects.toMatchObject({ code, message });
+});

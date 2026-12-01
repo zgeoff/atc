@@ -1,4 +1,5 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { AgentAdapter } from '@atc/plugin-api';
@@ -30,7 +31,9 @@ import type { ExecutionTarget } from './build-execution-targets';
 import { buildExecutionTargets } from './build-execution-targets';
 import { restoreFleet } from './restore-fleet';
 
-async function setupTest(config: Readonly<{ targets?: readonly ExecutionTarget[] }> = {}) {
+async function setupTest(
+  config: Readonly<{ targets?: readonly ExecutionTarget[]; takesMessages?: boolean }> = {},
+) {
   const temporaryDirectory = createTempDir('atc-restore-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
 
@@ -70,7 +73,7 @@ async function setupTest(config: Readonly<{ targets?: readonly ExecutionTarget[]
 
   const manager = createSessionManager({
     legacyBrokerPlaceholders: [],
-    fallback: buildMockAgentAdapter(),
+    fallback: buildMockAgentAdapter({ takesMessages: config.takesMessages === true }),
     store,
     statusPath,
     adapters: [],
@@ -3550,4 +3553,305 @@ test('it changes nothing for a host whose harness fates cannot be read', async (
   });
 
   expect(ctx.manager.sessions.map((session) => session.lastMsg)).toStrictEqual(['asleep']);
+});
+
+test('it restores the rest of the fleet past a row whose repository cannot be resolved', async () => {
+  const ctx = await setupTest();
+
+  const locked = createTempDir('atc-restore-locked-').path;
+
+  mkdirSync(join(locked, 'work'));
+  chmodSync(locked, 0o000);
+
+  registerTestCleanup(() => {
+    chmodSync(locked, 0o700);
+  });
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({ sessionID: toSessionID('s-local'), cwd: ctx.directory }),
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-cloud'),
+      cwd: join(ctx.directory, 'cloud-main'),
+      target: 'cloud',
+      exited: true,
+    }),
+    buildMockFleetEntry({ sessionID: toSessionID('s-locked'), cwd: join(locked, 'work') }),
+    buildMockFleetEntry({ sessionID: toSessionID('s-killed'), cwd: ctx.directory, exited: true }),
+    buildMockFleetEntry({ sessionID: toSessionID('s-after'), cwd: ctx.directory }),
+  ]);
+
+  const restored = await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  await restored.settled;
+
+  expect(
+    ctx.manager.sessions.map((session) => [session.id, session.mode, session.pty !== null]),
+  ).toIncludeAllMembers([
+    ['s-local', 'pty', true],
+    ['s-cloud', 'headless', false],
+    ['s-killed', 'headless', false],
+    ['s-after', 'pty', true],
+  ]);
+
+  expect(ctx.manager.sessions.map((session) => session.id)).toContain(toSessionID('s-locked'));
+});
+
+test('it forgets an exited session restored on a target the daemon cannot use', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-cloud'),
+      cwd: join(ctx.directory, 'cloud-main'),
+      target: 'cloud',
+      exited: true,
+    }),
+  ]);
+
+  const restored = await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  await ctx.manager.forget(toSessionID('s-cloud'));
+
+  expect(restored.restored).toBe(1);
+  expect(ctx.manager.sessions).toStrictEqual([]);
+});
+
+test('it lists a restored exited worktree session under the worktree itself', async () => {
+  const ctx = await setupTest();
+
+  const worktree = join(ctx.directory, 'wt');
+
+  mkdirSync(worktree);
+  writeFileSync(join(worktree, '.git'), `gitdir: ${ctx.directory}/main/.git/worktrees/wt\n`);
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({ sessionID: toSessionID('s-wt'), cwd: worktree, exited: true }),
+  ]);
+
+  await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  expect(ctx.manager.sessions.map((session) => [session.id, session.repoRoot])).toStrictEqual([
+    ['s-wt', worktree],
+  ]);
+});
+
+test('it regroups a revived exited worktree session under its repository', async () => {
+  const ctx = await setupTest();
+
+  const worktree = join(ctx.directory, 'wt');
+
+  mkdirSync(worktree);
+  writeFileSync(join(worktree, '.git'), `gitdir: ${ctx.directory}/main/.git/worktrees/wt\n`);
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({ sessionID: toSessionID('s-wt'), cwd: worktree, exited: true }),
+  ]);
+
+  await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  await ctx.manager.adoptTerminal(toSessionID('s-wt'), 80, 24, () => true);
+
+  expect(
+    ctx.manager.sessions.map((session) => [session.id, session.pty !== null, session.repoRoot]),
+  ).toStrictEqual([['s-wt', true, join(ctx.directory, 'main')]]);
+});
+
+test('it lists one local session after a local spawn resumes the agent session of a stored row without a target identity', async () => {
+  const ctx = await setupTest();
+
+  await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'resumed',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-shared'),
+    target: 'local',
+  });
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-legacy'),
+      agentSessionID: toAgentSessionID('a-shared'),
+      cwd: ctx.directory,
+    }),
+  ]);
+
+  const restored = await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  await restored.settled;
+
+  expect(restored.restored).toBe(0);
+  expect(ctx.manager.sessions.map((session) => session.pty !== null)).toStrictEqual([true]);
+});
+
+test('it keeps every stored fleet row restorable when a spawn writes the fleet before the restore', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({ sessionID: toSessionID('s-live-a'), name: 'live-a', cwd: ctx.directory }),
+    buildMockFleetEntry({ sessionID: toSessionID('s-live-b'), name: 'live-b', cwd: ctx.directory }),
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-exited-a'),
+      name: 'exited-a',
+      cwd: ctx.directory,
+      exited: true,
+    }),
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-exited-b'),
+      name: 'exited-b',
+      cwd: ctx.directory,
+      exited: true,
+    }),
+  ]);
+
+  await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'fresh',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const restored = await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  await restored.settled;
+
+  expect(restored.restored).toBe(4);
+
+  expect(
+    ctx.manager.sessions.map((session) => [session.name, session.pty !== null]),
+  ).toIncludeSameMembers([
+    ['live-a', true],
+    ['live-b', true],
+    ['exited-a', false],
+    ['exited-b', false],
+    ['fresh', true],
+  ]);
+});
+
+test('it keeps every stored fleet row when a rename and a deliberate kill write the fleet before the restore', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({ sessionID: toSessionID('s-live-a'), name: 'live-a', cwd: ctx.directory }),
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-exited-a'),
+      name: 'exited-a',
+      cwd: ctx.directory,
+      exited: true,
+    }),
+  ]);
+
+  const fresh = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'fresh',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  ctx.manager.updateSession(fresh.id, { name: 'renamed' });
+
+  await ctx.manager.kill(fresh.id);
+
+  await waitFor(() => {
+    expect(fresh.state).toBe('exited');
+  });
+
+  await ctx.manager.kill(fresh.id);
+
+  const restored = await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  await restored.settled;
+
+  expect(restored.restored).toBe(2);
+
+  expect(
+    ctx.manager.sessions.map((session) => [session.name, session.pty !== null]),
+  ).toIncludeSameMembers([
+    ['live-a', true],
+    ['exited-a', false],
+  ]);
+});
+
+test('it queues no message for the sessions it restores', async () => {
+  const ctx = await setupTest({ takesMessages: true });
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-a'),
+      agentSessionID: toAgentSessionID('a-a'),
+      cwd: ctx.directory,
+    }),
+    buildMockFleetEntry({ sessionID: toSessionID('s-b'), cwd: ctx.directory }),
+  ]);
+
+  await ctx.store.recordEvent(
+    { atcId: toSessionID('s-a'), event: 'UserPromptSubmit', payload: { session_id: 'a-a' } },
+    { kind: 'working' },
+  );
+
+  await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  const pendingA = await ctx.store.readPendingMessages({ atcID: toSessionID('s-a') });
+  const pendingB = await ctx.store.readPendingMessages({ atcID: toSessionID('s-b') });
+
+  expect([pendingA, pendingB]).toStrictEqual([[], []]);
 });

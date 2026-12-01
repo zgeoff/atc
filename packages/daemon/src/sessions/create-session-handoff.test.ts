@@ -1,23 +1,28 @@
 import { expect, mock, test } from 'bun:test';
+import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { AgentAdapter, HeadlessRunner } from '@atc/plugin-api';
+import { buildMockAgentProfile } from '@atc/plugin-api/test-utils/build-mock-agent-profile';
 import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { seedReadyMaterialization } from '@atc/store/test-utils/seed-ready-materialization';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
+import { AtcError } from '@atcx/contract/light';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { buildTargetAccessFromGrants } from '../auth/build-target-access-from-grants';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
+import { buildStubHeadlessRunner } from '../test-utils/build-stub-headless-runner';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { createSessionHandoff } from './create-session-handoff';
 import { createSessionManager } from './create-session-manager';
 import { createSessionRuntime } from './create-session-runtime';
 import type { SessionRuntime } from './create-session-runtime';
+import { startHeadlessTurn as runHeadlessTurn } from './start-headless-turn';
 
 interface SetupTestConfig {
   readonly adapter: AgentAdapter;
@@ -81,6 +86,15 @@ async function setupTest(config: SetupTestConfig) {
     startHeadlessTurn,
     scheduleResize,
     handoff,
+    startTurn: (sessionID: SessionID, prompt: string) =>
+      runHeadlessTurn({
+        manager,
+        findRuntime: (id) => runtimes.get(id),
+        sessionID,
+        prompt,
+        recordTurnEvent: () => {},
+        reporterSocket: join(temporaryDirectory.path, 'reporter.sock'),
+      }),
   };
 }
 
@@ -325,4 +339,251 @@ test('it refuses to adopt a session whose agent now takes the broker credential 
   expect(ctx.provider.harnesses).toHaveLength(1);
   expect(session.workspace).toStrictEqual(workspace);
   expect(stored).toStrictEqual(recorded);
+});
+
+test('it refuses to eject a session that never reported an agent session id', async () => {
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headlessRunner: mock<HeadlessRunner>() },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const ejected = ctx.handoff.yankSession(session.id, 'finish the review');
+
+  expect(ejected).toBe('missing');
+  expect(session.mode).toBe('pty');
+});
+
+test('it schedules no settle for a refused eject', async () => {
+  const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.handoff.yankSession(session.id, 'finish the review');
+
+  expect(ctx.clock.collectPending()).toStrictEqual([]);
+  expect(ctx.startHeadlessTurn).not.toHaveBeenCalled();
+});
+
+test('it schedules one settle of the eject delay for an eject it accepts', async () => {
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headlessRunner: mock<HeadlessRunner>() },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.handoff.yankSession(session.id, 'finish the review');
+
+  expect(ctx.clock.collectPending()).toStrictEqual([4000]);
+});
+
+test('it starts a terminal for a headless session whose turn ended, and lists it as working', async () => {
+  const headless = buildStubHeadlessRunner();
+
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headlessRunner: headless.runner },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const [run] = headless.runs;
+
+  invariant(run);
+
+  run.events.onDone('wrapped up cleanly');
+
+  const adopted = await ctx.handoff.adoptSession(session.id, 90, 28, null);
+
+  expect(adopted).toBe('ok');
+
+  expect({ mode: session.mode, alive: session.pty !== null, state: session.state }).toStrictEqual({
+    mode: 'pty',
+    alive: true,
+    state: 'working',
+  });
+});
+
+test('it stops the headless run of a session whose adopt is refused while its terminal is set up', async () => {
+  const headless = buildStubHeadlessRunner();
+  let isRefusing = false;
+
+  const ctx = await setupTest({
+    adapter: {
+      ...buildStubHarnessAdapter(),
+      headlessRunner: headless.runner,
+      planSpawn: () => {
+        if (isRefusing) {
+          throw new AtcError('unsupported_operation', 'the agent refuses this start');
+        }
+
+        return { bin: 'stub-harness', args: [] };
+      },
+    },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  isRefusing = true;
+
+  const adopted = ctx.handoff.adoptSession(session.id, 80, 24, null);
+
+  expect(adopted).rejects.toMatchObject({ code: 'unsupported_operation' });
+
+  await adopted.catch(() => null);
+
+  expect(headless.runs.map((run) => run.stopped)).toStrictEqual([true]);
+  expect(session.mode).toBe('headless');
+});
+
+test('it keeps the headless run of a session whose adopt is refused for a plugin folder that is gone', async () => {
+  const headless = buildStubHeadlessRunner();
+
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headlessRunner: headless.runner },
+  });
+
+  const folder = join(ctx.directory, 'plugins', 'band');
+
+  mkdirSync(folder, { recursive: true });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    overrides: { pluginDirs: [folder] },
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  rmSync(folder, { recursive: true });
+
+  const adopted = ctx.handoff.adoptSession(session.id, 80, 24, null);
+
+  expect(adopted).rejects.toMatchObject({
+    code: 'bad_args',
+    message: `plugin folder '${folder}' does not exist`,
+  });
+
+  await adopted.catch(() => null);
+
+  expect(headless.runs.map((run) => run.stopped)).toStrictEqual([false]);
+  expect(session.mode).toBe('headless');
+});
+
+test("it keeps the headless run of a session whose adopt is refused for a plugin folder the agent's config sets that is gone", async () => {
+  const headless = buildStubHeadlessRunner();
+  const plugins = createTempDir('atc-handoff-plugins-');
+  const folder = join(plugins.path, 'shared');
+
+  mkdirSync(folder);
+
+  const ctx = await setupTest({
+    adapter: {
+      ...buildStubHarnessAdapter(),
+      headlessRunner: headless.runner,
+      profile: buildMockAgentProfile({ pluginDirs: [folder] }),
+    },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  rmSync(folder, { recursive: true });
+
+  const adopted = ctx.handoff.adoptSession(session.id, 80, 24, null);
+
+  expect(adopted).rejects.toMatchObject({
+    code: 'bad_args',
+    message: `plugin folder '${folder}' does not exist`,
+  });
+
+  await adopted.catch(() => null);
+
+  expect(headless.runs.map((run) => run.stopped)).toStrictEqual([false]);
+  expect(session.mode).toBe('headless');
+});
+
+test('it keeps the terminal of a session whose eject is refused for a plugin folder that is gone', async () => {
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headlessRunner: mock<HeadlessRunner>() },
+  });
+
+  const folder = join(ctx.directory, 'plugins', 'band');
+
+  mkdirSync(folder, { recursive: true });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    overrides: { pluginDirs: [folder] },
+  });
+
+  rmSync(folder, { recursive: true });
+
+  expect(() => ctx.handoff.yankSession(session.id, 'keep going')).toThrow(
+    expect.objectContaining({
+      code: 'bad_args',
+      message: `plugin folder '${folder}' does not exist`,
+    }),
+  );
+
+  expect(session.mode).toBe('pty');
+  expect(session.pty).not.toBeNull();
 });

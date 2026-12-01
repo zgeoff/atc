@@ -257,6 +257,12 @@ test('it refuses inbox messages', () => {
   expect(adapter.takesMessages).toBeFalse();
 });
 
+test('it runs no headless turns, so a session of it cannot be ejected', () => {
+  const adapter = createGrokAdapter(getAgentEntry(parseConfig([GROK_PLUGIN], {}), 'grok'));
+
+  expect(adapter.headlessRunner).toBeNull();
+});
+
 test('it takes neither a model nor an effort from a spawn', () => {
   const adapter = createGrokAdapter(getAgentEntry(parseConfig([GROK_PLUGIN], {}), 'grok'));
 
