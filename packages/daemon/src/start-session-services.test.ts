@@ -274,8 +274,8 @@ test("it refuses the session's own write to its record", async () => {
   chownSync(path, user.uid, user.gid);
   grantTraversal(daemon.directory, user);
 
+  // dash exits 2 on a refused redirection and bash exits 1, so pin the code the test reads.
   const write = await runLocalCommand(
-    // dash exits 2 on a refused redirection and bash exits 1, so pin the code the test reads.
     {
       argv: ['sh', '-c', 'printf %s "$1" > "$2" || exit 1', 'sh', '{"scope":"everything"}', path],
       cwd: '/',
