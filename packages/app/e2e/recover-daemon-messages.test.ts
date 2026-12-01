@@ -365,22 +365,40 @@ test('it keeps a message answered through the answer command across a daemon res
 
   const laterID = getString(later, 'message');
 
-  // The revived session starts a tap process that must attach before the inbox drains, and a
-  // slow host takes longer than waitFor's default to do that. The daemon holds this request
-  // until the message leaves the queued status, and the lane's per-test limit bounds the wait.
-  const laterRead = await revived.sendRequest('message.get', { message: laterID, waitMs: 30_000 });
+  // The revived tap can take past waitFor's default to attach on a slow host. A message.get with
+  // waitMs waits for a change from the first status it reads, so it would hold past a delivery
+  // that came first; polling reads each status.
+  const laterRead = await waitFor(
+    async () => {
+      const polled = await revived.sendRequest('message.get', { message: laterID });
+
+      expect(polled['status']).not.toBe('queued');
+
+      return polled;
+    },
+    { timeoutMs: 8000 },
+  );
 
   const tapped = await waitFor(() => {
-    const read = readFileSync(join(ctx.home, 'tap.jsonl'), 'utf8');
+    const tapRead = readFileSync(join(ctx.home, 'tap.jsonl'), 'utf8');
 
-    expect(read).toInclude(laterID);
+    expect(tapRead).toInclude(laterID);
 
-    return read;
+    return tapRead;
   });
 
   const read = await revived.sendRequest('message.get', { message: messageID });
 
-  expect(laterRead).toMatchObject({ status: 'delivered' });
-  expect(read).toMatchObject({ status: 'answered', answer: 'the notes are tidy' });
+  expect({ status: laterRead['status'], text: laterRead['text'] }).toStrictEqual({
+    status: 'delivered',
+    text: 'list the open branches',
+  });
+
+  expect({ status: read['status'], text: read['text'], answer: read['answer'] }).toStrictEqual({
+    status: 'answered',
+    text: 'tidy the release notes',
+    answer: 'the notes are tidy',
+  });
+
   expect(tapped.split('\n').filter((line) => line.includes(messageID))).toHaveLength(1);
 });
