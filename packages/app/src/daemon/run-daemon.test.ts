@@ -1,28 +1,94 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { buildDaemonStatePaths } from '@atc/config';
+import { LOCAL_TARGET, buildDaemonStatePaths } from '@atc/config';
+import { buildMockAgentEntry } from '@atc/config/test-utils/build-mock-agent-entry';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { getString } from '@atc/core/test-utils/get-string';
+import type { RestoreSettled } from '@atc/daemon';
+import { buildStubHarnessAdapter } from '@atc/daemon/test-utils/build-stub-harness-adapter';
+import type { StubMemoryHarness } from '@atc/daemon/test-utils/build-stub-memory-provider';
+import { buildStubTargets } from '@atc/daemon/test-utils/build-stub-targets';
 import { createStubFailingAgentAdapter } from '@atc/daemon/test-utils/create-stub-failing-agent-adapter';
+import { startStubTap } from '@atc/daemon/test-utils/start-stub-tap';
 import type { TestDaemonConfig } from '@atc/daemon/test-utils/start-test-daemon';
 import { createStubExecutionProvider } from '@atc/execution-local/test-utils/create-stub-execution-provider';
 import { createStubSoftKillProvider } from '@atc/execution-local/test-utils/create-stub-soft-kill-provider';
+import { createClaudeAdapter } from '@atc/harness-claude';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
+import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
+import { spawnNamedSession } from '@atc/protocol/test-utils/spawn-named-session';
+import { subscribeToSocketLines } from '@atc/protocol/test-utils/subscribe-to-socket-lines';
 import { waitForEvent } from '@atc/protocol/test-utils/wait-for-event';
+import { decodeMessage } from '@atc/protocol/wire';
 import { createStateStore } from '@atc/store';
+import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
+import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { readOnlyEffectRef } from '@atc/store/test-utils/read-only-effect-ref';
+import { toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
+import type { DaemonEvent } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { startStubAgentDaemon } from '../test-utils/start-stub-agent-daemon';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
 
+interface NoticeDaemonConfig {
+  readonly planSpawn?: () => { readonly bin: string; readonly args: string[] };
+  readonly restoreFleetOnRestart?: boolean;
+}
+
 function setupTest() {
+  const harnesses: StubMemoryHarness[] = [];
+
   return {
+    harnesses,
+    buildTargets: () =>
+      buildStubTargets([LOCAL_TARGET], {
+        spawned: [],
+        onStart: (harness) => {
+          harnesses.push(harness);
+        },
+      }),
     startStubDaemon: () => startStubAgentDaemon(),
     startDaemon: <const Config extends TestDaemonConfig>(config: Config) =>
       startTestDaemon<Config>({ prefix: 'atc-daemon-', ...config }),
+    startNoticeDaemon: async (config: NoticeDaemonConfig = {}) => {
+      const claude = createClaudeAdapter(
+        buildMockAgentEntry({ id: 'claude' }),
+        { authProfiles: new Map() },
+        buildMockHostServices(),
+      );
+
+      const noteIgnored = mock();
+
+      const daemon = await startTestDaemon({
+        options: () => ({
+          adapter: buildMockAgentAdapter({
+            takesMessages: true,
+            planSpawn: config.planSpawn ?? (() => ({ bin: 'sleep', args: ['30'] })),
+            planHookEvents: (hook) => claude.planHookEvents(hook),
+          }),
+          onNoteIgnored: noteIgnored,
+          restoreFleetOnRestart: config.restoreFleetOnRestart === true,
+
+          // The stand-in never reports its boot, so a short cap keeps the restore from holding
+          // each session up.
+          restoreBootTimeoutMs: 10,
+        }),
+      });
+
+      const send = (method: string, params?: Readonly<Record<string, unknown>>) =>
+        daemon.client.sendRequest(method, params);
+
+      const sender = await spawnNamedSession(send, 'sender', daemon.directory);
+      const recipient = await spawnNamedSession(send, 'recipient', daemon.directory);
+
+      // The handshake holds the sender's id, as an `atc mcp` started in that session sends it.
+      const inside = await daemon.openClient({ session: sender });
+
+      return { daemon, sender, recipient, inside, noteIgnored };
+    },
   };
 }
 
@@ -1262,4 +1328,1281 @@ test('it leaves no session behind from a failed spawn whose revive was refused d
   expect(spawned).rejects.toMatchObject({ code: 'internal' });
   expect(stub.countPlans()).toBe(1);
   expect(list['sessions']).toStrictEqual([]);
+});
+
+test('it lists a session the fleet restore has not reached yet as waiting to restore', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: async (paths) => {
+      createMigratedStateDB(paths.dbPath);
+
+      const seed = await createStateStore(paths.dbPath);
+
+      const stopSeed = registerTestCleanup(() => seed.stop());
+
+      await seed.writeFleet([
+        buildMockFleetEntry({ sessionID: toSessionID('s-agent-a'), cwd: paths.directory }),
+        buildMockFleetEntry({
+          sessionID: toSessionID('s-agent-b'),
+          name: 'b',
+          cwd: paths.directory,
+        }),
+      ]);
+
+      await stopSeed();
+
+      return {
+        adapter: buildStubHarnessAdapter({ takesMessages: true }),
+        targets: ctx.buildTargets(),
+      };
+    },
+  });
+
+  await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  const listed = await daemon.client.sendRequest('session.list');
+
+  expect(listed['sessions']).toPartiallyContain({
+    id: 's-agent-b',
+    name: 'b',
+    lastMsg: 'waiting to restore',
+  });
+});
+
+test('it queues a message for a session that waits for its restore boot after a restart', async () => {
+  const ctx = setupTest();
+  const clock = buildStubClock(0);
+
+  const daemon = await startTestDaemon({
+    options: async (paths) => {
+      createMigratedStateDB(paths.dbPath);
+
+      const seed = await createStateStore(paths.dbPath);
+
+      const stopSeed = registerTestCleanup(() => seed.stop());
+
+      await seed.writeFleet([
+        buildMockFleetEntry({ sessionID: toSessionID('s-agent-a'), cwd: paths.directory }),
+        buildMockFleetEntry({ sessionID: toSessionID('s-agent-b'), cwd: paths.directory }),
+        buildMockFleetEntry({ sessionID: toSessionID('s-agent-c'), cwd: paths.directory }),
+      ]);
+
+      await stopSeed();
+
+      // The stand-in agent never reports it booted, so each later session waits out the boot
+      // timeout of the one before it on the stub clock.
+      return {
+        adapter: buildStubHarnessAdapter({ takesMessages: true }),
+        targets: ctx.buildTargets(),
+        restoreFleetOnRestart: true,
+        restoreBootTimeoutMs: 10,
+        clock,
+      };
+    },
+  });
+
+  await waitFor(() => {
+    expect(clock.collectPending()).toStrictEqual([10]);
+  });
+
+  const ok = await daemon.client.sendRequest('session.message', {
+    session: 's-agent-c',
+    text: 'hello',
+  });
+
+  expect(ok).toStrictEqual({ message: expect.stringMatching(/^m-/u), status: 'queued' });
+});
+
+test('it hands a message queued during the restore to the session tap that attaches after its boot', async () => {
+  const ctx = setupTest();
+  const clock = buildStubClock(0);
+  const settles: RestoreSettled[] = [];
+
+  const daemon = await startTestDaemon({
+    options: async (paths) => {
+      createMigratedStateDB(paths.dbPath);
+
+      const seed = await createStateStore(paths.dbPath);
+
+      const stopSeed = registerTestCleanup(() => seed.stop());
+
+      await seed.writeFleet([
+        buildMockFleetEntry({ sessionID: toSessionID('s-agent-a'), cwd: paths.directory }),
+        buildMockFleetEntry({ sessionID: toSessionID('s-agent-b'), cwd: paths.directory }),
+        buildMockFleetEntry({ sessionID: toSessionID('s-agent-c'), cwd: paths.directory }),
+      ]);
+
+      await stopSeed();
+
+      // The stand-in agent never reports it booted, so each later session waits out the boot cap
+      // of the one before it on the stub clock.
+      return {
+        adapter: buildStubHarnessAdapter({ takesMessages: true }),
+        targets: ctx.buildTargets(),
+        restoreFleetOnRestart: true,
+        restoreBootTimeoutMs: 10,
+        clock,
+        onRestoreSettled: (settled) => {
+          settles.push(settled);
+        },
+      };
+    },
+  });
+
+  const tap = await daemon.openClient();
+
+  await waitFor(() => {
+    expect(clock.collectPending()).toStrictEqual([10]);
+  });
+
+  const sent = await daemon.client.sendRequest('session.message', {
+    session: 's-agent-c',
+    text: 'hello',
+  });
+
+  clock.advance(10);
+
+  await waitFor(() => {
+    expect(clock.collectPending()).toStrictEqual([10]);
+  });
+
+  clock.advance(10);
+
+  await waitFor(() => {
+    expect(settles).toStrictEqual([{ restored: 3, outcome: 'finished' }]);
+  });
+
+  const inbox = await startStubTap(tap, 's-agent-c');
+
+  await waitFor(() => {
+    expect<unknown[]>(inbox.messages).toStrictEqual([
+      {
+        ev: 'InboxMessage',
+        sessionID: 's-agent-c',
+        message: getString(sent, 'message'),
+        from: 'owner',
+        sender: { kind: 'owner', name: 'owner' },
+        text: 'hello',
+        sentAt: expect.any(Number),
+      },
+    ]);
+  });
+});
+
+test('it drains a backlog larger than the outbound queue without dropping the tap', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: buildStubHarnessAdapter({ takesMessages: true }),
+      targets: ctx.buildTargets(),
+      queueBytes: 4096,
+    }),
+  });
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  const sent: string[] = [];
+
+  for (let index = 0; index < 12; index++) {
+    const ok = await daemon.client.sendRequest('session.message', {
+      session: id,
+      text: `${index}`.padEnd(1500, 'x'),
+    });
+
+    sent.push(getString(ok, 'message'));
+  }
+
+  const tapClient = await daemon.openClient();
+  const tap = await startStubTap(tapClient, id);
+
+  await waitFor(() => {
+    expect(tap.messages.map((event) => event.message)).toStrictEqual(sent);
+  });
+});
+
+test('it broadcasts SessionMessage on the events socket', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: buildStubHarnessAdapter({ takesMessages: true }),
+      targets: ctx.buildTargets(),
+    }),
+  });
+
+  const subscriber = await subscribeToSocketLines(daemon.eventsSocketPath);
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  const sent = await daemon.client.sendRequest('session.message', { session: id, text: 'hello' });
+
+  const line = await waitFor(() => {
+    const found = subscriber.lines.find((candidate) => candidate.includes('"ev":"SessionMessage"'));
+
+    expect(found).toBeString();
+
+    return String(found);
+  });
+
+  expect(decodeMessage(line)).toStrictEqual({
+    kind: 'event',
+    message: {
+      version: expect.any(Number),
+      ev: 'SessionMessage',
+      sessionID: id,
+      message: getString(sent, 'message'),
+      status: 'queued',
+      from: 'owner',
+      sender: { kind: 'owner', name: 'owner' },
+      textPreview: 'hello',
+      sentAt: expect.any(Number),
+    },
+  });
+});
+
+test('it runs SessionMessage hooks with the event on stdin', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: (paths) => ({
+      adapter: buildStubHarnessAdapter({ takesMessages: true }),
+      targets: ctx.buildTargets(),
+      hooks: {
+        SessionMessage: [{ command: `cat >> '${join(paths.directory, 'hooks.log')}'` }],
+        SessionNote: [{ command: `cat >> '${join(paths.directory, 'hooks.log')}'` }],
+      },
+    }),
+  });
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  const sent = await daemon.client.sendRequest('session.message', { session: id, text: 'hello' });
+
+  const logged = await waitFor(() => {
+    const text = readFileSync(join(daemon.directory, 'hooks.log'), 'utf8');
+
+    expect(text).toEndWith('\n');
+
+    return text;
+  });
+
+  expect(decodeMessage(logged)).toStrictEqual({
+    kind: 'event',
+    message: {
+      version: expect.any(Number),
+      ev: 'SessionMessage',
+      sessionID: id,
+      message: getString(sent, 'message'),
+      status: 'queued',
+      from: 'owner',
+      sender: { kind: 'owner', name: 'owner' },
+      textPreview: 'hello',
+      sentAt: expect.any(Number),
+    },
+  });
+});
+
+test('it broadcasts SessionNote on the events socket', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: buildStubHarnessAdapter({ takesMessages: true }),
+      targets: ctx.buildTargets(),
+    }),
+  });
+
+  const subscriber = await subscribeToSocketLines(daemon.eventsSocketPath);
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  await daemon.sendHookLines({
+    atcId: id,
+    event: 'Note',
+    payload: { kind: 'note', label: 'progress', text: 'halfway' },
+  });
+
+  const line = await waitFor(() => {
+    const found = subscriber.lines.find((candidate) => candidate.includes('"ev":"SessionNote"'));
+
+    expect(found).toBeString();
+
+    return String(found);
+  });
+
+  expect(decodeMessage(line)).toStrictEqual({
+    kind: 'event',
+    message: {
+      version: expect.any(Number),
+      ev: 'SessionNote',
+      sessionID: id,
+      kind: 'progress',
+      text: 'halfway',
+      sentAt: expect.any(Number),
+    },
+  });
+});
+
+test('it runs SessionNote hooks with the event on stdin', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: (paths) => ({
+      adapter: buildStubHarnessAdapter({ takesMessages: true }),
+      targets: ctx.buildTargets(),
+      hooks: {
+        SessionMessage: [{ command: `cat >> '${join(paths.directory, 'hooks.log')}'` }],
+        SessionNote: [{ command: `cat >> '${join(paths.directory, 'hooks.log')}'` }],
+      },
+    }),
+  });
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  await daemon.sendHookLines({
+    atcId: id,
+    event: 'Note',
+    payload: { kind: 'note', label: 'decision', text: 'pick one' },
+  });
+
+  const logged = await waitFor(() => {
+    const text = readFileSync(join(daemon.directory, 'hooks.log'), 'utf8');
+
+    expect(text).toEndWith('\n');
+
+    return text;
+  });
+
+  expect(decodeMessage(logged)).toStrictEqual({
+    kind: 'event',
+    message: {
+      version: expect.any(Number),
+      ev: 'SessionNote',
+      sessionID: id,
+      kind: 'decision',
+      text: 'pick one',
+      sentAt: expect.any(Number),
+    },
+  });
+});
+
+test('it keeps InboxMessage off every connection but the tap', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: buildStubHarnessAdapter({ takesMessages: true }),
+      targets: ctx.buildTargets(),
+    }),
+  });
+
+  const tap = await daemon.openClient();
+
+  const tapEvents: DaemonEvent[] = [];
+
+  tap.onEvent = (event) => {
+    tapEvents.push(event);
+  };
+
+  const subscriber = await subscribeToSocketLines(daemon.eventsSocketPath);
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  await tap.sendRequest('session.tap', { session: id });
+  await daemon.client.sendRequest('session.message', { session: id, text: 'hello' });
+
+  await waitFor(() => {
+    expect(tapEvents).toPartiallyContain({ ev: 'InboxMessage' });
+  });
+
+  // The daemon answers one connection's requests in order, so this answer follows every
+  // broadcast made earlier.
+  await daemon.client.sendRequest('daemon.ping');
+
+  expect(daemon.events.map((daemonEvent) => daemonEvent.ev)).not.toContain('InboxMessage');
+  expect(subscriber.lines.join('\n')).not.toInclude('InboxMessage');
+});
+
+test('it keeps InboxNotice off every connection but the sending session tap', async () => {
+  const ctx = setupTest();
+
+  const notice = await ctx.startNoticeDaemon();
+  const tapClient = await notice.daemon.openClient();
+  const tap = await startStubTap(tapClient, notice.sender, { notices: true });
+  const bystander = await notice.daemon.openClient();
+
+  const bystanderEvents: DaemonEvent[] = [];
+
+  bystander.onEvent = (event) => {
+    bystanderEvents.push(event);
+  };
+
+  const subscriber = await subscribeToSocketLines(notice.daemon.eventsSocketPath);
+
+  const sent = await notice.inside.sendRequest('session.message', {
+    session: notice.recipient,
+    text: 'tag the release',
+  });
+
+  await notice.daemon.sendHookLines({
+    atcId: notice.recipient,
+    event: 'Note',
+    payload: { kind: 'answered', message: sent['message'], answer: 'tagged v9.9.9 quietly' },
+  });
+
+  await waitFor(() => {
+    expect(tap.notices).toPartiallyContain({
+      ev: 'InboxNotice',
+      message: getString(sent, 'message'),
+      answer: 'tagged v9.9.9 quietly',
+    });
+  });
+
+  // The daemon answers one connection's requests in order, so this answer follows every
+  // broadcast made earlier.
+  await bystander.sendRequest('daemon.ping');
+
+  expect(bystanderEvents.map((daemonEvent) => daemonEvent.ev)).not.toContain('InboxNotice');
+  expect(notice.daemon.events.map((daemonEvent) => daemonEvent.ev)).not.toContain('InboxNotice');
+  expect(subscriber.lines.join('\n')).not.toInclude('InboxNotice');
+});
+
+test('it ends the tap subscription when its session is removed', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: buildStubHarnessAdapter({ takesMessages: true }),
+      targets: ctx.buildTargets(),
+    }),
+  });
+
+  const tap = await daemon.openClient();
+
+  const tapEvents: DaemonEvent[] = [];
+
+  tap.onEvent = (event) => {
+    tapEvents.push(event);
+  };
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  await tap.sendRequest('session.tap', { session: id });
+  await daemon.client.sendRequest('session.kill', { session: id });
+  await daemon.client.sendRequest('session.kill', { session: id });
+
+  await waitFor(() => {
+    expect(tapEvents.filter((tapEvent) => tapEvent.ev === 'InboxClosed')).toStrictEqual([
+      { ev: 'InboxClosed', sessionID: id, reason: 'removed' },
+    ]);
+  });
+});
+
+test('it gates a revived session on its own tap, not the tap its previous process attached', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: buildStubHarnessAdapter({
+        takesMessages: true,
+        hooks: {
+          SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('agent-1') }],
+        },
+      }),
+      targets: ctx.buildTargets(),
+      tapGraceMs: 0,
+    }),
+  });
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  await daemon.sendHookLines({
+    atcId: id,
+    event: 'SessionStart',
+    payload: { session_id: 'agent-1' },
+  });
+
+  await waitFor(async () => {
+    const listed = await daemon.client.sendRequest('session.list');
+
+    expect(listed['sessions']).toPartiallyContain({ id, agentSessionID: 'agent-1' });
+  });
+
+  const tap = await daemon.openClient();
+
+  await tap.sendRequest('session.tap', { session: id });
+
+  ctx.harnesses[0]?.emitExit({ exitCode: 0 });
+
+  await waitFor(async () => {
+    const listed = await daemon.client.sendRequest('session.list');
+
+    expect(listed['sessions']).toPartiallyContain({ id, alive: false });
+  });
+
+  await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  await daemon.sendHookLines({
+    atcId: id,
+    event: 'SessionStart',
+    payload: { session_id: 'agent-1' },
+  });
+
+  await waitFor(async () => {
+    const listed = await daemon.client.sendRequest('session.list');
+
+    expect(listed['sessions']).toPartiallyContain({ id, alive: true, lastMsg: 'revived' });
+  });
+
+  expect(
+    daemon.client.sendRequest('session.message', { session: id, text: 'hello' }),
+  ).rejects.toMatchObject({ code: 'unsupported' });
+});
+
+test('it queues a message to a revived session before it reports SessionStart again', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: buildStubHarnessAdapter({
+        takesMessages: true,
+        hooks: {
+          SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('agent-1') }],
+        },
+      }),
+      targets: ctx.buildTargets(),
+      tapGraceMs: 0,
+    }),
+  });
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  await daemon.sendHookLines({
+    atcId: id,
+    event: 'SessionStart',
+    payload: { session_id: 'agent-1' },
+  });
+
+  await waitFor(async () => {
+    const listed = await daemon.client.sendRequest('session.list');
+
+    expect(listed['sessions']).toPartiallyContain({ id, agentSessionID: 'agent-1' });
+  });
+
+  ctx.harnesses[0]?.emitExit({ exitCode: 0 });
+
+  await waitFor(async () => {
+    const listed = await daemon.client.sendRequest('session.list');
+
+    expect(listed['sessions']).toPartiallyContain({ id, alive: false });
+  });
+
+  await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  const ok = await daemon.client.sendRequest('session.message', { session: id, text: 'hello' });
+
+  expect(ok).toStrictEqual({ message: expect.stringMatching(/^m-/u), status: 'queued' });
+});
+
+test('it marks a delivered message unanswered as session_ended when the process exits', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: buildStubHarnessAdapter({ takesMessages: true }),
+      targets: ctx.buildTargets(),
+    }),
+  });
+
+  const tap = await daemon.openClient();
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  const sent = await daemon.client.sendRequest('session.message', { session: id, text: 'hello' });
+
+  await tap.sendRequest('session.tap', { session: id });
+  await tap.sendRequest('message.ack', { session: id, message: sent['message'] });
+
+  ctx.harnesses[0]?.emitExit({ exitCode: 0 });
+
+  await waitFor(() => {
+    expect<unknown[]>(daemon.events).toContainEqual({
+      ev: 'SessionMessage',
+      sessionID: id,
+      message: getString(sent, 'message'),
+      status: 'unanswered',
+      from: 'owner',
+      sender: { kind: 'owner', name: 'owner' },
+      textPreview: 'hello',
+      sentAt: expect.any(Number),
+      deliveredAt: expect.any(Number),
+      unansweredAt: expect.any(Number),
+      unansweredReason: 'session_ended',
+    });
+  });
+});
+
+test('it marks a delivered message unanswered as session_ended when the session is killed', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: buildStubHarnessAdapter({ takesMessages: true }),
+      targets: ctx.buildTargets(),
+    }),
+  });
+
+  const tap = await daemon.openClient();
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  const sent = await daemon.client.sendRequest('session.message', { session: id, text: 'hello' });
+
+  await tap.sendRequest('session.tap', { session: id });
+  await tap.sendRequest('message.ack', { session: id, message: sent['message'] });
+  await daemon.client.sendRequest('session.kill', { session: id });
+
+  const got = await waitFor(async () => {
+    const read = await daemon.client.sendRequest('message.get', { message: sent['message'] });
+
+    expect(read['status']).toBe('unanswered');
+
+    return read;
+  });
+
+  expect(got['unansweredReason']).toBe('session_ended');
+});
+
+test('it marks a delivered message unanswered as session_ended when the daemon restarts without a restore', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: buildStubHarnessAdapter({ takesMessages: true }),
+      targets: ctx.buildTargets(),
+    }),
+  });
+
+  const tap = await daemon.openClient();
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  const sent = await daemon.client.sendRequest('session.message', { session: id, text: 'hello' });
+
+  await tap.sendRequest('session.tap', { session: id });
+  await tap.sendRequest('message.ack', { session: id, message: sent['message'] });
+  await daemon.restart();
+
+  const read = await daemon.client.sendRequest('message.get', { message: sent['message'] });
+
+  expect(read).toMatchObject({ status: 'unanswered', unansweredReason: 'session_ended' });
+});
+
+test('it marks a queued message unanswered as session_ended when the session is removed', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: buildStubHarnessAdapter({ takesMessages: true }),
+      targets: ctx.buildTargets(),
+    }),
+  });
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  const sent = await daemon.client.sendRequest('session.message', { session: id, text: 'hello' });
+
+  // The first kill leaves an exited entry, whose next process could still take the message; the
+  // second removes it.
+  await daemon.client.sendRequest('session.kill', { session: id });
+
+  const stopped = await daemon.client.sendRequest('message.get', { message: sent['message'] });
+
+  expect(stopped['status']).toBe('queued');
+
+  await daemon.client.sendRequest('session.kill', { session: id });
+
+  await waitFor(async () => {
+    const read = await daemon.client.sendRequest('message.get', { message: sent['message'] });
+
+    expect(read).toMatchObject({ status: 'unanswered', unansweredReason: 'session_ended' });
+  });
+});
+
+test('it keeps a delivered message delivered when another session of the same agent session ends', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: buildStubHarnessAdapter({ takesMessages: true }),
+      targets: ctx.buildTargets(),
+    }),
+  });
+
+  const tap = await daemon.openClient();
+
+  const first = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    name: 'first',
+    resume: 'agent-1',
+    cols: 80,
+    rows: 24,
+  });
+
+  const second = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    name: 'second',
+    resume: 'agent-1',
+    cols: 80,
+    rows: 24,
+  });
+
+  const firstID = getRecord(first, 'session')['id'];
+  const secondID = getRecord(second, 'session')['id'];
+
+  const sent = await daemon.client.sendRequest('session.message', {
+    session: secondID,
+    text: 'hello',
+  });
+
+  await tap.sendRequest('session.tap', { session: secondID });
+  await tap.sendRequest('message.ack', { session: secondID, message: sent['message'] });
+  await daemon.client.sendRequest('session.kill', { session: firstID });
+  await daemon.client.sendRequest('session.kill', { session: firstID });
+
+  await waitFor(async () => {
+    const listed = await daemon.client.sendRequest('session.list');
+
+    expect(listed['sessions']).not.toPartiallyContain({ id: firstID });
+  });
+
+  const read = await daemon.client.sendRequest('message.get', { message: sent['message'] });
+
+  expect(read['status']).toBe('delivered');
+});
+
+test('it marks a message unanswered as session_ended when its tap acks it after the process exited', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: buildStubHarnessAdapter({ takesMessages: true }),
+      targets: ctx.buildTargets(),
+    }),
+  });
+
+  const tap = await daemon.openClient();
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  const sent = await daemon.client.sendRequest('session.message', { session: id, text: 'hello' });
+
+  await tap.sendRequest('session.tap', { session: id });
+
+  ctx.harnesses[0]?.emitExit({ exitCode: 0 });
+
+  await waitFor(async () => {
+    const listed = await daemon.client.sendRequest('session.list');
+
+    expect(listed['sessions']).toPartiallyContain({ id, alive: false });
+  });
+
+  const acked = await tap.sendRequest('message.ack', { session: id, message: sent['message'] });
+
+  expect(acked).toStrictEqual({ message: sent['message'], status: 'unanswered' });
+});
+
+test('it keeps a queued message queued when the process exits', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: buildStubHarnessAdapter({ takesMessages: true }),
+      targets: ctx.buildTargets(),
+    }),
+  });
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  const sent = await daemon.client.sendRequest('session.message', { session: id, text: 'hello' });
+
+  ctx.harnesses[0]?.emitExit({ exitCode: 0 });
+
+  await waitFor(async () => {
+    const listed = await daemon.client.sendRequest('session.list');
+
+    expect(listed['sessions']).toPartiallyContain({ id, alive: false });
+  });
+
+  const read = await daemon.client.sendRequest('message.get', { message: sent['message'] });
+
+  expect(read['status']).toBe('queued');
+});
+
+test('it hands the sending session an unanswered notice when the recipient session ends', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: buildStubHarnessAdapter({ takesMessages: true }),
+      targets: ctx.buildTargets(),
+    }),
+  });
+
+  const send = (method: string, params?: Readonly<Record<string, unknown>>) =>
+    daemon.client.sendRequest(method, params);
+
+  const sender = await spawnNamedSession(send, 'sender', daemon.directory);
+  const recipient = await spawnNamedSession(send, 'recipient', daemon.directory);
+
+  // The handshake holds the sender's id, as an `atc mcp` started in that session sends it.
+  const inside = await daemon.openClient({ session: sender });
+  const tapClient = await daemon.openClient();
+  const tap = await startStubTap(tapClient, sender, { notices: true });
+  const recipientTap = await daemon.openClient();
+
+  const sent = await inside.sendRequest('session.message', {
+    session: recipient,
+    text: 'write the release notes',
+  });
+
+  await recipientTap.sendRequest('session.tap', { session: recipient });
+  await recipientTap.sendRequest('message.ack', { session: recipient, message: sent['message'] });
+
+  ctx.harnesses[1]?.emitExit({ exitCode: 0 });
+
+  await waitFor(() => {
+    expect<unknown[]>(tap.notices).toStrictEqual([
+      {
+        ev: 'InboxNotice',
+        sessionID: sender,
+        message: getString(sent, 'message'),
+        from: recipient,
+        status: 'unanswered',
+        reason: 'session_ended',
+        at: expect.any(Number),
+      },
+    ]);
+  });
+});
+
+test('it hands the sending session one unanswered notice when the recipient of a queued message is removed', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: buildStubHarnessAdapter({ takesMessages: true }),
+      targets: ctx.buildTargets(),
+    }),
+  });
+
+  const send = (method: string, params?: Readonly<Record<string, unknown>>) =>
+    daemon.client.sendRequest(method, params);
+
+  const sender = await spawnNamedSession(send, 'sender', daemon.directory);
+  const recipient = await spawnNamedSession(send, 'recipient', daemon.directory);
+  const inside = await daemon.openClient({ session: sender });
+  const tapClient = await daemon.openClient();
+  const tap = await startStubTap(tapClient, sender, { notices: true });
+
+  const sent = await inside.sendRequest('session.message', {
+    session: recipient,
+    text: 'archive the old logs',
+  });
+
+  // The first kill leaves an exited entry, whose next process could still take the message; the
+  // second removes it.
+  await daemon.client.sendRequest('session.kill', { session: recipient });
+  await daemon.client.sendRequest('session.kill', { session: recipient });
+
+  await waitFor(() => {
+    expect<unknown[]>(tap.notices).toStrictEqual([
+      {
+        ev: 'InboxNotice',
+        sessionID: sender,
+        message: getString(sent, 'message'),
+        from: recipient,
+        status: 'unanswered',
+        reason: 'session_ended',
+        at: expect.any(Number),
+      },
+    ]);
+  });
+
+  const replayClient = await daemon.openClient();
+  const replay = await startStubTap(replayClient, sender, { notices: true });
+
+  expect(replay.notices).toStrictEqual([]);
+  expect(tap.notices).toHaveLength(1);
+});
+
+test('it marks a message delivered before a restart unanswered for its sender and never hands it to the revived recipient', async () => {
+  const ctx = setupTest();
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: buildStubHarnessAdapter({ takesMessages: true }),
+      targets: ctx.buildTargets(),
+      restoreFleetOnRestart: true,
+
+      // The stand-in never reports its boot, so a short cap keeps the restore from holding each
+      // session up.
+      restoreBootTimeoutMs: 10,
+    }),
+  });
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    name: 'sender',
+    resume: 'agent-sender',
+    cols: 80,
+    rows: 24,
+  });
+
+  const spawnedRecipient = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    name: 'recipient',
+    resume: 'agent-recipient',
+    cols: 80,
+    rows: 24,
+  });
+
+  const sender = String(getRecord(spawned, 'session')['id']);
+  const recipient = String(getRecord(spawnedRecipient, 'session')['id']);
+
+  const inside = await daemon.openClient({ session: sender });
+
+  const sent = await inside.sendRequest('session.message', {
+    session: recipient,
+    text: 'rotate the staging keys',
+  });
+
+  const beforeClient = await daemon.openClient();
+  const before = await startStubTap(beforeClient, recipient);
+
+  await waitFor(async () => {
+    const read = await daemon.client.sendRequest('message.get', { message: sent['message'] });
+
+    expect(read['status']).toBe('delivered');
+  });
+
+  await daemon.restart();
+
+  await waitFor(async () => {
+    const listed = await daemon.client.sendRequest('session.list');
+
+    expect(listed['sessions']).toPartiallyContain({ id: recipient, alive: true });
+    expect(listed['sessions']).toPartiallyContain({ id: sender, alive: true });
+  });
+
+  const afterClient = await daemon.openClient();
+  const after = await startStubTap(afterClient, recipient);
+
+  const later = await daemon.client.sendRequest('session.message', {
+    session: recipient,
+    text: 'archive the build logs',
+  });
+
+  await waitFor(() => {
+    expect<unknown[]>(after.messages).toStrictEqual([
+      {
+        ev: 'InboxMessage',
+        sessionID: recipient,
+        message: getString(later, 'message'),
+        from: 'owner',
+        sender: { kind: 'owner', name: 'owner' },
+        text: 'archive the build logs',
+        sentAt: expect.any(Number),
+      },
+    ]);
+  });
+
+  const read = await daemon.client.sendRequest('message.get', { message: sent['message'] });
+  const tapClient = await daemon.openClient();
+  const tap = await startStubTap(tapClient, sender, { notices: true });
+
+  await waitFor(() => {
+    expect<unknown[]>(tap.notices).toStrictEqual([
+      {
+        ev: 'InboxNotice',
+        sessionID: sender,
+        message: getString(sent, 'message'),
+        from: recipient,
+        status: 'unanswered',
+        reason: 'session_ended',
+        at: expect.any(Number),
+      },
+    ]);
+  });
+
+  expect(read).toMatchObject({ status: 'unanswered', unansweredReason: 'session_ended' });
+  expect(before.messages).toHaveLength(1);
+});
+
+test('it hands one answer notice after a restart when the daemon stopped right after the answer settled the message', async () => {
+  const ctx = setupTest();
+
+  const notice = await ctx.startNoticeDaemon();
+
+  const sent = await notice.inside.sendRequest('session.message', {
+    session: notice.recipient,
+    text: 'tag the release',
+  });
+
+  await notice.daemon.sendHookLines(
+    { atcId: notice.sender, event: 'SessionStart', payload: { session_id: 'agent-sender' } },
+    { atcId: notice.recipient, event: 'SessionStart', payload: { session_id: 'agent-recipient' } },
+  );
+
+  await waitFor(async () => {
+    const listed = await notice.daemon.client.sendRequest('session.list');
+
+    expect(listed['sessions']).toIncludeAllPartialMembers([
+      { id: notice.sender, agentSessionID: 'agent-sender' },
+      { id: notice.recipient, agentSessionID: 'agent-recipient' },
+    ]);
+  });
+
+  await notice.daemon.stop();
+
+  const store = await createStateStore(notice.daemon.dbPath);
+
+  registerTestCleanup(() => store.stop());
+
+  await store.updateMessagesAnswered(
+    [toMessageID(String(sent['message']))],
+    { atcID: toSessionID(notice.recipient) },
+    { answer: 'the release is tagged', at: Date.now() },
+  );
+
+  await notice.daemon.restart();
+  await notice.daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  await waitFor(async () => {
+    const listed = await notice.daemon.client.sendRequest('session.list');
+
+    expect(listed['sessions']).toPartiallyContain({ id: notice.sender, alive: true });
+  });
+
+  const tapClient = await notice.daemon.openClient();
+  const tap = await startStubTap(tapClient, notice.sender, { notices: true });
+
+  await waitFor(() => {
+    expect<unknown[]>(tap.notices).toStrictEqual([
+      {
+        ev: 'InboxNotice',
+        sessionID: notice.sender,
+        message: getString(sent, 'message'),
+        from: notice.recipient,
+        status: 'answered',
+        answer: 'the release is tagged',
+        at: expect.any(Number),
+      },
+    ]);
+  });
+});
+
+test('it hands no second answer notice when the answer is reported again after a restart', async () => {
+  const ctx = setupTest();
+
+  const notice = await ctx.startNoticeDaemon();
+
+  const sent = await notice.inside.sendRequest('session.message', {
+    session: notice.recipient,
+    text: 'bump the version',
+  });
+
+  await notice.daemon.sendHookLines(
+    { atcId: notice.sender, event: 'SessionStart', payload: { session_id: 'agent-sender' } },
+    { atcId: notice.recipient, event: 'SessionStart', payload: { session_id: 'agent-recipient' } },
+  );
+
+  await waitFor(async () => {
+    const listed = await notice.daemon.client.sendRequest('session.list');
+
+    expect(listed['sessions']).toIncludeAllPartialMembers([
+      { id: notice.sender, agentSessionID: 'agent-sender' },
+      { id: notice.recipient, agentSessionID: 'agent-recipient' },
+    ]);
+  });
+
+  await notice.daemon.stop();
+
+  const store = await createStateStore(notice.daemon.dbPath);
+
+  registerTestCleanup(() => store.stop());
+
+  await store.updateMessagesAnswered(
+    [toMessageID(String(sent['message']))],
+    { atcID: toSessionID(notice.recipient) },
+    { answer: 'the version is bumped', at: Date.now() },
+  );
+
+  await notice.daemon.restart();
+  await notice.daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  await waitFor(async () => {
+    const listed = await notice.daemon.client.sendRequest('session.list');
+
+    expect(listed['sessions']).toPartiallyContain({ id: notice.recipient, alive: true });
+    expect(listed['sessions']).toPartiallyContain({ id: notice.sender, alive: true });
+  });
+
+  const tapClient = await notice.daemon.openClient();
+  const tap = await startStubTap(tapClient, notice.sender, { notices: true });
+
+  await waitFor(() => {
+    expect(tap.notices).toHaveLength(1);
+  });
+
+  await notice.daemon.sendHookLines({
+    atcId: notice.recipient,
+    event: 'Note',
+    payload: { kind: 'answered', message: sent['message'], answer: 'the version is bumped' },
+  });
+
+  await waitFor(() => {
+    expect(notice.noteIgnored).toHaveBeenCalledWith(notice.recipient, 'answered');
+  });
+
+  const replayClient = await notice.daemon.openClient();
+  const replay = await startStubTap(replayClient, notice.sender, { notices: true });
+
+  expect(replay.notices).toStrictEqual([]);
+  expect(tap.notices).toHaveLength(1);
+});
+
+test('it keeps the answer notice of an exited sender queued and hands it over once the sender revives', async () => {
+  const planSpawn = mock(() => ({ bin: 'sleep', args: ['30'] })).mockReturnValueOnce({
+    bin: 'head',
+    args: ['-n', '1'],
+  });
+
+  const ctx = setupTest();
+
+  const notice = await ctx.startNoticeDaemon({ planSpawn });
+
+  await notice.daemon.sendHookLines({
+    atcId: notice.sender,
+    event: 'SessionStart',
+    payload: { session_id: 'agent-sender' },
+  });
+
+  await waitFor(async () => {
+    const listed = await notice.daemon.client.sendRequest('session.list');
+
+    expect(listed['sessions']).toPartiallyContain({
+      id: notice.sender,
+      agentSessionID: 'agent-sender',
+    });
+  });
+
+  const sent = await notice.inside.sendRequest('session.message', {
+    session: notice.recipient,
+    text: 'review the diff',
+  });
+
+  await notice.daemon.client.sendRequest('session.input', {
+    session: notice.sender,
+    data: 'end\r',
+  });
+
+  await waitFor(async () => {
+    const listed = await notice.daemon.client.sendRequest('session.list');
+
+    expect(listed['sessions']).toPartiallyContain({ id: notice.sender, alive: false });
+  });
+
+  await notice.daemon.sendHookLines({
+    atcId: notice.recipient,
+    event: 'Note',
+    payload: { kind: 'answered', message: sent['message'], answer: 'the diff looks fine' },
+  });
+
+  await waitFor(async () => {
+    const read = await notice.daemon.client.sendRequest('events.read', { session: notice.sender });
+
+    expect(read['events']).toPartiallyContain({ kind: 'notice-queued', message: sent['message'] });
+  });
+
+  await notice.daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  await waitFor(async () => {
+    const listed = await notice.daemon.client.sendRequest('session.list');
+
+    expect(listed['sessions']).toPartiallyContain({ id: notice.sender, alive: true });
+  });
+
+  const tapClient = await notice.daemon.openClient();
+  const tap = await startStubTap(tapClient, notice.sender, { notices: true });
+
+  await waitFor(() => {
+    expect(tap.notices).toPartiallyContain({
+      message: sent['message'],
+      status: 'answered',
+      answer: 'the diff looks fine',
+    });
+  });
 });

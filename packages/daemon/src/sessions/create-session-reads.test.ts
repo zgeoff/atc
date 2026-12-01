@@ -12,6 +12,7 @@ import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-tar
 import { buildStubGuestFilesProvider } from '../test-utils/build-stub-guest-files-provider';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
+import { buildNoteTrailEntry } from './build-note-trail-entry';
 import { createPublishedRecords } from './create-published-records';
 import { createSessionManager } from './create-session-manager';
 import { createSessionReads } from './create-session-reads';
@@ -335,6 +336,33 @@ test('it refuses a transcript read for an agent that parses none', async () => {
   const read = await ctx.reads.loadSessionTranscript(session.id, null, 10);
 
   expect(read).toBe('unsupported');
+});
+
+test("it counts a note toward the session's last activity time", async () => {
+  const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const noteAt = Date.parse('2100-01-01T00:00:00Z');
+
+  await ctx.store.recordTrailEntry(
+    buildNoteTrailEntry({
+      sessionID: session.id,
+      agentSessionID: undefined,
+      note: { kind: 'note', label: 'blocked', text: 'need review' },
+      sentAt: noteAt,
+    }),
+  );
+
+  const record = await ctx.reads.readSessionRecord(session.id, null);
+
+  expect(record).toMatchObject({ lastActivityAt: noteAt });
 });
 
 test('it refuses a transcript read for a session the manager does not hold', async () => {

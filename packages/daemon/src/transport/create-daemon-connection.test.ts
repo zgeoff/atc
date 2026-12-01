@@ -382,6 +382,44 @@ test('it refuses peer params the schema refuses with the first issue as bad_args
   });
 });
 
+test('it rejects a message without text as bad_args', async () => {
+  const ctx = setupTest();
+
+  startConnectionListener(ctx.socketPath, buildStubDaemonContext());
+
+  const client = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    client.stop();
+  });
+
+  await client.sendHello('atc/test');
+
+  expect(client.sendRequest('session.message', { session: 's-1' })).rejects.toMatchObject({
+    code: 'bad_args',
+    message: 'session.message requires text',
+  });
+});
+
+test('it rejects message.get without a message as bad_args', async () => {
+  const ctx = setupTest();
+
+  startConnectionListener(ctx.socketPath, buildStubDaemonContext());
+
+  const client = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    client.stop();
+  });
+
+  await client.sendHello('atc/test');
+
+  expect(client.sendRequest('message.get', {})).rejects.toMatchObject({
+    code: 'bad_args',
+    message: 'message.get requires a message',
+  });
+});
+
 test('it refuses a peer method no procedure answers', async () => {
   const ctx = setupTest();
 
