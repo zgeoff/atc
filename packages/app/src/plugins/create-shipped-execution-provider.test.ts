@@ -7,13 +7,17 @@ import { getRecord } from '@atc/core/test-utils/get-record';
 import { getRecords } from '@atc/core/test-utils/get-records';
 import { readJSONRecord } from '@atc/core/test-utils/read-json-record';
 import { buildExecutionTargets } from '@atc/daemon';
+import { buildStubBrokeredAgentAdapter } from '@atc/daemon/test-utils/build-stub-brokered-agent-adapter';
 import type { TestDaemonConfig } from '@atc/daemon/test-utils/start-test-daemon';
 import { IMP_PLUGIN, createImpProvider } from '@atc/execution-imp';
 import { createStubImpPort } from '@atc/execution-imp/test-utils/create-stub-imp-port';
 import { getOnlyImpName } from '@atc/execution-imp/test-utils/get-only-imp-name';
 import { LOCAL_PTY_PLUGIN, createLocalPTYProvider } from '@atc/execution-local';
 import { createStubExecutionProvider } from '@atc/execution-local/test-utils/create-stub-execution-provider';
+import { ID_RULES, collectUnruledIDPaths } from '@atc/gateway';
 import { createStubEchoClaude } from '@atc/harness-claude/test-utils/create-stub-echo-claude';
+import { createTransportCaller, runTool } from '@atc/mcp';
+import { createTestFleetClient } from '@atc/mcp/test-utils/create-test-fleet-client';
 import { getHostCredentials } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildMockAuthProfile } from '@atc/plugin-api/test-utils/build-mock-auth-profile';
@@ -39,12 +43,20 @@ function setupTest() {
     directory: string,
     id: string,
     guestDir: string,
-    runtime: Omit<NonNullable<Parameters<typeof createImpProvider>[2]>, 'version'> = {},
+    settings: Omit<NonNullable<Parameters<typeof createImpProvider>[2]>, 'version'> & {
+      readonly rebindChangedAuth?: boolean;
+    } = {},
   ) => {
+    const { rebindChangedAuth, ...runtime } = settings;
+
     const plugin = {
       ...IMP_PLUGIN,
       create: (_config: unknown, host: Parameters<typeof IMP_PLUGIN.create>[1]) =>
-        createImpProvider(port, { guestDir }, { ...runtime, version: host.version }),
+        createImpProvider(
+          port,
+          { guestDir, ...(rebindChangedAuth === undefined ? {} : { rebindChangedAuth }) },
+          { ...runtime, version: host.version },
+        ),
     };
 
     const [target] = buildExecutionTargets([{ id, provider: 'imp', options: {} }], (config) =>
@@ -2252,4 +2264,279 @@ test('it rewrites the copy inside the imp when a caller adds to the scope', asyn
 
   expect(copy).toStrictEqual(record);
   expect(statSync(path).mode & 0o777).toBe(0o444);
+});
+
+test('it rebinds the host of a session whose restore was refused for a changed auth selection', async () => {
+  const ctx = setupTest();
+  let judgeSelected = false;
+
+  const glm = buildStubBrokeredAgentAdapter({
+    id: 'glm',
+    brokerRequired: true,
+    isSelected: () => true,
+    isJudgeSelected: () => judgeSelected,
+  });
+
+  const daemon = await ctx.startProviderDaemon({
+    options: (paths) => ({
+      adapter: glm,
+      adapters: [glm],
+      targets: [
+        {
+          id: 'local',
+          kind: 'local-pty',
+          options: {},
+          identity: 'local-pty:test',
+          provider: createLocalPTYProvider(),
+        },
+        ctx.createImpTarget(paths.directory, 'box', join(paths.directory, 'g'), {
+          rebindChangedAuth: false,
+        }),
+      ],
+      defaultTarget: 'box',
+    }),
+  });
+
+  ctx.port.setIdentity({
+    kind: 'token',
+    name: 'atc-runtime',
+    scope: 'manage',
+    imps: ['atc-*'],
+    grantable: ['glm', 'judge'],
+  });
+
+  ctx.port.createSecret('glm', 'custom', [
+    { host: 'api.z.ai', header: 'authorization', scheme: 'bearer' },
+  ]);
+
+  ctx.port.createSecret('judge', 'custom', [
+    { host: 'judge.example', header: 'authorization', scheme: 'bearer' },
+  ]);
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    agent: 'glm',
+    target: 'box',
+    resume: 'a1',
+  });
+
+  const id = String(getRecord(spawned, 'session')['id']);
+  const imp = getOnlyImpName(ctx.port);
+
+  judgeSelected = true;
+
+  await daemon.restart();
+  await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  const caller = createTransportCaller(daemon.socketPath, daemon.build, (path) =>
+    createDaemonClient(path),
+  );
+
+  registerTestCleanup(() => caller.stop());
+
+  const rebound = await runTool(
+    createTestFleetClient(caller),
+    'atc_session_auth_rebind',
+    { session: id },
+    { callerSessionID: null },
+  );
+
+  const grants = await ctx.port.readGrants(imp);
+
+  expect(rebound.structured).toStrictEqual({ revision: 2, restartPending: [id] });
+  expect(grants).toIncludeSameMembers(['glm', 'judge']);
+});
+
+test('it adopts a session whose restore was refused once its host is rebound', async () => {
+  const ctx = setupTest();
+  let judgeSelected = false;
+
+  const glm = buildStubBrokeredAgentAdapter({
+    id: 'glm',
+    brokerRequired: true,
+    isSelected: () => true,
+    isJudgeSelected: () => judgeSelected,
+  });
+
+  const daemon = await ctx.startProviderDaemon({
+    options: (paths) => ({
+      adapter: glm,
+      adapters: [glm],
+      targets: [
+        {
+          id: 'local',
+          kind: 'local-pty',
+          options: {},
+          identity: 'local-pty:test',
+          provider: createLocalPTYProvider(),
+        },
+        ctx.createImpTarget(paths.directory, 'box', join(paths.directory, 'g'), {
+          rebindChangedAuth: false,
+        }),
+      ],
+      defaultTarget: 'box',
+    }),
+  });
+
+  ctx.port.setIdentity({
+    kind: 'token',
+    name: 'atc-runtime',
+    scope: 'manage',
+    imps: ['atc-*'],
+    grantable: ['glm', 'judge'],
+  });
+
+  ctx.port.createSecret('glm', 'custom', [
+    { host: 'api.z.ai', header: 'authorization', scheme: 'bearer' },
+  ]);
+
+  ctx.port.createSecret('judge', 'custom', [
+    { host: 'judge.example', header: 'authorization', scheme: 'bearer' },
+  ]);
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    agent: 'glm',
+    target: 'box',
+    resume: 'a1',
+  });
+
+  const id = String(getRecord(spawned, 'session')['id']);
+
+  judgeSelected = true;
+
+  await daemon.restart();
+  await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  const caller = createTransportCaller(daemon.socketPath, daemon.build, (path) =>
+    createDaemonClient(path),
+  );
+
+  registerTestCleanup(() => caller.stop());
+
+  await runTool(
+    createTestFleetClient(caller),
+    'atc_session_auth_rebind',
+    { session: id },
+    { callerSessionID: null },
+  );
+
+  const adopted = await runTool(
+    createTestFleetClient(caller),
+    'atc_session_adopt',
+    { session: id },
+    { callerSessionID: null },
+  );
+
+  const got = await daemon.client.sendRequest('session.get', { session: id });
+
+  expect(adopted.structured).toStrictEqual({ adopted: true });
+  expect(getRecord(got, 'session')).toMatchObject({ mode: 'pty', alive: true });
+});
+
+test('it refuses a rebind from a remote client acting as a principal and binds nothing', async () => {
+  const ctx = setupTest();
+  let judgeSelected = false;
+
+  const glm = buildStubBrokeredAgentAdapter({
+    id: 'glm',
+    brokerRequired: true,
+    isSelected: () => true,
+    isJudgeSelected: () => judgeSelected,
+  });
+
+  const daemon = await ctx.startProviderDaemon({
+    options: (paths) => ({
+      adapter: glm,
+      adapters: [glm],
+      targets: [
+        {
+          id: 'local',
+          kind: 'local-pty',
+          options: {},
+          identity: 'local-pty:test',
+          provider: createLocalPTYProvider(),
+        },
+        ctx.createImpTarget(paths.directory, 'box', join(paths.directory, 'g'), {
+          rebindChangedAuth: false,
+        }),
+      ],
+      defaultTarget: 'box',
+
+      principals: new Map([['ops', ['box']]]),
+    }),
+  });
+
+  ctx.port.setIdentity({
+    kind: 'token',
+    name: 'atc-runtime',
+    scope: 'manage',
+    imps: ['atc-*'],
+    grantable: ['glm', 'judge'],
+  });
+
+  ctx.port.createSecret('glm', 'custom', [
+    { host: 'api.z.ai', header: 'authorization', scheme: 'bearer' },
+  ]);
+
+  ctx.port.createSecret('judge', 'custom', [
+    { host: 'judge.example', header: 'authorization', scheme: 'bearer' },
+  ]);
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    agent: 'glm',
+    target: 'box',
+    resume: 'a1',
+  });
+
+  const id = String(getRecord(spawned, 'session')['id']);
+  const imp = getOnlyImpName(ctx.port);
+
+  judgeSelected = true;
+
+  await daemon.restart();
+  await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  const owner = createTransportCaller(daemon.socketPath, daemon.build, (path) =>
+    createDaemonClient(path),
+  );
+
+  registerTestCleanup(() => owner.stop());
+
+  const rebound = runTool(
+    createTestFleetClient(owner, { id: 'ops', name: 'ops-console' }),
+    'atc_session_auth_rebind',
+    { session: id },
+    { callerSessionID: null },
+  );
+
+  await Promise.allSettled([rebound]);
+
+  const grants = await ctx.port.readGrants(imp);
+
+  expect(rebound).rejects.toMatchObject({ code: 'unauthorized' });
+  expect(grants).toStrictEqual(['glm']);
+});
+
+test('it has a gateway rule for every id in a session.get answer of a session with a host', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+    target: 'box',
+  });
+
+  const got = await daemon.client.sendRequest('session.get', {
+    session: getRecord(spawned, 'session')['id'],
+  });
+
+  const host = getRecord(getRecord(got, 'session'), 'host');
+
+  expect(host['id']).toMatch(/^[\da-f]{8}-/u);
+  expect(collectUnruledIDPaths(got, ID_RULES['session.get'] ?? new Map())).toStrictEqual([]);
 });

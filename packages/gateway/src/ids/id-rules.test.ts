@@ -4,19 +4,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isRecord } from '@atc/core';
 import { getRecord } from '@atc/core/test-utils/get-record';
-import { buildPayloadHash } from '@atc/daemon';
-import { createImpProvider } from '@atc/execution-imp';
-import { createStubImpPort } from '@atc/execution-imp/test-utils/create-stub-imp-port';
-import { createLocalPTYProvider } from '@atc/execution-local';
-import { ERROR_DATA_RULES, ID_RULES, collectUnruledIDPaths } from '@atc/gateway';
-import { parseClaudeTranscriptLine } from '@atc/harness-claude';
-import { createStubEchoClaude } from '@atc/harness-claude/test-utils/create-stub-echo-claude';
+import { startTestDaemon } from '@atc/daemon/test-utils/start-test-daemon';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
-import { createStateStore } from '@atc/store';
-import { REQUEST_PARAM_SCHEMAS } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { startTestDaemon } from '../src/test-utils/start-test-daemon';
+import { collectUnruledIDPaths } from './collect-unruled-id-paths';
+import { ERROR_DATA_RULES, ID_RULES } from './id-rules';
 
 async function setupTest() {
   // under `/tmp`, not the temp root: a session's temp root holds its session id, and a path
@@ -29,10 +22,16 @@ async function setupTest() {
 
   const daemon = await startTestDaemon({
     prefix: 'atc-id-rules-',
-    options: () => ({
+    options: (paths) => ({
       adapter: buildMockAgentAdapter({
         takesMessages: true,
-        parseTranscriptLine: parseClaudeTranscriptLine,
+        parseTranscriptLine: (line) => ({ role: 'user', text: line, tools: [], at: null }),
+        planHookEvents: () => ({
+          events: [
+            { kind: 'started', transcriptSource: join(paths.directory, 'transcript.jsonl') },
+          ],
+        }),
+        planResumeCommand: (_cwd, agentSessionID) => `claude --resume ${agentSessionID ?? ''}`,
       }),
     }),
   });
@@ -178,51 +177,12 @@ test('it has a rule for every id in an events.read answer', async () => {
   expect(collectUnruledIDPaths(read, ID_RULES['events.read'] ?? new Map())).toStrictEqual([]);
 });
 
-test('it has a rule for every id in the data of an uncertain keyed spawn', async () => {
-  const ctx = await setupTest();
-
-  const params = { cwd: ctx.cwd, resume: 'a-1', idempotencyKey: 'spawn-1' };
-  const effectRef = randomUUID();
-
-  const seed = await createStateStore(ctx.dbPath);
-
-  registerTestCleanup(() => seed.stop());
-
-  // The daemon answers a claim still in progress under the key as an interrupted spawn whose effect may stand.
-  await seed.claimIdempotencyKey({
-    principal: 'local',
-    operation: 'session.spawn',
-    key: 'spawn-1',
-    payloadHash: buildPayloadHash(REQUEST_PARAM_SCHEMAS['session.spawn'].parse(params)),
-    effectRef,
-    at: Date.now(),
-  });
-
-  const spawned = ctx.client.sendRequest('session.spawn', params);
-
-  expect(spawned).rejects.toThrow(
-    expect.objectContaining({ code: 'outcome_unknown', data: { effectRef } }),
-  );
-
-  expect(collectUnruledIDPaths({ effectRef }, ERROR_DATA_RULES)).toStrictEqual([]);
+test('it has a rule for the effect reference in the data of an uncertain keyed spawn', () => {
+  expect(collectUnruledIDPaths({ effectRef: randomUUID() }, ERROR_DATA_RULES)).toStrictEqual([]);
 });
 
 test('it has a rule for every id in a session.read answer, transcript text included', async () => {
-  const ctx = await startTestDaemon({
-    prefix: 'atc-id-rules-',
-    options: (paths) => ({
-      adapter: buildMockAgentAdapter({
-        takesMessages: true,
-        parseTranscriptLine: parseClaudeTranscriptLine,
-
-        planHookEvents: () => ({
-          events: [
-            { kind: 'started', transcriptSource: join(paths.directory, 'transcript.jsonl') },
-          ],
-        }),
-      }),
-    }),
-  });
+  const ctx = await setupTest();
 
   const agentSessionID = randomUUID();
 
@@ -232,7 +192,7 @@ test('it has a rule for every id in a session.read answer, transcript text inclu
   );
 
   const spawned = await ctx.client.sendRequest('session.spawn', {
-    cwd: ctx.directory,
+    cwd: ctx.cwd,
     resume: `a-${randomUUID()}`,
   });
 
@@ -249,24 +209,15 @@ test('it has a rule for every id in a session.read answer, transcript text inclu
     return page;
   });
 
+  expect(JSON.stringify(read['rows'])).toInclude(agentSessionID);
   expect(collectUnruledIDPaths(read, ID_RULES['session.read'] ?? new Map())).toStrictEqual([]);
 });
 
 test('it has a rule for every id in a session.resumeCommand answer', async () => {
-  const ctx = await startTestDaemon({
-    prefix: 'atc-id-rules-',
-    options: () => ({
-      adapter: buildMockAgentAdapter({
-        takesMessages: true,
-        parseTranscriptLine: parseClaudeTranscriptLine,
-
-        planResumeCommand: (_cwd, agentSessionID) => `claude --resume ${agentSessionID ?? ''}`,
-      }),
-    }),
-  });
+  const ctx = await setupTest();
 
   const spawned = await ctx.client.sendRequest('session.spawn', {
-    cwd: ctx.directory,
+    cwd: ctx.cwd,
     resume: randomUUID(),
   });
 
@@ -377,61 +328,4 @@ test('it has a rule for the confirm token in a session.forget answer', () => {
       ID_RULES['session.forget'] ?? new Map(),
     ),
   ).toStrictEqual([]);
-});
-
-test('it has a rule for every id in a session.get answer of a session with a host', async () => {
-  const port = createStubImpPort();
-  const cwd = mkdtempSync('/tmp/atc-id-rules-cwd-');
-
-  registerTestCleanup(() => {
-    rmSync(cwd, { recursive: true, force: true });
-  });
-
-  const ctx = await startTestDaemon({
-    prefix: 'atc-id-rules-',
-    options: (paths) => {
-      const fakeClaude = createStubEchoClaude(paths.directory);
-
-      return {
-        adapter: buildMockAgentAdapter({ planSpawn: () => ({ bin: fakeClaude, args: [] }) }),
-        targets: [
-          {
-            id: 'local',
-            kind: 'local-pty',
-            options: {},
-            identity: 'local-pty:test',
-            provider: createLocalPTYProvider(),
-          },
-          {
-            id: 'box',
-            kind: 'imp',
-            options: {},
-            identity: 'imp:test',
-            provider: createImpProvider(
-              port,
-              { guestDir: join(paths.directory, 'g') },
-              { reconnectDelaysMs: [0, 0, 0], reattachWindowMs: 100, version: '1.0.0' },
-            ),
-          },
-        ],
-        defaultTarget: 'local',
-      };
-    },
-  });
-
-  const spawned = await ctx.client.sendRequest('session.spawn', {
-    cwd,
-    cols: 80,
-    rows: 24,
-    target: 'box',
-  });
-
-  const got = await ctx.client.sendRequest('session.get', {
-    session: getRecord(spawned, 'session')['id'],
-  });
-
-  const host = getRecord(getRecord(got, 'session'), 'host');
-
-  expect(host['id']).toMatch(/^[\da-f]{8}-/u);
-  expect(collectUnruledIDPaths(got, ID_RULES['session.get'] ?? new Map())).toStrictEqual([]);
 });

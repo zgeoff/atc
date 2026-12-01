@@ -132,10 +132,9 @@ test('it answers a spawn retried after an interrupted run with outcome_unknown a
 
   const list = await daemon.client.sendRequest('session.list');
 
-  expect(spawned).rejects.toMatchObject({
-    code: 'outcome_unknown',
-    data: { effectRef: 'never-spawned' },
-  });
+  expect(spawned).rejects.toThrow(
+    expect.objectContaining({ code: 'outcome_unknown', data: { effectRef: 'never-spawned' } }),
+  );
 
   expect(list['sessions']).toStrictEqual([]);
 });
@@ -174,10 +173,12 @@ test('it refuses a spawn retried after an interrupted run whose session reached 
 
   await daemon.restart();
 
-  expect(daemon.client.sendRequest('session.spawn', params)).rejects.toMatchObject({
-    code: 'no_such_session',
-    data: { effectRef: 'spawned-before-crash' },
-  });
+  expect(daemon.client.sendRequest('session.spawn', params)).rejects.toThrow(
+    expect.objectContaining({
+      code: 'no_such_session',
+      data: { effectRef: 'spawned-before-crash' },
+    }),
+  );
 });
 
 test('it completes an interrupted spawn whose session reached the fleet and replays it once restored', async () => {
