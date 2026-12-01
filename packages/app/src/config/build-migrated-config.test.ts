@@ -228,7 +228,7 @@ test("it carries claudeAuth's MCP servers into the migrated claude entry", () =>
         scheme: 'bearer',
       },
       linear: {
-        secret: 'linear-imp-agents',
+        secret: 'linear-remote-vm-agents',
         host: 'mcp.linear.app',
         header: 'authorization',
         scheme: 'bearer',

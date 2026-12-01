@@ -292,7 +292,7 @@ test('it persists a harness kept inside a sleeping host as suspended while the o
       vm: 'asleep',
       suspended: true,
       target: 'box',
-      targetIdentity: 'imp:0123456789abcdef',
+      targetIdentity: 'remote-vm:0123456789abcdef',
       lastAttachedAt: 1000,
     }),
   );
@@ -311,7 +311,7 @@ test('it persists a harness kept inside a sleeping host as suspended while the o
       exited: true,
       suspended: true,
       target: 'box',
-      targetIdentity: 'imp:0123456789abcdef',
+      targetIdentity: 'remote-vm:0123456789abcdef',
       lastAttachedAt: 1000,
     },
   ]);

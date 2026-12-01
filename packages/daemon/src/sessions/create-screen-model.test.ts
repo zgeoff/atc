@@ -1,9 +1,12 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { RESET_INPUT_MODES, createInputModeTracker } from '@atc/core';
+import { UnicodeGraphemesAddon } from '@xterm/addon-unicode-graphemes';
 import { Terminal } from '@xterm/headless';
 import { waitFor } from '@zgeoff/testing';
 import { createScreenModel } from './create-screen-model';
 import { findCellLink } from './find-cell-link';
+import { readEmulatorInternals } from './read-emulator-internals';
+import { renderPen } from './render-pen';
 
 test('it replays text written to the screen', async () => {
   const model = createScreenModel(40, 10);
@@ -352,6 +355,12 @@ function setupTest() {
   const reference = new Terminal({ cols: 30, rows: 8, allowProposedApi: true, scrollback: 300 });
   const rebuilt = new Terminal({ cols: 30, rows: 8, allowProposedApi: true, scrollback: 300 });
 
+  const referenceModes = createInputModeTracker();
+  const rebuiltModes = createInputModeTracker();
+
+  reference.loadAddon(new UnicodeGraphemesAddon());
+  rebuilt.loadAddon(new UnicodeGraphemesAddon());
+
   onTestFinished(() => {
     model.stop();
     reference.dispose();
@@ -386,8 +395,50 @@ function setupTest() {
     rebuilt,
     reference,
     readCells,
+    readModes: () => ({
+      reference: { modes: referenceModes.read(), kitty: referenceModes.readKittyStacks() },
+      rebuilt: { modes: rebuiltModes.read(), kitty: rebuiltModes.readKittyStacks() },
+    }),
+
+    // The pens are compared as the SGR text they render to, since xterm packs the same colour
+    // into different raw fields.
+    readInternals: () =>
+      [reference, rebuilt].map((term) => {
+        const internals = readEmulatorInternals(term);
+
+        return {
+          pens: [internals.pen, internals.normal.savedPen, internals.alternate.savedPen].map(
+            (pen) => (pen === null ? null : renderPen(pen)),
+          ),
+          savedCursors: [
+            [internals.normal.savedX, internals.normal.savedRow],
+            [internals.alternate.savedX, internals.alternate.savedRow],
+          ],
+          regions: [internals.normal.region, internals.alternate.region],
+          tabStops: [internals.normal.tabStops, internals.alternate.tabStops],
+          pendingWraps: [internals.normal.cursorX, internals.alternate.cursorX],
+          isCursorHidden: internals.isCursorHidden,
+          cursorShape: internals.cursorShape,
+          charsetLevel: internals.charsetLevel,
+          lineDrawingSlots: internals.lineDrawingSlots,
+        };
+      }),
+    writeAfter: (data: string) => {
+      referenceModes.write(data);
+      rebuiltModes.write(data);
+
+      return Promise.all(
+        [reference, rebuilt].map(
+          (term) =>
+            new Promise<void>((resolve) => {
+              term.write(data, resolve);
+            }),
+        ),
+      );
+    },
     feed: async (data: string) => {
       model.record(data);
+      referenceModes.write(data);
 
       await new Promise<void>((resolve) => {
         reference.write(data, resolve);
@@ -400,11 +451,9 @@ function setupTest() {
         rebuilt.write(captured.replay, resolve);
       });
 
-      const tracker = createInputModeTracker();
+      rebuiltModes.write(captured.replay);
 
-      tracker.write(captured.replay);
-
-      return { replay: captured.replay, modes: tracker.read() };
+      return { replay: captured.replay };
     },
   };
 }
@@ -469,9 +518,9 @@ test('it replays every input mode with the kitty stack re-created', async () => 
     '\u001B[>1u\u001B[>5u\u001B[?2004h\u001B[?1h\u001B=\u001B[?1002h\u001B[?1006h\u001B[?1004h\u001B[?1007h\u001B[>4;2m\u001B[?2031h',
   );
 
-  const replayed = await ctx.replay();
+  await ctx.replay();
 
-  expect(replayed.modes).toStrictEqual({
+  expect(ctx.readModes().rebuilt.modes).toStrictEqual({
     mouse: 'drag',
     mouseEncoding: 'sgr',
     alternateScroll: true,
@@ -553,4 +602,70 @@ test('it replays the links of the alternate screen', async () => {
 
   expect(actual).toStrictEqual(expected);
   expect(actual?.[1]).toInclude('/https://example.test');
+});
+
+test.each([
+  { name: 'the cursor DECSC saved', before: 'ab\u001B7\u001B[4;9Hz', after: '\u001B8X' },
+  { name: 'the pen DECSC saved', before: '\u001B[32m\u001B7\u001B[0mq', after: '\u001B8X' },
+  { name: 'the current pen', before: 'a\u001B[1;31;4mb', after: 'c' },
+  { name: 'custom tab stops', before: '\u001B[3g\u001B[1;4H\u001BH\u001B[1;1H', after: '\tX' },
+  { name: 'the DEC line-drawing charset', before: '\u001B(0', after: 'qqq' },
+  { name: 'a charset shifted into G1', before: '\u001B)0\u000E', after: 'qx' },
+  { name: 'a wrap pending at the last column', before: 'x'.repeat(30), after: 'Z' },
+  { name: 'a wrap pending after a wide grapheme', before: `${'x'.repeat(28)}漢`, after: 'Z' },
+  { name: 'the cursor shape', before: '\u001B[6 q', after: '' },
+  { name: 'a curly coloured underline', before: '\u001B[4:3;58;2;9;8;7mS\u001B[0m', after: '' },
+  {
+    name: 'every SGR attribute',
+    before: '\u001B[1;2;3;4:2;5;7;8;9;53;38;5;100;48;2;1;2;3mS\u001B[0m',
+    after: '',
+  },
+  {
+    name: 'a link over wide text',
+    before: '\u001B]8;;https://example.test/a\u0007漢字link\u001B]8;;\u0007 plain',
+    after: 'z',
+  },
+  { name: 'emoji widths', before: '👍🏽🇳🇿👩‍💻❤️x', after: 'y' },
+  {
+    name: 'the normal screen cursor under the alternate screen',
+    before: 'normal\u001B[3;5H\u001B[?1049halt',
+    after: '\u001B[?1049lX',
+  },
+  {
+    name: 'a kitty stack on each screen',
+    before: '\u001B[>1u\u001B[?1049h\u001B[>3u\u001B[>7u',
+    after: '\u001B[<u\u001B[?1049l',
+  },
+])('it restores $name through a full replay', async (row) => {
+  const ctx = setupTest();
+
+  await ctx.feed(row.before);
+  await ctx.replay();
+  await ctx.writeAfter(row.after);
+
+  const [expectedScreen, actualScreen] = ctx.readCells('normal');
+  const [expectedInternals, actualInternals] = ctx.readInternals();
+  const inputModes = ctx.readModes();
+
+  expect({
+    screen: actualScreen,
+    internals: actualInternals,
+    cursor: [ctx.rebuilt.buffer.active.cursorX, ctx.rebuilt.buffer.active.cursorY],
+    inputModes: inputModes.rebuilt,
+  }).toStrictEqual({
+    screen: expectedScreen,
+    internals: expectedInternals,
+    cursor: [ctx.reference.buffer.active.cursorX, ctx.reference.buffer.active.cursorY],
+    inputModes: inputModes.reference,
+  });
+});
+
+test('it leaves the scrollback out of a full replay', async () => {
+  const ctx = setupTest();
+
+  await ctx.feed(Array.from({ length: 200 }, (_, line) => `history line ${line}`).join('\r\n'));
+
+  const replayed = await ctx.replay();
+
+  expect(replayed.replay).not.toInclude('history line 100');
 });

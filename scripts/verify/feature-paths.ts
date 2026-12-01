@@ -96,7 +96,8 @@ export const sharedPaths = [
 export const ignoredPaths = [
   // Never `**/*.md`: a package may read markdown at run time.
   'docs/**',
-  'scripts/serve-stub-daemon.ts',
+  'packages/client/src/test-utils/serve-stub-daemon.ts',
+  'packages/daemon/src/test-utils/start-test-screen-model.ts',
   'scripts/smoke-client.mjs',
   '**/README.md',
   'CHANGELOG.md',
@@ -105,7 +106,6 @@ export const ignoredPaths = [
   'LICENSE',
   '**/*.test.ts',
   'e2e/**',
-  'integration/**',
 
   // Bun never reads these when it runs the source.
   '**/tsconfig*.json',
@@ -142,7 +142,7 @@ export const ignoredPaths = [
   // The README hero builds from these files; no journey runs them.
   'scripts/storyboard/**',
   'scripts/{harmless-input-fields,is-breaking-marked}.ts',
-  'scripts/test-utils/build-contract-schemas.ts',
+  'scripts/test-utils/{build-contract-schemas,build-warmup-report,run-docker-warmup}.ts',
 
   // A dependency bump merges on green CI, and the verify workflow skips a release pull request.
   '**/package.json',

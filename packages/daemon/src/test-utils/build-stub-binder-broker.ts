@@ -83,7 +83,7 @@ export function buildStubBinderBroker(hostPrefix = 'atc-'): StubBinderBroker {
 
     if (identity.scope !== 'manage') {
       return new CredentialBrokerError('forbidden', 'the caller cannot manage grants', {
-        provider: 'imp',
+        provider: 'remote-vm',
         brokerCode: 'FORBIDDEN',
         data: { reason: 'scope' },
       });
@@ -93,13 +93,13 @@ export function buildStubBinderBroker(hostPrefix = 'atc-'): StubBinderBroker {
       return new CredentialBrokerError(
         'forbidden',
         `host ${hostName} is outside the caller's patterns`,
-        { provider: 'imp', brokerCode: 'FORBIDDEN', data: { reason: 'imp_out_of_scope' } },
+        { provider: 'remote-vm', brokerCode: 'FORBIDDEN', data: { reason: 'imp_out_of_scope' } },
       );
     }
 
     if (patterns !== null && (!identity.grantable.includes(secret) || staleGrantable.has(secret))) {
       return new CredentialBrokerError('forbidden', `the caller cannot grant ${secret}`, {
-        provider: 'imp',
+        provider: 'remote-vm',
         brokerCode: 'FORBIDDEN',
         data: { reason: 'not_grantable' },
       });
@@ -146,14 +146,14 @@ export function buildStubBinderBroker(hostPrefix = 'atc-'): StubBinderBroker {
     return {
       hostPrefix: prefix,
       getHostName,
-      describe: { name: 'imp' },
+      describe: { name: 'remote-vm' },
       verifyVersion: () =>
         answerCall('verifyVersion', () => {
           if (outdated) {
             throw new CredentialBrokerError(
               'too_old',
               'the broker is older than the oldest this atc supports',
-              { provider: 'imp', brokerCode: 'IMPD_OUTDATED' },
+              { provider: 'remote-vm', brokerCode: 'IMPD_OUTDATED' },
             );
           }
         }),
@@ -184,8 +184,8 @@ export function buildStubBinderBroker(hostPrefix = 'atc-'): StubBinderBroker {
           if (removalFailure !== null) {
             throw new CredentialBrokerError(
               toBrokerCode(removalFailure),
-              'impd did not remove the grant',
-              { provider: 'imp', brokerCode: removalFailure },
+              'the VM host did not remove the grant',
+              { provider: 'remote-vm', brokerCode: removalFailure },
             );
           }
 
@@ -209,9 +209,9 @@ export function buildStubBinderBroker(hostPrefix = 'atc-'): StubBinderBroker {
 
           if (hosts.has(name)) {
             throw new CredentialBrokerError('refused', `host ${name} already exists`, {
-              provider: 'imp',
+              provider: 'remote-vm',
               brokerCode: 'CONFLICT',
-              data: { kind: 'imp', name },
+              data: { kind: 'remote-vm', name },
             });
           }
 
@@ -287,7 +287,7 @@ export function buildStubBinderBroker(hostPrefix = 'atc-'): StubBinderBroker {
 
 function buildNotFound(kind: 'host' | 'secret', name: string): CredentialBrokerError {
   return new CredentialBrokerError('not_found', `no ${kind} ${name}`, {
-    provider: 'imp',
+    provider: 'remote-vm',
     brokerCode: 'NOT_FOUND',
     data: { kind, name },
   });

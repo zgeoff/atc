@@ -5,7 +5,7 @@ test('it builds a target with an in-memory provider for each local-pty entry and
   const [local, box] = buildStubTargets(
     [
       { id: 'local', provider: 'local-pty', options: {} },
-      { id: 'box', provider: 'imp', options: { size: 2 } },
+      { id: 'box', provider: 'remote-vm', options: { size: 2 } },
     ],
     { spawned: [] },
   );
@@ -21,9 +21,9 @@ test('it builds a target with an in-memory provider for each local-pty entry and
 
   expect(box).toStrictEqual({
     id: 'box',
-    kind: 'imp',
+    kind: 'remote-vm',
     options: { size: 2 },
-    identity: 'imp:7028e13f78f6f7ad',
+    identity: 'remote-vm:7028e13f78f6f7ad',
     provider: null,
   });
 });

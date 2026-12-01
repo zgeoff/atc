@@ -3,24 +3,24 @@ import { buildStubCredentialBroker } from '../test-utils/build-stub-credential-b
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { buildTargetList } from './build-target-list';
 
-test('it lists an imp target as reaching the broker', () => {
+test('it lists a remote VM target as reaching the broker', () => {
   const provider = buildStubMemoryProvider({
-    kind: 'imp',
+    kind: 'remote-vm',
     remote: true,
     capabilities: { headless: false, suspend: true, destroy: true },
     credentials: { kind: 'broker', broker: buildStubCredentialBroker(), rebindChangedAuth: false },
   });
 
   const entries = buildTargetList(
-    [{ id: 'box', kind: 'imp', options: {}, identity: 'imp:test', provider }],
+    [{ id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:test', provider }],
     null,
   );
 
   expect(entries).toStrictEqual([
     {
       id: 'box',
-      provider: 'imp',
-      identity: 'imp:test',
+      provider: 'remote-vm',
+      identity: 'remote-vm:test',
       available: true,
       remote: true,
       default: false,
@@ -54,7 +54,7 @@ test('it lists the local target and a target without a provider as reaching no b
         identity: 'local-pty:test',
         provider: local,
       },
-      { id: 'gone', kind: 'imp', options: {}, identity: 'imp:gone', provider: null },
+      { id: 'gone', kind: 'remote-vm', options: {}, identity: 'remote-vm:gone', provider: null },
     ],
     'local',
   );
@@ -84,8 +84,8 @@ test('it lists the local target and a target without a provider as reaching no b
     },
     {
       id: 'gone',
-      provider: 'imp',
-      identity: 'imp:gone',
+      provider: 'remote-vm',
+      identity: 'remote-vm:gone',
       available: false,
       remote: false,
       default: false,

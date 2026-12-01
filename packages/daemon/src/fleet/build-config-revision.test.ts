@@ -10,9 +10,9 @@ test('it builds the same revision for a fixed set of targets, agents and default
       { id: 'local', provider: 'local-pty', options: {} },
       {
         id: 'cloud',
-        provider: 'imp',
+        provider: 'remote-vm',
         options: {
-          url: 'http://impd.example:7070',
+          url: 'http://vm-host.example:7070',
           tokenEnv: 'FIXTURE_IMP_TOKEN',
           image: 'atc-base',
         },
@@ -23,7 +23,7 @@ test('it builds the same revision for a fixed set of targets, agents and default
       problem: null,
       identityRule: new Map([
         [
-          'imp',
+          'remote-vm',
           {
             version: 'reach-v1',
             ignoredOptions: ['image', 'memoryMib', 'guestATC', 'rebindChangedAuth'],
@@ -38,7 +38,7 @@ test('it builds the same revision for a fixed set of targets, agents and default
       entries: [],
       defaultAgent: 'claude',
     }),
-  ).toBe('991f957337cf2771');
+  ).toBe('4022dd4edc598671');
 });
 
 test('it builds a sixteen-digit hex revision', () => {
@@ -55,14 +55,14 @@ test('it builds a sixteen-digit hex revision', () => {
 test('it builds the same revision for the same targets, default, and errors', () => {
   expect(
     buildConfigRevision(
-      [{ id: 'box', kind: 'imp', options: {}, identity: 'imp:a', provider: null }],
+      [{ id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:a', provider: null }],
       'box',
       [{ scope: 'target', target: 'other', problem: 'bad' }],
       { entries: [], defaultAgent: 'claude' },
     ),
   ).toBe(
     buildConfigRevision(
-      [{ id: 'box', kind: 'imp', options: {}, identity: 'imp:a', provider: null }],
+      [{ id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:a', provider: null }],
       'box',
       [{ scope: 'target', target: 'other', problem: 'bad' }],
       { entries: [], defaultAgent: 'claude' },
@@ -73,14 +73,14 @@ test('it builds the same revision for the same targets, default, and errors', ()
 test('it builds another revision when a target identity changes', () => {
   expect(
     buildConfigRevision(
-      [{ id: 'box', kind: 'imp', options: {}, identity: 'imp:a', provider: null }],
+      [{ id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:a', provider: null }],
       'box',
       [],
       { entries: [], defaultAgent: 'claude' },
     ),
   ).not.toBe(
     buildConfigRevision(
-      [{ id: 'box', kind: 'imp', options: {}, identity: 'imp:b', provider: null }],
+      [{ id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:b', provider: null }],
       'box',
       [],
       { entries: [], defaultAgent: 'claude' },
@@ -91,14 +91,14 @@ test('it builds another revision when a target identity changes', () => {
 test('it builds another revision when the default target changes', () => {
   expect(
     buildConfigRevision(
-      [{ id: 'box', kind: 'imp', options: {}, identity: 'imp:a', provider: null }],
+      [{ id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:a', provider: null }],
       'box',
       [],
       { entries: [], defaultAgent: 'claude' },
     ),
   ).not.toBe(
     buildConfigRevision(
-      [{ id: 'box', kind: 'imp', options: {}, identity: 'imp:a', provider: null }],
+      [{ id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:a', provider: null }],
       null,
       [],
       { entries: [], defaultAgent: 'claude' },
@@ -109,14 +109,14 @@ test('it builds another revision when the default target changes', () => {
 test('it builds another revision when the config errors change', () => {
   expect(
     buildConfigRevision(
-      [{ id: 'box', kind: 'imp', options: {}, identity: 'imp:a', provider: null }],
+      [{ id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:a', provider: null }],
       'box',
       [],
       { entries: [], defaultAgent: 'claude' },
     ),
   ).not.toBe(
     buildConfigRevision(
-      [{ id: 'box', kind: 'imp', options: {}, identity: 'imp:a', provider: null }],
+      [{ id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:a', provider: null }],
       'box',
       [{ scope: 'target', target: 'other', problem: 'bad' }],
       { entries: [], defaultAgent: 'claude' },
@@ -126,7 +126,7 @@ test('it builds another revision when the config errors change', () => {
 
 test('it builds another revision when an agent entry is added', () => {
   const targets = [
-    { id: 'box', kind: 'imp', options: {}, identity: 'imp:a', provider: null },
+    { id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:a', provider: null },
   ] as const;
 
   const agents = buildAgentList([buildMockAgentAdapter({ id: 'zai' })], () => true, []);
@@ -138,7 +138,7 @@ test('it builds another revision when an agent entry is added', () => {
 
 test('it builds another revision when an agent entry changes its message capability', () => {
   const targets = [
-    { id: 'box', kind: 'imp', options: {}, identity: 'imp:a', provider: null },
+    { id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:a', provider: null },
   ] as const;
 
   const quiet = buildAgentList(
@@ -160,7 +160,7 @@ test('it builds another revision when an agent entry changes its message capabil
 
 test('it builds another revision when the default agent changes', () => {
   const targets = [
-    { id: 'box', kind: 'imp', options: {}, identity: 'imp:a', provider: null },
+    { id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:a', provider: null },
   ] as const;
 
   expect(buildConfigRevision(targets, 'box', [], { entries: [], defaultAgent: 'claude' })).not.toBe(

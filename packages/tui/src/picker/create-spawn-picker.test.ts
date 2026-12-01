@@ -571,7 +571,7 @@ test('it materializes a directory on the one target when that target is remote',
     targets: [
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -620,7 +620,7 @@ test("it shows the daemon's pick for the destination of a repository on a remote
     targets: [
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -672,7 +672,7 @@ test('it spawns a repository on a remote target with no destination typed and le
     targets: [
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -738,7 +738,7 @@ test('it sends the directory of a directory spawn after a flow left a repository
     targets: [
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -774,7 +774,7 @@ test('it sends the directory of a directory spawn after a flow left a repository
     targets: [
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -823,7 +823,7 @@ test('it holds a session whose workspace left changes behind instead of attachin
     targets: [
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -869,7 +869,7 @@ test('it attaches a held session whose workspace left changes behind on enter', 
     targets: [
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -917,7 +917,7 @@ test('it shows the whole note of a workspace that left changes behind, wrapped t
     targets: [
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -968,7 +968,7 @@ test('it leaves a session whose workspace left changes behind running when esc r
     targets: [
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -1030,7 +1030,7 @@ test('it attaches a session spawned without warnings at once', async () => {
     targets: [
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -1118,7 +1118,7 @@ test('it adopts in place on the one local target it offers', async () => {
     targets: [
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -1185,7 +1185,7 @@ test('it offers an agent that takes the broker credential only the targets that 
       },
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -1246,7 +1246,7 @@ test('it offers an agent that takes no broker credential every target', async ()
       },
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -1307,7 +1307,7 @@ test('it offers every target to an agent whose broker credential is optional', a
       },
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -1367,7 +1367,7 @@ test('it offers every target to an agent that takes the broker credential withou
       },
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -1429,7 +1429,7 @@ test('it hides refused targets for an agent that does not require a broker', asy
       },
       {
         id: 'routed',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -1485,7 +1485,7 @@ test('it lists a scope read from typed text once, on the listing target', async 
       },
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -1536,7 +1536,7 @@ test('it starts a new flow on the default target, not the one the last flow chos
       },
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -1573,7 +1573,7 @@ test('it starts a new flow on the default target, not the one the last flow chos
       },
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -1874,7 +1874,7 @@ test('it lists an agent that is not installed on the daemon host when a remote t
       },
       {
         id: 'cloudbox',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -1920,21 +1920,21 @@ test('it offers only the targets that run the chosen agent when the agent is not
       },
       {
         id: 'cloudbox',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
       },
       {
         id: 'edgebox',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
       },
       {
         id: 'sparebox',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -1953,7 +1953,9 @@ test('it offers only the targets that run the chosen agent when the agent is not
 
   const rows = new Set(
     [
-      ...stripVTControlCharacters(shown).matchAll(/(?<![\w-])(?<id>[\w-]+) {2}(?:imp|local-pty)/gu),
+      ...stripVTControlCharacters(shown).matchAll(
+        /(?<![\w-])(?<id>[\w-]+) {2}(?:remote-vm|local-pty)/gu,
+      ),
     ].map((row) => row.groups?.['id']),
   );
 
@@ -2007,7 +2009,7 @@ test('it leaves an agent that only a remote target runs out of the adopt menu', 
       },
       {
         id: 'cloudbox',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -2446,7 +2448,7 @@ test('it takes the one available target for a directory when the other is unavai
       },
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: false,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -2495,7 +2497,7 @@ test('it takes the one target that takes a workspace for a repository', async ()
       { id: 'local', provider: 'local-pty', available: true, default: true, capabilities: {} },
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -2528,7 +2530,7 @@ test('it offers both targets for a directory when only one takes a workspace', a
       { id: 'local', provider: 'local-pty', available: true, default: true, capabilities: {} },
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -2566,7 +2568,7 @@ test('it shows why no target can run a directory when the one target is unavaila
     targets: [
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: false,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -2686,7 +2688,7 @@ test('it shows why no agent can adopt when no target runs on the daemon host', a
     targets: [
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -2719,7 +2721,7 @@ test('it returns esc from a target step with no usable target to the list', asyn
     targets: [
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: false,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -3109,7 +3111,7 @@ test('it spawns a repository at a ref listed past the tenth row', async () => {
     targets: [
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -4412,7 +4414,7 @@ test('it moves tab to the first github row of the list without opening the targe
       },
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -4746,7 +4748,7 @@ test('it opens the target step on the listing target after enter on a github row
     targets: [
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -4818,7 +4820,7 @@ test('it returns esc from the target step of a github row to the list with that 
       },
       {
         id: 'box',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -5473,14 +5475,14 @@ test('it lists the picked daemon directories on that daemon target after the use
     targets: [
       {
         id: 'primary-only',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: true,
         capabilities: { transfer: true, run: true },
       },
       {
         id: 'primary-spare',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: false,
         capabilities: { transfer: true, run: true },
@@ -5516,7 +5518,7 @@ test('it lists the picked daemon directories on that daemon target after the use
     targets: [
       {
         id: 'remote-only',
-        provider: 'imp',
+        provider: 'remote-vm',
         available: true,
         default: true,
         capabilities: { transfer: true, run: true },

@@ -1,4 +1,4 @@
-import { getColor } from './kit.ts';
+import { kit } from './kit.ts';
 import type { Palette } from './palette.ts';
 import { roundTenth } from './round-tenth.ts';
 
@@ -21,20 +21,20 @@ export function Body(props: BodyProps) {
     <>
       <path
         d={`M${round(-size)} ${round(-height)}L0 ${round(-height + half)}V${round(half)}L${round(-size)} 0Z`}
-        fill={getColor(props.palette.left)}
+        fill={kit.getColor(props.palette.left)}
       />
       <path
         d={`M0 ${round(-height + half)}L${round(size)} ${round(-height)}V0L0 ${round(half)}Z`}
-        fill={getColor(props.palette.right)}
+        fill={kit.getColor(props.palette.right)}
       />
       <path
         d={`M0 ${round(-height - half)}L${round(size)} ${round(-height)}L0 ${round(-height + half)}L${round(-size)} ${round(-height)}Z`}
-        fill={getColor(props.palette.top)}
+        fill={kit.getColor(props.palette.top)}
       />
       <path
         d={`M${round(-size)} ${round(-height)}L0 ${round(-height + half)}L${round(size)} ${round(-height)}`}
         fill="none"
-        stroke={getColor('white')}
+        stroke={kit.getColor('white')}
         stroke-opacity={0.55}
         stroke-width={0.9}
       />

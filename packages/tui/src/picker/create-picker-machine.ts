@@ -187,7 +187,6 @@ export function createPickerMachine<TMirror extends { readonly id: string }>(
                   CANCEL_REQUEST: 'idle',
                 },
                 invoke: {
-                  // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate's invoke config names its actor src
                   src: 'request',
                   input: (args) => {
                     assertEvent(args.event, 'REQUEST');
@@ -224,7 +223,6 @@ export function createPickerMachine<TMirror extends { readonly id: string }>(
                   CANCEL_COMPLETION: 'idle',
                 },
                 invoke: {
-                  // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate's invoke config names its actor src
                   src: 'completion',
                   input: (args) => ({
                     ...getCompletion(args.context),

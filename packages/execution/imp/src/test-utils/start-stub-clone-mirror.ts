@@ -34,7 +34,6 @@ export function startStubCloneMirror(answer: Answer): StubCloneMirror {
 
   const server = Bun.serve({
     unix: socket,
-    // oxlint-disable-next-line zgeoff/function-verb -- Bun.serve names its handler fetch
     fetch: async (request) => {
       const result = await handler.handle(request, { prefix: '/' });
 

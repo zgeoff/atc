@@ -22,7 +22,6 @@ export function makeCloneSource(
 
   const link = new RPCLink({
     url: MIRROR_URL,
-    // oxlint-disable-next-line zgeoff/function-verb -- RPCLink names its transport option fetch
     fetch: (request) => fetch(request, { unix: options.socket }),
   });
 

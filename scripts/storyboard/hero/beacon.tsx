@@ -1,7 +1,6 @@
-import { CUT_S, UNIT_S } from './constants.ts';
+import { BEACON, CUT_S, UNIT_S } from './constants.ts';
 import { Flash } from './flash.tsx';
-import { Ambient, getColor, getURL } from './kit.ts';
-import { BEACON } from './layout.ts';
+import { kit } from './kit.ts';
 import { Ripple } from './ripple.tsx';
 import { Show } from './show.tsx';
 import { times } from './times.ts';
@@ -22,13 +21,13 @@ export function Beacon() {
         cy={y + 18}
         rx={18}
         ry={7}
-        fill={getColor('teal')}
+        fill={kit.getColor('teal')}
         opacity={0.2}
-        filter={getURL('soft')}
+        filter={kit.getURL('soft')}
       />
       <g transform={`translate(${x} ${y})`}>
         <g>
-          <Ambient
+          <kit.Ambient
             attribute="transform"
             transform="translate"
             periodS={2}
@@ -73,23 +72,23 @@ export function Beacon() {
               rx={17}
               ry={6}
               fill="none"
-              stroke={getColor('teal')}
+              stroke={kit.getColor('teal')}
               stroke-opacity={0.55}
               stroke-width={1.4}
             />
-            <path d="M0 -13L8.5 0L0 13L-8.5 0Z" fill={getColor('beaconTop')} />
-            <path d="M0 -13L8.5 0L0 2.4Z" fill={getColor('beaconGlint')} />
-            <path d="M0 2.4L8.5 0L0 13Z" fill={getColor('beaconRight')} />
-            <path d="M0 2.4L-8.5 0L0 13Z" fill={getColor('beaconLeft')} />
-            <path d={DIAMOND} fill={getColor('white')} opacity={0}>
-              <Ambient
+            <path d="M0 -13L8.5 0L0 13L-8.5 0Z" fill={kit.getColor('beaconTop')} />
+            <path d="M0 -13L8.5 0L0 2.4Z" fill={kit.getColor('beaconGlint')} />
+            <path d="M0 2.4L8.5 0L0 13Z" fill={kit.getColor('beaconRight')} />
+            <path d="M0 2.4L-8.5 0L0 13Z" fill={kit.getColor('beaconLeft')} />
+            <path d={DIAMOND} fill={kit.getColor('white')} opacity={0}>
+              <kit.Ambient
                 attribute="opacity"
                 periodS={2}
                 values={[0, 0, 0.75, 0, 0]}
                 keyFractions={[0, 0.78, 0.82, 0.9, 1]}
               />
             </path>
-            <path d={DIAMOND} fill={getColor('violet')} opacity={0}>
+            <path d={DIAMOND} fill={kit.getColor('violet')} opacity={0}>
               <Track
                 when={times.eventPassed}
                 attribute="opacity"
@@ -100,7 +99,7 @@ export function Beacon() {
                 ]}
               />
             </path>
-            <path d={DIAMOND} fill={getColor('amber')} opacity={0}>
+            <path d={DIAMOND} fill={kit.getColor('amber')} opacity={0}>
               <Track
                 when={times.needPassed}
                 attribute="opacity"
@@ -119,7 +118,7 @@ export function Beacon() {
                 ]}
               />
             </path>
-            <path d={DIAMOND} fill={getColor('green')} opacity={0}>
+            <path d={DIAMOND} fill={kit.getColor('green')} opacity={0}>
               <Track
                 when={times.clearedPassed}
                 attribute="opacity"
@@ -142,7 +141,7 @@ export function Beacon() {
               rx={17}
               ry={6}
               fill="none"
-              stroke={getColor('amber')}
+              stroke={kit.getColor('amber')}
               stroke-width={1.6}
               opacity={0}
             >

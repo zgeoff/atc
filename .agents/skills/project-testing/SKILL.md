@@ -24,11 +24,12 @@ None.
 ## Where a suite lives
 
 - Put a unit test beside its module in the package's `src/`.
-- Put a flow across several packages in `integration/` at the repo root when it runs in the test's
-  own process, with stand-ins such as
+- Put a flow across several packages beside the module it tests, in the package that wires those
+  packages together, when it runs in the test's own process, with stand-ins such as
   [`startTestDaemon`](../../../packages/daemon/src/test-utils/start-test-daemon.ts) or
   [`createStubExecutionProvider`](../../../packages/execution/local/src/test-utils/create-stub-execution-provider.ts).
-  The unit run, `bun run test`, runs it, and fails any test that runs past 5 s.
+  Most such flows sit in `packages/app/src/`. The unit run, `bun run test`, runs it, and fails any
+  test that runs past 5 s.
 - Put a suite in `e2e/` at the repo root when it starts the `atc` CLI, the daemon or `atc-gateway`
   as a process, through [`runATC`](../../../packages/app/src/test-utils/run-atc.ts),
   [`startDaemonProcess`](../../../packages/lifecycle/src/test-utils/start-daemon-process.ts),

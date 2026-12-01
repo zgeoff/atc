@@ -1,6 +1,6 @@
 import type { StoryNode } from '@zgeoff/storyboard';
 import { formatPoints } from './format-points.ts';
-import { Ambient, getColor, getURL } from './kit.ts';
+import { kit } from './kit.ts';
 
 interface IslandProps {
   readonly x: number;
@@ -33,7 +33,7 @@ export function Island(props: IslandProps) {
 
   return (
     <g>
-      <Ambient
+      <kit.Ambient
         attribute="transform"
         transform="translate"
         periodS={periodS}
@@ -46,7 +46,7 @@ export function Island(props: IslandProps) {
         cy={(apex - shard * 0.25).toFixed(1)}
         rx={(width * 0.9).toFixed(1)}
         ry={(shard * 0.5).toFixed(1)}
-        fill={getURL('haze')}
+        fill={kit.getURL('haze')}
         opacity={0.55}
       />
       <polygon
@@ -55,7 +55,7 @@ export function Island(props: IslandProps) {
           [x, y + half + depth],
           [x, apex],
         ])}
-        fill={getColor('shardLeft')}
+        fill={kit.getColor('shardLeft')}
       />
       <polygon
         points={formatPoints([
@@ -63,7 +63,7 @@ export function Island(props: IslandProps) {
           [x + width, y + depth],
           [x, apex],
         ])}
-        fill={getColor('shardRight')}
+        fill={kit.getColor('shardRight')}
       />
       <polygon
         points={formatPoints([
@@ -71,7 +71,7 @@ export function Island(props: IslandProps) {
           [x, y + half + depth],
           [x, apex],
         ])}
-        fill={getColor('shardGlint')}
+        fill={kit.getColor('shardGlint')}
         opacity={0.7}
       />
       <polygon
@@ -81,7 +81,7 @@ export function Island(props: IslandProps) {
           [x, y + half + depth],
           [x - width, y + depth],
         ])}
-        fill={getColor('slateLeft')}
+        fill={kit.getColor('slateLeft')}
       />
       <polygon
         points={formatPoints([
@@ -90,7 +90,7 @@ export function Island(props: IslandProps) {
           [x + width, y + depth],
           [x, y + half + depth],
         ])}
-        fill={getColor('slateRight')}
+        fill={kit.getColor('slateRight')}
       />
       <polygon
         points={formatPoints([
@@ -99,9 +99,9 @@ export function Island(props: IslandProps) {
           [x, y + half],
           [x - width, y],
         ])}
-        fill={getURL('slateTop')}
+        fill={kit.getURL('slateTop')}
       />
-      <g stroke={getColor('white')} stroke-opacity={0.06} stroke-width={1}>
+      <g stroke={kit.getColor('white')} stroke-opacity={0.06} stroke-width={1}>
         {quarters.map((share) => (
           <>
             <line
@@ -126,7 +126,7 @@ export function Island(props: IslandProps) {
           [x + width, y],
         ])}
         fill="none"
-        stroke={getColor('white')}
+        stroke={kit.getColor('white')}
         stroke-opacity={0.28}
         stroke-width={1.2}
       />
@@ -137,7 +137,7 @@ export function Island(props: IslandProps) {
           [x + width, y],
         ])}
         fill="none"
-        stroke={getColor('white')}
+        stroke={kit.getColor('white')}
         stroke-opacity={0.1}
         stroke-width={1}
       />

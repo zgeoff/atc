@@ -32,7 +32,6 @@ export function connectGateway(options: GatewayOptions): FleetProcedures {
 
   const link = new RPCLink({
     url: `${options.url.replace(/\/+$/u, '')}${GATEWAY_RPC_PATH}`,
-    // oxlint-disable-next-line zgeoff/function-verb -- RPCLink names its transport option fetch
     fetch: async (request) => {
       const response = await send(request);
 

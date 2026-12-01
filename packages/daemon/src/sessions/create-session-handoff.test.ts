@@ -226,7 +226,9 @@ test('it refuses to adopt a session outside the access', async () => {
 
   ctx.manager.yankHeadless(session.id);
 
-  const access = buildTargetAccessFromGrants([{ target: 'imp', targetIdentity: 'imp:elsewhere' }]);
+  const access = buildTargetAccessFromGrants([
+    { target: 'remote-vm', targetIdentity: 'remote-vm:elsewhere' },
+  ]);
 
   const adopted = await ctx.handoff.adoptSession(session.id, 100, 30, access);
 

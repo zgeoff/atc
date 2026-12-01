@@ -422,7 +422,6 @@ export async function startMCPHTTPServer(input: MCPHTTPServerOptions): Promise<M
         readRequester,
         security,
         mcp: {
-          // oxlint-disable-next-line zgeoff/function-verb -- the adapter's option names its handler fetch
           fetch: (request, access) => answerMCPRequest(ctx, request, access),
         },
         besidePrefix: BESIDE_PREFIX,

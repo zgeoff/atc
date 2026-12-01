@@ -384,7 +384,7 @@ test('#parseConfig expands a leading tilde in a hook dir to the home', () => {
 
 test('#parseConfig reads the targets and default target a config sets', () => {
   const config = parseConfig(buildStubHarnessPlugins(), {
-    targets: { local: { provider: 'local-pty' }, box: { provider: 'imp', image: 'dev' } },
+    targets: { local: { provider: 'local-pty' }, box: { provider: 'remote-vm', image: 'dev' } },
     defaultTarget: 'box',
   });
 
@@ -423,7 +423,7 @@ test('#parseConfig reads the targets and default target a config sets', () => {
     leader: { code: 0, label: '^Space' },
     targets: [
       { id: 'local', provider: 'local-pty', options: {} },
-      { id: 'box', provider: 'imp', options: { image: 'dev' } },
+      { id: 'box', provider: 'remote-vm', options: { image: 'dev' } },
     ],
     defaultTarget: 'box',
     targetErrors: [],

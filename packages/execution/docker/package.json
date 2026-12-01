@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./docker-cli": "./src/docker-cli/index.ts",
     "./guest-scripts": "./src/guest-scripts/index.ts",
     "./test-utils/*": "./src/test-utils/*.ts"
   },

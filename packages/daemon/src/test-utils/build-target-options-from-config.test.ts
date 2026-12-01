@@ -45,7 +45,7 @@ test('it gives each parsed target the provider its kind builds for its id', () =
 test('it leaves a target whose kind no factory serves without a provider', () => {
   const options = buildTargetOptionsFromConfig(
     {
-      targets: { local: { provider: 'local-pty' }, box: { provider: 'imp' } },
+      targets: { local: { provider: 'local-pty' }, box: { provider: 'remote-vm' } },
       defaultTarget: 'box',
     },
     new Map(),
@@ -62,9 +62,9 @@ test('it leaves a target whose kind no factory serves without a provider', () =>
       },
       {
         id: 'box',
-        kind: 'imp',
+        kind: 'remote-vm',
         options: {},
-        identity: 'imp:44136fa355b3678a',
+        identity: 'remote-vm:44136fa355b3678a',
         provider: null,
       },
     ],

@@ -29,7 +29,7 @@ function setupTest(config: SetupTestConfig) {
   const logs: string[] = [];
 
   const provider = buildStubMemoryProvider({
-    kind: 'imp',
+    kind: 'remote-vm',
     remote: config.remote,
     guest: {
       directory: '/var/lib/orchard-scratch/atc',
@@ -54,7 +54,7 @@ function setupTest(config: SetupTestConfig) {
     manager: {
       sessions,
       findSessionAdapter: () => adapter,
-      requireExecution: () => ({ provider, identity: 'imp:test' }),
+      requireExecution: () => ({ provider, identity: 'remote-vm:test' }),
       log: (line) => {
         logs.push(line);
       },
@@ -562,7 +562,7 @@ test('it writes the mod once a session that slept through the wait wakes', async
 test('it logs a failed write, notes nothing, and writes again after a later tap loss', async () => {
   const ctx = setupTest({
     remote: true,
-    transferArchive: () => Promise.reject(new Error('imp refused the transfer')),
+    transferArchive: () => Promise.reject(new Error('the VM host refused the transfer')),
   });
 
   const id = toSessionID('s-bridge');
@@ -585,7 +585,7 @@ test('it logs a failed write, notes nothing, and writes again after a later tap 
 
   await waitFor(() => {
     expect(ctx.logs).toStrictEqual([
-      'session s-bridge: writing its atc-bridge mod again failed: Error: imp refused the transfer',
+      'session s-bridge: writing its atc-bridge mod again failed: Error: the VM host refused the transfer',
     ]);
   });
 

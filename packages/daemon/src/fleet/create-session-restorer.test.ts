@@ -299,7 +299,7 @@ test('it restores an entry on a target this daemon lacks as exited with the targ
       agentSessionID: toAgentSessionID('c-gone'),
       agent: 'claude',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
     }),
   );
 
@@ -313,8 +313,8 @@ test('it lists an exited entry left asleep as asleep on a target whose host can 
     targets: [
       buildMockExecutionTarget({
         id: 'box',
-        kind: 'imp-like',
-        identity: 'imp-like:test',
+        kind: 'remote-vm',
+        identity: 'remote-vm:test',
         provider: buildStubMemoryProvider({ capabilities: { suspend: true }, remote: true }),
       }),
     ],
@@ -330,7 +330,7 @@ test('it lists an exited entry left asleep as asleep on a target whose host can 
       exited: true,
       desired: 'sleep',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
     }),
   );
 
@@ -349,8 +349,8 @@ test('it lists an exited entry whose host went to sleep on its own as asleep whi
     targets: [
       buildMockExecutionTarget({
         id: 'box',
-        kind: 'imp-like',
-        identity: 'imp-like:test',
+        kind: 'remote-vm',
+        identity: 'remote-vm:test',
         provider: buildStubMemoryProvider({ capabilities: { suspend: true }, remote: true }),
       }),
     ],
@@ -366,7 +366,7 @@ test('it lists an exited entry whose host went to sleep on its own as asleep whi
       exited: true,
       suspended: true,
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
     }),
   );
 
@@ -466,11 +466,11 @@ test('it leaves a session alone when its checked identity is unchanged', () => {
 
   const session = buildMockSession({
     target: 'box',
-    targetIdentity: 'imp:0123456789abcdef',
+    targetIdentity: 'remote-vm:0123456789abcdef',
     lastMsg: "target 'box' unavailable",
   });
 
-  ctx.restorer.updateRestoredIdentity(session, 'imp:0123456789abcdef');
+  ctx.restorer.updateRestoredIdentity(session, 'remote-vm:0123456789abcdef');
 
   expect(session.lastMsg).toBe("target 'box' unavailable");
   expect(ctx.callbacks.onEvent).not.toHaveBeenCalled();
@@ -481,13 +481,13 @@ test('it binds a session to a changed identity and resets its message to the res
 
   const session = buildMockSession({
     target: 'box',
-    targetIdentity: 'imp:0123456789abcdef',
+    targetIdentity: 'remote-vm:0123456789abcdef',
     lastMsg: "target 'box' binding unverified",
   });
 
-  ctx.restorer.updateRestoredIdentity(session, 'imp:versioned');
+  ctx.restorer.updateRestoredIdentity(session, 'remote-vm:versioned');
 
-  expect(session.targetIdentity).toBe('imp:versioned');
+  expect(session.targetIdentity).toBe('remote-vm:versioned');
   expect(session.lastMsg).toBe('waiting to restore');
   expect(ctx.callbacks.onEvent).toHaveBeenCalledExactlyOnceWith('state', session);
 });

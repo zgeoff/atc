@@ -1,11 +1,18 @@
 import { Agent } from './agent.tsx';
 import { BackgroundCube } from './background-cube.tsx';
-import { CUT_S, FADE_S, UNIT_S } from './constants.ts';
+import {
+  BUILDER_UI,
+  CUT_S,
+  FADE_S,
+  NAMED_SIZE,
+  ORCHESTRATOR,
+  SPRITES,
+  UNIT_S,
+} from './constants.ts';
 import { Flash } from './flash.tsx';
 import { GlowPad } from './glow-pad.tsx';
 import { Island } from './island.tsx';
-import { getColor, getURL } from './kit.ts';
-import { BUILDER_UI, NAMED_SIZE, ORCHESTRATOR, SPRITES } from './layout.ts';
+import { kit } from './kit.ts';
 import { Ripple } from './ripple.tsx';
 import { Show } from './show.tsx';
 import { Squash, buildCrouch, buildHopCrouch, buildPop } from './squash.tsx';
@@ -110,14 +117,14 @@ function renderContrail() {
       <path
         d={path}
         fill="none"
-        stroke={getColor('violet')}
+        stroke={kit.getColor('violet')}
         stroke-width={4}
         stroke-linecap="round"
         pathLength={1}
         stroke-dasharray={`${TRAIL} 2`}
         stroke-dashoffset={TRAIL}
         opacity={0}
-        filter={getURL('soft2')}
+        filter={kit.getURL('soft2')}
       >
         <Track when={times.spawnLift} attribute="stroke-dashoffset" keys={follow} />
         {fadeOut}
@@ -126,7 +133,7 @@ function renderContrail() {
       <path
         d={path}
         fill="none"
-        stroke={getColor('trailCore')}
+        stroke={kit.getColor('trailCore')}
         stroke-width={1.1}
         stroke-linecap="round"
         pathLength={1}
@@ -185,9 +192,9 @@ function renderCraft() {
               cx={x}
               cy={y - NAMED_SIZE * 0.7}
               r={24}
-              fill={getColor('violet')}
+              fill={kit.getColor('violet')}
               opacity={0.35}
-              filter={getURL('soft')}
+              filter={kit.getURL('soft')}
             />
           </Squash>
         </g>

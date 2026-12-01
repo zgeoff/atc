@@ -1,4 +1,4 @@
-import { runDocker } from '@atc/execution-docker/test-utils/run-docker';
+import { runDocker } from '@atc/execution-docker/docker-cli';
 import { waitFor } from '@zgeoff/testing';
 
 // The daemon lists a docker session as alive once it holds the harness handle, before the

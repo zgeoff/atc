@@ -18,16 +18,16 @@ test('it applies overrides on top of the defaults', () => {
   expect(
     buildMockExecutionTarget({
       id: 'box',
-      kind: 'imp',
+      kind: 'remote-vm',
       options: { image: 'base' },
-      identity: 'imp:test',
+      identity: 'remote-vm:test',
       provider,
     }),
   ).toStrictEqual({
     id: 'box',
-    kind: 'imp',
+    kind: 'remote-vm',
     options: { image: 'base' },
-    identity: 'imp:test',
+    identity: 'remote-vm:test',
     provider,
   });
 });
