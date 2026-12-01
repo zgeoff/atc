@@ -29,6 +29,24 @@ test('it lets another user search every folder on the way to a path', () => {
   expect(statSync(nested).mode & 0o777).toBe(0o701);
 });
 
+test('it puts each folder mode back when the returned function runs', () => {
+  const ctx = setupTest();
+  const outer = join(ctx.directory, 'a');
+  const nested = join(outer, 'b');
+
+  mkdirSync(nested, { recursive: true });
+  chmodSync(outer, 0o700);
+  chmodSync(nested, 0o750);
+
+  const restore = grantTraversal(nested, ctx.otherUser);
+
+  restore();
+
+  expect([statSync(outer).mode & 0o777, statSync(nested).mode & 0o777]).toStrictEqual([
+    0o700, 0o750,
+  ]);
+});
+
 test('it leaves the folders alone for the user that owns them', () => {
   const ctx = setupTest();
 

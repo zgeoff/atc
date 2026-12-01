@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import {
-  chownSync,
   existsSync,
+  lchownSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -63,6 +63,7 @@ export function startDaemonProcess(config: Readonly<DaemonProcessConfig>) {
 
   let boots = 0;
   const groups: number[] = [];
+  const restores: (() => void)[] = [];
   let stopped = false;
 
   const boot = (): DaemonBoot => {
@@ -79,11 +80,12 @@ export function startDaemonProcess(config: Readonly<DaemonProcessConfig>) {
 
     if (user !== undefined) {
       chownTree(config.home, user);
-      grantTraversal(config.home, user);
+
+      restores.push(grantTraversal(config.home, user));
 
       for (const part of config.command) {
         if (isAbsolute(part)) {
-          grantTraversal(part, user);
+          restores.push(grantTraversal(part, user));
         }
       }
     }
@@ -120,6 +122,10 @@ export function startDaemonProcess(config: Readonly<DaemonProcessConfig>) {
     }
 
     await current.subprocess.exited;
+
+    for (const restore of restores.toReversed()) {
+      restore();
+    }
 
     const recorded = readDaemonRecord(paths.daemonRecordFile);
 
@@ -258,10 +264,12 @@ export function startDaemonProcess(config: Readonly<DaemonProcessConfig>) {
   };
 }
 
+// lchown changes a link itself and never the file it points at, so a link in the home cannot
+// reach a file outside it.
 function chownTree(path: string, user: UnprivilegedUser): void {
-  chownSync(path, user.uid, user.gid);
+  lchownSync(path, user.uid, user.gid);
 
   for (const entry of readdirSync(path, { recursive: true, encoding: 'utf8' })) {
-    chownSync(join(path, entry), user.uid, user.gid);
+    lchownSync(join(path, entry), user.uid, user.gid);
   }
 }

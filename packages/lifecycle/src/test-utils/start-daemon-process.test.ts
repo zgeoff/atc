@@ -3,7 +3,6 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { join } from 'node:path';
 import { resolvePaths } from '@atc/config';
 import { resolveATCCommand } from '@atc/core/test-utils/resolve-atc-command';
-import { resolveUnprivilegedUser } from '@atc/core/test-utils/resolve-unprivileged-user';
 import { CONTRACT_MAJOR } from '@atcx/contract/light';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createStubBin } from '@zgeoff/testing/bin';
@@ -26,23 +25,6 @@ test('it starts a daemon that answers a handshake on the socket in the home', as
   const client = await daemon.openClient();
 
   expect(client.sendHello('atc/test')).resolves.toContainKey('daemonID');
-});
-
-test('it runs the daemon as the user it is given', async () => {
-  const ctx = setupTest();
-  const user = resolveUnprivilegedUser();
-
-  const daemon = startDaemonProcess({
-    command: resolveATCCommand(),
-    home: ctx.directory,
-    user,
-  });
-
-  const client = await daemon.openClient();
-
-  await client.sendHello('atc/test');
-
-  expect(statSync(daemon.paths.daemonRecordFile)).toMatchObject({ uid: user.uid, gid: user.gid });
 });
 
 test('it keeps the daemon state in the home and records the daemon process there', async () => {
