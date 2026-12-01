@@ -144,9 +144,8 @@ test('it counts the trail rows of the agent session the session resumed', async 
     prompt: '',
     cols: 80,
     rows: 24,
+    resume: toAgentSessionID('a-1'),
   });
-
-  session.agentSessionID = toAgentSessionID('a-1');
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-earlier'), event: 'Stop', payload: { session_id: 'a-1' } },
@@ -168,9 +167,8 @@ test('it counts only the own trail rows of the session under an access', async (
     prompt: '',
     cols: 80,
     rows: 24,
+    resume: toAgentSessionID('a-1'),
   });
-
-  session.agentSessionID = toAgentSessionID('a-1');
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-earlier'), event: 'Stop', payload: { session_id: 'a-1' } },

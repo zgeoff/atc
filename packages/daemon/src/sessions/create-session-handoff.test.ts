@@ -95,9 +95,8 @@ test('it ends the terminal of an ejected session and starts its turn once the ej
     prompt: '',
     cols: 80,
     rows: 24,
+    resume: toAgentSessionID('a-1'),
   });
-
-  session.agentSessionID = toAgentSessionID('a-1');
 
   const ejected = ctx.handoff.yankSession(session.id, 'finish the review');
 
@@ -120,9 +119,8 @@ test('it refuses to eject a session whose agent runs no headless turns', async (
     prompt: '',
     cols: 80,
     rows: 24,
+    resume: toAgentSessionID('a-1'),
   });
-
-  session.agentSessionID = toAgentSessionID('a-1');
 
   expect(ctx.handoff.yankSession(session.id, 'finish the review')).toBe('unsupported');
 });
@@ -165,9 +163,8 @@ test('it starts a terminal that resumes an ended session and sizes it for its cl
     prompt: '',
     cols: 80,
     rows: 24,
+    resume: toAgentSessionID('a-1'),
   });
-
-  session.agentSessionID = toAgentSessionID('a-1');
 
   const [harness] = ctx.provider.harnesses;
 
@@ -195,9 +192,8 @@ test('it stops the headless run of a session it adopts', async () => {
     prompt: '',
     cols: 80,
     rows: 24,
+    resume: toAgentSessionID('a-1'),
   });
-
-  session.agentSessionID = toAgentSessionID('a-1');
 
   ctx.manager.yankHeadless(session.id);
 
@@ -223,9 +219,8 @@ test('it refuses to adopt a session outside the access', async () => {
     prompt: '',
     cols: 80,
     rows: 24,
+    resume: toAgentSessionID('a-1'),
   });
-
-  session.agentSessionID = toAgentSessionID('a-1');
 
   ctx.manager.yankHeadless(session.id);
 
@@ -278,15 +273,22 @@ test('it refuses to adopt a session whose agent now takes the broker credential 
     },
   });
 
+  const workspace = {
+    repoURL: 'file:///src',
+    sha: 'a'.repeat(40),
+    ref: 'main',
+    materializedAt: 1,
+  };
+
   const session = await ctx.manager.spawn({
     cwd: ctx.directory,
     name: 'worker',
     prompt: '',
     cols: 80,
     rows: 24,
+    resume: toAgentSessionID('a-1'),
+    materialize: () => Promise.resolve({ workspace, branch: null, withheldEnv: [] }),
   });
-
-  session.agentSessionID = toAgentSessionID('a-1');
 
   const [harness] = ctx.provider.harnesses;
 
@@ -297,15 +299,6 @@ test('it refuses to adopt a session whose agent now takes the broker credential 
   await waitFor(() => {
     expect(session.pty).toBeNull();
   });
-
-  const workspace = {
-    repoURL: 'file:///src',
-    sha: 'a'.repeat(40),
-    ref: 'main',
-    materializedAt: 1,
-  };
-
-  session.workspace = workspace;
 
   const recorded = await seedReadyMaterialization(
     { store: ctx.store, clock: ctx.clock },
