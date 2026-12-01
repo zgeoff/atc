@@ -9,13 +9,14 @@ set -euo pipefail
 
 # check_sha256 <hash> <path> exits non-zero when the file's SHA-256 digest
 # differs from <hash>. It compares the digest itself, because `shasum -c`
-# also accepts a SHA-1 hash.
+# also accepts a SHA-1 hash, and reads the file on stdin, because the tools
+# prefix their output with a backslash when the path holds one.
 check_sha256() {
   local actual
   if command -v sha256sum > /dev/null; then
-    actual=$(sha256sum "$2")
+    actual=$(sha256sum < "$2")
   else
-    actual=$(shasum -a 256 "$2")
+    actual=$(shasum -a 256 < "$2")
   fi
   actual=${actual%% *}
   if [ "$actual" != "$1" ]; then
@@ -36,7 +37,7 @@ archive="shellcheck-$SHELLCHECK_VERSION.linux.x86_64.tar.gz"
 curl -fsSL --retry 3 --retry-all-errors -o "$RUNNER_TEMP/$archive" \
   "https://github.com/koalaman/shellcheck/releases/download/$SHELLCHECK_VERSION/$archive"
 check_sha256 "$SHELLCHECK_SHA256" "$RUNNER_TEMP/$archive"
-tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+(cd "$RUNNER_TEMP" && tar -xzf "$archive")
 mv "$RUNNER_TEMP/shellcheck-$SHELLCHECK_VERSION/shellcheck" "$bin/shellcheck"
 
 echo "$bin" >> "$GITHUB_PATH"

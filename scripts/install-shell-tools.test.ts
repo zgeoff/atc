@@ -36,7 +36,8 @@ function setupTest() {
     script: `#!/usr/bin/env bash
 [ "$1 $2" = "-a 256" ] || exit 2
 shift 2
-exec '${process.execPath}' -e 'const file = process.argv.at(-1); console.log(new Bun.CryptoHasher("sha256").update(require("node:fs").readFileSync(file)).digest("hex") + "  " + file)' "$@"
+[ "$#" -gt 0 ] || set -- -
+exec '${process.execPath.replaceAll("'", String.raw`'\''`)}' -e 'const file = process.argv.at(-1); const bytes = require("node:fs").readFileSync(file === "-" ? 0 : file); console.log(new Bun.CryptoHasher("sha256").update(bytes).digest("hex") + "  " + file)' "$@"
 `,
   });
 
@@ -89,6 +90,47 @@ test('it installs both tools and adds their folder to the PATH of later steps', 
     shfmt: 'shfmt bytes',
     shellcheck: 'shellcheck bytes',
     githubPath: `${join(ctx.runnerTemp, 'shell-tools')}\n`,
+  });
+});
+
+test('it installs both tools when the download path holds a backslash', async () => {
+  const ctx = setupTest();
+  const runnerTemp = join(ctx.directory, String.raw`runner\temp`);
+  const release = join(ctx.directory, 'shellcheck-v8.0.0');
+
+  mkdirSync(runnerTemp);
+  writeFileSync(join(ctx.downloads, 'shfmt_v9.0.0_linux_amd64'), 'shfmt bytes');
+  mkdirSync(release);
+  writeFileSync(join(release, 'shellcheck'), 'shellcheck bytes');
+
+  await $`tar -czf ${join(ctx.downloads, 'shellcheck-v8.0.0.linux.x86_64.tar.gz')} -C ${ctx.directory} shellcheck-v8.0.0`.quiet();
+
+  const archive = readFileSync(join(ctx.downloads, 'shellcheck-v8.0.0.linux.x86_64.tar.gz'));
+
+  const result = await $`bash ${join(import.meta.dir, 'install-shell-tools.sh')}`
+    .env({
+      ...process.env,
+      PATH: ctx.path,
+      RUNNER_TEMP: runnerTemp,
+      GITHUB_PATH: ctx.githubPath,
+      SHFMT_VERSION: 'v9.0.0',
+      SHFMT_SHA256: new Bun.CryptoHasher('sha256').update('shfmt bytes').digest('hex'),
+      SHELLCHECK_VERSION: 'v8.0.0',
+      SHELLCHECK_SHA256: new Bun.CryptoHasher('sha256').update(archive).digest('hex'),
+    })
+    .nothrow()
+    .quiet();
+
+  expect({
+    exitCode: result.exitCode,
+    stderr: result.stderr.toString(),
+    shfmt: readFileSync(join(runnerTemp, 'shell-tools', 'shfmt'), 'utf8'),
+    githubPath: readFileSync(ctx.githubPath, 'utf8'),
+  }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+    shfmt: 'shfmt bytes',
+    githubPath: `${join(runnerTemp, 'shell-tools')}\n`,
   });
 });
 
