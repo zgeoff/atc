@@ -13,8 +13,6 @@ import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { getRecord } from '@atc/core/test-utils/get-record';
-import { grantTraversal } from '@atc/core/test-utils/grant-traversal';
-import { resolveUnprivilegedUser } from '@atc/core/test-utils/resolve-unprivileged-user';
 import { buildMockExecutionTarget } from '@atc/daemon/test-utils/build-mock-execution-target';
 import { startGitHTTPServer } from '@atc/daemon/test-utils/start-git-http-server';
 import { createLocalPTYProvider } from '@atc/execution-local';
@@ -22,7 +20,6 @@ import { createStubDirProvider } from '@atc/execution-local/test-utils/create-st
 import { createStubExecutionProvider } from '@atc/execution-local/test-utils/create-stub-execution-provider';
 import type { ExecutionProvider } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
-import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
@@ -2839,79 +2836,67 @@ test('it lands a git source without a cwd under the root the config sets for its
   expect(readFileSync(join(root, 'upstream-main', 'README.md'), 'utf8')).toBe(committed);
 });
 
-test('it refuses a git source without a cwd whose root it cannot write after one attempt, with the cause', async () => {
-  const ctx = await setupTest();
+// Root writes past directory modes, so a 0o555 root is still writable.
+test.skipIf(process.getuid?.() === 0)(
+  'it refuses a git source without a cwd whose root it cannot write after one attempt, with the cause',
+  async () => {
+    const ctx = await setupTest();
 
-  const root = join(ctx.directory, 'read-only');
-  const user = resolveUnprivilegedUser();
-  const stub = createStubDirProvider();
+    const root = join(ctx.directory, 'read-only');
+    const box = createStubDirProvider();
 
-  mkdirSync(root, { mode: 0o555 });
-  registerTestCleanup(grantTraversal(root, user, ctx.directory));
+    mkdirSync(root, { mode: 0o555 });
 
-  // The workspace is made by the user the host runs its commands as, which cannot write the root.
-  const box: ExecutionProvider = {
-    ...stub,
-    runCommand: (spec) => {
-      if (spec.argv[2]?.startsWith('mkdir -p') !== true) {
-        return stub.runCommand(spec);
-      }
+    const daemon = await startTestDaemon({
+      prefix: 'atc-workspace-daemon-',
+      options: () => ({
+        adapter: buildMockAgentAdapter(),
+        gitTransports: ['https', 'ssh', 'http', 'file'],
+        workspaceRoots: { root, targetRoots: new Map() },
+        targets: [
+          buildMockExecutionTarget({
+            id: 'local',
+            kind: 'local-pty',
+            identity: 'test:local',
+            provider: createLocalPTYProvider(),
+          }),
+          buildMockExecutionTarget({
+            id: 'box',
+            kind: box.kind,
+            identity: 'test:box',
+            provider: box,
+          }),
+        ],
+      }),
+    });
 
-      stub.calls.push({ op: 'run', argv: spec.argv, cwd: spec.cwd });
+    const spawn = daemon.client.sendRequest('session.spawn', {
+      target: 'box',
+      workspace: { kind: 'git', url: ctx.upstream, ref: 'main' },
+    });
 
-      return runLocalCommand(spec, user);
-    },
-  };
+    await spawn.catch(() => null);
 
-  const daemon = await startTestDaemon({
-    prefix: 'atc-workspace-daemon-',
-    options: () => ({
-      adapter: buildMockAgentAdapter(),
-      gitTransports: ['https', 'ssh', 'http', 'file'],
-      workspaceRoots: { root, targetRoots: new Map() },
-      targets: [
-        buildMockExecutionTarget({
-          id: 'local',
-          kind: 'local-pty',
-          identity: 'test:local',
-          provider: createLocalPTYProvider(),
-        }),
-        buildMockExecutionTarget({
-          id: 'box',
-          kind: box.kind,
-          identity: 'test:box',
-          provider: box,
-        }),
-      ],
-    }),
-  });
+    expect(spawn).rejects.toBeInstanceOf(AtcError);
 
-  const spawn = daemon.client.sendRequest('session.spawn', {
-    target: 'box',
-    workspace: { kind: 'git', url: ctx.upstream, ref: 'main' },
-  });
+    expect(spawn).rejects.toMatchObject({
+      code: 'transfer_failed',
+      message: expect.toInclude('Permission denied'),
+    });
 
-  await spawn.catch(() => null);
-
-  expect(spawn).rejects.toBeInstanceOf(AtcError);
-
-  expect(spawn).rejects.toMatchObject({
-    code: 'transfer_failed',
-    message: expect.toInclude('Permission denied'),
-  });
-
-  expect(
-    stub.calls.filter(
-      (call) => call.op === 'run' && call.argv[0] === 'sh' && call.argv[4] === root,
-    ),
-  ).toStrictEqual([
-    {
-      op: 'run',
-      argv: ['sh', '-c', expect.toStartWith('mkdir -p'), 'sh', root, join(root, 'upstream-main')],
-      cwd: '/',
-    },
-  ]);
-});
+    expect(
+      box.calls.filter(
+        (call) => call.op === 'run' && call.argv[0] === 'sh' && call.argv[4] === root,
+      ),
+    ).toStrictEqual([
+      {
+        op: 'run',
+        argv: ['sh', '-c', expect.toStartWith('mkdir -p'), 'sh', root, join(root, 'upstream-main')],
+        cwd: '/',
+      },
+    ]);
+  },
+);
 
 test('it refuses a spawn without a cwd or a workspace as bad_args', async () => {
   const daemon = await startTestDaemon({
