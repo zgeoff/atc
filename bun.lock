@@ -565,7 +565,7 @@
     "@zgeoff/oxlint-config": "0.15.2",
     "@zgeoff/rig": "0.3.3",
     "@zgeoff/std": "0.4.5",
-    "@zgeoff/storyboard": "0.2.4",
+    "@zgeoff/storyboard": "0.2.5",
     "@zgeoff/testing": "0.5.4",
     "bun-pty": "0.6.0",
     "elysia": "2.0.0-rc.3",
@@ -1157,7 +1157,7 @@
 
     "@zgeoff/std": ["@zgeoff/std@0.4.5", "", {}, "sha512-Z2rD5v0OVXRZTa3Jh2I8zmx9znzvnAa/bC5Ai0NidPh+pfJGfDLmQIVZhshbGXPu/S/9SFdP/chDw+N5Pk/lzg=="],
 
-    "@zgeoff/storyboard": ["@zgeoff/storyboard@0.2.4", "", { "dependencies": { "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "peerDependencies": { "@zgeoff/rig": "0.3.8" }, "optionalPeers": ["@zgeoff/rig"], "bin": { "storyboard": "src/cli.ts" } }, "sha512-JmzwvF1kGLpDZD6DiVRXs0tHSgq8arNlJYFQzDOYWcLUxBb2j1w01gGc070ruRHgEfXpKHQfcXY3jq6OVKMsjQ=="],
+    "@zgeoff/storyboard": ["@zgeoff/storyboard@0.2.5", "", { "dependencies": { "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "peerDependencies": { "@zgeoff/rig": "0.3.9" }, "optionalPeers": ["@zgeoff/rig"], "bin": { "storyboard": "src/cli.ts" } }, "sha512-muIDuuiP4RK0bC3DJcTFo+JY73swhlpNR9hSMGa2mNzam4YD4Xp1Hb8G1lNCqyHaYM4+S54O2lOPj2esCtTQtQ=="],
 
     "@zgeoff/testing": ["@zgeoff/testing@0.5.4", "", { "dependencies": { "@zgeoff/std": "0.8.1", "bun-pty": "0.6.0" }, "peerDependencies": { "@mswjs/interceptors": ">=0.45.11 <0.46", "msw": ">=3.0.4 <4" }, "optionalPeers": ["@mswjs/interceptors", "msw"] }, "sha512-ouB8R9cYShJk84I+sOLX/DXejhKnK2c9jKlRpjH3H3lHRckJaAq2A9GV1Bewl+IRYxs3FVHR/RGpjfS0Jbe2RQ=="],
 
