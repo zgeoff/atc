@@ -38,6 +38,7 @@ function setupTest(config: SetupConfig) {
       log: mock<() => void>(),
       findAuthBinder: () => null,
     },
+    legacyBrokerPlaceholders: [],
   });
 
   return { registry, auth };

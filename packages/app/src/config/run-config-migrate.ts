@@ -1,12 +1,8 @@
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { systemClock } from '@zgeoff/std';
 import { PROCESS_IO } from '../cli/process-io';
-import type { ProcessIO } from '../cli/process-io';
 import { buildMigratedConfig } from './build-migrated-config';
-
-interface ConfigMigrateIO extends Pick<ProcessIO, 'print' | 'printError'> {
-  readonly printText: (text: string) => void;
-}
+import type { ConfigMigrateIO } from './types';
 
 const CONFIG_MIGRATE_IO: ConfigMigrateIO = {
   ...PROCESS_IO,
@@ -18,6 +14,7 @@ const CONFIG_MIGRATE_IO: ConfigMigrateIO = {
 export function runConfigMigrate(
   file: string,
   write: boolean,
+  legacyBrokerPlaceholders: readonly string[],
   io: ConfigMigrateIO = CONFIG_MIGRATE_IO,
 ): number {
   let text: string;
@@ -40,7 +37,7 @@ export function runConfigMigrate(
     return 1;
   }
 
-  const result = buildMigratedConfig(raw);
+  const result = buildMigratedConfig(raw, legacyBrokerPlaceholders);
 
   if (result.kind === 'unusable') {
     io.printError(`atc config migrate: ${file}: ${result.detail}`);

@@ -214,6 +214,7 @@ interface CreateSessionManagerOptions {
   readonly adapters?: readonly AgentAdapter[] | undefined;
   readonly targets?: readonly ExecutionTarget[] | undefined;
   readonly targetErrors?: readonly TargetConfigError[] | undefined;
+  readonly legacyBrokerPlaceholders: readonly string[];
   readonly events?: SessionManagerEvents | undefined;
 }
 
@@ -290,6 +291,7 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
     rollback,
     store: options.store,
     callbacks,
+    legacyBrokerPlaceholders: options.legacyBrokerPlaceholders,
   });
 
   const restorer = createSessionRestorer({ registry, fleet, callbacks });

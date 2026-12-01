@@ -7,12 +7,15 @@ import { SHIPPED_HARNESS_PLUGINS } from '../plugins/shipped-harness-plugins';
 import { buildMigratedConfig } from './build-migrated-config';
 
 test('it replaces the old agent keys with agents and the old source keys with sources, each at the position of the first one', () => {
-  const result = buildMigratedConfig({
-    leader: 'ctrl-a',
-    claudeBin: '/opt/claude',
-    dirs: { roots: ['/w'] },
-    grokArgs: ['--yolo'],
-  });
+  const result = buildMigratedConfig(
+    {
+      leader: 'ctrl-a',
+      claudeBin: '/opt/claude',
+      dirs: { roots: ['/w'] },
+      grokArgs: ['--yolo'],
+    },
+    [],
+  );
 
   expect(result).toStrictEqual({
     kind: 'migrated',
@@ -34,7 +37,7 @@ test('it replaces the old agent keys with agents and the old source keys with so
 });
 
 test('it appends agents when the file sets no old key', () => {
-  expect(buildMigratedConfig({ leader: 'ctrl-a' })).toStrictEqual({
+  expect(buildMigratedConfig({ leader: 'ctrl-a' }, [])).toStrictEqual({
     kind: 'migrated',
     text: `${JSON.stringify({ leader: 'ctrl-a', agents: { claude: {}, grok: {}, codex: {} } }, null, 2)}\n`,
     notes: [],
@@ -42,11 +45,14 @@ test('it appends agents when the file sets no old key', () => {
 });
 
 test('it writes a gateway that inherited the claude bin and args with them', () => {
-  const result = buildMigratedConfig({
-    claudeBin: '/opt/claude',
-    claudeArgs: ['--verbose'],
-    gateways: { zai: { baseURL: 'https://api.z.ai/api/anthropic', label: 'GLM', mark: 'x' } },
-  });
+  const result = buildMigratedConfig(
+    {
+      claudeBin: '/opt/claude',
+      claudeArgs: ['--verbose'],
+      gateways: { zai: { baseURL: 'https://api.z.ai/api/anthropic', label: 'GLM', mark: 'x' } },
+    },
+    [],
+  );
 
   invariant(result.kind === 'migrated', 'expected a migrated config');
 
@@ -63,26 +69,29 @@ test('it writes a gateway that inherited the claude bin and args with them', () 
 });
 
 test('it keeps a gateway and a profile that hold the deprecated placeholder, written with the current one', () => {
-  const result = buildMigratedConfig({
-    authProfiles: {
-      glm: {
-        secret: 'glm',
-        host: 'api.z.ai',
-        header: 'authorization',
-        scheme: 'bearer',
-        env: { GLM_TOKEN: 'imp-broker-placeholder' },
+  const result = buildMigratedConfig(
+    {
+      authProfiles: {
+        glm: {
+          secret: 'glm',
+          host: 'api.z.ai',
+          header: 'authorization',
+          scheme: 'bearer',
+          env: { GLM_TOKEN: 'old-broker-placeholder' },
+        },
       },
-    },
-    gateways: {
-      zai: {
-        baseURL: 'https://api.z.ai/api/anthropic',
-        auth: {
-          profiles: ['glm'],
-          placeholderEnv: { ANTHROPIC_AUTH_TOKEN: 'imp-broker-placeholder' },
+      gateways: {
+        zai: {
+          baseURL: 'https://api.z.ai/api/anthropic',
+          auth: {
+            profiles: ['glm'],
+            placeholderEnv: { ANTHROPIC_AUTH_TOKEN: 'old-broker-placeholder' },
+          },
         },
       },
     },
-  });
+    ['old-broker-placeholder'],
+  );
 
   expect(result).toStrictEqual({
     kind: 'migrated',
@@ -119,18 +128,21 @@ test('it keeps a gateway and a profile that hold the deprecated placeholder, wri
 });
 
 test('it leaves out a dropped gateway and notes the reason without a value', () => {
-  const result = buildMigratedConfig({
-    authProfiles: {
-      glm: { secret: 'glm', host: 'api.z.ai', header: 'authorization', scheme: 'basic' },
+  const result = buildMigratedConfig(
+    {
+      authProfiles: {
+        glm: { secret: 'glm', host: 'api.z.ai', header: 'authorization', scheme: 'basic' },
+      },
+      gateways: {
+        noURL: { label: 'x' },
+        claude: { baseURL: 'https://one.example.com' },
+        '': { baseURL: 'https://two.example.com' },
+        glm: { baseURL: 'https://api.z.ai/api/anthropic', auth: { profiles: ['glm'] } },
+        kept: { baseURL: 'https://kept.example.com', env: { TOKEN: 'sk-secret-value' } },
+      },
     },
-    gateways: {
-      noURL: { label: 'x' },
-      claude: { baseURL: 'https://one.example.com' },
-      '': { baseURL: 'https://two.example.com' },
-      glm: { baseURL: 'https://api.z.ai/api/anthropic', auth: { profiles: ['glm'] } },
-      kept: { baseURL: 'https://kept.example.com', env: { TOKEN: 'sk-secret-value' } },
-    },
-  });
+    [],
+  );
 
   invariant(result.kind === 'migrated', 'expected a migrated config');
 
@@ -187,7 +199,7 @@ test('it parses the migrated config into the entries the old keys gave', () => {
     },
   };
 
-  const result = buildMigratedConfig(legacy);
+  const result = buildMigratedConfig(legacy, []);
 
   invariant(result.kind === 'migrated', 'expected a migrated config');
 
@@ -236,7 +248,7 @@ test("it carries claudeAuth's MCP servers into the migrated claude entry", () =>
     },
   };
 
-  const result = buildMigratedConfig(legacy);
+  const result = buildMigratedConfig(legacy, []);
 
   invariant(result.kind === 'migrated', 'expected a migrated config');
 
@@ -278,12 +290,15 @@ test("it carries claudeAuth's MCP servers into the migrated claude entry", () =>
 });
 
 test('it takes the default for an old key of the wrong type', () => {
-  const result = buildMigratedConfig({
-    claudeBin: 7,
-    claudeArgs: 'not-an-array',
-    grokBin: 'my-grok',
-    grokArgs: ['--yolo', 3, null],
-  });
+  const result = buildMigratedConfig(
+    {
+      claudeBin: 7,
+      claudeArgs: 'not-an-array',
+      grokBin: 'my-grok',
+      grokArgs: ['--yolo', 3, null],
+    },
+    [],
+  );
 
   expect(result).toStrictEqual({
     kind: 'migrated',
@@ -293,14 +308,53 @@ test('it takes the default for an old key of the wrong type', () => {
 });
 
 test('it reports a file that already uses agents as current', () => {
-  expect(buildMigratedConfig({ agents: { claude: {} } })).toStrictEqual({
+  expect(buildMigratedConfig({ agents: { claude: {} } }, [])).toStrictEqual({
     kind: 'current',
     registries: ['agents'],
   });
 });
 
+test('it rewrites a legacy placeholder in a file that already uses agents', () => {
+  const result = buildMigratedConfig(
+    {
+      agents: { claude: {} },
+      authProfiles: {
+        glm: {
+          secret: 'glm',
+          host: 'api.z.ai',
+          header: 'authorization',
+          scheme: 'bearer',
+          env: { GLM_TOKEN: 'old-broker-placeholder' },
+        },
+      },
+    },
+    ['old-broker-placeholder'],
+  );
+
+  expect(result).toStrictEqual({
+    kind: 'migrated',
+    text: `${JSON.stringify(
+      {
+        agents: { claude: {} },
+        authProfiles: {
+          glm: {
+            secret: 'glm',
+            host: 'api.z.ai',
+            header: 'authorization',
+            scheme: 'bearer',
+            env: { GLM_TOKEN: 'broker-placeholder' },
+          },
+        },
+      },
+      null,
+      2,
+    )}\n`,
+    notes: [],
+  });
+});
+
 test('it refuses a mixed file with the keys it found', () => {
-  expect(buildMigratedConfig({ agents: {}, codexBin: 'x', gateways: {} })).toStrictEqual({
+  expect(buildMigratedConfig({ agents: {}, codexBin: 'x', gateways: {} }, [])).toStrictEqual({
     kind: 'unusable',
     detail:
       "codexBin and gateways cannot be set together with agents; move them into agents or run 'atc config migrate'",
@@ -308,18 +362,21 @@ test('it refuses a mixed file with the keys it found', () => {
 });
 
 test('it refuses a root that is not an object', () => {
-  expect(buildMigratedConfig([])).toStrictEqual({
+  expect(buildMigratedConfig([], [])).toStrictEqual({
     kind: 'unusable',
     detail: 'the root is an array, not an object',
   });
 });
 
 test('it drops a removed key from a file that already uses agents and notes it', () => {
-  const result = buildMigratedConfig({
-    agents: { claude: {} },
-    resumeInterruptedTurns: true,
-    leader: 'ctrl-a',
-  });
+  const result = buildMigratedConfig(
+    {
+      agents: { claude: {} },
+      resumeInterruptedTurns: true,
+      leader: 'ctrl-a',
+    },
+    [],
+  );
 
   expect(result).toStrictEqual({
     kind: 'migrated',
@@ -329,7 +386,10 @@ test('it drops a removed key from a file that already uses agents and notes it',
 });
 
 test('it drops a removed key while it moves the old agent keys into agents', () => {
-  const result = buildMigratedConfig({ claudeBin: '/opt/claude', resumeInterruptedTurns: false });
+  const result = buildMigratedConfig(
+    { claudeBin: '/opt/claude', resumeInterruptedTurns: false },
+    [],
+  );
 
   expect(result).toStrictEqual({
     kind: 'migrated',
@@ -339,11 +399,14 @@ test('it drops a removed key while it moves the old agent keys into agents', () 
 });
 
 test('it moves the old source keys into sources and drops a workspaces section they leave empty', () => {
-  const result = buildMigratedConfig({
-    agents: { claude: {} },
-    dirs: { roots: ['~/code'] },
-    workspaces: { githubOwner: 'acme-tools', sources: null },
-  });
+  const result = buildMigratedConfig(
+    {
+      agents: { claude: {} },
+      dirs: { roots: ['~/code'] },
+      workspaces: { githubOwner: 'acme-tools', sources: null },
+    },
+    [],
+  );
 
   expect(result).toStrictEqual({
     kind: 'migrated',
@@ -360,12 +423,15 @@ test('it moves the old source keys into sources and drops a workspaces section t
 });
 
 test('it writes sources in the place of workspaces when that section holds the first old key, and keeps its other keys', () => {
-  const result = buildMigratedConfig({
-    agents: { claude: {} },
-    workspaces: { root: '~/ws', sources: ['git'] },
-    leader: 'ctrl-a',
-    dirs: { roots: [] },
-  });
+  const result = buildMigratedConfig(
+    {
+      agents: { claude: {} },
+      workspaces: { root: '~/ws', sources: ['git'] },
+      leader: 'ctrl-a',
+      dirs: { roots: [] },
+    },
+    [],
+  );
 
   expect(result).toStrictEqual({
     kind: 'migrated',
@@ -384,10 +450,13 @@ test('it writes sources in the place of workspaces when that section holds the f
 });
 
 test('it notes each old source value it leaves out', () => {
-  const result = buildMigratedConfig({
-    agents: { claude: {} },
-    workspaces: { githubOwner: 'acme/tools', sources: ['forge', 'github'] },
-  });
+  const result = buildMigratedConfig(
+    {
+      agents: { claude: {} },
+      workspaces: { githubOwner: 'acme/tools', sources: ['forge', 'github'] },
+    },
+    [],
+  );
 
   expect(result).toStrictEqual({
     kind: 'migrated',
@@ -406,28 +475,28 @@ test.each([
   ],
   ['dirs', { sources: {}, dirs: { roots: ['~/code'] } }],
 ])('it refuses a file that sets sources beside the old key %s', (key, file) => {
-  expect(buildMigratedConfig({ agents: { claude: {} }, ...file })).toStrictEqual({
+  expect(buildMigratedConfig({ agents: { claude: {} }, ...file }, [])).toStrictEqual({
     kind: 'unusable',
     detail: `${key} cannot be set together with sources; move it into sources and remove it`,
   });
 });
 
 test('it reports a file that already uses agents and sources as current', () => {
-  expect(buildMigratedConfig({ agents: { claude: {} }, sources: { git: {} } })).toStrictEqual({
+  expect(buildMigratedConfig({ agents: { claude: {} }, sources: { git: {} } }, [])).toStrictEqual({
     kind: 'current',
     registries: ['agents', 'sources'],
   });
 });
 
 test('it reports a file that uses sources and sets no old key as current, without adding agents', () => {
-  expect(buildMigratedConfig({ sources: { git: {} } })).toStrictEqual({
+  expect(buildMigratedConfig({ sources: { git: {} } }, [])).toStrictEqual({
     kind: 'current',
     registries: ['sources'],
   });
 });
 
 test('it drops only the removed key from a file that uses sources and sets no old agent key', () => {
-  const result = buildMigratedConfig({ sources: { git: {} }, resumeInterruptedTurns: true });
+  const result = buildMigratedConfig({ sources: { git: {} }, resumeInterruptedTurns: true }, []);
 
   expect(result).toStrictEqual({
     kind: 'migrated',
@@ -437,7 +506,7 @@ test('it drops only the removed key from a file that uses sources and sets no ol
 });
 
 test('it moves the old agent keys of a file that uses sources into agents', () => {
-  const result = buildMigratedConfig({ sources: { git: {} }, codexBin: '/opt/codex' });
+  const result = buildMigratedConfig({ sources: { git: {} }, codexBin: '/opt/codex' }, []);
 
   expect(result).toStrictEqual({
     kind: 'migrated',

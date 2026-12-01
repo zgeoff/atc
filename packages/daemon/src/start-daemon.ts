@@ -244,6 +244,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
     adapters: opts.adapters ?? [],
     targets,
     targetErrors,
+    legacyBrokerPlaceholders: opts.legacyBrokerPlaceholders,
     events: {
       onBoot,
       onOutput: (session, data) => {

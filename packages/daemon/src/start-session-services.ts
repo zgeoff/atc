@@ -138,7 +138,9 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
 
   manager.records = records;
 
-  const authBinder = createRuntimeAuthBinder(store, () => clock.now());
+  const authBinder = createRuntimeAuthBinder(store, opts.legacyBrokerPlaceholders, () =>
+    clock.now(),
+  );
 
   manager.authBinder = authBinder;
 

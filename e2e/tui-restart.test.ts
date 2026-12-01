@@ -125,6 +125,7 @@ test('it stops a daemon on another protocol after the user confirms, and the man
 
   // The unit's manager starts the new daemon once the old one stops.
   const next = await startDaemon({
+    legacyBrokerPlaceholders: [],
     restoreFleetOnRestart: true,
     socketPath,
     reporterSocketPath: ctx.paths.socketPath,

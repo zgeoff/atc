@@ -31,6 +31,8 @@ export interface DaemonOptions {
 
   readonly targetErrors?: readonly TargetConfigError[];
 
+  readonly legacyBrokerPlaceholders: readonly string[];
+
   readonly principals?: ReadonlyMap<string, readonly string[]> | null;
 
   readonly dbPath: string;

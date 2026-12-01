@@ -56,7 +56,7 @@ async function setupTest(config: SetupTestConfig) {
     now: () => 0,
   });
 
-  const authBinder = createRuntimeAuthBinder(store);
+  const authBinder = createRuntimeAuthBinder(store, []);
   const stopMessageBridge = mock(() => Promise.resolve());
 
   const startMessageBridge = mock<SessionCallbacks['startMessageBridge']>(() =>
@@ -110,7 +110,17 @@ async function setupTest(config: SetupTestConfig) {
 
   const harnesses = createSessionHarnesses({ registry, fleet, killer, callbacks });
   const rollback = createSpawnRollback({ registry, fleet, claims, harnesses, callbacks });
-  const auth = createAuthSetup({ registry, fleet, claims, harnesses, rollback, store, callbacks });
+
+  const auth = createAuthSetup({
+    registry,
+    fleet,
+    claims,
+    harnesses,
+    rollback,
+    store,
+    callbacks,
+    legacyBrokerPlaceholders: [],
+  });
 
   const spawner = createSessionSpawner({
     registry,

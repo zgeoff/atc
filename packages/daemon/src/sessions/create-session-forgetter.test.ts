@@ -59,6 +59,7 @@ async function setupTest(config: SetupTestConfig) {
   const fleetWrites = buildStubHostHold();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: null,
     store: {
       ...store,

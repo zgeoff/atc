@@ -35,6 +35,7 @@ function setupTest() {
       dbPath: paths.dbFile,
       build: 'atc/test',
       targets: buildStubTargets([LOCAL_TARGET], { spawned: [] }),
+      legacyBrokerPlaceholders: [],
       log: () => {},
       clock,
     }),

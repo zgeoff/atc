@@ -67,6 +67,7 @@ async function setupTest(config: Readonly<{ targets?: readonly ExecutionTarget[]
   ];
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store,
     statusPath,
@@ -204,6 +205,7 @@ test('it keeps a sub-session under the session that resumed its parent agent ses
   const ctx = await setupTest();
 
   const restarted = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -276,6 +278,7 @@ test('it keeps a sub-session under a sub-session that resumed their parent agent
   const ctx = await setupTest();
 
   const restarted = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -354,6 +357,7 @@ test('it restores two crossed resumes with the earlier one top-level and the lat
   const ctx = await setupTest();
 
   const restarted = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -451,6 +455,7 @@ test('it starts no terminal on a later restore for a session an earlier restore 
   const headless = buildStubHeadlessRunner();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter({ planSpawn, headlessRunner: headless.runner }),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -523,6 +528,7 @@ test('it revives on a later restore a session an earlier restore left without a 
   });
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter({
       planSpawn,
       headlessRunner: () => {
@@ -598,6 +604,7 @@ test('it starts no terminal for a queued session whose headless turn starts whil
   const headless = buildStubHeadlessRunner();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter({ planSpawn, headlessRunner: headless.runner }),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -919,6 +926,7 @@ test('it restores the fleet with no terminal for each session whose agent is not
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter({ planAuthCheck: () => ['false'] }),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -992,6 +1000,7 @@ test('it logs a later session whose revive fails and leaves it without a termina
     });
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter({ planGuestSpawn }),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1071,6 +1080,7 @@ test('it logs a first session whose revive fails with a plain error and still re
   });
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter({ planGuestSpawn }),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1143,6 +1153,7 @@ test("it lists the plugin refusal of a session on a remote target once its agent
   const remote = buildStubMemoryProvider({ kind: 'remote-vm', remote: true });
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter({
       profile: {
         label: 'Claude',
@@ -1248,6 +1259,7 @@ test("it lists the plugin refusal of a local session whose agent's configured pl
   const local = buildStubMemoryProvider({ kind: 'local-pty' });
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter({
       profile: {
         label: 'Claude',
@@ -1333,6 +1345,7 @@ test('it lists and logs the refusal of a session whose remote VM refuses it with
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1395,6 +1408,7 @@ test('it revives a session on a later try once its remote VM stops refusing it',
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1457,6 +1471,7 @@ test('it waits for the last session a round started to boot before a retry start
   const runtime = createSessionRuntime();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1537,6 +1552,7 @@ test('it leaves stopped a refused session a caller stops while its retry readies
   const clock = buildStubClock(Date.now());
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1606,6 +1622,7 @@ test('it leaves stopped a session a caller stops while a try its remote VM then 
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1679,6 +1696,7 @@ test('it revives on a later restore a session an earlier restore left without a 
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1741,6 +1759,7 @@ test('it never adopts a terminal for a live headless run a later restore finds l
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1813,6 +1832,7 @@ test('it restores and persists a live legacy cloud session after an image change
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1882,6 +1902,7 @@ test('it keeps a cloud session usable after the image changes under a versioned 
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1946,6 +1967,7 @@ test('it leaves a missing legacy remote VM refused instead of creating a replace
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -2006,6 +2028,7 @@ test('it restores a listed legacy session when its remote VM becomes reachable o
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -2078,6 +2101,7 @@ test('it lists the adoption refusal in place of a stale binding refusal once the
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -2146,6 +2170,7 @@ test('it starts no harness once the daemon stopped before the restore began', as
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -2193,6 +2218,7 @@ test('it starts no harness once the daemon stops while the first one starts', as
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -2250,6 +2276,7 @@ test('it starts no harness for a queued session once the daemon stops during its
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,

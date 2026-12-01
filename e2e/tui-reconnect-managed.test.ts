@@ -22,6 +22,7 @@ async function setupTest() {
   writeFileSync(join(unitDir, 'atc-daemon.service'), '[Service]\nExecStart=atc daemon\n');
 
   const first = await startDaemon({
+    legacyBrokerPlaceholders: [],
     socketPath,
     reporterSocketPath: harness.paths.socketPath,
     dbPath: harness.paths.dbFile,

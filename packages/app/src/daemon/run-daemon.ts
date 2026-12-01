@@ -5,7 +5,6 @@ import {
   daemonSocketPath,
   dbFile,
   eventsSocketPath,
-  loadConfig,
   mcpAuthDBFile,
   socketPath,
 } from '@atc/config';
@@ -17,9 +16,10 @@ import type { HostServices } from '@atc/plugin-api';
 import { registerRefusedSQLiteName } from '@atc/store/sqlite';
 import { resolveHomeDir, resolveStateDir } from '@atcx/contract/light';
 import { buildAgentAdapters } from '../agents/build-agent-adapters';
+import { buildShippedDaemonOptions } from '../plugins/build-shipped-daemon-options';
 import { createShippedExecutionProvider } from '../plugins/create-shipped-execution-provider';
 import { loadExecutionPlugins } from '../plugins/load-execution-plugins';
-import { SHIPPED_HARNESS_PLUGINS } from '../plugins/shipped-harness-plugins';
+import { loadShippedConfig } from '../plugins/load-shipped-config';
 import { createBuiltinSources } from '../sources/create-builtin-sources';
 import { formatDaemonConfigProblems } from './format-daemon-config-problems';
 import { parseDaemonOverrides } from './parse-daemon-overrides';
@@ -53,7 +53,7 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
 
   const hostServices = await invocation.loadHostServices();
 
-  const config = loadConfig(SHIPPED_HARNESS_PLUGINS);
+  const config = loadShippedConfig();
 
   const plugins = await loadExecutionPlugins(config.targets);
 
@@ -87,34 +87,39 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
   let handle: Awaited<ReturnType<typeof startDaemon>>;
 
   try {
-    handle = await startDaemon({
-      socketPath: daemonSocketPath,
-      reporterSocketPath: socketPath,
-      eventsSocketPath,
-      build: hostServices.build,
-      adapters,
-      defaultAgent: config.defaultAgent,
-      dbPath: dbFile,
-      pidPath: daemonPidFile,
-      hooks: config.hooks,
-      targets: built.targets,
-      defaultTarget: config.defaultTarget,
-      targetErrors,
-      principals: config.principals,
-      sources: sources.sources,
-      gitTransports: config.workspaces.gitTransports,
-      gitCredentials: config.workspaces.gitCredentials,
-      workspaceRoots: { root: config.workspaces.root, targetRoots: config.workspaces.targetRoots },
-      workspaceCleanup: config.workspaces.cleanup,
-      ...(listen === null || invocation.tokenFile === null
-        ? {}
-        : { listen: { host: listen.host, port: listen.port, tokenFile: invocation.tokenFile } }),
-      restoreFleetOnRestart: config.restoreFleetOnRestart,
-      ...parseDaemonOverrides(invocation.env),
-      onQuit: () => {
-        void stderrLog.stop().then(() => process.exit(0));
-      },
-    });
+    handle = await startDaemon(
+      buildShippedDaemonOptions({
+        socketPath: daemonSocketPath,
+        reporterSocketPath: socketPath,
+        eventsSocketPath,
+        build: hostServices.build,
+        adapters,
+        defaultAgent: config.defaultAgent,
+        dbPath: dbFile,
+        pidPath: daemonPidFile,
+        hooks: config.hooks,
+        targets: built.targets,
+        defaultTarget: config.defaultTarget,
+        targetErrors,
+        principals: config.principals,
+        sources: sources.sources,
+        gitTransports: config.workspaces.gitTransports,
+        gitCredentials: config.workspaces.gitCredentials,
+        workspaceRoots: {
+          root: config.workspaces.root,
+          targetRoots: config.workspaces.targetRoots,
+        },
+        workspaceCleanup: config.workspaces.cleanup,
+        ...(listen === null || invocation.tokenFile === null
+          ? {}
+          : { listen: { host: listen.host, port: listen.port, tokenFile: invocation.tokenFile } }),
+        restoreFleetOnRestart: config.restoreFleetOnRestart,
+        ...parseDaemonOverrides(invocation.env),
+        onQuit: () => {
+          void stderrLog.stop().then(() => process.exit(0));
+        },
+      }),
+    );
   } catch (error) {
     // The start releases everything it held before it throws these codes (a second daemon holds
     // the state directory, or the listener was refused), so a message and exit 1 are enough.
@@ -136,7 +141,7 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
     runConfigReload({
       handle,
       probeConfigFile: () => existsSync(configFile),
-      loadConfig: () => loadConfig(SHIPPED_HARNESS_PLUGINS),
+      loadConfig: () => loadShippedConfig(),
       buildAdapters: (reloaded) =>
         buildAgentAdapters(reloaded, hostServices, startClaudeHeadlessRun),
       writeLine: (line) => {

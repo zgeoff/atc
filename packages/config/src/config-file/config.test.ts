@@ -252,7 +252,7 @@ test('#parseConfig loads exactly the sources a sources map holds, in its order, 
     buildStubHarnessPlugins(),
     { sources: { dirs: { roots: ['~/code'] }, git: {} } },
     '/c.json',
-    '/home/someone',
+    { home: '/home/someone' },
   );
 
   expect({
@@ -286,7 +286,7 @@ test('#parseConfig builds the sources from the old keys as before, with a deprec
       workspaces: { sources: ['git', 'dirs'] },
     },
     '/c.json',
-    '/home/someone',
+    { home: '/home/someone' },
   );
 
   expect({
@@ -374,7 +374,7 @@ test('#parseConfig expands a leading tilde in a hook dir to the home', () => {
     buildStubHarnessPlugins(),
     { hooks: { SessionAttached: [{ command: 'ork focus', directory: '~/w' }] } },
     '/c.json',
-    '/home/someone',
+    { home: '/home/someone' },
   );
 
   expect(config.hooks).toStrictEqual({
@@ -508,7 +508,7 @@ test('#parseConfig reads the daemons a config sets, expanding a token file under
       },
     },
     '/home/a/.config/atc/config.json',
-    '/home/a',
+    { home: '/home/a' },
   );
 
   expect(config).toMatchObject({
@@ -961,17 +961,22 @@ test('#parseConfig reads restoreFleetOnRestart set to false', () => {
 });
 
 test('#parseConfig loads a config that holds the old placeholder with one deprecation warning', () => {
-  const config = parseConfig(buildStubHarnessPlugins(), {
-    authProfiles: {
-      vault: {
-        secret: 'vault-token',
-        host: 'vault.example.com',
-        header: 'authorization',
-        scheme: 'bearer',
-        env: { VAULT_TOKEN: 'imp-broker-placeholder', VAULT_SECRET: 'imp-broker-placeholder' },
+  const config = parseConfig(
+    buildStubHarnessPlugins(),
+    {
+      authProfiles: {
+        vault: {
+          secret: 'vault-token',
+          host: 'vault.example.com',
+          header: 'authorization',
+          scheme: 'bearer',
+          env: { VAULT_TOKEN: 'old-broker-placeholder', VAULT_SECRET: 'old-broker-placeholder' },
+        },
       },
     },
-  });
+    undefined,
+    { legacyBrokerPlaceholders: ['old-broker-placeholder'] },
+  );
 
   expect(config.authProfileErrors).toStrictEqual([]);
 
@@ -981,18 +986,50 @@ test('#parseConfig loads a config that holds the old placeholder with one deprec
   });
 
   expect(config.deprecations).toStrictEqual([
-    'config.json holds the placeholder imp-broker-placeholder, which atc reads as broker-placeholder; write broker-placeholder instead, since a later release stops reading the old value',
+    'config.json holds the placeholder old-broker-placeholder, which atc reads as broker-placeholder; write broker-placeholder instead, since a later release stops reading the old value',
+  ]);
+});
+
+test('#parseConfig reads each placeholder of the legacy list as the current placeholder', () => {
+  const config = parseConfig(
+    buildStubHarnessPlugins(),
+    {
+      authProfiles: {
+        vault: {
+          secret: 'vault-token',
+          host: 'vault.example.com',
+          header: 'authorization',
+          scheme: 'bearer',
+          env: { VAULT_TOKEN: 'older-broker-placeholder' },
+        },
+      },
+    },
+    undefined,
+    { legacyBrokerPlaceholders: ['old-broker-placeholder', 'older-broker-placeholder'] },
+  );
+
+  expect(config.authProfiles.get('vault')?.env).toStrictEqual({
+    VAULT_TOKEN: 'broker-placeholder',
+  });
+
+  expect(config.deprecations).toStrictEqual([
+    'config.json holds the placeholder older-broker-placeholder, which atc reads as broker-placeholder; write broker-placeholder instead, since a later release stops reading the old value',
   ]);
 });
 
 test('#parseConfig keeps a secret name equal to the deprecated placeholder as written', () => {
-  const config = parseConfig(buildStubHarnessPlugins(), {
-    authProfiles: { github: { secret: 'imp-broker-placeholder', kind: 'github' } },
-  });
+  const config = parseConfig(
+    buildStubHarnessPlugins(),
+    {
+      authProfiles: { github: { secret: 'old-broker-placeholder', kind: 'github' } },
+    },
+    undefined,
+    { legacyBrokerPlaceholders: ['old-broker-placeholder'] },
+  );
 
   expect(config.authProfiles.get('github')).toStrictEqual({
     name: 'github',
-    secret: 'imp-broker-placeholder',
+    secret: 'old-broker-placeholder',
     kind: 'github',
     env: {},
     dependencies: [],
@@ -1098,12 +1135,11 @@ test('#loadConfig writes the default config when the file is missing', () => {
   const ctx = setupTest();
   const file = join(ctx.directory, 'config.json');
 
-  loadConfig(
-    buildStubHarnessPlugins(),
-    file,
-    join(ctx.directory, 'home'),
-    join(ctx.directory, 'state'),
-  );
+  loadConfig(buildStubHarnessPlugins(), file, {
+    legacyBrokerPlaceholders: [],
+    home: join(ctx.directory, 'home'),
+    state: join(ctx.directory, 'state'),
+  });
 
   expect(JSON.parse(readFileSync(file, 'utf8'))).toStrictEqual({
     agents: { claude: {} },
@@ -1125,12 +1161,11 @@ test('#loadConfig writes the default config when the file is missing', () => {
 test('#loadConfig leaves only the config file in its directory after it writes the default config', () => {
   const ctx = setupTest();
 
-  loadConfig(
-    buildStubHarnessPlugins(),
-    join(ctx.directory, 'atc', 'config.json'),
-    join(ctx.directory, 'home'),
-    join(ctx.directory, 'state'),
-  );
+  loadConfig(buildStubHarnessPlugins(), join(ctx.directory, 'atc', 'config.json'), {
+    legacyBrokerPlaceholders: [],
+    home: join(ctx.directory, 'home'),
+    state: join(ctx.directory, 'state'),
+  });
 
   expect(readdirSync(join(ctx.directory, 'atc'))).toStrictEqual(['config.json']);
 });
@@ -1139,12 +1174,11 @@ test('#loadConfig returns the defaults when the file is missing', () => {
   const ctx = setupTest();
 
   expect(
-    loadConfig(
-      buildStubHarnessPlugins(),
-      join(ctx.directory, 'config.json'),
-      join(ctx.directory, 'home'),
-      join(ctx.directory, 'state'),
-    ),
+    loadConfig(buildStubHarnessPlugins(), join(ctx.directory, 'config.json'), {
+      legacyBrokerPlaceholders: [],
+      home: join(ctx.directory, 'home'),
+      state: join(ctx.directory, 'state'),
+    }),
   ).toStrictEqual({
     agents: [
       {
@@ -1205,12 +1239,11 @@ test('#loadConfig reads an existing file against the home it is given', () => {
   );
 
   expect(
-    loadConfig(
-      buildStubHarnessPlugins(),
-      file,
-      join(ctx.directory, 'home'),
-      join(ctx.directory, 'state'),
-    ),
+    loadConfig(buildStubHarnessPlugins(), file, {
+      legacyBrokerPlaceholders: [],
+      home: join(ctx.directory, 'home'),
+      state: join(ctx.directory, 'state'),
+    }),
   ).toStrictEqual({
     agents: [
       {
@@ -1258,12 +1291,11 @@ test('#loadConfig creates the state directory it is given', () => {
   const ctx = setupTest();
   const state = join(ctx.directory, 'state', 'atc');
 
-  loadConfig(
-    buildStubHarnessPlugins(),
-    join(ctx.directory, 'config.json'),
-    join(ctx.directory, 'home'),
+  loadConfig(buildStubHarnessPlugins(), join(ctx.directory, 'config.json'), {
+    legacyBrokerPlaceholders: [],
+    home: join(ctx.directory, 'home'),
     state,
-  );
+  });
 
   expect(readdirSync(state)).toBeEmpty();
 });
@@ -1274,12 +1306,11 @@ test('#loadConfig never overwrites an existing file it cannot use', () => {
 
   writeFileSync(file, '{ "agents": ');
 
-  loadConfig(
-    buildStubHarnessPlugins(),
-    file,
-    join(ctx.directory, 'home'),
-    join(ctx.directory, 'state'),
-  );
+  loadConfig(buildStubHarnessPlugins(), file, {
+    legacyBrokerPlaceholders: [],
+    home: join(ctx.directory, 'home'),
+    state: join(ctx.directory, 'state'),
+  });
 
   expect(readFileSync(file, 'utf8')).toBe('{ "agents": ');
 });
@@ -1291,12 +1322,11 @@ test('#loadConfig leaves every target unusable when the file cannot be read', ()
   mkdirSync(file);
 
   expect(
-    loadConfig(
-      buildStubHarnessPlugins(),
-      file,
-      join(ctx.directory, 'home'),
-      join(ctx.directory, 'state'),
-    ),
+    loadConfig(buildStubHarnessPlugins(), file, {
+      legacyBrokerPlaceholders: [],
+      home: join(ctx.directory, 'home'),
+      state: join(ctx.directory, 'state'),
+    }),
   ).toStrictEqual({
     agents: [
       {
@@ -1351,12 +1381,11 @@ test('#loadConfig leaves every target unusable when the file is not valid JSON',
   writeFileSync(file, '{ "agents": ');
 
   expect(
-    loadConfig(
-      buildStubHarnessPlugins(),
-      file,
-      join(ctx.directory, 'home'),
-      join(ctx.directory, 'state'),
-    ),
+    loadConfig(buildStubHarnessPlugins(), file, {
+      legacyBrokerPlaceholders: [],
+      home: join(ctx.directory, 'home'),
+      state: join(ctx.directory, 'state'),
+    }),
   ).toStrictEqual({
     agents: [
       {

@@ -87,24 +87,11 @@
         "packages/app/src/{agents,auth,config,daemon,daemon-connection,events,gateway,mcp,message-get,remote-daemon,send,service-token,sources,test-utils,tui,workspaces}/**",
         "packages/app/src/cli/{build,create,format,process,run-atc,run-command,types}*",
         "packages/app/src/cli/run-session-action.ts",
-        "packages/app/src/plugins/{build-harness-plugins,create-plugin-contract,create-provider-state-dir,create-shipped-execution-provider,load-execution-plugins,pick-provider-state-dir,shipped-harness-plugins}.ts"
+        "packages/app/src/plugins/{build-harness-plugins,build-shipped-daemon-options,create-plugin-contract,create-provider-state-dir,create-shipped-execution-provider,load-execution-plugins,load-shipped-config,pick-provider-state-dir,run-shipped-config-migrate,shipped-harness-plugins,types}.ts"
       ],
       "rules": {
         "zgeoff/no-restricted-words": ["error", { "words": ["imp", "impd", "impz"] }]
       }
-    },
-    {
-      // the deprecation code reads the old broker placeholder, which names imp
-      "files": ["packages/config/src/config-file/build-current-placeholder-config.ts"],
-      "rules": { "zgeoff/no-restricted-words": "off" }
-    },
-    {
-      // these tests read the stored broker placeholder, which names imp
-      "files": [
-        "packages/app/src/config/build-migrated-config.test.ts",
-        "packages/config/src/config-file/config.test.ts"
-      ],
-      "rules": { "zgeoff/no-restricted-words": "off" }
     }
   ],
   "ignorePatterns": [".claude/**", ".agents/skills/**", "docs/design/**", "mods/**"]

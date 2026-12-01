@@ -17,6 +17,7 @@ async function setupTest() {
   registerTestCleanup(() => store.stop());
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),

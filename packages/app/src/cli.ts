@@ -139,10 +139,9 @@ const ATC_CLI_IO: ATCCLIIO = {
     await grants.runGrants(revoke);
   },
   runConfigMigrate: async (file, write) => {
-    const migrate = await import('./config/run-config-migrate');
-    const config = await import('@atc/config');
+    const shippedMigrate = await import('./plugins/run-shipped-config-migrate');
 
-    const code = migrate.runConfigMigrate(file ?? config.configFile, write);
+    const code = shippedMigrate.runShippedConfigMigrate(file, write);
 
     if (code !== 0) {
       process.exit(code);
@@ -299,11 +298,11 @@ async function loadHostServices(): Promise<HostServices> {
 
 async function readConfiguredDaemon(name: string, command: string): Promise<RemoteDaemon | null> {
   const config = await import('@atc/config');
-  const harnessPlugins = await import('./plugins/shipped-harness-plugins');
+  const shippedConfig = await import('./plugins/load-shipped-config');
   const reader = await import('./daemon-connection/read-named-daemon');
 
   return reader.readNamedDaemon(name, command, {
-    loadConfig: () => config.loadConfig(harnessPlugins.SHIPPED_HARNESS_PLUGINS),
+    loadConfig: () => shippedConfig.loadShippedConfig(),
     configFile: config.configFile,
     io: PROCESS_IO,
   });
@@ -314,7 +313,7 @@ async function readSendDependencies() {
   const opener = await import('./send/open-send-connection');
   const config = await import('@atc/config');
   const host = await import('@atc/config/host');
-  const harnessPlugins = await import('./plugins/shipped-harness-plugins');
+  const shippedConfig = await import('./plugins/load-shipped-config');
   const resolver = await import('./remote-daemon/resolve-remote-daemon');
   const std = await import('@zgeoff/std');
   const hostServices = await resolveHostServices();
@@ -326,11 +325,7 @@ async function readSendDependencies() {
         build: hostServices.build,
         session: readSessionEnv(process.env).sessionID,
         resolveDaemon: (name) =>
-          resolver.resolveRemoteDaemon(
-            config.loadConfig(harnessPlugins.SHIPPED_HARNESS_PLUGINS),
-            name,
-            config.configFile,
-          ),
+          resolver.resolveRemoteDaemon(shippedConfig.loadShippedConfig(), name, config.configFile),
       }),
     clock: std.systemClock,
     io: PROCESS_IO,

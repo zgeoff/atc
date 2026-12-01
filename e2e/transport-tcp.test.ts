@@ -964,6 +964,7 @@ test('it refuses to start a listener on an address outside the allowed ranges', 
 
   expect(
     startDaemon({
+      legacyBrokerPlaceholders: [],
       socketPath: ctx.socketPath,
       reporterSocketPath: ctx.reporterSocketPath,
       build: 'atc/test-build',
@@ -983,6 +984,7 @@ test('it refuses to start a listener whose token file holds a short token', () =
 
   expect(
     startDaemon({
+      legacyBrokerPlaceholders: [],
       socketPath: ctx.socketPath,
       reporterSocketPath: ctx.reporterSocketPath,
       build: 'atc/test-build',
@@ -1026,6 +1028,7 @@ test('it logs no listener start when the TCP listener cannot bind', async () => 
   writeFileSync(ctx.tokenFile, `${'a'.repeat(32)}\n`);
 
   const started = startDaemon({
+    legacyBrokerPlaceholders: [],
     socketPath: ctx.socketPath,
     reporterSocketPath: ctx.reporterSocketPath,
     build: 'atc/test-build',
@@ -1465,6 +1468,7 @@ test('it refuses a listener whose port another socket holds', () => {
 
   expect(
     startDaemon({
+      legacyBrokerPlaceholders: [],
       socketPath: ctx.socketPath,
       reporterSocketPath: ctx.reporterSocketPath,
       build: 'atc/test-build',
@@ -1491,6 +1495,7 @@ test('it releases the daemon lock and leaves no socket or record behind when the
   writeFileSync(ctx.tokenFile, `${'a'.repeat(32)}\n`);
 
   const started = startDaemon({
+    legacyBrokerPlaceholders: [],
     socketPath: ctx.socketPath,
     reporterSocketPath: ctx.reporterSocketPath,
     build: 'atc/test-build',

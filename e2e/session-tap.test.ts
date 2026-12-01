@@ -23,6 +23,7 @@ async function setupTest() {
   const paths = resolvePaths(env);
 
   const daemon = await startDaemon({
+    legacyBrokerPlaceholders: [],
     socketPath: paths.daemonSocketPath,
     reporterSocketPath: join(temporaryDirectory.path, 'reporter.sock'),
     build: 'atc/test-build',

@@ -20,6 +20,7 @@ async function main() {
     reporterSocketPath: join(directory, 'reporter.sock'),
     build: 'atc/test-build',
     targets: [],
+    legacyBrokerPlaceholders: [],
     adapter: buildMockAgentAdapter({
       takesMessages: true,
       planHookEvents: () => ({ events: [{ kind: 'working' }] }),

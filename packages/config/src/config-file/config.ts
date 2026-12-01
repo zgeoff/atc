@@ -113,12 +113,19 @@ const DEFAULTS: Omit<
   deprecations: [],
 };
 
+interface ConfigContext {
+  readonly home?: string;
+  readonly state?: string;
+  readonly legacyBrokerPlaceholders: readonly string[];
+}
+
 export function loadConfig(
   plugins: readonly AgentConfigPlugin[],
-  file: string = configFile,
-  home: string = resolveHomeDir(),
-  state: string = stateDir,
+  file: string,
+  context: ConfigContext,
 ): Config {
+  const state = context.state ?? stateDir;
+
   // Every atc process writes under the state directory; a failure here
   // comes back from the first write into it. It may hold the daemon's
   // sockets, so each directory this creates is its owner's alone.
@@ -154,7 +161,7 @@ export function loadConfig(
     return buildUnusableConfig(plugins, 'config_malformed', file, 'the file is not valid JSON');
   }
 
-  return parseConfig(plugins, raw, file, home);
+  return parseConfig(plugins, raw, file, context);
 }
 
 const FIRST_RUN_AGENTS = { claude: {} };
@@ -245,8 +252,11 @@ export function parseConfig(
   plugins: readonly AgentConfigPlugin[],
   raw: unknown,
   file: string = configFile,
-  home: string = resolveHomeDir(),
+  context: Partial<Pick<ConfigContext, 'home' | 'legacyBrokerPlaceholders'>> = {},
 ): Config {
+  const home = context.home ?? resolveHomeDir();
+  const legacyBrokerPlaceholders = context.legacyBrokerPlaceholders ?? [];
+
   if (!isRecord(raw) || Array.isArray(raw)) {
     return buildUnusableConfig(
       plugins,
@@ -256,7 +266,7 @@ export function parseConfig(
     );
   }
 
-  const replacement = buildCurrentPlaceholderConfig(raw);
+  const replacement = buildCurrentPlaceholderConfig(raw, legacyBrokerPlaceholders);
   const parsed = CONFIG_FILE_SCHEMA.safeParse(replacement.config);
 
   if (!parsed.success) {

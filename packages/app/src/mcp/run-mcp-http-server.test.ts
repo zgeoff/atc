@@ -43,6 +43,7 @@ async function setupTest() {
   const socketPath = join(temporaryDirectory.path, 'atc-daemon.sock');
 
   const daemon = await startDaemon({
+    legacyBrokerPlaceholders: [],
     socketPath,
     reporterSocketPath: join(temporaryDirectory.path, 'reporter.sock'),
     build: 'atc/test-build',

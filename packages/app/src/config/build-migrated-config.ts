@@ -19,7 +19,10 @@ type MigratedConfig =
   | { readonly kind: 'current'; readonly registries: readonly string[] }
   | { readonly kind: 'unusable'; readonly detail: string };
 
-export function buildMigratedConfig(file: unknown): MigratedConfig {
+export function buildMigratedConfig(
+  file: unknown,
+  legacyBrokerPlaceholders: readonly string[],
+): MigratedConfig {
   if (!isRecord(file) || Array.isArray(file)) {
     return {
       kind: 'unusable',
@@ -29,7 +32,8 @@ export function buildMigratedConfig(file: unknown): MigratedConfig {
 
   // the migrated file must hold atc's current placeholder, so the parse uses that one and keeps
   // each entry that still holds the deprecated placeholder as written
-  const raw = buildCurrentPlaceholderConfig(file).config;
+  const replaced = buildCurrentPlaceholderConfig(file, legacyBrokerPlaceholders);
+  const raw = replaced.config;
   const present = Object.keys(raw).filter((key) => LEGACY_AGENT_KEYS.includes(key));
   const removed = REMOVED_CONFIG_KEYS.filter((key) => Object.hasOwn(raw, key));
   const legacySources = buildLegacySources(raw);
@@ -52,7 +56,12 @@ export function buildMigratedConfig(file: unknown): MigratedConfig {
   // a file with either registry and no old agent key already reads its agents the way atc does
   const movesAgents = present.length > 0 || registries.length === 0;
 
-  if (!movesAgents && firstSourceKey === undefined && removed.length === 0) {
+  if (
+    !movesAgents &&
+    firstSourceKey === undefined &&
+    removed.length === 0 &&
+    replaced.warning === null
+  ) {
     return { kind: 'current', registries };
   }
 

@@ -1,3 +1,4 @@
+export * from './auth/build-auth-binding';
 export * from './auth/create-runtime-auth-binder';
 export * from './start-daemon';
 export type * from './daemon-handle';

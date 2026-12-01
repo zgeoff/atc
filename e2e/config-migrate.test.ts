@@ -123,3 +123,48 @@ test.each([
     }).toStrictEqual({ text: original, files: ['config.json'] });
   },
 );
+
+test('it rewrites the placeholder that an earlier release wrote to the current placeholder with --write', async () => {
+  const ctx = setupTest();
+  const file = join(ctx.directory, 'config.json');
+
+  writeFileSync(
+    file,
+    JSON.stringify({
+      agents: { claude: {} },
+      authProfiles: {
+        vault: {
+          secret: 'vault-token',
+          host: 'vault.example.com',
+          header: 'authorization',
+          scheme: 'bearer',
+          env: { VAULT_TOKEN: 'imp-broker-placeholder' },
+        },
+      },
+    }),
+  );
+
+  const migrated = await runATC({
+    command: resolveATCCommand(),
+    args: ['config', 'migrate', '--file', file, '--write'],
+    home: ctx.directory,
+  });
+
+  expect({ stderr: migrated.stderr, code: migrated.exitCode }).toStrictEqual({
+    stderr: '',
+    code: 0,
+  });
+
+  expect(JSON.parse(readFileSync(file, 'utf8'))).toStrictEqual({
+    agents: { claude: {} },
+    authProfiles: {
+      vault: {
+        secret: 'vault-token',
+        host: 'vault.example.com',
+        header: 'authorization',
+        scheme: 'bearer',
+        env: { VAULT_TOKEN: 'broker-placeholder' },
+      },
+    },
+  });
+});

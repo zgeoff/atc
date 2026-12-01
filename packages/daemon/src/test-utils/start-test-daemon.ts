@@ -34,6 +34,7 @@ type TestDaemonOptions = Omit<
   | 'statusPath'
   | 'build'
   | 'targets'
+  | 'legacyBrokerPlaceholders'
 > & { readonly targets?: DaemonOptions['targets'] };
 
 type TestDaemonOptionsBuilder = (
@@ -156,6 +157,7 @@ export async function startTestDaemon(config: TestDaemonConfig = {}): Promise<Te
         logs.push(line);
       },
       ...options,
+      legacyBrokerPlaceholders: [],
       targets:
         options.targets ??
         config.defaultTargets?.() ??

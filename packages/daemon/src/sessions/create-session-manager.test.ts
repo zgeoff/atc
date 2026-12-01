@@ -32,6 +32,7 @@ async function setupTest() {
 
   const startSessionEnd = async () => {
     const manager = createSessionManager({
+      legacyBrokerPlaceholders: [],
       fallback: buildMockAgentAdapter(),
       store,
       statusPath: join(temporaryDirectory.path, 'status.json'),
@@ -84,6 +85,7 @@ test('it pins a sub-session on its own and leaves its parent unpinned', async ()
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -136,6 +138,7 @@ test("it refuses to pin a sub-session that runs in its parent's host and leaves 
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -188,6 +191,7 @@ test('it detaches a sub-session and leaves its former parent pinned', async () =
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -242,6 +246,7 @@ test("it refuses to detach a sub-session that runs in its parent's host and leav
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -295,6 +300,7 @@ test('it pins a sub-session in the update that detaches it', async () => {
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -346,6 +352,7 @@ test('it persists a detached sub-session as top-level', async () => {
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -421,6 +428,7 @@ test('it pins a parent that has a sub-session', async () => {
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -469,6 +477,7 @@ test("it keeps a finished turn's last message as the session result", async () =
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -528,6 +537,7 @@ test('it keeps a name the agent set and reports the rename it skipped', async ()
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -581,6 +591,7 @@ test('it reads no name for a remote session whose target changed since it was bo
   const loadName = mock<AgentAdapter['loadName']>(() => Promise.resolve(null));
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -630,6 +641,7 @@ test('it truncates a stored result past 16 KiB', async () => {
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -676,6 +688,7 @@ test('it persists the transcript path its hooks report', async () => {
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -741,6 +754,7 @@ test('it keeps a crashed sibling restorable as live when another session finishe
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -832,6 +846,7 @@ test('it lets go of each harness when disposed', async () => {
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -864,6 +879,7 @@ test('it allows a second disposal', async () => {
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -899,6 +915,7 @@ test('it gives the boot handler it was built with the first spawn on the harness
   const onBoot = mock<(session: Session, cols: number, rows: number) => void>();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -936,6 +953,7 @@ test('it gives the event handler it was built with a session restored at daemon 
   const onEvent = mock<(kind: SessionEventKind, session: Session) => void>();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -973,6 +991,7 @@ test("it reports a session's harness as running while a failed spawn's kill of i
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1108,6 +1127,7 @@ test('it keeps a failed turn as an error on attach, with the error text', async 
   };
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1155,6 +1175,7 @@ test('it keeps a session blocked on a permission prompt after attach', async () 
   };
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1207,6 +1228,7 @@ test('it moves a finished turn to idle on attach', async () => {
   };
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1251,6 +1273,7 @@ test('it moves a finished turn to idle when the session is acknowledged', async 
   };
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1295,6 +1318,7 @@ test('it leaves a blocked session blocked when it is acknowledged', async () => 
   };
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1339,6 +1363,7 @@ test('it leaves a finished turn done while the owner is not looking', async () =
   };
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1382,6 +1407,7 @@ test('it leaves a turn that ends under the focused session idle', async () => {
   };
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1431,6 +1457,7 @@ test.each([
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1473,6 +1500,7 @@ test.each([
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1525,6 +1553,7 @@ test('it keeps the error text of a failed turn through a later notice that sets 
   };
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1582,6 +1611,7 @@ test('it shows a permission notification that follows a failed turn', async () =
   };
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1634,6 +1664,7 @@ test('it moves a failed session to working when the next prompt is submitted', a
   };
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,

@@ -11,8 +11,11 @@ const STORED_BINDING_SCHEMA = z.object({
   telemetryHost: z.string().nullable().default(null),
 });
 
-export function buildStoredBindingHash(bindingJSON: string): string | null {
+export function buildStoredBindingHash(
+  bindingJSON: string,
+  legacyBrokerPlaceholders: readonly string[],
+): string | null {
   const parsed = STORED_BINDING_SCHEMA.safeParse(JSON.parse(bindingJSON));
 
-  return parsed.success ? buildBindingHash(parsed.data) : null;
+  return parsed.success ? buildBindingHash(parsed.data, legacyBrokerPlaceholders) : null;
 }
