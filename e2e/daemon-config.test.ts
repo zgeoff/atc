@@ -555,3 +555,33 @@ test('it starts with an empty fleet beside a fleet.json and no state database', 
 
   expect(fleet).toStrictEqual([]);
 });
+
+test('it starts on a config that holds the placeholder an earlier release wrote and tells the owner to change it', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(
+    ctx.configPath,
+    JSON.stringify({
+      agents: { claude: { kind: 'claude', bin: ctx.claude } },
+      authProfiles: {
+        vault: {
+          secret: 'vault-token',
+          host: 'vault.example.com',
+          header: 'authorization',
+          scheme: 'bearer',
+          env: { VAULT_TOKEN: 'imp-broker-placeholder' },
+        },
+      },
+    }),
+  );
+
+  const daemon = startDaemonProcess({ command: ctx.atc, home: ctx.home });
+
+  const client = await daemon.openClient();
+
+  await client.sendHello('atc/test');
+
+  expect(daemon.readStderr()).toInclude(
+    'config.json holds the placeholder imp-broker-placeholder, which atc reads as broker-placeholder; write broker-placeholder instead, since a later release stops reading the old value',
+  );
+});
