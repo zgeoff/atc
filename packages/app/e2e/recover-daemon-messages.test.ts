@@ -345,6 +345,17 @@ test('it keeps a message answered through the answer command across a daemon res
 
   await revived.sendHello('atc/test');
 
+  // A loaded macOS runner can take longer than waitFor's default 5 s to restore the fleet, and the
+  // e2e lane's 15 s limit still bounds the test.
+  await waitFor(
+    async () => {
+      const listed = await revived.sendRequest('session.list');
+
+      expect(listed).toMatchObject({ sessions: [{ id, alive: true }] });
+    },
+    { timeoutMs: 10_000 },
+  );
+
   // The inbox drains in sent order, so a later message that reaches the
   // revived tap shows the tap was handed everything before it.
   const later = await revived.sendRequest('session.message', {
@@ -352,16 +363,53 @@ test('it keeps a message answered through the answer command across a daemon res
     text: 'list the open branches',
   });
 
+  const laterID = getString(later, 'message');
+
+  // The revived tap can take past waitFor's default to attach on a slow host. A message.get with
+  // waitMs waits for a change from the first status it reads, so it would hold past a delivery
+  // that came first; polling reads each status.
+  const laterRead = await waitFor(
+    async () => {
+      const polled = await revived.sendRequest('message.get', { message: laterID });
+
+      expect(polled['status']).not.toBe('queued');
+
+      return polled;
+    },
+    { timeoutMs: 8000 },
+  );
+
   const tapped = await waitFor(() => {
-    const read = readFileSync(join(ctx.home, 'tap.jsonl'), 'utf8');
+    const tapRead = readFileSync(join(ctx.home, 'tap.jsonl'), 'utf8');
 
-    expect(read).toInclude(getString(later, 'message'));
+    expect(tapRead).toInclude(laterID);
 
-    return read;
+    return tapRead;
   });
 
   const read = await revived.sendRequest('message.get', { message: messageID });
 
-  expect(read).toMatchObject({ status: 'answered', answer: 'the notes are tidy' });
+  expect({
+    message: laterRead['message'],
+    status: laterRead['status'],
+    text: laterRead['text'],
+  }).toStrictEqual({
+    message: laterID,
+    status: 'delivered',
+    text: 'list the open branches',
+  });
+
+  expect({
+    message: read['message'],
+    status: read['status'],
+    text: read['text'],
+    answer: read['answer'],
+  }).toStrictEqual({
+    message: messageID,
+    status: 'answered',
+    text: 'tidy the release notes',
+    answer: 'the notes are tidy',
+  });
+
   expect(tapped.split('\n').filter((line) => line.includes(messageID))).toHaveLength(1);
 });
