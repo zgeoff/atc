@@ -4,10 +4,12 @@ import { dirname, join } from 'node:path';
 import { LOCAL_TARGET, buildDaemonStatePaths } from '@atc/config';
 import { buildMockAgentEntry } from '@atc/config/test-utils/build-mock-agent-entry';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
+import { buildStubTimeoutScheduler } from '@atc/core/test-utils/build-stub-timeout-scheduler';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { getString } from '@atc/core/test-utils/get-string';
 import type { RestoreSettled } from '@atc/daemon';
 import { buildStubHarnessAdapter } from '@atc/daemon/test-utils/build-stub-harness-adapter';
+import { buildStubHeadlessRunner } from '@atc/daemon/test-utils/build-stub-headless-runner';
 import type { StubMemoryHarness } from '@atc/daemon/test-utils/build-stub-memory-provider';
 import { buildStubTargets } from '@atc/daemon/test-utils/build-stub-targets';
 import { createStubFailingAgentAdapter } from '@atc/daemon/test-utils/create-stub-failing-agent-adapter';
@@ -29,7 +31,7 @@ import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-sta
 import { readOnlyEffectRef } from '@atc/store/test-utils/read-only-effect-ref';
 import { toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
 import type { DaemonEvent } from '@atcx/contract';
-import { registerTestCleanup, waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { startStubAgentDaemon } from '../test-utils/start-stub-agent-daemon';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
@@ -93,6 +95,38 @@ function setupTest() {
       const inside = await daemon.openClient({ session: sender });
 
       return { daemon, sender, recipient, inside, noteIgnored };
+    },
+    startHeadlessDaemon: async () => {
+      const headless = buildStubHeadlessRunner();
+      const scheduler = buildStubTimeoutScheduler();
+
+      const daemon = await startTestDaemon({
+        prefix: 'atc-headless-',
+        options: () => ({
+          adapter: buildMockAgentAdapter({ headlessRunner: headless.runner }),
+          scheduleEjectSettle: scheduler.schedule,
+        }),
+      });
+
+      const spawnTerminal = async () => {
+        const spawned = await daemon.client.sendRequest('session.spawn', {
+          cwd: daemon.directory,
+          name: 'handoff',
+          resume: 'sess-123',
+          cols: 80,
+          rows: 24,
+        });
+
+        return toSessionID(String(getRecord(spawned, 'session')['id']));
+      };
+
+      return {
+        daemon,
+        runs: headless.runs,
+        waitForRun: headless.waitForRun,
+        scheduler,
+        spawnTerminal,
+      };
     },
   };
 }
@@ -2744,4 +2778,166 @@ test('it spawns claude when a spawn omits agent after another agent was last use
   });
 
   expect(spawned['session']).toMatchObject({ agent: 'claude' });
+});
+
+test('it starts the next stored session once the default boot cap passes', async () => {
+  const clock = buildStubClock(0);
+  const planSpawn = mock(() => ({ bin: 'sleep', args: ['30'] }));
+
+  updateEnv('ATC_RESTORE_BOOT_TIMEOUT_MS', undefined);
+
+  await startTestDaemon({
+    options: async (paths) => {
+      const seed = await createStateStore(paths.dbPath);
+
+      registerTestCleanup(() => seed.stop());
+
+      await seed.writeFleet([
+        buildMockFleetEntry({ sessionID: toSessionID('s-a'), cwd: paths.directory }),
+        buildMockFleetEntry({ sessionID: toSessionID('s-b'), cwd: paths.directory }),
+      ]);
+
+      await seed.stop();
+
+      return {
+        adapter: buildMockAgentAdapter({ planSpawn }),
+        restoreFleetOnRestart: true,
+        clock,
+      };
+    },
+  });
+
+  await waitFor(() => {
+    expect(clock.collectPending()).toStrictEqual([15_000]);
+  });
+
+  clock.advance(14_999);
+
+  const spawnsBeforeCap = planSpawn.mock.calls.length;
+
+  clock.advance(1);
+
+  await waitFor(() => {
+    expect(planSpawn).toHaveBeenCalledTimes(2);
+  });
+
+  expect(spawnsBeforeCap).toBe(1);
+});
+
+test('it caps the boot wait at the restore boot timeout setting', async () => {
+  const clock = buildStubClock(0);
+
+  updateEnv('ATC_RESTORE_BOOT_TIMEOUT_MS', '250');
+
+  await startTestDaemon({
+    options: async (paths) => {
+      const seed = await createStateStore(paths.dbPath);
+
+      registerTestCleanup(() => seed.stop());
+
+      await seed.writeFleet([
+        buildMockFleetEntry({ sessionID: toSessionID('s-a'), cwd: paths.directory }),
+        buildMockFleetEntry({ sessionID: toSessionID('s-b'), cwd: paths.directory }),
+      ]);
+
+      await seed.stop();
+
+      return {
+        adapter: buildMockAgentAdapter({ planSpawn: () => ({ bin: 'sleep', args: ['30'] }) }),
+        restoreFleetOnRestart: true,
+        clock,
+      };
+    },
+  });
+
+  await waitFor(() => {
+    expect(clock.collectPending()).toStrictEqual([250]);
+  });
+});
+
+test('it starts none of the stored sessions when the option is unset', async () => {
+  const planSpawn = mock(() => ({ bin: 'sleep', args: ['30'] }));
+  const skips: string[] = [];
+
+  const daemon = await startTestDaemon({
+    options: async (paths) => {
+      const seed = await createStateStore(paths.dbPath);
+
+      registerTestCleanup(() => seed.stop());
+
+      await seed.writeFleet([
+        buildMockFleetEntry({ sessionID: toSessionID('s-a'), cwd: paths.directory }),
+      ]);
+
+      await seed.stop();
+
+      return {
+        adapter: buildMockAgentAdapter({ planSpawn }),
+        onRestoreSkipped: (reason) => {
+          skips.push(reason);
+        },
+      };
+    },
+  });
+
+  const listed = await daemon.client.sendRequest('session.list');
+
+  expect(skips).toStrictEqual(['disabled']);
+  expect(listed['sessions']).toStrictEqual([]);
+  expect(planSpawn.mock.calls).toStrictEqual([]);
+});
+
+test('it restores the stored sessions on fleet.restore when the option is unset', async () => {
+  const daemon = await startTestDaemon({
+    options: async (paths) => {
+      const seed = await createStateStore(paths.dbPath);
+
+      registerTestCleanup(() => seed.stop());
+
+      await seed.writeFleet([
+        buildMockFleetEntry({ sessionID: toSessionID('s-a'), cwd: paths.directory }),
+      ]);
+
+      await seed.stop();
+
+      return { adapter: buildMockAgentAdapter() };
+    },
+  });
+
+  await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  const listed = await daemon.client.sendRequest('session.list');
+
+  expect(listed['sessions']).toMatchObject([{ id: 's-a', alive: true }]);
+});
+
+test("it records a headless turn's finish in the event trail", async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+  const empty = await ctx.daemon.client.sendRequest('events.read', {});
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'keep going',
+  });
+
+  ctx.scheduler.runTimer(4000);
+
+  const started = await ctx.daemon.client.sendRequest('events.read', {
+    cursor: empty['cursor'],
+    waitMs: 5000,
+  });
+
+  const run = await ctx.waitForRun(0);
+
+  run.events.onDone('all green');
+
+  const finished = await ctx.daemon.client.sendRequest('events.read', {
+    cursor: started['cursor'],
+    waitMs: 5000,
+  });
+
+  expect(finished['events']).toStrictEqual([
+    expect.objectContaining({ session: sessionID, kind: 'done', detail: 'all green' }),
+  ]);
 });
