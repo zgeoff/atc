@@ -17,10 +17,10 @@ export function buildCurrentPlaceholderConfig(
   config: Readonly<Record<string, unknown>>,
   legacyPlaceholders: readonly string[],
 ): PlaceholderReplacement {
-  let found: string | null = null;
+  const found: string[] = [];
 
   const onFound = (legacy: string): void => {
-    found ??= legacy;
+    found.push(legacy);
   };
 
   const current: Record<string, unknown> = { ...config };
@@ -31,12 +31,14 @@ export function buildCurrentPlaceholderConfig(
     }
   }
 
+  const [first] = found;
+
   return {
     config: current,
     warning:
-      found === null
+      first === undefined
         ? null
-        : `config.json holds the placeholder ${found}, which atc reads as ${BROKER_PLACEHOLDER}; write ${BROKER_PLACEHOLDER} instead, since a later release stops reading the old value`,
+        : `config.json holds the placeholder ${first}, which atc reads as ${BROKER_PLACEHOLDER}; write ${BROKER_PLACEHOLDER} instead, since a later release stops reading the old value`,
   };
 }
 
