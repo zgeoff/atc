@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { AgentAdapter } from '@atc/plugin-api';
 import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
-import { toAgentSessionID, toDaemonID } from '@atcx/contract';
+import { toAgentSessionID, toDaemonID, toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
 import { systemClock } from '@zgeoff/std';
 import { registerTestCleanup } from '@zgeoff/testing';
@@ -82,6 +82,8 @@ async function setupTest(config: SetupConfig) {
         targets: [buildMockTargetEntry({ id: config.target.id })],
         spawnDefaults: { agent: config.adapter.id, target: config.target.id },
       }),
+    requirePluginDirs: () => [],
+    resolveSpawnParent: (parent) => spawns.resolveSpawnParent(parent),
     resolveSpawnTarget: (requested) => spawns.resolveSpawnTarget(requested),
     requireAgentTarget: (agent, target) => {
       spawns.requireAgentTarget(agent, target);
@@ -151,3 +153,36 @@ test.each([
     }).toStrictEqual({ transfers: [], commands: [], harnesses: [] });
   },
 );
+
+test('it answers a spawn under a parent the daemon does not hold with no_such_session', async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const ctx = await setupTest({
+    adapter: buildStubBrokeredAgentAdapter({
+      id: 'glm',
+      brokerRequired: false,
+      isSelected: () => false,
+    }),
+    target: buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider }),
+  });
+
+  const spawned = ctx.requests.applySpawn(
+    {
+      cwd: ctx.directory,
+      name: 'builder',
+      prompt: '',
+      cols: 100,
+      rows: 30,
+      agent: 'glm',
+      target: 'local',
+      resume: false,
+      parent: toSessionID('s-ghost'),
+    },
+    ctx.daemon,
+  );
+
+  expect(spawned).rejects.toMatchObject({
+    code: 'no_such_session',
+    message: "no session 's-ghost'",
+  });
+});
