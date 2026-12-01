@@ -5,10 +5,15 @@ import { buildDaemonStatePaths } from '@atc/config';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { getString } from '@atc/core/test-utils/get-string';
+import { createStubFailingAgentAdapter } from '@atc/daemon/test-utils/create-stub-failing-agent-adapter';
 import { createStubExecutionProvider } from '@atc/execution-local/test-utils/create-stub-execution-provider';
+import { createStubSoftKillProvider } from '@atc/execution-local/test-utils/create-stub-soft-kill-provider';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { waitForEvent } from '@atc/protocol/test-utils/wait-for-event';
-import { waitFor } from '@zgeoff/testing';
+import { createStateStore } from '@atc/store';
+import { readOnlyEffectRef } from '@atc/store/test-utils/read-only-effect-ref';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
+import { createTempDir } from '@zgeoff/testing/fs';
 import { startStubAgentDaemon } from '../test-utils/start-stub-agent-daemon';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
 
@@ -594,4 +599,584 @@ test('it lists the child records of a running agent, so a client reads them whil
       }),
     ]);
   });
+});
+
+test('it answers outcome_unknown with its claim when killing a failed spawn throws', async () => {
+  const stub = await createStubFailingAgentAdapter({
+    firstPlan: { bin: 'sleep', args: ['30'] },
+    laterPlan: { bin: 'sleep', args: ['30'] },
+    failedReads: 2,
+    ready: null,
+  });
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-idempotency-',
+    options: () => ({ adapter: stub.adapter }),
+  });
+
+  const spawned = daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+    idempotencyKey: 'k-1',
+  });
+
+  await Promise.allSettled([spawned]);
+
+  const store = await createStateStore(daemon.dbPath);
+
+  registerTestCleanup(() => store.stop());
+
+  const claim = await readOnlyEffectRef(store);
+
+  expect(spawned).rejects.toMatchObject({
+    code: 'outcome_unknown',
+    data: { effectRef: claim },
+  });
+});
+
+test('it keeps the key as outcome_unknown when killing a failed spawn throws, so a retry spawns nothing', async () => {
+  const stub = await createStubFailingAgentAdapter({
+    firstPlan: { bin: 'sleep', args: ['30'] },
+    laterPlan: { bin: 'sleep', args: ['30'] },
+    failedReads: 2,
+    ready: null,
+  });
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-idempotency-',
+    options: () => ({ adapter: stub.adapter }),
+  });
+
+  const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
+
+  await Promise.allSettled([daemon.client.sendRequest('session.spawn', params)]);
+
+  const store = await createStateStore(daemon.dbPath);
+
+  registerTestCleanup(() => store.stop());
+
+  const claim = await readOnlyEffectRef(store);
+
+  const retried = daemon.client.sendRequest('session.spawn', params);
+
+  await Promise.allSettled([retried]);
+
+  const list = await daemon.client.sendRequest('session.list');
+
+  expect(retried).rejects.toMatchObject({
+    code: 'outcome_unknown',
+    data: { effectRef: claim },
+  });
+
+  expect(stub.countPlans()).toBe(1);
+  expect(list['sessions']).not.toContainEqual(expect.objectContaining({ alive: true }));
+});
+
+test('it ends a failed spawn that ignores its kill with a forced kill before it answers', async () => {
+  const pids = createTempDir('atc-idempotency-pid-');
+  const pidPipe = join(pids.path, 'child.pid');
+
+  const stub = await createStubFailingAgentAdapter({
+    firstPlan: {
+      bin: 'bash',
+      args: ['-c', `trap '' HUP; echo $$ > '${pidPipe}'; exec sleep 10`],
+    },
+    laterPlan: { bin: 'sleep', args: ['30'] },
+    failedReads: 1,
+    ready: { path: pidPipe, timeoutMs: 5000 },
+  });
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-idempotency-',
+    options: () => ({
+      adapter: stub.adapter,
+
+      // Long enough for a forced kill to land, short of the 2 s default.
+      failedSpawnExitWaitMs: 500,
+    }),
+  });
+
+  const spawned = daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+    idempotencyKey: 'k-1',
+  });
+
+  await Promise.allSettled([spawned]);
+
+  const pid = stub.getReadyPID();
+
+  expect(spawned).rejects.toMatchObject({ code: 'internal' });
+  expect(() => process.kill(pid, 0)).toThrowWithMessage(Error, /ESRCH/u);
+});
+
+test('it completes the rollback of a failed spawn that ignores its kill, so a retry spawns once', async () => {
+  const pids = createTempDir('atc-idempotency-pid-');
+  const pidPipe = join(pids.path, 'child.pid');
+
+  const stub = await createStubFailingAgentAdapter({
+    firstPlan: {
+      bin: 'bash',
+      args: ['-c', `trap '' HUP; echo $$ > '${pidPipe}'; exec sleep 10`],
+    },
+    laterPlan: { bin: 'sleep', args: ['30'] },
+    failedReads: 1,
+    ready: { path: pidPipe, timeoutMs: 5000 },
+  });
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-idempotency-',
+    options: () => ({
+      adapter: stub.adapter,
+
+      // Long enough for a forced kill to land, short of the 2 s default.
+      failedSpawnExitWaitMs: 500,
+    }),
+  });
+
+  const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
+
+  await Promise.allSettled([daemon.client.sendRequest('session.spawn', params)]);
+
+  const retried = await daemon.client.sendRequest('session.spawn', params);
+  const list = await daemon.client.sendRequest('session.list');
+
+  expect(stub.countPlans()).toBe(2);
+  expect(list['sessions']).toStrictEqual([getRecord(retried, 'session')]);
+});
+
+test('it answers outcome_unknown and keeps the process of a failed spawn whose provider cannot confirm the exit', async () => {
+  const pids = createTempDir('atc-idempotency-pid-');
+  const pidPipe = join(pids.path, 'child.pid');
+
+  // The child ignores SIGHUP before it writes its pid, and the start fails
+  // only once that pid is written, so the rollback's kill cannot end it.
+  const stub = await createStubFailingAgentAdapter({
+    firstPlan: {
+      bin: 'bash',
+      args: ['-c', `trap '' HUP; echo $$ > '${pidPipe}'; exec sleep 10`],
+    },
+    laterPlan: { bin: 'sleep', args: ['30'] },
+    failedReads: 1,
+    ready: { path: pidPipe, timeoutMs: 5000 },
+  });
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-idempotency-',
+    options: () => ({
+      adapter: stub.adapter,
+
+      // No forced kill to send, so the wait only has to run out.
+      failedSpawnExitWaitMs: 100,
+      targets: [
+        {
+          id: 'local',
+          kind: 'no-forced-kill',
+          options: {},
+          identity: 'test:local',
+          provider: createStubSoftKillProvider(),
+        },
+      ],
+    }),
+  });
+
+  const spawned = daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+    resume: 'agent-session-1',
+    idempotencyKey: 'k-1',
+  });
+
+  await Promise.allSettled([spawned]);
+
+  const pid = stub.getReadyPID();
+
+  registerTestCleanup(() => {
+    process.kill(pid, 'SIGKILL');
+  });
+
+  const store = await createStateStore(daemon.dbPath);
+
+  registerTestCleanup(() => store.stop());
+
+  const claim = await readOnlyEffectRef(store);
+
+  expect(spawned).rejects.toMatchObject({
+    code: 'outcome_unknown',
+    data: { effectRef: claim },
+  });
+
+  expect(process.kill(pid, 0)).toBeTrue();
+});
+
+test('it answers outcome_unknown for a failed spawn whose killed process outlasts the exit wait it is given', async () => {
+  const pids = createTempDir('atc-idempotency-pid-');
+  const pidPipe = join(pids.path, 'child.pid');
+
+  // The child takes a second to exit after SIGHUP, longer than the given wait and shorter than the default one. It ends by itself after the rollback's kill, so nothing outlives the test.
+  const stub = await createStubFailingAgentAdapter({
+    firstPlan: {
+      bin: 'bash',
+      args: [
+        '-c',
+        `trap 'sleep 1; exit 0' HUP; echo $$ > '${pidPipe}'; while :; do sleep 0.05; done`,
+      ],
+    },
+    laterPlan: { bin: 'sleep', args: ['30'] },
+    failedReads: 1,
+    ready: { path: pidPipe, timeoutMs: 5000 },
+  });
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-idempotency-',
+    options: () => ({
+      adapter: stub.adapter,
+      failedSpawnExitWaitMs: 100,
+      targets: [
+        {
+          id: 'local',
+          kind: 'no-forced-kill',
+          options: {},
+          identity: 'test:local',
+          provider: createStubSoftKillProvider(),
+        },
+      ],
+    }),
+  });
+
+  const spawned = daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+    resume: 'agent-session-1',
+    idempotencyKey: 'k-1',
+  });
+
+  await Promise.allSettled([spawned]);
+
+  expect(spawned).rejects.toMatchObject({ code: 'outcome_unknown' });
+});
+
+test('it keeps the key of a failed spawn whose provider cannot confirm the exit as outcome_unknown, so a retry spawns nothing', async () => {
+  const pids = createTempDir('atc-idempotency-pid-');
+  const pidPipe = join(pids.path, 'child.pid');
+
+  // The child ignores SIGHUP before it writes its pid, and the start fails
+  // only once that pid is written, so the rollback's kill cannot end it.
+  const stub = await createStubFailingAgentAdapter({
+    firstPlan: {
+      bin: 'bash',
+      args: ['-c', `trap '' HUP; echo $$ > '${pidPipe}'; exec sleep 10`],
+    },
+    laterPlan: { bin: 'sleep', args: ['30'] },
+    failedReads: 1,
+    ready: { path: pidPipe, timeoutMs: 5000 },
+  });
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-idempotency-',
+    options: () => ({
+      adapter: stub.adapter,
+
+      // With no forced kill to send, the wait only has to run out.
+      failedSpawnExitWaitMs: 100,
+      targets: [
+        {
+          id: 'local',
+          kind: 'no-forced-kill',
+          options: {},
+          identity: 'test:local',
+          provider: createStubSoftKillProvider(),
+        },
+      ],
+    }),
+  });
+
+  const params = {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+    resume: 'agent-session-1',
+    idempotencyKey: 'k-1',
+  };
+
+  await Promise.allSettled([daemon.client.sendRequest('session.spawn', params)]);
+
+  const pid = stub.getReadyPID();
+
+  registerTestCleanup(() => {
+    process.kill(pid, 'SIGKILL');
+  });
+
+  const store = await createStateStore(daemon.dbPath);
+
+  registerTestCleanup(() => store.stop());
+
+  const claim = await readOnlyEffectRef(store);
+
+  const retried = daemon.client.sendRequest('session.spawn', params);
+
+  expect(retried).rejects.toMatchObject({
+    code: 'outcome_unknown',
+    data: { effectRef: claim },
+  });
+
+  expect(stub.countPlans()).toBe(1);
+});
+
+test('it keeps a failed spawn whose provider cannot confirm the exit listed and refuses its revive', async () => {
+  const pids = createTempDir('atc-idempotency-pid-');
+  const pidPipe = join(pids.path, 'child.pid');
+
+  // The child ignores SIGHUP, so a kill sent on a failed start cannot end it.
+  const stub = await createStubFailingAgentAdapter({
+    firstPlan: {
+      bin: 'bash',
+      args: ['-c', `trap '' HUP; echo $$ > '${pidPipe}'; exec sleep 10`],
+    },
+    laterPlan: { bin: 'sleep', args: ['30'] },
+    failedReads: 1,
+    ready: { path: pidPipe, timeoutMs: 5000 },
+  });
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-idempotency-',
+    options: () => ({
+      adapter: stub.adapter,
+
+      // With no forced kill to send, the wait only has to run out.
+      failedSpawnExitWaitMs: 100,
+      targets: [
+        {
+          id: 'local',
+          kind: 'no-forced-kill',
+          options: {},
+          identity: 'test:local',
+          provider: createStubSoftKillProvider(),
+        },
+      ],
+    }),
+  });
+
+  await Promise.allSettled([
+    daemon.client.sendRequest('session.spawn', {
+      cwd: daemon.directory,
+      cols: 80,
+      rows: 24,
+      resume: 'agent-session-1',
+      idempotencyKey: 'k-1',
+    }),
+  ]);
+
+  const pid = stub.getReadyPID();
+
+  registerTestCleanup(() => {
+    process.kill(pid, 'SIGKILL');
+  });
+
+  const store = await createStateStore(daemon.dbPath);
+
+  registerTestCleanup(() => store.stop());
+
+  const claim = await readOnlyEffectRef(store);
+
+  const adopted = daemon.client.sendRequest('session.adopt', {
+    session: claim,
+    cols: 80,
+    rows: 24,
+  });
+
+  await Promise.allSettled([adopted]);
+
+  const list = await daemon.client.sendRequest('session.list');
+
+  expect(adopted).rejects.toMatchObject({ code: 'no_such_session' });
+  expect(list['sessions']).toStrictEqual([expect.objectContaining({ id: claim })]);
+});
+
+test('it answers a failed spawn only once its killed process has exited', async () => {
+  const pids = createTempDir('atc-idempotency-pid-');
+  const pidPipe = join(pids.path, 'child.pid');
+
+  // The child takes 300ms to exit after SIGHUP.
+  const stub = await createStubFailingAgentAdapter({
+    firstPlan: {
+      bin: 'bash',
+      args: [
+        '-c',
+        `trap 'sleep 0.3; exit 0' HUP; echo $$ > '${pidPipe}'; while :; do sleep 0.05; done`,
+      ],
+    },
+    laterPlan: { bin: 'sleep', args: ['30'] },
+    failedReads: 1,
+    ready: { path: pidPipe, timeoutMs: 5000 },
+  });
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-idempotency-',
+    options: () => ({ adapter: stub.adapter }),
+  });
+
+  const spawned = daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+    idempotencyKey: 'k-1',
+  });
+
+  await Promise.allSettled([spawned]);
+
+  const pid = stub.getReadyPID();
+
+  expect(spawned).rejects.toMatchObject({ code: 'internal' });
+  expect(() => process.kill(pid, 0)).toThrowWithMessage(Error, /ESRCH/u);
+});
+
+test('it lets a retry spawn once after a failed spawn whose killed process took time to exit', async () => {
+  const pids = createTempDir('atc-idempotency-pid-');
+  const pidPipe = join(pids.path, 'child.pid');
+
+  // The child takes 300ms to exit after SIGHUP.
+  const stub = await createStubFailingAgentAdapter({
+    firstPlan: {
+      bin: 'bash',
+      args: [
+        '-c',
+        `trap 'sleep 0.3; exit 0' HUP; echo $$ > '${pidPipe}'; while :; do sleep 0.05; done`,
+      ],
+    },
+    laterPlan: { bin: 'sleep', args: ['30'] },
+    failedReads: 1,
+    ready: { path: pidPipe, timeoutMs: 5000 },
+  });
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-idempotency-',
+    options: () => ({ adapter: stub.adapter }),
+  });
+
+  const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
+
+  await Promise.allSettled([daemon.client.sendRequest('session.spawn', params)]);
+
+  const retried = await daemon.client.sendRequest('session.spawn', params);
+  const list = await daemon.client.sendRequest('session.list');
+
+  expect(stub.countPlans()).toBe(2);
+  expect(list['sessions']).toStrictEqual([getRecord(retried, 'session')]);
+});
+
+test('it refuses to revive a failed spawn while its rollback waits for the killed process', async () => {
+  const pids = createTempDir('atc-idempotency-pid-');
+  const pidPipe = join(pids.path, 'child.pid');
+
+  // The child takes 300ms to exit after SIGHUP.
+  const stub = await createStubFailingAgentAdapter({
+    firstPlan: {
+      bin: 'bash',
+      args: [
+        '-c',
+        `trap 'sleep 0.3; exit 0' HUP; echo $$ > '${pidPipe}'; while :; do sleep 0.05; done`,
+      ],
+    },
+    laterPlan: { bin: 'sleep', args: ['30'] },
+    failedReads: 1,
+    ready: { path: pidPipe, timeoutMs: 5000 },
+  });
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-idempotency-',
+    options: () => ({ adapter: stub.adapter }),
+  });
+
+  const spawned = daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+    resume: 'agent-session-1',
+    idempotencyKey: 'k-1',
+  });
+
+  const listed = await waitFor(async () => {
+    const list = await daemon.client.sendRequest('session.list');
+
+    expect(list['sessions']).toHaveLength(1);
+
+    return list;
+  });
+
+  const id = getRecord(getRecord(listed, 'sessions'), '0')['id'];
+
+  const adopted = daemon.client.sendRequest('session.adopt', {
+    session: id,
+    cols: 80,
+    rows: 24,
+  });
+
+  // The spawn settles only after its rollback, by which time the refused
+  // revive has rejected, so both settle together and neither goes unhandled.
+  await Promise.allSettled([adopted, spawned]);
+
+  expect(adopted).rejects.toMatchObject({ code: 'no_such_session' });
+});
+
+test('it leaves no session behind from a failed spawn whose revive was refused during its rollback', async () => {
+  const pids = createTempDir('atc-idempotency-pid-');
+  const pidPipe = join(pids.path, 'child.pid');
+
+  // The child takes 300ms to exit after SIGHUP.
+  const stub = await createStubFailingAgentAdapter({
+    firstPlan: {
+      bin: 'bash',
+      args: [
+        '-c',
+        `trap 'sleep 0.3; exit 0' HUP; echo $$ > '${pidPipe}'; while :; do sleep 0.05; done`,
+      ],
+    },
+    laterPlan: { bin: 'sleep', args: ['30'] },
+    failedReads: 1,
+    ready: { path: pidPipe, timeoutMs: 5000 },
+  });
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-idempotency-',
+    options: () => ({ adapter: stub.adapter }),
+  });
+
+  const spawned = daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+    resume: 'agent-session-1',
+    idempotencyKey: 'k-1',
+  });
+
+  const listed = await waitFor(async () => {
+    const list = await daemon.client.sendRequest('session.list');
+
+    expect(list['sessions']).toHaveLength(1);
+
+    return list;
+  });
+
+  const id = getRecord(getRecord(listed, 'sessions'), '0')['id'];
+
+  await Promise.allSettled([
+    daemon.client.sendRequest('session.adopt', {
+      session: id,
+      cols: 80,
+      rows: 24,
+    }),
+  ]);
+
+  await Promise.allSettled([spawned]);
+
+  const list = await daemon.client.sendRequest('session.list');
+
+  expect(spawned).rejects.toMatchObject({ code: 'internal' });
+  expect(stub.countPlans()).toBe(1);
+  expect(list['sessions']).toStrictEqual([]);
 });
