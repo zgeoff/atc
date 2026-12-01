@@ -92,7 +92,8 @@ docs/
   the unit run, and no repo-root folder holds it.
 - Start each file in `packages/app/e2e/` with one of the prefixes that the `testing` skill lists.
   Put `-daemon-`, `-docker-` or `-gateway-` in the name of each suite that checks a compiled binary,
-  and in no other name, because CI picks the binary suites by those words.
+  and in no other name, because CI picks the binary suites by those words. End a daemon suite's name
+  in `-linux` or `-macos` when only that OS can run it, and `ci:daemon-suites` runs it only there.
 - Keep each test helper in `src/test-utils/` of the package that owns what it fakes or builds. Share
   it through the package's `"./test-utils/*"` export. Another package imports it by package name,
   such as `@atc/core/test-utils/get-record`, with the package as a `workspace:*` dev dependency; a

@@ -3,23 +3,25 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { dirname, join } from 'node:path';
-import { buildDaemonStatePaths, collectTargets } from '@atc/config';
+import { LOCAL_TARGET, buildDaemonStatePaths, collectTargets } from '@atc/config';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { getRecord } from '@atc/core/test-utils/get-record';
-import { startDaemon } from '@atc/daemon';
-import { createLocalPTYProvider } from '@atc/execution-local';
 import { claimDaemonLock } from '@atc/lifecycle';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildPeerRequestLine } from '@atc/protocol/test-utils/build-peer-request-line';
-import { buildTargetIdentity } from '@atc/store';
 import type { DaemonEvent } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { buildLocalTarget } from '../src/test-utils/build-local-target';
-import { startTestDaemon } from '../src/test-utils/start-test-daemon';
+import { startDaemon } from '../start-daemon';
+import { buildStubTargets } from '../test-utils/build-stub-targets';
+import { startTestDaemon } from '../test-utils/start-test-daemon';
+import { startTCPListener } from './start-tcp-listener';
+import type { TCPListener } from './start-tcp-listener';
 
 function setupTest() {
   const temporaryDirectory = createTempDir('atc-daemon-tcp-');
+  const clock = buildStubClock(0);
+  const logs: string[] = [];
 
   return {
     directory: temporaryDirectory.path,
@@ -28,6 +30,69 @@ function setupTest() {
     dbPath: join(temporaryDirectory.path, 'state.db'),
     statusPath: join(temporaryDirectory.path, 'status.json'),
     tokenFile: join(temporaryDirectory.path, 'gateway-token'),
+    clock,
+    logs,
+
+    // The listener alone, over a connection that checks each line it receives as a token.
+    startListener: (
+      overrides: Partial<Parameters<typeof startTCPListener>[0]> = {},
+    ): TCPListener => {
+      const listener = startTCPListener({
+        host: '127.0.0.1',
+        port: 0,
+        tokens: ['a'.repeat(32)],
+        failureDelayMs: 600,
+        maxDelayedHandshakes: 64,
+        refusalLogIntervalMs: 60_000,
+        maxRefusalWindows: 16,
+        clock,
+        log: (line) => {
+          logs.push(line);
+        },
+        openConnection: (socket, peer) => ({
+          tokenFingerprint: null,
+          dispose: () => {},
+          sendEvent: () => {},
+          sendOutput: () => {},
+          decodeChunk: (buf) => Buffer.from(buf).toString(),
+          applyChunk: (chunk) => {
+            void (async () => {
+              await peer.verifyHandshake(chunk.trim());
+
+              socket.end();
+            })();
+          },
+          drain: () => {},
+          endInput: () => {},
+        }),
+        closeConnection: () => {},
+        ...overrides,
+      });
+
+      registerTestCleanup(() => {
+        listener.stop();
+      });
+
+      return listener;
+    },
+
+    // One connection that presents a wrong token, resolved once the listener closes it.
+    refuse: async (port: number, localAddress?: string): Promise<void> => {
+      const closed = Promise.withResolvers<void>();
+
+      const peer = createConnection({ host: '127.0.0.1', port, localAddress })
+        .on('error', closed.reject)
+        .on('close', () => {
+          closed.resolve();
+        })
+        .end(`${'b'.repeat(40)}\n`);
+
+      registerTestCleanup(() => {
+        peer.destroy();
+      });
+
+      await closed.promise;
+    },
   };
 }
 
@@ -469,8 +534,6 @@ test('it lists for a TCP principal only the sessions on the targets it may use',
     options: (paths) => {
       writeFileSync(join(paths.directory, 'gateway-token'), `${'a'.repeat(32)}\n`);
 
-      const local = createLocalPTYProvider();
-
       const targets = collectTargets(
         { local: { provider: 'local-pty' }, box: { provider: 'local-pty', size: 2 } },
         undefined,
@@ -480,13 +543,7 @@ test('it lists for a TCP principal only the sessions on the targets it may use',
         adapter: buildMockAgentAdapter(),
         principals: new Map([['gw', ['local']]]),
         listen: { host: '127.0.0.1', port: 0, tokenFile: join(paths.directory, 'gateway-token') },
-        targets: targets.targets.map((target) => ({
-          id: target.id,
-          kind: target.provider,
-          options: target.options,
-          identity: buildTargetIdentity(target.provider, target.options),
-          provider: local,
-        })),
+        targets: buildStubTargets(targets.targets, { spawned: [] }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
       };
@@ -521,8 +578,6 @@ test('it reads for a TCP principal a session on a target it may use', async () =
     options: (paths) => {
       writeFileSync(join(paths.directory, 'gateway-token'), `${'a'.repeat(32)}\n`);
 
-      const local = createLocalPTYProvider();
-
       const targets = collectTargets(
         { local: { provider: 'local-pty' }, box: { provider: 'local-pty', size: 2 } },
         undefined,
@@ -532,13 +587,7 @@ test('it reads for a TCP principal a session on a target it may use', async () =
         adapter: buildMockAgentAdapter(),
         principals: new Map([['gw', ['local']]]),
         listen: { host: '127.0.0.1', port: 0, tokenFile: join(paths.directory, 'gateway-token') },
-        targets: targets.targets.map((target) => ({
-          id: target.id,
-          kind: target.provider,
-          options: target.options,
-          identity: buildTargetIdentity(target.provider, target.options),
-          provider: local,
-        })),
+        targets: buildStubTargets(targets.targets, { spawned: [] }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
       };
@@ -567,8 +616,6 @@ test('it answers a TCP principal reading a session on a target it may not use as
     options: (paths) => {
       writeFileSync(join(paths.directory, 'gateway-token'), `${'a'.repeat(32)}\n`);
 
-      const local = createLocalPTYProvider();
-
       const targets = collectTargets(
         { local: { provider: 'local-pty' }, box: { provider: 'local-pty', size: 2 } },
         undefined,
@@ -578,13 +625,7 @@ test('it answers a TCP principal reading a session on a target it may not use as
         adapter: buildMockAgentAdapter(),
         principals: new Map([['gw', ['local']]]),
         listen: { host: '127.0.0.1', port: 0, tokenFile: join(paths.directory, 'gateway-token') },
-        targets: targets.targets.map((target) => ({
-          id: target.id,
-          kind: target.provider,
-          options: target.options,
-          identity: buildTargetIdentity(target.provider, target.options),
-          provider: local,
-        })),
+        targets: buildStubTargets(targets.targets, { spawned: [] }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
       };
@@ -640,6 +681,72 @@ test('it pushes a TCP connection no event of a session it did not act on', async
   await client.sendRequest('session.list', {}, 'gw');
 
   expect(pushed).toStrictEqual([]);
+});
+
+test('it pushes a TCP connection no event of a session outside its targets', async () => {
+  const daemon = await startTestDaemon({
+    options: (paths) => {
+      writeFileSync(join(paths.directory, 'gateway-token'), `${'a'.repeat(32)}\n`);
+
+      const targets = collectTargets(
+        { local: { provider: 'local-pty' }, box: { provider: 'local-pty', size: 2 } },
+        undefined,
+      );
+
+      return {
+        adapter: buildMockAgentAdapter(),
+        principals: new Map([['gw', ['local']]]),
+        listen: { host: '127.0.0.1', port: 0, tokenFile: join(paths.directory, 'gateway-token') },
+        targets: buildStubTargets(targets.targets, { spawned: [] }),
+        defaultTarget: targets.defaultTarget,
+        targetErrors: targets.errors,
+      };
+    },
+  });
+
+  const client = await daemon.openTCPClient();
+
+  const pushed: DaemonEvent[] = [];
+
+  client.onEvent = (event) => {
+    pushed.push(event);
+  };
+
+  await client.sendRequest('daemon.hello', {
+    client: 'atc/test-gateway',
+    principal: 'gw',
+    auth: { scheme: 'bearer', token: 'a'.repeat(32) },
+  });
+
+  const outside = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    resume: 'a-1',
+    target: 'box',
+  });
+
+  const inside = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    resume: 'a-2',
+    target: 'local',
+  });
+
+  const outsideID = getRecord(outside, 'session')['id'];
+  const insideID = getRecord(inside, 'session')['id'];
+
+  // The feed delivers in order, so once the connection holds the event of the session it may
+  // see, the event of the session spawned before it has had its turn.
+  await waitFor(() => {
+    expect(pushed).toContainEqual(
+      expect.objectContaining({
+        ev: 'SessionAdded',
+        session: expect.objectContaining({ id: insideID }),
+      }),
+    );
+  });
+
+  expect(pushed.filter((event) => JSON.stringify(event).includes(String(outsideID)))).toStrictEqual(
+    [],
+  );
 });
 
 test('it closes a TCP connection whose token a reload removes', async () => {
@@ -967,7 +1074,7 @@ test('it refuses to start a listener on an address outside the allowed ranges', 
       socketPath: ctx.socketPath,
       reporterSocketPath: ctx.reporterSocketPath,
       build: 'atc/test-build',
-      targets: [buildLocalTarget()],
+      targets: buildStubTargets([LOCAL_TARGET], { spawned: [] }),
       adapter: buildMockAgentAdapter(),
       dbPath: ctx.dbPath,
       statusPath: ctx.statusPath,
@@ -987,7 +1094,7 @@ test('it refuses to start a listener whose token file holds a short token', () =
       socketPath: ctx.socketPath,
       reporterSocketPath: ctx.reporterSocketPath,
       build: 'atc/test-build',
-      targets: [buildLocalTarget()],
+      targets: buildStubTargets([LOCAL_TARGET], { spawned: [] }),
       adapter: buildMockAgentAdapter(),
       dbPath: ctx.dbPath,
       statusPath: ctx.statusPath,
@@ -1031,7 +1138,7 @@ test('it logs no listener start when the TCP listener cannot bind', async () => 
     socketPath: ctx.socketPath,
     reporterSocketPath: ctx.reporterSocketPath,
     build: 'atc/test-build',
-    targets: [buildLocalTarget()],
+    targets: buildStubTargets([LOCAL_TARGET], { spawned: [] }),
     adapter: buildMockAgentAdapter(),
     dbPath: ctx.dbPath,
     statusPath: ctx.statusPath,
@@ -1263,77 +1370,35 @@ test('it logs no control character of a refused principal', async () => {
 });
 
 test('it folds repeated refusals from one peer within the window into one line', async () => {
-  const clock = buildStubClock(0);
+  const ctx = setupTest();
+  const listener = ctx.startListener({ refusalLogIntervalMs: 60_000 });
 
-  const daemon = await startTestDaemon({
-    options: (paths) => {
-      writeFileSync(join(paths.directory, 'gateway-token'), `${'a'.repeat(32)}\n`);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await ctx.refuse(listener.port);
+  }
 
-      return {
-        adapter: buildMockAgentAdapter(),
-        principals: new Map(),
-        clock,
-        listen: {
-          host: '127.0.0.1',
-          port: 0,
-          tokenFile: join(paths.directory, 'gateway-token'),
-          refusalLogIntervalMs: 60_000,
-        },
-      };
-    },
-  });
+  ctx.clock.advance(59_999);
 
-  const refused = await Promise.all(Array.from({ length: 3 }, () => daemon.openTCPClient()));
+  await ctx.refuse(listener.port);
 
-  await Promise.allSettled(
-    refused.map((client) => client.sendHello('atc/test-gateway', { token: 'b'.repeat(40) })),
-  );
-
-  clock.advance(59_999);
-
-  const client = await daemon.openTCPClient();
-
-  await Promise.allSettled([client.sendHello('atc/test-gateway', { token: 'b'.repeat(40) })]);
-
-  expect(daemon.logs.slice(1)).toStrictEqual([
+  expect(ctx.logs.slice(1)).toStrictEqual([
     'atc tcp event=handshake_refused peer=127.0.0.1 reason=unauthorized count=1',
   ]);
 });
 
 test('it logs a refusal after the window as a new line after the count of the folded ones', async () => {
-  const clock = buildStubClock(0);
+  const ctx = setupTest();
+  const listener = ctx.startListener({ refusalLogIntervalMs: 60_000 });
 
-  const daemon = await startTestDaemon({
-    options: (paths) => {
-      writeFileSync(join(paths.directory, 'gateway-token'), `${'a'.repeat(32)}\n`);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await ctx.refuse(listener.port);
+  }
 
-      return {
-        adapter: buildMockAgentAdapter(),
-        principals: new Map(),
-        clock,
-        listen: {
-          host: '127.0.0.1',
-          port: 0,
-          tokenFile: join(paths.directory, 'gateway-token'),
-          refusalLogIntervalMs: 60_000,
-        },
-      };
-    },
-  });
+  ctx.clock.advance(60_000);
 
-  const refused = await Promise.all(Array.from({ length: 3 }, () => daemon.openTCPClient()));
+  await ctx.refuse(listener.port);
 
-  await Promise.allSettled(
-    refused.map((client) => client.sendHello('atc/test-gateway', { token: 'b'.repeat(40) })),
-  );
-
-  clock.advance(60_000);
-
-  const client = await daemon.openTCPClient();
-
-  await Promise.allSettled([client.sendHello('atc/test-gateway', { token: 'b'.repeat(40) })]);
-
-  expect(daemon.logs.slice(1)).toStrictEqual([
+  expect(ctx.logs.slice(1)).toStrictEqual([
     'atc tcp event=handshake_refused peer=127.0.0.1 reason=unauthorized count=1',
     'atc tcp event=handshake_refused peer=127.0.0.1 reason=unauthorized count=2',
     'atc tcp event=handshake_refused peer=127.0.0.1 reason=unauthorized count=1',
@@ -1341,22 +1406,8 @@ test('it logs a refusal after the window as a new line after the count of the fo
 });
 
 test('it logs a line for each new peer while the cap of refusal windows has room', async () => {
-  const daemon = await startTestDaemon({
-    options: (paths) => {
-      writeFileSync(join(paths.directory, 'gateway-token'), `${'a'.repeat(32)}\n`);
-
-      return {
-        adapter: buildMockAgentAdapter(),
-        principals: new Map(),
-        listen: {
-          host: '127.0.0.1',
-          port: 0,
-          tokenFile: join(paths.directory, 'gateway-token'),
-          maxRefusalWindows: 4,
-        },
-      };
-    },
-  });
+  const ctx = setupTest();
+  const listener = ctx.startListener({ maxRefusalWindows: 4 });
 
   for (const localAddress of [
     '127.0.0.2',
@@ -1366,51 +1417,20 @@ test('it logs a line for each new peer while the cap of refusal windows has room
     '127.0.0.2',
     '127.0.0.3',
   ]) {
-    const closed = Promise.withResolvers<void>();
-
-    const peer = createConnection({
-      host: '127.0.0.1',
-      port: daemon.daemon.listenPort ?? 0,
-      localAddress,
-    })
-      .on('error', closed.reject)
-      .on('close', () => {
-        closed.resolve();
-      })
-      .end('not a handshake\n');
-
-    registerTestCleanup(() => {
-      peer.destroy();
-    });
-
-    await closed.promise;
+    await ctx.refuse(listener.port, localAddress);
   }
 
-  expect(daemon.logs.slice(1)).toStrictEqual([
-    'atc tcp event=handshake_refused peer=127.0.0.2 reason=unexpected_line count=1',
-    'atc tcp event=handshake_refused peer=127.0.0.3 reason=unexpected_line count=1',
-    'atc tcp event=handshake_refused peer=127.0.0.4 reason=unexpected_line count=1',
-    'atc tcp event=handshake_refused peer=127.0.0.5 reason=unexpected_line count=1',
+  expect(ctx.logs.slice(1)).toStrictEqual([
+    'atc tcp event=handshake_refused peer=127.0.0.2 reason=unauthorized count=1',
+    'atc tcp event=handshake_refused peer=127.0.0.3 reason=unauthorized count=1',
+    'atc tcp event=handshake_refused peer=127.0.0.4 reason=unauthorized count=1',
+    'atc tcp event=handshake_refused peer=127.0.0.5 reason=unauthorized count=1',
   ]);
 });
 
 test('it folds refusals from peers past the cap of refusal windows into one overflow line', async () => {
-  const daemon = await startTestDaemon({
-    options: (paths) => {
-      writeFileSync(join(paths.directory, 'gateway-token'), `${'a'.repeat(32)}\n`);
-
-      return {
-        adapter: buildMockAgentAdapter(),
-        principals: new Map(),
-        listen: {
-          host: '127.0.0.1',
-          port: 0,
-          tokenFile: join(paths.directory, 'gateway-token'),
-          maxRefusalWindows: 2,
-        },
-      };
-    },
-  });
+  const ctx = setupTest();
+  const listener = ctx.startListener({ maxRefusalWindows: 2 });
 
   for (const localAddress of Array.from({ length: 4 }, () => [
     '127.0.0.2',
@@ -1418,29 +1438,12 @@ test('it folds refusals from peers past the cap of refusal windows into one over
     '127.0.0.4',
     '127.0.0.5',
   ]).flat()) {
-    const closed = Promise.withResolvers<void>();
-
-    const peer = createConnection({
-      host: '127.0.0.1',
-      port: daemon.daemon.listenPort ?? 0,
-      localAddress,
-    })
-      .on('error', closed.reject)
-      .on('close', () => {
-        closed.resolve();
-      })
-      .end('not a handshake\n');
-
-    registerTestCleanup(() => {
-      peer.destroy();
-    });
-
-    await closed.promise;
+    await ctx.refuse(listener.port, localAddress);
   }
 
-  expect(daemon.logs.slice(1)).toStrictEqual([
-    'atc tcp event=handshake_refused peer=127.0.0.2 reason=unexpected_line count=1',
-    'atc tcp event=handshake_refused peer=127.0.0.3 reason=unexpected_line count=1',
+  expect(ctx.logs.slice(1)).toStrictEqual([
+    'atc tcp event=handshake_refused peer=127.0.0.2 reason=unauthorized count=1',
+    'atc tcp event=handshake_refused peer=127.0.0.3 reason=unauthorized count=1',
     'atc tcp event=refused peer=overflow count=1',
   ]);
 });
@@ -1461,7 +1464,7 @@ test('it refuses a listener whose port another socket holds', () => {
       socketPath: ctx.socketPath,
       reporterSocketPath: ctx.reporterSocketPath,
       build: 'atc/test-build',
-      targets: [buildLocalTarget()],
+      targets: buildStubTargets([LOCAL_TARGET], { spawned: [] }),
       adapter: buildMockAgentAdapter(),
       dbPath: ctx.dbPath,
       statusPath: ctx.statusPath,
@@ -1488,7 +1491,7 @@ test('it releases the daemon lock and leaves no socket or record behind when the
     socketPath: ctx.socketPath,
     reporterSocketPath: ctx.reporterSocketPath,
     build: 'atc/test-build',
-    targets: [buildLocalTarget()],
+    targets: buildStubTargets([LOCAL_TARGET], { spawned: [] }),
     adapter: buildMockAgentAdapter(),
     dbPath: ctx.dbPath,
     statusPath: ctx.statusPath,
@@ -2035,14 +2038,27 @@ test('it answers a local ping as the delay of every held handshake ends at once'
 
   const flood = await Promise.all(Array.from({ length: 300 }, () => daemon.openTCPClient()));
 
+  const refusedAtOnce: string[] = [];
+
   const floodHellos = Promise.allSettled(
-    flood.map((client) => client.sendHello('atc/test-gateway', { token: 'b'.repeat(40) })),
+    flood.map(async (client) => {
+      try {
+        return await client.sendHello('atc/test-gateway', { token: 'b'.repeat(40) });
+      } catch (error) {
+        refusedAtOnce.push(String(error));
+        throw error;
+      }
+    }),
   );
 
   onTestFinished(() => floodHellos);
 
+  // Advance only once every handshake has either started a timer or been refused at once: a
+  // handshake that arrives after the delay ends finds a free place and starts a timer that
+  // the frozen clock never fires.
   await waitFor(() => {
     expect(clock.collectPending()).toHaveLength(64);
+    expect(refusedAtOnce).toHaveLength(236);
   });
 
   clock.advance(1500);
@@ -2064,8 +2080,6 @@ test('it pushes a TCP connection whose handshake gives a principal the removal o
     options: (paths) => {
       writeFileSync(join(paths.directory, 'gateway-token'), `${'a'.repeat(32)}\n`);
 
-      const local = createLocalPTYProvider();
-
       const targets = collectTargets(
         { local: { provider: 'local-pty' }, box: { provider: 'local-pty', size: 2 } },
         undefined,
@@ -2075,13 +2089,7 @@ test('it pushes a TCP connection whose handshake gives a principal the removal o
         adapter: buildMockAgentAdapter(),
         principals: new Map([['gw', ['local']]]),
         listen: { host: '127.0.0.1', port: 0, tokenFile: join(paths.directory, 'gateway-token') },
-        targets: targets.targets.map((target) => ({
-          id: target.id,
-          kind: target.provider,
-          options: target.options,
-          identity: buildTargetIdentity(target.provider, target.options),
-          provider: local,
-        })),
+        targets: buildStubTargets(targets.targets, { spawned: [] }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
       };
