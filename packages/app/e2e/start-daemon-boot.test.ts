@@ -7,7 +7,6 @@ import { startDaemon } from '@atc/daemon';
 import { bootDaemonClient } from '@atc/lifecycle';
 import { buildMockLifecycleHost } from '@atc/lifecycle/test-utils/build-mock-lifecycle-host';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
-import { createStateStore } from '@atc/store';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 
@@ -152,57 +151,6 @@ process.exit(0);
   const stdout = await new Response(subprocess.stdout).text();
 
   expect(stdout).toBe('connected\n');
-});
-
-test('it reports a codex hello as the last-used agent instead of coercing it to claude', async () => {
-  const ctx = setupTest();
-
-  const store = await createStateStore(join(ctx.directory, 'state.db'));
-
-  registerTestCleanup(() => store.stop());
-
-  await store.writeLastUsedAgent('codex');
-
-  const daemon = await startDaemon({
-    legacyBrokerPlaceholders: [],
-    socketPath: ctx.sockPath,
-    reporterSocketPath: join(ctx.directory, 'reporter.sock'),
-    build: 'atc/test-build',
-    adapter: buildMockAgentAdapter(),
-    targets: [],
-    dbPath: join(ctx.directory, 'state.db'),
-    statusPath: join(ctx.directory, 'status.json'),
-  });
-
-  registerTestCleanup(() => daemon.stop());
-
-  writeFileSync(
-    join(ctx.directory, 'probe.ts'),
-    `import { bootDaemonClient } from '${ctx.bootModule}';
-import { buildLifecycleHost } from '${ctx.hostModule}';
-import { createHostServices } from '${ctx.servicesModule}';
-const invocation = { argv: ['false'], readBuild: () => 'atc/test-build' };
-const boot = await bootDaemonClient({ ...buildLifecycleHost(process.env, createHostServices()), invocation });
-process.stdout.write(JSON.stringify({ lastUsedAgent: boot.lastUsedAgent }));
-boot.client.stop();
-`,
-  );
-
-  const subprocess = Bun.spawn([process.execPath, join(ctx.directory, 'probe.ts')], {
-    env: ctx.env,
-    stdout: 'pipe',
-    stderr: 'pipe',
-  });
-
-  registerTestCleanup(() => {
-    subprocess.kill();
-  });
-
-  const stdout = await new Response(subprocess.stdout).text();
-
-  await subprocess.exited;
-
-  expect(JSON.parse(stdout)).toStrictEqual({ lastUsedAgent: 'codex' });
 });
 
 test('it finds a running daemon through the state directory when XDG_RUNTIME_DIR is unset', async () => {

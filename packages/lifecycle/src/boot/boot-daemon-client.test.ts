@@ -356,6 +356,24 @@ test('it waits for a daemon instead of starting one when the host finds an insta
   expect(step).toBe(100);
 });
 
+test('it reports a codex hello as the last-used agent instead of coercing it to claude', async () => {
+  const ctx = setupTest();
+
+  const daemon = startStubLegacyDaemon(ctx.sockPath, {
+    replies: { 'daemon.hello': { lastUsedAgent: 'codex' } },
+  });
+
+  registerTestCleanup(() => daemon.stop());
+
+  const boot = await bootDaemonClient(buildMockLifecycleHost({ paths: ctx.paths }));
+
+  registerTestCleanup(() => {
+    boot.client.stop();
+  });
+
+  expect(boot.lastUsedAgent).toBe('codex');
+});
+
 test('it waits for its own daemon while a boot on the same clock waits for another', async () => {
   const first = setupTest();
   const second = setupTest();
