@@ -345,6 +345,12 @@ test('it keeps a message answered through the answer command across a daemon res
 
   await revived.sendHello('atc/test');
 
+  await waitFor(async () => {
+    const listed = await revived.sendRequest('session.list');
+
+    expect(listed).toMatchObject({ sessions: [{ id, alive: true }] });
+  });
+
   // The inbox drains in sent order, so a later message that reaches the
   // revived tap shows the tap was handed everything before it.
   const later = await revived.sendRequest('session.message', {
