@@ -363,7 +363,9 @@ test('it reports a codex hello as the last-used agent instead of coercing it to 
     replies: { 'daemon.hello': { lastUsedAgent: 'codex' } },
   });
 
-  registerTestCleanup(() => daemon.stop());
+  registerTestCleanup(() => {
+    daemon.stop();
+  });
 
   const boot = await bootDaemonClient(buildMockLifecycleHost({ paths: ctx.paths }));
 

@@ -2861,7 +2861,9 @@ test('it refuses a git source without a cwd whose root it cannot write after one
 
     // The workspace is made by the user the host runs its commands as, which cannot write the root.
     runCommand: (spec) =>
-      spec.argv[2]?.startsWith('mkdir -p') ? runLocalCommand(spec, user) : runLocalCommand(spec),
+      spec.argv[2]?.startsWith('mkdir -p') === true
+        ? runLocalCommand(spec, user)
+        : runLocalCommand(spec),
   });
 
   const daemon = await ctx.startDaemon({

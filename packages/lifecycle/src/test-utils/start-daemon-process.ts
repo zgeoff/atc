@@ -98,7 +98,7 @@ export function startDaemonProcess(config: Readonly<DaemonProcessConfig>) {
       stderr: Bun.file(stderrPath),
 
       detached: true,
-      ...(user === undefined ? {} : user),
+      ...user,
     });
 
     groups.push(subprocess.pid);

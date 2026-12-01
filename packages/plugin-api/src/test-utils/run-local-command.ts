@@ -10,7 +10,7 @@ export async function runLocalCommand(
     stdin: 'ignore',
     stdout: 'pipe',
     stderr: 'pipe',
-    ...(user === undefined ? {} : user),
+    ...user,
   });
 
   const [stdout, stderr, exitCode] = await Promise.all([

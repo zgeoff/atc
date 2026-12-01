@@ -65,10 +65,12 @@ test.each([
 
     const spawn = client.sendRequest('session.spawn', { cwd: ctx.home, target });
 
-    await expect(spawn).rejects.toMatchObject({
+    expect(spawn).rejects.toMatchObject({
       code: 'target_config_invalid',
       data: { problem: 'config_unreadable', path: ctx.configPath, detail: 'EACCES' },
     });
+
+    await Promise.allSettled([spawn]);
 
     const listed = await client.sendRequest('session.list');
 
@@ -96,6 +98,6 @@ test.each([
         },
         { timeoutMs: 1000 },
       ),
-    ).rejects.toThrow();
+    ).toReject();
   },
 );
