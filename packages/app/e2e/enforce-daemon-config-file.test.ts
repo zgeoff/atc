@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { resolveATCCommand } from '@atc/core/test-utils/resolve-atc-command';
 import { resolveUnprivilegedUser } from '@atc/core/test-utils/resolve-unprivileged-user';
 import { startDaemonProcess } from '@atc/lifecycle/test-utils/start-daemon-process';
+import { readStoredRows } from '@atc/store';
+import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 
 function setupTest() {
@@ -71,6 +73,29 @@ test.each([
     const listed = await client.sendRequest('session.list');
 
     expect(listed).toStrictEqual({ sessions: [] });
-    expect(existsSync(ctx.startedPath)).toBeFalse();
+
+    const stored = await readStoredRows(client);
+
+    expect(stored).toStrictEqual([]);
+
+    // The source run answers a headless run with the SDK's bundled claude, not the stand-in on
+    // PATH, so the stand-in's note alone proves nothing there. Any claude that starts, the
+    // stand-in or the bundled one, leaves a note or its own config in the home it runs in.
+    const traces = [ctx.startedPath, join(ctx.home, '.claude'), join(ctx.home, '.claude.json')];
+
+    await expect(
+      waitFor(
+        () => {
+          const found = traces.filter((path) => existsSync(path));
+
+          if (found.length === 0) {
+            throw new Error('no claude has started');
+          }
+
+          return found;
+        },
+        { timeoutMs: 1000 },
+      ),
+    ).rejects.toThrow();
   },
 );
