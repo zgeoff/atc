@@ -272,7 +272,7 @@ test("it refuses the session's own write to its record", async () => {
   // The session's agent runs as the user that owns the record, so the write comes from that user.
   chownSync(records, user.uid, user.gid);
   chownSync(path, user.uid, user.gid);
-  grantTraversal(daemon.directory, user);
+  registerTestCleanup(grantTraversal(daemon.directory, user, daemon.directory));
 
   // dash exits 2 on a refused redirection and bash exits 1, so pin the code the test reads.
   const write = await runLocalCommand(

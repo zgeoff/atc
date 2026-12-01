@@ -2854,7 +2854,7 @@ test('it refuses a git source without a cwd whose root it cannot write after one
   const user = resolveUnprivilegedUser();
 
   mkdirSync(root, { mode: 0o555 });
-  grantTraversal(root, user);
+  registerTestCleanup(grantTraversal(root, user, ctx.directory));
 
   const box = buildStubMemoryProvider({
     kind: 'fixture-dir',

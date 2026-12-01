@@ -13,6 +13,7 @@ import { isAbsolute, join } from 'node:path';
 import { resolvePaths } from '@atc/config';
 import { grantTraversal } from '@atc/core/test-utils/grant-traversal';
 import { killProcessGroup } from '@atc/core/test-utils/kill-process-group';
+import { readBlockingFolder } from '@atc/core/test-utils/read-blocking-folder';
 import type { UnprivilegedUser } from '@atc/core/test-utils/resolve-unprivileged-user';
 import { createDaemonClient } from '@atc/protocol/client';
 import type { DaemonClient } from '@atc/protocol/client';
@@ -79,11 +80,17 @@ export function startDaemonProcess(config: Readonly<DaemonProcessConfig>) {
 
     if (user !== undefined) {
       chownTree(config.home, user);
-      grantTraversal(config.home, user);
+      registerTestCleanup(grantTraversal(config.home, user, config.home));
 
+      // A command sits outside the test's temp folder, so the helper never opens a folder for it.
       for (const part of config.command) {
-        if (isAbsolute(part)) {
-          grantTraversal(part, user);
+        const blocking =
+          isAbsolute(part) && user.uid !== process.getuid?.() ? readBlockingFolder(part) : null;
+
+        if (blocking !== null) {
+          throw new Error(
+            `${blocking} is closed to other users, so user ${user.uid} cannot run ${part}: install the command under a folder every user can search`,
+          );
         }
       }
     }
