@@ -18,11 +18,9 @@
     "packages/app/e2e/journey-message-delivery.test.ts": 5814,
     "packages/app/e2e/journey-spawn-workspace.test.ts": 5453,
     "packages/app/e2e/journey-mcp-handshake.test.ts": 5200,
-    "packages/app/e2e/journey-auth-runtime.test.ts": 5161,
     "packages/app/e2e/journey-mcp-stdio-harness.test.ts": 5070,
     "packages/app/e2e/journey-spawn-idempotency.test.ts": 4939,
     "packages/app/e2e/journey-tui-attention.test.ts": 4714,
-    "packages/app/e2e/journey-auth-principals.test.ts": 4627,
     "packages/app/e2e/start-daemon-startup.test.ts": 4313,
     "packages/app/src/daemon/format-daemon-config-problems.test.ts": 4208,
     "packages/tui/src/picker/create-spawn-picker.test.ts": 4173,
@@ -93,7 +91,6 @@
     "packages/app/e2e/compat-tui-reconnect-newer.test.ts": 1017,
     "packages/app/e2e/journey-federation-id-rules.test.ts": 1008,
     "packages/app/src/tui/open-listing-cache.test.ts": 988,
-    "packages/app/e2e/journey-auth-owner-only.test.ts": 983,
     "packages/app/e2e/journey-session-record.test.ts": 968,
     "packages/app/src/test-utils/setup-mcp-http.test.ts": 917,
     "packages/app/src/sources/create-builtin-sources.test.ts": 886,
@@ -171,7 +168,6 @@
     "packages/daemon/src/auth/create-runtime-auth-binder.test.ts": 259,
     "scripts/with-test-home.test.ts": 250,
     "packages/reporters/src/tap/tap.test.ts": 246,
-    "packages/app/e2e/journey-auth-backend-agent.test.ts": 242,
     "packages/app/e2e/compat-daemon-boot.test.ts": 237,
     "packages/app/e2e/cli-statusline.test.ts": 234,
     "packages/daemon/src/transport/start-events-server.test.ts": 234,
@@ -790,6 +786,8 @@
     "packages/tui/src/testing/build-stub-client-screens.test.ts": 0,
     "packages/tui/src/testing/build-stub-listing-cache.test.ts": 0,
     "packages/tui/src/testing/build-stub-picker-host.test.ts": 0,
-    "scripts/plan-test-runs.test.ts": 0
+    "scripts/plan-test-runs.test.ts": 0,
+    "packages/daemon/src/start-daemon.test.ts": 15806,
+    "packages/daemon/src/transport/require-tcp-request-context.test.ts": 2
   }
 }
