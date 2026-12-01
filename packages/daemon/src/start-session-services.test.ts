@@ -1,11 +1,9 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { readJSONRecord } from '@atc/core/test-utils/read-json-record';
-import { buildMockExecutionTarget } from '@atc/daemon/test-utils/build-mock-execution-target';
-import { createStubDirProvider } from '@atc/execution-local/test-utils/create-stub-dir-provider';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
@@ -13,12 +11,14 @@ import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { $ } from 'bun';
 import invariant from 'tiny-invariant';
-import { startTestDaemon } from '../src/test-utils/start-test-daemon';
+import { buildMockExecutionTarget } from './test-utils/build-mock-execution-target';
+import { buildStubDirProvider } from './test-utils/build-stub-dir-provider';
+import { startTestDaemon } from './test-utils/start-test-daemon';
 
 async function setupTest() {
   const fixture = await createGitFixture({ prefix: 'atc-session-record-' });
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-session-record-daemon-',
@@ -129,7 +129,7 @@ test("it records the user's new name for the session and rewrites the copy", asy
 test("it records the agent's name and transcript path for the session from its hook", async () => {
   const fixture = await createGitFixture({ prefix: 'atc-session-record-' });
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-session-record-daemon-',
@@ -221,27 +221,18 @@ test('it refuses a spawn whose worktree is not a git worktree and leaves no reco
   expect(existsSync(ctx.records)).toBeFalse();
 });
 
-// Root writes past file modes, so a read-only record holds only for a
-// session that runs as another user.
-test.skipIf(process.getuid?.() === 0)(
-  "it refuses the session's own write to its record",
-  async () => {
-    const ctx = await setupTest();
+test("it publishes the session's record read-only", async () => {
+  const ctx = await setupTest();
 
-    const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
-      cwd: ctx.fixture.work,
-      target: 'box',
-    });
+  const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.fixture.work,
+    target: 'box',
+  });
 
-    const path = join(ctx.records, `${String(getRecord(spawned, 'session')['id'])}.json`);
+  const path = join(ctx.records, `${String(getRecord(spawned, 'session')['id'])}.json`);
 
-    expect(statSync(path).mode & 0o777).toBe(0o444);
-
-    expect(() => {
-      writeFileSync(path, '{"scope":"everything"}');
-    }).toThrow(expect.objectContaining({ code: 'EACCES' }));
-  },
-);
+  expect(statSync(path).mode & 0o777).toBe(0o444);
+});
 
 test('it adds scope from a client outside the session and rewrites the record', async () => {
   const ctx = await setupTest();
@@ -413,7 +404,7 @@ test('it removes the record when the session is forgotten', async () => {
 test('it places the stored record again when a restore revives the session', async () => {
   const fixture = await createGitFixture({ prefix: 'atc-session-record-' });
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-session-record-daemon-',

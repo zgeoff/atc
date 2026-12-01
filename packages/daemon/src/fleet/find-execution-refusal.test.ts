@@ -1,14 +1,14 @@
 import { expect, test } from 'bun:test';
 import { getRecord } from '@atc/core/test-utils/get-record';
-import { buildStubHeadlessRunner } from '@atc/daemon/test-utils/build-stub-headless-runner';
-import { buildTargetOptionsFromConfig } from '@atc/daemon/test-utils/build-target-options-from-config';
-import { createStubExecutionProvider } from '@atc/execution-local/test-utils/create-stub-execution-provider';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
-import { startTestDaemon } from '../src/test-utils/start-test-daemon';
+import { buildStubHeadlessRunner } from '../test-utils/build-stub-headless-runner';
+import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
+import { buildTargetOptionsFromConfig } from '../test-utils/build-target-options-from-config';
+import { startTestDaemon } from '../test-utils/start-test-daemon';
 
 function setupTest() {
   const harnesses: string[] = [];
@@ -18,7 +18,7 @@ function setupTest() {
     [
       'local-pty',
       (id: string) =>
-        createStubExecutionProvider({
+        buildStubMemoryProvider({
           kind: 'local-pty',
           onSpawn: () => {
             harnesses.push(id);
@@ -136,7 +136,7 @@ test('it refuses a spawn to a target this daemon has no provider for with target
       ejectSettleMs: 0,
       ...buildTargetOptionsFromConfig(
         {
-          targets: { local: { provider: 'local-pty' }, box: { provider: 'imp' } },
+          targets: { local: { provider: 'local-pty' }, box: { provider: 'remote-vm' } },
         },
         ctx.providers,
       ),
@@ -150,7 +150,7 @@ test('it refuses a spawn to a target this daemon has no provider for with target
 
   expect(spawn).rejects.toMatchObject({
     code: 'target_unavailable',
-    data: { target: 'box', provider: 'imp' },
+    data: { target: 'box', provider: 'remote-vm' },
   });
 
   expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
@@ -316,7 +316,7 @@ test('it lists each target and each config error', async () => {
       ejectSettleMs: 0,
       ...buildTargetOptionsFromConfig(
         {
-          targets: { local: { provider: 'local-pty' }, box: { provider: 'imp' }, bad: 3 },
+          targets: { local: { provider: 'local-pty' }, box: { provider: 'remote-vm' }, bad: 3 },
           defaultTarget: 'box',
         },
         ctx.providers,
@@ -358,8 +358,8 @@ test('it lists each target and each config error', async () => {
       },
       {
         id: 'box',
-        provider: 'imp',
-        identity: 'imp:44136fa355b3678a',
+        provider: 'remote-vm',
+        identity: 'remote-vm:44136fa355b3678a',
         available: false,
         remote: false,
         default: true,
@@ -400,8 +400,8 @@ test.each([
   ],
   [
     'left without a provider',
-    'imp:44136fa355b3678a',
-    { local: { provider: 'local-pty' }, box: { provider: 'imp' } },
+    'remote-vm:44136fa355b3678a',
+    { local: { provider: 'local-pty' }, box: { provider: 'remote-vm' } },
     'target_unavailable',
   ],
   [
@@ -500,7 +500,7 @@ test('it refuses input to a restored headless session whose provider runs no hea
     [
       'no-headless',
       (id: string) =>
-        createStubExecutionProvider({
+        buildStubMemoryProvider({
           kind: 'no-headless',
           capabilities: { spawn: false, headless: false },
           onSpawn: () => {
@@ -654,7 +654,7 @@ test.each([
       [
         'no-headless',
         (id: string) =>
-          createStubExecutionProvider({
+          buildStubMemoryProvider({
             kind: 'no-headless',
             capabilities: { spawn: false, headless: false },
             onSpawn: () => {
@@ -730,7 +730,7 @@ test.each([
       [
         'no-headless',
         (id: string) =>
-          createStubExecutionProvider({
+          buildStubMemoryProvider({
             kind: 'no-headless',
             capabilities: { spawn: false, headless: false },
             onSpawn: () => {
@@ -805,7 +805,7 @@ test.each([
       [
         'no-headless',
         (id: string) =>
-          createStubExecutionProvider({
+          buildStubMemoryProvider({
             kind: 'no-headless',
             capabilities: { spawn: false, headless: false },
             onSpawn: () => {
