@@ -14,6 +14,10 @@ type StubDirCall =
   | { readonly op: 'run'; readonly argv: readonly string[]; readonly cwd: string };
 
 interface StubDirOptions {
+  readonly kind?: string;
+
+  readonly onSpawn?: (spec: HarnessSpec) => void;
+
   readonly lacking?: readonly ExecutionCapability[];
 
   readonly afterTransfer?: (directory: string) => Promise<void>;
@@ -46,10 +50,11 @@ export function buildStubDirProvider(options: StubDirOptions = {}): StubDirProvi
   };
 
   const memory = buildStubMemoryProvider({
-    kind: 'fixture-dir',
+    kind: options.kind ?? 'fixture-dir',
     capabilities,
     onSpawn: (spec) => {
       harnesses.push(spec);
+      options.onSpawn?.(spec);
     },
     transferArchive: async (archive, directory) => {
       calls.push({ op: 'transfer', directory, bytes: archive.byteLength });

@@ -59,6 +59,33 @@ test('it runs the after-transfer step on the unpacked directory before the trans
   expect(readFileSync(join(ctx.directory, 'ws', 'hello.txt'), 'utf8')).toBe('changed\n');
 });
 
+test('it calls the spawn hook it is given with the spec of a harness it starts', () => {
+  const specs: unknown[] = [];
+
+  const provider = buildStubDirProvider({
+    onSpawn: (spec) => {
+      specs.push(spec);
+    },
+  });
+
+  provider.spawnHarness({
+    session: 's1',
+    host: 's1',
+    bin: 'true',
+    args: [],
+    cwd: '/',
+    env: {},
+    cols: 80,
+    rows: 24,
+  });
+
+  expect(specs).toStrictEqual(provider.harnesses);
+});
+
+test('it takes the kind it is given', () => {
+  expect(buildStubDirProvider({ kind: 'local-pty' }).kind).toBe('local-pty');
+});
+
 test('it declares the capabilities it is told it lacks as missing', () => {
   const provider = buildStubDirProvider({ lacking: ['transfer', 'run'] });
 

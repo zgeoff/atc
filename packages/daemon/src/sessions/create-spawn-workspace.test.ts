@@ -13,13 +13,9 @@ import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { getRecord } from '@atc/core/test-utils/get-record';
-import { buildMockExecutionTarget } from '@atc/daemon/test-utils/build-mock-execution-target';
-import { startGitHTTPServer } from '@atc/daemon/test-utils/start-git-http-server';
-import { createLocalPTYProvider } from '@atc/execution-local';
-import { createStubDirProvider } from '@atc/execution-local/test-utils/create-stub-dir-provider';
-import { createStubExecutionProvider } from '@atc/execution-local/test-utils/create-stub-execution-provider';
 import type { ExecutionProvider } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
+import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
@@ -28,7 +24,11 @@ import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { createStubBin } from '@zgeoff/testing/bin';
 import { $ } from 'bun';
 import invariant from 'tiny-invariant';
-import { startTestDaemon } from '../src/test-utils/start-test-daemon';
+import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
+import { buildStubDirProvider } from '../test-utils/build-stub-dir-provider';
+import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
+import { startGitHTTPServer } from '../test-utils/start-git-http-server';
+import { startTestDaemon } from '../test-utils/start-test-daemon';
 
 async function setupTest() {
   const git = await createGitFixture({ prefix: 'atc-workspace-' });
@@ -46,7 +46,7 @@ test('it materializes a path source at its pushed HEAD on the target and verifie
   const ctx = await setupTest();
   const committed = await $`git show ${ctx.sha}:README.md`.env(ctx.env).cwd(ctx.work).text();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -58,7 +58,7 @@ test('it materializes a path source at its pushed HEAD on the target and verifie
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -180,13 +180,13 @@ test('it verifies the target checkout itself when the daemon env points git at a
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -209,7 +209,7 @@ test('it verifies the target checkout itself when the daemon env points git at a
 test('it fails the spawn when the target checkout has no commit at HEAD, and removes it', async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider({
+  const box = buildStubDirProvider({
     afterTransfer: async (directory) => {
       await writeFile(join(directory, '.git', 'HEAD'), 'ref: refs/heads/missing\n');
     },
@@ -225,7 +225,7 @@ test('it fails the spawn when the target checkout has no commit at HEAD, and rem
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -261,7 +261,7 @@ test('it fails the spawn when the target checkout has no commit at HEAD, and rem
 test('it fails the spawn when the target checkout lacks a tracked file, and removes it', async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider({
+  const box = buildStubDirProvider({
     afterTransfer: async (directory) => {
       await rm(join(directory, 'README.md'));
     },
@@ -277,7 +277,7 @@ test('it fails the spawn when the target checkout lacks a tracked file, and remo
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -325,7 +325,7 @@ test('it removes only the directory it created when a symlink in the requested p
   writeFileSync(join(busy, 'ws', 'inner', 'keep.txt'), 'kept\n');
   symlinkSync(safe, alias);
 
-  const box = createStubDirProvider({
+  const box = buildStubDirProvider({
     afterTransfer: async (directory) => {
       await rm(join(directory, 'README.md'));
 
@@ -344,7 +344,7 @@ test('it removes only the directory it created when a symlink in the requested p
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -382,13 +382,13 @@ test('it records a ready workspace and lists it again on the session after a res
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -412,13 +412,13 @@ test('it records a ready workspace and lists it again on the session after a res
         id: 'local',
         kind: 'local-pty',
         identity: 'test:local',
-        provider: createLocalPTYProvider(),
+        provider: buildStubDirProvider({ kind: 'local-pty' }),
       }),
       buildMockExecutionTarget({
         id: 'box',
         kind: 'fixture-dir',
         identity: 'test:box',
-        provider: createStubDirProvider(),
+        provider: buildStubDirProvider(),
       }),
     ],
   }));
@@ -433,7 +433,7 @@ test('it records a ready workspace and lists it again on the session after a res
 test('it refuses a path source whose HEAD was never pushed, transferring nothing', async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -445,7 +445,7 @@ test('it refuses a path source whose HEAD was never pushed, transferring nothing
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -479,7 +479,7 @@ test('it refuses a path source whose HEAD was never pushed, transferring nothing
 test('it refuses a path source with uncommitted changes as workspace_dirty when dirt is refused', async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -491,7 +491,7 @@ test('it refuses a path source with uncommitted changes as workspace_dirty when 
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -531,13 +531,13 @@ test('it materializes the committed HEAD of a dirty path source and leaves its c
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -594,13 +594,13 @@ test('it materializes the committed HEAD of a dirty path source when dirt is all
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -633,7 +633,7 @@ test('it materializes the committed HEAD of a dirty path source when dirt is all
 test('it refuses a dirty path source whose HEAD was never pushed, transferring nothing', async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -645,7 +645,7 @@ test('it refuses a dirty path source whose HEAD was never pushed, transferring n
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -678,7 +678,7 @@ test('it refuses a dirty path source whose HEAD was never pushed, transferring n
 test('it refuses a path source that uses submodules, transferring nothing', async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -690,7 +690,7 @@ test('it refuses a path source that uses submodules, transferring nothing', asyn
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -725,7 +725,7 @@ test('it refuses a path source that uses submodules, transferring nothing', asyn
 test('it refuses a git source that tracks LFS paths, transferring nothing and leaving no directory', async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -737,7 +737,7 @@ test('it refuses a git source that tracks LFS paths, transferring nothing and le
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -774,7 +774,7 @@ test('it refuses a git source that tracks LFS paths, transferring nothing and le
 test('it refuses a path source whose git config rewrites its origin into a URL with a token', async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -786,7 +786,7 @@ test('it refuses a path source whose git config rewrites its origin into a URL w
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -816,7 +816,7 @@ test('it refuses a path source whose git config rewrites its origin into a URL w
 });
 
 test('it refuses a git source whose URL carries a token', async () => {
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -828,7 +828,7 @@ test('it refuses a git source whose URL carries a token', async () => {
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -868,13 +868,13 @@ test('it keeps a workspace credential out of every row, the session, the fleet, 
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -921,13 +921,13 @@ test("it keeps a workspace credential out of a refusal that carries git's error,
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -973,7 +973,7 @@ test('it clones with the workspace credential and starts the harness without it 
   updateEnv('GIT_ASKPASS', '/fixture/askpass');
   updateEnv('ATC_GIT_ASKPASS_SECRET', 'fixture-not-a-secret');
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -986,7 +986,7 @@ test('it clones with the workspace credential and starts the harness without it 
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -1045,7 +1045,7 @@ test('it starts a revived harness after a restart without the workspace credenti
   updateEnv('ATC_TEST_WORKSPACE_CRED', 'fixture-not-a-secret');
   mkdirSync(destination, { recursive: true });
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -1091,7 +1091,7 @@ test('it starts a revived harness after a restart without the workspace credenti
             id: 'local',
             kind: 'local-pty',
             identity: 'test:local',
-            provider: createLocalPTYProvider(),
+            provider: buildStubDirProvider({ kind: 'local-pty' }),
           }),
           buildMockExecutionTarget({
             id: 'box',
@@ -1129,7 +1129,7 @@ test('it fails the spawn when the target checkout is not at the pinned commit, a
 
   const pinned = await $`git rev-parse HEAD`.env(ctx.env).cwd(ctx.work).text();
 
-  const box = createStubDirProvider({
+  const box = buildStubDirProvider({
     afterTransfer: async (directory) => {
       await Bun.write(join(directory, '.git', 'HEAD'), parent);
     },
@@ -1145,7 +1145,7 @@ test('it fails the spawn when the target checkout is not at the pinned commit, a
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -1198,7 +1198,7 @@ test.each([['transfer'], ['run']] as const)(
   async (capability) => {
     const ctx = await setupTest();
 
-    const box = createStubDirProvider({ lacking: [capability] });
+    const box = buildStubDirProvider({ lacking: [capability] });
 
     const daemon = await startTestDaemon({
       prefix: 'atc-workspace-daemon-',
@@ -1210,7 +1210,7 @@ test.each([['transfer'], ['run']] as const)(
             id: 'local',
             kind: 'local-pty',
             identity: 'test:local',
-            provider: createLocalPTYProvider(),
+            provider: buildStubDirProvider({ kind: 'local-pty' }),
           }),
           buildMockExecutionTarget({
             id: 'box',
@@ -1252,7 +1252,7 @@ test('it fails a materialization that a restart interrupts and lists no session 
   const ctx = await setupTest();
 
   const held = Promise.withResolvers<undefined>();
-  const box = createStubDirProvider({ afterTransfer: () => held.promise });
+  const box = buildStubDirProvider({ afterTransfer: () => held.promise });
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -1264,7 +1264,7 @@ test('it fails a materialization that a restart interrupts and lists no session 
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -1301,13 +1301,13 @@ test('it fails a materialization that a restart interrupts and lists no session 
         id: 'local',
         kind: 'local-pty',
         identity: 'test:local',
-        provider: createLocalPTYProvider(),
+        provider: buildStubDirProvider({ kind: 'local-pty' }),
       }),
       buildMockExecutionTarget({
         id: 'box',
         kind: 'fixture-dir',
         identity: 'test:box',
-        provider: createStubDirProvider(),
+        provider: buildStubDirProvider(),
       }),
     ],
   }));
@@ -1331,7 +1331,7 @@ test("it logs the failure of an interrupted materialization that resumes into th
   const ctx = await setupTest();
 
   const held = Promise.withResolvers<undefined>();
-  const box = createStubDirProvider({ afterTransfer: () => held.promise });
+  const box = buildStubDirProvider({ afterTransfer: () => held.promise });
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -1343,7 +1343,7 @@ test("it logs the failure of an interrupted materialization that resumes into th
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -1380,13 +1380,13 @@ test("it logs the failure of an interrupted materialization that resumes into th
         id: 'local',
         kind: 'local-pty',
         identity: 'test:local',
-        provider: createLocalPTYProvider(),
+        provider: buildStubDirProvider({ kind: 'local-pty' }),
       }),
       buildMockExecutionTarget({
         id: 'box',
         kind: 'fixture-dir',
         identity: 'test:box',
-        provider: createStubDirProvider(),
+        provider: buildStubDirProvider(),
       }),
     ],
   }));
@@ -1403,7 +1403,7 @@ test("it logs the failure of an interrupted materialization that resumes into th
 test('it refuses to materialize under a parent it cannot create, with the cause', async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -1415,7 +1415,7 @@ test('it refuses to materialize under a parent it cannot create, with the cause'
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -1451,7 +1451,7 @@ test('it refuses to materialize under a parent it cannot create, with the cause'
 test('it refuses to materialize where a dangling symlink stands and leaves it as it was', async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -1463,7 +1463,7 @@ test('it refuses to materialize where a dangling symlink stands and leaves it as
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -1500,7 +1500,7 @@ test('it refuses to materialize where a dangling symlink stands and leaves it as
 test('it refuses to materialize into a directory that already exists and leaves it as it was', async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -1512,7 +1512,7 @@ test('it refuses to materialize into a directory that already exists and leaves 
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -1550,8 +1550,7 @@ test('it refuses to materialize into a directory that already exists and leaves 
 test('it removes the checkout it created and keeps the files beside it when its harness fails to start', async () => {
   const ctx = await setupTest();
 
-  const box = createStubExecutionProvider({
-    kind: 'fixture-dir',
+  const box = buildStubDirProvider({
     onSpawn: () => {
       throw new AtcError('host_unavailable', 'the harness could not start');
     },
@@ -1567,7 +1566,7 @@ test('it removes the checkout it created and keeps the files beside it when its 
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -1599,8 +1598,7 @@ test('it spawns a retry into the directory a harness that failed to start left',
   const ctx = await setupTest();
   const committed = await $`git show ${ctx.sha}:README.md`.env(ctx.env).cwd(ctx.work).text();
 
-  const box = createStubExecutionProvider({
-    kind: 'fixture-dir',
+  const box = buildStubDirProvider({
     onSpawn: mock(() => {}).mockImplementationOnce(() => {
       throw new AtcError('host_unavailable', 'the harness could not start');
     }),
@@ -1616,7 +1614,7 @@ test('it spawns a retry into the directory a harness that failed to start left',
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -1658,7 +1656,7 @@ test.each([
     const transferred = Promise.withResolvers<void>();
     const released = Promise.withResolvers<void>();
 
-    const box = createStubDirProvider({
+    const box = buildStubDirProvider({
       afterTransfer: async (directory) => {
         unlinkSync(join(directory, 'README.md'));
 
@@ -1678,7 +1676,7 @@ test.each([
             id: 'local',
             kind: 'local-pty',
             identity: 'test:local',
-            provider: createLocalPTYProvider(),
+            provider: buildStubDirProvider({ kind: 'local-pty' }),
           }),
           buildMockExecutionTarget({
             id: 'box',
@@ -1739,7 +1737,7 @@ test.each([
     const removing = Promise.withResolvers<void>();
     const released = Promise.withResolvers<void>();
 
-    const host = createStubDirProvider({
+    const host = buildStubDirProvider({
       afterTransfer: (directory) => {
         unlinkSync(join(directory, 'README.md'));
 
@@ -1778,7 +1776,7 @@ test.each([
             id: 'local',
             kind: 'local-pty',
             identity: 'test:local',
-            provider: createLocalPTYProvider(),
+            provider: buildStubDirProvider({ kind: 'local-pty' }),
           }),
           buildMockExecutionTarget({
             id: 'box',
@@ -1831,7 +1829,7 @@ test('it refuses a local spawn through a symlink into a checkout that a failed w
   const removing = Promise.withResolvers<void>();
   const released = Promise.withResolvers<void>();
 
-  const host = createStubDirProvider({
+  const host = buildStubDirProvider({
     afterTransfer: (directory) => {
       unlinkSync(join(directory, 'README.md'));
 
@@ -1870,7 +1868,7 @@ test('it refuses a local spawn through a symlink into a checkout that a failed w
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -1925,7 +1923,7 @@ test('it starts a local spawn beside a checkout that a failed workspace spawn re
   const removing = Promise.withResolvers<void>();
   const released = Promise.withResolvers<void>();
 
-  const host = createStubDirProvider({
+  const host = buildStubDirProvider({
     afterTransfer: (directory) => {
       unlinkSync(join(directory, 'README.md'));
 
@@ -1964,7 +1962,7 @@ test('it starts a local spawn beside a checkout that a failed workspace spawn re
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -2014,7 +2012,7 @@ test('it keeps a checkout that a local spawn still starting runs inside when its
   const preparing = Promise.withResolvers<void>();
   const releasedPrepare = Promise.withResolvers<void>();
 
-  const host = createStubDirProvider({
+  const host = buildStubDirProvider({
     afterTransfer: async (directory) => {
       unlinkSync(join(directory, 'README.md'));
 
@@ -2055,7 +2053,7 @@ test('it keeps a checkout that a local spawn still starting runs inside when its
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -2123,7 +2121,7 @@ test('it keeps a checkout that a local spawn starts inside while its failed work
   const preparing = Promise.withResolvers<void>();
   const releasedPrepare = Promise.withResolvers<void>();
 
-  const host = createStubDirProvider({
+  const host = buildStubDirProvider({
     afterTransfer: (directory) => {
       unlinkSync(join(directory, 'README.md'));
 
@@ -2170,7 +2168,7 @@ test('it keeps a checkout that a local spawn starts inside while its failed work
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -2242,7 +2240,7 @@ test('it refuses a local spawn in a relative directory while a failed workspace 
   const removing = Promise.withResolvers<void>();
   const released = Promise.withResolvers<void>();
 
-  const host = createStubDirProvider({
+  const host = buildStubDirProvider({
     afterTransfer: (directory) => {
       unlinkSync(join(directory, 'README.md'));
 
@@ -2281,7 +2279,7 @@ test('it refuses a local spawn in a relative directory while a failed workspace 
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -2325,7 +2323,7 @@ test('it refuses a local spawn in a relative directory while a failed workspace 
 test('it refuses a workspace spawn whose cwd is relative before anything runs', async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -2337,7 +2335,7 @@ test('it refuses a workspace spawn whose cwd is relative before anything runs', 
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -2362,7 +2360,7 @@ test('it refuses a workspace spawn whose cwd is relative before anything runs', 
 });
 
 test('it refuses a directory outside git as the workspace of a target off the daemon host', async () => {
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -2374,7 +2372,7 @@ test('it refuses a directory outside git as the workspace of a target off the da
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -2413,13 +2411,13 @@ test('it runs a local session in a directory outside git as it stands', async ()
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -2459,13 +2457,13 @@ test('it refuses to run a local repository in place when git cannot read its con
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -2497,13 +2495,13 @@ test('it refuses to run a local repository in place when git does not trust its 
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -2538,13 +2536,13 @@ test('it runs a local spawn without a workspace in a repository git cannot read'
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -2571,13 +2569,13 @@ test('it refuses a local directory outside git as the workspace of a spawn elsew
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -2612,13 +2610,13 @@ test('it materializes a git source on the local target like on any other', async
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -2658,13 +2656,13 @@ test('it materializes a git source without a cwd under the home on the local tar
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -2714,7 +2712,7 @@ test('it groups a git source without a cwd that lands at the base of a root insi
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
       ],
     }),
@@ -2749,13 +2747,13 @@ test('it lands concurrent spawns of one repository without a cwd beside a direct
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -2815,13 +2813,13 @@ test('it lands a git source without a cwd under the root the config sets for its
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -2836,67 +2834,70 @@ test('it lands a git source without a cwd under the root the config sets for its
   expect(readFileSync(join(root, 'upstream-main', 'README.md'), 'utf8')).toBe(committed);
 });
 
-// Root writes past directory modes, so a 0o555 root is still writable.
-test.skipIf(process.getuid?.() === 0)(
-  'it refuses a git source without a cwd whose root it cannot write after one attempt, with the cause',
-  async () => {
-    const ctx = await setupTest();
+test('it refuses a git source without a cwd whose root it cannot write after one attempt, with the cause', async () => {
+  const ctx = await setupTest();
 
-    const root = join(ctx.directory, 'read-only');
-    const box = createStubDirProvider();
+  const root = join(ctx.directory, 'read-only');
 
-    mkdirSync(root, { mode: 0o555 });
+  const box = buildStubMemoryProvider({
+    kind: 'fixture-dir',
+    runCommand: (spec) =>
+      spec.argv[2]?.startsWith('mkdir -p')
+        ? Promise.resolve({
+            exitCode: 1,
+            stdout: '',
+            stderr: `mkdir: cannot create directory '${root}': Permission denied`,
+          })
+        : runLocalCommand(spec),
+  });
 
-    const daemon = await startTestDaemon({
-      prefix: 'atc-workspace-daemon-',
-      options: () => ({
-        adapter: buildMockAgentAdapter(),
-        gitTransports: ['https', 'ssh', 'http', 'file'],
-        workspaceRoots: { root, targetRoots: new Map() },
-        targets: [
-          buildMockExecutionTarget({
-            id: 'local',
-            kind: 'local-pty',
-            identity: 'test:local',
-            provider: createLocalPTYProvider(),
-          }),
-          buildMockExecutionTarget({
-            id: 'box',
-            kind: box.kind,
-            identity: 'test:box',
-            provider: box,
-          }),
-        ],
-      }),
-    });
+  const daemon = await startTestDaemon({
+    prefix: 'atc-workspace-daemon-',
+    options: () => ({
+      adapter: buildMockAgentAdapter(),
+      gitTransports: ['https', 'ssh', 'http', 'file'],
+      workspaceRoots: { root, targetRoots: new Map() },
+      targets: [
+        buildMockExecutionTarget({
+          id: 'local',
+          kind: 'local-pty',
+          identity: 'test:local',
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
+        }),
+        buildMockExecutionTarget({
+          id: 'box',
+          kind: box.kind,
+          identity: 'test:box',
+          provider: box,
+        }),
+      ],
+    }),
+  });
 
-    const spawn = daemon.client.sendRequest('session.spawn', {
-      target: 'box',
-      workspace: { kind: 'git', url: ctx.upstream, ref: 'main' },
-    });
+  const spawn = daemon.client.sendRequest('session.spawn', {
+    target: 'box',
+    workspace: { kind: 'git', url: ctx.upstream, ref: 'main' },
+  });
 
-    await spawn.catch(() => null);
+  await spawn.catch(() => null);
 
-    expect(spawn).rejects.toBeInstanceOf(AtcError);
+  expect(spawn).rejects.toBeInstanceOf(AtcError);
 
-    expect(spawn).rejects.toMatchObject({
-      code: 'transfer_failed',
-      message: expect.toInclude('Permission denied'),
-    });
+  expect(spawn).rejects.toMatchObject({
+    code: 'transfer_failed',
+    message: expect.toInclude('Permission denied'),
+  });
 
-    expect(
-      box.calls.filter(
-        (call) => call.op === 'run' && call.argv[0] === 'sh' && call.argv[4] === root,
-      ),
-    ).toStrictEqual([
-      {
-        op: 'run',
-        argv: ['sh', '-c', expect.toStartWith('mkdir -p'), 'sh', root, join(root, 'upstream-main')],
-        cwd: '/',
-      },
-    ]);
-  },
-);
+  expect(
+    box.commands.filter((command) => command.argv[0] === 'sh' && command.argv[4] === root),
+  ).toStrictEqual([
+    {
+      argv: ['sh', '-c', expect.toStartWith('mkdir -p'), 'sh', root, join(root, 'upstream-main')],
+      cwd: '/',
+      host: expect.any(String),
+    },
+  ]);
+});
 
 test('it refuses a spawn without a cwd or a workspace as bad_args', async () => {
   const daemon = await startTestDaemon({
@@ -2909,13 +2910,13 @@ test('it refuses a spawn without a cwd or a workspace as bad_args', async () => 
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -2934,7 +2935,7 @@ test('it refuses a spawn without a cwd or a workspace as bad_args', async () => 
 test('it refuses a spawn without a cwd whose workspace is not a git source before anything runs', async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -2946,7 +2947,7 @@ test('it refuses a spawn without a cwd whose workspace is not a git source befor
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -2986,13 +2987,13 @@ test('it runs a local spawn without a workspace in its directory as it stands', 
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -3028,13 +3029,13 @@ test('it checks out the sha of a git source that holds both on the branch its re
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -3076,7 +3077,7 @@ test('it checks out the sha of a git source that holds both on the branch its re
 });
 
 test("it runs git from the daemon's PATH for a git spawn on an allowed transport", async () => {
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -3087,7 +3088,7 @@ test("it runs git from the daemon's PATH for a git spawn on an allowed transport
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -3119,7 +3120,7 @@ test("it runs git from the daemon's PATH for a git spawn on an allowed transport
 test('it refuses a git source on a local transport before it runs git, transferring nothing', async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -3130,7 +3131,7 @@ test('it refuses a git source on a local transport before it runs git, transferr
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -3171,7 +3172,7 @@ test('it refuses a git source on a local transport before it runs git, transferr
 test('it refuses a path source whose origin is a local repository, in git, transferring nothing', async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -3182,7 +3183,7 @@ test('it refuses a path source whose origin is a local repository, in git, trans
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -3212,7 +3213,7 @@ test('it refuses a path source whose origin is a local repository, in git, trans
 test('it holds a probe to the configured transports whatever transports it carries', async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -3223,7 +3224,7 @@ test('it holds a probe to the configured transports whatever transports it carri
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -3251,7 +3252,7 @@ test('it holds a probe to the configured transports whatever transports it carri
 test('it holds a spawn to the configured transports whatever transports it carries', async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -3262,7 +3263,7 @@ test('it holds a spawn to the configured transports whatever transports it carri
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -3290,7 +3291,7 @@ test('it holds a spawn to the configured transports whatever transports it carri
 test('it refuses a git source that carries transports of its own as bad_args', async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -3301,7 +3302,7 @@ test('it refuses a git source that carries transports of its own as bad_args', a
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -3336,7 +3337,7 @@ test('it holds git to the configured transports whatever the daemon environment 
   updateEnv('GIT_ALLOW_PROTOCOL', 'https:ssh:file');
   updateEnv('ATC_GIT_ALLOW_PROTOCOL', 'https:ssh:file');
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -3347,7 +3348,7 @@ test('it holds git to the configured transports whatever the daemon environment 
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -3394,13 +3395,13 @@ test('it materializes a spawn from the owner/repo shorthand at its GitHub https 
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -3420,7 +3421,7 @@ test('it materializes a spawn from the owner/repo shorthand at its GitHub https 
 });
 
 test("it runs git from the daemon's PATH for a probe under a valid transport list", async () => {
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -3431,7 +3432,7 @@ test("it runs git from the daemon's PATH for a probe under a valid transport lis
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -3457,7 +3458,7 @@ test("it runs git from the daemon's PATH for a probe under a valid transport lis
 });
 
 test('it refuses a probe under an invalid transport list before any git runs', async () => {
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -3472,7 +3473,7 @@ test('it refuses a probe under an invalid transport list before any git runs', a
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -3508,7 +3509,7 @@ test('it refuses a probe under an invalid transport list before any git runs', a
 });
 
 test('it refuses a git spawn under an invalid transport list before any git runs', async () => {
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -3523,7 +3524,7 @@ test('it refuses a git spawn under an invalid transport list before any git runs
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -3562,7 +3563,7 @@ test('it refuses a git spawn under an invalid transport list before any git runs
 test("it runs git from the daemon's PATH for a checkout spawn under a valid transport list", async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -3573,7 +3574,7 @@ test("it runs git from the daemon's PATH for a checkout spawn under a valid tran
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -3605,7 +3606,7 @@ test("it runs git from the daemon's PATH for a checkout spawn under a valid tran
 test('it refuses a checkout spawn under an invalid transport list before any git runs', async () => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   const daemon = await startTestDaemon({
     prefix: 'atc-workspace-daemon-',
@@ -3620,7 +3621,7 @@ test('it refuses a checkout spawn under an invalid transport list before any git
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -3670,13 +3671,13 @@ test('it spawns a local session under an invalid transport list', async () => {
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -3704,13 +3705,13 @@ test('it spawns a local session in a directory outside git under an invalid tran
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
           kind: 'fixture-dir',
           identity: 'test:box',
-          provider: createStubDirProvider(),
+          provider: buildStubDirProvider(),
         }),
       ],
     }),
@@ -3736,7 +3737,7 @@ test.each([
 ])('it refuses a git spawn with %s before any git runs', async (_case, gitCredentials) => {
   const ctx = await setupTest();
 
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   updateEnv('ATC_TEST_WORKSPACE_CRED', 'fixture-not-a-secret');
 
@@ -3750,7 +3751,7 @@ test.each([
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
@@ -3793,7 +3794,7 @@ test.each([
     new Map([['ATC_TEST_WORKSPACE_CRED', ['git.example.test']]]),
   ],
 ])('it refuses a probe with %s before any git runs', async (_case, gitCredentials) => {
-  const box = createStubDirProvider();
+  const box = buildStubDirProvider();
 
   updateEnv('ATC_TEST_WORKSPACE_CRED', 'fixture-not-a-secret');
 
@@ -3807,7 +3808,7 @@ test.each([
           id: 'local',
           kind: 'local-pty',
           identity: 'test:local',
-          provider: createLocalPTYProvider(),
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
         }),
         buildMockExecutionTarget({
           id: 'box',
