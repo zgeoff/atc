@@ -345,11 +345,16 @@ test('it keeps a message answered through the answer command across a daemon res
 
   await revived.sendHello('atc/test');
 
-  await waitFor(async () => {
-    const listed = await revived.sendRequest('session.list');
+  // A loaded macOS runner can take longer than waitFor's default 5 s to restore the fleet, and the
+  // e2e lane's 15 s limit still bounds the test.
+  await waitFor(
+    async () => {
+      const listed = await revived.sendRequest('session.list');
 
-    expect(listed).toMatchObject({ sessions: [{ id, alive: true }] });
-  });
+      expect(listed).toMatchObject({ sessions: [{ id, alive: true }] });
+    },
+    { timeoutMs: 10_000 },
+  );
 
   // The inbox drains in sent order, so a later message that reaches the
   // revived tap shows the tap was handed everything before it.
