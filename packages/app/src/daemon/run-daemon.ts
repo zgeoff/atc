@@ -18,8 +18,7 @@ import { resolveHomeDir, resolveStateDir } from '@atcx/contract/light';
 import { buildAgentAdapters } from '../agents/build-agent-adapters';
 import { createShippedExecutionProvider } from '../plugins/create-shipped-execution-provider';
 import { loadExecutionPlugins } from '../plugins/load-execution-plugins';
-import { loadShippedConfig } from '../plugins/load-shipped-config';
-import { SHIPPED_LEGACY_BROKER_PLACEHOLDERS } from '../plugins/shipped-execution-plugins';
+import { buildShippedDaemonOptions, loadShippedConfig } from '../plugins/load-shipped-config';
 import { createBuiltinSources } from '../sources/create-builtin-sources';
 import { formatDaemonConfigProblems } from './format-daemon-config-problems';
 import { parseDaemonOverrides } from './parse-daemon-overrides';
@@ -87,35 +86,39 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
   let handle: Awaited<ReturnType<typeof startDaemon>>;
 
   try {
-    handle = await startDaemon({
-      socketPath: daemonSocketPath,
-      reporterSocketPath: socketPath,
-      eventsSocketPath,
-      build: hostServices.build,
-      adapters,
-      defaultAgent: config.defaultAgent,
-      dbPath: dbFile,
-      pidPath: daemonPidFile,
-      hooks: config.hooks,
-      targets: built.targets,
-      legacyBrokerPlaceholders: SHIPPED_LEGACY_BROKER_PLACEHOLDERS,
-      defaultTarget: config.defaultTarget,
-      targetErrors,
-      principals: config.principals,
-      sources: sources.sources,
-      gitTransports: config.workspaces.gitTransports,
-      gitCredentials: config.workspaces.gitCredentials,
-      workspaceRoots: { root: config.workspaces.root, targetRoots: config.workspaces.targetRoots },
-      workspaceCleanup: config.workspaces.cleanup,
-      ...(listen === null || invocation.tokenFile === null
-        ? {}
-        : { listen: { host: listen.host, port: listen.port, tokenFile: invocation.tokenFile } }),
-      restoreFleetOnRestart: config.restoreFleetOnRestart,
-      ...parseDaemonOverrides(invocation.env),
-      onQuit: () => {
-        void stderrLog.stop().then(() => process.exit(0));
-      },
-    });
+    handle = await startDaemon(
+      buildShippedDaemonOptions({
+        socketPath: daemonSocketPath,
+        reporterSocketPath: socketPath,
+        eventsSocketPath,
+        build: hostServices.build,
+        adapters,
+        defaultAgent: config.defaultAgent,
+        dbPath: dbFile,
+        pidPath: daemonPidFile,
+        hooks: config.hooks,
+        targets: built.targets,
+        defaultTarget: config.defaultTarget,
+        targetErrors,
+        principals: config.principals,
+        sources: sources.sources,
+        gitTransports: config.workspaces.gitTransports,
+        gitCredentials: config.workspaces.gitCredentials,
+        workspaceRoots: {
+          root: config.workspaces.root,
+          targetRoots: config.workspaces.targetRoots,
+        },
+        workspaceCleanup: config.workspaces.cleanup,
+        ...(listen === null || invocation.tokenFile === null
+          ? {}
+          : { listen: { host: listen.host, port: listen.port, tokenFile: invocation.tokenFile } }),
+        restoreFleetOnRestart: config.restoreFleetOnRestart,
+        ...parseDaemonOverrides(invocation.env),
+        onQuit: () => {
+          void stderrLog.stop().then(() => process.exit(0));
+        },
+      }),
+    );
   } catch (error) {
     // The start releases everything it held before it throws these codes (a second daemon holds
     // the state directory, or the listener was refused), so a message and exit 1 are enough.

@@ -5,8 +5,11 @@ import { buildAuthBinding } from '@atc/daemon';
 import { buildMockAuthProfile } from '@atc/plugin-api/test-utils/build-mock-auth-profile';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
-import { runConfigMigrate } from '../config/run-config-migrate';
-import { loadShippedConfig } from './load-shipped-config';
+import {
+  buildShippedDaemonOptions,
+  loadShippedConfig,
+  runShippedConfigMigrate,
+} from './load-shipped-config';
 import {
   SHIPPED_EXECUTION_PLUGINS,
   SHIPPED_LEGACY_BROKER_PLACEHOLDERS,
@@ -79,7 +82,9 @@ test('it loads a config that holds the current placeholder with no warning', () 
   expect(config.deprecations).toStrictEqual([]);
 });
 
-test('it hashes a binding that holds the old imp placeholder as the binding that holds the current one', () => {
+test('it hashes a binding that holds the old imp placeholder as the binding that holds the current one, under the list the daemon options carry', () => {
+  const legacyBrokerPlaceholders = buildShippedDaemonOptions({}).legacyBrokerPlaceholders;
+
   const gateway = {
     id: 'glm',
     baseURL: 'https://api.z.ai/api/anthropic',
@@ -99,7 +104,7 @@ test('it hashes a binding that holds the old imp placeholder as the binding that
         }),
       ],
     ]),
-    SHIPPED_LEGACY_BROKER_PLACEHOLDERS,
+    legacyBrokerPlaceholders,
   );
 
   const current = buildAuthBinding(
@@ -115,7 +120,7 @@ test('it hashes a binding that holds the old imp placeholder as the binding that
         }),
       ],
     ]),
-    SHIPPED_LEGACY_BROKER_PLACEHOLDERS,
+    legacyBrokerPlaceholders,
   );
 
   invariant('binding' in legacy && 'binding' in current, 'expected both selections to resolve');
@@ -141,7 +146,7 @@ test('it migrates a config that holds the old imp placeholder to the current pla
     }),
   );
 
-  const code = runConfigMigrate(ctx.file, true, SHIPPED_LEGACY_BROKER_PLACEHOLDERS, {
+  const code = runShippedConfigMigrate(ctx.file, true, {
     printText: () => {},
     print: () => {},
     printError: () => {},
@@ -149,8 +154,17 @@ test('it migrates a config that holds the old imp placeholder to the current pla
 
   expect(code).toBe(0);
 
-  expect(JSON.parse(readFileSync(ctx.file, 'utf8'))).toMatchObject({
-    authProfiles: { vault: { env: { VAULT_TOKEN: 'broker-placeholder' } } },
+  expect(JSON.parse(readFileSync(ctx.file, 'utf8'))).toStrictEqual({
+    authProfiles: {
+      vault: {
+        secret: 'vault-token',
+        host: 'vault.example.com',
+        header: 'authorization',
+        scheme: 'bearer',
+        env: { VAULT_TOKEN: 'broker-placeholder' },
+      },
+    },
+    agents: { claude: {}, grok: {}, codex: {} },
   });
 });
 
@@ -162,4 +176,11 @@ test('it lists the legacy placeholders that the shipped execution plugins declar
   expect(plugins.flatMap((plugin) => plugin.legacyBrokerPlaceholders ?? [])).toStrictEqual([
     ...SHIPPED_LEGACY_BROKER_PLACEHOLDERS,
   ]);
+});
+
+test('it passes the legacy placeholders of the shipped execution plugins to the daemon', () => {
+  expect(buildShippedDaemonOptions({ build: 'x' })).toStrictEqual({
+    build: 'x',
+    legacyBrokerPlaceholders: ['imp-broker-placeholder'],
+  });
 });

@@ -314,6 +314,45 @@ test('it reports a file that already uses agents as current', () => {
   });
 });
 
+test('it rewrites a legacy placeholder in a file that already uses agents', () => {
+  const result = buildMigratedConfig(
+    {
+      agents: { claude: {} },
+      authProfiles: {
+        glm: {
+          secret: 'glm',
+          host: 'api.z.ai',
+          header: 'authorization',
+          scheme: 'bearer',
+          env: { GLM_TOKEN: 'old-broker-placeholder' },
+        },
+      },
+    },
+    ['old-broker-placeholder'],
+  );
+
+  expect(result).toStrictEqual({
+    kind: 'migrated',
+    text: `${JSON.stringify(
+      {
+        agents: { claude: {} },
+        authProfiles: {
+          glm: {
+            secret: 'glm',
+            host: 'api.z.ai',
+            header: 'authorization',
+            scheme: 'bearer',
+            env: { GLM_TOKEN: 'broker-placeholder' },
+          },
+        },
+      },
+      null,
+      2,
+    )}\n`,
+    notes: [],
+  });
+});
+
 test('it refuses a mixed file with the keys it found', () => {
   expect(buildMigratedConfig({ agents: {}, codexBin: 'x', gateways: {} }, [])).toStrictEqual({
     kind: 'unusable',

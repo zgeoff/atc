@@ -139,15 +139,9 @@ const ATC_CLI_IO: ATCCLIIO = {
     await grants.runGrants(revoke);
   },
   runConfigMigrate: async (file, write) => {
-    const migrate = await import('./config/run-config-migrate');
-    const config = await import('@atc/config');
-    const executionPlugins = await import('./plugins/shipped-execution-plugins');
+    const shippedConfig = await import('./plugins/load-shipped-config');
 
-    const code = migrate.runConfigMigrate(
-      file ?? config.configFile,
-      write,
-      executionPlugins.SHIPPED_LEGACY_BROKER_PLACEHOLDERS,
-    );
+    const code = shippedConfig.runShippedConfigMigrate(file, write);
 
     if (code !== 0) {
       process.exit(code);

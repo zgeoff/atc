@@ -4,7 +4,7 @@ import { PROCESS_IO } from '../cli/process-io';
 import type { ProcessIO } from '../cli/process-io';
 import { buildMigratedConfig } from './build-migrated-config';
 
-interface ConfigMigrateIO extends Pick<ProcessIO, 'print' | 'printError'> {
+export interface ConfigMigrateIO extends Pick<ProcessIO, 'print' | 'printError'> {
   readonly printText: (text: string) => void;
 }
 

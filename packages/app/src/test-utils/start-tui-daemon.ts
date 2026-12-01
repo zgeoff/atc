@@ -6,7 +6,7 @@ import { buildAgentAdapters } from '../agents/build-agent-adapters';
 import { createHostServices } from '../daemon/create-host-services';
 import { createShippedExecutionProvider } from '../plugins/create-shipped-execution-provider';
 import { loadExecutionPlugins } from '../plugins/load-execution-plugins';
-import { loadShippedConfig } from '../plugins/load-shipped-config';
+import { buildShippedDaemonOptions, loadShippedConfig } from '../plugins/load-shipped-config';
 import { createBuiltinSources } from '../sources/create-builtin-sources';
 import type { TUIHarness } from './start-tui-harness';
 
@@ -42,24 +42,26 @@ export async function startTUIDaemon(
 
   // No pid file, since the harness stops the daemon that file names, and
   // this daemon is the test's own process.
-  const daemon = await startDaemon({
-    socketPath: paths.daemonSocketPath,
-    reporterSocketPath: paths.socketPath,
-    eventsSocketPath: paths.eventsSocketPath,
-    statusPath: paths.statusFile,
-    dbPath: paths.dbFile,
-    build: host.build,
-    adapters: buildAgentAdapters(config, host),
-    defaultAgent: config.defaultAgent,
-    targets: targets.targets,
-    defaultTarget: config.defaultTarget,
-    sources: sources.sources,
-    gitTransports: config.workspaces.gitTransports,
-    gitCredentials: config.workspaces.gitCredentials,
-    workspaceRoots: { root: config.workspaces.root, targetRoots: config.workspaces.targetRoots },
-    homeDir: tui.home,
-    log: () => {},
-  });
+  const daemon = await startDaemon(
+    buildShippedDaemonOptions({
+      socketPath: paths.daemonSocketPath,
+      reporterSocketPath: paths.socketPath,
+      eventsSocketPath: paths.eventsSocketPath,
+      statusPath: paths.statusFile,
+      dbPath: paths.dbFile,
+      build: host.build,
+      adapters: buildAgentAdapters(config, host),
+      defaultAgent: config.defaultAgent,
+      targets: targets.targets,
+      defaultTarget: config.defaultTarget,
+      sources: sources.sources,
+      gitTransports: config.workspaces.gitTransports,
+      gitCredentials: config.workspaces.gitCredentials,
+      workspaceRoots: { root: config.workspaces.root, targetRoots: config.workspaces.targetRoots },
+      homeDir: tui.home,
+      log: () => {},
+    }),
+  );
 
   // A client that sees its daemon go starts a daemon process of its own, so
   // the harness kills the client and the daemon waits until its connection
