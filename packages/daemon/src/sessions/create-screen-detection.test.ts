@@ -340,6 +340,8 @@ test('it moves a session back to running once its screen shows work', async () =
   await waitFor(() => {
     expect(session.state).toBe('working');
   });
+
+  expect(session.lastMsg).toBe('working');
 });
 
 test('it restarts the wait on each output', async () => {
@@ -385,6 +387,7 @@ test('it skips the screen of a session whose agents have no screen detector', as
 
   expect(ctx.onDetectSkipped).toHaveBeenCalledExactlyOnceWith(session.id);
   expect(ctx.clock.collectPending()).toBeEmpty();
+  expect(session.state).not.toBe('blocked');
 });
 
 test('it skips the screen of a session whose agent has no screen detector while another agent has one', async () => {
@@ -414,6 +417,7 @@ test('it skips the screen of a session whose agent has no screen detector while 
 
   expect(ctx.onDetectSkipped).toHaveBeenCalledExactlyOnceWith(session.id);
   expect(ctx.clock.collectPending()).toBeEmpty();
+  expect(session.state).not.toBe('blocked');
 });
 
 test('it moves a done session to blocked once its screen shows a menu', async () => {
