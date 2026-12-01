@@ -135,3 +135,31 @@ test('it serves a new subscriber after disconnecting one whose queue overflowed'
     { version: 4, ev: 'SessionRemoved', sessionID: 'sx' },
   ]);
 });
+
+test('it ignores what a subscriber writes and keeps streaming events to it', async () => {
+  const ctx = setupTest();
+
+  const server = startEventsServer({
+    socketPath: ctx.socketPath,
+    collectSnapshot: ctx.collectSnapshot,
+  });
+
+  registerTestCleanup(() => {
+    server.stop();
+  });
+
+  const subscriber = await subscribeToSocketLines(ctx.socketPath);
+
+  await waitFor(() => {
+    expect(ctx.snapshots).toHaveLength(1);
+  });
+
+  subscriber.write('{"m":"session.kill"}\nnot even json\n');
+  server.broadcast({ version: 4, ev: 'SessionRemoved', sessionID: 'after-garbage' });
+
+  const lines = await subscriber.waitForLine(1);
+
+  expect(lines.map((line): unknown => JSON.parse(line))).toStrictEqual([
+    { version: 4, ev: 'SessionRemoved', sessionID: 'after-garbage' },
+  ]);
+});

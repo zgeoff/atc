@@ -11,7 +11,9 @@ import { encodeCursor } from '@atc/protocol';
 import { buildMockRestartResult } from '@atc/protocol/test-utils/build-mock-restart-result';
 import { openRawDaemonClient } from '@atc/protocol/test-utils/open-raw-daemon-client';
 import { spawnNamedSession } from '@atc/protocol/test-utils/spawn-named-session';
+import { subscribeToSocketLines } from '@atc/protocol/test-utils/subscribe-to-socket-lines';
 import { trySendRequest } from '@atc/protocol/test-utils/try-send-request';
+import { PROTOCOL_V, decodeMessage } from '@atc/protocol/wire';
 import { createStateStore } from '@atc/store';
 import { seedLaterEpochSessionOwner } from '@atc/store/test-utils/seed-later-epoch-session-owner';
 import { seedTargetlessCompletedIdempotencyKeys } from '@atc/store/test-utils/seed-targetless-completed-idempotency-keys';
@@ -5290,5 +5292,75 @@ test('it answers a kill whose fleet write meets a moved ownership epoch with sta
 
   expect(daemon.client.sendRequest('session.kill', { session: sessionID })).rejects.toMatchObject({
     code: 'stale_epoch',
+  });
+});
+
+test('it replays the fleet as SessionAdded lines to a subscriber of the events socket', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'two',
+    daemon.directory,
+  );
+
+  const subscriber = await subscribeToSocketLines(daemon.eventsSocketPath);
+  const initial = await subscriber.waitForLine(2);
+
+  expect(initial.map((line) => decodeMessage(line))).toMatchObject([
+    {
+      kind: 'event',
+      message: {
+        version: PROTOCOL_V,
+        ev: 'SessionAdded',
+        session: { name: 'one', cwd: daemon.directory, agent: 'claude', alive: true },
+      },
+    },
+    {
+      kind: 'event',
+      message: {
+        version: PROTOCOL_V,
+        ev: 'SessionAdded',
+        session: { name: 'two', cwd: daemon.directory, agent: 'claude', alive: true },
+      },
+    },
+  ]);
+});
+
+test('it streams a rename to a subscriber of the events socket after the replay', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
+
+  const sessionID = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  const subscriber = await subscribeToSocketLines(daemon.eventsSocketPath);
+
+  await subscriber.waitForLine(1);
+  await daemon.client.sendRequest('session.update', { session: sessionID, name: 'renamed-one' });
+
+  const streamed = await subscriber.waitForLine(2);
+
+  expect(streamed.map((line) => decodeMessage(line))).toPartiallyContain({
+    kind: 'event',
+    message: {
+      version: PROTOCOL_V,
+      ev: 'SessionRenamed',
+      sessionID,
+      name: 'renamed-one',
+      namedBy: 'user',
+    },
   });
 });
