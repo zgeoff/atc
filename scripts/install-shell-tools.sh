@@ -7,12 +7,20 @@
 # SHELLCHECK_VERSION and SHELLCHECK_SHA256.
 set -euo pipefail
 
-# check_sha256 <hash> <path> exits non-zero when the file's hash differs.
+# check_sha256 <hash> <path> exits non-zero when the file's SHA-256 digest
+# differs from <hash>. It compares the digest itself, because `shasum -c`
+# also accepts a SHA-1 hash.
 check_sha256() {
+  local actual
   if command -v sha256sum > /dev/null; then
-    echo "$1  $2" | sha256sum -c -
+    actual=$(sha256sum "$2")
   else
-    echo "$1  $2" | shasum -a 256 -c -
+    actual=$(shasum -a 256 "$2")
+  fi
+  actual=${actual%% *}
+  if [ "$actual" != "$1" ]; then
+    echo "install-shell-tools: $2 has sha256 $actual, expected $1" >&2
+    exit 1
   fi
 }
 

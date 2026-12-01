@@ -28,8 +28,39 @@ test('it writes the download named by the last segment of the URL', async () => 
     .nothrow()
     .quiet();
 
-  expect(result.exitCode).toBe(0);
+  expect({ exitCode: result.exitCode, stderr: result.stderr.toString() }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
+
   expect(readFileSync(out, 'utf8')).toBe('tool bytes');
+});
+
+test('it serves downloads and records calls in paths that hold quotes and spaces', async () => {
+  const ctx = setupTest();
+  const downloads = join(ctx.directory, 'my "down loads"');
+  const callsFile = join(ctx.directory, 'my "calls" file');
+  const out = join(ctx.directory, 'tool');
+  const curl = createStubCurl(join(ctx.directory, "it's bin"), downloads, callsFile);
+
+  mkdirSync(downloads);
+  writeFileSync(join(downloads, 'tool_v1_linux'), 'tool bytes');
+
+  const result = await $`${curl} -fsSL -o ${out} https://example.test/tool_v1_linux`
+    .nothrow()
+    .quiet();
+
+  expect({
+    exitCode: result.exitCode,
+    stderr: result.stderr.toString(),
+    download: readFileSync(out, 'utf8'),
+    calls: readFileSync(callsFile, 'utf8'),
+  }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+    download: 'tool bytes',
+    calls: `-fsSL -o ${out} https://example.test/tool_v1_linux\n`,
+  });
 });
 
 test('it appends the arguments of each call to the calls file', async () => {
