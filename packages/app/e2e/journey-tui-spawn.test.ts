@@ -6,7 +6,7 @@ import { KEYS } from '@atc/core/test-utils/keys';
 import { buildHookSettingsPath } from '@atc/harness-claude';
 import { createDaemonClient } from '@atc/protocol/client';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
-import { registerTestCleanup } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { $ } from 'bun';
 import { openAgentStep } from '../src/test-utils/open-agent-step';
 import { spawnClaudeSession } from '../src/test-utils/spawn-claude-session';
@@ -280,8 +280,19 @@ test('it starts claude with the settings file atc generates', async () => {
 
   await spawnClaudeSession(ctx, 'withsettings');
 
-  // The stub prints its arguments on one line, which the screen wraps.
-  expect(ctx.read().replaceAll('\n', '')).toInclude(
-    `--settings ${buildHookSettingsPath(ctx.paths.stateDir, 'claude')} `,
-  );
+  const settings = `--settings ${buildHookSettingsPath(ctx.paths.stateDir, 'claude')} `;
+
+  // The stub prints its arguments on its ready line, which the screen wraps, and the rest of that
+  // line can reach the screen after the ready word does.
+  const screen = await waitFor(() => {
+    const text = ctx.read().replaceAll('\n', '');
+
+    if (!text.includes(settings)) {
+      throw new Error('the stub has not drawn its arguments yet');
+    }
+
+    return text;
+  });
+
+  expect(screen).toInclude(settings);
 });
