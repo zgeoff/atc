@@ -15,7 +15,7 @@ import { buildMockMessageRecord } from '@atc/store/test-utils/build-mock-message
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import type { DaemonEvent, SessionID } from '@atcx/contract';
 import { toDaemonID, toMessageID, toSessionID } from '@atcx/contract';
-import { CONTRACT_MAJOR } from '@atcx/contract/light';
+import { AtcError, CONTRACT_MAJOR } from '@atcx/contract/light';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
@@ -365,6 +365,33 @@ test('it refuses a peer client request with the code its procedure throws', asyn
     message: "no session 's-2'",
   });
 });
+
+test.each([
+  ['bad_args', "plugin folder '/plugins/band' does not exist"],
+  ['unsupported_operation', 'the agent refuses this start'],
+] as const)(
+  'it refuses a peer adopt with the %s code the session throws',
+  async (code, message) => {
+    const ctx = setupTest();
+
+    startConnectionListener(
+      ctx.socketPath,
+      buildStubDaemonContext({ adoptSession: () => Promise.reject(new AtcError(code, message)) }),
+    );
+
+    const client = await openDaemonClient(ctx.socketPath);
+
+    onTestFinished(() => {
+      client.stop();
+    });
+
+    await client.sendHello('atc/test');
+
+    expect(
+      client.sendRequest('session.adopt', { session: 's-13', cols: 90, rows: 28 }),
+    ).rejects.toMatchObject({ code, message });
+  },
+);
 
 test('it refuses peer params the schema refuses with the first issue as bad_args', async () => {
   const ctx = setupTest();

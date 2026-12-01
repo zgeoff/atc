@@ -5975,7 +5975,7 @@ test('it returns a spawn into an existing destination to the confirm step with t
   ]);
 });
 
-test('it returns a spawn whose clone fails to the list and reads the sources again', async () => {
+test('it returns a spawn whose clone fails to the list', async () => {
   const ctx = setupTest();
 
   const picker = createSpawnPicker({
