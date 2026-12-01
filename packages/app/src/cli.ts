@@ -139,9 +139,9 @@ const ATC_CLI_IO: ATCCLIIO = {
     await grants.runGrants(revoke);
   },
   runConfigMigrate: async (file, write) => {
-    const shippedConfig = await import('./plugins/load-shipped-config');
+    const shippedMigrate = await import('./plugins/run-shipped-config-migrate');
 
-    const code = shippedConfig.runShippedConfigMigrate(file, write);
+    const code = shippedMigrate.runShippedConfigMigrate(file, write);
 
     if (code !== 0) {
       process.exit(code);

@@ -1,12 +1,8 @@
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { systemClock } from '@zgeoff/std';
 import { PROCESS_IO } from '../cli/process-io';
-import type { ProcessIO } from '../cli/process-io';
+import type { ConfigMigrateIO } from '../types';
 import { buildMigratedConfig } from './build-migrated-config';
-
-export interface ConfigMigrateIO extends Pick<ProcessIO, 'print' | 'printError'> {
-  readonly printText: (text: string) => void;
-}
 
 const CONFIG_MIGRATE_IO: ConfigMigrateIO = {
   ...PROCESS_IO,

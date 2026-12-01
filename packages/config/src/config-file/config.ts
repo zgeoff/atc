@@ -116,8 +116,6 @@ const DEFAULTS: Omit<
 interface ConfigContext {
   readonly home?: string;
   readonly state?: string;
-
-  // values of older releases that atc reads as the current broker placeholder
   readonly legacyBrokerPlaceholders: readonly string[];
 }
 

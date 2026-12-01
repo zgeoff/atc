@@ -137,6 +137,52 @@ test.each([
   expect(after.binding.hash).not.toBe(before.binding.hash);
 });
 
+test('it hashes a profile that sets the second old placeholder as one that sets the current placeholder', () => {
+  const gateway = {
+    id: 'glm',
+    baseURL: 'https://api.z.ai/api/anthropic',
+    auth: { profiles: ['gh'], placeholderEnv: {} },
+  };
+
+  const legacyPlaceholders = ['old-broker-placeholder', 'older-broker-placeholder'];
+
+  const before = buildAuthBinding(
+    gateway,
+    new Map([
+      [
+        'gh',
+        buildMockAuthProfile({
+          name: 'gh',
+          secret: 'gh',
+          kind: 'github',
+          env: { GH_TOKEN: 'older-broker-placeholder' },
+        }),
+      ],
+    ]),
+    legacyPlaceholders,
+  );
+
+  const after = buildAuthBinding(
+    gateway,
+    new Map([
+      [
+        'gh',
+        buildMockAuthProfile({
+          name: 'gh',
+          secret: 'gh',
+          kind: 'github',
+          env: { GH_TOKEN: 'broker-placeholder' },
+        }),
+      ],
+    ]),
+    legacyPlaceholders,
+  );
+
+  invariant('binding' in before && 'binding' in after, 'expected both selections to resolve');
+
+  expect(before.binding.hash).toBe(after.binding.hash);
+});
+
 test('it hashes a profile that sets the old placeholder as one that sets the current placeholder', () => {
   const before = buildAuthBinding(
     {

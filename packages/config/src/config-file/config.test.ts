@@ -990,6 +990,33 @@ test('#parseConfig loads a config that holds the old placeholder with one deprec
   ]);
 });
 
+test('#parseConfig reads each placeholder of the legacy list as the current placeholder', () => {
+  const config = parseConfig(
+    buildStubHarnessPlugins(),
+    {
+      authProfiles: {
+        vault: {
+          secret: 'vault-token',
+          host: 'vault.example.com',
+          header: 'authorization',
+          scheme: 'bearer',
+          env: { VAULT_TOKEN: 'older-broker-placeholder' },
+        },
+      },
+    },
+    undefined,
+    { legacyBrokerPlaceholders: ['old-broker-placeholder', 'older-broker-placeholder'] },
+  );
+
+  expect(config.authProfiles.get('vault')?.env).toStrictEqual({
+    VAULT_TOKEN: 'broker-placeholder',
+  });
+
+  expect(config.deprecations).toStrictEqual([
+    'config.json holds the placeholder older-broker-placeholder, which atc reads as broker-placeholder; write broker-placeholder instead, since a later release stops reading the old value',
+  ]);
+});
+
 test('#parseConfig keeps a secret name equal to the deprecated placeholder as written', () => {
   const config = parseConfig(
     buildStubHarnessPlugins(),

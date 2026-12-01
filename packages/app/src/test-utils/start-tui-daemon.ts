@@ -4,9 +4,10 @@ import type { DaemonHandle } from '@atc/daemon';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { buildAgentAdapters } from '../agents/build-agent-adapters';
 import { createHostServices } from '../daemon/create-host-services';
+import { buildShippedDaemonOptions } from '../plugins/build-shipped-daemon-options';
 import { createShippedExecutionProvider } from '../plugins/create-shipped-execution-provider';
 import { loadExecutionPlugins } from '../plugins/load-execution-plugins';
-import { buildShippedDaemonOptions, loadShippedConfig } from '../plugins/load-shipped-config';
+import { loadShippedConfig } from '../plugins/load-shipped-config';
 import { createBuiltinSources } from '../sources/create-builtin-sources';
 import type { TUIHarness } from './start-tui-harness';
 
