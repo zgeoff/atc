@@ -243,7 +243,7 @@ test("it refuses the session's own write to its record", async () => {
   // only when that user is not root.
   chownSync(ctx.records, user.uid, user.gid);
   chownSync(path, user.uid, user.gid);
-  registerTestCleanup(grantTraversal(ctx.daemon.directory, user));
+  registerTestCleanup(grantTraversal(ctx.daemon.directory, user, ctx.daemon.directory));
 
   // dash exits 2 on a refused redirection and bash exits 1, so pin the code the test reads.
   const write = await runLocalCommand(

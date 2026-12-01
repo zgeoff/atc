@@ -2847,7 +2847,7 @@ test('it refuses a git source without a cwd whose root it cannot write after one
   const stub = createStubDirProvider();
 
   mkdirSync(root, { mode: 0o555 });
-  registerTestCleanup(grantTraversal(root, user));
+  registerTestCleanup(grantTraversal(root, user, ctx.directory));
 
   // The workspace is made by the user the host runs its commands as, which cannot write the root.
   const box: ExecutionProvider = {

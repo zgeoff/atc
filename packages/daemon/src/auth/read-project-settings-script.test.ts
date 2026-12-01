@@ -12,7 +12,7 @@ function setupTest() {
   const user = resolveUnprivilegedUser();
 
   mkdirSync(join(temporaryDirectory.path, '.claude'));
-  registerTestCleanup(grantTraversal(temporaryDirectory.path, user));
+  registerTestCleanup(grantTraversal(temporaryDirectory.path, user, temporaryDirectory.path));
 
   return {
     directory: temporaryDirectory.path,

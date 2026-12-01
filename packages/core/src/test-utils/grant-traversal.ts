@@ -1,11 +1,12 @@
-import { chmodSync, statSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { chmodSync, realpathSync, statSync } from 'node:fs';
+import { dirname, relative, sep } from 'node:path';
+import { readBlockingFolder } from './read-blocking-folder';
 import type { UnprivilegedUser } from './resolve-unprivileged-user';
 
-// A folder that a test makes is private to its owner, so a command that runs as another user
-// cannot reach a path inside it. This lets that user search each folder on the way to the path,
-// and returns a function that puts each folder's mode back.
-export function grantTraversal(path: string, user: UnprivilegedUser): () => void {
+// Lets another user search each folder from the path up to `tempRoot`, the folder the test or its
+// harness created under the OS temp folder, and returns a function that puts each mode back.
+// Nothing above `tempRoot` changes: a closed folder there makes it throw.
+export function grantTraversal(path: string, user: UnprivilegedUser, tempRoot: string): () => void {
   const changed: { path: string; mode: number }[] = [];
 
   const restore = () => {
@@ -20,7 +21,25 @@ export function grantTraversal(path: string, user: UnprivilegedUser): () => void
     return restore;
   }
 
-  let current = path;
+  const root = realpathSync(tempRoot);
+  const start = realpathSync(path);
+  const fromRoot = relative(root, start);
+
+  if (fromRoot === '..' || fromRoot.startsWith(`..${sep}`)) {
+    throw new Error(
+      `${start} is outside the test temp root ${root}, so the helper will not open it`,
+    );
+  }
+
+  const blocking = readBlockingFolder(dirname(root));
+
+  if (blocking !== null) {
+    throw new Error(
+      `${blocking} is closed to other users, so user ${user.uid} cannot reach ${root}: the test temp root must sit under a folder every user can search`,
+    );
+  }
+
+  let current = start;
 
   try {
     for (;;) {
@@ -33,13 +52,11 @@ export function grantTraversal(path: string, user: UnprivilegedUser): () => void
         changed.push({ path: current, mode });
       }
 
-      const parent = dirname(current);
-
-      if (parent === current) {
+      if (current === root) {
         return restore;
       }
 
-      current = parent;
+      current = dirname(current);
     }
   } catch (error) {
     // A failure part way up leaves no caller holding the restore, so put back what changed here.
