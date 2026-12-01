@@ -4,25 +4,28 @@ import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { AdapterEvent } from '@atc/protocol';
 import type { EventMsg } from '@atc/protocol/wire';
 import { createStateStore } from '@atc/store';
+import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { buildMockMessageRecord } from '@atc/store/test-utils/build-mock-message-record';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
-import invariant from 'tiny-invariant';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
+import { buildStubDaemonContext } from '../test-utils/build-stub-daemon-context';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
 import { buildStubLog } from '../test-utils/build-stub-log';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { createEventSignal } from '../transport/create-event-signal';
 import { createIdempotencyLedger } from '../transport/create-idempotency-ledger';
+import { loadHelloAnswer } from '../transport/load-hello-answer';
 import type { TapClient } from '../types';
 import { createHookIntake } from './create-hook-intake';
 import { createMessageService } from './create-message-service';
 import { createSessionManager } from './create-session-manager';
 import { createSessionRuntime } from './create-session-runtime';
 import type { SessionRuntime } from './create-session-runtime';
+import { createSpawnService } from './create-spawn-service';
 import { createTapRegistry } from './create-tap-registry';
 
 interface SetupTestConfig {
@@ -44,13 +47,14 @@ async function setupTest(config: SetupTestConfig) {
   const runtimes = new Map<SessionID, SessionRuntime>();
 
   const adapter = buildStubHarnessAdapter({ hooks: config.hooks, takesMessages: true });
+  const grokAdapter = buildStubHarnessAdapter({ id: 'grok', hooks: config.hooks });
 
   const manager = createSessionManager({
     legacyBrokerPlaceholders: [],
     fallback: null,
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),
-    adapters: [adapter],
+    adapters: [adapter, grokAdapter],
     targets: [
       buildMockExecutionTarget({
         id: 'local',
@@ -118,9 +122,55 @@ async function setupTest(config: SetupTestConfig) {
     onLastUsedUnchanged,
   });
 
+  const spawns = createSpawnService({
+    manager,
+    store,
+    clock,
+    ledger: createIdempotencyLedger(store, 'local', () => {}, clock),
+    findRuntime: (id) => runtimes.get(id),
+    gitTransports: ['https', 'ssh'],
+    gitCredentials: new Map(),
+    defaults: { defaultTarget: 'local' },
+  });
+
+  const spawnSession = (cwd: string, agent: 'claude' | 'grok') =>
+    spawns.spawnSession(
+      () => ({
+        cwd,
+        name: 'worker',
+        prompt: '',
+        cols: 80,
+        rows: 24,
+        resume: false,
+        namedBy: 'user',
+        agent,
+        parent: null,
+        spawner: null,
+        atcAccess: null,
+        overrides: {},
+        target: 'local',
+        workspace: null,
+        scope: null,
+        autoDir: false,
+      }),
+      null,
+      null,
+    );
+
+  const readHelloAgent = async () => {
+    const answer = await loadHelloAnswer(
+      buildStubDaemonContext({ loadLastUsedAgent: () => store.loadLastUsedAgent() }),
+      null,
+    );
+
+    return answer.lastUsedAgent;
+  };
+
   return {
     directory: temporaryDirectory.path,
     store,
+    spawnSession,
+    readHelloAgent,
     adapter,
     manager,
     runtimes,
@@ -201,30 +251,62 @@ test('it drops a hook line from a harness nested inside the session', async () =
   expect(ctx.lines).toSatisfyAny((line: string) => line.startsWith('atc hook event=dropped'));
 });
 
-test('it writes the last-used agent when a spawned session reports its start', async () => {
+test('it reports claude as the last-used agent after a spawned claude session reports its start', async () => {
   const ctx = await setupTest({ hooks: { SessionStart: [{ kind: 'started' }] } });
 
-  const session = await ctx.manager.spawn({
-    cwd: ctx.directory,
-    name: 'worker',
-    prompt: '',
-    cols: 80,
-    rows: 24,
+  await ctx.store.writeLastUsedAgent('grok');
+
+  const spawned = await ctx.spawnSession(ctx.directory, 'claude');
+
+  await ctx.hooks.applyHookEvent({
+    atcId: toSessionID(spawned.session.id),
+    event: 'SessionStart',
+    payload: {},
   });
 
-  const runtime = ctx.runtimes.get(session.id);
-
-  invariant(runtime);
-
-  runtime.pendingLastUsed = true;
-
-  await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'SessionStart', payload: {} });
-
   await waitFor(async () => {
-    const agent = await ctx.store.loadLastUsedAgent();
+    const agent = await ctx.readHelloAgent();
 
     expect(agent).toBe('claude');
   });
+});
+
+test('it reports grok as the last-used agent after a spawned grok session reports its start', async () => {
+  const ctx = await setupTest({ hooks: { SessionStart: [{ kind: 'started' }] } });
+
+  await ctx.store.writeLastUsedAgent('claude');
+
+  const spawned = await ctx.spawnSession(ctx.directory, 'grok');
+
+  await ctx.hooks.applyHookEvent({
+    atcId: toSessionID(spawned.session.id),
+    event: 'SessionStart',
+    payload: {},
+  });
+
+  await waitFor(async () => {
+    const agent = await ctx.readHelloAgent();
+
+    expect(agent).toBe('grok');
+  });
+});
+
+test('it keeps the last-used agent a hello reports when a restored grok session reports its start', async () => {
+  const ctx = await setupTest({ hooks: { SessionStart: [{ kind: 'started' }] } });
+
+  const sessionID = toSessionID('restored-grok');
+
+  await ctx.store.writeLastUsedAgent('claude');
+
+  ctx.manager.restore(buildMockFleetEntry({ sessionID, cwd: ctx.directory, agent: 'grok' }));
+
+  await ctx.hooks.applyHookEvent({ atcId: sessionID, event: 'SessionStart', payload: {} });
+
+  expect(ctx.onLastUsedUnchanged).toHaveBeenCalledExactlyOnceWith(sessionID);
+
+  const agent = await ctx.readHelloAgent();
+
+  expect(agent).toBe('claude');
 });
 
 test('it leaves the last-used agent when no spawn waits on the start a session reports', async () => {

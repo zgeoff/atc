@@ -1,9 +1,21 @@
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  lchownSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
 import { connect } from 'node:net';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { resolvePaths } from '@atc/config';
+import { grantTraversal } from '@atc/core/test-utils/grant-traversal';
 import { killProcessGroup } from '@atc/core/test-utils/kill-process-group';
+import { readBlockingFolder } from '@atc/core/test-utils/read-blocking-folder';
+import type { UnprivilegedUser } from '@atc/core/test-utils/resolve-unprivileged-user';
 import { createDaemonClient } from '@atc/protocol/client';
 import type { DaemonClient } from '@atc/protocol/client';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
@@ -24,6 +36,8 @@ interface DaemonProcessConfig {
   readonly freshState?: boolean;
 
   readonly writeReport?: (text: string) => void;
+
+  readonly user?: UnprivilegedUser;
 }
 
 interface DaemonBoot {
@@ -51,6 +65,7 @@ export function startDaemonProcess(config: Readonly<DaemonProcessConfig>) {
 
   let boots = 0;
   const groups: number[] = [];
+  const restores: (() => void)[] = [];
   let stopped = false;
 
   const boot = (): DaemonBoot => {
@@ -63,17 +78,49 @@ export function startDaemonProcess(config: Readonly<DaemonProcessConfig>) {
       createMigratedStateDB(paths.dbFile);
     }
 
-    const subprocess = Bun.spawn([...config.command, 'daemon', ...(config.args ?? [])], {
-      env: Object.fromEntries(
-        Object.entries(daemonEnv).filter(
-          (entry): entry is [string, string] => entry[1] !== undefined,
-        ),
-      ),
-      stdout: 'ignore',
-      stderr: Bun.file(stderrPath),
+    const user = config.user;
+    let subprocess: Subprocess;
 
-      detached: true,
-    });
+    // A failed grant or spawn happens before the stop below is registered, so it puts the modes
+    // back itself.
+    try {
+      if (user !== undefined) {
+        chownTree(config.home, user);
+
+        restores.push(grantTraversal(config.home, user, config.home));
+
+        // A command sits outside the test's temp folder, so the helper never opens a folder for it.
+        for (const part of config.command) {
+          const blocking =
+            isAbsolute(part) && user.uid !== process.getuid?.() ? readBlockingFolder(part) : null;
+
+          if (blocking !== null) {
+            throw new Error(
+              `${blocking} is closed to other users, so user ${user.uid} cannot run ${part}: install the command under a folder every user can search`,
+            );
+          }
+        }
+      }
+
+      subprocess = Bun.spawn([...config.command, 'daemon', ...(config.args ?? [])], {
+        env: Object.fromEntries(
+          Object.entries(daemonEnv).filter(
+            (entry): entry is [string, string] => entry[1] !== undefined,
+          ),
+        ),
+        stdout: 'ignore',
+        stderr: Bun.file(stderrPath),
+
+        detached: true,
+        ...user,
+      });
+    } catch (error) {
+      for (const restore of restores.toReversed()) {
+        restore();
+      }
+
+      throw error;
+    }
 
     groups.push(subprocess.pid);
 
@@ -94,6 +141,10 @@ export function startDaemonProcess(config: Readonly<DaemonProcessConfig>) {
     }
 
     await current.subprocess.exited;
+
+    for (const restore of restores.toReversed()) {
+      restore();
+    }
 
     const recorded = readDaemonRecord(paths.daemonRecordFile);
 
@@ -230,4 +281,18 @@ export function startDaemonProcess(config: Readonly<DaemonProcessConfig>) {
     },
     stop,
   };
+}
+
+// lchown changes a link itself and never the file it points at, and the walk reads each folder
+// itself, so it never follows a link out of the home.
+function chownTree(path: string, user: UnprivilegedUser): void {
+  lchownSync(path, user.uid, user.gid);
+
+  if (!lstatSync(path).isDirectory()) {
+    return;
+  }
+
+  for (const entry of readdirSync(path)) {
+    chownTree(join(path, entry), user);
+  }
 }

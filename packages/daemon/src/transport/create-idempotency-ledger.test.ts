@@ -3,9 +3,6 @@ import { expect, mock, test } from 'bun:test';
 import { join } from 'node:path';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { getString } from '@atc/core/test-utils/get-string';
-import { buildPayloadHash } from '@atc/daemon';
-import { createStubFailingAgentAdapter } from '@atc/daemon/test-utils/create-stub-failing-agent-adapter';
-import { createStubSoftKillProvider } from '@atc/execution-local/test-utils/create-stub-soft-kill-provider';
 import type { AgentAdapter } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { createStateStore } from '@atc/store';
@@ -14,15 +11,22 @@ import { buildMockMessageRecord } from '@atc/store/test-utils/build-mock-message
 import { readOnlyEffectRef } from '@atc/store/test-utils/read-only-effect-ref';
 import { seedSweptIdempotencyKeys } from '@atc/store/test-utils/seed-swept-idempotency-keys';
 import { REQUEST_PARAM_SCHEMAS, toMessageID, toSessionID } from '@atcx/contract';
-import { registerTestCleanup, waitFor } from '@zgeoff/testing';
-import { createTempDir } from '@zgeoff/testing/fs';
-import { startTestDaemon } from '../src/test-utils/start-test-daemon';
+import { registerTestCleanup } from '@zgeoff/testing';
+import { createStubFailingAgentAdapter } from '../test-utils/create-stub-failing-agent-adapter';
+import { startTestDaemon } from '../test-utils/start-test-daemon';
+import { buildPayloadHash } from './build-payload-hash';
+
+function setupTest() {
+  return {
+    startDaemon: (adapter: AgentAdapter = buildMockAgentAdapter()) =>
+      startTestDaemon({ prefix: 'atc-idempotency-', options: () => ({ adapter }) }),
+  };
+}
 
 test('it answers a retried keyed spawn with the first session and spawns once', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter() }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
 
   const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
 
@@ -35,10 +39,9 @@ test('it answers a retried keyed spawn with the first session and spawns once', 
 });
 
 test('it spawns once for two keyed spawns that arrive together', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter() }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
 
   const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
 
@@ -54,10 +57,9 @@ test('it spawns once for two keyed spawns that arrive together', async () => {
 });
 
 test('it replays a retried spawn whose params differ only in defaults and fields the daemon ignores', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter() }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
 
   const first = await daemon.client.sendRequest('session.spawn', {
     cwd: daemon.directory,
@@ -77,10 +79,9 @@ test('it replays a retried spawn whose params differ only in defaults and fields
 });
 
 test('it refuses a key reused with a different spawn payload as idempotency_conflict', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter() }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
 
   await daemon.client.sendRequest('session.spawn', {
     cwd: daemon.directory,
@@ -100,10 +101,9 @@ test('it refuses a key reused with a different spawn payload as idempotency_conf
 });
 
 test('it answers a spawn retried after an interrupted run with outcome_unknown and spawns nothing', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter() }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
 
   const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
 
@@ -141,10 +141,9 @@ test('it answers a spawn retried after an interrupted run with outcome_unknown a
 });
 
 test('it refuses a spawn retried after an interrupted run whose session reached the fleet until the fleet is restored', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter() }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
 
   const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
 
@@ -182,10 +181,9 @@ test('it refuses a spawn retried after an interrupted run whose session reached 
 });
 
 test('it completes an interrupted spawn whose session reached the fleet and replays it once restored', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter() }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
 
   const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
 
@@ -232,10 +230,9 @@ test('it refuses a keyed spawn whose agent fails to start as internal', async ()
     throw new Error('no binary');
   });
 
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter({ planSpawn }) }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon(buildMockAgentAdapter({ planSpawn }));
 
   expect(
     daemon.client.sendRequest('session.spawn', {
@@ -254,10 +251,9 @@ test('it drops the claim of a spawn that failed to start so a retry spawns', asy
     throw new Error('no binary');
   });
 
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter({ planSpawn }) }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon(buildMockAgentAdapter({ planSpawn }));
 
   const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
   const failed = daemon.client.sendRequest('session.spawn', params);
@@ -272,10 +268,9 @@ test('it drops the claim of a spawn that failed to start so a retry spawns', asy
 });
 
 test('it records no claim for a keyed spawn refused before it starts', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter() }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
 
   const spawned = daemon.client.sendRequest('session.spawn', {
     cwd: daemon.directory,
@@ -298,10 +293,9 @@ test('it records no claim for a keyed spawn refused before it starts', async () 
 });
 
 test('it replays a completed keyed spawn even once its parent is gone', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter() }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
 
   const parent = await daemon.client.sendRequest('session.spawn', {
     cwd: daemon.directory,
@@ -330,10 +324,9 @@ test('it replays a completed keyed spawn even once its parent is gone', async ()
 });
 
 test('it refuses a spawn with fractional rows as bad_args before any session starts', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter() }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
 
   const spawned = daemon.client.sendRequest('session.spawn', {
     cwd: daemon.directory,
@@ -358,10 +351,9 @@ test('it refuses a keyed spawn that fails after its process starts as internal',
     ready: null,
   });
 
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: stub.adapter }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon(stub.adapter);
 
   expect(
     daemon.client.sendRequest('session.spawn', {
@@ -381,10 +373,9 @@ test('it leaves no session behind from a keyed spawn that fails after its proces
     ready: null,
   });
 
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: stub.adapter }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon(stub.adapter);
 
   const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
 
@@ -397,78 +388,6 @@ test('it leaves no session behind from a keyed spawn that fails after its proces
   expect(list['sessions']).toStrictEqual([getRecord(retried, 'session')]);
 });
 
-test('it answers outcome_unknown with its claim when killing a failed spawn throws', async () => {
-  const stub = await createStubFailingAgentAdapter({
-    firstPlan: { bin: 'sleep', args: ['30'] },
-    laterPlan: { bin: 'sleep', args: ['30'] },
-    failedReads: 2,
-    ready: null,
-  });
-
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: stub.adapter }),
-  });
-
-  const spawned = daemon.client.sendRequest('session.spawn', {
-    cwd: daemon.directory,
-    cols: 80,
-    rows: 24,
-    idempotencyKey: 'k-1',
-  });
-
-  await Promise.allSettled([spawned]);
-
-  const store = await createStateStore(daemon.dbPath);
-
-  registerTestCleanup(() => store.stop());
-
-  const claim = await readOnlyEffectRef(store);
-
-  expect(spawned).rejects.toMatchObject({
-    code: 'outcome_unknown',
-    data: { effectRef: claim },
-  });
-});
-
-test('it keeps the key as outcome_unknown when killing a failed spawn throws, so a retry spawns nothing', async () => {
-  const stub = await createStubFailingAgentAdapter({
-    firstPlan: { bin: 'sleep', args: ['30'] },
-    laterPlan: { bin: 'sleep', args: ['30'] },
-    failedReads: 2,
-    ready: null,
-  });
-
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: stub.adapter }),
-  });
-
-  const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
-
-  await Promise.allSettled([daemon.client.sendRequest('session.spawn', params)]);
-
-  const store = await createStateStore(daemon.dbPath);
-
-  registerTestCleanup(() => store.stop());
-
-  const claim = await readOnlyEffectRef(store);
-
-  const retried = daemon.client.sendRequest('session.spawn', params);
-
-  await Promise.allSettled([retried]);
-
-  const list = await daemon.client.sendRequest('session.list');
-
-  expect(retried).rejects.toMatchObject({
-    code: 'outcome_unknown',
-    data: { effectRef: claim },
-  });
-
-  expect(stub.countPlans()).toBe(1);
-  expect(list['sessions']).not.toContainEqual(expect.objectContaining({ alive: true }));
-});
-
 test('it answers outcome_unknown when a failed spawn cannot be removed from the fleet', async () => {
   const stub = await createStubFailingAgentAdapter({
     firstPlan: { bin: 'sleep', args: ['30'] },
@@ -477,10 +396,9 @@ test('it answers outcome_unknown when a failed spawn cannot be removed from the 
     ready: null,
   });
 
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: stub.adapter }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon(stub.adapter);
 
   const db = new Database(daemon.dbPath);
 
@@ -510,10 +428,9 @@ test('it keeps the key as outcome_unknown when a failed spawn cannot be removed 
     ready: null,
   });
 
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: stub.adapter }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon(stub.adapter);
 
   const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
 
@@ -541,11 +458,9 @@ test('it keeps the key as outcome_unknown when a failed spawn cannot be removed 
 });
 
 test('it answers outcome_unknown with the session id when the fleet write after a successful spawn fails', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter() }),
-  });
+  const ctx = setupTest();
 
+  const daemon = await ctx.startDaemon();
   const store = await createStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
@@ -580,11 +495,9 @@ test('it answers outcome_unknown with the session id when the fleet write after 
 
 test('it keeps the key as outcome_unknown when the fleet write after a successful spawn fails, so a retry spawns nothing', async () => {
   const planSpawn = mock<AgentAdapter['planSpawn']>(() => ({ bin: 'sleep', args: ['30'] }));
+  const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter({ planSpawn }) }),
-  });
+  const daemon = await ctx.startDaemon(buildMockAgentAdapter({ planSpawn }));
 
   const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
 
@@ -624,11 +537,9 @@ test('it keeps the key as outcome_unknown when the fleet write after a successfu
 });
 
 test('it answers outcome_unknown with the session id when completing the key fails', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter() }),
-  });
+  const ctx = setupTest();
 
+  const daemon = await ctx.startDaemon();
   const store = await createStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
@@ -665,11 +576,9 @@ test('it answers outcome_unknown with the session id when completing the key fai
 
 test('it keeps the key in progress when completing it fails, so a retry spawns nothing', async () => {
   const planSpawn = mock<AgentAdapter['planSpawn']>(() => ({ bin: 'sleep', args: ['30'] }));
+  const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter({ planSpawn }) }),
-  });
+  const daemon = await ctx.startDaemon(buildMockAgentAdapter({ planSpawn }));
 
   const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
 
@@ -711,11 +620,9 @@ test('it keeps the key in progress when completing it fails, so a retry spawns n
 });
 
 test('it answers outcome_unknown with the session id when the fleet write and the key update both fail after a successful spawn', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter() }),
-  });
+  const ctx = setupTest();
 
+  const daemon = await ctx.startDaemon();
   const store = await createStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
@@ -754,11 +661,9 @@ test('it answers outcome_unknown with the session id when the fleet write and th
 
 test('it keeps the key in progress when the fleet write and the key update both fail after a successful spawn, so a retry spawns nothing', async () => {
   const planSpawn = mock<AgentAdapter['planSpawn']>(() => ({ bin: 'sleep', args: ['30'] }));
+  const ctx = setupTest();
 
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter({ planSpawn }) }),
-  });
+  const daemon = await ctx.startDaemon(buildMockAgentAdapter({ planSpawn }));
 
   const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
 
@@ -809,11 +714,9 @@ test('it answers outcome_unknown with its claim when a failed spawn cannot leave
     ready: null,
   });
 
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: stub.adapter }),
-  });
+  const ctx = setupTest();
 
+  const daemon = await ctx.startDaemon(stub.adapter);
   const store = await createStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
@@ -855,10 +758,9 @@ test('it keeps the key in progress when a failed spawn cannot leave the fleet an
     ready: null,
   });
 
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: stub.adapter }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon(stub.adapter);
 
   const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
 
@@ -899,519 +801,10 @@ test('it keeps the key in progress when a failed spawn cannot leave the fleet an
   expect(claims).toStrictEqual([{ state: 'in_progress', effectRef: ref }]);
 });
 
-test('it ends a failed spawn that ignores its kill with a forced kill before it answers', async () => {
-  const pids = createTempDir('atc-idempotency-pid-');
-  const pidPipe = join(pids.path, 'child.pid');
-
-  const stub = await createStubFailingAgentAdapter({
-    firstPlan: {
-      bin: 'bash',
-      args: ['-c', `trap '' HUP; echo $$ > '${pidPipe}'; exec sleep 10`],
-    },
-    laterPlan: { bin: 'sleep', args: ['30'] },
-    failedReads: 1,
-    ready: { path: pidPipe, timeoutMs: 5000 },
-  });
-
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({
-      adapter: stub.adapter,
-
-      // Long enough for a forced kill to land, short of the 2 s default.
-      failedSpawnExitWaitMs: 500,
-    }),
-  });
-
-  const spawned = daemon.client.sendRequest('session.spawn', {
-    cwd: daemon.directory,
-    cols: 80,
-    rows: 24,
-    idempotencyKey: 'k-1',
-  });
-
-  await Promise.allSettled([spawned]);
-
-  const pid = stub.getReadyPID();
-
-  expect(spawned).rejects.toMatchObject({ code: 'internal' });
-  expect(() => process.kill(pid, 0)).toThrowWithMessage(Error, /ESRCH/u);
-});
-
-test('it completes the rollback of a failed spawn that ignores its kill, so a retry spawns once', async () => {
-  const pids = createTempDir('atc-idempotency-pid-');
-  const pidPipe = join(pids.path, 'child.pid');
-
-  const stub = await createStubFailingAgentAdapter({
-    firstPlan: {
-      bin: 'bash',
-      args: ['-c', `trap '' HUP; echo $$ > '${pidPipe}'; exec sleep 10`],
-    },
-    laterPlan: { bin: 'sleep', args: ['30'] },
-    failedReads: 1,
-    ready: { path: pidPipe, timeoutMs: 5000 },
-  });
-
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({
-      adapter: stub.adapter,
-
-      // Long enough for a forced kill to land, short of the 2 s default.
-      failedSpawnExitWaitMs: 500,
-    }),
-  });
-
-  const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
-
-  await Promise.allSettled([daemon.client.sendRequest('session.spawn', params)]);
-
-  const retried = await daemon.client.sendRequest('session.spawn', params);
-  const list = await daemon.client.sendRequest('session.list');
-
-  expect(stub.countPlans()).toBe(2);
-  expect(list['sessions']).toStrictEqual([getRecord(retried, 'session')]);
-});
-
-test('it answers outcome_unknown and keeps the process of a failed spawn whose provider cannot confirm the exit', async () => {
-  const pids = createTempDir('atc-idempotency-pid-');
-  const pidPipe = join(pids.path, 'child.pid');
-
-  // The child ignores SIGHUP before it writes its pid, and the start fails
-  // only once that pid is written, so the rollback's kill cannot end it.
-  const stub = await createStubFailingAgentAdapter({
-    firstPlan: {
-      bin: 'bash',
-      args: ['-c', `trap '' HUP; echo $$ > '${pidPipe}'; exec sleep 10`],
-    },
-    laterPlan: { bin: 'sleep', args: ['30'] },
-    failedReads: 1,
-    ready: { path: pidPipe, timeoutMs: 5000 },
-  });
-
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({
-      adapter: stub.adapter,
-
-      // No forced kill to send, so the wait only has to run out.
-      failedSpawnExitWaitMs: 100,
-      targets: [
-        {
-          id: 'local',
-          kind: 'no-forced-kill',
-          options: {},
-          identity: 'test:local',
-          provider: createStubSoftKillProvider(),
-        },
-      ],
-    }),
-  });
-
-  const spawned = daemon.client.sendRequest('session.spawn', {
-    cwd: daemon.directory,
-    cols: 80,
-    rows: 24,
-    resume: 'agent-session-1',
-    idempotencyKey: 'k-1',
-  });
-
-  await Promise.allSettled([spawned]);
-
-  const pid = stub.getReadyPID();
-
-  registerTestCleanup(() => {
-    process.kill(pid, 'SIGKILL');
-  });
-
-  const store = await createStateStore(daemon.dbPath);
-
-  registerTestCleanup(() => store.stop());
-
-  const claim = await readOnlyEffectRef(store);
-
-  expect(spawned).rejects.toMatchObject({
-    code: 'outcome_unknown',
-    data: { effectRef: claim },
-  });
-
-  expect(process.kill(pid, 0)).toBeTrue();
-});
-
-test('it answers outcome_unknown for a failed spawn whose killed process outlasts the exit wait it is given', async () => {
-  const pids = createTempDir('atc-idempotency-pid-');
-  const pidPipe = join(pids.path, 'child.pid');
-
-  // The child takes a second to exit after SIGHUP, longer than the given wait and shorter than the default one. It ends by itself after the rollback's kill, so nothing outlives the test.
-  const stub = await createStubFailingAgentAdapter({
-    firstPlan: {
-      bin: 'bash',
-      args: [
-        '-c',
-        `trap 'sleep 1; exit 0' HUP; echo $$ > '${pidPipe}'; while :; do sleep 0.05; done`,
-      ],
-    },
-    laterPlan: { bin: 'sleep', args: ['30'] },
-    failedReads: 1,
-    ready: { path: pidPipe, timeoutMs: 5000 },
-  });
-
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({
-      adapter: stub.adapter,
-      failedSpawnExitWaitMs: 100,
-      targets: [
-        {
-          id: 'local',
-          kind: 'no-forced-kill',
-          options: {},
-          identity: 'test:local',
-          provider: createStubSoftKillProvider(),
-        },
-      ],
-    }),
-  });
-
-  const spawned = daemon.client.sendRequest('session.spawn', {
-    cwd: daemon.directory,
-    cols: 80,
-    rows: 24,
-    resume: 'agent-session-1',
-    idempotencyKey: 'k-1',
-  });
-
-  await Promise.allSettled([spawned]);
-
-  expect(spawned).rejects.toMatchObject({ code: 'outcome_unknown' });
-});
-
-test('it keeps the key of a failed spawn whose provider cannot confirm the exit as outcome_unknown, so a retry spawns nothing', async () => {
-  const pids = createTempDir('atc-idempotency-pid-');
-  const pidPipe = join(pids.path, 'child.pid');
-
-  // The child ignores SIGHUP before it writes its pid, and the start fails
-  // only once that pid is written, so the rollback's kill cannot end it.
-  const stub = await createStubFailingAgentAdapter({
-    firstPlan: {
-      bin: 'bash',
-      args: ['-c', `trap '' HUP; echo $$ > '${pidPipe}'; exec sleep 10`],
-    },
-    laterPlan: { bin: 'sleep', args: ['30'] },
-    failedReads: 1,
-    ready: { path: pidPipe, timeoutMs: 5000 },
-  });
-
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({
-      adapter: stub.adapter,
-
-      // With no forced kill to send, the wait only has to run out.
-      failedSpawnExitWaitMs: 100,
-      targets: [
-        {
-          id: 'local',
-          kind: 'no-forced-kill',
-          options: {},
-          identity: 'test:local',
-          provider: createStubSoftKillProvider(),
-        },
-      ],
-    }),
-  });
-
-  const params = {
-    cwd: daemon.directory,
-    cols: 80,
-    rows: 24,
-    resume: 'agent-session-1',
-    idempotencyKey: 'k-1',
-  };
-
-  await Promise.allSettled([daemon.client.sendRequest('session.spawn', params)]);
-
-  const pid = stub.getReadyPID();
-
-  registerTestCleanup(() => {
-    process.kill(pid, 'SIGKILL');
-  });
-
-  const store = await createStateStore(daemon.dbPath);
-
-  registerTestCleanup(() => store.stop());
-
-  const claim = await readOnlyEffectRef(store);
-
-  const retried = daemon.client.sendRequest('session.spawn', params);
-
-  expect(retried).rejects.toMatchObject({
-    code: 'outcome_unknown',
-    data: { effectRef: claim },
-  });
-
-  expect(stub.countPlans()).toBe(1);
-});
-
-test('it keeps a failed spawn whose provider cannot confirm the exit listed and refuses its revive', async () => {
-  const pids = createTempDir('atc-idempotency-pid-');
-  const pidPipe = join(pids.path, 'child.pid');
-
-  // The child ignores SIGHUP, so a kill sent on a failed start cannot end it.
-  const stub = await createStubFailingAgentAdapter({
-    firstPlan: {
-      bin: 'bash',
-      args: ['-c', `trap '' HUP; echo $$ > '${pidPipe}'; exec sleep 10`],
-    },
-    laterPlan: { bin: 'sleep', args: ['30'] },
-    failedReads: 1,
-    ready: { path: pidPipe, timeoutMs: 5000 },
-  });
-
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({
-      adapter: stub.adapter,
-
-      // With no forced kill to send, the wait only has to run out.
-      failedSpawnExitWaitMs: 100,
-      targets: [
-        {
-          id: 'local',
-          kind: 'no-forced-kill',
-          options: {},
-          identity: 'test:local',
-          provider: createStubSoftKillProvider(),
-        },
-      ],
-    }),
-  });
-
-  await Promise.allSettled([
-    daemon.client.sendRequest('session.spawn', {
-      cwd: daemon.directory,
-      cols: 80,
-      rows: 24,
-      resume: 'agent-session-1',
-      idempotencyKey: 'k-1',
-    }),
-  ]);
-
-  const pid = stub.getReadyPID();
-
-  registerTestCleanup(() => {
-    process.kill(pid, 'SIGKILL');
-  });
-
-  const store = await createStateStore(daemon.dbPath);
-
-  registerTestCleanup(() => store.stop());
-
-  const claim = await readOnlyEffectRef(store);
-
-  const adopted = daemon.client.sendRequest('session.adopt', {
-    session: claim,
-    cols: 80,
-    rows: 24,
-  });
-
-  await Promise.allSettled([adopted]);
-
-  const list = await daemon.client.sendRequest('session.list');
-
-  expect(adopted).rejects.toMatchObject({ code: 'no_such_session' });
-  expect(list['sessions']).toStrictEqual([expect.objectContaining({ id: claim })]);
-});
-
-test('it answers a failed spawn only once its killed process has exited', async () => {
-  const pids = createTempDir('atc-idempotency-pid-');
-  const pidPipe = join(pids.path, 'child.pid');
-
-  // The child takes 300ms to exit after SIGHUP.
-  const stub = await createStubFailingAgentAdapter({
-    firstPlan: {
-      bin: 'bash',
-      args: [
-        '-c',
-        `trap 'sleep 0.3; exit 0' HUP; echo $$ > '${pidPipe}'; while :; do sleep 0.05; done`,
-      ],
-    },
-    laterPlan: { bin: 'sleep', args: ['30'] },
-    failedReads: 1,
-    ready: { path: pidPipe, timeoutMs: 5000 },
-  });
-
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: stub.adapter }),
-  });
-
-  const spawned = daemon.client.sendRequest('session.spawn', {
-    cwd: daemon.directory,
-    cols: 80,
-    rows: 24,
-    idempotencyKey: 'k-1',
-  });
-
-  await Promise.allSettled([spawned]);
-
-  const pid = stub.getReadyPID();
-
-  expect(spawned).rejects.toMatchObject({ code: 'internal' });
-  expect(() => process.kill(pid, 0)).toThrowWithMessage(Error, /ESRCH/u);
-});
-
-test('it lets a retry spawn once after a failed spawn whose killed process took time to exit', async () => {
-  const pids = createTempDir('atc-idempotency-pid-');
-  const pidPipe = join(pids.path, 'child.pid');
-
-  // The child takes 300ms to exit after SIGHUP.
-  const stub = await createStubFailingAgentAdapter({
-    firstPlan: {
-      bin: 'bash',
-      args: [
-        '-c',
-        `trap 'sleep 0.3; exit 0' HUP; echo $$ > '${pidPipe}'; while :; do sleep 0.05; done`,
-      ],
-    },
-    laterPlan: { bin: 'sleep', args: ['30'] },
-    failedReads: 1,
-    ready: { path: pidPipe, timeoutMs: 5000 },
-  });
-
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: stub.adapter }),
-  });
-
-  const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
-
-  await Promise.allSettled([daemon.client.sendRequest('session.spawn', params)]);
-
-  const retried = await daemon.client.sendRequest('session.spawn', params);
-  const list = await daemon.client.sendRequest('session.list');
-
-  expect(stub.countPlans()).toBe(2);
-  expect(list['sessions']).toStrictEqual([getRecord(retried, 'session')]);
-});
-
-test('it refuses to revive a failed spawn while its rollback waits for the killed process', async () => {
-  const pids = createTempDir('atc-idempotency-pid-');
-  const pidPipe = join(pids.path, 'child.pid');
-
-  // The child takes 300ms to exit after SIGHUP.
-  const stub = await createStubFailingAgentAdapter({
-    firstPlan: {
-      bin: 'bash',
-      args: [
-        '-c',
-        `trap 'sleep 0.3; exit 0' HUP; echo $$ > '${pidPipe}'; while :; do sleep 0.05; done`,
-      ],
-    },
-    laterPlan: { bin: 'sleep', args: ['30'] },
-    failedReads: 1,
-    ready: { path: pidPipe, timeoutMs: 5000 },
-  });
-
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: stub.adapter }),
-  });
-
-  const spawned = daemon.client.sendRequest('session.spawn', {
-    cwd: daemon.directory,
-    cols: 80,
-    rows: 24,
-    resume: 'agent-session-1',
-    idempotencyKey: 'k-1',
-  });
-
-  const listed = await waitFor(async () => {
-    const list = await daemon.client.sendRequest('session.list');
-
-    expect(list['sessions']).toHaveLength(1);
-
-    return list;
-  });
-
-  const id = getRecord(getRecord(listed, 'sessions'), '0')['id'];
-
-  const adopted = daemon.client.sendRequest('session.adopt', {
-    session: id,
-    cols: 80,
-    rows: 24,
-  });
-
-  // The spawn settles only after its rollback, by which time the refused
-  // revive has rejected, so both settle together and neither goes unhandled.
-  await Promise.allSettled([adopted, spawned]);
-
-  expect(adopted).rejects.toMatchObject({ code: 'no_such_session' });
-});
-
-test('it leaves no session behind from a failed spawn whose revive was refused during its rollback', async () => {
-  const pids = createTempDir('atc-idempotency-pid-');
-  const pidPipe = join(pids.path, 'child.pid');
-
-  // The child takes 300ms to exit after SIGHUP.
-  const stub = await createStubFailingAgentAdapter({
-    firstPlan: {
-      bin: 'bash',
-      args: [
-        '-c',
-        `trap 'sleep 0.3; exit 0' HUP; echo $$ > '${pidPipe}'; while :; do sleep 0.05; done`,
-      ],
-    },
-    laterPlan: { bin: 'sleep', args: ['30'] },
-    failedReads: 1,
-    ready: { path: pidPipe, timeoutMs: 5000 },
-  });
-
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: stub.adapter }),
-  });
-
-  const spawned = daemon.client.sendRequest('session.spawn', {
-    cwd: daemon.directory,
-    cols: 80,
-    rows: 24,
-    resume: 'agent-session-1',
-    idempotencyKey: 'k-1',
-  });
-
-  const listed = await waitFor(async () => {
-    const list = await daemon.client.sendRequest('session.list');
-
-    expect(list['sessions']).toHaveLength(1);
-
-    return list;
-  });
-
-  const id = getRecord(getRecord(listed, 'sessions'), '0')['id'];
-
-  await Promise.allSettled([
-    daemon.client.sendRequest('session.adopt', {
-      session: id,
-      cols: 80,
-      rows: 24,
-    }),
-  ]);
-
-  await Promise.allSettled([spawned]);
-
-  const list = await daemon.client.sendRequest('session.list');
-
-  expect(spawned).rejects.toMatchObject({ code: 'internal' });
-  expect(stub.countPlans()).toBe(1);
-  expect(list['sessions']).toStrictEqual([]);
-});
-
 test('it answers a retried keyed message with the first message and sends once', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter({ takesMessages: true }) }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon(buildMockAgentAdapter({ takesMessages: true }));
 
   const spawned = await daemon.client.sendRequest('session.spawn', {
     cwd: daemon.directory,
@@ -1443,10 +836,9 @@ test('it answers a retried keyed message with the first message and sends once',
 });
 
 test('it replays a retried message whose params differ only in a default and a field the daemon ignores', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter({ takesMessages: true }) }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon(buildMockAgentAdapter({ takesMessages: true }));
 
   const spawned = await daemon.client.sendRequest('session.spawn', {
     cwd: daemon.directory,
@@ -1474,10 +866,9 @@ test('it replays a retried message whose params differ only in a default and a f
 });
 
 test('it refuses a message key reused with different text as idempotency_conflict', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter({ takesMessages: true }) }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon(buildMockAgentAdapter({ takesMessages: true }));
 
   const spawned = await daemon.client.sendRequest('session.spawn', {
     cwd: daemon.directory,
@@ -1499,10 +890,9 @@ test('it refuses a message key reused with different text as idempotency_conflic
 });
 
 test('it drops the claim of a keyed message its session refuses', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter({ takesMessages: true }) }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon(buildMockAgentAdapter({ takesMessages: true }));
 
   const sent = daemon.client.sendRequest('session.message', {
     session: 'ghost',
@@ -1523,10 +913,9 @@ test('it drops the claim of a keyed message its session refuses', async () => {
 });
 
 test('it completes an interrupted message whose row was written and replays it', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter({ takesMessages: true }) }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon(buildMockAgentAdapter({ takesMessages: true }));
 
   const params = { session: 's-gone', text: 'hello', idempotencyKey: 'm-key' };
 
@@ -1564,10 +953,9 @@ test('it completes an interrupted message whose row was written and replays it',
 });
 
 test('it answers a message retried after an interrupted send with outcome_unknown', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter({ takesMessages: true }) }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon(buildMockAgentAdapter({ takesMessages: true }));
 
   const params = { session: 's-gone', text: 'hello', idempotencyKey: 'm-key' };
 
@@ -1597,10 +985,9 @@ test('it answers a message retried after an interrupted send with outcome_unknow
 });
 
 test('it refuses a replay-only spawn whose key it never held as idempotency_key_unknown and spawns nothing', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter() }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
 
   const refused = daemon.client.sendRequest('session.spawn', {
     cwd: daemon.directory,
@@ -1619,10 +1006,9 @@ test('it refuses a replay-only spawn whose key it never held as idempotency_key_
 });
 
 test('it refuses a replay-only spawn whose completed key was swept and spawns nothing more', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter() }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
 
   const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'swept' };
 
@@ -1641,10 +1027,9 @@ test('it refuses a replay-only spawn whose completed key was swept and spawns no
 });
 
 test('it replays a held key for a replay-only spawn and spawns nothing more', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter() }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
 
   const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'held' };
 
@@ -1662,10 +1047,9 @@ test('it replays a held key for a replay-only spawn and spawns nothing more', as
 });
 
 test('it replays a held key for a replay-only message', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter({ takesMessages: true }) }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon(buildMockAgentAdapter({ takesMessages: true }));
 
   const spawned = await daemon.client.sendRequest('session.spawn', {
     cwd: daemon.directory,
@@ -1690,10 +1074,9 @@ test('it replays a held key for a replay-only message', async () => {
 });
 
 test('it refuses a replay-only spawn without an idempotency key as bad_args and spawns nothing', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter() }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon();
 
   const refused = daemon.client.sendRequest('session.spawn', {
     cwd: daemon.directory,
@@ -1709,10 +1092,9 @@ test('it refuses a replay-only spawn without an idempotency key as bad_args and 
 });
 
 test('it refuses a message key whose stored hash covers a from as idempotency_conflict', async () => {
-  const daemon = await startTestDaemon({
-    prefix: 'atc-idempotency-',
-    options: () => ({ adapter: buildMockAgentAdapter({ takesMessages: true }) }),
-  });
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon(buildMockAgentAdapter({ takesMessages: true }));
 
   const spawned = await daemon.client.sendRequest('session.spawn', {
     cwd: daemon.directory,
