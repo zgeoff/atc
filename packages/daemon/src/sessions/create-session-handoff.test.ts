@@ -254,3 +254,53 @@ test('it refuses to adopt a session whose conversation its agent cannot resume',
 
   expect(adopted).toBe('no_transcript');
 });
+
+test('it refuses to adopt a session whose agent now takes the broker credential on a target that reaches no broker, and starts no terminal', async () => {
+  let isBrokered = false;
+
+  const ctx = await setupTest({
+    adapter: {
+      ...buildStubHarnessAdapter(),
+      findAuthSelection: () =>
+        isBrokered
+          ? {
+              brokerRequired: true,
+              gateway: {
+                id: 'glm',
+                baseURL: 'https://api.z.ai/api/anthropic',
+                auth: { profiles: ['glm'], placeholderEnv: {} },
+              },
+              profiles: new Map(),
+            }
+          : null,
+    },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  session.agentSessionID = toAgentSessionID('a-1');
+
+  const [harness] = ctx.provider.harnesses;
+
+  invariant(harness);
+
+  harness.emitExit({ exitCode: 0 });
+
+  await waitFor(() => {
+    expect(session.pty).toBeNull();
+  });
+
+  isBrokered = true;
+
+  expect(ctx.handoff.adoptSession(session.id, 100, 30, null)).rejects.toMatchObject({
+    code: 'auth_target_unsupported',
+  });
+
+  expect(ctx.provider.harnesses).toHaveLength(1);
+});

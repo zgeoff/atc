@@ -19,6 +19,7 @@ import type { SessionRuntime } from '../sessions/create-session-runtime';
 import type { Session } from '../sessions/session';
 import { startHeadlessTurn } from '../sessions/start-headless-turn';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
+import { buildStubBrokeredAgentAdapter } from '../test-utils/build-stub-brokered-agent-adapter';
 import { buildStubHeadlessRunner } from '../test-utils/build-stub-headless-runner';
 import { buildStubLog } from '../test-utils/build-stub-log';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
@@ -1335,6 +1336,78 @@ test("it lists the plugin refusal of a local session whose agent's configured pl
       pty: null,
       lastMsg: refusal,
       restoreRefusal: { code: 'bad_args', message: refusal },
+    },
+  ]);
+
+  expect(local.harnesses).toStrictEqual([]);
+});
+
+test('it lists a session as headless with the broker refusal once its agent takes the broker credential on a target that reaches no broker', async () => {
+  const ctx = await setupTest();
+
+  let isBrokered = false;
+
+  const glm = buildStubBrokeredAgentAdapter({
+    id: 'glm',
+    brokerRequired: true,
+    isSelected: () => isBrokered,
+  });
+
+  const local = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
+    fallback: buildMockAgentAdapter(),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [glm],
+    targets: [
+      {
+        id: 'local',
+        kind: 'local-pty',
+        options: {},
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: local,
+      },
+    ],
+  });
+
+  registerTestCleanup(() => {
+    manager.detachAll();
+  });
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-glm'),
+      cwd: ctx.directory,
+      agent: 'glm',
+      agentSessionID: toAgentSessionID('c-glm'),
+    }),
+  ]);
+
+  isBrokered = true;
+
+  const restored = await restoreFleet({
+    manager,
+    store: ctx.store,
+    findRuntime: () => {},
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+    retryDelaysMs: [],
+  });
+
+  await restored.settled;
+
+  const refusal =
+    "agent 'glm' takes its credential from a credential broker, which target 'local' does not reach";
+
+  expect(manager.sessions).toMatchObject([
+    {
+      id: 's-glm',
+      pty: null,
+      lastMsg: refusal,
+      restoreRefusal: { code: 'auth_target_unsupported', message: refusal },
     },
   ]);
 

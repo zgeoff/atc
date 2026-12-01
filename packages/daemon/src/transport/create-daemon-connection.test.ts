@@ -1,5 +1,6 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
+import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { buildMockRestartResult } from '@atc/protocol/test-utils/build-mock-restart-result';
 import { buildPeerRequestLine } from '@atc/protocol/test-utils/build-peer-request-line';
 import { buildStubPeerSocket } from '@atc/protocol/test-utils/build-stub-peer-socket';
@@ -7,23 +8,68 @@ import { openRawDaemonClient as openDaemonClient } from '@atc/protocol/test-util
 import { parsePeerFrame } from '@atc/protocol/test-utils/parse-peer-frame';
 import type { PeerFrame } from '@atc/protocol/test-utils/parse-peer-frame';
 import { MAX_LINE, PROTOCOL_V } from '@atc/protocol/wire';
+import { createStateStore } from '@atc/store';
+import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import type { DaemonEvent, SessionID } from '@atcx/contract';
 import { toSessionID } from '@atcx/contract';
 import { CONTRACT_MAJOR } from '@atcx/contract/light';
-import { waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
 import { buildTargetAccessFromGrants } from '../auth/build-target-access-from-grants';
 import { isTreeInReach } from '../auth/is-tree-in-reach';
+import { createSessionManager } from '../sessions/create-session-manager';
+import { buildMockAgentEntry } from '../test-utils/build-mock-agent-entry';
+import { buildMockAgentList } from '../test-utils/build-mock-agent-list';
+import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
+import { buildMockTargetEntry } from '../test-utils/build-mock-target-entry';
 import { buildStubDaemonContext } from '../test-utils/build-stub-daemon-context';
+import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
+import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { startConnectionListener } from '../test-utils/start-connection-listener';
 import type { DaemonContext } from '../types';
 import { createDaemonConnection } from './create-daemon-connection';
+import { createEventSignal } from './create-event-signal';
+import { createEventTrail } from './create-event-trail';
 
 function setupTest() {
   const temporaryDirectory = createTempDir('atc-daemon-connection-');
 
-  return { socketPath: join(temporaryDirectory.path, 'daemon.sock') };
+  return {
+    socketPath: join(temporaryDirectory.path, 'daemon.sock'),
+    createTrail: async () => {
+      const dbPath = join(temporaryDirectory.path, 'state.db');
+
+      createMigratedStateDB(dbPath);
+
+      const store = await createStateStore(dbPath);
+
+      registerTestCleanup(() => store.stop());
+
+      const manager = createSessionManager({
+        legacyBrokerPlaceholders: [],
+        fallback: null,
+        store,
+        statusPath: join(temporaryDirectory.path, 'status.json'),
+        adapters: [buildStubHarnessAdapter()],
+        targets: [
+          buildMockExecutionTarget({
+            id: 'local',
+            identity: 'local-pty:test',
+            provider: buildStubMemoryProvider({ kind: 'local-pty' }),
+          }),
+        ],
+      });
+
+      registerTestCleanup(() => {
+        manager.detachAll();
+      });
+
+      const clock = buildStubClock(1_000_000);
+
+      return createEventTrail({ manager, store, clock, eventSignal: createEventSignal(clock) });
+    },
+  };
 }
 
 test('it answers a peer client request with what its procedure returns', async () => {
@@ -846,6 +892,63 @@ test("it reads events for a principal connection under the principal's access, a
   ]).toStrictEqual([true, false]);
 });
 
+test('it returns a stored restart from events.read to the owner connection', async () => {
+  const ctx = setupTest();
+
+  const trail = await ctx.createTrail();
+
+  await trail.recordRestart(buildMockRestartResult({ runID: 'run-willow' }));
+
+  startConnectionListener(
+    ctx.socketPath,
+    buildStubDaemonContext({ readEvents: trail.readEvents, isSessionVisible: () => true }),
+  );
+
+  const owner = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    owner.stop();
+  });
+
+  await owner.sendHello('atc/test');
+
+  expect(owner.sendRequest('events.read', { from: 'start' })).resolves.toMatchObject({
+    events: [{ kind: 'daemon-restarted', result: { runID: 'run-willow' } }],
+  });
+});
+
+test('it returns no stored restart from events.read to a principal connection reading from the start', async () => {
+  const ctx = setupTest();
+
+  const trail = await ctx.createTrail();
+
+  await trail.recordRestart(buildMockRestartResult({ runID: 'run-maple' }));
+
+  startConnectionListener(
+    ctx.socketPath,
+    buildStubDaemonContext({
+      readEvents: trail.readEvents,
+      isSessionVisible: () => true,
+      buildTargetAccess: () =>
+        buildTargetAccessFromGrants([{ target: 'local', targetIdentity: 'local-pty:test' }]),
+    }),
+  );
+
+  const principal = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    principal.stop();
+  });
+
+  await principal.sendHello('atc/test', { principal: 'narrow' });
+
+  expect(principal.sendRequest('events.read', { from: 'start' })).resolves.toStrictEqual({
+    events: [],
+    cursor: expect.toBeString(),
+    more: false,
+  });
+});
+
 test('it answers a method no procedure defines from a principal connection as unknown', async () => {
   const ctx = setupTest();
 
@@ -1199,13 +1302,20 @@ test.each([
   { method: 'session.list', answer: { sessions: [] } },
   { method: 'fleet.list', answer: { fleet: [] } },
   { method: 'session.detach', answer: {} },
+  { method: 'dirs.list', answer: { dirs: [] } },
+  { method: 'events.read', answer: { events: [], cursor: expect.toBeString(), more: false } },
 ])('it answers a TCP peer request for $method from a listed principal', async (row) => {
   const ctx = setupTest();
   const tokens: Readonly<Record<string, string>> = { 'tok-good': 'fp-1' };
 
   startConnectionListener(
     ctx.socketPath,
-    buildStubDaemonContext({ hasListedPrincipal: (principal) => principal === 'ci' }),
+    buildStubDaemonContext({
+      hasListedPrincipal: (principal) => principal === 'ci',
+      readSpawnDirs: () => Promise.resolve([]),
+      readEvents: () => Promise.resolve({ events: [], more: false }),
+      isSessionVisible: () => true,
+    }),
     {
       verifyHandshake: (presented) => Promise.resolve(tokens[presented ?? ''] ?? null),
       recordFailure: () => {},
@@ -1223,6 +1333,104 @@ test.each([
 
   expect(client.sendRequest(row.method, {}, 'ci')).resolves.toStrictEqual(row.answer);
 });
+
+test('it answers a TCP peer request for agents.list from a listed principal with the agents its access reaches', async () => {
+  const ctx = setupTest();
+  const tokens: Readonly<Record<string, string>> = { 'tok-good': 'fp-1' };
+
+  startConnectionListener(
+    ctx.socketPath,
+    buildStubDaemonContext({
+      hasListedPrincipal: (principal) => principal === 'ci',
+      findTargetIdentity: () => 'local-pty:test',
+      buildTargetAccess: () =>
+        buildTargetAccessFromGrants([{ target: 'local', targetIdentity: 'local-pty:test' }]),
+      collectAgents: () =>
+        buildMockAgentList({
+          agents: [buildMockAgentEntry({ spawnTargets: ['local', 'box'] })],
+          targets: [buildMockTargetEntry({ id: 'local' }), buildMockTargetEntry({ id: 'box' })],
+        }),
+    }),
+    {
+      verifyHandshake: (presented) => Promise.resolve(tokens[presented ?? ''] ?? null),
+      recordFailure: () => {},
+      recordRefusedPrincipal: () => {},
+    },
+  );
+
+  const client = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    client.stop();
+  });
+
+  await client.sendHello('atc/test', { token: 'tok-good', principal: 'ci' });
+
+  expect(client.sendRequest('agents.list', {}, 'ci')).resolves.toMatchObject({
+    agents: [{ id: 'claude', spawnTargets: ['local'] }],
+    targets: [{ id: 'local' }],
+  });
+});
+
+test.each([
+  ['sources.list', 'bad_args'],
+  ['sources.interpret', 'bad_args'],
+  ['git.probe', 'bad_args'],
+  ['session.spawn', 'bad_args'],
+  ['session.kill', 'no_such_session'],
+  ['session.ack', 'no_such_session'],
+  ['session.forget', 'no_such_session'],
+  ['session.resumeCommand', 'no_such_session'],
+  ['session.update', 'no_such_session'],
+  ['session.attach', 'no_such_session'],
+  ['session.input', 'no_such_session'],
+  ['session.submit', 'no_such_session'],
+  ['session.resize', 'bad_args'],
+  ['session.screen', 'no_such_session'],
+  ['session.menu', 'no_such_session'],
+  ['session.choose', 'bad_args'],
+  ['session.eject', 'no_such_session'],
+  ['session.adopt', 'no_such_session'],
+  ['permission.respond', 'bad_args'],
+  ['session.get', 'no_such_session'],
+  ['session.read', 'no_such_session'],
+  ['session.message', 'bad_args'],
+  ['session.tap', 'no_such_session'],
+  ['message.get', 'bad_args'],
+  ['note.get', 'bad_args'],
+  ['answer.get', 'bad_args'],
+  ['message.ack', 'bad_args'],
+  ['notice.ack', 'bad_args'],
+])(
+  'it admits %s over TCP from a listed principal, which answers it with %s',
+  async (method, code) => {
+    const ctx = setupTest();
+    const tokens: Readonly<Record<string, string>> = { 'tok-good': 'fp-1' };
+
+    startConnectionListener(
+      ctx.socketPath,
+      buildStubDaemonContext({
+        hasListedPrincipal: (principal) => principal === 'ci',
+        canSeeSession: () => false,
+      }),
+      {
+        verifyHandshake: (presented) => Promise.resolve(tokens[presented ?? ''] ?? null),
+        recordFailure: () => {},
+        recordRefusedPrincipal: () => {},
+      },
+    );
+
+    const client = await openDaemonClient(ctx.socketPath);
+
+    onTestFinished(() => {
+      client.stop();
+    });
+
+    await client.sendHello('atc/test', { token: 'tok-good', principal: 'ci' });
+
+    expect(client.sendRequest(method, {}, 'ci')).rejects.toMatchObject({ code });
+  },
+);
 
 test('it closes a peer client whose event handler throws, with the reason', async () => {
   const ctx = setupTest();
