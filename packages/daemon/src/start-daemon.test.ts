@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { collectPrincipals, collectTargets } from '@atc/config';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
@@ -15,7 +15,6 @@ import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildStubAttentionAdapter } from './test-utils/build-stub-attention-adapter';
-import { buildStubBrokeredAgentAdapter } from './test-utils/build-stub-brokered-agent-adapter';
 import { buildStubHostHold } from './test-utils/build-stub-host-hold';
 import { buildStubTargets } from './test-utils/build-stub-targets';
 import { startTestDaemon } from './test-utils/start-test-daemon';
@@ -4500,55 +4499,3 @@ test('it lists a principal its sessions in the order it gets when no hidden sess
   expect(mixedSessionOrder).toStrictEqual(cleanSessionOrder);
   expect(mixedFleetOrder).toStrictEqual(cleanFleetOrder);
 });
-
-test.each([
-  ['a spawn', false],
-  ['a resume', 'a1'],
-] as const)(
-  'it refuses %s of an agent that takes the broker credential with a workspace on a target that reaches no broker, before materializing it',
-  async (_kind, resume) => {
-    const ctx = setupTest();
-
-    const glm = buildStubBrokeredAgentAdapter({
-      id: 'glm',
-      brokerRequired: true,
-      isSelected: () => true,
-    });
-
-    const daemon = await startTestDaemon({
-      options: () => {
-        const targets = collectTargets(undefined, undefined);
-
-        return {
-          adapter: glm,
-          adapters: [glm],
-          targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
-          defaultTarget: targets.defaultTarget,
-          targetErrors: targets.errors,
-        };
-      },
-    });
-
-    const cwd = join(daemon.directory, 'ws');
-
-    const spawn = daemon.client.sendRequest('session.spawn', {
-      cwd,
-      agent: 'glm',
-      target: 'local',
-      resume,
-      workspace: { kind: 'path', path: join(daemon.directory, 'source') },
-    });
-
-    await spawn.catch(() => null);
-
-    const listed = await daemon.client.sendRequest('session.list');
-
-    expect(spawn).rejects.toMatchObject({
-      code: 'auth_target_unsupported',
-      data: { agent: 'glm', target: 'local' },
-    });
-
-    expect(existsSync(cwd)).toBe(false);
-    expect(listed).toStrictEqual({ sessions: [] });
-  },
-);

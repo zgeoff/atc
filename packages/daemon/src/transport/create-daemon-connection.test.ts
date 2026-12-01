@@ -1329,7 +1329,7 @@ test.each([
     client.stop();
   });
 
-  await client.sendHello('atc/test', { token: 'tok-good', principal: 'ci' });
+  await client.sendHello('atc/test', { token: 'tok-good' });
 
   expect(client.sendRequest(row.method, {}, 'ci')).resolves.toStrictEqual(row.answer);
 });
@@ -1364,7 +1364,7 @@ test('it answers a TCP peer request for agents.list from a listed principal with
     client.stop();
   });
 
-  await client.sendHello('atc/test', { token: 'tok-good', principal: 'ci' });
+  await client.sendHello('atc/test', { token: 'tok-good' });
 
   expect(client.sendRequest('agents.list', {}, 'ci')).resolves.toMatchObject({
     agents: [{ id: 'claude', spawnTargets: ['local'] }],
@@ -1426,7 +1426,7 @@ test.each([
       client.stop();
     });
 
-    await client.sendHello('atc/test', { token: 'tok-good', principal: 'ci' });
+    await client.sendHello('atc/test', { token: 'tok-good' });
 
     expect(client.sendRequest(method, {}, 'ci')).rejects.toMatchObject({ code });
   },
