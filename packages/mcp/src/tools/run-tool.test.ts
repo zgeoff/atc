@@ -5,6 +5,7 @@ import { isRecord } from '@atc/core';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { buildStubMemoryProvider } from '@atc/daemon/test-utils/build-stub-memory-provider';
+import { seedInterruptedKeyedSpawn } from '@atc/daemon/test-utils/seed-interrupted-keyed-spawn';
 import { startTestDaemon } from '@atc/daemon/test-utils/start-test-daemon';
 import { createStubExecutionProvider } from '@atc/execution-local/test-utils/create-stub-execution-provider';
 import { buildStubFleetCaller } from '@atc/fleet-api/test-utils/build-stub-fleet-caller';
@@ -13,6 +14,7 @@ import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-age
 import { createDaemonClient } from '@atc/protocol/client';
 import { buildMockSessionDescriptor } from '@atc/protocol/test-utils/build-mock-session-descriptor';
 import { spawnNamedSession } from '@atc/protocol/test-utils/spawn-named-session';
+import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
@@ -213,22 +215,61 @@ test('it falls back to a top-level spawn when a minted-key nested spawn names a 
   expect(caller.requests[1]?.params?.['idempotencyKey']).toMatch(/^top-level:[0-9a-f]{64}$/u);
 });
 
-test('it spawns nothing top-level when the refused nested spawn names an effect', () => {
-  const caller = buildStubFleetCaller({
-    answer: () => {
-      throw new AtcError('no_such_session', 'no session gone', { effectRef: 's-ran' });
-    },
+test('it spawns nothing top-level when the gone session belongs to a spawn its key already ran', async () => {
+  const ctx = await setupTest();
+
+  const params = {
+    cwd: ctx.directory,
+    name: '',
+    prompt: '',
+    idempotencyKey: 'k-1',
+    cols: 100,
+    rows: 30,
+    parent: 'parent',
+  };
+
+  await ctx.daemon.stop();
+
+  await seedInterruptedKeyedSpawn(ctx.daemon, {
+    params,
+    key: 'k-1',
+    effectRef: 'spawned-before-restart',
+    fleet: [
+      buildMockFleetEntry({
+        sessionID: toSessionID('spawned-before-restart'),
+        cwd: ctx.directory,
+        exited: true,
+      }),
+    ],
+  });
+
+  await ctx.daemon.restart();
+
+  const transport = createTransportCaller(ctx.daemon.socketPath, ctx.daemon.build, (path) =>
+    createDaemonClient(path),
+  );
+
+  registerTestCleanup(() => transport.stop());
+
+  const relay = buildStubFleetCaller({
+    answer: (request) => transport.sendRequest(request.method, request.params, request.principal),
   });
 
   const call = runTool(
-    createTestFleetClient(caller),
+    createTestFleetClient(relay),
     'atc_session_spawn',
-    { cwd: '/work' },
-    { callerSessionID: 'gone' },
+    { cwd: ctx.directory, idempotencyKey: 'k-1' },
+    { callerSessionID: 'parent' },
   );
 
-  expect(call).rejects.toMatchObject({ code: 'no_such_session', data: { effectRef: 's-ran' } });
-  expect(caller.requests).toHaveLength(1);
+  expect(call).rejects.toMatchObject({
+    code: 'no_such_session',
+    data: { effectRef: 'spawned-before-restart' },
+  });
+
+  await Promise.allSettled([call]);
+
+  expect(relay.requests.map((request) => request.params?.['parent'])).toStrictEqual(['parent']);
 });
 
 test('it fails the daemons tool on a local router as an unknown method, which serves no daemons.list', () => {

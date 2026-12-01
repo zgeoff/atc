@@ -4,10 +4,12 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { startTestDaemon } from '@atc/daemon/test-utils/start-test-daemon';
+import { createFleetClient, createFleetRouter } from '@atc/fleet-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { createDaemonClient } from '@atc/protocol/client';
 import { startStubLegacyDaemon } from '@atc/protocol/test-utils/start-stub-legacy-daemon';
 import { seedSweptIdempotencyKeys } from '@atc/store/test-utils/seed-swept-idempotency-keys';
+import { FLEET_CONTRACT, GRANT_SCOPES } from '@atcx/contract';
 import { CONTRACT_VERSION } from '@atcx/contract/light';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -982,14 +984,17 @@ test('it starts a stopped session again through the gateway by the id it handed 
 
   const id = getRecord(spawned, 'session')['id'];
 
-  await ctx.router.sendRequest('session.kill', { session: id, stopOnly: true }, principal);
-
-  const adopted = await ctx.router.sendRequest(
-    'session.adopt',
-    { session: id, cols: 100, rows: 30 },
-    principal,
+  const fleet = createFleetClient(
+    createFleetRouter({ caller: ctx.router, contract: FLEET_CONTRACT }),
+    {
+      principal,
+      scopes: GRANT_SCOPES,
+    },
   );
 
+  await fleet.session.kill({ session: id });
+
+  const adopted = await fleet.session.adopt({ session: id });
   const got = await ctx.router.sendRequest('session.get', { session: id }, principal);
 
   expect(adopted).toStrictEqual({});
@@ -1007,11 +1012,15 @@ test('it refuses session.auth.rebind through the gateway as unauthorized, since 
     principal,
   );
 
-  const rebound = ctx.router.sendRequest(
-    'session.auth.rebind',
-    { session: getRecord(spawned, 'session')['id'] },
-    principal,
+  const fleet = createFleetClient(
+    createFleetRouter({ caller: ctx.router, contract: FLEET_CONTRACT }),
+    {
+      principal,
+      scopes: GRANT_SCOPES,
+    },
   );
+
+  const rebound = fleet.session.auth.rebind({ session: getRecord(spawned, 'session')['id'] });
 
   expect(rebound).rejects.toMatchObject({ code: 'unauthorized' });
 });
