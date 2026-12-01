@@ -188,7 +188,14 @@ test('it counts only the own trail rows of the session under an access', async (
 
   const record = await ctx.reads.readSessionRecord(session.id, access);
 
-  expect(record).toMatchObject({ lastActivityAt: 1_700_000_000_000 });
+  expect(record).toStrictEqual({
+    session: expect.objectContaining({ id: session.id, name: 'worker' }),
+    prompt: null,
+    lastActivityAt: 1_700_000_000_000,
+    pending: null,
+    result: null,
+    sessionRecord: null,
+  });
 });
 
 test('it reads no record for a session the manager does not hold', async () => {

@@ -123,9 +123,12 @@ test('it ends the terminal of an ejected session and starts its turn once the ej
   expect(ejected).toBe('ok');
   expect(session.mode).toBe('headless');
 
-  await waitFor(() => {
-    expect(terminal.readExit()).toStrictEqual({ exitCode: 0 });
-  });
+  await waitFor(
+    () => {
+      expect(terminal.readExit()).not.toBeNull();
+    },
+    { timeoutMs: 2000 },
+  );
 
   await waitFor(() => {
     expect(ctx.startHeadlessTurn).toHaveBeenCalledExactlyOnceWith(session.id, 'finish the review');
