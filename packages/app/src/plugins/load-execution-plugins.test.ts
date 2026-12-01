@@ -87,8 +87,11 @@ test('it loads the modules of no provider but the one the targets name', async (
     expect.stringContaining('/packages/execution/local/src/index.ts'),
   );
 
-  expect(providerModules).toSatisfyAll((path: string) =>
-    path.includes('/packages/execution/local/'),
+  // the config reader loads each plugin's legacy placeholders from a light module of its package
+  expect(providerModules).toSatisfyAll(
+    (path: string) =>
+      path.includes('/packages/execution/local/') ||
+      path.endsWith('/packages/execution/imp/src/imp-legacy-broker-placeholders.ts'),
   );
 });
 

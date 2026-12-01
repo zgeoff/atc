@@ -1,6 +1,5 @@
 import { expect, mock, test } from 'bun:test';
 import { join } from 'node:path';
-import { LEGACY_BROKER_PLACEHOLDER } from '@atc/config';
 import { EffectRemainsError } from '@atc/plugin-api';
 import type { AuthProfile, LaunchTicket } from '@atc/plugin-api';
 import { buildMockAuthProfile } from '@atc/plugin-api/test-utils/build-mock-auth-profile';
@@ -32,7 +31,7 @@ async function setupTest() {
     store,
     host: buildStubBinderBroker('atc-'),
     broker: buildStubCredentialBroker('atc-'),
-    binder: createRuntimeAuthBinder(store),
+    binder: createRuntimeAuthBinder(store, undefined, ['old-broker-placeholder']),
   };
 }
 
@@ -83,13 +82,13 @@ test('it provisions a host through the gate, a new remote VM and each grant, in 
 
   const binding = await ctx.store.readAuthBinding(toSessionID('s1'));
   const grants = await ctx.store.readAuthGrants(toSessionID('s1'));
-  const imp = await ctx.host.readHost('atc-s1');
+  const remoteHost = await ctx.host.readHost('atc-s1');
 
-  invariant(imp);
+  invariant(remoteHost);
 
   expect(binding).toMatchObject({
     hostName: 'atc-s1',
-    hostID: imp.id,
+    hostID: remoteHost.id,
     revision: 1,
     bindingHash: 'h1',
     state: 'provisioning',
@@ -3440,6 +3439,7 @@ test('it verifies a host bound under an older form of the same grants and moves 
         }),
       ],
     ]),
+    [],
   );
 
   invariant('binding' in planned);
@@ -3478,7 +3478,7 @@ test('it verifies a host bound under an older form of the same grants and moves 
           },
         ],
         placeholderEnv: {},
-        profileEnv: { GH_TOKEN: LEGACY_BROKER_PLACEHOLDER },
+        profileEnv: { GH_TOKEN: 'old-broker-placeholder' },
         hash: '5f'.repeat(32),
       }),
     },
@@ -3536,6 +3536,7 @@ test('it admits a start planned under the current form once a host bound under a
         }),
       ],
     ]),
+    [],
   );
 
   invariant('binding' in planned);
@@ -3574,7 +3575,7 @@ test('it admits a start planned under the current form once a host bound under a
           },
         ],
         placeholderEnv: {},
-        profileEnv: { GH_TOKEN: LEGACY_BROKER_PLACEHOLDER },
+        profileEnv: { GH_TOKEN: 'old-broker-placeholder' },
         hash: '5f'.repeat(32),
       }),
     },
@@ -3629,6 +3630,7 @@ test('it refuses a host bound under an older form whose grants changed since, wi
       auth: { profiles: ['gh'], placeholderEnv: {} },
     },
     new Map([['gh', githubProfile]]),
+    [],
   );
 
   const changed = buildAuthBinding(
@@ -3649,6 +3651,7 @@ test('it refuses a host bound under an older form whose grants changed since, wi
         }),
       ],
     ]),
+    [],
   );
 
   invariant('binding' in bound && 'binding' in changed);
@@ -3687,7 +3690,7 @@ test('it refuses a host bound under an older form whose grants changed since, wi
           },
         ],
         placeholderEnv: {},
-        profileEnv: { GH_TOKEN: LEGACY_BROKER_PLACEHOLDER },
+        profileEnv: { GH_TOKEN: 'old-broker-placeholder' },
         hash: '5f'.repeat(32),
       }),
     },

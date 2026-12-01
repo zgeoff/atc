@@ -101,6 +101,7 @@ interface AuthSetupDeps {
   readonly rollback: Pick<SpawnRollback, 'destroyFailedSpawnHost'>;
   readonly store: Pick<FleetStore, 'daemonID'>;
   readonly callbacks: Pick<SessionCallbacks, 'onEvent' | 'log' | 'findAuthBinder'>;
+  readonly legacyBrokerPlaceholders: readonly string[];
 }
 
 export function createAuthSetup(deps: AuthSetupDeps): AuthSetup {
@@ -169,7 +170,11 @@ export function createAuthSetup(deps: AuthSetupDeps): AuthSetup {
       throw new Error(`agent '${adapter.id}' decided on a credential without an auth selection`);
     }
 
-    const planned = buildAuthBinding(selection.gateway, selection.profiles);
+    const planned = buildAuthBinding(
+      selection.gateway,
+      selection.profiles,
+      deps.legacyBrokerPlaceholders,
+    );
 
     if ('problem' in planned) {
       throw new AtcError('auth_binding_invalid', planned.problem.message, {

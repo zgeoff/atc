@@ -5,7 +5,6 @@ import {
   daemonSocketPath,
   dbFile,
   eventsSocketPath,
-  loadConfig,
   mcpAuthDBFile,
   socketPath,
 } from '@atc/config';
@@ -19,7 +18,8 @@ import { resolveHomeDir, resolveStateDir } from '@atcx/contract/light';
 import { buildAgentAdapters } from '../agents/build-agent-adapters';
 import { createShippedExecutionProvider } from '../plugins/create-shipped-execution-provider';
 import { loadExecutionPlugins } from '../plugins/load-execution-plugins';
-import { SHIPPED_HARNESS_PLUGINS } from '../plugins/shipped-harness-plugins';
+import { loadShippedConfig } from '../plugins/load-shipped-config';
+import { SHIPPED_LEGACY_BROKER_PLACEHOLDERS } from '../plugins/shipped-execution-plugins';
 import { createBuiltinSources } from '../sources/create-builtin-sources';
 import { formatDaemonConfigProblems } from './format-daemon-config-problems';
 import { parseDaemonOverrides } from './parse-daemon-overrides';
@@ -53,7 +53,7 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
 
   const hostServices = await invocation.loadHostServices();
 
-  const config = loadConfig(SHIPPED_HARNESS_PLUGINS);
+  const config = loadShippedConfig();
 
   const plugins = await loadExecutionPlugins(config.targets);
 
@@ -98,6 +98,7 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
       pidPath: daemonPidFile,
       hooks: config.hooks,
       targets: built.targets,
+      legacyBrokerPlaceholders: SHIPPED_LEGACY_BROKER_PLACEHOLDERS,
       defaultTarget: config.defaultTarget,
       targetErrors,
       principals: config.principals,
@@ -136,7 +137,7 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
     runConfigReload({
       handle,
       probeConfigFile: () => existsSync(configFile),
-      loadConfig: () => loadConfig(SHIPPED_HARNESS_PLUGINS),
+      loadConfig: () => loadShippedConfig(),
       buildAdapters: (reloaded) =>
         buildAgentAdapters(reloaded, hostServices, startClaudeHeadlessRun),
       writeLine: (line) => {

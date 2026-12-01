@@ -31,6 +31,9 @@ export interface DaemonOptions {
 
   readonly targetErrors?: readonly TargetConfigError[];
 
+  // config values from older releases that hash as the current broker placeholder
+  readonly legacyBrokerPlaceholders?: readonly string[];
+
   readonly principals?: ReadonlyMap<string, readonly string[]> | null;
 
   readonly dbPath: string;

@@ -36,8 +36,9 @@ host's side, to requests an imp sends to the backend. The config holds secret na
 
 A variable that stands in for a credential holds `broker-placeholder`. impd sets the credential
 header on each request it brokers, whatever the header held, so the placeholder only gets a tool
-past its own check for a credential. atc reads `imp-broker-placeholder` as `broker-placeholder`, and
-the daemon prints a deprecation warning when it starts with a config that holds that value.
+past its own check for a credential. The imp plugin declares `imp-broker-placeholder` as a legacy
+value, so atc reads it as `broker-placeholder`, and the daemon prints a deprecation warning when it
+starts with a config that holds that value.
 
 Each profile in `authProfiles` holds a reference to a secret impd holds and the rule impd applies
 with it:

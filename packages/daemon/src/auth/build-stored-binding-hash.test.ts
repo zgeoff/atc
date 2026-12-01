@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { LEGACY_BROKER_PLACEHOLDER } from '@atc/config';
 import type { AuthProfile } from '@atc/plugin-api';
 import { buildMockAuthProfile } from '@atc/plugin-api/test-utils/build-mock-auth-profile';
 import invariant from 'tiny-invariant';
@@ -24,6 +23,7 @@ test('it hashes a stored binding of the older placeholder and github rules as th
         }),
       ],
     ]),
+    ['old-broker-placeholder'],
   );
 
   invariant('binding' in planned);
@@ -51,9 +51,10 @@ test('it hashes a stored binding of the older placeholder and github rules as th
           },
         ],
         placeholderEnv: {},
-        profileEnv: { GH_TOKEN: LEGACY_BROKER_PLACEHOLDER },
+        profileEnv: { GH_TOKEN: 'old-broker-placeholder' },
         hash: 'stale-hash',
       }),
+      ['old-broker-placeholder'],
     ),
   ).toBe(planned.binding.hash);
 });
@@ -85,11 +86,14 @@ test('it hashes a stored binding of the current form as the binding that wrote i
         }),
       ],
     ]),
+    ['old-broker-placeholder'],
   );
 
   invariant('binding' in planned);
 
-  expect(buildStoredBindingHash(JSON.stringify(planned.binding))).toBe(planned.binding.hash);
+  expect(buildStoredBindingHash(JSON.stringify(planned.binding), ['old-broker-placeholder'])).toBe(
+    planned.binding.hash,
+  );
 });
 
 test('it hashes a stored github secret whose rules differ from the older set apart from the current binding', () => {
@@ -100,6 +104,7 @@ test('it hashes a stored github secret whose rules differ from the older set apa
       auth: { profiles: ['gh'], placeholderEnv: {} },
     },
     new Map([['gh', buildMockAuthProfile({ name: 'gh', secret: 'gh', kind: 'github' })]]),
+    ['old-broker-placeholder'],
   );
 
   invariant('binding' in planned);
@@ -116,6 +121,7 @@ test('it hashes a stored github secret whose rules differ from the older set apa
         ],
         profileEnv: {},
       }),
+      ['old-broker-placeholder'],
     ),
   ).not.toBe(planned.binding.hash);
 });
@@ -138,6 +144,7 @@ test('it hashes a stored custom variable apart from the placeholder', () => {
         }),
       ],
     ]),
+    ['old-broker-placeholder'],
   );
 
   invariant('binding' in planned);
@@ -148,12 +155,15 @@ test('it hashes a stored custom variable apart from the placeholder', () => {
         secrets: [{ secret: 'gh', kind: 'github', rules: [] }],
         profileEnv: { GH_TOKEN: 'other-placeholder' },
       }),
+      ['old-broker-placeholder'],
     ),
   ).not.toBe(planned.binding.hash);
 });
 
 test('it finds no hash for a stored binding without a list of secrets', () => {
-  expect(buildStoredBindingHash(JSON.stringify({ profileEnv: {} }))).toBeNull();
+  expect(
+    buildStoredBindingHash(JSON.stringify({ profileEnv: {} }), ['old-broker-placeholder']),
+  ).toBeNull();
 });
 
 test('it hashes a stored binding with a telemetry host as the current binding of the same profiles', () => {
@@ -176,11 +186,14 @@ test('it hashes a stored binding with a telemetry host as the current binding of
         }),
       ],
     ]),
+    ['old-broker-placeholder'],
   );
 
   invariant('binding' in planned);
 
-  expect(buildStoredBindingHash(JSON.stringify(planned.binding))).toBe(planned.binding.hash);
+  expect(buildStoredBindingHash(JSON.stringify(planned.binding), ['old-broker-placeholder'])).toBe(
+    planned.binding.hash,
+  );
 });
 
 test('it hashes a stored binding with a telemetry host apart from the same binding stored without one', () => {
@@ -196,6 +209,8 @@ test('it hashes a stored binding with a telemetry host apart from the same bindi
   };
 
   expect(
-    buildStoredBindingHash(JSON.stringify({ ...stored, telemetryHost: 'records.example.com' })),
-  ).not.toBe(buildStoredBindingHash(JSON.stringify(stored)));
+    buildStoredBindingHash(JSON.stringify({ ...stored, telemetryHost: 'records.example.com' }), [
+      'old-broker-placeholder',
+    ]),
+  ).not.toBe(buildStoredBindingHash(JSON.stringify(stored), ['old-broker-placeholder']));
 });

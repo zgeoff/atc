@@ -53,6 +53,9 @@ export interface PluginDefinition<K extends PluginKind, C> {
 
   readonly identity?: TargetIdentityRule;
 
+  // config values from an older release that atc still reads as the current broker placeholder
+  readonly legacyBrokerPlaceholders?: readonly string[];
+
   // names the place a target's sessions run in; a plugin with no rule has daemon scope
   readonly place?: (options: Readonly<Record<string, unknown>>) => PlaceParts;
   readonly create: (config: C, host: PluginHosts[K], context: PluginContext) => PluginContracts[K];

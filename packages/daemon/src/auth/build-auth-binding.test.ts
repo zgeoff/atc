@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { LEGACY_BROKER_PLACEHOLDER } from '@atc/config';
 import { buildMockAuthProfile } from '@atc/plugin-api/test-utils/build-mock-auth-profile';
 import invariant from 'tiny-invariant';
 import { buildAuthBinding } from './build-auth-binding';
@@ -29,6 +28,7 @@ test('it plans a binding of the resolved secrets, the placeholders and the base 
         },
       ],
     ]),
+    ['old-broker-placeholder'],
   );
 
   invariant('binding' in planned, 'expected the selection to resolve');
@@ -70,6 +70,7 @@ test('it keeps the hash when a profile the binding does not use is edited or add
       ['glm', glm],
       ['unused', buildMockAuthProfile({ name: 'unused', host: 'other.example.com' })],
     ]),
+    ['old-broker-placeholder'],
   );
 
   const after = buildAuthBinding(
@@ -83,6 +84,7 @@ test('it keeps the hash when a profile the binding does not use is edited or add
       ['unused', buildMockAuthProfile({ name: 'unused', host: 'changed.example.com' })],
       ['added', buildMockAuthProfile({ name: 'added' })],
     ]),
+    ['old-broker-placeholder'],
   );
 
   invariant('binding' in before && 'binding' in after, 'expected both selections to resolve');
@@ -114,6 +116,7 @@ test.each([
       ['glm', glm],
       ['judge', judge],
     ]),
+    ['old-broker-placeholder'],
   );
 
   const after = buildAuthBinding(
@@ -126,6 +129,7 @@ test.each([
       ['glm', glm],
       ['judge', { ...judge, ...change }],
     ]),
+    ['old-broker-placeholder'],
   );
 
   invariant('binding' in before && 'binding' in after, 'expected both selections to resolve');
@@ -147,10 +151,11 @@ test('it hashes a profile that sets the old placeholder as one that sets the cur
           name: 'gh',
           secret: 'gh',
           kind: 'github',
-          env: { GH_TOKEN: LEGACY_BROKER_PLACEHOLDER },
+          env: { GH_TOKEN: 'old-broker-placeholder' },
         }),
       ],
     ]),
+    ['old-broker-placeholder'],
   );
 
   const after = buildAuthBinding(
@@ -170,6 +175,7 @@ test('it hashes a profile that sets the old placeholder as one that sets the cur
         }),
       ],
     ]),
+    ['old-broker-placeholder'],
   );
 
   invariant('binding' in before && 'binding' in after, 'expected both selections to resolve');
@@ -190,6 +196,7 @@ test('it keeps the hash when the selection lists the same profiles in another or
       auth: { profiles: ['glm', 'judge'], placeholderEnv: {} },
     },
     profiles,
+    ['old-broker-placeholder'],
   );
 
   const after = buildAuthBinding(
@@ -199,6 +206,7 @@ test('it keeps the hash when the selection lists the same profiles in another or
       auth: { profiles: ['judge', 'glm'], placeholderEnv: {} },
     },
     profiles,
+    ['old-broker-placeholder'],
   );
 
   invariant('binding' in before && 'binding' in after, 'expected both selections to resolve');
@@ -220,6 +228,7 @@ test('it refuses to plan a binding whose profiles collide on one host', () => {
         auth: { profiles: ['glm', 'judge'], placeholderEnv: {} },
       },
       profiles,
+      ['old-broker-placeholder'],
     ),
   ).toStrictEqual({
     problem: {
@@ -251,6 +260,7 @@ test('it hashes the secrets alone when the profiles set no variables', () => {
         },
       ],
     ]),
+    ['old-broker-placeholder'],
   );
 
   invariant('binding' in planned, 'expected the selection to resolve');
@@ -297,6 +307,7 @@ test.each([
       auth: { profiles: ['op'], placeholderEnv: {} },
     },
     new Map([['op', { ...op, env: before }]]),
+    ['old-broker-placeholder'],
   );
 
   const second = buildAuthBinding(
@@ -306,6 +317,7 @@ test.each([
       auth: { profiles: ['op'], placeholderEnv: {} },
     },
     new Map([['op', { ...op, env: after }]]),
+    ['old-broker-placeholder'],
   );
 
   invariant('binding' in first && 'binding' in second, 'expected both selections to resolve');
@@ -335,6 +347,7 @@ test('it carries the merged profile variables in the binding', () => {
         },
       ],
     ]),
+    ['old-broker-placeholder'],
   );
 
   invariant('binding' in planned, 'expected the selection to resolve');
@@ -383,6 +396,7 @@ test('it binds the host of the profile that turns telemetry on, under a hash apa
         }),
       ],
     ]),
+    ['old-broker-placeholder'],
   );
 
   const without = buildAuthBinding(
@@ -404,6 +418,7 @@ test('it binds the host of the profile that turns telemetry on, under a hash apa
         }),
       ],
     ]),
+    ['old-broker-placeholder'],
   );
 
   invariant('binding' in withTelemetry && 'binding' in without, 'expected both to resolve');

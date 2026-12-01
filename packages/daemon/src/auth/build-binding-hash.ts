@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { LEGACY_BROKER_PLACEHOLDER } from '@atc/config';
 import { BROKER_PLACEHOLDER, sortJSONKeys } from '@atc/core';
 import { GITHUB_SECRET_RULES } from './github-secret-rules';
 
@@ -10,7 +9,10 @@ interface HashedBinding {
   readonly telemetryHost: string | null;
 }
 
-export function buildBindingHash(binding: HashedBinding): string {
+export function buildBindingHash(
+  binding: HashedBinding,
+  legacyBrokerPlaceholders: readonly string[],
+): string {
   const secrets = binding.secrets.map((secret) =>
     secret.kind === 'github' && isDeepStrictEqual(secret.rules, GITHUB_SECRET_RULES)
       ? { ...secret, rules: [] }
@@ -20,7 +22,7 @@ export function buildBindingHash(binding: HashedBinding): string {
   const profileEnv = Object.fromEntries(
     Object.entries(binding.profileEnv).map(([key, value]) => [
       key,
-      value === LEGACY_BROKER_PLACEHOLDER ? BROKER_PLACEHOLDER : value,
+      legacyBrokerPlaceholders.includes(value) ? BROKER_PLACEHOLDER : value,
     ]),
   );
 

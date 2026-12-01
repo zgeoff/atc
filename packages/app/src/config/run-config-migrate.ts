@@ -18,6 +18,7 @@ const CONFIG_MIGRATE_IO: ConfigMigrateIO = {
 export function runConfigMigrate(
   file: string,
   write: boolean,
+  legacyBrokerPlaceholders: readonly string[],
   io: ConfigMigrateIO = CONFIG_MIGRATE_IO,
 ): number {
   let text: string;
@@ -40,7 +41,7 @@ export function runConfigMigrate(
     return 1;
   }
 
-  const result = buildMigratedConfig(raw);
+  const result = buildMigratedConfig(raw, legacyBrokerPlaceholders);
 
   if (result.kind === 'unusable') {
     io.printError(`atc config migrate: ${file}: ${result.detail}`);

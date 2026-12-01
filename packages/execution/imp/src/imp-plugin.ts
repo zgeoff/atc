@@ -6,6 +6,7 @@ import {
 } from '@atc/plugin-api';
 import { collectAuthProfileProblems } from './auth/collect-auth-profile-problems';
 import { createConfiguredImpProvider } from './create-configured-imp-provider';
+import { IMP_LEGACY_BROKER_PLACEHOLDERS } from './imp-legacy-broker-placeholders';
 
 export const IMP_PLUGIN = definePlugin({
   kind: 'execution',
@@ -34,6 +35,8 @@ export const IMP_PLUGIN = definePlugin({
         ctx.addIssue({ code: 'custom', message });
       }
     }),
+
+  legacyBrokerPlaceholders: IMP_LEGACY_BROKER_PLACEHOLDERS,
 
   // options that never select an existing imp stay out of its identity
   identity: {

@@ -99,7 +99,18 @@ async function setupTest(config: SetupTestConfig) {
 
   const harnesses = createSessionHarnesses({ registry, fleet, killer, callbacks });
   const rollback = createSpawnRollback({ registry, fleet, claims, harnesses, callbacks });
-  const auth = createAuthSetup({ registry, fleet, claims, harnesses, rollback, store, callbacks });
+
+  const auth = createAuthSetup({
+    registry,
+    fleet,
+    claims,
+    harnesses,
+    rollback,
+    store,
+    callbacks,
+    legacyBrokerPlaceholders: [],
+  });
+
   const fates = createHarnessFates({ registry, callbacks });
 
   const adopter = createSessionAdopter({
@@ -977,7 +988,7 @@ test('it keeps the adapter pin of a session whose brokered harness refuses to st
 
   invariant(selection);
 
-  const planned = buildAuthBinding(selection.gateway, selection.profiles);
+  const planned = buildAuthBinding(selection.gateway, selection.profiles, []);
 
   invariant(!('problem' in planned));
 
