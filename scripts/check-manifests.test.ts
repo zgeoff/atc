@@ -803,7 +803,7 @@ test('it lets the root reach the app by path and nothing else', async () => {
   );
 
   await Bun.write(
-    join(ctx.directory, 'e2e/journey.test.ts'),
+    join(ctx.directory, 'scripts/journey.test.ts'),
     "import { waitFor } from '../packages/app/src/test-utils/wait-for';\nimport { render } from '../packages/tui/src/render';\n\nexport const JOURNEY = [waitFor, render];\n",
   );
 
@@ -821,7 +821,7 @@ test('it lets the root reach the app by path and nothing else', async () => {
     exitCode: 1,
     stdout: 'check-manifests: 3 packages, 1 files, 1 findings\n',
     stderr:
-      'outside package: e2e/journey.test.ts imports ../packages/tui/src/render, which resolves into packages/tui\n',
+      'outside package: scripts/journey.test.ts imports ../packages/tui/src/render, which resolves into packages/tui\n',
   });
 });
 

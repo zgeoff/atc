@@ -83,7 +83,7 @@ test('it leaves a confined package and a computed specifier to the other gates',
   );
 
   await Bun.write(
-    join(ctx.directory, 'e2e/imp.test.ts'),
+    join(ctx.directory, 'packages/app/e2e/imp.test.ts'),
     "import { ImpClient } from '@impz/client';\n\nexport const CLIENT = ImpClient;\n",
   );
 

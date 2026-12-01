@@ -68,7 +68,7 @@ function main(): void {
   }
 }
 
-const ROOT_DIRS = ['e2e', 'scripts'];
+const ROOT_DIRS = ['scripts'];
 const DEPENDENCIES_SCHEMA = z.record(z.string(), z.string()).optional();
 
 const WORKSPACES_SCHEMA = z

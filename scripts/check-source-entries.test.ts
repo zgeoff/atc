@@ -73,7 +73,7 @@ test('it fails on a helper that hard-codes a source entry path or joins its segm
   );
 
   await Bun.write(
-    join(ctx.directory, 'e2e/probe.test.ts'),
+    join(ctx.directory, 'packages/app/e2e/probe.test.ts'),
     "const entry = join(import.meta.dir, '..', 'packages', 'app', 'src', 'cli.ts');\n",
   );
 
@@ -91,7 +91,7 @@ test('it fails on a helper that hard-codes a source entry path or joins its segm
     exitCode: 1,
     stdout: 'check-source-entries: 3 hard-coded source entries\n',
     stderr: [
-      'hard-coded source entry: e2e/probe.test.ts:1 holds packages/app/src/cli.ts; read it from ATC_CLI_ENTRY',
+      'hard-coded source entry: packages/app/e2e/probe.test.ts:1 holds packages/app/src/cli.ts; read it from ATC_CLI_ENTRY',
       'hard-coded source entry: packages/app/src/test-utils/start-probe.ts:1 holds packages/app/src/gateway.ts; read it from ATC_GATEWAY_ENTRY',
       'hard-coded source entry: packages/test-utils/src/run-probe.ts:2 holds packages/app/src/cli.ts; read it from ATC_CLI_ENTRY',
       '',

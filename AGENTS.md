@@ -40,7 +40,8 @@ atc is one Bun workspace. The root package holds the repo tooling.
 ```text
 packages/
   app/           the atc and atc-gateway entrypoints and the modules they wire together; a module
-                 that backs one subcommand lives in its feature folder, src/<feature>/
+                 that backs one subcommand lives in its feature folder, src/<feature>/; e2e/ holds
+                 the end-to-end suites, which start atc or the gateway as a process
   daemon/        the session fleet, its runtime state, and the protocol server; it loads no plugin,
                  because the app passes in its execution targets and agent adapters
   tui/           the terminal client; it reads and writes no file, because the app passes in its
@@ -63,7 +64,6 @@ packages/
   sources/       one package per discovery source: dirs, git, github
   config/ core/ lifecycle/ protocol/ store/
                  the shared layers; each package.json describes its own
-e2e/             the end-to-end suites, which start atc or the gateway as a process
 mods/atc-bridge/ the Claude Code mod
 bin/atc          the dev shim that runs the CLI from a checkout
 scripts/         the repo tooling and the checks
@@ -90,6 +90,9 @@ docs/
 - Put a test beside the module it tests. Put a flow across several packages beside the module it
   tests in the package that wires those packages together, usually `packages/app/src/`. It runs in
   the unit run, and no repo-root folder holds it.
+- Start each file in `packages/app/e2e/` with one of the prefixes that the `testing` skill lists.
+  Put `-daemon-`, `-docker-` or `-gateway-` in the name of each suite that checks a compiled binary,
+  and in no other name, because CI picks the binary suites by those words.
 - Keep each test helper in `src/test-utils/` of the package that owns what it fakes or builds. Share
   it through the package's `"./test-utils/*"` export. Another package imports it by package name,
   such as `@atc/core/test-utils/get-record`, with the package as a `workspace:*` dev dependency; a

@@ -105,7 +105,7 @@ export const ignoredPaths = [
   'CLAUDE.md',
   'LICENSE',
   '**/*.test.ts',
-  'e2e/**',
+  'packages/app/e2e/**',
 
   // Bun never reads these when it runs the source.
   '**/tsconfig*.json',
