@@ -155,11 +155,20 @@ test('it ignores what a subscriber writes and keeps streaming events to it', asy
   });
 
   subscriber.write('{"m":"session.kill"}\nnot even json\n');
-  server.broadcast({ version: 4, ev: 'SessionRemoved', sessionID: 'after-garbage' });
 
-  const lines = await subscriber.waitForLine(1);
+  // The server reads the garbage on its own turn, so each poll sends another event: a server
+  // that dropped the subscriber for it would stop delivering them.
+  let sent = 0;
 
-  expect(lines.map((line): unknown => JSON.parse(line))).toStrictEqual([
-    { version: 4, ev: 'SessionRemoved', sessionID: 'after-garbage' },
-  ]);
+  await waitFor(() => {
+    server.broadcast({ version: 4, ev: 'SessionRemoved', sessionID: `after-garbage-${sent++}` });
+
+    expect(subscriber.lines.length).toBeGreaterThanOrEqual(3);
+  });
+
+  expect(JSON.parse(subscriber.lines[0] ?? '')).toStrictEqual({
+    version: 4,
+    ev: 'SessionRemoved',
+    sessionID: 'after-garbage-0',
+  });
 });
