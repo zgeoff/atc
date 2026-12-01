@@ -787,7 +787,6 @@
     "packages/tui/src/testing/build-stub-listing-cache.test.ts": 0,
     "packages/tui/src/testing/build-stub-picker-host.test.ts": 0,
     "scripts/plan-test-runs.test.ts": 0,
-    "packages/daemon/src/start-daemon.test.ts": 15806,
-    "packages/daemon/src/transport/require-tcp-request-context.test.ts": 2
+    "packages/daemon/src/start-daemon.test.ts": 15806
   }
 }

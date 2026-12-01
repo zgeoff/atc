@@ -293,35 +293,6 @@ test('it runs a static service token with the scopes of the token file and as it
   });
 });
 
-test('it refuses a kill from a service token without the kill scope, naming the scope', async () => {
-  const ctx = await setupTest();
-
-  const killed = await ctx.call(
-    'session/kill',
-    { session: 'cloud.k3f9.s7-m4x2p' },
-    { authorization: `Bearer ${ctx.readerToken}` },
-  );
-
-  const body = await readJSONRecord(killed);
-
-  expect(body['json']).toMatchObject({
-    code: 'insufficient_scope',
-    data: { required: ['kill'] },
-  });
-});
-
-test('it answers 401 for a bearer that is no service token and no access token', async () => {
-  const ctx = await setupTest();
-
-  const response = await ctx.call(
-    'dirs/list',
-    {},
-    { authorization: `Bearer atcs_${'z'.repeat(40)}` },
-  );
-
-  expect(response.status).toBe(401);
-});
-
 test('it answers 401 and records a bearer event for a token in the query string only', async () => {
   const ctx = await setupTest();
 

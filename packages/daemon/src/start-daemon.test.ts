@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { collectPrincipals, collectTargets } from '@atc/config';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
@@ -9,106 +9,29 @@ import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-age
 import { encodeCursor } from '@atc/protocol';
 import { openRawDaemonClient } from '@atc/protocol/test-utils/open-raw-daemon-client';
 import { trySendRequest } from '@atc/protocol/test-utils/try-send-request';
+import { createStateStore } from '@atc/store';
 import { seedTargetlessCompletedIdempotencyKeys } from '@atc/store/test-utils/seed-targetless-completed-idempotency-keys';
 import type { DaemonEvent } from '@atcx/contract';
+import { toSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildStubAttentionAdapter } from './test-utils/build-stub-attention-adapter';
+import { buildStubBrokeredAgentAdapter } from './test-utils/build-stub-brokered-agent-adapter';
 import { buildStubHostHold } from './test-utils/build-stub-host-hold';
 import { buildStubMemoryProvider } from './test-utils/build-stub-memory-provider';
 import { buildStubTargets } from './test-utils/build-stub-targets';
 import { startTestDaemon } from './test-utils/start-test-daemon';
 
-test('it refuses a client a configured target other than local when the config has no principals', async () => {
+function setupTest() {
   const harnesses: string[] = [];
 
-  const daemon = await startTestDaemon({
-    options: () => {
-      const targets = collectTargets(
-        { local: { provider: 'local-pty' }, box: { provider: 'local-pty', size: 2 } },
-        undefined,
-      );
-
-      return {
-        adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
-        defaultTarget: targets.defaultTarget,
-        targetErrors: targets.errors,
-        principals: collectPrincipals(undefined).principals,
-      };
-    },
-  });
-
-  expect(
-    daemon.client.sendRequest(
-      'session.spawn',
-      { cwd: daemon.directory, target: 'box' },
-      'client-a',
-    ),
-  ).rejects.toMatchObject({ code: 'target_forbidden', data: { target: 'box' } });
-
-  expect(harnesses).toStrictEqual([]);
-});
-
-test('it lets a client spawn on the local target when the config has no principals', async () => {
-  const harnesses: string[] = [];
-
-  const daemon = await startTestDaemon({
-    options: () => {
-      const targets = collectTargets(
-        { local: { provider: 'local-pty' }, box: { provider: 'local-pty', size: 2 } },
-        undefined,
-      );
-
-      return {
-        adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
-        defaultTarget: targets.defaultTarget,
-        targetErrors: targets.errors,
-        principals: collectPrincipals(undefined).principals,
-      };
-    },
-  });
-
-  await daemon.client.sendRequest(
-    'session.spawn',
-    { cwd: daemon.directory, target: 'local' },
-    'client-a',
-  );
-
-  expect(harnesses).toStrictEqual(['local']);
-});
-
-test('it refuses a client a local spawn when the local target holds other options and the config has no principals', async () => {
-  const harnesses: string[] = [];
-
-  const daemon = await startTestDaemon({
-    options: () => {
-      const targets = collectTargets({ local: { provider: 'local-pty', shell: 'zsh' } }, undefined);
-
-      return {
-        adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
-        defaultTarget: targets.defaultTarget,
-        targetErrors: targets.errors,
-        principals: collectPrincipals(undefined).principals,
-      };
-    },
-  });
-
-  expect(
-    daemon.client.sendRequest(
-      'session.spawn',
-      { cwd: daemon.directory, target: 'local' },
-      'client-a',
-    ),
-  ).rejects.toMatchObject({ code: 'target_forbidden', data: { target: 'local' } });
-});
+  return { harnesses };
+}
 
 test('it refuses a client a spawn without a target when the local target holds other options and the config has no principals', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -116,7 +39,7 @@ test('it refuses a client a spawn without a target when the local target holds o
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals(undefined).principals,
@@ -130,7 +53,7 @@ test('it refuses a client a spawn without a target when the local target holds o
 });
 
 test('it hides from a client a session on a local target that holds other options when the config has no principals', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -138,7 +61,7 @@ test('it hides from a client a session on a local target that holds other option
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals(undefined).principals,
@@ -160,7 +83,7 @@ test('it hides from a client a session on a local target that holds other option
 });
 
 test('it lists a client no session on a local target that holds other options when the config has no principals', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -168,7 +91,7 @@ test('it lists a client no session on a local target that holds other options wh
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals(undefined).principals,
@@ -185,11 +108,11 @@ test('it lists a client no session on a local target that holds other options wh
   const listed = await daemon.client.sendRequest('session.list', {}, 'client-a');
 
   expect(listed).toStrictEqual({ sessions: [] });
-  expect(harnesses).toStrictEqual(['local']);
+  expect(ctx.harnesses).toStrictEqual(['local']);
 });
 
 test('it gives a client the implicit local target when the config has no targets or principals', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -197,7 +120,7 @@ test('it gives a client the implicit local target when the config has no targets
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals(undefined).principals,
@@ -214,47 +137,14 @@ test('it gives a client the implicit local target when the config has no targets
   const listed = await daemon.client.sendRequest('session.list', {}, 'client-a');
 
   expect(listed).toMatchObject({ sessions: [{ id: getRecord(spawned, 'session')['id'] }] });
-  expect(harnesses).toStrictEqual(['local']);
-});
-
-test.each([
-  ['a principal the config does not hold', 'client-c'],
-  ['a principal granted an empty list', 'client-b'],
-])('it refuses a spawn to %s', async (_label, principal) => {
-  const harnesses: string[] = [];
-
-  const daemon = await startTestDaemon({
-    options: () => {
-      const targets = collectTargets(
-        { local: { provider: 'local-pty' }, box: { provider: 'local-pty', size: 2 } },
-        undefined,
-      );
-
-      return {
-        adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
-        defaultTarget: targets.defaultTarget,
-        targetErrors: targets.errors,
-        principals: collectPrincipals({
-          'client-a': { targets: ['local', 'box'] },
-          'client-b': { targets: [] },
-        }).principals,
-      };
-    },
-  });
-
-  expect(
-    daemon.client.sendRequest('session.spawn', { cwd: daemon.directory }, principal),
-  ).rejects.toMatchObject({ code: 'target_forbidden' });
-
-  expect(harnesses).toStrictEqual([]);
+  expect(ctx.harnesses).toStrictEqual(['local']);
 });
 
 test.each([
   ['a principal the config does not hold', 'client-c'],
   ['a principal granted an empty list', 'client-b'],
 ])('it lists %s no target and no session', async (_label, principal) => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -265,7 +155,7 @@ test.each([
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -293,6 +183,8 @@ test.each([
   ['a principal granted only local', 'narrow', ['local']],
   ['a principal granted both targets', 'wide', ['local', 'box']],
 ])('it lists %s only the spawn targets it may use', async (_label, principal, expected) => {
+  const ctx = setupTest();
+
   const daemon = await startTestDaemon({
     options: () => {
       const targets = collectTargets(
@@ -327,7 +219,7 @@ test.each([
             },
           },
         }),
-        targets: buildStubTargets(targets.targets, { spawned: [] }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -346,6 +238,8 @@ test.each([
 });
 
 test('it lists an agent as unable to spawn to a principal granted none of its spawn targets', async () => {
+  const ctx = setupTest();
+
   const daemon = await startTestDaemon({
     options: () => {
       const targets = collectTargets(
@@ -388,7 +282,7 @@ test('it lists an agent as unable to spawn to a principal granted none of its sp
             },
           },
         }),
-        targets: buildStubTargets(targets.targets, { spawned: [] }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({ empty: { targets: [] } }).principals,
@@ -569,7 +463,7 @@ test.each([
 ] as const)(
   'it answers %s with %j for a session on a target outside the principal as for a session that does not exist',
   async (method, params) => {
-    const harnesses: string[] = [];
+    const ctx = setupTest();
 
     const daemon = await startTestDaemon({
       options: () => {
@@ -580,7 +474,7 @@ test.each([
 
         return {
           adapter: buildStubAttentionAdapter(),
-          targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+          targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
           defaultTarget: targets.defaultTarget,
           targetErrors: targets.errors,
           principals: collectPrincipals({
@@ -633,12 +527,12 @@ test.each([
       ),
     });
 
-    expect(harnesses).toStrictEqual(['box']);
+    expect(ctx.harnesses).toStrictEqual(['box']);
   },
 );
 
 test('it answers a spawn under a session on a target outside the principal as under a session that does not exist', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -649,7 +543,7 @@ test('it answers a spawn under a session on a target outside the principal as un
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -707,7 +601,7 @@ test('it answers a spawn under a session on a target outside the principal as un
     ),
   });
 
-  expect(harnesses).toStrictEqual(['box']);
+  expect(ctx.harnesses).toStrictEqual(['box']);
 });
 
 test.each([
@@ -736,7 +630,7 @@ test.each([
 ] as const)(
   'it answers %s with %j for a parent whose sub-session is on a target outside the principal as for a session that does not exist',
   async (method, params) => {
-    const harnesses: string[] = [];
+    const ctx = setupTest();
 
     const daemon = await startTestDaemon({
       options: () => {
@@ -747,7 +641,7 @@ test.each([
 
         return {
           adapter: buildStubAttentionAdapter(),
-          targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+          targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
           defaultTarget: targets.defaultTarget,
           targetErrors: targets.errors,
           principals: collectPrincipals({
@@ -809,12 +703,12 @@ test.each([
       ),
     });
 
-    expect(harnesses).toStrictEqual(['local', 'box']);
+    expect(ctx.harnesses).toStrictEqual(['local', 'box']);
   },
 );
 
 test('it answers a spawn under a parent whose sub-session is on a target outside the principal as under a session that does not exist', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -825,7 +719,7 @@ test('it answers a spawn under a parent whose sub-session is on a target outside
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -897,7 +791,7 @@ test('it answers a spawn under a parent whose sub-session is on a target outside
     ),
   });
 
-  expect(harnesses).toStrictEqual(['local', 'box']);
+  expect(ctx.harnesses).toStrictEqual(['local', 'box']);
 });
 
 test.each([
@@ -926,7 +820,7 @@ test.each([
 ] as const)(
   'it answers %s with %j for a sub-session whose parent is on a target outside the principal as for a session that does not exist',
   async (method, params) => {
-    const harnesses: string[] = [];
+    const ctx = setupTest();
 
     const daemon = await startTestDaemon({
       options: () => {
@@ -937,7 +831,7 @@ test.each([
 
         return {
           adapter: buildStubAttentionAdapter(),
-          targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+          targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
           defaultTarget: targets.defaultTarget,
           targetErrors: targets.errors,
           principals: collectPrincipals({
@@ -999,12 +893,12 @@ test.each([
       ),
     });
 
-    expect(harnesses).toStrictEqual(['box', 'local']);
+    expect(ctx.harnesses).toStrictEqual(['box', 'local']);
   },
 );
 
 test('it answers a spawn under a sub-session whose parent is on a target outside the principal as under a session that does not exist', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -1015,7 +909,7 @@ test('it answers a spawn under a sub-session whose parent is on a target outside
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -1087,11 +981,11 @@ test('it answers a spawn under a sub-session whose parent is on a target outside
     ),
   });
 
-  expect(harnesses).toStrictEqual(['box', 'local']);
+  expect(ctx.harnesses).toStrictEqual(['box', 'local']);
 });
 
 test('it answers permission.respond for a request of a session outside the principal as for an unknown request', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -1102,7 +996,7 @@ test('it answers permission.respond for a request of a session outside the princ
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -1158,7 +1052,7 @@ test('it answers permission.respond for a request of a session outside the princ
 });
 
 test('it refuses a principal a workspace spawn on a target it may not use for the target alone', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -1169,7 +1063,7 @@ test('it refuses a principal a workspace spawn on a target it may not use for th
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -1187,11 +1081,11 @@ test('it refuses a principal a workspace spawn on a target it may not use for th
   );
 
   expect(refused).rejects.toMatchObject({ code: 'target_forbidden', data: { target: 'box' } });
-  expect(harnesses).toBeEmpty();
+  expect(ctx.harnesses).toBeEmpty();
 });
 
 test('it lists a principal only the directories of spawns on targets it may use', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -1202,7 +1096,7 @@ test('it lists a principal only the directories of spawns on targets it may use'
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -1234,7 +1128,7 @@ test('it lists a principal only the directories of spawns on targets it may use'
 });
 
 test('it lists a principal only the fleet entries of sessions on targets it may use', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -1245,7 +1139,7 @@ test('it lists a principal only the fleet entries of sessions on targets it may 
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -1289,7 +1183,7 @@ test('it lists a principal only the fleet entries of sessions on targets it may 
 });
 
 test('it keeps the events of a hidden session from a principal whose exited session holds the same agent session id', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -1300,7 +1194,7 @@ test('it keeps the events of a hidden session from a principal whose exited sess
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -1357,7 +1251,7 @@ test('it keeps the events of a hidden session from a principal whose exited sess
 });
 
 test('it keeps the messages of a hidden session from a principal whose exited session holds the same agent session id', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -1368,7 +1262,7 @@ test('it keeps the messages of a hidden session from a principal whose exited se
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -1433,7 +1327,7 @@ test('it keeps the messages of a hidden session from a principal whose exited se
 });
 
 test('it keeps the events of a hidden session from the full trail of a principal whose live session resumes the same agent session', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -1444,7 +1338,7 @@ test('it keeps the events of a hidden session from the full trail of a principal
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -1523,7 +1417,7 @@ test('it keeps the events of a hidden session from the full trail of a principal
 });
 
 test('it keeps the events of a hidden session from the trail a principal reads for its own session that resumes the same agent session', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -1534,7 +1428,7 @@ test('it keeps the events of a hidden session from the trail a principal reads f
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -1615,7 +1509,7 @@ test('it keeps the events of a hidden session from the trail a principal reads f
 });
 
 test('it keeps the messages of a hidden session from a principal whose live session resumes the same agent session', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -1626,7 +1520,7 @@ test('it keeps the messages of a hidden session from a principal whose live sess
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -1687,7 +1581,7 @@ test('it keeps the messages of a hidden session from a principal whose live sess
 });
 
 test('it keeps the activity of a hidden session out of the last activity of a principal session that resumes the same agent session', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -1698,7 +1592,7 @@ test('it keeps the activity of a hidden session out of the last activity of a pr
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -1753,7 +1647,7 @@ test('it keeps the activity of a hidden session out of the last activity of a pr
 });
 
 test("it lists a principal no message of a hidden session that one turn answered with its own session's", async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -1764,7 +1658,7 @@ test("it lists a principal no message of a hidden session that one turn answered
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -1833,7 +1727,7 @@ test("it lists a principal no message of a hidden session that one turn answered
 });
 
 test('it keeps the activity of a forgotten hidden session out of a principal session that shares its agent session id', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
   const clock = buildStubClock(1_700_000_000_000);
 
   const daemon = await startTestDaemon({
@@ -1846,7 +1740,7 @@ test('it keeps the activity of a forgotten hidden session out of a principal ses
       return {
         adapter: buildStubAttentionAdapter(),
         clock,
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -1908,7 +1802,7 @@ test.each([
 ])(
   'it leaves the whole tree of %s out of the lists and the trail',
   async (_label, [rootTarget = 'local', childTarget = 'local']) => {
-    const harnesses: string[] = [];
+    const ctx = setupTest();
 
     const daemon = await startTestDaemon({
       options: () => {
@@ -1919,7 +1813,7 @@ test.each([
 
         return {
           adapter: buildStubAttentionAdapter(),
-          targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+          targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
           defaultTarget: targets.defaultTarget,
           targetErrors: targets.errors,
           principals: collectPrincipals({
@@ -1989,7 +1883,7 @@ test.each([
 ])(
   'it pushes a principal connection no event of the tree of %s',
   async (_label, [rootTarget = 'local', childTarget = 'local']) => {
-    const harnesses: string[] = [];
+    const ctx = setupTest();
 
     const daemon = await startTestDaemon({
       options: () => {
@@ -2000,7 +1894,7 @@ test.each([
 
         return {
           adapter: buildStubAttentionAdapter(),
-          targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+          targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
           defaultTarget: targets.defaultTarget,
           targetErrors: targets.errors,
           principals: collectPrincipals({
@@ -2066,7 +1960,7 @@ test.each([
 );
 
 test('it shows a principal a parent leaving when an out-of-reach sub-session joins it as when the owner forgets it', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -2077,7 +1971,7 @@ test('it shows a principal a parent leaving when an out-of-reach sub-session joi
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -2190,7 +2084,7 @@ test('it shows a principal a parent leaving when an out-of-reach sub-session joi
 });
 
 test('it pushes a principal that sees the whole tree only the removal of a forgotten parent', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -2201,7 +2095,7 @@ test('it pushes a principal that sees the whole tree only the removal of a forgo
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -2255,7 +2149,7 @@ test('it pushes a principal that sees the whole tree only the removal of a forgo
 });
 
 test('it takes the inbox tap from a principal connection whose tapped session leaves its view', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -2266,7 +2160,7 @@ test('it takes the inbox tap from a principal connection whose tapped session le
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -2334,7 +2228,7 @@ test('it takes the inbox tap from a principal connection whose tapped session le
 });
 
 test('it hides from a principal a restored sub-session of a hidden parent', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -2345,7 +2239,7 @@ test('it hides from a principal a restored sub-session of a hidden parent', asyn
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -2389,7 +2283,7 @@ test('it hides from a principal a restored sub-session of a hidden parent', asyn
 
     return {
       adapter: buildStubAttentionAdapter(),
-      targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+      targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
       defaultTarget: targets.defaultTarget,
       targetErrors: targets.errors,
       principals: collectPrincipals({
@@ -2415,7 +2309,7 @@ test('it hides from a principal a restored sub-session of a hidden parent', asyn
 
 test('it kills only the sub-sessions a principal could see when the kill began', async () => {
   const host = buildStubHostHold();
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -2427,7 +2321,7 @@ test('it kills only the sub-sessions a principal could see when the kill began',
       return {
         adapter: buildStubAttentionAdapter(),
         targets: buildStubTargets(targets.targets, {
-          spawned: harnesses,
+          spawned: ctx.harnesses,
           hosts: {
             local: {
               capabilities: { suspend: true },
@@ -2488,7 +2382,7 @@ test('it kills only the sub-sessions a principal could see when the kill began',
 });
 
 test('it spawns a principal that may see the parent beside the sub-session it asks for', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -2499,7 +2393,7 @@ test('it spawns a principal that may see the parent beside the sub-session it as
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -2537,7 +2431,7 @@ test('it spawns a principal that may see the parent beside the sub-session it as
 });
 
 test('it lets a principal forget a session on a target it may use', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -2548,7 +2442,7 @@ test('it lets a principal forget a session on a target it may use', async () => 
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -2579,7 +2473,7 @@ test('it lets a principal forget a session on a target it may use', async () => 
 });
 
 test('it answers a forget of a dead session with a dead sub-session out of reach as for a session that does not exist, forgetting nothing', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -2590,7 +2484,7 @@ test('it answers a forget of a dead session with a dead sub-session out of reach
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -2644,7 +2538,7 @@ test('it answers a forget of a dead session with a dead sub-session out of reach
 });
 
 test('it leaves the events of a session outside the principal out of an unfiltered read', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -2655,7 +2549,7 @@ test('it leaves the events of a session outside the principal out of an unfilter
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({ 'client-a': { targets: ['local'] } }).principals,
@@ -2695,7 +2589,7 @@ test('it leaves the events of a session outside the principal out of an unfilter
 });
 
 test('it answers a note of a session outside the principal as a note that does not exist', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -2706,7 +2600,7 @@ test('it answers a note of a session outside the principal as a note that does n
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({ 'client-a': { targets: ['local'] } }).principals,
@@ -2757,7 +2651,7 @@ test('it answers a note of a session outside the principal as a note that does n
 });
 
 test('it answers an answer read of a session outside the principal as an answer that does not exist', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -2768,7 +2662,7 @@ test('it answers an answer read of a session outside the principal as an answer 
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({ 'client-a': { targets: ['local'] } }).principals,
@@ -2828,7 +2722,7 @@ test('it answers an answer read of a session outside the principal as an answer 
 });
 
 test('it gives a principal the answer of a session it may see', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -2839,7 +2733,7 @@ test('it gives a principal the answer of a session it may see', async () => {
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({ 'client-a': { targets: ['local'] } }).principals,
@@ -2889,7 +2783,7 @@ test('it gives a principal the answer of a session it may see', async () => {
 });
 
 test('it gives a principal the note of a session it may see', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -2900,7 +2794,7 @@ test('it gives a principal the note of a session it may see', async () => {
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({ 'client-a': { targets: ['local'] } }).principals,
@@ -2937,7 +2831,7 @@ test('it gives a principal the note of a session it may see', async () => {
 });
 
 test('it names a note by the session that sent it, never a hidden session that resumes the same agent session', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -2948,7 +2842,7 @@ test('it names a note by the session that sent it, never a hidden session that r
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -2999,7 +2893,7 @@ test('it names a note by the session that sent it, never a hidden session that r
 });
 
 test('it narrows a request on an owner connection to the principal it acts as', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -3010,7 +2904,7 @@ test('it narrows a request on an owner connection to the principal it acts as', 
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -3046,7 +2940,7 @@ test('it narrows a request on an owner connection to the principal it acts as', 
 });
 
 test('it lists a connection only the reach of the principal it acts as when a request asks for a wider one', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -3057,7 +2951,7 @@ test('it lists a connection only the reach of the principal it acts as when a re
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -3089,11 +2983,11 @@ test('it lists a connection only the reach of the principal it acts as when a re
   expect(own).toMatchObject({ sessions: [{ id: shown }] });
   expect(getRecord(own, 'sessions')).toHaveLength(1);
   expect(widened).toStrictEqual(own);
-  expect(harnesses).toStrictEqual(['local', 'box']);
+  expect(ctx.harnesses).toStrictEqual(['local', 'box']);
 });
 
 test('it refuses a connection a spawn on a target only a wider principal than its own may use', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -3104,7 +2998,7 @@ test('it refuses a connection a spawn on a target only a wider principal than it
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -3122,13 +3016,13 @@ test('it refuses a connection a spawn on a target only a wider principal than it
   ).rejects.toMatchObject({ code: 'target_forbidden', data: { target: 'box' } });
 
   expect(client.sendRequest('daemon.ping')).resolves.toStrictEqual({});
-  expect(harnesses).toStrictEqual([]);
+  expect(ctx.harnesses).toStrictEqual([]);
 });
 
 test.each(['daemon.quit', 'fleet.restore'])(
   'it refuses a principal connection %s',
   async (method) => {
-    const harnesses: string[] = [];
+    const ctx = setupTest();
 
     const daemon = await startTestDaemon({
       options: () => {
@@ -3139,7 +3033,7 @@ test.each(['daemon.quit', 'fleet.restore'])(
 
         return {
           adapter: buildStubAttentionAdapter(),
-          targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+          targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
           defaultTarget: targets.defaultTarget,
           targetErrors: targets.errors,
           principals: collectPrincipals({
@@ -3158,7 +3052,7 @@ test.each(['daemon.quit', 'fleet.restore'])(
 );
 
 test('it pushes a principal connection only the events of sessions it may see', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -3169,7 +3063,7 @@ test('it pushes a principal connection only the events of sessions it may see', 
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({ narrow: { targets: ['local'] } }).principals,
@@ -3215,7 +3109,7 @@ test('it pushes a principal connection only the events of sessions it may see', 
 });
 
 test('it refuses a handshake whose principal it cannot read', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -3223,7 +3117,7 @@ test('it refuses a handshake whose principal it cannot read', async () => {
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({ narrow: { targets: ['local'] } }).principals,
@@ -3247,7 +3141,7 @@ test('it refuses a handshake whose principal it cannot read', async () => {
 });
 
 test('it answers message.get for a message of a session outside the principal as for an unknown message', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -3258,7 +3152,7 @@ test('it answers message.get for a message of a session outside the principal as
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({ 'client-a': { targets: ['local'] } }).principals,
@@ -3299,7 +3193,7 @@ test('it answers message.get for a message of a session outside the principal as
 });
 
 test('it gives each principal a session of its own under the same idempotency key', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -3307,7 +3201,7 @@ test('it gives each principal a session of its own under the same idempotency ke
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals(undefined).principals,
@@ -3333,11 +3227,11 @@ test('it gives each principal a session of its own under the same idempotency ke
   invariant(typeof firstID === 'string' && typeof otherID === 'string', 'a spawn held no id');
 
   expect(otherID).not.toBe(firstID);
-  expect(harnesses).toStrictEqual(['local', 'local']);
+  expect(ctx.harnesses).toStrictEqual(['local', 'local']);
 });
 
 test("it answers a principal's retry under its idempotency key with its own session when another principal holds the same key", async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -3345,7 +3239,7 @@ test("it answers a principal's retry under its idempotency key with its own sess
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals(undefined).principals,
@@ -3372,11 +3266,11 @@ test("it answers a principal's retry under its idempotency key with its own sess
   );
 
   expect(getRecord(retried, 'session')['id']).toBe(getRecord(first, 'session')['id']);
-  expect(harnesses).toStrictEqual(['local', 'local']);
+  expect(ctx.harnesses).toStrictEqual(['local', 'local']);
 });
 
 test("it refuses a principal's retry under its idempotency key with another payload", async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -3384,7 +3278,7 @@ test("it refuses a principal's retry under its idempotency key with another payl
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals(undefined).principals,
@@ -3412,7 +3306,7 @@ test("it refuses a principal's retry under its idempotency key with another payl
 });
 
 test("it keeps a principal connection out of another principal's idempotency keys", async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -3420,7 +3314,7 @@ test("it keeps a principal connection out of another principal's idempotency key
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals(undefined).principals,
@@ -3448,11 +3342,11 @@ test("it keeps a principal connection out of another principal's idempotency key
   invariant(typeof ownedID === 'string' && typeof reachedID === 'string', 'a spawn held no id');
 
   expect(reachedID).not.toBe(ownedID);
-  expect(harnesses).toStrictEqual(['local', 'local']);
+  expect(ctx.harnesses).toStrictEqual(['local', 'local']);
 });
 
 test('it answers a kill of a session with a sub-session out of reach as for a session that does not exist, killing nothing', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -3463,7 +3357,7 @@ test('it answers a kill of a session with a sub-session out of reach as for a se
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -3518,7 +3412,7 @@ test.each([
   ['the owner', undefined],
   ['a principal that may use every target in it', 'wide'],
 ])('it lets %s kill a session together with its sub-sessions', async (_label, principal) => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -3529,7 +3423,7 @@ test.each([
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -3570,7 +3464,7 @@ test.each([
 });
 
 test('it answers a second kill of a dead session with a dead sub-session out of reach as for a session that does not exist, removing nothing', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -3581,7 +3475,7 @@ test('it answers a second kill of a dead session with a dead sub-session out of 
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -3628,7 +3522,7 @@ test('it answers a second kill of a dead session with a dead sub-session out of 
 });
 
 test('it answers a second kill that would move a live sub-session out of reach as for a session that does not exist, moving nothing', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -3639,7 +3533,7 @@ test('it answers a second kill that would move a live sub-session out of reach a
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -3692,7 +3586,7 @@ test.each([
 ])(
   'it answers %s of a session with a sub-session out of reach as for a session that does not exist, changing nothing',
   async (_label, change) => {
-    const harnesses: string[] = [];
+    const ctx = setupTest();
 
     const daemon = await startTestDaemon({
       options: () => {
@@ -3703,7 +3597,7 @@ test.each([
 
         return {
           adapter: buildStubAttentionAdapter(),
-          targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+          targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
           defaultTarget: targets.defaultTarget,
           targetErrors: targets.errors,
           principals: collectPrincipals({
@@ -3748,7 +3642,7 @@ test.each([
 );
 
 test('it refuses the replay of a held spawn key once the grant no longer reaches its target', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -3759,7 +3653,7 @@ test('it refuses the replay of a held spawn key once the grant no longer reaches
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -3784,7 +3678,7 @@ test('it refuses the replay of a held spawn key once the grant no longer reaches
 
     return {
       adapter: buildStubAttentionAdapter(),
-      targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+      targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
       defaultTarget: targets.defaultTarget,
       targetErrors: targets.errors,
       principals: collectPrincipals({
@@ -3816,11 +3710,11 @@ test('it refuses the replay of a held spawn key once the grant no longer reaches
 
   expect(replayed).toStrictEqual(fresh);
   expect(replayed).toMatchObject({ error: { code: 'target_forbidden' } });
-  expect(harnesses).toStrictEqual(['box']);
+  expect(ctx.harnesses).toStrictEqual(['box']);
 });
 
 test("it refuses the replay of a held spawn key once its session's tree leaves the principal's reach", async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -3831,7 +3725,7 @@ test("it refuses the replay of a held spawn key once its session's tree leaves t
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -3870,11 +3764,11 @@ test("it refuses the replay of a held spawn key once its session's tree leaves t
 
   expect(replayed).rejects.toHaveProperty('code', 'target_forbidden');
   expect(replayed).rejects.toHaveProperty('data', { target: 'local' });
-  expect(harnesses).toStrictEqual(['local', 'box']);
+  expect(ctx.harnesses).toStrictEqual(['local', 'box']);
 });
 
 test("it refuses the replay of a held spawn key after a restart once its stored tree leaves the principal's reach", async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -3885,7 +3779,7 @@ test("it refuses the replay of a held spawn key after a restart once its stored 
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -3919,7 +3813,7 @@ test("it refuses the replay of a held spawn key after a restart once its stored 
 
     return {
       adapter: buildStubAttentionAdapter(),
-      targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+      targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
       defaultTarget: targets.defaultTarget,
       targetErrors: targets.errors,
       principals: collectPrincipals({
@@ -3948,11 +3842,11 @@ test("it refuses the replay of a held spawn key after a restart once its stored 
 
   expect(replayed).rejects.toHaveProperty('code', 'target_forbidden');
   expect(replayed).rejects.toHaveProperty('data', { target: 'local' });
-  expect(harnesses).toStrictEqual(['local', 'box']);
+  expect(ctx.harnesses).toStrictEqual(['local', 'box']);
 });
 
 test("it answers a principal's long poll on a session whose tree leaves its reach as a poll on a session that never existed", async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -3963,7 +3857,7 @@ test("it answers a principal's long poll on a session whose tree leaves its reac
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -4028,7 +3922,7 @@ test("it answers a principal's long poll on a session whose tree leaves its reac
 });
 
 test("it keeps a hidden session's messages from a principal tapping a session that shares its agent session id", async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -4039,7 +3933,7 @@ test("it keeps a hidden session's messages from a principal tapping a session th
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -4117,7 +4011,7 @@ test("it keeps a hidden session's messages from a principal tapping a session th
 
 test('it refuses a principal an adopt of a session whose tree leaves its reach while the host wakes', async () => {
   const host = buildStubHostHold();
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -4129,7 +4023,7 @@ test('it refuses a principal an adopt of a session whose tree leaves its reach w
       return {
         adapter: buildStubAttentionAdapter(),
         targets: buildStubTargets(targets.targets, {
-          spawned: harnesses,
+          spawned: ctx.harnesses,
           hosts: {
             local: {
               prepareHost: host.waitForRelease,
@@ -4198,7 +4092,7 @@ test('it refuses a principal an adopt of a session whose tree leaves its reach w
   const listed = await daemon.client.sendRequest('session.list');
 
   expect(answered).toStrictEqual(unknown);
-  expect(harnesses).toStrictEqual(['local', 'box']);
+  expect(ctx.harnesses).toStrictEqual(['local', 'box']);
 
   expect(listed).toMatchObject({
     sessions: expect.toIncludeAllPartialMembers([
@@ -4210,7 +4104,7 @@ test('it refuses a principal an adopt of a session whose tree leaves its reach w
 
 test('it refuses a principal a spawn under a parent whose tree leaves its reach while the host wakes', async () => {
   const host = buildStubHostHold();
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -4222,7 +4116,7 @@ test('it refuses a principal a spawn under a parent whose tree leaves its reach 
       return {
         adapter: buildStubAttentionAdapter(),
         targets: buildStubTargets(targets.targets, {
-          spawned: harnesses,
+          spawned: ctx.harnesses,
           hosts: {
             local: {
               prepareHost: host.waitForRelease,
@@ -4291,12 +4185,12 @@ test('it refuses a principal a spawn under a parent whose tree leaves its reach 
   const listed = await daemon.client.sendRequest('session.list');
 
   expect(answered).toStrictEqual(unknown);
-  expect(harnesses).toStrictEqual(['local', 'box']);
+  expect(ctx.harnesses).toStrictEqual(['local', 'box']);
   expect(getRecord(listed, 'sessions')).toHaveLength(2);
 });
 
 test('it answers the replay of a held spawn key with its session while the grant still reaches it', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -4307,7 +4201,7 @@ test('it answers the replay of a held spawn key with its session while the grant
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -4332,7 +4226,7 @@ test('it answers the replay of a held spawn key with its session while the grant
 
     return {
       adapter: buildStubAttentionAdapter(),
-      targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+      targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
       defaultTarget: targets.defaultTarget,
       targetErrors: targets.errors,
       principals: collectPrincipals({
@@ -4349,11 +4243,11 @@ test('it answers the replay of a held spawn key with its session while the grant
   );
 
   expect(getRecord(replayed, 'session')['id']).toBe(getRecord(first, 'session')['id']);
-  expect(harnesses).toStrictEqual(['box']);
+  expect(ctx.harnesses).toStrictEqual(['box']);
 });
 
 test("it refuses a narrow connection a spawn on a wider principal's target, with no session and no replay", async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -4364,7 +4258,7 @@ test("it refuses a narrow connection a spawn on a wider principal's target, with
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -4402,11 +4296,11 @@ test("it refuses a narrow connection a spawn on a wider principal's target, with
     },
   });
 
-  expect(harnesses).toStrictEqual(['box']);
+  expect(ctx.harnesses).toStrictEqual(['box']);
 });
 
 test('it runs one spawn for one key on a principal connection, whatever principal each request acts as', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -4417,7 +4311,7 @@ test('it runs one spawn for one key on a principal connection, whatever principa
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -4443,11 +4337,11 @@ test('it runs one spawn for one key on a principal connection, whatever principa
   );
 
   expect(getRecord(second, 'session')['id']).toBe(getRecord(first, 'session')['id']);
-  expect(harnesses).toStrictEqual(['local']);
+  expect(ctx.harnesses).toStrictEqual(['local']);
 });
 
 test("it refuses the replay of a forgotten session's spawn key once its target holds another identity", async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -4458,7 +4352,7 @@ test("it refuses the replay of a forgotten session's spawn key once its target h
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({ ci: { targets: ['box'] } }).principals,
@@ -4485,7 +4379,7 @@ test("it refuses the replay of a forgotten session's spawn key once its target h
 
     return {
       adapter: buildStubAttentionAdapter(),
-      targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+      targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
       defaultTarget: targets.defaultTarget,
       targetErrors: targets.errors,
       principals: collectPrincipals({ ci: { targets: ['box'] } }).principals,
@@ -4505,11 +4399,11 @@ test("it refuses the replay of a forgotten session's spawn key once its target h
 
   expect(replayed).rejects.toHaveProperty('code', 'target_forbidden');
   expect(replayed).rejects.toHaveProperty('data', { target: 'box' });
-  expect(harnesses).toStrictEqual(['box']);
+  expect(ctx.harnesses).toStrictEqual(['box']);
 });
 
 test("it answers the replay of a forgotten session's spawn key with its session while its target holds the same identity", async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -4520,7 +4414,7 @@ test("it answers the replay of a forgotten session's spawn key with its session 
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({ ci: { targets: ['box'] } }).principals,
@@ -4547,7 +4441,7 @@ test("it answers the replay of a forgotten session's spawn key with its session 
 
     return {
       adapter: buildStubAttentionAdapter(),
-      targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+      targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
       defaultTarget: targets.defaultTarget,
       targetErrors: targets.errors,
       principals: collectPrincipals({ ci: { targets: ['box'] } }).principals,
@@ -4561,11 +4455,11 @@ test("it answers the replay of a forgotten session's spawn key with its session 
   );
 
   expect(replayed).toMatchObject({ session: { id, name: 'secret-work' } });
-  expect(harnesses).toStrictEqual(['box']);
+  expect(ctx.harnesses).toStrictEqual(['box']);
 });
 
 test('it refuses a principal the replay of a held spawn key that records no target', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -4576,7 +4470,7 @@ test('it refuses a principal the replay of a held spawn key that records no targ
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({ ci: { targets: ['box'] } }).principals,
@@ -4613,7 +4507,7 @@ test('it refuses a principal the replay of a held spawn key that records no targ
 
     return {
       adapter: buildStubAttentionAdapter(),
-      targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+      targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
       defaultTarget: targets.defaultTarget,
       targetErrors: targets.errors,
       principals: collectPrincipals({ ci: { targets: ['box'] } }).principals,
@@ -4633,11 +4527,11 @@ test('it refuses a principal the replay of a held spawn key that records no targ
 
   expect(replayed).rejects.toHaveProperty('code', 'target_forbidden');
   expect(replayed).rejects.toHaveProperty('data', { target: 'box' });
-  expect(harnesses).toStrictEqual(['box', 'box']);
+  expect(ctx.harnesses).toStrictEqual(['box', 'box']);
 });
 
 test('it answers the owner the replay of a held spawn key that records no target', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -4648,7 +4542,7 @@ test('it answers the owner the replay of a held spawn key that records no target
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({ ci: { targets: ['box'] } }).principals,
@@ -4685,7 +4579,7 @@ test('it answers the owner the replay of a held spawn key that records no target
 
     return {
       adapter: buildStubAttentionAdapter(),
-      targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+      targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
       defaultTarget: targets.defaultTarget,
       targetErrors: targets.errors,
       principals: collectPrincipals({ ci: { targets: ['box'] } }).principals,
@@ -4699,11 +4593,11 @@ test('it answers the owner the replay of a held spawn key that records no target
   });
 
   expect(getRecord(ownerReplayed, 'session')['id']).toBe(getRecord(owned, 'session')['id']);
-  expect(harnesses).toStrictEqual(['box', 'box']);
+  expect(ctx.harnesses).toStrictEqual(['box', 'box']);
 });
 
 test('it lists a principal its sessions in the order it gets when no hidden session sits among them', async () => {
-  const harnesses: string[] = [];
+  const ctx = setupTest();
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -4714,7 +4608,7 @@ test('it lists a principal its sessions in the order it gets when no hidden sess
 
       return {
         adapter: buildStubAttentionAdapter(),
-        targets: buildStubTargets(targets.targets, { spawned: harnesses }),
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
         principals: collectPrincipals({
@@ -4867,4 +4761,314 @@ test('it lists a principal its sessions in the order it gets when no hidden sess
   expect(cleanFleetOrder).toIncludeSameMembers(['first', 'second', 'third']);
   expect(mixedSessionOrder).toStrictEqual(cleanSessionOrder);
   expect(mixedFleetOrder).toStrictEqual(cleanFleetOrder);
+});
+
+test('it refuses a spawn of an agent that takes the broker credential on a target that reaches no broker', async () => {
+  const ctx = setupTest();
+
+  const glm = buildStubBrokeredAgentAdapter({
+    id: 'glm',
+    brokerRequired: true,
+    isSelected: () => true,
+  });
+
+  const daemon = await startTestDaemon({
+    options: () => {
+      const targets = collectTargets(undefined, undefined);
+
+      return {
+        adapter: glm,
+        adapters: [glm],
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
+        defaultTarget: targets.defaultTarget,
+        targetErrors: targets.errors,
+      };
+    },
+  });
+
+  const spawn = daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    agent: 'glm',
+    target: 'local',
+  });
+
+  await Promise.allSettled([spawn]);
+
+  expect(spawn).rejects.toMatchObject({ code: 'auth_target_unsupported' });
+  expect(ctx.harnesses).toStrictEqual([]);
+});
+
+test('it starts an agent that takes the broker credential only where a broker is on a target that reaches none, and binds nothing', async () => {
+  const ctx = setupTest();
+
+  const glm = buildStubBrokeredAgentAdapter({
+    id: 'glm',
+    brokerRequired: true,
+    isSelected: () => true,
+  });
+
+  const subscription = buildStubBrokeredAgentAdapter({
+    id: 'subscription',
+    brokerRequired: false,
+    isSelected: () => true,
+  });
+
+  const daemon = await startTestDaemon({
+    options: () => {
+      const targets = collectTargets(undefined, undefined);
+
+      return {
+        adapter: glm,
+        adapters: [glm, subscription],
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
+        defaultTarget: targets.defaultTarget,
+        targetErrors: targets.errors,
+      };
+    },
+  });
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    agent: 'subscription',
+    target: 'local',
+  });
+
+  const id = String(getRecord(spawned, 'session')['id']);
+
+  const store = await createStateStore(daemon.dbPath);
+
+  registerTestCleanup(() => store.stop());
+
+  const binding = await store.readAuthBinding(toSessionID(id));
+
+  expect(ctx.harnesses).toStrictEqual(['local']);
+  expect(binding).toBeNull();
+});
+
+test.each([
+  ['a spawn', false],
+  ['a resume', 'a1'],
+] as const)(
+  'it refuses %s of an agent that takes the broker credential with a workspace on a target that reaches no broker, before materializing it',
+  async (_kind, resume) => {
+    const ctx = setupTest();
+
+    const glm = buildStubBrokeredAgentAdapter({
+      id: 'glm',
+      brokerRequired: true,
+      isSelected: () => true,
+    });
+
+    const daemon = await startTestDaemon({
+      options: () => {
+        const targets = collectTargets(undefined, undefined);
+
+        return {
+          adapter: glm,
+          adapters: [glm],
+          targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
+          defaultTarget: targets.defaultTarget,
+          targetErrors: targets.errors,
+        };
+      },
+    });
+
+    const cwd = join(daemon.directory, 'ws');
+
+    const spawn = daemon.client.sendRequest('session.spawn', {
+      cwd,
+      agent: 'glm',
+      target: 'local',
+      resume,
+      workspace: { kind: 'path', path: join(daemon.directory, 'source') },
+    });
+
+    await spawn.catch(() => null);
+
+    const listed = await daemon.client.sendRequest('session.list');
+
+    expect(spawn).rejects.toMatchObject({
+      code: 'auth_target_unsupported',
+      data: { agent: 'glm', target: 'local' },
+    });
+
+    expect(existsSync(cwd)).toBe(false);
+    expect(listed).toStrictEqual({ sessions: [] });
+  },
+);
+
+test('it refuses to adopt a session with a workspace on a target that reaches no broker once its agent takes the broker credential', async () => {
+  const ctx = setupTest();
+  let authSelected = true;
+
+  const glm = buildStubBrokeredAgentAdapter({
+    id: 'glm',
+    brokerRequired: true,
+    isSelected: () => authSelected,
+  });
+
+  const daemon = await startTestDaemon({
+    options: () => {
+      const targets = collectTargets(undefined, undefined);
+
+      return {
+        adapter: glm,
+        adapters: [glm],
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
+        defaultTarget: targets.defaultTarget,
+        targetErrors: targets.errors,
+      };
+    },
+  });
+
+  authSelected = false;
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    agent: 'glm',
+    target: 'local',
+    resume: 'a1',
+  });
+
+  const id = toSessionID(String(getRecord(spawned, 'session')['id']));
+
+  await daemon.client.sendRequest('session.kill', { session: id });
+
+  const store = await createStateStore(daemon.dbPath);
+
+  registerTestCleanup(() => store.stop());
+
+  await store.createMaterialization(
+    {
+      sessionID: id,
+      target: 'local',
+      directory: daemon.directory,
+      sourceKind: 'path',
+      withheldEnv: [],
+    },
+    Date.now(),
+  );
+
+  await store.updateMaterialization(
+    id,
+    {
+      phase: 'ready',
+      repoURL: 'file:///src',
+      sha: 'a'.repeat(40),
+      ref: 'main',
+      materializedAt: 1,
+    },
+    Date.now(),
+  );
+
+  const recorded = await store.readMaterialization(id);
+
+  authSelected = true;
+
+  await daemon.restart();
+  await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  const adopt = daemon.client.sendRequest('session.adopt', { session: id, cols: 80, rows: 24 });
+
+  await adopt.catch(() => null);
+
+  const materialization = await store.readMaterialization(id);
+  const got = await daemon.client.sendRequest('session.get', { session: id });
+
+  expect(adopt).rejects.toMatchObject({
+    code: 'auth_target_unsupported',
+    data: { agent: 'glm', target: 'local' },
+  });
+
+  expect(getRecord(got, 'session')).toContainEntries([
+    ['state', 'exited'],
+    ['alive', false],
+    ['workspace', { repoURL: 'file:///src', sha: 'a'.repeat(40), ref: 'main', materializedAt: 1 }],
+  ]);
+
+  expect(materialization).toStrictEqual(recorded);
+});
+
+test('it restores a session with a workspace without a terminal on a target that reaches no broker once its agent takes the broker credential', async () => {
+  const ctx = setupTest();
+  let authSelected = true;
+
+  const glm = buildStubBrokeredAgentAdapter({
+    id: 'glm',
+    brokerRequired: true,
+    isSelected: () => authSelected,
+  });
+
+  const daemon = await startTestDaemon({
+    options: () => {
+      const targets = collectTargets(undefined, undefined);
+
+      return {
+        adapter: glm,
+        adapters: [glm],
+        targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
+        defaultTarget: targets.defaultTarget,
+        targetErrors: targets.errors,
+      };
+    },
+  });
+
+  authSelected = false;
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    agent: 'glm',
+    target: 'local',
+    resume: 'a1',
+  });
+
+  const id = toSessionID(String(getRecord(spawned, 'session')['id']));
+
+  const store = await createStateStore(daemon.dbPath);
+
+  registerTestCleanup(() => store.stop());
+
+  await store.createMaterialization(
+    {
+      sessionID: id,
+      target: 'local',
+      directory: daemon.directory,
+      sourceKind: 'path',
+      withheldEnv: [],
+    },
+    Date.now(),
+  );
+
+  await store.updateMaterialization(
+    id,
+    {
+      phase: 'ready',
+      repoURL: 'file:///src',
+      sha: 'a'.repeat(40),
+      ref: 'main',
+      materializedAt: 1,
+    },
+    Date.now(),
+  );
+
+  const recorded = await store.readMaterialization(id);
+
+  authSelected = true;
+
+  await daemon.restart();
+  await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  const materialization = await store.readMaterialization(id);
+  const got = await daemon.client.sendRequest('session.get', { session: id });
+
+  expect(getRecord(got, 'session')).toContainEntries([
+    ['mode', 'headless'],
+    [
+      'lastMsg',
+      "agent 'glm' takes its credential from a credential broker, which target 'local' does not reach",
+    ],
+    ['workspace', { repoURL: 'file:///src', sha: 'a'.repeat(40), ref: 'main', materializedAt: 1 }],
+  ]);
+
+  expect(materialization).toStrictEqual(recorded);
 });

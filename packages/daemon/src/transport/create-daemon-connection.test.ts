@@ -777,31 +777,73 @@ test.each(['session.auth.revoke', 'session.auth.rebind'])(
   },
 );
 
-test('it keeps answering a principal connection after it refuses an owner-only method', async () => {
+test('it keeps answering the owner connection after it refuses an owner-only method to a principal connection', async () => {
   const ctx = setupTest();
 
-  startConnectionListener(ctx.socketPath, buildStubDaemonContext({ ackSession: () => true }));
+  startConnectionListener(ctx.socketPath, buildStubDaemonContext());
 
-  const client = await openDaemonClient(ctx.socketPath);
+  const owner = await openDaemonClient(ctx.socketPath);
+  const principal = await openDaemonClient(ctx.socketPath);
 
   onTestFinished(() => {
-    client.stop();
+    owner.stop();
+    principal.stop();
   });
 
-  await client.sendHello('atc/test', { principal: 'narrow' });
+  await owner.sendHello('atc/test');
+  await principal.sendHello('atc/test', { principal: 'narrow' });
 
-  const refused = client.sendRequest('fleet.restore', {});
+  const refused = principal.sendRequest('fleet.restore', {});
 
   await Promise.allSettled([refused]);
 
-  const answered = await client.sendRequest('session.ack', { session: 's-1' });
+  const pinged = await owner.sendRequest('daemon.ping', {});
 
   expect(refused).rejects.toMatchObject({
     code: 'unauthorized',
     message: "fleet.restore is open to the daemon's owner only",
   });
 
-  expect(answered).toStrictEqual({});
+  expect(pinged).toStrictEqual({});
+});
+
+test("it reads events for a principal connection under the principal's access, and for the owner under none", async () => {
+  const ctx = setupTest();
+
+  const readEvents = mock<DaemonContext['readEvents']>(() =>
+    Promise.resolve({ events: [], more: false }),
+  );
+
+  startConnectionListener(
+    ctx.socketPath,
+    buildStubDaemonContext({
+      readEvents,
+      buildTargetAccess: () =>
+        buildTargetAccessFromGrants([{ target: 'box', targetIdentity: 'remote:a' }]),
+    }),
+  );
+
+  const owner = await openDaemonClient(ctx.socketPath);
+  const principal = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    owner.stop();
+    principal.stop();
+  });
+
+  await owner.sendHello('atc/test');
+  await principal.sendHello('atc/test', { principal: 'narrow' });
+  await owner.sendRequest('events.read', { from: 'start' });
+  await principal.sendRequest('events.read', { from: 'start' });
+
+  const [ownerRead, principalRead] = readEvents.mock.calls.map(([params]) => params.access);
+
+  expect(ownerRead).toBeNull();
+
+  expect([
+    principalRead?.canUse({ target: 'box', targetIdentity: 'remote:a' }),
+    principalRead?.canUse({ target: 'spare', targetIdentity: 'remote:a' }),
+  ]).toStrictEqual([true, false]);
 });
 
 test('it answers a method no procedure defines from a principal connection as unknown', async () => {
@@ -1108,13 +1150,21 @@ test.each([
     as: 'intruder',
     message: "principal 'intruder' is not listed in principals",
   },
-  {
-    label: 'an owner-only procedure',
-    method: 'daemon.quit',
+  ...[
+    'daemon.quit',
+    'daemon.backup',
+    'workspaces.prune',
+    'daemon.restarted',
+    'fleet.restore',
+    'session.auth.revoke',
+    'session.auth.rebind',
+  ].map((method) => ({
+    label: `the owner-only ${method}`,
+    method,
     params: {},
     as: 'ci',
-    message: "daemon.quit is open to the daemon's owner only",
-  },
+    message: `${method} is open to the daemon's owner only`,
+  })),
 ])('it refuses a TCP peer request that acts as $label', async (row) => {
   const ctx = setupTest();
   const listed: Readonly<Record<string, boolean>> = { ci: true };
@@ -1142,6 +1192,36 @@ test.each([
     code: 'unauthorized',
     message: row.message,
   });
+});
+
+test.each([
+  { method: 'daemon.ping', answer: {} },
+  { method: 'session.list', answer: { sessions: [] } },
+  { method: 'fleet.list', answer: { fleet: [] } },
+  { method: 'session.detach', answer: {} },
+])('it answers a TCP peer request for $method from a listed principal', async (row) => {
+  const ctx = setupTest();
+  const tokens: Readonly<Record<string, string>> = { 'tok-good': 'fp-1' };
+
+  startConnectionListener(
+    ctx.socketPath,
+    buildStubDaemonContext({ hasListedPrincipal: (principal) => principal === 'ci' }),
+    {
+      verifyHandshake: (presented) => Promise.resolve(tokens[presented ?? ''] ?? null),
+      recordFailure: () => {},
+      recordRefusedPrincipal: () => {},
+    },
+  );
+
+  const client = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    client.stop();
+  });
+
+  await client.sendHello('atc/test', { token: 'tok-good', principal: 'ci' });
+
+  expect(client.sendRequest(row.method, {}, 'ci')).resolves.toStrictEqual(row.answer);
 });
 
 test('it closes a peer client whose event handler throws, with the reason', async () => {

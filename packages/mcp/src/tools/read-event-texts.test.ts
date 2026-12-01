@@ -15,7 +15,24 @@ import { readEventTexts } from './read-event-texts';
 import { runTool } from './run-tool';
 
 async function setupTest() {
-  const daemon = await startTestDaemon({ prefix: 'atc-read-event-texts-' });
+  const harnesses: string[] = [];
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-read-event-texts-',
+    options: () => ({
+      adapter: buildStubAttentionAdapter(),
+      targets: buildStubTargets(
+        [
+          { id: 'local', provider: 'local-pty', options: {} },
+          { id: 'box', provider: 'local-pty', options: { size: 2 } },
+        ],
+        { spawned: harnesses },
+      ),
+      defaultTarget: 'local',
+      targetErrors: [],
+      principals: new Map([['client-a', ['local']]]),
+    }),
+  });
 
   const caller = createTransportCaller(daemon.socketPath, daemon.build, (path) =>
     createDaemonClient(path),
@@ -23,7 +40,7 @@ async function setupTest() {
 
   registerTestCleanup(() => caller.stop());
 
-  return { caller };
+  return { daemon, caller };
 }
 
 test('it adds the whole text of each note to its event and passes the rest of the page through', async () => {
@@ -590,67 +607,45 @@ test('it keeps a note text that arrives just inside the deadline', () => {
 });
 
 test('it reads the whole text of only the notes of sessions a principal may see in one events read', async () => {
-  const harnesses: string[] = [];
+  const ctx = await setupTest();
 
-  const daemon = await startTestDaemon({
-    options: () => ({
-      adapter: buildStubAttentionAdapter(),
-      targets: buildStubTargets(
-        [
-          { id: 'local', provider: 'local-pty', options: {} },
-          { id: 'box', provider: 'local-pty', options: { size: 2 } },
-        ],
-        { spawned: harnesses },
-      ),
-      defaultTarget: 'local',
-      targetErrors: [],
-      principals: new Map([['client-a', ['local']]]),
-    }),
-  });
-
-  const caller = createTransportCaller(daemon.socketPath, daemon.build, (path) =>
-    createDaemonClient(path),
-  );
-
-  registerTestCleanup(() => caller.stop());
-
-  const shownSpawned = await daemon.client.sendRequest('session.spawn', {
-    cwd: daemon.directory,
+  const shownSpawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
     target: 'local',
     resume: `a-${randomUUID()}`,
   });
 
   const shown = String(getRecord(shownSpawned, 'session')['id']);
 
-  const hiddenSpawned = await daemon.client.sendRequest('session.spawn', {
-    cwd: daemon.directory,
+  const hiddenSpawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
     target: 'box',
     resume: `a-${randomUUID()}`,
   });
 
   const hidden = String(getRecord(hiddenSpawned, 'session')['id']);
 
-  await daemon.sendHookLines({
+  await ctx.daemon.sendHookLines({
     atcId: hidden,
     event: 'Note',
     payload: { kind: 'note', label: 'l', text: 'secret plan' },
   });
 
-  await daemon.sendHookLines({
+  await ctx.daemon.sendHookLines({
     atcId: shown,
     event: 'Note',
     payload: { kind: 'note', label: 'l', text: 'open plan' },
   });
 
   await waitFor(async () => {
-    const owner = await daemon.client.sendRequest('events.read', { waitMs: 0 });
+    const owner = await ctx.daemon.client.sendRequest('events.read', { waitMs: 0 });
 
     expect(JSON.stringify(owner)).toContain('open plan');
     expect(JSON.stringify(owner)).toContain('secret plan');
   });
 
   const read = await runTool(
-    createTestFleetClient(caller, { id: 'client-a', name: 'Lantern Notes' }),
+    createTestFleetClient(ctx.caller, { id: 'client-a', name: 'Lantern Notes' }),
     'atc_events_read',
     {},
     { callerSessionID: null },
@@ -666,38 +661,20 @@ test('it reads the whole text of only the notes of sessions a principal may see 
 });
 
 test('it reads the first of many large notes a principal may see while another connection never reads', async () => {
-  const harnesses: string[] = [];
-
-  const daemon = await startTestDaemon({
-    options: () => ({
-      adapter: buildStubAttentionAdapter(),
-      targets: buildStubTargets([{ id: 'local', provider: 'local-pty', options: {} }], {
-        spawned: harnesses,
-      }),
-      defaultTarget: 'local',
-      targetErrors: [],
-      principals: new Map([['client-a', ['local']]]),
-    }),
-  });
-
-  const caller = createTransportCaller(daemon.socketPath, daemon.build, (path) =>
-    createDaemonClient(path),
-  );
-
-  registerTestCleanup(() => caller.stop());
+  const ctx = await setupTest();
 
   // The daemon's output to this connection backs up because it stops reading after the handshake answer.
-  const slow = await startStubStalledClient(daemon.socketPath, 'atc/test-build');
+  const slow = await startStubStalledClient(ctx.daemon.socketPath, 'atc/test-build');
 
-  const shownSpawned = await daemon.client.sendRequest('session.spawn', {
-    cwd: daemon.directory,
+  const shownSpawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
     target: 'local',
     resume: `a-${randomUUID()}`,
   });
 
   const shown = String(getRecord(shownSpawned, 'session')['id']);
 
-  await daemon.sendHookLines(
+  await ctx.daemon.sendHookLines(
     ...Array.from({ length: 50 }, (_, index) => ({
       atcId: shown,
       event: 'Note',
@@ -706,13 +683,13 @@ test('it reads the first of many large notes a principal may see while another c
   );
 
   await waitFor(async () => {
-    const owner = await daemon.client.sendRequest('events.read', { limit: 50 });
+    const owner = await ctx.daemon.client.sendRequest('events.read', { limit: 50 });
 
     expect(owner['events']).toBeArrayOfSize(50);
   });
 
   const read = await runTool(
-    createTestFleetClient(caller, { id: 'client-a', name: 'Lantern Notes' }),
+    createTestFleetClient(ctx.caller, { id: 'client-a', name: 'Lantern Notes' }),
     'atc_events_read',
     { limit: 50 },
     { callerSessionID: null },
