@@ -756,15 +756,30 @@ test.each([
 });
 
 test.each(['session.auth.revoke', 'session.auth.rebind'])(
-  'it refuses %s to a principal and reaches neither the revoke nor the rebind of the session grant',
+  'it refuses %s to a principal, leaves the session grant held and never reaches the broker',
   async (method) => {
     const ctx = setupTest();
-    const revokeSessionAuth = mock<DaemonContext['revokeSessionAuth']>(() => Promise.resolve(true));
-    const updateSessionAuth = mock<DaemonContext['updateSessionAuth']>(() => Promise.resolve(null));
+
+    const grants = new Set(['s-grant']);
+
+    const brokerCalls: string[] = [];
 
     startConnectionListener(
       ctx.socketPath,
-      buildStubDaemonContext({ revokeSessionAuth, updateSessionAuth }),
+      buildStubDaemonContext({
+        revokeSessionAuth: (id) => {
+          brokerCalls.push(`revoke ${id}`);
+
+          return Promise.resolve(grants.delete(id));
+        },
+        updateSessionAuth: (id) => {
+          brokerCalls.push(`rebind ${id}`);
+
+          const rebound = grants.has(id) ? { revision: 2, restartPending: [] } : null;
+
+          return Promise.resolve(rebound);
+        },
+      }),
     );
 
     const client = await openDaemonClient(ctx.socketPath);
@@ -780,8 +795,8 @@ test.each(['session.auth.revoke', 'session.auth.rebind'])(
     await Promise.allSettled([refused]);
 
     expect(refused).rejects.toMatchObject({ code: 'unauthorized' });
-    expect(revokeSessionAuth).not.toHaveBeenCalled();
-    expect(updateSessionAuth).not.toHaveBeenCalled();
+    expect(brokerCalls).toStrictEqual([]);
+    expect([...grants]).toStrictEqual(['s-grant']);
   },
 );
 

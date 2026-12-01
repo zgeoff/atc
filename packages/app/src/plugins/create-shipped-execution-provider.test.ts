@@ -17,6 +17,7 @@ import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
 import { createShippedExecutionProvider } from './create-shipped-execution-provider';
+import { loadExecutionPlugins } from './load-execution-plugins';
 
 function setupTest() {
   const port = createStubImpPort();
@@ -882,10 +883,12 @@ test.each([
     kind: 'broker',
   },
   { provider: 'local-pty', options: {}, kind: 'none' },
-])('it builds the shipped $provider provider with $kind host credentials', (row) => {
+])('it builds the shipped $provider provider with $kind host credentials', async (row) => {
+  const config = { id: 'target', provider: row.provider, options: row.options };
+
   const built = createShippedExecutionProvider({
-    plugins: [LOCAL_PTY_PLUGIN, IMP_PLUGIN],
-    config: { id: 'target', provider: row.provider, options: row.options },
+    plugins: await loadExecutionPlugins([config]),
+    config,
     host: buildMockHostServices({ version: '1.0.0' }),
     stateDir: createTempDir('atc-shipped-provider-').path,
     env: { FIXTURE_IMP_TOKEN: 'fixture-token' },
