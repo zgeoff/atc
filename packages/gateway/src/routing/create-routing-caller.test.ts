@@ -969,6 +969,53 @@ test('it answers daemons.list with the gateway build and contract and the featur
   });
 });
 
+test('it starts a stopped session again through the gateway by the id it handed out', async () => {
+  const ctx = await setupTest();
+
+  const principal = { id: 'gw', name: 'Harbor Desk' };
+
+  const spawned = await ctx.router.sendRequest(
+    'session.spawn',
+    { cwd: ctx.directory, resume: `a-${randomUUID()}` },
+    principal,
+  );
+
+  const id = getRecord(spawned, 'session')['id'];
+
+  await ctx.router.sendRequest('session.kill', { session: id, stopOnly: true }, principal);
+
+  const adopted = await ctx.router.sendRequest(
+    'session.adopt',
+    { session: id, cols: 100, rows: 30 },
+    principal,
+  );
+
+  const got = await ctx.router.sendRequest('session.get', { session: id }, principal);
+
+  expect(adopted).toStrictEqual({});
+  expect(getRecord(got, 'session')['alive']).toBe(true);
+});
+
+test('it refuses session.auth.rebind through the gateway as unauthorized, since the gateway acts as a remote client', async () => {
+  const ctx = await setupTest();
+
+  const principal = { id: 'gw', name: 'Harbor Desk' };
+
+  const spawned = await ctx.router.sendRequest(
+    'session.spawn',
+    { cwd: ctx.directory, resume: `a-${randomUUID()}` },
+    principal,
+  );
+
+  const rebound = ctx.router.sendRequest(
+    'session.auth.rebind',
+    { session: getRecord(spawned, 'session')['id'] },
+    principal,
+  );
+
+  expect(rebound).rejects.toMatchObject({ code: 'unauthorized' });
+});
+
 test('it lists the features of a daemon exactly as its hello reply gave them', async () => {
   const ctx = await setupTest();
   const hello = await ctx.cloud.client.sendHello(ctx.cloud.build);
