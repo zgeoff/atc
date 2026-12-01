@@ -1,5 +1,6 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
+import { buildMockRestartResult } from '@atc/protocol/test-utils/build-mock-restart-result';
 import { buildPeerRequestLine } from '@atc/protocol/test-utils/build-peer-request-line';
 import { buildStubPeerSocket } from '@atc/protocol/test-utils/build-stub-peer-socket';
 import { openRawDaemonClient as openDaemonClient } from '@atc/protocol/test-utils/open-raw-daemon-client';
@@ -637,6 +638,46 @@ test.each([
     hello: {},
     as: 'narrow',
   },
+  {
+    label: 'the handshake',
+    method: 'workspaces.prune',
+    params: {},
+    hello: { principal: 'narrow' },
+    as: undefined,
+  },
+  {
+    label: 'the handshake',
+    method: 'daemon.restarted',
+    params: {},
+    hello: { principal: 'narrow' },
+    as: undefined,
+  },
+  {
+    label: 'the handshake',
+    method: 'fleet.restore',
+    params: {},
+    hello: { principal: 'narrow' },
+    as: undefined,
+  },
+  {
+    label: 'the handshake',
+    method: 'session.auth.revoke',
+    params: {},
+    hello: { principal: 'narrow' },
+    as: undefined,
+  },
+  {
+    label: 'the handshake',
+    method: 'session.auth.rebind',
+    params: {},
+    hello: { principal: 'narrow' },
+    as: undefined,
+  },
+  { label: 'a request header', method: 'workspaces.prune', params: {}, hello: {}, as: 'narrow' },
+  { label: 'a request header', method: 'daemon.restarted', params: {}, hello: {}, as: 'narrow' },
+  { label: 'a request header', method: 'fleet.restore', params: {}, hello: {}, as: 'narrow' },
+  { label: 'a request header', method: 'session.auth.revoke', params: {}, hello: {}, as: 'narrow' },
+  { label: 'a request header', method: 'session.auth.rebind', params: {}, hello: {}, as: 'narrow' },
 ])('it refuses a principal given in $label the owner-only $method', async (row) => {
   const ctx = setupTest();
 
@@ -674,6 +715,159 @@ test("it runs an owner-only procedure for the daemon's owner", async () => {
 
   expect(answer).toStrictEqual({});
   expect(quit).toHaveBeenCalledOnce();
+});
+
+test.each([
+  {
+    method: 'fleet.restore',
+    params: {},
+    overrides: { restoreFleet: () => Promise.resolve(0) },
+    answer: { restored: 0 },
+  },
+  {
+    method: 'daemon.backup',
+    params: { path: '/owner-backup.db' },
+    overrides: { writeStateBackup: () => Promise.resolve(4096) },
+    answer: { path: '/owner-backup.db', bytes: 4096 },
+  },
+  {
+    method: 'daemon.restarted',
+    params: { result: buildMockRestartResult() },
+    overrides: { announceRestart: () => Promise.resolve() },
+    answer: {},
+  },
+])('it runs the owner-only $method for the daemon owner', async (row) => {
+  const ctx = setupTest();
+
+  startConnectionListener(ctx.socketPath, buildStubDaemonContext(row.overrides));
+
+  const client = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    client.stop();
+  });
+
+  await client.sendHello('atc/test');
+
+  expect(client.sendRequest(row.method, row.params)).resolves.toStrictEqual(row.answer);
+});
+
+test.each(['session.auth.revoke', 'session.auth.rebind'])(
+  'it runs the owner-only %s for the daemon owner, which answers a missing session with no_such_session',
+  async (method) => {
+    const ctx = setupTest();
+
+    startConnectionListener(
+      ctx.socketPath,
+      buildStubDaemonContext({
+        revokeSessionAuth: () => Promise.resolve(false),
+        updateSessionAuth: () => Promise.resolve(null),
+      }),
+    );
+
+    const client = await openDaemonClient(ctx.socketPath);
+
+    onTestFinished(() => {
+      client.stop();
+    });
+
+    await client.sendHello('atc/test');
+
+    expect(client.sendRequest(method, {})).rejects.toMatchObject({ code: 'no_such_session' });
+  },
+);
+
+test('it keeps answering a principal connection after it refuses an owner-only method', async () => {
+  const ctx = setupTest();
+
+  startConnectionListener(ctx.socketPath, buildStubDaemonContext({ ackSession: () => true }));
+
+  const client = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    client.stop();
+  });
+
+  await client.sendHello('atc/test', { principal: 'narrow' });
+
+  const refused = client.sendRequest('fleet.restore', {});
+
+  await Promise.allSettled([refused]);
+
+  const answered = await client.sendRequest('session.ack', { session: 's-1' });
+
+  expect(refused).rejects.toMatchObject({
+    code: 'unauthorized',
+    message: "fleet.restore is open to the daemon's owner only",
+  });
+
+  expect(answered).toStrictEqual({});
+});
+
+test('it answers a method no procedure defines from a principal connection as unknown', async () => {
+  const ctx = setupTest();
+
+  startConnectionListener(ctx.socketPath, buildStubDaemonContext());
+
+  const client = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    client.stop();
+  });
+
+  await client.sendHello('atc/test', { principal: 'narrow' });
+
+  expect(client.sendRequest('daemon.nuke', {})).rejects.toMatchObject({
+    code: 'unknown_method',
+    message: "unknown method 'daemon.nuke'",
+  });
+});
+
+test('it sends a daemon restart to an owner connection and never to a principal connection', async () => {
+  const ctx = setupTest();
+  const connections = startConnectionListener(ctx.socketPath, buildStubDaemonContext());
+
+  const owner = await openDaemonClient(ctx.socketPath);
+  const principal = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    owner.stop();
+    principal.stop();
+  });
+
+  const ownerEvents: DaemonEvent[] = [];
+  const principalEvents: DaemonEvent[] = [];
+
+  owner.onEvent = (event) => {
+    ownerEvents.push(event);
+  };
+
+  principal.onEvent = (event) => {
+    principalEvents.push(event);
+  };
+
+  await owner.sendHello('atc/test');
+  await principal.sendHello('atc/test', { principal: 'narrow' });
+
+  const restarted = {
+    version: PROTOCOL_V,
+    ev: 'DaemonRestarted',
+    result: buildMockRestartResult(),
+  };
+
+  for (const connection of connections) {
+    connection.sendEvent(restarted);
+    connection.sendEvent({ version: PROTOCOL_V, ev: 'SessionRemoved', sessionID: 's-after' });
+  }
+
+  await waitFor(() => {
+    expect(ownerEvents.map((event) => event.ev)).toStrictEqual([
+      'DaemonRestarted',
+      'SessionRemoved',
+    ]);
+  });
+
+  expect(principalEvents.map((event) => event.ev)).toStrictEqual(['SessionRemoved']);
 });
 
 // The URL a peer request carries resolves dot segments before the daemon
