@@ -30,17 +30,19 @@ None.
   [`createStubExecutionProvider`](../../../packages/execution/local/src/test-utils/create-stub-execution-provider.ts).
   Most such flows sit in `packages/app/src/`. The unit run, `bun run test`, runs it, and fails any
   test that runs past 5 s.
-- Put a suite in `e2e/` at the repo root when it starts the `atc` CLI, the daemon or `atc-gateway`
-  as a process, through [`runATC`](../../../packages/app/src/test-utils/run-atc.ts),
+- Put a suite in `packages/app/e2e/` when it starts the `atc` CLI, the daemon or `atc-gateway` as a
+  process, through [`runATC`](../../../packages/app/src/test-utils/run-atc.ts),
   [`startDaemonProcess`](../../../packages/lifecycle/src/test-utils/start-daemon-process.ts),
   [`startMCPStdio`](../../../packages/app/src/test-utils/start-mcp-stdio.ts) or
   [`startTUIHarness`](../../../packages/app/src/test-utils/start-tui-harness.ts), or by running
   `atc-gateway`. Only the `e2e` lane runs it.
-- Start an e2e file name with `daemon-` or `gateway-` when the suite checks the compiled binary. CI
-  runs those suites only in the smoke job of
-  [`binaries.yml`](../../../.github/workflows/binaries.yml), with `ATC_BIN` and `ATC_GATEWAY_BIN`
-  set to the compiled binaries, and never from source. To do the same, run `test:e2e` with no file
-  and both variables set.
+- Start an e2e file name with a prefix from the "E2e prefixes" section of the `testing` skill's
+  system tests reference. `chex test-layout` refuses any other start.
+- Put `-daemon-`, `-docker-` or `-gateway-` in the name of a suite that checks the compiled binary,
+  such as `start-daemon-boot`, and in the name of no other suite. CI runs those suites only in the
+  smoke jobs of [`binaries.yml`](../../../.github/workflows/binaries.yml), with `ATC_BIN` and
+  `ATC_GATEWAY_BIN` set to the compiled binaries, and never from source. To run the daemon and
+  gateway suites the same way, run `test:e2e` with no file and both variables set.
 
 ## The test home
 
@@ -86,7 +88,7 @@ its path to `bun run test` or a lane's script. Otherwise rig finds no match and 
 
 | Lane      | Suite                                       | Script                   | Needs                                                                         | Limit per test |
 | --------- | ------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------- | -------------- |
-| e2e       | a file in `e2e/`                            | `bun run test:e2e`       | the `atc` CLI, the daemon or `atc-gateway`, started as a process              | 15 s           |
+| e2e       | a file in `packages/app/e2e/`               | `bun run test:e2e`       | the `atc` CLI, the daemon or `atc-gateway`, started as a process              | 15 s           |
 | codex     | `<module>.codex.test.ts`, beside the module | `bun run test:codex`     | the Codex CLI on the machine                                                  | 5 s            |
 | toolchain | `<module>.toolchain.test.ts`, beside it     | `bun run test:toolchain` | a real `bun install`, type check and test run of a workspace in a temp folder | 15 s           |
 
@@ -95,11 +97,12 @@ its path to `bun run test` or a lane's script. Otherwise rig finds no match and 
 - CI installs the Codex CLI at the version that `CODEX_VERSION` in
   [`checks.yml`](../../../.github/workflows/checks.yml) pins.
 - Never give a lane test a timeout of its own. Each lane's runner sets the limit in the table.
-- Run one e2e suite with `bun run test:e2e e2e/<file>.test.ts`. Pass only e2e files and the options
-  that [`with-e2e-paths.sh`](../../../scripts/with-e2e-paths.sh) lists. The script refuses any other
-  file. A unit test run there would get the e2e lane's 15 s limit in place of the unit run's 5 s.
-- Write each `e2e/` suite to pass in any order. CI's test job runs every suite that has no `daemon-`
-  or `gateway-` prefix from source, in random order.
+- Run one e2e suite with `bun run test:e2e packages/app/e2e/<file>.test.ts`. Pass only e2e files and
+  the options that [`with-e2e-paths.sh`](../../../scripts/with-e2e-paths.sh) lists. The script
+  refuses any other file. A unit test run there would get the e2e lane's 15 s limit in place of the
+  unit run's 5 s.
+- Write each `e2e/` suite to pass in any order. CI's test job runs every suite whose name has no
+  `-daemon-`, `-docker-` or `-gateway-` from source, in random order.
 
 To add a lane named `<lane>`, for files that end in `.<lane>.test.ts`:
 

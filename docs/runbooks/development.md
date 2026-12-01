@@ -69,23 +69,24 @@ release binary never reads one.
 state. The `testing` and `project-testing` skills hold the conventions. No test spawns the real
 `claude` binary, except the mod checks below, which start no session.
 
-| Script                                   | Runs                                                                  |
-| ---------------------------------------- | --------------------------------------------------------------------- |
-| `bun run test:related`                   | the unit tests beside the files you pass                              |
-| `bun run test:e2e e2e/tui-*.test.ts`     | the e2e suites you pass, under the e2e lane limit of 15 s             |
-| `bun run test:e2e e2e/daemon-*.test.ts`  | the daemon suite against a compiled binary, with `ATC_BIN` set        |
-| `bun run test:e2e e2e/gateway-*.test.ts` | the gateway suite against a compiled gateway, with `ATC_GATEWAY_BIN`  |
-| `bun run test:atc-bridge`                | `claude plugin validate` and `claude plugin test` on the mod          |
-| `bun run test:browser`                   | the README hero's frame checks, in Chrome, through rig's browser lane |
-| `bun run test:isolation`                 | the suite in a canary home, failing when a test touches a real home   |
-| `bun run test:timings`                   | the suite, rewriting the timings that start the slowest files first   |
+| Script                                                    | Runs                                                                               |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `bun run test:related`                                    | the unit tests beside the files you pass                                           |
+| `bun run test:e2e packages/app/e2e/journey-tui-*.test.ts` | the e2e suites you pass, under the e2e lane limit of 15 s                          |
+| `bun run test:e2e packages/app/e2e/*-daemon-*.test.ts`    | the daemon suites against a compiled binary, with `ATC_BIN` set                    |
+| `bun run test:e2e packages/app/e2e/*-gateway-*.test.ts`   | the gateway suites against a compiled gateway, with `ATC_GATEWAY_BIN`              |
+| `bun run test:e2e packages/app/e2e/*-docker-*.test.ts`    | the docker suites against a compiled binary, with `ATC_BIN` set and Docker running |
+| `bun run test:atc-bridge`                                 | `claude plugin validate` and `claude plugin test` on the mod                       |
+| `bun run test:browser`                                    | the README hero's frame checks, in Chrome, through rig's browser lane              |
+| `bun run test:isolation`                                  | the suite in a canary home, failing when a test touches a real home                |
+| `bun run test:timings`                                    | the suite, rewriting the timings that start the slowest files first                |
 
 The unit run and the e2e run take their worker count from the
 [worker helper](https://github.com/zgeoff/tools/blob/main/docs/architecture/memory-caps.md#the-worker-count):
 a small host runs 1 worker, and a `TEST_WORKERS` that you set wins. The Codex and toolchain lanes
 always run one file at a time. rig runs only the files git tracks, so `git add` a new test file
 before you pass its path to `bun run test`. The pre-push hook runs `bun run test:related` over the
-files the branch changes, and leaves `e2e/` and the codex lane to CI.
+files the branch changes, and leaves `packages/app/e2e/` and the codex lane to CI.
 
 `bun run build:binaries` compiles the release binaries into `dist/`, and `bun run build:atc-bridge`
 regenerates the mod's embedded copy after a change to `mods/atc-bridge/`. `bun run demo:record`
