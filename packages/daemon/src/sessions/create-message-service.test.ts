@@ -21,6 +21,7 @@ import { createEventSignal } from '../transport/create-event-signal';
 import { createEventTrail } from '../transport/create-event-trail';
 import { createIdempotencyLedger } from '../transport/create-idempotency-ledger';
 import type { TapClient } from '../types';
+import { createHookIntake } from './create-hook-intake';
 import { createMessageService } from './create-message-service';
 import { createSessionManager } from './create-session-manager';
 import { createSessionRuntime } from './create-session-runtime';
@@ -50,7 +51,14 @@ async function setupTest(config: SetupTestConfig) {
     fallback: null,
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),
-    adapters: [buildStubHarnessAdapter({ takesMessages: config.takesMessages })],
+    adapters: [
+      buildStubHarnessAdapter({
+        takesMessages: config.takesMessages,
+        hooks: {
+          SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('agent-1') }],
+        },
+      }),
+    ],
     targets: [
       buildMockExecutionTarget({
         id: 'local',
@@ -78,6 +86,10 @@ async function setupTest(config: SetupTestConfig) {
   const taps = createTapRegistry<TapClient>();
   const eventSignal = createEventSignal(clock);
 
+  const emitEvent = (event: EventMsg) => {
+    emitted.push(event);
+  };
+
   const messages = createMessageService({
     manager,
     store,
@@ -86,12 +98,24 @@ async function setupTest(config: SetupTestConfig) {
     taps,
     findRuntime: (id) => runtimes.get(id),
     eventSignal,
-    emitEvent: (event) => {
-      emitted.push(event);
-    },
+    emitEvent,
     findHookScope: () => null,
     isProcessEnded: (id) => ended.has(id),
     tapGraceMs: 15_000,
+  });
+
+  const hooks = createHookIntake({
+    manager,
+    store,
+    clock,
+    messages,
+    taps,
+    findRuntime: (id) => runtimes.get(id),
+    eventSignal,
+    emitEvent,
+    findHookScope: () => null,
+    updateBridgeThread: () => {},
+    onAgentStarted: () => Promise.resolve(),
   });
 
   const trail = createEventTrail({ manager, store, clock, eventSignal });
@@ -102,7 +126,6 @@ async function setupTest(config: SetupTestConfig) {
     store,
     clock,
     manager,
-    runtimes,
     emitted,
     ended,
     taps,
@@ -135,6 +158,23 @@ async function setupTest(config: SetupTestConfig) {
     seed: {
       session: (name: string) =>
         manager.spawn({ cwd: temporaryDirectory.path, name, prompt: '', cols: 80, rows: 24 }),
+      startedSession: async (name: string) => {
+        const session = await manager.spawn({
+          cwd: temporaryDirectory.path,
+          name,
+          prompt: '',
+          cols: 80,
+          rows: 24,
+        });
+
+        await hooks.applyHookEvent({
+          atcId: session.id,
+          event: 'SessionStart',
+          payload: { session_id: 'agent-1' },
+        });
+
+        return session;
+      },
     },
   };
 }
@@ -231,20 +271,9 @@ test('it refuses a message to a session whose agent takes none as unsupported', 
 
 test('it refuses a message to a started session that has gone without a tap past the grace window', async () => {
   const ctx = await setupTest({ takesMessages: true });
+  const session = await ctx.seed.startedSession('worker');
 
-  const session = await ctx.manager.spawn({
-    cwd: ctx.directory,
-    name: 'worker',
-    prompt: '',
-    cols: 80,
-    rows: 24,
-  });
-
-  const runtime = ctx.runtimes.get(session.id);
-
-  invariant(runtime);
-
-  runtime.startedAt = ctx.clock.now() - 15_000;
+  ctx.clock.advance(15_000);
 
   const answer = await ctx.messages.writeSessionMessage({
     sessionID: session.id,
@@ -1378,13 +1407,7 @@ test('it accepts a message for a session that has not reported SessionStart', as
 
 test('it queues a message to a started session within the start-up grace window', async () => {
   const ctx = await setupTest({ takesMessages: true });
-  const session = await ctx.seed.session('one');
-
-  const runtime = ctx.runtimes.get(session.id);
-
-  invariant(runtime);
-
-  runtime.startedAt = ctx.clock.now();
+  const session = await ctx.seed.startedSession('one');
 
   ctx.clock.advance(14_999);
 
@@ -1402,13 +1425,7 @@ test('it queues a message to a started session within the start-up grace window'
 
 test('it refuses a message once the grace window passes with no tap ever attached', async () => {
   const ctx = await setupTest({ takesMessages: true });
-  const session = await ctx.seed.session('one');
-
-  const runtime = ctx.runtimes.get(session.id);
-
-  invariant(runtime);
-
-  runtime.startedAt = ctx.clock.now();
+  const session = await ctx.seed.startedSession('one');
 
   ctx.clock.advance(15_000);
 
@@ -1426,13 +1443,7 @@ test('it refuses a message once the grace window passes with no tap ever attache
 
 test('it accepts a message to a started session once a tap is connected', async () => {
   const ctx = await setupTest({ takesMessages: true });
-  const session = await ctx.seed.session('one');
-
-  const runtime = ctx.runtimes.get(session.id);
-
-  invariant(runtime);
-
-  runtime.startedAt = ctx.clock.now();
+  const session = await ctx.seed.startedSession('one');
 
   ctx.messages.attachTap({ sendEvent: mock<TapClient['sendEvent']>() }, session.id, null, false);
   ctx.clock.advance(15_000);
@@ -1451,13 +1462,7 @@ test('it accepts a message to a started session once a tap is connected', async 
 
 test('it keeps queueing messages after the tap connection drops', async () => {
   const ctx = await setupTest({ takesMessages: true });
-  const session = await ctx.seed.session('one');
-
-  const runtime = ctx.runtimes.get(session.id);
-
-  invariant(runtime);
-
-  runtime.startedAt = ctx.clock.now();
+  const session = await ctx.seed.startedSession('one');
 
   const tap = { sendEvent: mock<TapClient['sendEvent']>() };
 

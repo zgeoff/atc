@@ -8,7 +8,7 @@ import { toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
-import invariant from 'tiny-invariant';
+import { createHookIntake } from '../sessions/create-hook-intake';
 import { createMessageService } from '../sessions/create-message-service';
 import { createSessionManager } from '../sessions/create-session-manager';
 import { createSessionRuntime } from '../sessions/create-session-runtime';
@@ -48,7 +48,14 @@ async function setupTest(config: SetupTestConfig) {
     fallback: null,
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),
-    adapters: [buildStubHarnessAdapter({ takesMessages: config.takesMessages })],
+    adapters: [
+      buildStubHarnessAdapter({
+        takesMessages: config.takesMessages,
+        hooks: {
+          SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('agent-1') }],
+        },
+      }),
+    ],
     targets: [
       buildMockExecutionTarget({
         id: 'local',
@@ -69,18 +76,35 @@ async function setupTest(config: SetupTestConfig) {
     manager.detachAll();
   });
 
+  const taps = createTapRegistry<TapClient>();
+  const eventSignal = createEventSignal(clock);
+
   const messages = createMessageService({
     manager,
     store,
     clock,
     ledger: createIdempotencyLedger(store, 'local', () => {}, clock),
-    taps: createTapRegistry<TapClient>(),
+    taps,
     findRuntime: (id) => runtimes.get(id),
-    eventSignal: createEventSignal(clock),
+    eventSignal,
     emitEvent: () => {},
     findHookScope: () => null,
     isProcessEnded: () => false,
     tapGraceMs: 15_000,
+  });
+
+  const hooks = createHookIntake({
+    manager,
+    store,
+    clock,
+    messages,
+    taps,
+    findRuntime: (id) => runtimes.get(id),
+    eventSignal,
+    emitEvent: () => {},
+    findHookScope: () => null,
+    updateBridgeThread: () => {},
+    onAgentStarted: () => Promise.resolve(),
   });
 
   const daemon = buildStubDaemonContext({
@@ -99,7 +123,6 @@ async function setupTest(config: SetupTestConfig) {
     clock,
     store,
     manager,
-    runtimes,
     hidden,
     messages,
     daemon,
@@ -118,6 +141,23 @@ async function setupTest(config: SetupTestConfig) {
     seed: {
       session: (name: string) =>
         manager.spawn({ cwd: temporaryDirectory.path, name, prompt: '', cols: 80, rows: 24 }),
+      startedSession: async (name: string) => {
+        const session = await manager.spawn({
+          cwd: temporaryDirectory.path,
+          name,
+          prompt: '',
+          cols: 80,
+          rows: 24,
+        });
+
+        await hooks.applyHookEvent({
+          atcId: session.id,
+          event: 'SessionStart',
+          payload: { session_id: 'agent-1' },
+        });
+
+        return session;
+      },
     },
   };
 }
@@ -173,14 +213,9 @@ test('it refuses a message to a session whose agent cannot take messages as unsu
 
 test('it refuses a message once the grace window passes with no tap ever attached as unsupported', async () => {
   const ctx = await setupTest({ takesMessages: true });
-  const session = await ctx.seed.session('one');
+  const session = await ctx.seed.startedSession('one');
 
   const requests = ctx.buildRequests();
-  const runtime = ctx.runtimes.get(session.id);
-
-  invariant(runtime);
-
-  runtime.startedAt = ctx.clock.now();
 
   ctx.clock.advance(15_000);
 
