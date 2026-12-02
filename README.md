@@ -117,8 +117,8 @@ for await (const event of cloud.events()) {
   [stdio](./docs/guides/using-atc.md#agents-that-drive-agents) locally or over
   [HTTP with OAuth](./docs/guides/remote-mcp.md) for a hosted assistant.
 - **Events:** Every state change, message and note is [streamed](./docs/guides/events.md) to
-  `atc events`, a socket, your hooks or a hosted assistant's webhook, with a history you can resume
-  from.
+  `atc events` (add `--pretty` for one readable line per event), a socket, your hooks or a hosted
+  assistant's webhook, with a history you can resume from.
 - **Workspaces:** Spawn a session on a [fresh clone](./docs/guides/configuration/workspaces.md) of
   any branch. Forget the session and atc cleans up after itself.
 - **Scoped access:** Each client sees only the

@@ -50,6 +50,23 @@ When no atc daemon is running, `atc events` exits nonzero with a hint instead of
 the daemon closes the stream before it sends an event, `atc events` prints an error and exits
 nonzero, so a watch never mistakes a refused stream for a quiet one.
 
+`atc events --pretty` prints one aligned line per event in place of the raw JSON, for reading in a
+terminal:
+
+```text
+14:02:11 added      rex-setup         idle     turn done
+14:02:40 state      ideal-migration   working  Running tests
+14:02:52 permission ideal-migration   asks     Allow Bash: gh pr merge 42?
+14:03:05 permission ideal-migration   allowed
+14:04:58 renamed    rex-setup         -> rex-pane-fix
+```
+
+Each line shows the time it arrived, the event, the session name and a short tail. The feed hides
+`SessionOutput`, `SessionReplay`, `SessionResized` and `SessionDesync`, and prints a line that is
+not JSON as it came. On a terminal, blocked states and permission requests show in yellow and exited
+states dim, unless `NO_COLOR` is set, and each line is cut to the terminal width. Keep the raw form
+for `jq` and other programs.
+
 ## The events socket
 
 `atc events` is a thin reader over `$XDG_RUNTIME_DIR/atc-events.sock`, and any program can connect
