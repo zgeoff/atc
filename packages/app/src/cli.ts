@@ -206,10 +206,10 @@ const ATC_CLI_IO: ATCCLIIO = {
 
     process.exit(code);
   },
-  runEvents: async () => {
+  runEvents: async (pretty) => {
     const events = await import('./events/run-events');
 
-    await events.runEvents();
+    await events.runEvents(pretty);
   },
   runSend: async (request) => {
     const send = await import('./send/run-send');
