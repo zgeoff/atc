@@ -123,6 +123,12 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
           const requested = isRecord(call.input) ? call.input['atcAccess'] : undefined;
 
           refuseUngrantedAccess(requested, context.scopes);
+
+          if (context.readCurrentScopes !== undefined) {
+            const current = await context.readCurrentScopes();
+
+            refuseUngrantedAccess(requested, current ?? []);
+          }
         }
 
         const parsed = await inputSchema.safeParseAsync(call.input);

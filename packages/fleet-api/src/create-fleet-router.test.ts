@@ -781,3 +781,29 @@ test('it refuses a spawn from a caller that lost the spawn scope, before it reac
 
   expect(caller.requests).toStrictEqual([]);
 });
+
+test('it refuses a spawn that grants an atcAccess scope its caller lost, before it reaches a daemon', () => {
+  const caller = buildStubFleetCaller();
+  const ctx = setupTest();
+
+  const client = createRouterClient(ctx.createGatewayRouter(caller), {
+    context: {
+      principal: ctx.principal,
+      scopes: ['spawn', 'transcript'],
+      readCurrentScopes: () => Promise.resolve(['spawn']),
+    },
+  });
+
+  const call = client.session.spawn({
+    cwd: '/work',
+    atcAccess: ['transcript'],
+    idempotencyKey: 'job-1',
+  });
+
+  expect(call).rejects.toMatchObject({
+    code: 'insufficient_scope',
+    data: { required: ['transcript'] },
+  });
+
+  expect(caller.requests).toStrictEqual([]);
+});
