@@ -2,7 +2,7 @@
 # changes, plus format:check and typecheck over the whole tree, each under
 # the memory cap; it also runs typecheck after the pre-commit jobs below. The
 # jobs here run before the baseline's. CI runs every whole-tree check:
-# type-aware lint, dead code, the full test suite, and the e2e lane.
+# type-aware lint, dead code, and the full unit suite.
 extends:
   - node_modules/@zgeoff/chex/lefthook.yml
 
