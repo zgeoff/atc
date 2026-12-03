@@ -171,13 +171,13 @@ jobs:
   # state. GitHub keeps one pending run per group, and a run that replaces a
   # pending one reads the same state later, so one group serves every branch.
   # A gateway release takes the mark as well and ships nothing, so a run that
-  # tagged any release runs this job, even after a failed ship.
+  # tagged any release runs this job, even after a failed ship: it needs
+  # ship-release only to run after it.
   latest-release:
     needs: [pick-tests, checks, binaries, release, ship-release]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && needs.release.result == 'success' &&
-      (needs.ship-release.result != 'skipped' || needs.release.outputs.releases_created == 'true')
-      }}
+      needs.release.outputs.releases_created == 'true' }}
     concurrency:
       group: atc-latest-release
       cancel-in-progress: false
