@@ -76,10 +76,18 @@ A caller with the `transcript` scope reads a session's log whole with `session.r
 hold every part in order as text, thinking, a tool use with its whole input, or a tool result, and
 they name the thread that wrote them: `main`, or the id of a subagent, whose log comes in the same
 read. A part too long for one response is cut and the row says `truncated`, and a log line over 1
-MiB comes back as an `omitted` part that names its size, so a read skips nothing silently. Its
-cursor holds a position in each log file and no path, and is bound to the session and the caller.
-Claude sessions and Codex sessions have it. A session that has no log id yet returns an empty page,
-and an agent with no log files answers `unsupported`.
+MiB comes back as an `omitted` part that names its size, so a read skips nothing silently. When
+Claude keeps only a preview of a large tool result in the log and the whole result in a file of the
+session, the row holds the whole result, cut to fit the row. A Codex log that Codex has compressed
+to `.jsonl.zst` is not read: its rows come back as one `omitted` part that names the compressed
+size.
+
+The cursor holds a position in each log file and no path, and is bound to the session and the
+caller. It tracks at most 10,000 log files, and when a session has more, the first page says in an
+`omitted` part how many bytes the rest hold. A log that ends in a line the agent is still writing
+gives that line to the first page after the agent finishes it. Claude sessions and Codex sessions
+have it. A session that has no log id yet returns an empty page, and an agent with no log files
+answers `unsupported`.
 
 `session.export` returns the session's raw log files as one `tar.gz`, in chunks that stay under the
 protocol's line limit once base64 encodes them, each with its offset, the archive's whole size and
@@ -95,16 +103,18 @@ id; no later report sets or changes it, so a refused first report leaves the ses
 The daemon never takes a path from a hook or a guest: a remote session's logs are read only from the
 folder atc made for the agent there. It lists only regular files, never a link or a file with a
 second hard link, below a folder it checked on the host. For Claude the archive holds the session's
-log and its subagent logs and tool results, and for Codex the session's log. Only a log file or a
-tool result file is allowed, so it holds no credential, config, settings, plugin or scratch file. A
-session with no stored id fails the export with `unsupported_operation` and `problem` `no_log`.
+log and its subagent logs and tool results, and for Codex the session's log, whether it is live,
+archived or compressed to `.zst`. Only a log file or a tool result file is allowed, so it holds no
+credential, config, settings, plugin or scratch file. A session with no stored id fails the export
+with `unsupported_operation` and `problem` `no_log`.
 
 An export is bounded. Logs past the size limit, or an archive of them past the same limit, fail with
 `unsupported_operation` and `problem` `export_too_large`, which names the size. A caller builds a
 few exports at once and gets `export_busy` past that, and the archives the daemon holds in total
 have a size limit, past which a new one fails with `export_storage_full`. A caller holds one archive
-per session, and a new first call replaces it. The daemon deletes an archive that no one has read
-for a while, and drops the archives of an earlier daemon when it starts. The code owns each value.
+per session, and a new first call replaces it once the new archive is stored, so a call that fails
+leaves the earlier archive readable. The daemon deletes an archive that no one has read for a while,
+and drops the archives of an earlier daemon when it starts. The code owns each value.
 
 ## The events socket
 

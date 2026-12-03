@@ -131,10 +131,9 @@ export interface SessionLogSpec {
   // The agent's home: an absolute path, or null when the request does not say.
   readonly resolveHome: (request: LogHomeRequest) => string | null;
 
-  // The folder under the home that holds every session's main log, and how many levels below it a
+  // The folders under the home that may hold a session's main log, and how many levels below each a
   // main log sits.
-  readonly searchFolder: string;
-  readonly searchDepth: number;
+  readonly searchFolders: readonly { readonly folder: string; readonly depth: number }[];
 
   // The glob that finds a session's main log by file name, and the check on each name it finds.
   readonly mainLogPattern: (agentSessionID: AgentSessionID) => string;

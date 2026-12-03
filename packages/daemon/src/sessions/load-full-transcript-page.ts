@@ -39,6 +39,7 @@ const WINDOW_BYTES = 1_048_576;
 // A cursor holds one offset for each log it tracks, and the protocol refuses a request line over
 // 1 MiB. At about 30 bytes an offset, 10,000 logs keep a cursor near 300 KB.
 const MAX_TRACKED_LOGS = 10_000;
+const COMPRESSED_LOG_SUFFIX = '.zst';
 
 // The key of a log in a cursor, so a cursor names no file.
 export function toLogKey(name: string): string {
@@ -67,6 +68,28 @@ export async function loadFullTranscriptPage(req: FullPageRequest): Promise<Full
 
   for (const log of logs) {
     const key = toLogKey(log.name);
+
+    // A compressed log cannot be read in windows. The first page that reaches it says how many
+    // bytes of it are left out, and the cursor then counts it as read.
+    if (log.name.endsWith(COMPRESSED_LOG_SUFFIX)) {
+      sizes[key] = log.size;
+
+      if (offsets[key] === undefined) {
+        isFull = placeRow(rows, held, buildOmittedRow(log.thread, log.size), req) === 'over';
+
+        if (!isFull) {
+          offsets[key] = log.size;
+          isFull = rows.length >= req.limit;
+        }
+      }
+
+      if (isFull) {
+        break;
+      }
+
+      continue;
+    }
+
     let offset = offsets[key] ?? 0;
 
     // A log that shrank, or was replaced, reads again from its start.

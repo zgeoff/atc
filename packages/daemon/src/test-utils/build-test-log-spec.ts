@@ -5,8 +5,7 @@ import type { SessionLogSpec } from '@atc/plugin-api';
 export function buildTestLogSpec(home: string): SessionLogSpec {
   return {
     resolveHome: (request) => (request.isRemote ? request.guestSessionDirectory : home),
-    searchFolder: 'projects',
-    searchDepth: 2,
+    searchFolders: [{ folder: 'projects', depth: 2 }],
     mainLogPattern: (id) => `${id}.jsonl`,
     isMainLog: (fileName, id) => fileName === `${id}.jsonl`,
     findSiblingFolder: (mainLogName) => mainLogName.replace(/\.jsonl$/u, ''),

@@ -2990,6 +2990,7 @@ test("it exports a Claude session's log, subagent logs and tool results, and non
     [`projects/-tmp-work/${agent}.jsonl`]: '{"type":"user"}\n',
     [`projects/-tmp-work/${agent}/subagents/agent-a1.jsonl`]: '{"type":"user"}\n',
     [`projects/-tmp-work/${agent}/tool-results/toolu_01ABC.txt`]: 'output',
+    [`projects/-tmp-work/${agent}/tool-results/toolu_bdrk_01KeYabc.json`]: '[]',
     [`projects/-tmp-work/${agent}/tool-results/api-key.json`]: '{"key":"k-1"}',
     [`projects/-tmp-work/${agent}/settings.json`]: '{}',
     'projects/-tmp-work/0a0b0c0d-1e1f-4a2b-8c3d-4e5f6a7b8c9d.jsonl': '{"type":"user"}\n',
@@ -3020,6 +3021,7 @@ test("it exports a Claude session's log, subagent logs and tool results, and non
     `${agent}.jsonl`,
     `${agent}/subagents/agent-a1.jsonl`,
     `${agent}/tool-results/toolu_01ABC.txt`,
+    `${agent}/tool-results/toolu_bdrk_01KeYabc.json`,
   ]);
 });
 
@@ -3054,4 +3056,34 @@ test("it exports a Codex session's rollout log and none of Codex's own files", a
   const names = await ctx.listArchive(daemon.directory, exported);
 
   expect(names).toStrictEqual([`rollout-2026-12-04T10-00-00-${agent}.jsonl`]);
+});
+
+test("it exports a Codex session's archived and compressed rollout log", async () => {
+  const ctx = setupTest();
+  const home = createTempDir('atc-codex-home-').path;
+  const agent = '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
+
+  ctx.writeFiles(home, {
+    'auth.json': '{"token":"t-1"}',
+    [`archived_sessions/rollout-2026-12-04T10-00-00-${agent}.jsonl.zst`]: 'zstd bytes',
+  });
+
+  const codex = createCodexAdapter(buildMockAgentEntry({ id: 'codex' }), undefined, home);
+
+  const daemon = await ctx.startLogDaemon(codex.logFiles);
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    resume: agent,
+    cols: 80,
+    rows: 24,
+  });
+
+  const exported = await daemon.client.sendRequest('session.export', {
+    session: getString(getRecord(spawned, 'session'), 'id'),
+  });
+
+  const names = await ctx.listArchive(daemon.directory, exported);
+
+  expect(names).toStrictEqual([`rollout-2026-12-04T10-00-00-${agent}.jsonl.zst`]);
 });

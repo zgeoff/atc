@@ -31,7 +31,7 @@ export function isLogSessionID(agentSessionID: string): agentSessionID is AgentS
   return AGENT_SESSION_ID.test(agentSessionID);
 }
 
-// Finds the session's logs from its agent session id, inside the folder the agent's spec names
+// Finds the session's logs from its agent session id, inside the folders the agent's spec names
 // under the given home. It lists only regular files, and keeps the main log, and the files in the
 // folder beside it that the spec allows.
 export async function readSessionLogFiles(
@@ -39,20 +39,34 @@ export async function readSessionLogFiles(
   spec: SessionLogSpec,
   request: SessionLogRequest,
 ): Promise<SessionLogFiles | null> {
-  if (!isLogSessionID(request.agentSessionID) || !isSafeLogName(spec.searchFolder)) {
+  if (
+    !isLogSessionID(request.agentSessionID) ||
+    !spec.searchFolders.every((search) => isSafeLogName(search.folder))
+  ) {
     return null;
   }
 
-  const found = await host.listFiles(
-    { home: request.home, folder: spec.searchFolder },
-    spec.searchDepth,
-    spec.mainLogPattern(request.agentSessionID),
+  const listings = await Promise.all(
+    spec.searchFolders.map(async (search) => {
+      const listed = await host.listFiles(
+        { home: request.home, folder: search.folder },
+        search.depth,
+        spec.mainLogPattern(request.agentSessionID),
+      );
+
+      return (listed ?? []).map((entry) => ({
+        name: `${search.folder}/${entry.name}`,
+        size: entry.size,
+      }));
+    }),
   );
 
   const main = pickMainLog(
-    (found ?? []).filter((entry) =>
-      spec.isMainLog(entry.name.split('/').at(-1) ?? '', request.agentSessionID),
-    ),
+    listings
+      .flat()
+      .filter((entry) =>
+        spec.isMainLog(entry.name.split('/').at(-1) ?? '', request.agentSessionID),
+      ),
   );
 
   if (main === null) {
@@ -61,12 +75,7 @@ export async function readSessionLogFiles(
 
   const parts = main.name.split('/');
   const mainName = parts.at(-1) ?? '';
-
-  const where = {
-    home: request.home,
-    folder: [spec.searchFolder, ...parts.slice(0, -1)].join('/'),
-  };
-
+  const where = { home: request.home, folder: parts.slice(0, -1).join('/') };
   const siblingFolder = spec.findSiblingFolder(mainName);
 
   const siblings = await readSiblings(host, spec, where, siblingFolder);

@@ -68,3 +68,27 @@ test.each([
 
   expect([isLogSessionID(id), found]).toStrictEqual([false, null]);
 });
+
+test('it finds a main log in any of the folders the spec searches', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(join(ctx.home, 'archive', 'p9'), { recursive: true });
+  writeFileSync(join(ctx.home, 'archive', 'p9', `${ctx.id}.jsonl`), '{"text":"a"}\n');
+
+  const found = await readSessionLogFiles(
+    ctx.host,
+    {
+      ...ctx.spec,
+      searchFolders: [
+        { folder: 'projects', depth: 2 },
+        { folder: 'archive', depth: 2 },
+      ],
+    },
+    { home: ctx.home, agentSessionID: ctx.id },
+  );
+
+  expect([found?.where, found?.files]).toStrictEqual([
+    { home: ctx.home, folder: 'archive/p9' },
+    [{ name: `${ctx.id}.jsonl`, size: 13, thread: 'main' }],
+  ]);
+});

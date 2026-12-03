@@ -75,3 +75,28 @@ test('it names no log beside the main log', () => {
     ctx.spec.isSiblingLog('auth.json'),
   ]).toStrictEqual([null, false]);
 });
+
+test('it takes a compressed rollout of the session as the main log', () => {
+  const ctx = setupTest();
+
+  expect([
+    ctx.spec.isMainLog(`rollout-2026-10-01T10-00-00-${ctx.id}.jsonl.zst`, ctx.id),
+    ctx.spec.isMainLog(`rollout-2026-10-01T10-00-00-${ctx.id}.jsonl.zst.tmp`, ctx.id),
+    ctx.spec.mainLogPattern(ctx.id),
+  ]).toStrictEqual([true, false, `rollout-*-${ctx.id}.jsonl*`]);
+});
+
+test('it searches the archived sessions as well as the live ones', () => {
+  const ctx = setupTest();
+
+  expect(ctx.spec.searchFolders.map((search) => search.folder)).toStrictEqual([
+    'sessions',
+    'archived_sessions',
+  ]);
+});
+
+test('it names the thread of a compressed main log', () => {
+  const ctx = setupTest();
+
+  expect(ctx.spec.findThread('rollout-x.jsonl.zst', 'rollout-x.jsonl.zst')).toBe('main');
+});

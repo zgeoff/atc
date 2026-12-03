@@ -215,3 +215,15 @@ test('it says how many bytes of logs it left out when a session has more logs th
     10_001,
   ]);
 });
+
+test('it says how many bytes of a compressed log it left out, once', async () => {
+  const ctx = setupTest();
+  const files = { 'rollout-1.jsonl.zst': 'zstd bytes' };
+
+  const first = await loadFullTranscriptPage(ctx.request(files, 50, 262_144, {}));
+  const second = await loadFullTranscriptPage(ctx.request(files, 50, 262_144, first.offsets));
+
+  expect([first.rows.map((row) => row.blocks), first.more, second.rows, second.more]).toStrictEqual(
+    [[[{ type: 'omitted', bytes: 10 }]], false, [], false],
+  );
+});
