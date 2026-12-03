@@ -23,9 +23,9 @@ export interface FleetContext {
   // the bearer's scopes; the stdio server passes all four
   readonly scopes: readonly GrantScope[];
 
-  // The scopes the bearer holds now; null when its access is gone. A call that returns a session's
-  // transcript asks again after it waited, so access revoked during the call stops the data. Unset
-  // for a caller whose access nothing revokes.
+  // The scopes the bearer holds now; null when its access is gone. Each call asks before it runs,
+  // so a revoked grant acts on nothing, and a call that returns data asks again after it waited. An
+  // event stream asks before each item it sends. Unset for a caller whose access nothing revokes.
   readonly readCurrentScopes?: () => Promise<readonly GrantScope[] | null>;
 }
 

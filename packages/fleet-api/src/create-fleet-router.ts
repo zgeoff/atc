@@ -25,6 +25,11 @@ interface FleetRouterOptions<TContract extends ContractRouter<Meta>> {
   readonly clock?: Pick<Clock, 'sleep'>;
 }
 
+// The procedures that hand back what the fleet holds. Every call checks the caller's access before
+// it runs, and a call that waited for its answer checks again before it returns one of these, so a
+// grant revoked meanwhile gets no data.
+const DATA_SCOPES: ReadonlySet<GrantScope> = new Set(['read', 'transcript']);
+
 // One router for the gateway and for one daemon. It runs the operation rules for every front door
 // and reaches the daemons only through the caller it is given. Each procedure keeps the contract's
 // meta and error map, so a refusal reads as an error the procedure declares.
@@ -57,8 +62,10 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
         .$context<FleetContext>()
         .$meta<FleetProcedureMeta>(meta)
         .errors({ ...FLEET_ERROR_MAP, ...def.errorMap })
-        .use((options) => {
+        .use(async (options) => {
           refuseCaller(method, meta, options.context);
+
+          await refuseRevokedCaller(meta, options.context);
 
           return options.next();
         })
@@ -74,7 +81,7 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
 
           const cursor: unknown = isRecord(parsed.data) ? parsed.data['cursor'] : undefined;
 
-          yield* streamFleetEvents({
+          const events = streamFleetEvents({
             caller: opts.caller,
             clock: opts.clock ?? systemClock,
             findItemProblem: (item) => {
@@ -87,6 +94,12 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
             lastEventID: call.lastEventId,
             signal: call.signal,
           });
+
+          for await (const item of events) {
+            await refuseRevokedCaller(meta, call.context);
+
+            yield item;
+          }
         });
 
       putProcedure(tree, entry.path, stream);
@@ -102,8 +115,10 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
       .$context<FleetContext>()
       .$meta<FleetProcedureMeta>(meta)
       .errors({ ...FLEET_ERROR_MAP, ...def.errorMap })
-      .use((options) => {
+      .use(async (options) => {
         refuseCaller(method, meta, options.context);
+
+        await refuseRevokedCaller(meta, options.context);
 
         return options.next();
       })
@@ -133,7 +148,9 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
             throw toFleetError(error);
           });
 
-        await refuseRevokedCaller(meta, context);
+        if (DATA_SCOPES.has(meta.scope)) {
+          await refuseRevokedCaller(meta, context);
+        }
 
         const checked = lenient.safeParse(answer);
 
@@ -169,6 +186,21 @@ function refuseCaller(method: string, meta: FleetProcedureMeta, context: FleetCo
   if (meta.access === 'owner' && context.principal !== null) {
     throw buildFleetError('unauthorized', {
       message: `${method} is open to the daemon's owner only`,
+    });
+  }
+}
+
+async function refuseRevokedCaller(meta: FleetProcedureMeta, context: FleetContext): Promise<void> {
+  if (context.readCurrentScopes === undefined) {
+    return;
+  }
+
+  const current = await context.readCurrentScopes();
+
+  if (current === null || !current.includes(meta.scope)) {
+    throw buildFleetError('insufficient_scope', {
+      message: `this token lacks the ${meta.scope} scope`,
+      data: { required: [meta.scope] },
     });
   }
 }
@@ -212,25 +244,6 @@ function refuseUngrantedAccess(requested: unknown, held: readonly GrantScope[]):
     throw buildFleetError('insufficient_scope', {
       message: `atcAccess grants ${missing.join(', ')}, which this token does not hold`,
       data: { required: missing },
-    });
-  }
-}
-
-// The procedures that hand back what the fleet holds. A call that waited for its answer checks the
-// caller's access again before it returns one of these, so a grant revoked meanwhile gets no data.
-const DATA_SCOPES: ReadonlySet<GrantScope> = new Set(['read', 'transcript']);
-
-async function refuseRevokedCaller(meta: FleetProcedureMeta, context: FleetContext): Promise<void> {
-  if (!DATA_SCOPES.has(meta.scope) || context.readCurrentScopes === undefined) {
-    return;
-  }
-
-  const current = await context.readCurrentScopes();
-
-  if (current === null || !current.includes(meta.scope)) {
-    throw buildFleetError('insufficient_scope', {
-      message: `this token lacks the ${meta.scope} scope`,
-      data: { required: [meta.scope] },
     });
   }
 }

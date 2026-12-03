@@ -230,8 +230,9 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
 
     const launch = bridged ?? { bin: plan.bin, args: plan.args };
 
-    // The agent session whose logs atc reads is one that atc itself launched: the one it resumed,
-    // the one it picked, or the thread its own bridge started. A report from the agent never sets it.
+    // The agent session whose logs atc reads starts as the one atc itself launched: the one it
+    // resumed, the one it picked, or the thread its own bridge started. An agent whose id atc does
+    // not choose gets its id from the first hook report instead.
     const logSessionID =
       typeof spawn.resume === 'string'
         ? spawn.resume

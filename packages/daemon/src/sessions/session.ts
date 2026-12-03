@@ -33,9 +33,9 @@ export interface Session {
   lastDetail?: string;
   agentSessionID?: AgentSessionID;
 
-  // The agent session whose logs a full read or an export takes: the one atc launched, resumed or
-  // bridged itself. A report from the agent never sets it, so a session without one has no logs
-  // that atc reads.
+  // The agent session whose logs a full read or an export takes: the id atc launched, resumed or
+  // bridged, or for an agent whose id atc does not choose, the first id a hook reported. Nothing
+  // changes it once set, and a session without one has no logs that atc reads yet.
   logAgentSessionID?: AgentSessionID;
   agent: AgentID;
   transcriptSource?: string;

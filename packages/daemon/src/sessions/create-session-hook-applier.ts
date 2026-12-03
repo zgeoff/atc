@@ -72,6 +72,20 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
     fleet.emitChange();
   };
 
+  // An agent whose session id atc does not choose reports it in a hook. The first report fixes the
+  // session whose logs atc reads, and no later report moves it. A session that atc launched,
+  // resumed or bridged under its own id already holds one.
+  const lockLogSession = (session: Session, agentSessionID: AgentSessionID): void => {
+    if (
+      session.logAgentSessionID !== undefined ||
+      registry.findSessionAdapter(session)?.takesSessionID === true
+    ) {
+      return;
+    }
+
+    session.logAgentSessionID = agentSessionID;
+  };
+
   // A conversation on another host never resumes on this one, so sessions on different hosts
   // must not share an agent session id.
   const claimRemoteAgentSession = async (
@@ -112,6 +126,8 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
     }
 
     session.agentSessionID = agentSessionID;
+
+    lockLogSession(session, agentSessionID);
     void fleet.tryWriteFleet(session.id);
     callbacks.onEvent('state', session);
     fleet.emitChange();
@@ -148,6 +164,9 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
         void claimRemoteAgentSession(session, ev.agentSessionID);
       } else {
         session.agentSessionID = ev.agentSessionID;
+
+        lockLogSession(session, ev.agentSessionID);
+
         persist = true;
         dirty = true;
       }

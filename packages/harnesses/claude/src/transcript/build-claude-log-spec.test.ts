@@ -61,7 +61,13 @@ test('it takes only the log named for the session id as the main log', () => {
 
 test.each([
   ['a subagent log', 'subagents/agent-a1.jsonl', true],
-  ['a subagent note', 'subagents/agent-a1.meta.json', true],
+  ['a subagent note', 'subagents/agent-a1.meta.json', false],
+  ['a subagent file that is not a log', 'subagents/settings.json', false],
+  ['a file one folder below the subagents', 'subagents/x/credentials.json', false],
+  ['a tool result named for a credential', 'tool-results/auth.json', false],
+  ['a tool result named for a config', 'tool-results/config.toml', false],
+  ['a tool result named for settings', 'tool-results/settings.json', false],
+  ['a tool result with an odd extension', 'tool-results/out-1.sh', false],
   ['a tool result', 'tool-results/out-1.txt', true],
   ['a tool result the agent saved as JSON', 'tool-results/b91ii7g6k.json', true],
   ['a file of another folder', 'skill-gate/state.json', false],

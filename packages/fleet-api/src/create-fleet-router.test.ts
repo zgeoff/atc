@@ -741,3 +741,42 @@ test('it returns a summary read to a caller whose read scope still holds after t
     more: false,
   });
 });
+
+test('it refuses a kill from a caller whose access is gone, before it reaches a daemon', async () => {
+  const caller = buildStubFleetCaller();
+  const ctx = setupTest();
+
+  const client = createRouterClient(ctx.createGatewayRouter(caller), {
+    context: {
+      principal: ctx.principal,
+      scopes: ['kill'],
+      readCurrentScopes: () => Promise.resolve(null),
+    },
+  });
+
+  await expect(client.session.kill({ session: 'a.b.s1' })).rejects.toMatchObject({
+    code: 'insufficient_scope',
+    data: { required: ['kill'] },
+  });
+
+  expect(caller.requests).toStrictEqual([]);
+});
+
+test('it refuses a spawn from a caller that lost the spawn scope, before it reaches a daemon', async () => {
+  const caller = buildStubFleetCaller();
+  const ctx = setupTest();
+
+  const client = createRouterClient(ctx.createGatewayRouter(caller), {
+    context: {
+      principal: ctx.principal,
+      scopes: ['spawn'],
+      readCurrentScopes: () => Promise.resolve(['read']),
+    },
+  });
+
+  await expect(
+    client.session.spawn({ cwd: '/work', idempotencyKey: 'job-1' }),
+  ).rejects.toMatchObject({ code: 'insufficient_scope', data: { required: ['spawn'] } });
+
+  expect(caller.requests).toStrictEqual([]);
+});
