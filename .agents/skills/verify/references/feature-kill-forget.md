@@ -15,14 +15,14 @@ failed. The cleanup lines leave the daemon with no session for the next journey.
 - In the session list, which `ctrl+space` opens, `K` then `y` at `kill wv-kill? · y / n` acts on the
   selected row. The journey sends `K` with `terminal type`, because `terminal press` refuses a
   capital letter.
-- On a live session, it kills the agent. The row stays, marked `○`, and its row in the `fleet` table
-  of the daemon's database, which `db query` reads, gets `exited` 1.
-- On the exited session, send `X`, then `y` at `end wv-kill? · y / n`. The row leaves the list and
-  the `fleet` table. `K` on an exited session ends it too; the journey sends `X`.
+- On a live session, `K` kills the agent. The row stays, marked `○`, and its row in the `fleet`
+  table of the daemon's database, which `db query` reads, gets `exited` 1.
+- On an exited session, `X` then `y` at `end wv-kill? · y / n` ends the session: the row leaves the
+  list and the `fleet` table. `K` on an exited session ends it too; the journey sends `X`.
 
-Spawn only the one session. The list moves exited rows to the bottom, so with a second session the
-`X` would act on the other row. The wait after the kill matches an optional `!` after the `○`, the
-mark of a change the TUI user has not looked at.
+Spawn only the one session. The list moves exited rows to the bottom, so with a second session `X`
+would act on the other row. The `terminal wait --regex` line accepts a `!` after the `○`, the mark
+of a change the TUI user has not looked at.
 
 ## Journey
 

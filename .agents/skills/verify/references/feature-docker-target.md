@@ -25,9 +25,9 @@ Run this journey after the journeys on `local`:
 
 - `up` compiles the atc binary, builds an image with a stand-in `claude`, and writes a fake token
   into the run's sign-in volume.
-- `bun verify` names each Docker object of the run with one prefix, `atcverify<random>-`.
-  `inspect-docker-session` reads only the objects with that prefix, and leaves out the throwaway
-  `run-` containers in which the daemon runs each command on a session's host.
+- Each Docker object of the run has the prefix `atcverify<random>-`. `inspect-docker-session` reads
+  only the objects with that prefix, and leaves out the throwaway `run-` containers in which the
+  daemon runs each command on a session's host.
 - The run's daemon has one execution target in its config, `box`, of the `docker` provider. Each
   action starts its session on `box`. The word "target" in the rest of this file means a verify
   target.

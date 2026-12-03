@@ -104,7 +104,8 @@ How atc is built: the parts, what each one owns, and what holds whatever a calle
 
 ## Design
 
-Designs, each with the spikes behind it.
+Designs and the spikes run for them. Read a design for its status, built or not, and a spike for its
+runs and a recommendation.
 
 - [Codex App Server queue spike](design/codex-app-server-bridge/spikes/server-queue/README.md) —
   whether the App Server's own queue can hold atc messages for Codex sessions, with the runs and a
@@ -112,8 +113,6 @@ Designs, each with the spikes behind it.
 - [Codex read-signal spike](design/codex-app-server-bridge/spikes/read-signal/README.md) — whether
   the Codex App Server bridge can tell that the model read a delivered message, with the runs and a
   recommendation
-- [TUI home screen](design/tui-redesign/home.md) — the quiet home screen drawn through the
-  compositor, with the wordmark sizes and the fleet line
 
 ## Guides
 

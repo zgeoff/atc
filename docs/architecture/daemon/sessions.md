@@ -11,10 +11,11 @@ a structured Agent SDK run with no terminal.
 
 ## State
 
-A session's state comes from its agent's hook reports. Two of the owner's own actions change it too:
-opening the session and submitting a prompt. The agent's hooks report each turn's start, end and
-pending prompt on the reporter socket, the adapter maps each report to one of a closed set of kinds,
-and the session core applies it:
+A session's state comes from its agent's hook reports. Two of the owner's own actions change it too,
+opening the session and submitting a prompt. So does a menu on the screen of a Claude session that
+has not started yet ([waits before the agent starts](#waits-before-the-agent-starts)). The agent's
+hooks report each turn's start, end and pending prompt on the reporter socket, the adapter maps each
+report to one of a closed set of kinds, and the session core applies it:
 
 ```mermaid
 stateDiagram-v2
@@ -112,11 +113,11 @@ Claude Code runs no hook while a dialog it shows before its start waits on the o
 folder-trust check, so no report shows that wait. Until a Claude session reports its start, the
 daemon reads its screen each time the output goes quiet. A menu on the screen moves the session to
 `blocked` and writes a blocked event to the session's events, which an event subscriber sees as the
-session waiting on the owner. A screen without a menu moves it back to `working`. The start report
-ends the screen reads, and it moves a session that the screen put in `blocked` back to `working`,
-since every dialog before the start is answered by then. A session that the screen moved from `done`
-goes back to `done` when the menu leaves the screen and when the start report arrives, with its
-earlier message, because the dialog started no turn.
+session waiting on the owner. When the menu leaves the screen, or the start report arrives, a
+session that was `done` goes back to `done` with its earlier message, because the dialog started no
+turn. Any other session goes to `working`, even one that was `idle`. When the session has already
+sent a status report, the daemon takes its state from the reports instead. The start report also
+ends the screen reads, since every dialog before the start is answered by then.
 [Restoring the fleet](./fleet-and-restore.md#restoring-the-fleet) gives the state a revived session
 comes back in.
 
@@ -215,7 +216,7 @@ machines run remotely, because its options name the API and not the account's or
 them would put every sprites account in one place. Two imp accounts on one imp service are one
 place, because imp's key covers only `url`.
 
-atc hashes the options a rule names the way it hashes a target's options for the target's
+atc hashes the options in a place rule the way it hashes a target's options for the target's
 [identity](../execution/targets.md#binding-to-a-target): keys sorted at every depth by code unit, so
 two daemons with different locales sort alike, then JSON, then sha256. The key keeps the first 16
 hex characters. The place key stays separate from the target's identity, because the identity hashes
@@ -258,7 +259,7 @@ only from a client that names it as the parent. The parent link holds a set of s
   moves the parent's row.
 - It pins with its parent, so a forget that refuses pinned sessions refuses it while the parent is
   pinned, unless the forget comes from the parent itself. A kill of the parent ends its live
-  sub-sessions.
+  sub-sessions, or, on a host that can sleep, suspends them with the host.
 - The set stays one level deep: a spawn whose parent is itself a sub-session lands beside it.
 - The fleet stores the link by the parent's atc session id, so a restore brings the whole set back.
 

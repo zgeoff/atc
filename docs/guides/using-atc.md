@@ -1,7 +1,8 @@
 # Using atc
 
-Run `atc` in a terminal. The first run starts the daemon, which hosts every session you spawn, so
-quitting atc leaves your sessions running.
+Run `atc` in a terminal. The first run starts the daemon, unless a systemd unit runs it as the end
+of this guide says. The daemon hosts every session you spawn, so quitting atc leaves your sessions
+running.
 
 With no session attached, atc shows home. Home shows the `atc` wordmark, a line that counts the
 sessions in your session list and the ones that need you, and the keys you press next:
@@ -205,10 +206,10 @@ signs in with, a coordinating agent calls `atc_session_stop` and then `atc_sessi
 does what `P` does in the list. The stop ends the process, and the adopt starts a new one with the
 conversation resumed. On an imp, the same two calls suspend and resume instead: a stop of a session
 that owns its imp puts the host to sleep with the agent process inside, and the adopt wakes the host
-and attaches that same process, so it keeps the login it started with. One exception: when the
-host's runtime auth moved to a newer revision after that process started, such as through
-`atc_session_auth_rebind`, the adopt ends the process and starts a new one, with the conversation
-resumed, under the new revision's settings.
+and attaches that same process, so it keeps the login it started with. When the host's runtime auth
+moved to a newer revision after that process started, such as through `atc_session_auth_rebind`, the
+adopt instead ends the process and starts a new one, with the conversation resumed, under the new
+revision's settings.
 
 Around a stop and an adopt:
 
@@ -272,9 +273,9 @@ transcript. Set `restoreFleetOnRestart` to `false` to wait for `R` on the home s
 
 After you upgrade atc, home shows `⟳ update ready` below its keys, and `u` restarts the daemon and
 restores the fleet when you are ready. When the running daemon runs an older major version, atc asks
-before it restarts the daemon, since the restart ends every session the daemon hosts. When your
-client is the older side, such as a TUI you opened before the upgrade, atc exits and tells you to
-reopen it, and the daemon keeps running.
+before it restarts the daemon, since the restart ends every local session's process and each running
+turn with it. When your client is the older side, such as a TUI you opened before the upgrade, atc
+exits and tells you to reopen it, and the daemon keeps running.
 
 To restart from a script or from inside a session, run:
 
