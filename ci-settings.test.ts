@@ -63,30 +63,36 @@ test('it gives each slow test of main.yml a slow-tests entry', async () => {
   expect(slowJobs.toSorted()).toStrictEqual(ctx.slowTests.toSorted());
 });
 
-// A release job stops after a failed test job either by the two contains() terms, or by needing
-// the release job to have succeeded, which only runs after every test job passed.
-test('it runs each release job on a push only, after no failed or cancelled job', async () => {
+// A release job runs on a push and never on a dispatch or a schedule, and stops after a failed or
+// cancelled test job by the two contains() terms, by one result check for each test job, or by
+// needing the release job to have succeeded, which only runs after every test job passed.
+test('it runs each release job on a push only', async () => {
   const ctx = await setupTest();
 
-  const noFailure = [
-    "!contains(needs.*.result,'failure')",
-    "!contains(needs.*.result,'cancelled')",
-  ];
+  const conditions = ctx.releaseJobs.map((entry) => entry.condition);
 
-  const unsafe = ctx.releaseJobs
-    .filter(
-      (entry) =>
-        !entry.condition.includes("github.event_name=='push'") ||
-        !entry.condition.includes('!cancelled()') ||
-        !(
-          noFailure.every((term) => entry.condition.includes(term)) ||
-          entry.condition.includes("needs.release.result=='success'")
-        ),
-    )
-    .map((entry) => entry.id);
+  expect(conditions.length).toBeGreaterThan(0);
 
-  expect(ctx.releaseJobs.length).toBeGreaterThan(0);
-  expect(unsafe).toStrictEqual([]);
+  expect(conditions).toSatisfyAll(
+    (condition: string) =>
+      condition.startsWith(`\${{!cancelled()&&github.event_name=='push'&&`) &&
+      condition.split('github.event_name').length === 2 &&
+      !condition.includes('||'),
+  );
+});
+
+test('it stops each release job after a failed or cancelled test job', async () => {
+  const ctx = await setupTest();
+
+  const testIDs = ctx.testJobs.map((entry) => entry.id);
+
+  expect(ctx.releaseJobs.map((entry) => entry.condition)).toSatisfyAll(
+    (condition: string) =>
+      (condition.includes("!contains(needs.*.result,'failure')") &&
+        condition.includes("!contains(needs.*.result,'cancelled')")) ||
+      testIDs.every((id) => condition.includes(`needs.${id}.result=='success'`)) ||
+      condition.includes("needs.release.result=='success'"),
+  );
 });
 
 test('it makes each release job need every test job', async () => {
@@ -99,4 +105,30 @@ test('it makes each release job need every test job', async () => {
     .map((entry) => entry.id);
 
   expect(lacking).toStrictEqual([]);
+});
+
+test('it hands the release the digest of the checksum file that the binaries job outputs', async () => {
+  const binariesText = await Bun.file(
+    join(import.meta.dir, '.github/workflows/binaries.yml'),
+  ).text();
+
+  const mainText = await Bun.file(join(import.meta.dir, '.github/workflows/main.yml')).text();
+
+  const digestOutput = { value: `\${{ jobs.build.outputs.sha256sums }}` };
+
+  const uploadStep = expect.objectContaining({
+    run: 'bun run --silent ci:release-upload',
+    env: expect.objectContaining({
+      BINARIES_SHA256SUMS: `\${{ needs.binaries.outputs.sha256sums }}`,
+    }),
+  });
+
+  expect(parse(binariesText)).toMatchObject({
+    on: { workflow_call: { outputs: { sha256sums: digestOutput } } },
+    jobs: { build: { outputs: { sha256sums: `\${{ steps.build.outputs.sha256sums }}` } } },
+  });
+
+  expect(parse(mainText)).toMatchObject({
+    jobs: { 'ship-release': { steps: expect.arrayContaining([uploadStep]) } },
+  });
 });

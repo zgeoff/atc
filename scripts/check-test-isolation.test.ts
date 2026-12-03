@@ -140,3 +140,21 @@ test('it exits with the code of a gate that fails', async () => {
     },
   );
 });
+
+test('it runs a gate that goes through with-test-home.sh in the home that holds the canaries', async () => {
+  const result = await run([
+    process.execPath,
+    join(import.meta.dir, 'check-test-isolation.ts'),
+    'bash',
+    join(import.meta.dir, 'with-test-home.sh'),
+    'sh',
+    '-c',
+    'cat "$HOME/.claude.json" > /dev/null',
+  ]);
+
+  expect(result.exitCode).toBe(1);
+
+  expect(result.stderr).toMatch(
+    /^test isolation: the gate reached the synthetic live home:\n< \S+\/home\/\.claude\.json [0-9a-f]{64} \d+ \d+\n> \S+\/home\/\.claude\.json [0-9a-f]{64} \d+ \d+\n$/u,
+  );
+});

@@ -136,3 +136,31 @@ test("it points mise at the host's own XDG homes for a command it runs", async (
     stdout: `${join(ctx.directory, 'host-config', 'mise')} ${join(ctx.directory, 'host-data', 'mise')} ${join(ctx.directory, 'host-state', 'mise')} ${join(ctx.directory, 'host-cache', 'mise')}\n`,
   });
 });
+
+test('it runs in the home folder of the directory named by ATC_TEST_HOME_ROOT and leaves that directory', async () => {
+  const ctx = setupTest();
+  const root = join(ctx.directory, 'adopted');
+
+  mkdirSync(root);
+
+  const read = await run(
+    [
+      'bash',
+      join(import.meta.dir, 'with-test-home.sh'),
+      'sh',
+      '-c',
+      'echo "$HOME $ATC_TEST_HOME $ATC_TEST_HOME_ROOT"',
+    ],
+    { cwd: ctx.directory, env: { ...process.env, ATC_TEST_HOME_ROOT: root } },
+  );
+
+  expect({
+    exitCode: read.exitCode,
+    stdout: read.stdout,
+    rootLeft: existsSync(root),
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout: `${join(root, 'home')} ${root} \n`,
+    rootLeft: true,
+  });
+});

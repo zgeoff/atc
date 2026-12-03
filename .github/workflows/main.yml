@@ -56,6 +56,8 @@ jobs:
   #   job. The PR then waits for someone to merge it by hand, so merge stays off.
   # - the run of that merge's push tags the release, and the jobs below attach the binaries,
   #   update the Homebrew formula and publish @atcx/contract and @atcx/client.
+  # A tag whose ship failed needs no run at the tag: each later passed push run ships a release
+  # that lacks its binaries, so the main run never starts another run of itself.
   #
   # Every release job runs on a push only, after every test job passed or was skipped, so a release
   # ships a commit the tests passed. release-please runs on every such run, so the release PR stays
@@ -78,18 +80,20 @@ jobs:
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
-  # Ships the binaries this run built and tested, when this run tagged an atc release. The
-  # gateway's own releases ship nothing: its binary ships with atc's. A newer run's ship waits for
-  # this one to end, and queue: max keeps every waiting run, where the default would replace a
-  # waiting one. Each step replaces what a failed run left, so a re-run of a failed job is safe.
+  # Ships the binaries this run built and tested to the release of the checkout's version, and
+  # writes the Homebrew formula. It needs no tag from this run: it runs after a passed run whose
+  # release job failed too, and a run that finds the release already holds every binary ships
+  # nothing. A release that a run tagged and then failed to ship therefore gets its binaries from
+  # the next passed push run, which no tag output could tell it to do. The gateway's own releases
+  # ship nothing: its binary ships with atc's. A newer run's ship waits for this one to end, and
+  # queue: max keeps every waiting run, where the default would replace a waiting one. Each step
+  # replaces what a failed run left, so a re-run of a failed job is safe.
   ship-release:
     needs: [pick-tests, checks, binaries, release]
     if: >-
-      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled') && needs.release.result == 'success' &&
-      needs.release.outputs.releases_created == 'true' &&
-      contains(fromJSON(needs.release.outputs.release-outputs || '{}').paths_released || '["."]',
-      '"."') }}
+      ${{ !cancelled() && github.event_name == 'push' && needs.pick-tests.result == 'success' &&
+      needs.checks.result == 'success' && needs.binaries.result == 'success' && needs.release.result
+      != 'cancelled' }}
     environment: release
     concurrency:
       group: main-release
@@ -151,8 +155,9 @@ jobs:
   publish:
     needs: [pick-tests, checks, binaries, release]
     if: >-
-      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled') && needs.release.result == 'success' }}
+      ${{ !cancelled() && github.event_name == 'push' && needs.pick-tests.result == 'success' &&
+      needs.checks.result == 'success' && needs.binaries.result == 'success' && needs.release.result
+      != 'cancelled' }}
     concurrency:
       group: main-publish
       cancel-in-progress: false
@@ -165,22 +170,21 @@ jobs:
       artifact: npm-tarballs-${{ github.sha }}
       packed: ${{ needs.binaries.outputs.packed }}
 
-  # GitHub marks each new release as latest, and install.sh downloads the
-  # latest one. A release branch's release takes the mark too, and its
-  # workflow runs this job in the same group, so the last run reads the final
-  # state. GitHub keeps one pending run per group, and a run that replaces a
-  # pending one reads the same state later, so one group serves every branch.
-  # A gateway release takes the mark as well and ships nothing, so a run that
-  # tagged any release runs this job, even after a failed ship: it needs
-  # ship-release only to run after it.
+  # GitHub marks each new release as latest, and install.sh downloads the latest one. A release
+  # branch's release takes the mark too, and its workflow runs this job in the same group, so the
+  # last run reads the final state. queue: max keeps every waiting run, so none is replaced before
+  # it reads. A gateway release takes the mark as well and ships nothing, so a run that tagged any
+  # release runs this job, even after a failed ship: it needs ship-release only to run after it.
   latest-release:
     needs: [pick-tests, checks, binaries, release, ship-release]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && needs.release.result == 'success' &&
       needs.release.outputs.releases_created == 'true' }}
+    environment: release
     concurrency:
-      group: atc-latest-release
+      group: main-latest-release
       cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

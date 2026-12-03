@@ -53,11 +53,14 @@ The `publish` job of `main.yml` publishes `@atcx/contract` and `@atcx/client` th
 publishing, so no npm token exists. npm takes the job's GitHub identity in place of one, and records
 where the package was built.
 
-1. On npmjs.com, open the `@atcx/contract` package settings.
+For each of `@atcx/contract` and `@atcx/client`:
+
+1. On npmjs.com, open the package's settings.
 2. Add a trusted publisher of type GitHub Actions, with the repository `zgeoff/atc`, the workflow
    file `main.yml` and the environment `release`.
-3. Run `npm trust list @atcx/contract`. Expect one entry for `zgeoff/atc` and `main.yml`.
+3. Run `npm trust list <package>`. Expect one entry for `zgeoff/atc` and `main.yml`.
 
+Without the entry on `@atcx/client`, the publish of the client fails after the contract's goes out.
 Publish a new package by hand once before step 1, because npm sets a trusted publisher only on a
 package that exists.
 
@@ -81,11 +84,13 @@ package that exists.
   2. Merge a commit with the footer `Release-As: <next patch version>`.
   3. Merge no pull request that changes `.github/workflows/` until the new release PR has merged and
      its run has tagged it.
-- **The release is tagged, but its binaries, formula or npm package are missing.** Re-run the failed
-  job of the release's run. Each ship step replaces what the failed run left, and the publish skips
-  a version npm holds already, so a re-run is safe. The next passed push run publishes a package
-  version that npm still lacks. A re-run of a failed job uses the workflow file of the original
-  commit, so it cannot help when the failure is deterministic: fix it, then cut the next release.
+- **The release is tagged, but its binaries, formula or npm package are missing.** Wait for the next
+  passed push run, or re-run the failed job. The `ship-release` and `publish` jobs run on each
+  passed push run, whether or not that run tagged anything, and they ship what the tagged version
+  lacks: `ship-release` attaches the binaries when the release holds fewer than the run built, and
+  `publish` sends each package version that npm lacks. Each step replaces what the failed run left,
+  so a re-run is safe. A re-run of a failed job uses the workflow file of the original commit, so it
+  cannot help when the failure is deterministic: fix it, then merge a commit.
 
 - **A release needs a specific version.** Put `Release-As: <version>` in the footer of a commit that
   lands on `main`. A squash merge takes the footer from the squash body, so pass it there:

@@ -29,7 +29,7 @@ scripts:
 # @atcx/client runs on Node 22 and later, so the packed-package check runs on the oldest Node it
 # supports
 node-version: 22
-timeout-minutes: 25
+timeout-minutes: 24
 
 slow-tests:
   # builds the 4 binaries and the npm tarballs that ship, so it never skips

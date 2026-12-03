@@ -14,6 +14,8 @@ interface ReleaseUpload {
 }
 
 const MANIFEST_SCHEMA = z.object({ version: z.string().min(1) });
+const ASSET_SCHEMA = z.object({ name: z.string() });
+const RELEASE_SCHEMA = z.object({ assets: z.array(ASSET_SCHEMA) });
 
 export async function runReleaseUpload(upload: ReleaseUpload): Promise<void> {
   const manifestJSON: unknown = await Bun.file(join(upload.root, 'package.json')).json();
@@ -27,7 +29,34 @@ export async function runReleaseUpload(upload: ReleaseUpload): Promise<void> {
 
   await verifyBinaries(upload.root, upload.checksumsDigest, binaries);
 
-  await $`gh release upload ${`@zgeoff/atc@${manifest.version}`} ${binaries} dist/SHA256SUMS --clobber --repo ${upload.repository}`
+  const tag = `@zgeoff/atc@${manifest.version}`;
+
+  const view = await $`gh release view ${tag} --repo ${upload.repository} --json assets`
+    .env({ ...upload.env })
+    .nothrow()
+    .quiet();
+
+  if (view.exitCode !== 0) {
+    if (!view.stderr.toString().includes('release not found')) {
+      throw new Error(`gh release view ${tag} failed: ${view.stderr.toString().trim()}`);
+    }
+
+    process.stdout.write(`no release ${tag} yet; nothing to attach\n`);
+
+    return;
+  }
+
+  const viewed: unknown = JSON.parse(view.stdout.toString());
+  const assets = RELEASE_SCHEMA.parse(viewed);
+  const wanted = [...binaries, 'dist/SHA256SUMS'].map((path) => path.replace(/^dist\//u, ''));
+
+  if (wanted.every((name) => assets.assets.some((asset) => asset.name === name))) {
+    process.stdout.write(`release ${tag} already holds every binary\n`);
+
+    return;
+  }
+
+  await $`gh release upload ${tag} ${binaries} dist/SHA256SUMS --clobber --repo ${upload.repository}`
     .cwd(upload.root)
     .env({ ...upload.env });
 }
@@ -57,6 +86,12 @@ async function verifyBinaries(
         return [name.replace(/^\*/u, ''), digest] as const;
       }),
   );
+
+  const missing = [...listed.keys()].filter((name) => !binaries.includes(`dist/${name}`));
+
+  if (missing.length > 0) {
+    throw new Error(`dist/SHA256SUMS lists ${missing.join(', ')}, which the download lacks`);
+  }
 
   for (const binary of binaries) {
     const name = binary.replace(/^dist\//u, '');
