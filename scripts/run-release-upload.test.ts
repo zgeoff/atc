@@ -157,7 +157,7 @@ test('it uploads nothing when the release of the checkout version does not exist
   expect(existsSync(ctx.calls)).toBeFalse();
 });
 
-test('it refuses a download that lacks a binary the checksum file lists', async () => {
+test('it refuses a download that lacks a binary the checksum file lists', () => {
   const ctx = setupTest();
 
   writeFileSync(join(ctx.root, 'package.json'), JSON.stringify({ version: '4.2.0' }));
@@ -166,7 +166,7 @@ test('it refuses a download that lacks a binary the checksum file lists', async 
 
   rmSync(join(ctx.root, 'dist', 'atc-linux-arm64'));
 
-  await expect(
+  expect(
     runReleaseUpload({
       root: ctx.root,
       repository: 'example/tower',
@@ -194,14 +194,14 @@ test('it refuses a checkout whose dist holds no binary', () => {
   ).rejects.toThrow(/no binaries match dist\/atc-\*/u);
 });
 
-test('it refuses a checksum file that is not the one the build job output', async () => {
+test('it refuses a checksum file that is not the one the build job output', () => {
   const ctx = setupTest();
 
   writeFileSync(join(ctx.root, 'package.json'), JSON.stringify({ version: '4.2.0' }));
 
   ctx.writeBinaries({ 'atc-linux-x64': 'one' });
 
-  await expect(
+  expect(
     runReleaseUpload({
       root: ctx.root,
       repository: 'example/tower',
@@ -213,7 +213,7 @@ test('it refuses a checksum file that is not the one the build job output', asyn
   expect(existsSync(ctx.calls)).toBeFalse();
 });
 
-test('it refuses a binary that differs from its line in the checksum file', async () => {
+test('it refuses a binary that differs from its line in the checksum file', () => {
   const ctx = setupTest();
 
   writeFileSync(join(ctx.root, 'package.json'), JSON.stringify({ version: '4.2.0' }));
@@ -222,7 +222,7 @@ test('it refuses a binary that differs from its line in the checksum file', asyn
 
   writeFileSync(join(ctx.root, 'dist', 'atc-linux-x64'), 'swapped');
 
-  await expect(
+  expect(
     runReleaseUpload({
       root: ctx.root,
       repository: 'example/tower',
@@ -258,7 +258,7 @@ test('it exits 1 and names the refusal when the checkout it runs in holds no bin
   );
 });
 
-test('it fails and names an older release that lacks binaries, after it ships the checkout version', async () => {
+test('it fails and names an older release that lacks binaries, after it ships the checkout version', () => {
   const ctx = setupTest();
 
   writeFileSync(join(ctx.root, 'package.json'), JSON.stringify({ version: '4.2.0' }));
@@ -269,7 +269,7 @@ test('it fails and names an older release that lacks binaries, after it ships th
   ctx.writeReleaseAssets('4.0.0', ['atc-linux-x64', 'SHA256SUMS']);
   ctx.writeReleaseAssets('4.3.0', []);
 
-  await expect(
+  expect(
     runReleaseUpload({
       root: ctx.root,
       repository: 'example/tower',
