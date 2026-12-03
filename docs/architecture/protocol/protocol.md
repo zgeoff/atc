@@ -154,10 +154,10 @@ Inside one major version every change to a procedure, an input field, an answer 
 additive, and `bun run check:contract-compat` fails a pull request that is not. A peer ignores an
 answer field it does not know, a client skips an event kind it does not know, and the daemon drops a
 field it does not know from the top level of any call but the hello. A new input field that changes
-what a call does needs a feature in the hello answer, so a client checks the daemon's features
-before it sends the field ([the published contract](./contract.md#checking-a-daemon)). A client
-offers every tool and input whatever the daemon serves, and a call that needs a missing feature
-fails with `feature_missing`.
+what a call does needs a feature in the hello answer, so the client library checks the daemon's
+features before it sends the field ([the published contract](./contract.md#checking-a-daemon)). The
+MCP server offers every tool and input whatever the daemon serves. When a call needs a feature the
+daemon lacks, the client library fails it with `feature_missing` and sends nothing.
 
 The hello also carries a protocol number, `PROTOCOL_V`. It stays 15 until the next major release
 drops it, and the daemon refuses a hello that holds another number. Each event holds it as

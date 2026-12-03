@@ -140,10 +140,11 @@ conversation, or may already have answered it, so a second delivery would repeat
 its sender a second answer. A message still queued stays queued, and the revived process's tap takes
 it.
 
-The mod writes the answer notice of a message marked `session_ended` with a body that asks its
-sender to send the message again. When a live fleet row on a remote target holds the same agent
-session id, the daemon touches only the messages sent to the local session's own atc id, because
-that row's session may still run there and hold its own.
+The mod, or for a Codex session on an App Server the session's bridge in the daemon, writes the
+answer notice of a message marked `session_ended` with a body that asks its sender to send the
+message again. When a live fleet row on a remote target holds the same agent session id, the daemon
+touches only the messages sent to the local session's own atc id, because that row's session may
+still run there and hold its own.
 
 These ends mark nothing, because the process may still run:
 

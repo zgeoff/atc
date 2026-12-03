@@ -12,7 +12,8 @@ atc writes into an agent's config in these cases:
 - A local Claude Code launch that opts into clone trust adds one folder-trust entry to the owner's
   Claude Code config ([Claude Code](#claude-code)).
 - Every local Claude Code launch adds a folder-trust entry for the session's own scratch folder to
-  that config ([Claude Code](#claude-code)).
+  that config, or to the `.claude.json` in the `CLAUDE_CONFIG_DIR` that a gateway entry sets
+  ([Claude Code](#claude-code)).
 
 [Adapters](./adapters.md) covers the adapter each agent runs through, and
 [messages](../protocol/messages.md) covers the inbox the `atc-bridge` mod serves.

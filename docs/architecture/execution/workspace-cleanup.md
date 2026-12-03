@@ -57,9 +57,10 @@ config names, since `git status` would start it. It refuses a directory that is 
 checkout holding the row's commit, and the forget then keeps it. A directory already gone gives
 `none`. The script prints every line from one table of fields in `run-workspace-check.ts`, the
 per-ref and detached-HEAD counts included, and the schema that reads the lines comes from the same
-table. An answer that lacks one of the five count lines, or holds a label the table does not name,
-keeps the directory as unchecked. The schema takes any number of branch, tag and notes lines and at
-most one detached-HEAD line, so a missing one goes unnoticed.
+table. When the answer leaves out the count for any of the checks above, or holds a label the table
+does not name, atc can't tell what the directory holds, so it keeps it as unchecked. The schema
+takes any number of branch, tag and notes lines and at most one detached-HEAD line, so a missing one
+goes unnoticed.
 
 | Case                                                    | Workspace                        |
 | ------------------------------------------------------- | -------------------------------- |
