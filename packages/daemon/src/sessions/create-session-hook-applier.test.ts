@@ -47,9 +47,9 @@ async function setupTest(config: SetupTestConfig) {
       tryWriteFleet: (id) => {
         writes.push(id);
 
-        return Promise.resolve();
+        return Promise.resolve(true);
       },
-      tryUpdateFleetEntry: () => Promise.resolve(),
+      tryUpdateFleetEntry: () => Promise.resolve(true),
     },
     store,
     callbacks: { onEvent: () => {}, findRecords: () => null, log: () => {} },
