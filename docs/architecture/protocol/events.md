@@ -87,11 +87,13 @@ the cursor of the next chunk. The first call takes the archive, so a session tha
 changes nothing in it, and each later call reads the same archive. The daemon finds the files from
 its own record of the agent and the one session id it stored: the id atc launched, resumed or
 bridged, or for an agent whose id atc does not choose, the first id a hook reported, which no later
-report changes. It never takes a path from a hook or a guest. It lists only regular files, never a
-link, below a folder it checked on the host. For Claude the archive holds the session's log and its
-subagent logs and tool results, and for Codex the session's log. Only a log file or a tool result
-file is allowed, so it holds no credential, config, settings, plugin or scratch file. A session with
-no stored id fails the export with `unsupported_operation` and `problem` `no_log`.
+report changes. A Claude launch that opens Claude's own session picker gets an id from atc too: atc
+drops any configured flag that would pick another conversation, and Claude forks the one the owner
+picks into that id. It never takes a path from a hook or a guest. It lists only regular files, never
+a link, below a folder it checked on the host. For Claude the archive holds the session's log and
+its subagent logs and tool results, and for Codex the session's log. Only a log file or a tool
+result file is allowed, so it holds no credential, config, settings, plugin or scratch file. A
+session with no stored id fails the export with `unsupported_operation` and `problem` `no_log`.
 
 An export is bounded. Logs past the size limit fail with `unsupported_operation` and `problem`
 `export_too_large`, which names the size. A caller builds a few exports at once and gets

@@ -227,6 +227,30 @@ test('it records the session it resumes as the one whose logs it reads', async (
   expect(session.logAgentSessionID).toBe(resumed);
 });
 
+test('it starts a picker launch of an agent that takes a session id under an id it picked, and records that id for its logs', async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+  const adapter = buildStubHarnessAdapter({ takesSessionID: true });
+
+  const ctx = await setupTest({
+    adapters: [adapter],
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  const session = await ctx.spawner.spawn({
+    cwd: ctx.directory,
+    name: 'work',
+    prompt: '',
+    cols: 120,
+    rows: 40,
+    resume: true,
+  });
+
+  const launched = adapter.spawns[0]?.opts.launchSessionID;
+
+  expect(launched).toBeString();
+  expect(session.logAgentSessionID).toBe(launched);
+});
+
 test('it records no session for the logs of an agent that takes no session id', async () => {
   const provider = buildStubMemoryProvider({ kind: 'local-pty' });
   const adapter = buildStubHarnessAdapter();

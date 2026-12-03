@@ -40,3 +40,44 @@ test('it passes no session id to a launch that resumes one', () => {
   expect(args).not.toContain('--session-id');
   expect(args.slice(-2)).toStrictEqual(['--resume', 'a-old']);
 });
+
+test('it forks a picker launch into the session id atc picked', () => {
+  const ctx = setupTest();
+
+  const args = buildClaudeArgs(
+    [],
+    { prompt: '', resume: true, launchSessionID: toAgentSessionID('a-picked') },
+    ctx.paths,
+  );
+
+  expect(args).toStrictEqual([
+    '--session-id',
+    'a-picked',
+    '--settings',
+    '/tmp/settings.json',
+    '--plugin-dir',
+    '/tmp/bridge',
+    '--resume',
+    '--fork-session',
+  ]);
+});
+
+test('it drops the configured flags that would pick another conversation from a launch under an id atc picked', () => {
+  const ctx = setupTest();
+
+  const args = buildClaudeArgs(
+    ['--verbose', '--continue', '--session-id', 'a-configured', '-r', 'a-other', '--fork-session'],
+    { prompt: '', resume: false, launchSessionID: toAgentSessionID('a-picked') },
+    ctx.paths,
+  );
+
+  expect(args).toStrictEqual([
+    '--verbose',
+    '--session-id',
+    'a-picked',
+    '--settings',
+    '/tmp/settings.json',
+    '--plugin-dir',
+    '/tmp/bridge',
+  ]);
+});

@@ -487,7 +487,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
             rows: options.rows,
             resume: options.resume ?? false,
             launchSessionID:
-              adapter.takesSessionID === true && (options.resume ?? false) === false
+              adapter.takesSessionID === true && typeof options.resume !== 'string'
                 ? toAgentSessionID(randomUUID())
                 : null,
             namedBy: options.namedBy ?? 'auto',
