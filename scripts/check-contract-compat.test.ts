@@ -56,6 +56,13 @@ async function setupTest() {
   return {
     writeContract,
     writeCloneMirror,
+    writeEvent: async (title: string) => {
+      const path = join(directory, 'event.json');
+
+      await Bun.write(path, JSON.stringify({ pull_request: { title } }));
+
+      return path;
+    },
     tag: (name: string) => git('tag', name),
     commit: async (message: string) => {
       await git('add', '-A');
@@ -63,7 +70,7 @@ async function setupTest() {
     },
     check: (env: Record<string, string> = {}) =>
       run([process.execPath, join(import.meta.dir, 'check-contract-compat.ts'), directory], {
-        env: { ...process.env, ...env },
+        env: { ...process.env, PR_TITLE: '', GITHUB_EVENT_PATH: '', ...env },
       }),
   };
 }
@@ -134,6 +141,30 @@ test('it passes a removed field when the pull request title marks a breaking cha
   const checked = await ctx.check({ PR_TITLE: 'feat(contract)!: drop a field' });
 
   expect(checked).toMatchObject({ exitCode: 0 });
+});
+
+test('it reads the pull request title from the event payload when PR_TITLE is unset', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeContract('cwd: z.string()');
+  await ctx.commit('refactor: drop a field');
+
+  const eventPath = await ctx.writeEvent('feat(contract)!: drop a field');
+  const checked = await ctx.check({ GITHUB_EVENT_PATH: eventPath });
+
+  expect(checked).toMatchObject({ exitCode: 0 });
+});
+
+test('it fails a removed field when the event payload title marks no breaking change', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeContract('cwd: z.string()');
+  await ctx.commit('refactor: drop a field');
+
+  const eventPath = await ctx.writeEvent('refactor: drop a field');
+  const checked = await ctx.check({ GITHUB_EVENT_PATH: eventPath });
+
+  expect(checked).toMatchObject({ exitCode: 1 });
 });
 
 test('it fails a removed event kind', async () => {

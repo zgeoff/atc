@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { FEATURE_INPUT_FIELDS } from '@atcx/contract/light';
@@ -12,6 +12,10 @@ import { pickContractCompatFailures } from './pick-contract-compat-failures';
 const TAG_PATTERN = '@zgeoff/atc@*';
 const SOURCE = 'packages/contract/src';
 const PROCEDURE_SCHEMAS = z.object({ input: z.unknown(), output: z.unknown() });
+
+const EVENT_SCHEMA = z.looseObject({
+  pull_request: z.looseObject({ title: z.string() }).optional(),
+});
 
 const SCHEMAS = z.object({
   procedures: z.record(z.string(), PROCEDURE_SCHEMAS),
@@ -46,7 +50,7 @@ async function main(): Promise<void> {
     const before = await readSchemas(root, oldSource);
     const after = await readSchemas(root, newSource);
 
-    const messages = [process.env['PR_TITLE'] ?? '', ...(await readCommitMessages(root, tag))];
+    const messages = [readPullRequestTitle(process.env), ...(await readCommitMessages(root, tag))];
 
     const failures = pickContractCompatFailures(
       collectContractChanges(before, after),
@@ -66,6 +70,26 @@ async function main(): Promise<void> {
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+}
+
+// The shared checks workflow sets no PR_TITLE, so a pull request run reads its title from the
+// event payload that GitHub writes for every run.
+function readPullRequestTitle(env: Readonly<Record<string, string | undefined>>): string {
+  const title = env['PR_TITLE'];
+
+  if (title !== undefined && title !== '') {
+    return title;
+  }
+
+  const eventPath = env['GITHUB_EVENT_PATH'];
+
+  if (eventPath === undefined || !existsSync(eventPath)) {
+    return '';
+  }
+
+  const event = EVENT_SCHEMA.safeParse(JSON.parse(readFileSync(eventPath, 'utf8')));
+
+  return event.success ? (event.data.pull_request?.title ?? '') : '';
 }
 
 async function readLatestTag(root: string): Promise<string | null> {

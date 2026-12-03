@@ -1,0 +1,36 @@
+# The repo's CI settings: the package scripts every PR and every main run must pass, how they run,
+# and when each slow test in main.yml runs. The scripts run in this order and stop at the first
+# failure, so the quick static checks come first.
+scripts:
+  - deadcode
+  - check:imports
+  - check:daemon-sockets
+  - check:manifests
+  - check:agent-hooks
+  - check:reach
+  - check:bundle
+  - check:contract
+  - check:contract-compat
+  - check:published-packages
+  - check:disable-baseline
+  - check:raw-escapes
+  - check:source-entries
+  - format:check
+  - check:guest-scripts
+  - lint:full
+  - lint:mods
+  - verify:lint
+  - typecheck
+  # the unit suite, once, inside the canary test home
+  - ci:test
+  # the Claude Code mod and the Codex bridge, against the pinned builds of both CLIs
+  - ci:bridges
+
+# @atcx/client runs on Node 22 and later, so the packed-package check runs on the oldest Node it
+# supports
+node-version: 22
+timeout-minutes: 25
+
+slow-tests:
+  # builds the 4 binaries and the npm tarballs that ship, so it never skips
+  binaries: always

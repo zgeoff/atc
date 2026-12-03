@@ -35,3 +35,9 @@ for target in "${targets[@]}"; do
 done
 
 (cd dist && shasum -a 256 atc-* > SHA256SUMS)
+
+# The release checks the checksum file against this digest before it attaches
+# the binaries, so the bytes it ships are the bytes this run built and tested.
+if [ -n "${GITHUB_OUTPUT:-}" ]; then
+  echo "sha256sums=$(shasum -a 256 dist/SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+fi
