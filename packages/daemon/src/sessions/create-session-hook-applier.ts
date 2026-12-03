@@ -73,9 +73,13 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
   };
 
   // An agent whose session id atc does not choose reports it in a hook. The first report fixes the
-  // session whose logs atc reads, and no later report moves it.
+  // session whose logs atc reads, and no later report moves it. A remote session's first report
+  // waits on a store check, and until that check ends no other report may take the log session.
+  const pendingLogClaims = new Set<Session['id']>();
+
   const isLogSessionOpen = (session: Session): boolean =>
     session.logAgentSessionID === undefined &&
+    !pendingLogClaims.has(session.id) &&
     registry.findSessionAdapter(session)?.takesSessionID !== true;
 
   const lockLogSession = (session: Session, agentSessionID: AgentSessionID): void => {
@@ -90,6 +94,12 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
     session: Session,
     agentSessionID: AgentSessionID,
   ): Promise<void> => {
+    const isFirstReport = isLogSessionOpen(session);
+
+    if (isFirstReport) {
+      pendingLogClaims.add(session.id);
+    }
+
     let isHeldElsewhere = true;
 
     try {
@@ -109,9 +119,15 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
       callbacks.log(
         `session ${session.id} could not check agent session ${agentSessionID}: ${String(error)}`,
       );
+    } finally {
+      if (isFirstReport) {
+        pendingLogClaims.delete(session.id);
+      }
     }
 
-    if (session.agentSessionID === agentSessionID) {
+    const isLocking = isFirstReport && session.logAgentSessionID === undefined;
+
+    if (session.agentSessionID === agentSessionID && !isLocking) {
       return;
     }
 
@@ -125,7 +141,10 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
 
     session.agentSessionID = agentSessionID;
 
-    lockLogSession(session, agentSessionID);
+    if (isLocking) {
+      session.logAgentSessionID = agentSessionID;
+    }
+
     void fleet.tryWriteFleet(session.id);
     callbacks.onEvent('state', session);
     fleet.emitChange();
