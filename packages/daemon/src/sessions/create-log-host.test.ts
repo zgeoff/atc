@@ -1,7 +1,16 @@
 import { expect, test } from 'bun:test';
-import { linkSync, mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  linkSync,
+  mkdirSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
+import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { spawnSync } from 'bun';
 import { createLogHost } from './create-log-host';
@@ -260,4 +269,17 @@ test('it reads nothing of a file that has another hard link', async () => {
   );
 
   expect(window).toBeNull();
+});
+
+test('it fails a listing that cannot read a folder below it', () => {
+  const ctx = setupTest();
+  const closed = join(ctx.home, 'projects', 'p1', 'notes');
+
+  writeFileSync(join(ctx.home, 'projects', 'p1', 's1.jsonl'), 'abc\n');
+  chmodSync(closed, 0o000);
+  registerTestCleanup(() => chmodSync(closed, 0o755));
+
+  const listed = ctx.host.listFiles({ home: ctx.home, folder: 'projects' }, 3, '*.jsonl');
+
+  expect(listed).rejects.toThrow('the session log could not be read');
 });

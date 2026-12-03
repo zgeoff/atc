@@ -273,7 +273,7 @@ async function readArchive(located: LocatedLogs): Promise<Uint8Array> {
 
       const window = await located.host.readWindow(located.where, file.name, offset, length);
 
-      if (window === null) {
+      if (window === null || window.bytes.length < length) {
         throw new AtcError('host_unavailable', 'a log of the session went away during the export');
       }
 
@@ -284,10 +284,6 @@ async function readArchive(located: LocatedLogs): Promise<Uint8Array> {
       }
 
       parts.push(window.bytes);
-
-      if (window.bytes.length < length) {
-        break;
-      }
 
       offset += length;
     }

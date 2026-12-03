@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { linkSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { AgentAdapter, ExecutionProvider } from '@atc/plugin-api';
@@ -15,6 +15,7 @@ import { buildStubLocalProvider } from '../test-utils/build-stub-local-provider'
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { buildTestLogSpec } from '../test-utils/build-test-log-spec';
 import { createLogExports } from './create-log-exports';
+import { READ_LOG_FILE_SCRIPT } from './create-log-host';
 import { createSessionLogs } from './create-session-logs';
 
 function setupTest() {
@@ -85,6 +86,18 @@ function setupTest() {
       buildMockAgentAdapter({ logFiles: buildTestLogSpec(remoteHome) }),
     ),
     unsupported: readService(buildStubLocalProvider(), buildMockAgentAdapter()),
+    shrinking: readService(
+      buildStubLocalProvider({
+        runCommand: (spec) => {
+          if (spec.argv[2] === READ_LOG_FILE_SCRIPT) {
+            truncateSync(join(localFolder, `${agent}.jsonl`), 2);
+          }
+
+          return runLocalCommand(spec);
+        },
+      }),
+      buildMockAgentAdapter({ logFiles: buildTestLogSpec(localHome) }),
+    ),
     failing: readService(
       buildStubMemoryProvider({
         kind: 'remote',
@@ -354,6 +367,16 @@ test('it leaves a hard-linked log out of an export', async () => {
     `${ctx.agent}.jsonl`,
     `${ctx.agent}/notes/sub-1.jsonl`,
   ]);
+});
+
+test('it fails an export when a log shrinks after the listing', () => {
+  const ctx = setupTest();
+
+  ctx.writeLogs(ctx.localFolder);
+
+  const outcome = ctx.shrinking.exportSessionLog(ctx.session, 'owner', null);
+
+  expect(outcome).rejects.toMatchObject({ code: 'host_unavailable' });
 });
 
 test('it refuses to export a session that has no log yet', () => {

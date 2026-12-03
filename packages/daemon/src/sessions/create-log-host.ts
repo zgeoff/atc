@@ -30,8 +30,7 @@ done`;
 // follows a link, so a link is no regular file and never appears. A file with a second hard link
 // may be a file from elsewhere, so it never appears either.
 export const LIST_LOG_FILES_SCRIPT = `${ENTER_FOLDERS}
-find . -mindepth 1 -maxdepth "$3" -type f -links 1 -name "$4" -exec wc -c {} +
-exit 0`;
+find . -mindepth 1 -maxdepth "$3" -type f -links 1 -name "$4" -exec wc -c {} + || exit 1`;
 
 // Reads whole blocks of one file from the folder the steps above entered. The file opens once,
 // right after its type check, and the checks that follow compare the open file with the name, so a
