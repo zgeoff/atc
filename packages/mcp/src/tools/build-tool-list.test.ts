@@ -61,6 +61,7 @@ test('it lists an output schema for every tool whose result is data', () => {
     'atc_spawn_options_get',
     'atc_session_get',
     'atc_transcript_read',
+    'atc_session_export',
     'atc_events_read',
     'atc_message_send',
     'atc_message_get',

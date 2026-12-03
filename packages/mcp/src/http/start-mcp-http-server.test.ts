@@ -140,7 +140,7 @@ test('it advertises public clients with PKCE, issuer responses, and no registrat
     authorization_endpoint: `${ctx.origin}/oauth2/authorize`,
     token_endpoint: `${ctx.origin}/oauth2/token`,
     revocation_endpoint: `${ctx.origin}/oauth2/revoke`,
-    scopes_supported: ['read', 'message', 'spawn', 'kill', 'offline_access'],
+    scopes_supported: ['read', 'message', 'spawn', 'kill', 'transcript', 'offline_access'],
     response_types_supported: ['code'],
     grant_types_supported: ['authorization_code', 'refresh_token'],
     code_challenge_methods_supported: ['S256'],
@@ -167,7 +167,7 @@ test.each([
   expect(metadata).toMatchObject({
     resource: `${ctx.origin}/mcp`,
     authorization_servers: [ctx.origin],
-    scopes_supported: ['read', 'message', 'spawn', 'kill'],
+    scopes_supported: ['read', 'message', 'spawn', 'kill', 'transcript'],
   });
 
   expect(Object.keys(metadata)).toSatisfyAll((key: string) => !key.startsWith('dpop_'));

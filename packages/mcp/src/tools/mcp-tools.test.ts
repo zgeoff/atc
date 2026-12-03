@@ -144,9 +144,9 @@ test('it rejects an agents result whose installed flag is not a boolean', () => 
   expect(parsed.error?.issues).toPartiallyContain({ path: ['agents', 0, 'installed'] });
 });
 
-test('it gives every tool one of the four scopes', () => {
+test('it gives every tool one of the five scopes', () => {
   expect(MCP_TOOLS).toSatisfyAll((tool: (typeof MCP_TOOLS)[number]) =>
-    ['read', 'message', 'spawn', 'kill'].includes(tool.scope),
+    ['read', 'message', 'spawn', 'kill', 'transcript'].includes(tool.scope),
   );
 });
 
@@ -189,6 +189,12 @@ test('it gives each tool its scope and safety hints as the tool table lists them
     atc_session_scope_add: {
       scope: 'spawn',
       readOnlyHint: false,
+      destructiveHint: false,
+      openWorldHint: false,
+    },
+    atc_session_export: {
+      scope: 'transcript',
+      readOnlyHint: true,
       destructiveHint: false,
       openWorldHint: false,
     },
@@ -294,10 +300,10 @@ test('it marks every read-scoped tool read-only', () => {
   );
 });
 
-test('it marks no tool outside the read scope read-only', () => {
-  expect(MCP_TOOLS.filter((tool) => tool.scope !== 'read')).toSatisfyAll(
-    (tool: (typeof MCP_TOOLS)[number]) => !tool.annotations.readOnlyHint,
-  );
+test('it marks no tool outside the read and transcript scopes read-only', () => {
+  expect(
+    MCP_TOOLS.filter((tool) => tool.scope !== 'read' && tool.scope !== 'transcript'),
+  ).toSatisfyAll((tool: (typeof MCP_TOOLS)[number]) => !tool.annotations.readOnlyHint);
 });
 
 test('it gives each tool the scope the MCP architecture doc lists for it', async () => {
@@ -616,4 +622,73 @@ test('it says that an agent whose Escape dismisses no menu refuses key escape', 
   invariant(tool !== undefined, 'the choose tool is missing');
 
   expect(tool.description).toInclude('refuses key escape with unsupported and presses nothing');
+});
+
+test.each([
+  ['a full transcript read', 'atc_transcript_read', { session: 's1', detail: 'full' }],
+  ['a session export', 'atc_session_export', { session: 's1' }],
+])('it refuses %s to a token that lacks the transcript scope', async (_label, name, args) => {
+  const served = buildToolScopeCalls('atc_session_get')[0]?.served;
+
+  invariant(served !== undefined, 'no served router');
+
+  const caller = buildStubFleetCaller({ features: served.features, answer: () => ({}) });
+
+  const client = createFleetClient(createFleetRouter({ caller, contract: served.contract }), {
+    principal: served.principal,
+    scopes: ['read', 'message', 'spawn', 'kill'],
+  });
+
+  const outcome = await runTool(client, name, args, { callerSessionID: null }).catch(
+    (error: unknown) => error,
+  );
+
+  expect([caller.requests, outcome]).toMatchObject([[], { code: 'insufficient_scope' }]);
+});
+
+test.each([
+  [
+    'a full transcript read',
+    'atc_transcript_read',
+    { session: 's1', detail: 'full' },
+    'session.readFull',
+  ],
+  ['a session export', 'atc_session_export', { session: 's1' }, 'session.export'],
+])(
+  'it sends %s to its own procedure for a token with the transcript scope',
+  async (_label, name, args, method) => {
+    const served = buildToolScopeCalls('atc_session_get')[0]?.served;
+
+    invariant(served !== undefined, 'no served router');
+
+    const caller = buildStubFleetCaller({ features: served.features, answer: () => ({}) });
+
+    const client = createFleetClient(createFleetRouter({ caller, contract: served.contract }), {
+      principal: served.principal,
+      scopes: ['transcript'],
+    });
+
+    await runTool(client, name, args, { callerSessionID: null }).catch((error: unknown) => error);
+
+    expect(caller.requests.map((request) => request.method)).toStrictEqual([method]);
+  },
+);
+
+test('it sends a transcript read with no detail to the summary procedure', async () => {
+  const served = buildToolScopeCalls('atc_session_get')[0]?.served;
+
+  invariant(served !== undefined, 'no served router');
+
+  const caller = buildStubFleetCaller({ features: served.features, answer: () => ({}) });
+
+  const client = createFleetClient(createFleetRouter({ caller, contract: served.contract }), {
+    principal: served.principal,
+    scopes: ['read'],
+  });
+
+  await runTool(client, 'atc_transcript_read', { session: 's1' }, { callerSessionID: null }).catch(
+    (error: unknown) => error,
+  );
+
+  expect(caller.requests.map((request) => request.method)).toStrictEqual(['session.read']);
 });
