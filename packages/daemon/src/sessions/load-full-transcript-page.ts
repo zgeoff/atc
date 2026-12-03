@@ -41,6 +41,9 @@ export function toLogKey(name: string): string {
 export async function loadFullTranscriptPage(req: FullPageRequest): Promise<FullPage> {
   const offsets: Record<string, number> = { ...req.offsets };
   const sizes: Record<string, number> = {};
+
+  const unfinished = new Set<string>();
+
   const rows: FullTranscriptRow[] = [];
   const held = { bytes: 0 };
   let isFull = false;
@@ -50,6 +53,12 @@ export async function loadFullTranscriptPage(req: FullPageRequest): Promise<Full
   for (const log of req.logs) {
     const key = toLogKey(log.name);
     let offset = offsets[key] ?? 0;
+
+    // A log that shrank, or was replaced, reads again from its start.
+    if (offset > log.size) {
+      offset = 0;
+    }
+
     let skippedBytes = 0;
     let isSkipping = false;
     let skippedFromOffset = 0;
@@ -77,6 +86,7 @@ export async function loadFullTranscriptPage(req: FullPageRequest): Promise<Full
       if (newline === -1) {
         // The log ends in a line the agent is still writing.
         if (chunk.length < length || offset + chunk.length >= window.size) {
+          unfinished.add(key);
           break;
         }
 
@@ -126,6 +136,13 @@ export async function loadFullTranscriptPage(req: FullPageRequest): Promise<Full
       }
     }
 
+    // A line that a log ends in, over a window long, is read again whole once it is finished.
+    if (isSkipping) {
+      offset = skippedFromOffset;
+
+      unfinished.add(key);
+    }
+
     offsets[key] = offset;
 
     if (isFull) {
@@ -135,7 +152,11 @@ export async function loadFullTranscriptPage(req: FullPageRequest): Promise<Full
 
   const more =
     isFull ||
-    req.logs.some((log) => (offsets[toLogKey(log.name)] ?? 0) < (sizes[toLogKey(log.name)] ?? 0));
+    req.logs.some((log) => {
+      const key = toLogKey(log.name);
+
+      return !unfinished.has(key) && (offsets[key] ?? 0) < (sizes[key] ?? 0);
+    });
 
   return { rows, offsets, more };
 }

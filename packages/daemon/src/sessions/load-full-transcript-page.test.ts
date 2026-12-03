@@ -135,3 +135,49 @@ test('it carries a page that ends before an oversized line to the start of that 
     second.rows.map((row) => row.blocks[0]?.type),
   ]).toStrictEqual([['text'], ['omitted', 'text']]);
 });
+
+test('it reports nothing more when the log ends in a line the agent is still writing', async () => {
+  const ctx = setupTest();
+  const files = { main: `${ctx.line('one')}{"text":"par` };
+
+  const page = await loadFullTranscriptPage(ctx.request(files, 50, 262_144, {}));
+
+  expect(page.more).toBe(false);
+});
+
+test('it returns a line that the agent finished after an earlier page left it', async () => {
+  const ctx = setupTest();
+  const partial = { main: `${ctx.line('one')}{"text":"par` };
+  const finished = { main: `${ctx.line('one')}${ctx.line('partial')}` };
+
+  const first = await loadFullTranscriptPage(ctx.request(partial, 50, 262_144, {}));
+  const second = await loadFullTranscriptPage(ctx.request(finished, 50, 262_144, first.offsets));
+
+  expect(second.rows.map((row) => row.blocks)).toStrictEqual([[{ type: 'text', text: 'partial' }]]);
+});
+
+test('it keeps the start of an unfinished line over the window until the line is finished', async () => {
+  const ctx = setupTest();
+  const body = 'a'.repeat(1_200_000);
+  const partial = { main: `${ctx.line('one')}{"text":"${body}` };
+  const finished = { main: `${ctx.line('one')}{"text":"${body}"}\n${ctx.line('after')}` };
+
+  const first = await loadFullTranscriptPage(ctx.request(partial, 50, 262_144, {}));
+  const second = await loadFullTranscriptPage(ctx.request(finished, 50, 262_144, first.offsets));
+
+  expect([first.more, second.rows.map((row) => row.blocks[0]?.type)]).toStrictEqual([
+    false,
+    ['omitted', 'text'],
+  ]);
+});
+
+test('it starts a log again from its beginning when the log has shrunk below the offset', async () => {
+  const ctx = setupTest();
+  const files = { main: ctx.line('one') };
+
+  const page = await loadFullTranscriptPage(
+    ctx.request(files, 50, 262_144, { [toLogKey('main')]: 5000 }),
+  );
+
+  expect(page.rows.map((row) => row.blocks)).toStrictEqual([[{ type: 'text', text: 'one' }]]);
+});
