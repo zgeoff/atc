@@ -121,7 +121,8 @@ token. Write the tokens to a JSON file and pass it with `--service-token-file`:
 - `resource` is `<public URL>/mcp`. The gateway exits 1 at start when it differs from the resource
   it serves.
 - Each client name matches `[a-z][a-z0-9-]{0,31}`. Give `scopes` at least one of `read`, `message`,
-  `spawn` and `kill`.
+  `spawn`, `kill` and `transcript`. Grant `transcript` only to a client that needs whole session
+  logs, since a log holds whatever the agent read or printed.
 - `tokens` holds one or two tokens. Each is `atcs_` followed by 32 or more of `A-Z`, `a-z`, `0-9`,
   `_` and `-`. A token appears once in the file.
 - `secretDigests` holds one or two digests. A client with a digest signs in with the OAuth

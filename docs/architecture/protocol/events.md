@@ -65,10 +65,37 @@ narrowed read and a full read take each other's cursors.
 Three other reads follow the same cursor rules. A session's transcript read returns a Claude Code
 transcript as user and assistant rows, a page at a time, and a cursor from an earlier transcript
 file, such as one from before `/clear`, restarts at the top of the current file. Grok and Codex have
-no transcript reader. A note read takes a note event's cursor and returns the note's whole text, and
-an answer read takes an answered event's cursor and returns the whole answer. An answered event from
-before the trail kept whole answers holds only its preview, and the answer read returns that preview
-marked incomplete.
+no summary transcript reader. A note read takes a note event's cursor and returns the note's whole
+text, and an answer read takes an answered event's cursor and returns the whole answer. An answered
+event from before the trail kept whole answers holds only its preview, and the answer read returns
+that preview marked incomplete.
+
+### Full transcripts and the session export
+
+A caller with the `transcript` scope reads a session's log whole with `session.readFull`. Its rows
+hold every part in order as text, thinking, a tool use with its whole input, or a tool result, and
+they name the thread that wrote them: `main`, or the id of a subagent, whose log comes in the same
+read. A part too long for one response is cut and the row says `truncated`, and a log line over 1
+MiB comes back as an `omitted` part that names its size, so a read skips nothing silently. Its
+cursor holds a position in each log file and no path, and is bound to the session and the caller.
+Claude and Codex sessions both have it, and an agent whose log atc does not know answers
+`unsupported`.
+
+`session.export` returns the session's raw log files as one `tar.gz`, in chunks that stay under the
+protocol's line limit once base64 encodes them, each with its offset, the archive's whole size and
+the cursor of the next chunk. The first call takes the archive, so a session that keeps writing
+changes nothing in it, and each later call reads the same archive. The daemon finds the files from
+its own record of the agent and its session id, never from a path that a hook or a guest reported,
+and lists only regular files, never a link, below a folder it checked on the host. For Claude the
+archive holds the session's log and its subagent logs and tool results, and for Codex the session's
+log. It holds no credential, config, plugin or scratch file.
+
+An export is bounded. Logs past the size limit fail with `unsupported_operation` and `problem`
+`export_too_large`, which names the size. A caller builds a few exports at once and gets
+`export_busy` past that, and the archives the daemon holds in total have a ceiling, past which a new
+one fails with `export_storage_full`. A caller holds one archive per session, and a new first call
+replaces it. The daemon deletes an archive that no one has read for a while, and drops the archives
+of an earlier daemon when it starts. The code owns each value.
 
 ## The events socket
 

@@ -135,7 +135,7 @@ on disk is the durable copy of a session.
   principal. A request that names a principal acts as it, which narrows it to the targets that
   principal may use, and every request on the TCP listener must
   ([principals](./protocol/principals.md)).
-- **Grant scopes.** Each MCP tool needs one of four grant scopes, and a remote MCP client calls only
+- **Grant scopes.** Each MCP tool needs one of five grant scopes, and a remote MCP client calls only
   the tools its grant holds ([MCP](./remote/mcp.md)). A grant scope differs from a session record's
   scope, which lists the worktrees and branches a session may touch.
 - **Execution checks.** Every request that starts work on a session asks one check whether the

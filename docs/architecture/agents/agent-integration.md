@@ -235,9 +235,11 @@ remote session, the daemon resolves that home on the host when the harness launc
 launch env or the host's own env names, or else the agent's folder under the host user's home. A
 start that attaches to a process the host kept running keeps the home stored for it.
 
-Grok and Codex have no transcript reader and no headless runner, so the daemon refuses a transcript
-read and an eject for their sessions. Grok has no message tap either, and nor does a Codex session
-without an App Server, so the daemon refuses a message for them.
+Grok and Codex have no summary transcript reader and no headless runner, so the daemon refuses a
+summary transcript read and an eject for their sessions. A full read and an export work for Codex
+and Claude, because each adapter names its session logs; Grok has none, so the daemon answers
+`unsupported`. Grok has no message tap either, and nor does a Codex session without an App Server,
+so the daemon refuses a message for them.
 
 ## Codex on an App Server
 
