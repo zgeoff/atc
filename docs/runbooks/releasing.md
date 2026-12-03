@@ -30,7 +30,8 @@ opened would get no CI. The workflow therefore uses a GitHub App token.
 1. Create a GitHub App, or reuse `zgeoff-release`, with any homepage URL and the webhook off.
 2. Give it read and write access to Contents and to Pull requests, then install it on `zgeoff/atc`.
 3. Generate a private key, and add it to the repo settings:
-   - the Actions variable `RELEASE_APP_ID`, set to the App's client ID
+   - the Actions variable `RELEASE_APP_ID`, set to the App's client ID, which the variable keeps
+     under its old name
    - the Actions secret `RELEASE_APP_PRIVATE_KEY`, set to the `.pem` contents
 4. In the repo's Actions settings, allow GitHub Actions to create and approve pull requests.
 
@@ -61,8 +62,8 @@ For each of `@atcx/contract` and `@atcx/client`:
 3. Run `npm trust list <package>`. Expect one entry for `zgeoff/atc` and `main.yml`.
 
 Without the entry on `@atcx/client`, the publish of the client fails after the contract's goes out.
-Publish a new package by hand once before step 1, because npm sets a trusted publisher only on a
-package that exists.
+For a new package, publish it by hand once before you follow these steps, because npm sets a trusted
+publisher only on a package that exists.
 
 ## Cutting a release
 
@@ -92,10 +93,10 @@ package that exists.
   when the failure is deterministic: fix it, then merge a commit.
 - **The `ship-release` job fails and names an older release that lacks binaries.** A run attaches
   its binaries to its own version's release only, and after it ships, it checks the 5 newest older
-  releases, and it stops before the formula step. Find the main run that tagged the named release,
-  and re-run its failed jobs. Then re-run the failed jobs of the run that named it. The formula step
-  of the older run writes the older version, and the re-run of the newer run writes the newest one
-  back.
+  releases. When one of them lacks binaries, it stops before the formula step. Find the main run
+  that tagged the named release, and re-run its failed jobs. Then re-run the failed jobs of the run
+  that named it. The formula step of the older run writes the older version, and the re-run of the
+  newer run writes the newest one back.
 
 - **A release needs a specific version.** Put `Release-As: <version>` in the footer of a commit that
   lands on `main`. A squash merge takes the footer from the squash body, so pass it there:

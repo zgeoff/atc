@@ -85,16 +85,18 @@ leaves out every lane's files.
 The unit run and the Codex and toolchain lanes run through
 [`@zgeoff/rig`](https://github.com/zgeoff/tools/tree/main/packages/rig), the shared test runner,
 inside the test home. [`rig.config.ts`](../../../rig.config.ts) declares those two lanes and their
-limits. The e2e lane runs through `bun test` in its own `test:e2e` script, which sets its 15 s limit
-with `--timeout`; the `ignore` list in `rig.config.ts` keeps `e2e/` out of the unit run. rig runs
-only the files git tracks, so `git add` a new test file before you pass its path to `bun run test`
-or a lane's script. Otherwise rig finds no match and exits 1.
+limits, and rig's built-in browser lane runs `bun run test:browser`. The e2e lane runs through
+`bun test` in its own `test:e2e` script, which sets its 15 s limit with `--timeout`; the `ignore`
+list in `rig.config.ts` keeps `e2e/` out of the unit run. rig runs only the files git tracks, so
+`git add` a new test file before you pass its path to `bun run test` or a lane's script. Otherwise
+rig finds no match and exits 1.
 
 | Lane      | Suite                                       | Script                   | Needs                                                                         | Limit per test |
 | --------- | ------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------- | -------------- |
 | e2e       | a file in `packages/app/e2e/`               | `bun run test:e2e`       | the `atc` CLI, the daemon or `atc-gateway`, started as a process              | 15 s           |
 | codex     | `<module>.codex.test.ts`, beside the module | `bun run test:codex`     | the Codex CLI on the machine                                                  | 5 s            |
 | toolchain | `<module>.toolchain.test.ts`, beside it     | `bun run test:toolchain` | a real `bun install`, type check and test run of a workspace in a temp folder | 15 s           |
+| browser   | `<module>.browser.test.ts`, beside it       | `bun run test:browser`   | a browser that rig drives                                                     | rig's default  |
 
 - Never add a skip guard to a lane suite. It runs only in its lane, and fails when what the lane
   needs is missing.

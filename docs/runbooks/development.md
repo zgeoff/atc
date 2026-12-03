@@ -28,14 +28,14 @@ commitlint on the message. Before a push it runs atc's own checks, such as the g
 and the import check, and then the
 [pre-push baseline](https://github.com/zgeoff/tools/blob/main/docs/architecture/pre-push-baseline.md)
 that `@zgeoff/chex` ships, which `lefthook.yml` extends from `node_modules`: the format check, the
-type check, the docs checks that the `check:docs` script runs, and the lint and shell lint for what
-the branch changes. atc runs the unit tests for what the branch changes itself, through
+type check, the docs checks that the `check:docs` script runs, and the lint and shell lint of the
+files the branch changes. atc runs the unit tests for what the branch changes itself, through
 `test:related`, in the test home, in place of the baseline's test job. The hook runs one job at a
 time, each under a memory cap set to the host's memory, and prints each job's peak memory. A push
 that only deletes remote branches, such as `git push origin --delete <branch>`, carries no content,
-so the hook skips atc's own checks and the tests. The shared checks run the shell lint over every
-tracked shell script, and `bun run lint:shell` runs it by hand, with shfmt's settings in
-`.editorconfig`, and leaves out the skill scripts that are synced from another repo. The guest
+so the hook skips atc's own checks and the tests. In CI, the shared checks run the shell lint over
+every tracked shell script. `bun run lint:shell` runs the same lint by hand, with shfmt's settings
+in `.editorconfig`, and leaves out the skill scripts that are synced from another repo. The guest
 script check (`bun run check:guest-scripts`) runs shellcheck over the shell scripts that atc holds
 as strings, which the shell lint cannot see.
 
@@ -103,6 +103,7 @@ with the scene: the unit run fails when they differ from what the build writes, 
 
 ## Checking a change to the agent integration
 
-The tests never run a real agent, so a change to how atc launches or instruments an agent gets a
-manual check against the real CLI before it merges: spawn a session of that agent from a source
-build in its own home, and check that its state, name, messages and notes reach the session list.
+The tests never start a real agent session, so a change to how atc launches or instruments an agent
+gets a manual check against the real CLI before it merges: spawn a session of that agent from a
+source build in its own home, and check that its state, name, messages and notes reach the session
+list.
