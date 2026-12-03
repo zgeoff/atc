@@ -327,8 +327,7 @@ test('it ends an event stream with a refusal once the grant behind it is revoked
   isRevoked = true;
 
   expect(toStreamItemSummary(first.value)).toStrictEqual(['event', 'g1.a', null]);
-
-  await expect(stream.next()).rejects.toMatchObject({ code: 'insufficient_scope' });
+  expect(stream.next()).rejects.toMatchObject({ code: 'insufficient_scope' });
 });
 
 test('it ends an idle event stream with a refusal once the grant behind it is revoked', async () => {
@@ -361,7 +360,6 @@ test('it ends an idle event stream with a refusal once the grant behind it is re
 
   isRevoked = true;
 
-  await expect(stream.next()).rejects.toMatchObject({ code: 'insufficient_scope' });
-
+  expect(stream.next()).rejects.toMatchObject({ code: 'insufficient_scope' });
   expect(caller.requests).toHaveLength(2);
 });

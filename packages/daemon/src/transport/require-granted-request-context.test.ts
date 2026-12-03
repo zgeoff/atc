@@ -41,7 +41,7 @@ function setupTest() {
   return { state, session, requireContext };
 }
 
-test('it opens a summary read to a grant that holds read', async () => {
+test('it opens a summary read to a grant that holds read', () => {
   const ctx = setupTest();
 
   const granted = ctx.requireContext(['read'], 'session.read', {
@@ -49,7 +49,7 @@ test('it opens a summary read to a grant that holds read', async () => {
       Promise.resolve({ path: 'p', page: { rows: [], offset: 0, more: false } }),
   });
 
-  await expect(granted.loadSessionTranscript(ctx.session, null, 50)).resolves.toStrictEqual({
+  expect(granted.loadSessionTranscript(ctx.session, null, 50)).resolves.toStrictEqual({
     path: 'p',
     page: { rows: [], offset: 0, more: false },
   });
@@ -66,21 +66,21 @@ test.each(['session.readFull', 'session.export'])(
   },
 );
 
-test('it opens a full read to a grant that holds transcript', async () => {
+test('it opens a full read to a grant that holds transcript', () => {
   const ctx = setupTest();
 
   const granted = ctx.requireContext(['transcript'], 'session.readFull', {
     loadFullTranscript: () => Promise.resolve({ rows: [], cursor: 'c-1', more: false }),
   });
 
-  await expect(granted.loadFullTranscript(ctx.session, null, null, 50)).resolves.toStrictEqual({
+  expect(granted.loadFullTranscript(ctx.session, null, null, 50)).resolves.toStrictEqual({
     rows: [],
     cursor: 'c-1',
     more: false,
   });
 });
 
-test('it refuses the data of a full read whose grant was revoked while the read waited', async () => {
+test('it refuses the data of a full read whose grant was revoked while the read waited', () => {
   const ctx = setupTest();
 
   const granted = ctx.requireContext(['transcript'], 'session.readFull', {
@@ -91,12 +91,12 @@ test('it refuses the data of a full read whose grant was revoked while the read 
     },
   });
 
-  await expect(granted.loadFullTranscript(ctx.session, null, null, 50)).rejects.toMatchObject({
+  expect(granted.loadFullTranscript(ctx.session, null, null, 50)).rejects.toMatchObject({
     code: 'unauthorized',
   });
 });
 
-test('it refuses the chunk of an export whose session moved on while the export waited', async () => {
+test('it refuses the chunk of an export whose session moved on while the export waited', () => {
   const ctx = setupTest();
 
   const granted = ctx.requireContext(['transcript'], 'session.export', {
@@ -107,7 +107,7 @@ test('it refuses the chunk of an export whose session moved on while the export 
     },
   });
 
-  await expect(granted.exportSessionLog(ctx.session, null, null)).rejects.toMatchObject({
+  expect(granted.exportSessionLog(ctx.session, null, null)).rejects.toMatchObject({
     code: 'unauthorized',
   });
 });

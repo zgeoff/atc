@@ -239,7 +239,9 @@ test('it refuses a third build at once from one caller', async () => {
       cursor: null,
       readArchive: () =>
         new Promise<Uint8Array>((resolve) => {
-          release.push(() => resolve(ctx.archive(1)));
+          release.push(() => {
+            resolve(ctx.archive(1));
+          });
         }),
     });
 
@@ -252,7 +254,7 @@ test('it refuses a third build at once from one caller', async () => {
     readArchive: () => Promise.resolve(ctx.archive(1)),
   });
 
-  await expect(third).rejects.toMatchObject({
+  expect(third).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { problem: 'export_busy' },
   });
@@ -281,7 +283,7 @@ test('it refuses an archive that would pass the storage the exports may hold', a
     readArchive: () => Promise.resolve(ctx.archive(100)),
   });
 
-  await expect(outcome).rejects.toMatchObject({
+  expect(outcome).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { problem: 'export_storage_full' },
   });

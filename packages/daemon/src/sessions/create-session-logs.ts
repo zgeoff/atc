@@ -107,7 +107,9 @@ export function createSessionLogs(deps: SessionLogsDeps): SessionLogs {
       }
 
       const cause =
-        error instanceof Error && error.cause !== undefined ? ` after ${String(error.cause)}` : '';
+        error instanceof Error && error.cause instanceof Error
+          ? ` after ${error.cause.message}`
+          : '';
 
       deps.log(`session ${id}: reading its log failed (${String(error)}${cause})`);
       throw new AtcError('internal', 'the session log could not be read');

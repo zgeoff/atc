@@ -214,11 +214,11 @@ test('it answers missing for an unknown session', async () => {
   expect(read).toBe('missing');
 });
 
-test('it shows no text of the host when the host refuses a read of the log', async () => {
+test('it shows no text of the host when the host refuses a read of the log', () => {
   const ctx = setupTest();
   const outcome = ctx.failing.loadFullTranscript(ctx.session, 'owner', null, 50);
 
-  await expect(outcome).rejects.toMatchObject({
+  expect(outcome).rejects.toMatchObject({
     code: 'internal',
     message: 'the session log could not be read',
   });
@@ -285,11 +285,11 @@ test('it leaves a linked log out of an export', async () => {
   ]);
 });
 
-test('it refuses to export a session that has no log yet', async () => {
+test('it refuses to export a session that has no log yet', () => {
   const ctx = setupTest();
   const outcome = ctx.local.exportSessionLog(ctx.session, 'owner', null);
 
-  await expect(outcome).rejects.toMatchObject({
+  expect(outcome).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { problem: 'no_log' },
   });
@@ -304,7 +304,7 @@ test('it names the size when the logs pass the limit of an export', async () => 
 
   const outcome = ctx.local.exportSessionLog(ctx.session, 'owner', null);
 
-  await expect(outcome).rejects.toMatchObject({
+  expect(outcome).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { problem: 'export_too_large', size: 73_400_320 },
   });

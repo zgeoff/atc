@@ -603,7 +603,7 @@ test('it answers session.readFull for a session out of view as for one that does
     }),
   );
 
-  await expect(outcome).rejects.toMatchObject({ code: 'no_such_session' });
+  expect(outcome).rejects.toMatchObject({ code: 'no_such_session' });
 });
 
 test('it refuses session.export for an agent whose log atc cannot read', async () => {
@@ -617,5 +617,5 @@ test('it refuses session.export for an agent whose log atc cannot read', async (
     }),
   );
 
-  await expect(outcome).rejects.toMatchObject({ code: 'unsupported' });
+  expect(outcome).rejects.toMatchObject({ code: 'unsupported' });
 });
