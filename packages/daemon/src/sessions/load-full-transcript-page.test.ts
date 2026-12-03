@@ -1,0 +1,124 @@
+import { expect, test } from 'bun:test';
+import { buildTestLogSpec } from '../test-utils/build-test-log-spec';
+import { loadFullTranscriptPage, toLogKey } from './load-full-transcript-page';
+
+function setupTest() {
+  const spec = buildTestLogSpec('/unused');
+
+  return {
+    line: (text: string) => `${JSON.stringify({ text })}\n`,
+    request: (
+      files: Record<string, string>,
+      limit: number,
+      maxBytes: number,
+      offsets: Record<string, number>,
+    ) => ({
+      logs: Object.entries(files).map(([name, content]) => ({
+        name,
+        size: Buffer.byteLength(content),
+        thread: name,
+      })),
+      offsets,
+      limit,
+      maxBytes,
+      parseLine: spec.parseFullLine,
+      readWindow: (name: string, offset: number, length: number) => {
+        const content = files[name];
+
+        if (content === undefined) {
+          return Promise.resolve(null);
+        }
+
+        const bytes = Buffer.from(content);
+
+        return Promise.resolve({
+          size: bytes.length,
+          bytes: bytes.subarray(offset, offset + length),
+        });
+      },
+    }),
+  };
+}
+
+test('it returns every row of a short log and reports nothing more', async () => {
+  const ctx = setupTest();
+  const files = { main: ctx.line('one') + ctx.line('two') };
+
+  const page = await loadFullTranscriptPage(ctx.request(files, 50, 262_144, {}));
+
+  expect([page.rows.map((row) => row.blocks), page.more]).toStrictEqual([
+    [[{ type: 'text', text: 'one' }], [{ type: 'text', text: 'two' }]],
+    false,
+  ]);
+});
+
+test('it stops at the limit and continues from its offsets', async () => {
+  const ctx = setupTest();
+  const files = { main: ctx.line('one') + ctx.line('two') + ctx.line('three') };
+
+  const first = await loadFullTranscriptPage(ctx.request(files, 2, 262_144, {}));
+  const second = await loadFullTranscriptPage(ctx.request(files, 50, 262_144, first.offsets));
+
+  expect([first.more, second.rows.map((row) => row.blocks), second.more]).toStrictEqual([
+    true,
+    [[{ type: 'text', text: 'three' }]],
+    false,
+  ]);
+});
+
+test('it stops before a row that would pass the byte budget', async () => {
+  const ctx = setupTest();
+  const files = { main: ctx.line('a'.repeat(400)) + ctx.line('b'.repeat(400)) };
+
+  const page = await loadFullTranscriptPage(ctx.request(files, 50, 600, {}));
+
+  expect([page.rows.length, page.more]).toStrictEqual([1, true]);
+});
+
+test('it returns a row larger than the budget when it is the first of the page', async () => {
+  const ctx = setupTest();
+  const files = { main: ctx.line('a'.repeat(4000)) };
+
+  const page = await loadFullTranscriptPage(ctx.request(files, 50, 600, {}));
+
+  expect(page.rows.length).toBe(1);
+});
+
+test('it leaves a line that the agent is still writing for the next page', async () => {
+  const ctx = setupTest();
+  const files = { main: `${ctx.line('one')}{"text":"par` };
+
+  const page = await loadFullTranscriptPage(ctx.request(files, 50, 262_144, {}));
+
+  expect([page.rows.length, page.offsets[toLogKey('main')]]).toStrictEqual([
+    1,
+    Buffer.byteLength(ctx.line('one')),
+  ]);
+});
+
+test('it returns an omitted row for a line over the window', async () => {
+  const ctx = setupTest();
+  const files = { main: ctx.line('a'.repeat(1_100_000)) + ctx.line('after') };
+
+  const page = await loadFullTranscriptPage(ctx.request(files, 50, 262_144, {}));
+
+  expect(page.rows.map((row) => row.blocks[0]?.type)).toStrictEqual(['omitted', 'text']);
+});
+
+test('it reads each log from its own offset and names the thread of each row', async () => {
+  const ctx = setupTest();
+  const files = { main: ctx.line('m1'), sub: ctx.line('s1') };
+
+  const page = await loadFullTranscriptPage(ctx.request(files, 50, 262_144, {}));
+
+  expect(page.rows.map((row) => row.thread)).toStrictEqual(['main', 'sub']);
+});
+
+test('it keeps a key for each log in the offsets and no name', async () => {
+  const ctx = setupTest();
+  const files = { main: ctx.line('one') };
+
+  const page = await loadFullTranscriptPage(ctx.request(files, 50, 262_144, {}));
+
+  expect(Object.keys(page.offsets)).toStrictEqual([toLogKey('main')]);
+});

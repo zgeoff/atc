@@ -33,8 +33,10 @@ import type { AgentEntry } from './sessions/build-agent-list';
 import type { AnswerView } from './sessions/build-answer-view';
 import type { NoteView } from './sessions/build-note-view';
 import type { Dims } from './sessions/create-attach-registry';
+import type { ExportChunk } from './sessions/create-log-exports';
 import type { AnswerResult } from './sessions/create-permission-registry';
 import type { ScreenText } from './sessions/create-screen-model';
+import type { FullTranscriptRead } from './sessions/create-session-logs';
 import type { SessionWatch } from './sessions/create-session-output';
 import type { TranscriptPage, TranscriptPosition } from './sessions/load-transcript-page';
 import type { MessageCaller } from './sessions/message-caller';
@@ -55,6 +57,9 @@ export interface SpawnParams {
   readonly parent: SessionID | null;
 
   readonly spawner: SessionID | null;
+
+  // The principal whose request spawns the session, set by the context the request runs in.
+  readonly spawnerPrincipal?: string | null;
 
   readonly atcAccess: readonly GrantScope[] | null;
   readonly overrides: SpawnOverrides;
@@ -321,6 +326,24 @@ export interface DaemonContext {
     from: TranscriptPosition | null,
     limit: number,
   ) => Promise<SessionTranscriptRead | 'missing' | 'unsupported'>;
+
+  // The full conversation, a page at a time. The caller is the identity that its cursors are bound
+  // to; null names the caller that has no narrower context around it.
+  readonly loadFullTranscript: (
+    id: SessionID,
+    caller: string | null,
+    cursor: string | null,
+    limit: number,
+  ) => Promise<FullTranscriptRead | 'missing' | 'unsupported'>;
+
+  readonly exportSessionLog: (
+    id: SessionID,
+    caller: string | null,
+    cursor: string | null,
+  ) => Promise<ExportChunk | 'missing' | 'unsupported'>;
+
+  // Whether the session, or the session it descends from, was spawned by the principal.
+  readonly isSpawnedByPrincipal: (id: SessionID, principal: string) => boolean;
 
   readonly readEvents: (params: ReadEventsParams) => Promise<EventsPage>;
 

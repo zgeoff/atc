@@ -4,6 +4,7 @@ import type { StateStore } from '@atc/store';
 import type { Clock } from '@zgeoff/std';
 import { buildTargetAccess } from './auth/build-target-access';
 import { collectSessionSubtree } from './auth/collect-session-subtree';
+import { isSpawnedByPrincipal } from './auth/is-spawned-by-principal';
 import { isTreeInReach } from './auth/is-tree-in-reach';
 import type { ExecutionTarget } from './fleet/build-execution-targets';
 import type { PermissionPrompts } from './sessions/create-permission-prompts';
@@ -26,6 +27,8 @@ export interface DaemonContextDeps {
 
   readonly stopDaemon: () => Promise<void> | undefined;
 }
+
+const OWNER_CALLER = 'owner';
 
 // The ok response to a quit request needs time to flush before the sockets close, so the stop
 // waits this long.
@@ -163,6 +166,11 @@ export function buildDaemonContext(deps: DaemonContextDeps): DaemonContext {
     pruneWorkspaces: (remove) => deps.services.pruner.prune(remove),
     readSessionRecord: (id, access) => reads.readSessionRecord(id, access),
     loadSessionTranscript: (id, from, limit) => reads.loadSessionTranscript(id, from, limit),
+    loadFullTranscript: (id, caller, cursor, limit) =>
+      deps.services.logs.loadFullTranscript(id, caller ?? OWNER_CALLER, cursor, limit),
+    exportSessionLog: (id, caller, cursor) =>
+      deps.services.logs.exportSessionLog(id, caller ?? OWNER_CALLER, cursor),
+    isSpawnedByPrincipal: (id, principal) => isSpawnedByPrincipal(manager.sessions, id, principal),
     readEvents: trail.readEvents,
     readNote: (id, access) => trail.readNote(id, access),
     readAnswer: (id, access) => trail.readAnswer(id, access),

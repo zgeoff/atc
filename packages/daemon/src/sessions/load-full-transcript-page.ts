@@ -1,0 +1,176 @@
+import { createHash } from 'node:crypto';
+import type { FullTranscriptRow } from '@atcx/contract';
+import { capFullRow } from './cap-full-row';
+import type { TranscriptWindow } from './types';
+
+interface ConversationLog {
+  readonly name: string;
+  readonly size: number;
+  readonly thread: string;
+}
+
+export interface FullPageRequest {
+  // The conversation logs, the main one first.
+  readonly logs: readonly ConversationLog[];
+
+  // The offset to read from in each log, by the key of the log; a log without one starts at 0.
+  readonly offsets: Readonly<Record<string, number>>;
+  readonly limit: number;
+  readonly maxBytes: number;
+  readonly parseLine: (line: string, thread: string) => FullTranscriptRow | null;
+  readonly readWindow: (
+    name: string,
+    offset: number,
+    length: number,
+  ) => Promise<TranscriptWindow | null>;
+}
+
+export interface FullPage {
+  readonly rows: FullTranscriptRow[];
+  readonly offsets: Record<string, number>;
+  readonly more: boolean;
+}
+
+const WINDOW_BYTES = 1_048_576;
+
+// The key of a log in a cursor, so a cursor names no file.
+export function toLogKey(name: string): string {
+  return createHash('sha256').update(name).digest('hex').slice(0, 16);
+}
+
+export async function loadFullTranscriptPage(req: FullPageRequest): Promise<FullPage> {
+  const offsets: Record<string, number> = { ...req.offsets };
+  const sizes: Record<string, number> = {};
+  const rows: FullTranscriptRow[] = [];
+  const held = { bytes: 0 };
+  let isFull = false;
+
+  const decoder = new TextDecoder();
+
+  for (const log of req.logs) {
+    const key = toLogKey(log.name);
+    let offset = offsets[key] ?? 0;
+    let skippedBytes = 0;
+    let isSkipping = false;
+
+    sizes[key] = log.size;
+
+    while (!isFull) {
+      const window = await req.readWindow(log.name, offset, WINDOW_BYTES);
+
+      if (window === null) {
+        break;
+      }
+
+      sizes[key] = window.size;
+
+      if (offset >= window.size) {
+        break;
+      }
+
+      const length = Math.min(WINDOW_BYTES, window.size - offset);
+      const chunk = window.bytes.subarray(0, length);
+      let lineStart = 0;
+      let newline = chunk.indexOf(0x0a, lineStart);
+
+      if (newline === -1) {
+        // The log ends in a line the agent is still writing.
+        if (chunk.length < length || offset + chunk.length >= window.size) {
+          break;
+        }
+
+        isSkipping = true;
+        skippedBytes += chunk.length;
+        offset += chunk.length;
+        continue;
+      }
+
+      while (newline !== -1) {
+        const startOfLine = lineStart;
+        const lineBytes = newline - startOfLine;
+
+        lineStart = newline + 1;
+
+        const row = isSkipping
+          ? buildOmittedRow(log.thread, skippedBytes + lineBytes)
+          : req.parseLine(decoder.decode(chunk.subarray(startOfLine, newline)), log.thread);
+
+        isSkipping = false;
+        skippedBytes = 0;
+
+        if (placeRow(rows, held, row, req) === 'over') {
+          offset += startOfLine;
+          isFull = true;
+          break;
+        }
+
+        if (rows.length >= req.limit) {
+          offset += lineStart;
+          isFull = true;
+          break;
+        }
+
+        newline = chunk.indexOf(0x0a, lineStart);
+      }
+
+      if (!isFull) {
+        offset += lineStart;
+      }
+    }
+
+    offsets[key] = offset;
+
+    if (isFull) {
+      break;
+    }
+  }
+
+  const more =
+    isFull ||
+    req.logs.some((log) => (offsets[toLogKey(log.name)] ?? 0) < (sizes[toLogKey(log.name)] ?? 0));
+
+  return { rows, offsets, more };
+}
+
+function buildOmittedRow(thread: string, bytes: number): FullTranscriptRow {
+  return {
+    thread,
+    role: 'system',
+    at: null,
+    blocks: [{ type: 'omitted', bytes }],
+    truncated: false,
+  };
+}
+
+// A row may be larger than a page; the cap keeps it inside one protocol line.
+const MAX_ROW_BYTES = 524_288;
+
+interface HeldBytes {
+  bytes: number;
+}
+
+// Adds the row to the page, unless the page already holds a row and this one would pass its byte
+// budget.
+function placeRow(
+  rows: FullTranscriptRow[],
+  held: HeldBytes,
+  row: FullTranscriptRow | null,
+  req: FullPageRequest,
+): 'placed' | 'over' {
+  if (row === null) {
+    return 'placed';
+  }
+
+  const capped = capFullRow(row, MAX_ROW_BYTES);
+  const rowBytes = Buffer.byteLength(JSON.stringify(capped));
+
+  if (rows.length > 0 && held.bytes + rowBytes > req.maxBytes) {
+    return 'over';
+  }
+
+  rows.push(capped);
+
+  held.bytes += rowBytes;
+
+  return 'placed';
+}

@@ -150,8 +150,8 @@ async function setupTest() {
     {
       clientID: claude.clientID,
       redirectURI,
-      scope: 'read message spawn kill',
-      ticked: ['read', 'message', 'spawn', 'kill'],
+      scope: 'read message spawn kill transcript',
+      ticked: ['read', 'message', 'spawn', 'kill', 'transcript'],
     },
   );
 

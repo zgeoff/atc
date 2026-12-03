@@ -188,6 +188,12 @@ function createDaemonRouter() {
       read: os.session.read.handler((call) =>
         call.context.requests.reads.applySessionRead(call.input, call.context.ctx),
       ),
+      readFull: os.session.readFull.handler((call) =>
+        call.context.requests.reads.applySessionReadFull(call.input, call.context.ctx),
+      ),
+      export: os.session.export.handler((call) =>
+        call.context.requests.reads.applySessionExport(call.input, call.context.ctx),
+      ),
       message: os.session.message.handler((call) =>
         call.context.requests.messages.applySessionMessage(
           call.input,

@@ -38,5 +38,5 @@ export function requireTCPRequestContext(
     throw new AtcError('internal', 'a request over TCP resolved to the owner scope');
   }
 
-  return buildScopedContext(source.ctx, scope.access, scope.keyNamespace);
+  return buildScopedContext(source.ctx, scope.access, scope.keyNamespace, scope.principal);
 }

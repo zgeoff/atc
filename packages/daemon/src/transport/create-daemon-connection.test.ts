@@ -1617,6 +1617,8 @@ test.each([
   ['permission.respond', 'bad_args'],
   ['session.get', 'no_such_session'],
   ['session.read', 'no_such_session'],
+  ['session.readFull', 'no_such_session'],
+  ['session.export', 'no_such_session'],
   ['session.message', 'bad_args'],
   ['session.tap', 'no_such_session'],
   ['message.get', 'bad_args'],

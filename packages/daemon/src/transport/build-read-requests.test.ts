@@ -4,7 +4,7 @@ import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { encodeCursor } from '@atc/protocol';
 import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
-import { toAgentSessionID, toMessageID } from '@atcx/contract';
+import { toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -576,4 +576,46 @@ test('it refuses the cursor of an event that is not an answered message as an un
     code: 'bad_args',
     message: `no answer '${event.cursor}'`,
   });
+});
+
+test('it answers session.readFull with the rows, the cursor and more of the daemon read', async () => {
+  const ctx = await setupTest();
+
+  const answer = await ctx.requests.applySessionReadFull(
+    { session: toSessionID('s-1'), limit: 50 },
+    buildStubDaemonContext({
+      isSessionVisible: () => true,
+      loadFullTranscript: () => Promise.resolve({ rows: [], cursor: 'c-1', more: false }),
+    }),
+  );
+
+  expect(answer).toStrictEqual({ rows: [], cursor: 'c-1', more: false });
+});
+
+test('it answers session.readFull for a session out of view as for one that does not exist', async () => {
+  const ctx = await setupTest();
+
+  const outcome = ctx.requests.applySessionReadFull(
+    { session: toSessionID('s-1'), limit: 50 },
+    buildStubDaemonContext({
+      isSessionVisible: () => false,
+      loadFullTranscript: () => Promise.resolve({ rows: [], cursor: 'c-1', more: false }),
+    }),
+  );
+
+  await expect(outcome).rejects.toMatchObject({ code: 'no_such_session' });
+});
+
+test('it refuses session.export for an agent whose log atc cannot read', async () => {
+  const ctx = await setupTest();
+
+  const outcome = ctx.requests.applySessionExport(
+    { session: toSessionID('s-1') },
+    buildStubDaemonContext({
+      isSessionVisible: () => true,
+      exportSessionLog: () => Promise.resolve('unsupported'),
+    }),
+  );
+
+  await expect(outcome).rejects.toMatchObject({ code: 'unsupported' });
 });
