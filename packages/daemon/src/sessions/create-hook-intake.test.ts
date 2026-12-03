@@ -427,6 +427,25 @@ test('it moves the bridge to the conversation a session start shows', async () =
   expect(ctx.updateBridgeThread).toHaveBeenCalledExactlyOnceWith(session.id, 'a-2');
 });
 
+test('it never takes the agent session a hook reports as the one whose logs atc reads', async () => {
+  const ctx = await setupTest({
+    hooks: { SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('a-reported') }] },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'SessionStart', payload: {} });
+
+  expect(session.agentSessionID).toBe(toAgentSessionID('a-reported'));
+  expect(session.logAgentSessionID).toBeUndefined();
+});
+
 test('it records a note from a listed session and broadcasts it', async () => {
   const ctx = await setupTest({ hooks: {} });
 

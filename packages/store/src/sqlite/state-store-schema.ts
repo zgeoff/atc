@@ -43,6 +43,8 @@ interface FleetTable {
 
   spawner_principal: string | null;
 
+  log_agent_session_id: string | null;
+
   trusted_root: string | null;
 }
 

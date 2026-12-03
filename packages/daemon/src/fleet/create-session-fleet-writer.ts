@@ -91,6 +91,9 @@ export function createSessionFleetWriter(deps: SessionFleetWriterDeps): SessionF
         ...(session.spawnerPrincipal === undefined
           ? {}
           : { spawnerPrincipal: session.spawnerPrincipal }),
+        ...(session.logAgentSessionID === undefined
+          ? {}
+          : { logAgentSessionID: session.logAgentSessionID }),
         ...(session.trustedRoot === undefined ? {} : { trustedRoot: session.trustedRoot }),
       });
     }

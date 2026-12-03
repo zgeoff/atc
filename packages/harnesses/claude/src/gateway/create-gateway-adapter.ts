@@ -286,6 +286,7 @@ export function createGatewayAdapter(
     menuKeys: STANDARD_MENU_KEYS,
     takesMessages: true,
     takesAtcMCP: true,
+    takesSessionID: true,
     loadName: (source, namedBy, sessionHost) => loadClaudeName(source, namedBy, sessionHost.files),
     canResume: probeTranscriptResumable,
     profile: {

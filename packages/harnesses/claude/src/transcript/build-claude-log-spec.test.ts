@@ -63,6 +63,7 @@ test.each([
   ['a subagent log', 'subagents/agent-a1.jsonl', true],
   ['a subagent note', 'subagents/agent-a1.meta.json', true],
   ['a tool result', 'tool-results/out-1.txt', true],
+  ['a tool result the agent saved as JSON', 'tool-results/b91ii7g6k.json', true],
   ['a file of another folder', 'skill-gate/state.json', false],
   ['a file in the sibling folder itself', 'notes.txt', false],
   ['a name that climbs out', 'subagents/../auth.json', false],

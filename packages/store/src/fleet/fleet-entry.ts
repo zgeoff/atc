@@ -57,6 +57,10 @@ export interface FleetEntry {
   // that an older daemon recorded.
   readonly spawnerPrincipal?: string;
 
+  // The agent session whose logs a full read or an export takes, which atc chose when it launched
+  // the session; absent when atc knows none.
+  readonly logAgentSessionID?: AgentSessionID;
+
   readonly trustedRoot?: string;
 }
 

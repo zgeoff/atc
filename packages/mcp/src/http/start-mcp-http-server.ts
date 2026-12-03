@@ -171,7 +171,10 @@ export async function startMCPHTTPServer(input: MCPHTTPServerOptions): Promise<M
     );
   }
 
-  const security = createSecurityEventLog({ print: options.printSecurity, clock });
+  const security = createSecurityEventLog({
+    print: options.printSecurity,
+    clock,
+  });
 
   const trustedProxies: ReadonlySet<string> = new Set(options.trustForwardedFrom);
 
@@ -385,10 +388,10 @@ export async function startMCPHTTPServer(input: MCPHTTPServerOptions): Promise<M
   });
 
   const modern = createModernMCPHandler({
-    createServer: (access) => {
+    createServer: (access, bearer) => {
       invariant(holder.ctx, 'a modern request arrived before the server built its context');
 
-      return createPrincipalServer(holder.ctx, access);
+      return createPrincipalServer(holder.ctx, access, bearer);
     },
   });
 

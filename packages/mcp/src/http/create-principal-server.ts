@@ -3,8 +3,13 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import type { HTTPServerContext, VerifiedAccess } from '../auth/types';
 import { registerEventMethods } from '../events/register-event-methods';
 import { createMCPServer } from '../tools/create-mcp-server';
+import { readBearerScopes } from './read-bearer-scopes';
 
-export function createPrincipalServer(ctx: HTTPServerContext, access: VerifiedAccess): McpServer {
+export function createPrincipalServer(
+  ctx: HTTPServerContext,
+  access: VerifiedAccess,
+  bearer: string,
+): McpServer {
   const principal = { id: access.clientID, name: access.clientName };
 
   const server = createMCPServer({
@@ -14,7 +19,7 @@ export function createPrincipalServer(ctx: HTTPServerContext, access: VerifiedAc
     build: ctx.build,
     toolContext: { callerSessionID: null },
     scopes: access.scopes,
-    readCurrentScopes: () => ctx.auth.findClientScopes(access.clientID),
+    readCurrentScopes: () => readBearerScopes(ctx.auth, bearer),
   });
 
   registerEventMethods(server, {

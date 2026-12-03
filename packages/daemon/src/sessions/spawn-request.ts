@@ -21,6 +21,10 @@ export interface SpawnRequest {
   readonly cols: number;
   readonly rows: number;
   readonly resume: boolean | AgentSessionID;
+
+  // The agent session id atc picked for this launch, for an agent that takes one.
+  readonly launchSessionID: AgentSessionID | null;
+
   readonly namedBy: 'user' | 'auto';
   readonly agent: AgentID;
   readonly parent: SessionID | null;

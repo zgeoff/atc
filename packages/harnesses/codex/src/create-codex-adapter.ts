@@ -31,6 +31,7 @@ import {
   probeTranscriptResumable,
 } from '@atc/plugin-api';
 import type { AgentSessionID } from '@atcx/contract';
+import { toAgentSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { startCodexAppServerBridge } from './app-server/start-codex-app-server-bridge';
 import { buildCodexGuestLaunch } from './guest-launch/build-codex-guest-launch';
@@ -143,6 +144,7 @@ export function createCodexAdapter(
         remote,
         ...(opts.prompt === '' ? [] : [opts.prompt]),
       ],
+      logSessionID: toAgentSessionID(thread),
     };
   };
 

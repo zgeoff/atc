@@ -216,8 +216,12 @@ function refuseUngrantedAccess(requested: unknown, held: readonly GrantScope[]):
   }
 }
 
+// The procedures that hand back what the fleet holds. A call that waited for its answer checks the
+// caller's access again before it returns one of these, so a grant revoked meanwhile gets no data.
+const DATA_SCOPES: ReadonlySet<GrantScope> = new Set(['read', 'transcript']);
+
 async function refuseRevokedCaller(meta: FleetProcedureMeta, context: FleetContext): Promise<void> {
-  if (meta.scope !== 'transcript' || context.readCurrentScopes === undefined) {
+  if (!DATA_SCOPES.has(meta.scope) || context.readCurrentScopes === undefined) {
     return;
   }
 

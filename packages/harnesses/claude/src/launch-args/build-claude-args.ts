@@ -20,6 +20,7 @@ export function buildClaudeArgs(
   // settings flag sits after them and the prompt comes last.
   return [
     ...buildClaudeOverrideArgs(configured, opts),
+    ...(opts.launchSessionID === undefined ? [] : ['--session-id', opts.launchSessionID]),
     ...paths.leadArgs,
     ...(paths.scratch === null ? [] : ['--add-dir', paths.scratch]),
     '--settings',

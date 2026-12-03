@@ -69,6 +69,7 @@ export async function setupSpawn(
           spawnOptions: {
             prompt: spawn.prompt,
             resume: spawn.resume,
+            ...(spawn.launchSessionID === null ? {} : { launchSessionID: spawn.launchSessionID }),
             ...spawn.overrides,
             ...(spawn.atcAccess === null ? {} : { atcMCP: true }),
           },

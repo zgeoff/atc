@@ -131,9 +131,10 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
         pty: null,
         state: exited ? 'exited' : 'done',
         lastMsg,
-        ...(entry.agentSessionID === undefined
+        ...(entry.agentSessionID === undefined ? {} : { agentSessionID: entry.agentSessionID }),
+        ...(entry.logAgentSessionID === undefined
           ? {}
-          : { agentSessionID: entry.agentSessionID, logAgentSessionID: entry.agentSessionID }),
+          : { logAgentSessionID: entry.logAgentSessionID }),
         agent: entry.agent,
         pinned: entry.pinned ?? false,
         lastAttachedAt: entry.lastAttachedAt ?? callbacks.getClock().now(),

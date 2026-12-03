@@ -706,3 +706,38 @@ test('it refuses an export whose caller loses the transcript scope while the cal
     code: 'insufficient_scope',
   });
 });
+
+test('it refuses a summary read whose caller lost its access while the call waited', () => {
+  const caller = buildStubFleetCaller({ answer: () => ({ rows: [], cursor: 'c-1', more: false }) });
+
+  const client = createRouterClient(createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }), {
+    context: {
+      principal: null,
+      scopes: ['read'],
+      readCurrentScopes: () => Promise.resolve(null),
+    },
+  });
+
+  expect(client.session.read({ session: 's-1' })).rejects.toMatchObject({
+    code: 'insufficient_scope',
+    data: { required: ['read'] },
+  });
+});
+
+test('it returns a summary read to a caller whose read scope still holds after the call', async () => {
+  const caller = buildStubFleetCaller({ answer: () => ({ rows: [], cursor: 'c-1', more: false }) });
+
+  const client = createRouterClient(createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }), {
+    context: {
+      principal: null,
+      scopes: ['read'],
+      readCurrentScopes: () => Promise.resolve(['read']),
+    },
+  });
+
+  await expect(client.session.read({ session: 's-1' })).resolves.toStrictEqual({
+    rows: [],
+    cursor: 'c-1',
+    more: false,
+  });
+});

@@ -1,6 +1,7 @@
 import { sql } from 'kysely';
 import type { Kysely } from 'kysely';
 import type { Migration } from 'kysely/migration';
+import { addFleetLogAgentSessionID } from './add-fleet-log-agent-session-id';
 import { createSessionOwners } from './create-session-owners';
 import { readTableColumns } from './read-table-columns';
 import type { StateStoreSchema } from './state-store-schema';
@@ -522,4 +523,5 @@ export const MIGRATIONS: Record<string, Migration> = {
       await db.schema.alterTable('fleet').addColumn('spawner_principal', 'text').execute();
     },
   },
+  '046_add_fleet_log_agent_session_id': addFleetLogAgentSessionID,
 };

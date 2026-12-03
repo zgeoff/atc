@@ -782,6 +782,19 @@ test('it round-trips a fleet row with the principal that spawned the session', a
   expect(fleet).toStrictEqual([spawned, unspawned]);
 });
 
+test('it round-trips a fleet row with the agent session whose logs atc reads', async () => {
+  const ctx = await setupTest();
+
+  const logged = buildMockFleetEntry({ logAgentSessionID: toAgentSessionID('c-log') });
+  const unlogged = buildMockFleetEntry();
+
+  await ctx.store.writeFleet([logged, unlogged]);
+
+  const fleet = await ctx.store.loadFleet();
+
+  expect(fleet).toStrictEqual([logged, unlogged]);
+});
+
 test('it round-trips a fleet row with the clone root its guest config trusts', async () => {
   const ctx = await setupTest();
 
@@ -1248,6 +1261,7 @@ test('it runs every migration once on the first open of a fresh database', async
     '043_add_fleet_trusted_root',
     '044_rename_event_state_kinds',
     '045_add_fleet_spawner_principal',
+    '046_add_fleet_log_agent_session_id',
   ]);
 });
 

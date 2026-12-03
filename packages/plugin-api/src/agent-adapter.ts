@@ -18,6 +18,9 @@ export interface SpawnOptions {
 
   readonly resume: boolean | AgentSessionID;
 
+  // The agent session id atc picked for a fresh launch. An agent that takes it starts under it.
+  readonly launchSessionID?: AgentSessionID;
+
   readonly model?: string;
   readonly effort?: string;
 
@@ -40,6 +43,9 @@ export interface SpawnPlan {
   readonly env?: Readonly<Record<string, string>>;
 
   readonly scratch?: string;
+
+  // The agent session id that atc started the agent on, when the plan itself fixes one.
+  readonly logSessionID?: AgentSessionID;
 }
 
 export interface GuestPaths {
@@ -300,6 +306,9 @@ export interface AgentAdapter {
   readonly takesMessages: boolean;
 
   readonly takesAtcMCP?: boolean;
+
+  // True when the agent starts under the session id that SpawnOptions.launchSessionID carries.
+  readonly takesSessionID?: boolean;
 
   readonly startMessageBridge?: (request: MessageBridgeRequest) => Promise<MessageBridge>;
 

@@ -112,7 +112,6 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
     }
 
     session.agentSessionID = agentSessionID;
-    session.logAgentSessionID ??= agentSessionID;
     void fleet.tryWriteFleet(session.id);
     callbacks.onEvent('state', session);
     fleet.emitChange();
@@ -149,7 +148,6 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
         void claimRemoteAgentSession(session, ev.agentSessionID);
       } else {
         session.agentSessionID = ev.agentSessionID;
-        session.logAgentSessionID ??= ev.agentSessionID;
         persist = true;
         dirty = true;
       }
