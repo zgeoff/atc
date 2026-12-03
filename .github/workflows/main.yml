@@ -155,9 +155,8 @@ jobs:
   publish:
     needs: [pick-tests, checks, binaries, release]
     if: >-
-      ${{ !cancelled() && github.event_name == 'push' && needs.pick-tests.result == 'success' &&
-      needs.checks.result == 'success' && needs.binaries.result == 'success' && needs.release.result
-      != 'cancelled' }}
+      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') && needs.release.result == 'success' }}
     concurrency:
       group: main-publish
       cancel-in-progress: false
