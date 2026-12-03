@@ -282,12 +282,12 @@ test('it cuts the line to the width', () => {
   ).toBe('14:02:11 added      q');
 });
 
-test('it keeps a state tail inside the width', () => {
+test('it cuts a state tail at the width', () => {
   const ctx = setupTest();
 
   expect(
-    ctx.run({ ev: 'SessionState', session: ctx.buildSession() }, { color: false, width: 56 }),
-  ).toBe('14:02:11 state      quay-setup        idle     turn done');
+    ctx.run({ ev: 'SessionState', session: ctx.buildSession() }, { color: false, width: 53 }),
+  ).toBe('14:02:11 state      quay-setup        idle     turn d');
 });
 
 test('it cuts a coloured line by its visible characters', () => {
