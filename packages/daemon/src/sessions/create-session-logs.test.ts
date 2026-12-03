@@ -9,6 +9,7 @@ import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
+import { findExecutionRefusal } from '../fleet/find-execution-refusal';
 import { buildMockSession } from '../test-utils/build-mock-session';
 import { buildStubLocalProvider } from '../test-utils/build-stub-local-provider';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
@@ -35,7 +36,11 @@ function setupTest() {
     runCommand: runLocalCommand,
   });
 
-  const readService = (provider: ExecutionProvider, adapter: AgentAdapter) =>
+  const readService = (
+    provider: ExecutionProvider,
+    adapter: AgentAdapter,
+    requireExecution = () => ({ provider, identity: 'stub' }),
+  ) =>
     createSessionLogs({
       manager: {
         sessions: [
@@ -48,7 +53,7 @@ function setupTest() {
         ],
         findSessionAdapter: () => adapter,
         findProvider: () => provider,
-        requireExecution: () => ({ provider, identity: 'stub' }),
+        requireExecution,
       },
       exports: createLogExports({
         directory: join(root, 'exports', provider.kind),
@@ -89,6 +94,28 @@ function setupTest() {
           Promise.reject(new AtcError('host_unavailable', 'box-7 cannot be used: /root/secret')),
       }),
       buildMockAgentAdapter({ logFiles: buildTestLogSpec(remoteHome) }),
+    ),
+    misconfigured: readService(
+      buildStubLocalProvider(),
+      buildMockAgentAdapter({ logFiles: buildTestLogSpec(localHome) }),
+      () => {
+        const refusal = findExecutionRefusal(
+          new Map(),
+          [
+            {
+              scope: 'config',
+              problem: 'config_malformed',
+              path: '/synthetic/atc/config.json',
+              detail: 'unexpected token in /synthetic/atc/config.json',
+            },
+          ],
+          { target: 'local', targetIdentity: null },
+          'run',
+        );
+
+        invariant(refusal !== null, 'expected a refusal');
+        throw refusal;
+      },
     ),
     writeLogs: (folder: string) => {
       writeFileSync(join(folder, `${agent}.jsonl`), '{"text":"main one"}\n{"text":"main two"}\n');
@@ -221,6 +248,28 @@ test('it shows no text of the host when the host refuses a read of the log', () 
   expect(outcome).rejects.toMatchObject({
     code: 'internal',
     message: 'the session log could not be read',
+  });
+});
+
+test('it shows no config path in a full read that the config file refuses', () => {
+  const ctx = setupTest();
+  const read = ctx.misconfigured.loadFullTranscript(ctx.session, 'owner', null, 50);
+
+  expect(read).rejects.toMatchObject({
+    code: 'target_config_invalid',
+    message: expect.not.stringContaining('/synthetic'),
+    data: { problem: 'config_malformed' },
+  });
+});
+
+test('it shows no config path in an export that the config file refuses', () => {
+  const ctx = setupTest();
+  const exported = ctx.misconfigured.exportSessionLog(ctx.session, 'owner', null);
+
+  expect(exported).rejects.toMatchObject({
+    code: 'target_config_invalid',
+    message: expect.not.stringContaining('/synthetic'),
+    data: { problem: 'config_malformed' },
   });
 });
 

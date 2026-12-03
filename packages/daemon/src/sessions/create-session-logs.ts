@@ -102,6 +102,20 @@ export function createSessionLogs(deps: SessionLogsDeps): SessionLogs {
     try {
       return await run();
     } catch (error) {
+      if (
+        error instanceof AtcError &&
+        error.code === 'target_config_invalid' &&
+        'path' in error.data
+      ) {
+        deps.log(`session ${id}: reading its log failed (${error.message})`);
+
+        throw new AtcError(
+          error.code,
+          "the daemon's config file cannot be used, so no session runs on any target. Fix the file and restart the daemon",
+          { problem: error.data['problem'] },
+        );
+      }
+
       if (error instanceof AtcError) {
         throw error;
       }
