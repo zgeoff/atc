@@ -129,6 +129,7 @@ The target's options:
 | `dropSysAdmin`         | `false`  | Whether each harness starts without `CAP_SYS_ADMIN`, so root in it cannot remount the session record. |
 | `trustClonedWorkspace` | `false`  | Default for clone trust; an explicit launch value takes precedence. See [clone trust](#clone-trust).  |
 | `sessionEnv`           | unset    | Variables every session on the target gets. See [session variables](#session-variables).              |
+| `cloneMirror`          | unset    | A mirror service that sessions clone from. See [clone mirror](#clone-mirror).                         |
 
 A workspace on an imp gets the daemon host's git `user.name` and `user.email` in its own
 `.git/config`, since the image holds no git identity. A host that has no value for both sets none.
@@ -202,6 +203,36 @@ The daemon prints each problem to stderr when it starts, and `agents.list` retur
 problem or detail holds no value from the file beyond a target's name, so a mistyped field reports
 its kind, never its content. To find the line that breaks invalid JSON, run the file through a
 validator such as `jq . ~/.config/atc/config.json`.
+
+## Clone mirror
+
+To make an imp target's sessions clone from a mirror service, add `cloneMirror` to the target. A
+mirror service is a separate program that holds a copy of a repository closer to the imps than the
+repository's own host. Without `cloneMirror`, the target clones from the repository's own URL.
+
+```json
+{
+  "provider": "imp",
+  "url": "http://impd.tail:7070",
+  "cloneMirror": { "socket": "/run/clone-mirror/rpc.sock" }
+}
+```
+
+`socket` is the absolute path of the Unix socket the mirror service listens on. The service
+implements the contract that `@atcx/contract/clone-mirror` exports. The daemon calls it over that
+socket with oRPC's RPC protocol, and sends no credential. Put the socket where only the daemon can
+connect and only the service can listen.
+
+Before it clones a workspace, the daemon sends the repository's URL, the ref and the pinned commit,
+if any, to the service. The service answers with the URL to clone from, the commit and the branch,
+or with a reason it has no copy. The daemon checks the answer as it checks any clone source, and
+clones from it. See [workspaces](../../architecture/execution/workspaces.md) for the checks.
+
+The daemon clones from the repository's own URL, as it does for a target with no `cloneMirror`, when
+the service answers that it has no copy, fails to answer within 10 seconds, or is not listening on
+the socket. A target that sets `cloneMirror` to anything but an object with an absolute `socket`
+path, or adds another key to it, is a config error, and each spawn on it fails with
+`target_config_invalid`.
 
 ## Session variables
 

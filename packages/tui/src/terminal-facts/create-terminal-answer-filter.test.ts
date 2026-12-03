@@ -57,3 +57,21 @@ test.each<{ name: string; chunks: string[]; keys: string[]; answers: TerminalAns
 
   expect([keys, answers]).toStrictEqual([row.keys, row.answers]);
 });
+
+test('#push takes a status answer out of the keys', () => {
+  const filter = createTerminalAnswerFilter();
+
+  expect(filter.push('a\u001B]7501;?\u001B\\b\u001B]7501;?\u0007')).toStrictEqual({
+    keys: 'ab',
+    answers: [{ kind: 'status' }, { kind: 'status' }],
+  });
+});
+
+test('#push holds a status answer cut across two chunks', () => {
+  const filter = createTerminalAnswerFilter();
+
+  expect([filter.push('x\u001B]7501;'), filter.push('?\u001B\\y')]).toStrictEqual([
+    { keys: 'x', answers: [] },
+    { keys: 'y', answers: [{ kind: 'status' }] },
+  ]);
+});

@@ -1,5 +1,6 @@
 import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
+import { buildStatusRecord } from '../test-utils/build-status-record';
 import { createScreenModel } from './create-screen-model';
 import { createSessionRuntime } from './create-session-runtime';
 
@@ -15,6 +16,18 @@ test('it drops the hook state of the previous terminal when a new one boots', ()
   runtime.resetBoot({ cols: 80, rows: 24 });
 
   expect(runtime.harnessState).toBeUndefined();
+});
+
+test('it drops its unfinished status records when its process ends', () => {
+  const runtime = createSessionRuntime();
+
+  runtime.statusRecords.set(buildStatusRecord({ state: 'working' }));
+  runtime.statusRecords.set(buildStatusRecord({ state: 'done', id: 'a' }));
+  runtime.endProcess();
+
+  expect([runtime.statusRecords.findRoot(), runtime.statusRecords.collectChildren()]).toStrictEqual(
+    [null, [buildStatusRecord({ state: 'done', id: 'a' })]],
+  );
 });
 
 test('it stops its screen model on dispose', () => {

@@ -36,6 +36,7 @@ export interface StubImpSessions {
   readonly setExecCheckFailures: (count: number) => void;
 
   readonly countFailedExecChecks: () => number;
+  readonly countFailedUpgrades: () => number;
 
   readonly startUpgradeHold: () => void;
 
@@ -69,6 +70,7 @@ export function createStubImpSessions(deps: StubImpSessionsOptions): StubImpSess
   let upgradeFailures = 0;
   let execCheckFailures = 0;
   let failedExecChecks = 0;
+  let failedUpgrades = 0;
   let upgrades: (() => void)[] | null = null;
   const calls = deps.calls;
   const sessionRequests = deps.sessionRequests;
@@ -149,6 +151,7 @@ export function createStubImpSessions(deps: StubImpSessionsOptions): StubImpSess
 
       if (upgradeFailures > 0) {
         upgradeFailures -= 1;
+        failedUpgrades += 1;
 
         setTimeout(() => {
           connection.stop({ kind: 'unreachable', detail: 'the upgrade failed' });
@@ -224,6 +227,8 @@ export function createStubImpSessions(deps: StubImpSessionsOptions): StubImpSess
     },
 
     countFailedExecChecks: () => failedExecChecks,
+
+    countFailedUpgrades: () => failedUpgrades,
 
     startUpgradeHold: () => {
       upgrades ??= [];

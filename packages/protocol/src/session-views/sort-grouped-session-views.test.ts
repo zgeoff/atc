@@ -5,15 +5,15 @@ import { sortGroupedSessionViews } from './sort-grouped-session-views';
 test('it clusters sessions sharing a repository even when states interleave', () => {
   const fleet = [
     {
-      ...buildMockSortableSessionView({ id: 'a', state: 'running', lastAttachedAt: 1 }),
+      ...buildMockSortableSessionView({ id: 'a', state: 'working', lastAttachedAt: 1 }),
       repoRoot: '/repo/pocketknife',
     },
     {
-      ...buildMockSortableSessionView({ id: 'b', state: 'running', lastAttachedAt: 2 }),
+      ...buildMockSortableSessionView({ id: 'b', state: 'working', lastAttachedAt: 2 }),
       repoRoot: '/repo/spicers',
     },
     {
-      ...buildMockSortableSessionView({ id: 'c', state: 'needs_you', lastAttachedAt: 3 }),
+      ...buildMockSortableSessionView({ id: 'c', state: 'blocked', lastAttachedAt: 3 }),
       repoRoot: '/repo/pocketknife',
     },
     {
@@ -21,7 +21,7 @@ test('it clusters sessions sharing a repository even when states interleave', ()
       repoRoot: '/repo/spicers',
     },
     {
-      ...buildMockSortableSessionView({ id: 'e', state: 'running', lastAttachedAt: 5 }),
+      ...buildMockSortableSessionView({ id: 'e', state: 'working', lastAttachedAt: 5 }),
       repoRoot: '/repo/pocketknife',
     },
   ];
@@ -34,11 +34,11 @@ test('it clusters sessions sharing a repository even when states interleave', ()
 test('it orders repository clusters by their most urgent member', () => {
   const fleet = [
     {
-      ...buildMockSortableSessionView({ id: 'calm', state: 'running', lastAttachedAt: 9 }),
+      ...buildMockSortableSessionView({ id: 'calm', state: 'working', lastAttachedAt: 9 }),
       repoRoot: '/repo/alpha',
     },
     {
-      ...buildMockSortableSessionView({ id: 'urgent', state: 'needs_you', lastAttachedAt: 1 }),
+      ...buildMockSortableSessionView({ id: 'urgent', state: 'blocked', lastAttachedAt: 1 }),
       repoRoot: '/repo/beta',
     },
   ];
@@ -51,13 +51,13 @@ test('it orders repository clusters by their most urgent member', () => {
 test('it pulls pinned sessions out of their repositories into a leading cluster', () => {
   const fleet = [
     {
-      ...buildMockSortableSessionView({ id: 'worker', state: 'needs_you', lastAttachedAt: 9 }),
+      ...buildMockSortableSessionView({ id: 'worker', state: 'blocked', lastAttachedAt: 9 }),
       repoRoot: '/repo/alpha',
     },
     {
       ...buildMockSortableSessionView({
         id: 'starred',
-        state: 'running',
+        state: 'working',
         pinned: true,
         lastAttachedAt: 1,
       }),
@@ -73,20 +73,20 @@ test('it pulls pinned sessions out of their repositories into a leading cluster'
 test('it groups a sub-session under its parent repository, not its own', () => {
   const fleet = [
     {
-      ...buildMockSortableSessionView({ id: 'wrangler', state: 'running', lastAttachedAt: 1 }),
+      ...buildMockSortableSessionView({ id: 'wrangler', state: 'working', lastAttachedAt: 1 }),
       repoRoot: '/repo/alpha',
     },
     {
       ...buildMockSortableSessionView({
         id: 'worker',
         parent: 'wrangler',
-        state: 'running',
+        state: 'working',
         lastAttachedAt: 2,
       }),
       repoRoot: '/repo/beta',
     },
     {
-      ...buildMockSortableSessionView({ id: 'other', state: 'running', lastAttachedAt: 3 }),
+      ...buildMockSortableSessionView({ id: 'other', state: 'working', lastAttachedAt: 3 }),
       repoRoot: '/repo/beta',
     },
   ];
@@ -99,7 +99,7 @@ test('it groups a sub-session under its parent repository, not its own', () => {
 test('it groups a grandchild under the repository of its family root', () => {
   const fleet = [
     {
-      ...buildMockSortableSessionView({ id: 'wrangler', state: 'running', lastAttachedAt: 1 }),
+      ...buildMockSortableSessionView({ id: 'wrangler', state: 'working', lastAttachedAt: 1 }),
       repoRoot: '/repo/alpha',
     },
     {
@@ -111,7 +111,7 @@ test('it groups a grandchild under the repository of its family root', () => {
       repoRoot: '/repo/beta',
     },
     {
-      ...buildMockSortableSessionView({ id: 'other', state: 'running', lastAttachedAt: 4 }),
+      ...buildMockSortableSessionView({ id: 'other', state: 'working', lastAttachedAt: 4 }),
       repoRoot: '/repo/beta',
     },
   ];

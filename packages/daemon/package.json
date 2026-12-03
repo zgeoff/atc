@@ -21,6 +21,7 @@
     "@orpc/server": "catalog:",
     "@orpc/standard-server": "catalog:",
     "@orpc/standard-server-peer": "catalog:",
+    "@paralleldrive/cuid2": "catalog:",
     "@xterm/addon-serialize": "catalog:",
     "@xterm/addon-unicode-graphemes": "catalog:",
     "@xterm/headless": "catalog:",

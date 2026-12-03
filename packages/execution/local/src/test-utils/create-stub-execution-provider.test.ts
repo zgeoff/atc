@@ -33,11 +33,11 @@ test('it builds a provider with the capabilities of a local pseudo-terminal', ()
 
 test('it applies the kind and capability overrides on top of the defaults', () => {
   const provider = createStubExecutionProvider({
-    kind: 'imp-like',
+    kind: 'remote-vm',
     capabilities: { suspend: true, destroy: true, input: false },
   });
 
-  expect(provider.kind).toBe('imp-like');
+  expect(provider.kind).toBe('remote-vm');
 
   expect(provider.capabilities).toStrictEqual({
     ...createLocalPTYProvider().capabilities,
@@ -102,7 +102,7 @@ test('it rejects a suspend with the failure it was given and records nothing', (
 test('it rejects a destroy with the failure it was given and records nothing', () => {
   const provider = createStubExecutionProvider();
 
-  const failure = new Error('impd is unreachable');
+  const failure = new Error('the remote host is unreachable');
 
   provider.setDestroyFailure(failure);
 

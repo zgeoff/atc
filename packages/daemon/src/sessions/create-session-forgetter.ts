@@ -200,7 +200,7 @@ export function createSessionForgetter(deps: SessionForgetterDeps): SessionForge
 
       if (
         refuse.live &&
-        (session.pty !== null || (session.kind === 'headless' && session.state !== 'exited'))
+        (session.pty !== null || (session.mode === 'headless' && session.state !== 'exited'))
       ) {
         throw new AtcError('session_live', `session ${id} is live; stop it before forgetting it`, {
           session: id,

@@ -35,18 +35,22 @@ export function drawStatusBar(view: StatusView) {
   const left = ` atc${where} ▏${view.focusedName ?? 'no session'} `;
   const parts: string[] = [];
 
-  if (counts.needs_you > 0) {
+  if (counts.blocked > 0) {
     const who = view.urgentName === null ? '' : `: ${view.urgentName}`;
 
-    parts.push(`● ${counts.needs_you} need you${who}`);
+    parts.push(`● ${counts.blocked} need you${who}`);
   }
 
   if (counts.done > 0) {
     parts.push(`✓ ${counts.done} done`);
   }
 
-  if (counts.running > 0) {
-    parts.push(`◐ ${counts.running} running`);
+  if (counts.error > 0) {
+    parts.push(`! ${counts.error} failed`);
+  }
+
+  if (counts.working > 0) {
+    parts.push(`◐ ${counts.working} working`);
   }
 
   if (counts.unknown > 0) {
@@ -72,7 +76,7 @@ export function drawStatusBar(view: StatusView) {
   const joined = parts.join(' ▏');
   const right = ` ${joined === '' ? 'idle' : joined} ▏${view.leaderLabel} `;
   const pad = Math.max(1, width - left.length - right.length);
-  const bg = counts.needs_you > 0 ? `${ESC}[1;97;41m` : `${ESC}[30;47m`;
+  const bg = counts.blocked > 0 ? `${ESC}[1;97;41m` : `${ESC}[30;47m`;
   const text = truncate(left + ' '.repeat(pad) + right, width).padEnd(width);
 
   writeOut(ansi.saveCursor + ansi.moveTo(rows(), 1) + bg + text + ansi.reset + ansi.restoreCursor);

@@ -12,6 +12,7 @@ import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-tar
 import { buildStubGuestFilesProvider } from '../test-utils/build-stub-guest-files-provider';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
+import { buildNoteTrailEntry } from './build-note-trail-entry';
 import { createPublishedRecords } from './create-published-records';
 import { createSessionManager } from './create-session-manager';
 import { createSessionReads } from './create-session-reads';
@@ -32,6 +33,7 @@ async function setupTest(config: SetupTestConfig) {
   registerTestCleanup(() => store.stop());
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: null,
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),
@@ -126,7 +128,7 @@ test('it reads the message a session waits on as pending', async () => {
     rows: 24,
   });
 
-  ctx.manager.updateAttention(session.id, 'needs_you', 'Allow the edit?');
+  ctx.manager.updateAttention(session.id, 'blocked', 'Allow the edit?');
 
   const record = await ctx.reads.readSessionRecord(session.id, null);
 
@@ -142,9 +144,8 @@ test('it counts the trail rows of the agent session the session resumed', async 
     prompt: '',
     cols: 80,
     rows: 24,
+    resume: toAgentSessionID('a-1'),
   });
-
-  session.agentSessionID = toAgentSessionID('a-1');
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-earlier'), event: 'Stop', payload: { session_id: 'a-1' } },
@@ -166,14 +167,19 @@ test('it counts only the own trail rows of the session under an access', async (
     prompt: '',
     cols: 80,
     rows: 24,
+    resume: toAgentSessionID('a-1'),
   });
 
-  session.agentSessionID = toAgentSessionID('a-1');
+  await ctx.store.recordEvent(
+    { atcId: session.id, event: 'Stop', payload: { session_id: 'a-1' } },
+    null,
+    1_700_000_000_000,
+  );
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-earlier'), event: 'Stop', payload: { session_id: 'a-1' } },
     null,
-    1_700_000_000_000,
+    1_700_000_500_000,
   );
 
   const access = buildTargetAccessFromGrants([
@@ -182,7 +188,14 @@ test('it counts only the own trail rows of the session under an access', async (
 
   const record = await ctx.reads.readSessionRecord(session.id, access);
 
-  expect(record).toMatchObject({ lastActivityAt: session.createdAt });
+  expect(record).toStrictEqual({
+    session: expect.objectContaining({ id: session.id, name: 'worker' }),
+    prompt: null,
+    lastActivityAt: 1_700_000_000_000,
+    pending: null,
+    result: null,
+    sessionRecord: null,
+  });
 });
 
 test('it reads no record for a session the manager does not hold', async () => {
@@ -334,6 +347,33 @@ test('it refuses a transcript read for an agent that parses none', async () => {
   const read = await ctx.reads.loadSessionTranscript(session.id, null, 10);
 
   expect(read).toBe('unsupported');
+});
+
+test("it counts a note toward the session's last activity time", async () => {
+  const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const noteAt = Date.parse('2100-01-01T00:00:00Z');
+
+  await ctx.store.recordTrailEntry(
+    buildNoteTrailEntry({
+      sessionID: session.id,
+      agentSessionID: undefined,
+      note: { kind: 'note', label: 'blocked', text: 'need review' },
+      sentAt: noteAt,
+    }),
+  );
+
+  const record = await ctx.reads.readSessionRecord(session.id, null);
+
+  expect(record).toMatchObject({ lastActivityAt: noteAt });
 });
 
 test('it refuses a transcript read for a session the manager does not hold', async () => {

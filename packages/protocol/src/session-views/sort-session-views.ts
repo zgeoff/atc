@@ -3,11 +3,13 @@ import type { SortableSessionView } from './sortable-session-view';
 
 export function sortSessionViews<T extends SortableSessionView>(list: readonly T[]): T[] {
   const rank: Record<SessionViewState, number> = {
-    needs_you: 0,
-    done: 1,
-    running: 2,
-    exited: 3,
-    unknown: 4,
+    blocked: 0,
+    error: 1,
+    done: 2,
+    working: 3,
+    idle: 4,
+    exited: 5,
+    unknown: 6,
   };
 
   const ranked = [...list].toSorted((left, right) => {

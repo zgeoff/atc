@@ -9,7 +9,13 @@ import type { OverlayConfirm } from './create-overlay-screen';
 
 function setupTest(file: Record<string, unknown> = {}) {
   const mirror = createFleetMirror(null);
-  const confirm: { value: OverlayConfirm; key: SessionKey | null } = { value: 'none', key: null };
+
+  const confirm: { value: OverlayConfirm; key: SessionKey | null; namesMachine: boolean } = {
+    value: 'none',
+    key: null,
+    namesMachine: false,
+  };
+
   const state = { isStale: false, isWaiting: false, frames: 0 };
 
   const overlay = createOverlayScreen({
@@ -25,7 +31,10 @@ function setupTest(file: Record<string, unknown> = {}) {
     findFocusedKey: () => null,
     getMode: () => 'overlay',
     getConfirm: () => confirm.value,
-    findConfirmKey: () => confirm.key,
+    getConfirmContext: () => ({
+      confirmKey: confirm.key,
+      confirmNamesMachine: confirm.namesMachine,
+    }),
     isBootStale: () => state.isStale,
     isDaemonRestarting: () => false,
     isDaemonWaiting: () => state.isWaiting,
@@ -42,14 +51,14 @@ function setupTest(file: Record<string, unknown> = {}) {
 test('it selects the session a kill confirmation opened on after the rows reorder', () => {
   const ctx = setupTest();
 
-  ctx.mirror.upsert(buildMockMirrorSession({ id: 'a', name: 'alpha', state: 'running' }));
+  ctx.mirror.upsert(buildMockMirrorSession({ id: 'a', name: 'alpha', state: 'working' }));
   ctx.mirror.upsert(buildMockMirrorSession({ id: 'b', name: 'beta', state: 'exited' }));
   ctx.overlay.select(ctx.overlay.pickSessions().findIndex((session) => session.id === 'a'));
 
   ctx.confirm.value = 'kill';
   ctx.confirm.key = { daemon: null, id: 'a' };
 
-  ctx.mirror.upsert(buildMockMirrorSession({ id: 'b', name: 'beta', state: 'needs_you' }));
+  ctx.mirror.upsert(buildMockMirrorSession({ id: 'b', name: 'beta', state: 'blocked' }));
 
   const input = ctx.overlay.readInput(0, 0);
   const sessions = input.rows.flatMap((row) => (row.kind === 'session' ? [row.session.id] : []));
@@ -60,10 +69,10 @@ test('it selects the session a kill confirmation opened on after the rows reorde
 test('it keeps the selection on its session when another session moves above it', () => {
   const ctx = setupTest();
 
-  ctx.mirror.upsert(buildMockMirrorSession({ id: 'a', name: 'alpha', state: 'running' }));
-  ctx.mirror.upsert(buildMockMirrorSession({ id: 'b', name: 'beta', state: 'running' }));
+  ctx.mirror.upsert(buildMockMirrorSession({ id: 'a', name: 'alpha', state: 'working' }));
+  ctx.mirror.upsert(buildMockMirrorSession({ id: 'b', name: 'beta', state: 'working' }));
   ctx.overlay.select(ctx.overlay.pickSessions().findIndex((session) => session.id === 'b'));
-  ctx.mirror.upsert(buildMockMirrorSession({ id: 'a', name: 'alpha', state: 'needs_you' }));
+  ctx.mirror.upsert(buildMockMirrorSession({ id: 'a', name: 'alpha', state: 'blocked' }));
 
   const input = ctx.overlay.readInput(0, 0);
   const sessions = input.rows.flatMap((row) => (row.kind === 'session' ? [row.session.id] : []));

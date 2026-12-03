@@ -114,15 +114,15 @@ terminal beside the turn.
      reports again. The new agent no longer shows any prompt the old one showed.
    - **A reattached agent process.** A remote host, such as an imp, can keep the agent running while
      the daemon restarts, and the revive then attaches to that process. The session takes the state
-     the event trail last recorded: `running` after a submitted prompt, `needs_you` after a prompt
-     for input, and `done` otherwise. The daemon applies the trail's state once the target confirms
-     the reattach. When the agent reports a hook before then, the daemon keeps the hook's state and
-     drops the trail's.
+     the event trail last recorded: `working` after a submitted prompt, `blocked` after a permission
+     prompt, `error` after a failed turn, and `done` otherwise. The daemon applies the trail's state
+     once the target confirms the reattach. When the agent reports a hook before then, the daemon
+     keeps the hook's state and drops the trail's.
 
    For a reattached Claude agent that still shows a prompt, the daemon's screen check, which reads
-   the agent's terminal for prompts that no hook reports, moves the session to `needs_you` until the
+   the agent's terminal for prompts that no hook reports, moves the session to `blocked` until the
    prompt closes. The session then goes back to `done` when it was `done` before the prompt, and to
-   `running` otherwise.
+   `working` otherwise.
 
 A row whose agent id the config no longer registers stays in the fleet and cannot revive, so a
 backend dropped from the config never comes back as plain Claude. A row whose target cannot run it

@@ -27,14 +27,14 @@ came before the draft.
 
 ## Event types
 
-Each event type fires on one kind of trail event, and takes no arguments:
+Each event type fires on the trail events in its row, and takes no arguments:
 
-| Event type            | Fires on                               |
-| --------------------- | -------------------------------------- |
-| `session.needs_input` | a session's agent waiting on the owner |
-| `session.turn_done`   | a session's agent finishing a turn     |
-| `session.ended`       | a session ending                       |
-| `session.note`        | a note a session sends                 |
+| Event type            | Fires on                                                                                        |
+| --------------------- | ----------------------------------------------------------------------------------------------- |
+| `session.needs_input` | a `blocked` or `error` trail event: a session's agent waiting on the owner, or its turn failing |
+| `session.turn_done`   | a `done` trail event: a session's agent finishing a turn                                        |
+| `session.ended`       | an `ended` trail event: a session ending                                                        |
+| `session.note`        | a `note` trail event: a note a session sends                                                    |
 
 `events/list` returns them with webhook as the only delivery mode, an input schema that takes no
 property, and a payload schema that holds the session id.

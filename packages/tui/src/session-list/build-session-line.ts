@@ -5,7 +5,7 @@ import { pickPlaceColour } from '../places/pick-place-colour';
 import { measureWidth } from '../terminal/measure-width';
 import { formatDir } from '../terminal/pick-matches';
 import { splitGraphemes } from '../terminal/split-graphemes';
-import { AMBER, BLUE, CONTENT_COL, DONE, FAINT, MUTED, RUNNING, TEXT } from './constants';
+import { AMBER, BLUE, CONTENT_COL, DONE, ERROR, FAINT, MUTED, RUNNING, TEXT } from './constants';
 import { fitNameAroundMatch } from './fit-name-around-match';
 import type { FittedName } from './fit-name-around-match';
 import { fitText } from './fit-text';
@@ -51,11 +51,11 @@ export function buildSessionLine(row: SessionRow, context: SessionLineContext): 
   const plan = context.plan;
   const input = context.input;
   const isDead = !session.alive || session.state === 'exited';
-  const isNeedy = session.state === 'needs_you';
+  const isNeedy = session.state === 'blocked';
 
   const style: NameStyle = {
     fg: pickNameColour(isNeedy, isDead),
-    bold: context.isSelected || isNeedy || (session.unread && !isDead),
+    bold: context.isSelected || isNeedy || session.state === 'done',
   };
 
   const placeColour = toRGB(pickPlaceColour(session.place.key));
@@ -142,8 +142,10 @@ function pickGlyph(
 ): { readonly text: string; readonly fg: RGB } {
   return match(session.state)
     .returnType<{ readonly text: string; readonly fg: RGB }>()
-    .with('needs_you', () => ({ text: '◆', fg: AMBER }))
-    .with('running', () => ({
+    .with('blocked', () => ({ text: '◆', fg: AMBER }))
+    .with('error', () => ({ text: '✗', fg: ERROR }))
+    .with('idle', () => ({ text: '·', fg: MUTED }))
+    .with('working', () => ({
       text: SPINNER_FRAMES[spinnerFrame % SPINNER_FRAMES.length] ?? '⠋',
       fg: RUNNING,
     }))
@@ -226,7 +228,7 @@ function formatMessage(session: Readonly<OverlaySessionView>): string {
     return 'suspended';
   }
 
-  if (session.state === 'needs_you') {
+  if (session.state === 'blocked') {
     return session.lastMsg === '' ? 'needs you' : `needs you: ${session.lastMsg}`;
   }
 

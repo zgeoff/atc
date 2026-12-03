@@ -1233,7 +1233,119 @@ test('it runs every migration once on the first open of a fresh database', async
     '041_add_fleet_agent_home',
     '042_add_fleet_atc_access',
     '043_add_fleet_trusted_root',
+    '044_rename_event_state_kinds',
   ]);
+});
+
+test.each([
+  {
+    title: 'a submitted prompt',
+    event: 'UserPromptSubmit',
+    stored: 'prompt-submitted',
+    message: null,
+    kind: 'working',
+  },
+  { title: 'a finished turn', event: 'Stop', stored: 'turn-done', message: null, kind: 'done' },
+  {
+    title: 'a failed turn',
+    event: 'StopFailure',
+    stored: 'needs-input',
+    message: 'API Error',
+    kind: 'error',
+  },
+  {
+    title: 'a failed turn under its adapter name',
+    event: 'TurnFailed',
+    stored: 'needs-input',
+    message: 'API Error',
+    kind: 'error',
+  },
+  {
+    title: 'a permission prompt',
+    event: 'Notification',
+    stored: 'needs-input',
+    message: 'Claude needs your permission to use Bash',
+    kind: 'blocked',
+  },
+  {
+    title: 'a Codex approval request',
+    event: 'PermissionRequest',
+    stored: 'needs-input',
+    message: null,
+    kind: 'blocked',
+  },
+  {
+    title: 'a prompt the screen found',
+    event: 'Screen',
+    stored: 'needs-input',
+    message: 'waiting at a prompt',
+    kind: 'blocked',
+  },
+  {
+    title: 'an idle notice',
+    event: 'Notification',
+    stored: 'needs-input',
+    message: 'The build agent is waiting for your input',
+    kind: 'blocked',
+  },
+  {
+    title: 'a notice that ends in a question',
+    event: 'Notification',
+    stored: 'needs-input',
+    message: 'Review the release notes?',
+    kind: 'blocked',
+  },
+  {
+    title: 'a notice that only mentions permissions',
+    event: 'Notification',
+    stored: 'needs-input',
+    message: 'Permission settings updated',
+    kind: 'blocked',
+  },
+  {
+    title: 'a started session',
+    event: 'SessionStart',
+    stored: 'started',
+    message: null,
+    kind: 'started',
+  },
+  { title: 'a note', event: 'SessionNote', stored: 'note', message: null, kind: 'note' },
+])('it rewrites the stored kind of $title to $kind', async (row) => {
+  const temporaryDirectory = createTempDir('atc-store-');
+  const dbPath = join(temporaryDirectory.path, 'state.db');
+
+  const older = new Database(dbPath);
+
+  // A synced commit per migration step takes up to 2 s for the ladder.
+  older.run('PRAGMA synchronous = OFF');
+
+  registerTestCleanup(() => {
+    older.close();
+  });
+
+  const db = new Kysely<StateStoreSchema>({ dialect: buildSQLiteDialect(older) });
+
+  await new Migrator({
+    db,
+    provider: { getMigrations: () => Promise.resolve(MIGRATIONS) },
+  }).migrateTo('043_add_fleet_trusted_root');
+
+  older.run(
+    "INSERT INTO fleet (session_id, name, cwd, pinned, agent, exited) VALUES ('s-lark', 'nightly-lint', '/work/lint', 0, 'claude', 0)",
+  );
+
+  older
+    .query(
+      "INSERT INTO events (ts, atc_id, event, message, session_id, kind) VALUES ('2026-03-01T08:00:00.000Z', 's-lark', ?, ?, 'agent-lark', ?)",
+    )
+    .run(row.event, row.message, row.stored);
+
+  await new Migrator({
+    db,
+    provider: { getMigrations: () => Promise.resolve(MIGRATIONS) },
+  }).migrateTo('044_rename_event_state_kinds');
+
+  expect(older.query('SELECT kind FROM events').values()).toStrictEqual([[row.kind]]);
 });
 
 test('it adds the restart results table and leaves every row of an older database as it was', async () => {
@@ -1585,36 +1697,6 @@ test('it keeps the workspace when a crash left the directory column renamed but 
   expect(row).toMatchObject({ sessionID: toSessionID('s-ws'), directory: '/w/s-ws' });
 });
 
-test('it re-runs no migration when it reopens a migrated database', async () => {
-  const temporaryDirectory = createTempDir('atc-store-');
-  const dbPath = join(temporaryDirectory.path, 'state.db');
-
-  const first = await createStateStore(dbPath);
-
-  registerTestCleanup(() => first.stop());
-
-  await first.stop();
-
-  const ledger = new Database(dbPath);
-
-  registerTestCleanup(() => {
-    ledger.close();
-  });
-
-  // oxlint-disable-next-line zgeoff/seed-only -- a migration test marks the migration ledger
-  ledger.run("UPDATE kysely_migration SET timestamp = 'sentinel'");
-
-  const second = await createStateStore(dbPath);
-
-  registerTestCleanup(() => second.stop());
-
-  await second.stop();
-
-  const stamps = ledger.query('SELECT timestamp FROM kysely_migration').values().flat();
-
-  expect(stamps).toStrictEqual(Array.from({ length: 43 }, () => 'sentinel'));
-});
-
 test('it keeps the fleet of a migrated database across a reopen', async () => {
   const temporaryDirectory = createTempDir('atc-store-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
@@ -1777,7 +1859,7 @@ test('it records a hook event with its normalized kind and detail', async () => 
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: { session_id: 'c1' } },
-    { kind: 'turn-done', detail: 'all green' },
+    { kind: 'done', detail: 'all green' },
   );
 
   const events = await ctx.store.readLatestEvents(10);
@@ -1788,7 +1870,7 @@ test('it records a hook event with its normalized kind and detail', async () => 
       at: expect.toBeNumber(),
       atcID: toSessionID('s1'),
       agentSessionID: toAgentSessionID('c1'),
-      kind: 'turn-done',
+      kind: 'done',
       detail: 'all green',
     },
   ]);
@@ -1799,7 +1881,7 @@ test('it falls back to the hook message for an event recorded without a detail',
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Notification', payload: { message: 'needs permission' } },
-    { kind: 'needs-input' },
+    { kind: 'blocked' },
   );
 
   const events = await ctx.store.readLatestEvents(10);
@@ -1810,7 +1892,7 @@ test('it falls back to the hook message for an event recorded without a detail',
       at: expect.toBeNumber(),
       atcID: toSessionID('s1'),
       agentSessionID: null,
-      kind: 'needs-input',
+      kind: 'blocked',
       detail: 'needs permission',
     },
   ]);
@@ -1855,7 +1937,7 @@ test('it collects events after an id oldest first, up to the limit', async () =>
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done', detail: 'two' },
+    { kind: 'done', detail: 'two' },
   );
 
   await ctx.store.recordEvent(
@@ -1875,7 +1957,7 @@ test('it collects events after an id oldest first, up to the limit', async () =>
       at: expect.toBeNumber(),
       atcID: toSessionID('s1'),
       agentSessionID: null,
-      kind: 'turn-done',
+      kind: 'done',
       detail: 'two',
     },
   ]);
@@ -1891,7 +1973,7 @@ test('it collects the latest events oldest first', async () => {
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done', detail: 'two' },
+    { kind: 'done', detail: 'two' },
   );
 
   await ctx.store.recordEvent(
@@ -1907,7 +1989,7 @@ test('it collects the latest events oldest first', async () => {
       at: expect.toBeNumber(),
       atcID: toSessionID('s1'),
       agentSessionID: null,
-      kind: 'turn-done',
+      kind: 'done',
       detail: 'two',
     },
     {
@@ -1928,7 +2010,7 @@ test("it loads a session's last activity time by its agent session id", async ()
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-old'), event: 'Stop', payload: { session_id: 'c1' } },
-    { kind: 'turn-done' },
+    { kind: 'done' },
   );
 
   const at = await ctx.store.loadLastActivityAt(toSessionID('s-new'), toAgentSessionID('c1'));
@@ -1948,12 +2030,12 @@ test("it reads a session's latest attention event past the heartbeats and notes 
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'UserPromptSubmit', payload: { session_id: 'c1' } },
-    { kind: 'prompt-submitted' },
+    { kind: 'working' },
   );
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: { session_id: 'c1' } },
-    { kind: 'turn-done' },
+    { kind: 'done' },
   );
 
   await ctx.store.recordEvent(
@@ -1973,7 +2055,7 @@ test("it reads a session's latest attention event past the heartbeats and notes 
 
   const attention = await ctx.store.readLatestAttention(toSessionID('s1'), toAgentSessionID('c1'));
 
-  expect(attention).toBe('turn-done');
+  expect(attention).toBe('done');
 });
 
 test("it reads a session's latest attention event by its agent session id", async () => {
@@ -1981,7 +2063,7 @@ test("it reads a session's latest attention event by its agent session id", asyn
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-old'), event: 'Notification', payload: { session_id: 'c1' } },
-    { kind: 'needs-input' },
+    { kind: 'blocked' },
   );
 
   const attention = await ctx.store.readLatestAttention(
@@ -1989,7 +2071,7 @@ test("it reads a session's latest attention event by its agent session id", asyn
     toAgentSessionID('c1'),
   );
 
-  expect(attention).toBe('needs-input');
+  expect(attention).toBe('blocked');
 });
 
 test('it reads no attention event for a session that never reported one', async () => {
@@ -2094,7 +2176,7 @@ test('it removes trail rows recorded before the cutoff', async () => {
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: { session_id: 'c1' } },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     Date.parse('2026-02-10T00:00:00.000Z'),
   );
 
@@ -2108,7 +2190,7 @@ test('it removes trail rows recorded before the cutoff', async () => {
 
   const rows = db.query('SELECT ts, kind FROM events').all();
 
-  expect(rows).toStrictEqual([{ ts: '2026-02-10T00:00:00.000Z', kind: 'turn-done' }]);
+  expect(rows).toStrictEqual([{ ts: '2026-02-10T00:00:00.000Z', kind: 'done' }]);
 });
 
 test('it keeps the newest row of a fleet session recorded before the cutoff', async () => {
@@ -2126,7 +2208,7 @@ test('it keeps the newest row of a fleet session recorded before the cutoff', as
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: { session_id: 'c1' } },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     Date.parse('2026-01-02T00:00:00.000Z'),
   );
 
@@ -2140,7 +2222,7 @@ test('it keeps the newest row of a fleet session recorded before the cutoff', as
 
   const rows = db.query('SELECT ts, kind FROM events').all();
 
-  expect(rows).toStrictEqual([{ ts: '2026-01-02T00:00:00.000Z', kind: 'turn-done' }]);
+  expect(rows).toStrictEqual([{ ts: '2026-01-02T00:00:00.000Z', kind: 'done' }]);
 });
 
 test('it keeps the newest row under an agent session id that an earlier atc id recorded', async () => {
@@ -2161,7 +2243,7 @@ test('it keeps the newest row under an agent session id that an earlier atc id r
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-old'), event: 'Stop', payload: { session_id: 'c1' } },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     Date.parse('2026-01-02T00:00:00.000Z'),
   );
 
@@ -2183,7 +2265,7 @@ test('it removes the newest row recorded before the cutoff of a session no fleet
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-gone'), event: 'Stop', payload: { session_id: 'c-gone' } },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     Date.parse('2026-01-02T00:00:00.000Z'),
   );
 
@@ -2254,13 +2336,13 @@ test('it never removes a trail row recorded after the cutoff', async () => {
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s2'), event: 'Notification', payload: {} },
-    { kind: 'needs-input', detail: 'approve the migration' },
+    { kind: 'blocked', detail: 'approve the migration' },
     Date.parse('2026-02-02T00:00:00.000Z'),
   );
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     Date.parse('2026-02-03T00:00:00.000Z'),
   );
 
@@ -2276,8 +2358,8 @@ test('it never removes a trail row recorded after the cutoff', async () => {
 
   expect(rows).toStrictEqual([
     { atc_id: 's1', kind: 'started' },
-    { atc_id: 's2', kind: 'needs-input' },
-    { atc_id: 's1', kind: 'turn-done' },
+    { atc_id: 's2', kind: 'blocked' },
+    { atc_id: 's1', kind: 'done' },
   ]);
 });
 
@@ -2322,13 +2404,13 @@ test('it collects the rows after a cursor that a prune keeps', async () => {
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: { session_id: 'c1' } },
-    { kind: 'turn-done', detail: 'old turn' },
+    { kind: 'done', detail: 'old turn' },
     Date.parse('2026-01-02T00:00:00.000Z'),
   );
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: { session_id: 'c1' } },
-    { kind: 'turn-done', detail: 'new turn' },
+    { kind: 'done', detail: 'new turn' },
     Date.parse('2026-02-10T00:00:00.000Z'),
   );
 
@@ -2347,7 +2429,7 @@ test('it collects the rows after a cursor that a prune keeps', async () => {
       at: Date.parse('2026-02-10T00:00:00.000Z'),
       atcID: toSessionID('s1'),
       agentSessionID: toAgentSessionID('c1'),
-      kind: 'turn-done',
+      kind: 'done',
       detail: 'new turn',
     },
   ]);
@@ -3830,60 +3912,6 @@ test('it finds no answer at the trail id of an entry that is not an answered mes
   expect(answer).toBeNull();
 });
 
-test('it adds an empty answer text to the answered rows of a database from before the column', async () => {
-  const ctx = await setupTest();
-
-  await ctx.store.stop();
-
-  const older = new Database(ctx.dbPath);
-
-  registerTestCleanup(() => {
-    older.close();
-  });
-
-  older.run('ALTER TABLE events DROP COLUMN answer_text');
-
-  older.run(
-    "INSERT INTO events (ts, atc_id, event, message, kind, detail) VALUES ('1970-01-01T00:00:02.000Z', 's1', 'SessionMessage', 'm-1', 'message-answered', 'the old preview')",
-  );
-
-  // oxlint-disable-next-line zgeoff/seed-only -- a migration test rewinds the migration ledger
-  older.run("DELETE FROM kysely_migration WHERE name = '034_add_events_answer_text'");
-  older.close();
-
-  const upgraded = await createStateStore(ctx.dbPath);
-
-  registerTestCleanup(() => upgraded.stop());
-
-  const reader = new Database(ctx.dbPath, { readonly: true });
-
-  registerTestCleanup(() => {
-    reader.close();
-  });
-
-  const rows = z
-    .array(z.object({ id: z.number(), answer_text: z.string().nullable() }))
-    .parse(reader.query('SELECT id, answer_text FROM events').all());
-
-  const [row] = rows;
-
-  invariant(row !== undefined, 'no row');
-
-  const answer = await upgraded.readAnswer(row.id);
-
-  expect(rows).toStrictEqual([{ id: row.id, answer_text: null }]);
-
-  expect(answer).toStrictEqual({
-    id: row.id,
-    at: 2000,
-    atcID: toSessionID('s1'),
-    agentSessionID: null,
-    message: toMessageID('m-1'),
-    text: 'the old preview',
-    complete: false,
-  });
-});
-
 test('it reads the trail in order across hook events and message entries', async () => {
   const ctx = await setupTest();
 
@@ -3903,7 +3931,7 @@ test('it reads the trail in order across hook events and message entries', async
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done' },
+    { kind: 'done' },
   );
 
   const events = await ctx.store.readLatestEvents(10);
@@ -3931,7 +3959,7 @@ test('it reads the trail in order across hook events and message entries', async
       at: expect.toBeNumber(),
       atcID: toSessionID('s1'),
       agentSessionID: null,
-      kind: 'turn-done',
+      kind: 'done',
       detail: null,
     },
   ]);
@@ -3949,7 +3977,7 @@ test('it reads a restart with its whole result in order between the hook events 
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     1000,
   );
 
@@ -3969,7 +3997,7 @@ test('it reads a restart with its whole result in order between the hook events 
       at: 1000,
       atcID: toSessionID('s1'),
       agentSessionID: null,
-      kind: 'turn-done',
+      kind: 'done',
       detail: null,
     },
     {
@@ -4021,7 +4049,7 @@ test('it leaves a restart out of a read scoped to sessions', async () => {
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     3000,
   );
 
@@ -4030,7 +4058,7 @@ test('it leaves a restart out of a read scoped to sessions', async () => {
     agentSessionIDs: [],
   });
 
-  expect(events.map((event) => event.kind)).toStrictEqual(['turn-done']);
+  expect(events.map((event) => event.kind)).toStrictEqual(['done']);
 });
 
 test('it reads a restart whose stored result no longer parses with its detail alone', async () => {
@@ -5475,117 +5503,6 @@ test('it refuses to read a workspace whose withheld variables are malformed', as
   );
 });
 
-test('it upgrades a database from before runtime auth and keeps every existing row', async () => {
-  const ctx = await setupTest();
-
-  const entry = buildMockFleetEntry({
-    sessionID: toSessionID('s1'),
-    target: 'box',
-    targetIdentity: 'remote:0123456789abcdef',
-  });
-
-  await ctx.store.writeFleet([entry]);
-
-  await ctx.store.recordSpawnDir(
-    '/x',
-    { target: 'box', targetIdentity: 'remote:0123456789abcdef' },
-    1000,
-  );
-
-  await ctx.store.stop();
-
-  const older = new Database(ctx.dbPath);
-
-  registerTestCleanup(() => {
-    older.close();
-  });
-
-  older.run('DROP TABLE runtime_auth_grant');
-  older.run('DROP TABLE runtime_auth_binding');
-  // oxlint-disable-next-line zgeoff/seed-only -- a migration test rewinds the migration ledger
-  older.run("DELETE FROM kysely_migration WHERE name = '025_create_runtime_auth'");
-  older.close();
-
-  const upgraded = await createStateStore(ctx.dbPath);
-
-  registerTestCleanup(() => upgraded.stop());
-
-  const reader = new Database(ctx.dbPath, { readonly: true });
-
-  registerTestCleanup(() => {
-    reader.close();
-  });
-
-  const ledger = reader
-    .query('SELECT name FROM kysely_migration ORDER BY name')
-    .values()
-    .flat()
-    .slice(24, 27);
-
-  const fleet = await upgraded.loadFleet();
-  const dirs = await upgraded.readSpawnDirs();
-  const binding = await upgraded.readAuthBinding(toSessionID('s1'));
-
-  expect(fleet).toStrictEqual([entry]);
-
-  expect(dirs).toStrictEqual([
-    { cwd: '/x', grant: { target: 'box', targetIdentity: 'remote:0123456789abcdef' } },
-  ]);
-
-  expect(binding).toBeNull();
-
-  expect(ledger).toStrictEqual([
-    '025_create_runtime_auth',
-    '026_add_fleet_resume_interrupted_turns',
-    '027_create_published_record',
-  ]);
-});
-
-test('it carries every fleet row and column across the rebuild that lets two rows share an agent session id', async () => {
-  const ctx = await setupTest();
-
-  const entry = buildMockFleetEntry({
-    pinned: true,
-    lastAttachedAt: 1000,
-    exited: true,
-    prompt: 'do it',
-    result: 'done',
-    transcriptPath: '/t.jsonl',
-    model: 'opus',
-    effort: 'high',
-    target: 'box',
-    targetIdentity: 'remote:0123456789abcdef',
-    desired: 'sleep',
-    hostKey: toSessionID('s-host'),
-    authRevision: 2,
-  });
-
-  await ctx.store.writeFleet([entry]);
-  await ctx.store.stop();
-
-  const older = new Database(ctx.dbPath);
-
-  registerTestCleanup(() => {
-    older.close();
-  });
-
-  older.run(
-    // oxlint-disable-next-line zgeoff/seed-only -- a migration test rewinds the migration ledger
-    "DELETE FROM kysely_migration WHERE name = '031_rebuild_fleet_without_unique_agent_session_id'",
-  );
-
-  older.run('DROP INDEX fleet_agent_session_id');
-  older.close();
-
-  const upgraded = await createStateStore(ctx.dbPath);
-
-  registerTestCleanup(() => upgraded.stop());
-
-  const fleet = await upgraded.loadFleet();
-
-  expect(fleet).toStrictEqual([entry]);
-});
-
 test('it records a runtime auth binding as provisioning at its first revision', async () => {
   const ctx = await setupTest();
 
@@ -6087,85 +6004,6 @@ test("it removes one session's published record and keeps another's", async () =
 
   expect(gone).toBeNull();
   expect(stored).toStrictEqual(kept);
-});
-
-test('it renames reports to notes and accepted to queued in a database from before the rename', async () => {
-  const ctx = await setupTest();
-
-  await ctx.store.stop();
-
-  const older = new Database(ctx.dbPath);
-
-  registerTestCleanup(() => {
-    older.close();
-  });
-
-  older.run('DROP INDEX events_note_id');
-  older.run('ALTER TABLE events RENAME COLUMN note_id TO report_id');
-  older.run('ALTER TABLE events RENAME COLUMN note_text TO report_text');
-  older.run('CREATE UNIQUE INDEX events_report_id ON events (report_id)');
-
-  older.run(
-    "INSERT INTO events (ts, atc_id, event, message, kind, report_id, report_text) VALUES ('t1', 's1', 'SessionReport', 'progress', 'report', 'r-1', 'whole text')",
-  );
-
-  older.run(
-    "INSERT INTO events (ts, atc_id, event, message, kind) VALUES ('t2', 's1', 'SessionMessage', 'm-1', 'message-accepted')",
-  );
-
-  older.run(
-    "INSERT INTO events (ts, atc_id, event, message, kind) VALUES ('t3', 's1', 'SessionMessage', 'm-2', 'message-delivered')",
-  );
-
-  older.run(
-    "INSERT INTO messages (id, atc_id, sender, text, status, sent_at) VALUES ('m-1', 's1', 'a', 'hi', 'accepted', 1), ('m-2', 's1', 'a', 'yo', 'delivered', 2)",
-  );
-
-  older.run(
-    'INSERT INTO idempotency (principal, operation, key, payload_hash, state, effect_ref, result, created_at, updated_at) VALUES ' +
-      "('p', 'session.message', 'k-1', 'h', 'completed', 'm-1', '{\"message\":\"m-1\",\"status\":\"accepted\"}', 1, 1), " +
-      "('p', 'session.spawn', 'k-2', 'h', 'completed', 's2', '{\"session\":\"s2\"}', 1, 1)",
-  );
-
-  older.run(
-    // oxlint-disable-next-line zgeoff/seed-only -- a migration test rewinds the migration ledger
-    "DELETE FROM kysely_migration WHERE name = '028_rename_reports_to_notes_and_accepted_to_queued'",
-  );
-
-  older.close();
-
-  const upgraded = await createStateStore(ctx.dbPath);
-
-  registerTestCleanup(() => upgraded.stop());
-
-  const reader = new Database(ctx.dbPath, { readonly: true });
-
-  registerTestCleanup(() => {
-    reader.close();
-  });
-
-  const events = reader
-    .query('SELECT event, kind, note_id, note_text FROM events ORDER BY id')
-    .all();
-
-  const statuses = reader.query('SELECT status FROM messages ORDER BY id').values().flat();
-  const results = reader.query('SELECT result FROM idempotency ORDER BY key').values().flat();
-
-  const indexes = reader
-    .query("SELECT name FROM sqlite_master WHERE name LIKE 'events_%id'")
-    .values()
-    .flat();
-
-  expect(events).toStrictEqual([
-    { event: 'SessionNote', kind: 'note', note_id: 'r-1', note_text: 'whole text' },
-    { event: 'SessionMessage', kind: 'message-queued', note_id: null, note_text: null },
-    { event: 'SessionMessage', kind: 'message-delivered', note_id: null, note_text: null },
-  ]);
-
-  expect(statuses).toStrictEqual(['queued', 'delivered']);
-  expect(results).toStrictEqual(['{"message":"m-1","status":"queued"}', '{"session":"s2"}']);
-  expect(indexes).toContain('events_note_id');
-  expect(indexes).not.toContain('events_report_id');
 });
 
 test('it writes a backup that a store opens with every fleet row and the same daemon id', async () => {

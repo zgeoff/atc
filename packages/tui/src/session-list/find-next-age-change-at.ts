@@ -8,7 +8,7 @@ export function findNextAgeChangeAt(
   stateSinceMs: number | null,
   nowMs: number,
 ): number | null {
-  if (stateSinceMs === null || state === 'running' || state === 'unknown') {
+  if (stateSinceMs === null || state === 'working' || state === 'unknown') {
     return null;
   }
 

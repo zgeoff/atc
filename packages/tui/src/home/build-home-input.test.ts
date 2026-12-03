@@ -4,7 +4,7 @@ import { buildHomeInput } from './build-home-input';
 test('#buildHomeInput counts the sessions and the ones that need the user', () => {
   expect(
     buildHomeInput({
-      sessionStates: ['running', 'needs_you', 'done', 'needs_you'],
+      sessionStates: ['working', 'blocked', 'done', 'blocked'],
       leaderLabel: 'ctrl+space',
       restorableCount: 2,
       daemonName: null,

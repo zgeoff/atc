@@ -3,6 +3,7 @@ import type { ExecutionCapability, HarnessHandle } from '@atc/plugin-api';
 import type { SessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
+import { applySessionState } from './apply-session-state';
 import type { SessionRegistry } from './create-session-registry';
 import type { Session } from './session';
 import type { SessionCallbacks } from './session-callbacks';
@@ -35,6 +36,9 @@ export interface SessionKiller {
   readonly updateSuspended: (session: Session) => void;
 
   readonly probeHarnessEnded: (id: SessionID) => Promise<boolean>;
+
+  // true while a harness the killer stopped has not reported an exit, so its process may still run
+  readonly hasEndingHarness: (id: SessionID) => boolean;
 }
 
 export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
@@ -45,12 +49,30 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
 
   const endingHarnesses = new Map<SessionID, HarnessHandle[]>();
 
+  const settleEndingHarness = (id: SessionID, pty: HarnessHandle): void => {
+    const remaining = (endingHarnesses.get(id) ?? []).filter((ending) => ending !== pty);
+
+    if (remaining.length === 0) {
+      endingHarnesses.delete(id);
+    } else {
+      endingHarnesses.set(id, remaining);
+    }
+  };
+
+  const settleOnceEnded = async (id: SessionID, pty: HarnessHandle): Promise<void> => {
+    const exited = await waitForKilledExit(pty, deps.readExitWaitMs());
+
+    if (exited) {
+      settleEndingHarness(id, pty);
+    }
+  };
+
   const removeWithChildren = (session: Session, forgettable: readonly Session[]): void => {
     const kept: Session[] = [];
     const dropped: Session[] = [];
 
     for (const child of registry.collectChildren(session.id)) {
-      const live = child.pty !== null || (child.kind === 'headless' && child.state !== 'exited');
+      const live = child.pty !== null || (child.mode === 'headless' && child.state !== 'exited');
 
       if (
         live ||
@@ -92,7 +114,9 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
     session.pty.detach();
 
     session.pty = null;
-    session.state = 'exited';
+
+    applySessionState(session, 'exited');
+
     session.lastMsg = 'asleep';
     session.desired = 'sleep';
     session.attachment = 'detached';
@@ -107,14 +131,24 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
       const pty = session.pty;
 
       endingHarnesses.set(session.id, [...(endingHarnesses.get(session.id) ?? []), pty]);
+
+      // a provider may report an exit before its process is gone, so the stop settles
+      // only once the process is seen to have ended
+      pty.onExit((exit) => {
+        if ((exit.reason ?? 'exited') === 'exited') {
+          void settleOnceEnded(session.id, pty);
+        }
+      });
+
       pty.kill();
 
       session.pty = null;
-    } else if (session.kind !== 'headless' || session.state === 'exited') {
+    } else if (session.mode !== 'headless' || session.state === 'exited') {
       return;
     }
 
-    session.state = 'exited';
+    applySessionState(session, 'exited');
+
     session.lastMsg = 'killed';
     session.desired = 'stop';
 
@@ -189,7 +223,7 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
           }
         }
       } else if (stopOnly) {
-        if (session.kind !== 'headless' || session.state === 'exited') {
+        if (session.mode !== 'headless' || session.state === 'exited') {
           return 'unchanged';
         }
 
@@ -289,6 +323,8 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
     pickKillCapability: (session) => (canSuspendHost(session) ? 'suspend' : 'kill'),
 
     updateSuspended,
+
+    hasEndingHarness: (id) => endingHarnesses.has(id),
 
     probeHarnessEnded: async (id) => {
       const ptys = endingHarnesses.get(id) ?? [];

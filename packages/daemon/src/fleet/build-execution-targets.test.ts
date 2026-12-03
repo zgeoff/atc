@@ -25,29 +25,29 @@ test('it builds one target per entry, in config order, each with the provider bu
 
 test('it records a target error for an entry whose provider reports a problem, and keeps it listed', () => {
   const built = buildExecutionTargets(
-    [{ id: 'box', provider: 'imp', options: { url: 'http://127.0.0.1:9' } }],
-    () => ({ provider: null, problem: 'target "box" cannot reach its impd' }),
+    [{ id: 'box', provider: 'remote-vm', options: { url: 'http://127.0.0.1:9' } }],
+    () => ({ provider: null, problem: 'target "box" cannot reach its VM host' }),
   );
 
   expect(built.targets.map((target) => target.id)).toStrictEqual(['box']);
 
   expect(built.errors).toStrictEqual([
-    { scope: 'target', target: 'box', problem: 'target "box" cannot reach its impd' },
+    { scope: 'target', target: 'box', problem: 'target "box" cannot reach its VM host' },
   ]);
 });
 
-test('it gives an imp target another identity when its token file path changes', () => {
+test('it gives a remote VM target another identity when its token file path changes', () => {
   const built = buildExecutionTargets(
     [
       {
         id: 'a',
-        provider: 'imp',
-        options: { url: 'http://127.0.0.1:9', tokenFile: '/run/credentials/one/imp-token' },
+        provider: 'remote-vm',
+        options: { url: 'http://127.0.0.1:9', tokenFile: '/run/credentials/one/vm-token' },
       },
       {
         id: 'b',
-        provider: 'imp',
-        options: { url: 'http://127.0.0.1:9', tokenFile: '/run/credentials/two/imp-token' },
+        provider: 'remote-vm',
+        options: { url: 'http://127.0.0.1:9', tokenFile: '/run/credentials/two/vm-token' },
       },
     ],
     () => ({ provider: null, problem: null }),
@@ -56,13 +56,13 @@ test('it gives an imp target another identity when its token file path changes',
   expect(built.targets[0]?.identity).not.toBe(built.targets[1]?.identity);
 });
 
-test.each([[undefined], ['imp'], ['the other imp']])(
-  'it gives an imp target the same identity whatever its label is (%p)',
+test.each([[undefined], ['remote-vm'], ['the other remote VM']])(
+  'it gives a remote VM target the same identity whatever its label is (%p)',
   (label) => {
     const collected = collectTargets(
       {
         box: {
-          provider: 'imp',
+          provider: 'remote-vm',
           url: 'http://127.0.0.1:9',
           ...(label === undefined ? {} : { label }),
         },
@@ -76,28 +76,28 @@ test.each([[undefined], ['imp'], ['the other imp']])(
     }));
 
     expect(built.targets[0]?.identity).toBe(
-      buildTargetIdentity('imp', { url: 'http://127.0.0.1:9' }),
+      buildTargetIdentity('remote-vm', { url: 'http://127.0.0.1:9' }),
     );
   },
 );
 
 test('it carries the label and the place parts of a target onto the built target', () => {
   const built = buildExecutionTargets(
-    [{ id: 'box', provider: 'imp', label: 'imp', options: {} }],
+    [{ id: 'box', provider: 'remote-vm', label: 'remote-vm', options: {} }],
     () => ({
       provider: null,
       problem: null,
       placeParts: {
         scope: 'shared',
         version: 'place-v1',
-        parts: { url: 'https://imp.example.dev' },
+        parts: { url: 'https://vm.example.dev' },
       },
     }),
   );
 
   expect(built.targets[0]).toMatchObject({
-    label: 'imp',
-    placeParts: { scope: 'shared', version: 'place-v1', parts: { url: 'https://imp.example.dev' } },
+    label: 'remote-vm',
+    placeParts: { scope: 'shared', version: 'place-v1', parts: { url: 'https://vm.example.dev' } },
   });
 });
 
@@ -107,9 +107,9 @@ test('it builds the identities a daemon stored before the providers moved into p
       { id: 'local', provider: 'local-pty', options: {} },
       {
         id: 'cloud',
-        provider: 'imp',
+        provider: 'remote-vm',
         options: {
-          url: 'http://impd.example:7070',
+          url: 'http://vm-host.example:7070',
           tokenEnv: 'FIXTURE_IMP_TOKEN',
           image: 'atc-base',
         },
@@ -120,7 +120,7 @@ test('it builds the identities a daemon stored before the providers moved into p
       problem: null,
       identityRule: new Map([
         [
-          'imp',
+          'remote-vm',
           {
             version: 'reach-v1',
             ignoredOptions: ['image', 'memoryMib', 'guestATC', 'rebindChangedAuth'],
@@ -132,7 +132,7 @@ test('it builds the identities a daemon stored before the providers moved into p
 
   expect(built.targets.map((target) => [target.id, target.identity])).toStrictEqual([
     ['local', 'local-pty:44136fa355b3678a'],
-    ['cloud', 'imp:reach-v1:c97f60aac21db24e'],
+    ['cloud', 'remote-vm:reach-v1:da53ccc1b21c58a6'],
   ]);
 });
 

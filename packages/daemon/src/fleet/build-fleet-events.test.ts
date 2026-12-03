@@ -13,7 +13,7 @@ test('it names an event by the live session holding its agent session id', () =>
         at: 1000,
         atcID: toSessionID('s-old'),
         agentSessionID: toAgentSessionID('c1'),
-        kind: 'turn-done',
+        kind: 'done',
         detail: null,
       }),
     ],
@@ -32,7 +32,7 @@ test('it names an event by the live session holding its agent session id', () =>
       at: 1000,
       session: 's-new',
       name: 'worker',
-      kind: 'turn-done',
+      kind: 'done',
       detail: null,
     },
   ]);
@@ -166,7 +166,7 @@ test('it names an event by the session holding its atc id ahead of one sharing i
         at: 1000,
         atcID: toSessionID('s-own'),
         agentSessionID: toAgentSessionID('c1'),
-        kind: 'turn-done',
+        kind: 'done',
         detail: null,
       }),
     ],
@@ -190,7 +190,7 @@ test('it names an event by the session holding its atc id ahead of one sharing i
       at: 1000,
       session: 's-own',
       name: 'own',
-      kind: 'turn-done',
+      kind: 'done',
       detail: null,
     },
   ]);
@@ -203,7 +203,7 @@ test('it keeps an event on its own atc id when it may take no alias', () => {
         at: 1000,
         atcID: toSessionID('s-hidden'),
         agentSessionID: toAgentSessionID('c1'),
-        kind: 'turn-done',
+        kind: 'done',
         detail: null,
       }),
     ],
@@ -222,7 +222,7 @@ test('it keeps an event on its own atc id when it may take no alias', () => {
     at: 1000,
     session: 's-hidden',
     name: null,
-    kind: 'turn-done',
+    kind: 'done',
     detail: null,
   });
 });

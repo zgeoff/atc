@@ -8,7 +8,8 @@ peer messages, one JSON message per line. `docs/README.md` indexes the docs, and
 ## Required reading
 
 The rules a task needs are not repeated here. Load the skill for the work before starting it. The
-skills are in `.agents/skills/`, and `.claude/skills` links to that folder.
+shared skills are in your agent's own install. This repo's own skills are in `.agents/skills/`, and
+`.claude/skills` links to that folder.
 
 | Skill                | Load before                                                                                            |
 | -------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -26,12 +27,11 @@ skills are in `.agents/skills/`, and `.claude/skills` links to that folder.
 
 When you write or edit a skill:
 
-1. Load the `skill-writing`, `cold-read` and `deslop` skills from `.agents/skills/`. repo-sync
-   delivers them there at the `zgeoff/skills` commit that `zgeoff/tools` pins, so install none of
-   them yourself.
-2. Do every step in the "Check it" section of `.agents/skills/skill-writing/SKILL.md`. In the PR
-   template's Checks section, tick the Deslop and Cold read lines, each with the short hash of the
-   commit you checked, and leave the chex line for CI.
+1. Load the `skill-writing`, `cold-read` and `deslop` skills from your agent's own install. This
+   repo keeps no copy of them.
+2. Do every step in the "Check it" section of the `skill-writing` skill. In the PR template's Checks
+   section, tick the Deslop and Cold read lines, each with the short hash of the commit you checked,
+   and leave the chex line for CI.
 
 ## Repo structure
 
@@ -40,7 +40,8 @@ atc is one Bun workspace. The root package holds the repo tooling.
 ```text
 packages/
   app/           the atc and atc-gateway entrypoints and the modules they wire together; a module
-                 that backs one subcommand lives in its feature folder, src/<feature>/
+                 that backs one subcommand lives in its feature folder, src/<feature>/; e2e/ holds
+                 the end-to-end suites, which start atc or the gateway as a process
   daemon/        the session fleet, its runtime state, and the protocol server; it loads no plugin,
                  because the app passes in its execution targets and agent adapters
   tui/           the terminal client; it reads and writes no file, because the app passes in its
@@ -63,8 +64,6 @@ packages/
   sources/       one package per discovery source: dirs, git, github
   config/ core/ lifecycle/ protocol/ store/
                  the shared layers; each package.json describes its own
-e2e/             the end-to-end suites, which start atc or the gateway as a process
-integration/     the flows across packages that run in process, under the unit test rules
 mods/atc-bridge/ the Claude Code mod
 bin/atc          the dev shim that runs the CLI from a checkout
 scripts/         the repo tooling and the checks
@@ -88,6 +87,13 @@ docs/
 - Give a package a second entry point only for a reason, never one per file. The usual reason is
   start-up time: a hook or statusline reporter starts once per event, so it imports a light entry
   that skips the Zod schemas, the protocol contract, and the store.
+- Put a test beside the module it tests. Put a flow across several packages beside the module it
+  tests in the package that wires those packages together, usually `packages/app/src/`. It runs in
+  the unit run, and no repo-root folder holds it.
+- Start each file in `packages/app/e2e/` with one of the prefixes that the `testing` skill lists.
+  Put `-daemon-`, `-docker-` or `-gateway-` in the name of each suite that checks a compiled binary,
+  and in no other name, because CI picks the binary suites by those words. End a daemon suite's name
+  in `-linux` or `-macos` when only that OS can run it, and `ci:daemon-suites` runs it only there.
 - Keep each test helper in `src/test-utils/` of the package that owns what it fakes or builds. Share
   it through the package's `"./test-utils/*"` export. Another package imports it by package name,
   such as `@atc/core/test-utils/get-record`, with the package as a `workspace:*` dev dependency; a

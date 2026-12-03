@@ -29,13 +29,13 @@ test('it removes the trail rows past their age when it starts', async () => {
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     ctx.clock.now() - 40 * 24 * 60 * 60 * 1000,
   );
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     ctx.clock.now() - 60_000,
   );
 
@@ -65,7 +65,7 @@ test('it removes the trail rows past their age again once an hour', async () => 
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-1'), event: 'Stop', payload: {} },
-    { kind: 'turn-done' },
+    { kind: 'done' },
     ctx.clock.now() - 40 * 24 * 60 * 60 * 1000,
   );
 

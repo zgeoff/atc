@@ -43,7 +43,7 @@ export function createSessionFleetWriter(deps: SessionFleetWriterDeps): SessionF
 
   const writeStatus = (): void => {
     const counts = registry.countStates();
-    const urgent = registry.sortSessions().find((session) => session.state === 'needs_you');
+    const urgent = registry.sortSessions().find((session) => session.state === 'blocked');
     const tmpPath = `${statusPath}.${process.pid}.tmp`;
 
     try {
@@ -61,7 +61,7 @@ export function createSessionFleetWriter(deps: SessionFleetWriterDeps): SessionF
 
     for (const session of registry.sessions) {
       const live =
-        session.pty !== null || (session.kind === 'headless' && session.state !== 'exited');
+        session.pty !== null || (session.mode === 'headless' && session.state !== 'exited');
 
       fleet.push({
         sessionID: session.id,

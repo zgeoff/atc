@@ -24,8 +24,8 @@ How atc is built: the parts, what each one owns, and what holds whatever a calle
   it, protocol mismatches, the listeners and stopping
 - [Restarting the daemon](architecture/daemon/restart.md) — the restart worker, the unit path and
   the plain path, verifying the fleet, and one restart at a time
-- [Sessions](architecture/daemon/sessions.md) — attention from hooks, names, the lifecycle layers,
-  sub-sessions, ending a session and the headless handoff
+- [Sessions](architecture/daemon/sessions.md) — state from hooks and status reports, names, the
+  lifecycle layers, sub-sessions, ending a session and the headless handoff
 - [Fleet and restore](architecture/daemon/fleet-and-restore.md) — the state store, the fleet rows,
   the staggered restore and what each failure costs
 - [Terminals](architecture/daemon/terminals.md) — the screen model, attaching, backpressure, several
@@ -36,7 +36,7 @@ How atc is built: the parts, what each one owns, and what holds whatever a calle
 - [The TUI and its daemons](architecture/tui/daemon-links.md) — one link per daemon, the primary
   daemon, link states and retries, session keys, and confirmations that hold their key
 - [The compositor](architecture/tui/compositor.md) — the session emulator, layers and frames,
-  colour, mirrored input modes and the last row
+  colour, mirrored input modes, status reports and the last row
 - [Home](architecture/tui/home.md) — the screen with no session attached: the wordmark, the fleet
   line, the keys, and where the notices of the old status bar went
 - [The session list](architecture/tui/session-list.md) — the panel over home or the attached

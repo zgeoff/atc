@@ -11,13 +11,12 @@ export interface OverlaySessionView {
   readonly name: string;
   readonly cwd: string;
   readonly state: SessionViewState;
-  readonly unread: boolean;
   readonly lastMsg: string;
   readonly daemon: DaemonName;
   readonly id: string;
   readonly parent: string | null;
   readonly alive: boolean;
-  readonly kind: 'pty' | 'headless';
+  readonly mode: 'pty' | 'headless';
   readonly resumable: boolean;
   readonly canEject: boolean;
 

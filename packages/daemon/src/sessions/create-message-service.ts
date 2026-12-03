@@ -35,7 +35,7 @@ import type { Session } from './session';
 import type { MessageView } from './types';
 
 interface MessageServiceDeps {
-  readonly manager: Pick<SessionManager, 'sessions' | 'findAdapter' | 'isLocalTarget'>;
+  readonly manager: Pick<SessionManager, 'sessions' | 'findSessionAdapter' | 'isLocalTarget'>;
   readonly store: Pick<
     StateStore,
     | 'recordTrailEntry'
@@ -258,7 +258,7 @@ export function createMessageService(deps: MessageServiceDeps): MessageService {
         (x) =>
           x.id !== session.id &&
           x.agentSessionID === session.agentSessionID &&
-          (x.pty !== null || (x.kind === 'headless' && x.state !== 'exited')),
+          (x.pty !== null || (x.mode === 'headless' && x.state !== 'exited')),
       );
 
     if (!shared) {
@@ -273,11 +273,11 @@ export function createMessageService(deps: MessageServiceDeps): MessageService {
       return 'missing';
     }
 
-    if (!(session.pty !== null || (session.kind === 'headless' && session.state !== 'exited'))) {
+    if (!(session.pty !== null || (session.mode === 'headless' && session.state !== 'exited'))) {
       return 'dead';
     }
 
-    if (manager.findAdapter(session.agent)?.takesMessages !== true) {
+    if (manager.findSessionAdapter(session)?.takesMessages !== true) {
       return 'unsupported';
     }
 
@@ -305,7 +305,7 @@ export function createMessageService(deps: MessageServiceDeps): MessageService {
 
     const session = manager.sessions.find((x) => x.id === callerSession);
 
-    if (session === undefined || manager.findAdapter(session.agent)?.takesMessages !== true) {
+    if (session === undefined || manager.findSessionAdapter(session)?.takesMessages !== true) {
       return null;
     }
 
@@ -482,7 +482,7 @@ export function createMessageService(deps: MessageServiceDeps): MessageService {
         return 'missing';
       }
 
-      if (manager.findAdapter(session.agent)?.takesMessages !== true) {
+      if (manager.findSessionAdapter(session)?.takesMessages !== true) {
         return 'unsupported';
       }
 
@@ -527,7 +527,7 @@ export function createMessageService(deps: MessageServiceDeps): MessageService {
         // A process is surely gone once its exit was seen or a local session has no terminal.
         // A remote host that lost the connection or went to sleep may still run it.
         const live =
-          session.pty !== null || (session.kind === 'headless' && session.state !== 'exited');
+          session.pty !== null || (session.mode === 'headless' && session.state !== 'exited');
 
         if (!live && (isProcessEnded(session.id) || manager.isLocalTarget(session.target))) {
           await updateEndedSessionMessages(session);

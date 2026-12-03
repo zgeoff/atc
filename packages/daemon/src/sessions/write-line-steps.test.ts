@@ -12,6 +12,7 @@ test('it writes every step in order, waiting out each pause, and settles ok', as
         written.push(data);
       },
       isLive: () => true,
+      isPermissionPending: () => false,
     },
     wait,
   );
@@ -32,6 +33,7 @@ test('it writes the steps before the first pause before the call returns', () =>
         written.push(data);
       },
       isLive: () => true,
+      isPermissionPending: () => false,
     },
     () => pause.promise,
   );
@@ -50,6 +52,7 @@ test('it stops with dead when the terminal is gone after a pause', async () => {
         written.push(data);
       },
       isLive: () => live,
+      isPermissionPending: () => false,
     },
     () => {
       live = false;
@@ -59,5 +62,29 @@ test('it stops with dead when the terminal is gone after a pause', async () => {
   );
 
   expect(result).toBe('dead');
+  expect(written).toStrictEqual(['name']);
+});
+
+test('it stops with permission_pending when a prompt opens during a pause, before the next write', async () => {
+  const written: string[] = [];
+  let isPending = false;
+
+  const result = await writeLineSteps(
+    ['name', { pauseMs: 100 }, '\r'],
+    {
+      write: (data) => {
+        written.push(data);
+      },
+      isLive: () => true,
+      isPermissionPending: () => isPending,
+    },
+    () => {
+      isPending = true;
+
+      return Promise.resolve();
+    },
+  );
+
+  expect(result).toBe('permission_pending');
   expect(written).toStrictEqual(['name']);
 });

@@ -133,7 +133,6 @@ export function createSubscriptionWatcherMachine(deps: WatcherMachineDeps) {
       loading: {
         entry: assign({ isRenewed: false }),
         invoke: {
-          // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate's invoke config names its actor src
           src: 'readSubscription',
           input: (args) => args.context.subscriptionID,
           onDone: [
@@ -153,7 +152,6 @@ export function createSubscriptionWatcherMachine(deps: WatcherMachineDeps) {
       },
       checkingAccess: {
         invoke: {
-          // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate's invoke config names its actor src
           src: 'probeAccess',
           input: (args) => getRow(args.context).client_id,
           onDone: [
@@ -168,7 +166,6 @@ export function createSubscriptionWatcherMachine(deps: WatcherMachineDeps) {
       },
       recheckingAccess: {
         invoke: {
-          // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate's invoke config names its actor src
           src: 'probeAccess',
           input: (args) => getRow(args.context).client_id,
           onDone: [
@@ -180,7 +177,6 @@ export function createSubscriptionWatcherMachine(deps: WatcherMachineDeps) {
       },
       removing: {
         invoke: {
-          // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate's invoke config names its actor src
           src: 'endSubscription',
           input: (args) => args.context.subscriptionID,
           onDone: [{ guard: 'isRenewed', target: 'loading' }, { target: 'ended' }],
@@ -189,7 +185,6 @@ export function createSubscriptionWatcherMachine(deps: WatcherMachineDeps) {
       },
       reading: {
         invoke: {
-          // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate's invoke config names its actor src
           src: 'readTrail',
           input: (args) => getRow(args.context),
           onDone: [
@@ -231,7 +226,6 @@ export function createSubscriptionWatcherMachine(deps: WatcherMachineDeps) {
       },
       delivering: {
         invoke: {
-          // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate's invoke config names its actor src
           src: 'deliverPage',
           input: (args) => ({
             subscriptionID: args.context.subscriptionID,

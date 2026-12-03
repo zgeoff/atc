@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { AgentAdapter } from '@atc/plugin-api';
@@ -38,11 +39,18 @@ async function setupTest(config: SetupTestConfig) {
   const provider = buildStubMemoryProvider({ kind: 'local-pty' });
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: null,
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),
     adapters: [config.adapter],
-    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        identity: 'local-pty:test',
+        provider,
+      }),
+    ],
     events: {
       onEvent: (kind, session) => {
         if (kind === 'added') {
@@ -184,6 +192,37 @@ test('it refuses input for a headless session whose turn still runs', async () =
   expect(ctx.startHeadlessTurn).not.toHaveBeenCalled();
 });
 
+test('it refuses input for a headless session once its plugin folder is gone, starting no turn', async () => {
+  const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
+
+  const folder = join(ctx.directory, 'plugins', 'band');
+
+  mkdirSync(folder, { recursive: true });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    overrides: { pluginDirs: [folder] },
+  });
+
+  ctx.manager.yankHeadless(session.id);
+
+  rmSync(folder, { recursive: true });
+
+  expect(() => ctx.input.writeSessionInput(session.id, 'next task\n')).toThrow(
+    expect.objectContaining({
+      code: 'bad_args',
+      message: `plugin folder '${folder}' does not exist`,
+    }),
+  );
+
+  expect(ctx.startHeadlessTurn).not.toHaveBeenCalled();
+});
+
 test('it refuses input for a headless session whose turn cannot start', async () => {
   const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
 
@@ -226,7 +265,10 @@ test('it types a line and its submit key into the terminal', async () => {
 
 test('it types a line as the agent plans it', async () => {
   const ctx = await setupTest({
-    adapter: { ...buildStubHarnessAdapter(), planLineInput: (text) => [text, '\r'] },
+    adapter: {
+      ...buildStubHarnessAdapter(),
+      planLineInput: (text) => [text, '\r'],
+    },
   });
 
   const session = await ctx.manager.spawn({
@@ -246,8 +288,44 @@ test('it types a line as the agent plans it', async () => {
   expect(harness.written).toStrictEqual(['fix the build', '\r']);
 });
 
-test('it refuses a line while a permission prompt is pending', async () => {
-  const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
+test.each(['claude', 'codex', 'grok'])(
+  'it refuses a line while a permission prompt is pending on a %s session',
+  async (id) => {
+    const ctx = await setupTest({
+      adapter: { ...buildStubHarnessAdapter({ id }), findMenu: () => null },
+    });
+
+    const session = await ctx.manager.spawn({
+      cwd: ctx.directory,
+      name: 'worker',
+      prompt: '',
+      agent: id,
+      cols: 80,
+      rows: 24,
+    });
+
+    session.state = 'blocked';
+    session.kind = 'permission';
+
+    const written = await ctx.input.writeSessionLine(session.id, 'fix the build');
+
+    const [harness] = ctx.provider.harnesses;
+
+    invariant(harness);
+
+    expect(written).toBe('permission_pending');
+    expect(harness.written).toBeEmpty();
+  },
+);
+
+test('it refuses a queued line when a permission prompt opens before its turn', async () => {
+  const ctx = await setupTest({
+    adapter: {
+      ...buildStubHarnessAdapter(),
+      findMenu: () => null,
+      planLineInput: (text) => [text, { pauseMs: 50 }, '\r'],
+    },
+  });
 
   const session = await ctx.manager.spawn({
     cwd: ctx.directory,
@@ -257,17 +335,52 @@ test('it refuses a line while a permission prompt is pending', async () => {
     rows: 24,
   });
 
-  session.permissionPending = true;
+  const first = ctx.input.writeSessionLine(session.id, 'first line');
+  const second = ctx.input.writeSessionLine(session.id, 'second line');
 
-  const written = await ctx.input.writeSessionLine(session.id, 'fix the build');
+  session.state = 'blocked';
+  session.kind = 'permission';
 
   const [harness] = ctx.provider.harnesses;
 
   invariant(harness);
 
-  expect(written).toBe('permission_pending');
-  expect(harness.written).toBeEmpty();
+  const firstResult = await first;
+  const secondResult = await second;
+
+  expect(firstResult).toBe('permission_pending');
+  expect(secondResult).toBe('permission_pending');
+  expect(harness.written).not.toContain('\r');
+  expect(harness.written).not.toContain('second line');
 });
+
+test.each(['claude', 'codex', 'grok'])(
+  'it takes a line while a permission prompt is pending on a %s session that reads no menu',
+  async (id) => {
+    const ctx = await setupTest({ adapter: buildStubHarnessAdapter({ id }) });
+
+    const session = await ctx.manager.spawn({
+      cwd: ctx.directory,
+      name: 'worker',
+      prompt: '',
+      agent: id,
+      cols: 80,
+      rows: 24,
+    });
+
+    session.state = 'blocked';
+    session.kind = 'permission';
+
+    const written = await ctx.input.writeSessionLine(session.id, 'fix the build');
+
+    const [harness] = ctx.provider.harnesses;
+
+    invariant(harness);
+
+    expect(written).toBe('ok');
+    expect(harness.written).toStrictEqual(['fix the build\n']);
+  },
+);
 
 test('it refuses a line for a session the manager does not hold', async () => {
   const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
@@ -349,6 +462,65 @@ test('it reads the menu the screen of the session shows', async () => {
       { option: 2, label: 'No', checked: null, highlighted: false },
     ],
   });
+});
+
+test('it reads no menu when the session leaves blocked while the screen is captured', async () => {
+  const ctx = await setupTest({
+    adapter: {
+      ...buildStubHarnessAdapter(),
+      promptsReportBlocked: true,
+      findMenu: (text) =>
+        text.includes('Apply the patch?')
+          ? {
+              text: 'Apply the patch?',
+              options: [
+                { label: 'Yes', checked: null },
+                { label: 'No', checked: null },
+              ],
+              highlighted: 0,
+            }
+          : null,
+    },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const [harness] = ctx.provider.harnesses;
+
+  invariant(harness);
+
+  harness.emitData('Apply the patch?');
+
+  session.state = 'blocked';
+
+  const screen = ctx.runtimes.get(session.id)?.screen;
+
+  invariant(screen);
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+
+  runtime.screen = {
+    ...screen,
+    captureText: async () => {
+      const shown = await screen.captureText();
+
+      session.state = 'idle';
+
+      return shown;
+    },
+  };
+
+  const menu = await ctx.input.readSessionMenu(session.id);
+
+  expect(menu).toBeNull();
 });
 
 test('it reads no menu when the screen shows none', async () => {

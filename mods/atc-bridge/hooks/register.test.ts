@@ -280,6 +280,7 @@ test('it reports the message of a refused turn as unanswered', async (engine, on
     isAborted: false,
     turnId: 't-1',
     reason: 'refusal',
+    refusal: { category: null, explanation: null },
   });
 
   await ctx.clock.settle();
@@ -581,6 +582,59 @@ test('it submits a message that arrives during a turn that is then interrupted',
   expect(submitted).toStrictEqual(['<atc-message id="m-2" from="bob">\nlate\n</atc-message>']);
 });
 
+test('it submits a message that arrives after a subagent turn outlived the main turn', async (engine, on) => {
+  const ctx = setupTest({ on });
+
+  mock.env(on, { ATC_SESSION_ID: 's-1' });
+
+  const tapLine = Promise.withResolvers<void>();
+  const submitted: string[] = [];
+  const appended: string[] = [];
+
+  on('tool.register', () => ({ value: { tool: 'mcp__atc-bridge__note' } }));
+
+  on('process.spawn', async function* () {
+    await tapLine.promise;
+
+    yield { stream: 'stdout', text: '{"id":"m-3","from":"carol","text":"idle"}\n' };
+
+    return { value: { code: 0, signal: null } };
+  });
+
+  on('prompt.submit', ($, e) => {
+    submitted.push(e.text);
+
+    return { text: e.text };
+  });
+
+  on('session.append', ($, e, next) => {
+    appended.push(JSON.stringify(e.message));
+
+    return next(e);
+  });
+
+  await engine.session.start({ cwd: '/tmp', surface: 'terminal', isInteractive: true });
+  await engine.turn.start({ text: 'typed by the user', turnId: 't-1' });
+  await engine.turn.start({ text: 'a delegated task', turnId: 't-2', agentId: 'a-1' });
+
+  await engine.turn.complete({
+    answer: 'done',
+    durationMs: 5,
+    isAborted: false,
+    turnId: 't-1',
+    reason: 'answer',
+  });
+
+  tapLine.resolve();
+
+  await ctx.clock.settle();
+
+  expect({ submitted, appended }).toStrictEqual({
+    submitted: ['<atc-message id="m-3" from="carol">\nidle\n</atc-message>'],
+    appended: [],
+  });
+});
+
 async function startNoteSession(
   engine: {
     readonly session: {
@@ -642,7 +696,7 @@ test('it tells the model to answer each message with the answer tool', async (en
 
   mock.env(on, { ATC_SESSION_ID: 's-1' });
 
-  on('prompt.compose', ($, e) => ({ sections: e.sections }));
+  on('prompt.compose', () => ({ sections: [] }));
   on('tool.register', () => ({ value: { tool: 'mcp__atc-bridge__answer' } }));
 
   on('process.spawn', async function* () {
@@ -652,7 +706,7 @@ test('it tells the model to answer each message with the answer tool', async (en
   await engine.session.start({ cwd: '/tmp', surface: 'terminal', isInteractive: true });
 
   const composed = await engine.prompt.compose({
-    sections: [],
+    model: 'claude-opus-5-5',
     promptModel: 'claude-opus-5-5',
     outputStyle: null,
     tools: [],
@@ -660,15 +714,17 @@ test('it tells the model to answer each message with the answer tool', async (en
     surfaces: [],
   });
 
-  expect(composed.sections).toStrictEqual([
-    {
-      id: 'atc-bridge:messages',
-      scope: 'session',
-      text: expect.stringContaining(
-        "Answer each <atc-message> with the answer tool, giving its id and your answer to that sender; atc stores the text as the message's answer, and it reaches a sending session as a notice. Your final reply goes to the user at this terminal, not to a sender: only a message you leave without an answer takes the final reply of its turn as its answer.",
-      ),
-    },
-  ]);
+  expect(composed).toStrictEqual({
+    sections: [
+      {
+        id: 'atc-bridge:messages',
+        scope: 'session',
+        text: expect.stringContaining(
+          "Answer each <atc-message> with the answer tool, giving its id and your answer to that sender; atc stores the text as the message's answer, and it reaches a sending session as a notice. Your final reply goes to the user at this terminal, not to a sender: only a message you leave without an answer takes the final reply of its turn as its answer.",
+        ),
+      },
+    ],
+  });
 });
 
 test('it reports an answer for one carried message before the turn ends', async (engine, on) => {

@@ -1,6 +1,5 @@
 import type { AgentID } from '@atc/core';
 import { ansi } from '@atc/core';
-import { sortSessionViews } from '@atc/protocol';
 import type { DaemonBoot } from '@atc/protocol';
 import type { DaemonEvent } from '@atcx/contract';
 import { resolveHomeDir } from '@atcx/contract/light';
@@ -10,7 +9,7 @@ import { createActor } from 'xstate';
 import { createDaemonLinks } from '../daemon-link/create-daemon-links';
 import { createDaemonRestarter } from '../daemon-link/create-daemon-restarter';
 import { createTUIDaemonConnection } from '../daemon-link/create-tui-daemon-connection';
-import { formatDaemonFailure, sendToDaemon } from '../daemon-link/send-to-daemon';
+import { sendToDaemon } from '../daemon-link/send-to-daemon';
 import { createFleetBarDeps } from '../fleet-bar/create-fleet-bar-deps';
 import { applyDaemonEvent } from '../fleet/apply-daemon-event';
 import type { DaemonEventDeps } from '../fleet/apply-daemon-event';
@@ -28,6 +27,7 @@ import { createOverlayScreen } from '../overlay/create-overlay-screen';
 import { matchLeaderKey } from '../overlay/match-leader-key';
 import { createSpawnPicker } from '../picker/create-spawn-picker';
 import { createTUIScreen } from '../screen/create-tui-screen';
+import { createStatusReporter } from '../status-reports/create-status-reporter';
 import { cols } from '../terminal/cols';
 import { drawHelp } from '../terminal/draw-help';
 import { ptyRows } from '../terminal/pty-rows';
@@ -39,6 +39,8 @@ import type { InputKeyDeps } from './apply-input-key';
 import { buildClientMachine } from './build-client-machine';
 import type { RestartConsent } from './build-client-machine';
 import { createAttachment } from './create-attachment';
+import { createDaemonSends } from './create-daemon-sends';
+import { createFleetRestorer } from './create-fleet-restorer';
 import { createLinkReactions } from './create-link-reactions';
 import { createSessionActions } from './create-session-actions';
 import { createStatusNotices } from './create-status-notices';
@@ -126,6 +128,17 @@ export async function runTUI(host: TUIHost): Promise<void> {
     sendSessionReply: (key, bytes) => {
       void sendInput(key, bytes);
     },
+    onStatusReports: () => {
+      scheduleStatus();
+    },
+  });
+
+  const statusReporter = createStatusReporter({
+    write: (chunk) => {
+      stdout.write(chunk);
+    },
+    isSupported: () => screen.hasStatusReports(),
+    readSessions: () => mirror.sessions,
   });
 
   installScreenSink(screen.writeScreen);
@@ -165,6 +178,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     isDaemonWaiting: () => isDaemonWaiting(),
     findNotice: notices.read,
     requestFrame: screen.requestFrame,
+    reportFleet: statusReporter.report,
   });
 
   const isAttachedLinkDown = (): boolean =>
@@ -173,31 +187,19 @@ export async function runTUI(host: TUIHost): Promise<void> {
     focusedKey.daemon !== primaryName &&
     links.stateOf(focusedKey.daemon).kind !== 'up';
 
-  const reportFailure = (daemon: DaemonName, error: unknown) => {
-    const text = formatDaemonFailure(daemon, error);
-
-    if (text !== null) {
+  const daemonSends = createDaemonSends({
+    links: {
+      clientFor: (daemon) => links.clientFor(daemon),
+      stateOf: (daemon) => links.stateOf(daemon),
+    },
+    showNotice: (text) => {
       notices.show(text);
-    }
-  };
+    },
+  });
 
-  const sendQuiet = async (
-    daemon: DaemonName,
-    method: string,
-    params?: Readonly<Record<string, unknown>>,
-  ) => {
-    try {
-      await sendToDaemon(links, daemon, method, params);
-    } catch {}
-  };
-
-  const sendInput = async (key: SessionKey, data: string) => {
-    try {
-      await sendToDaemon(links, key.daemon, 'session.input', { session: key.id, data });
-    } catch (error) {
-      reportFailure(key.daemon, error);
-    }
-  };
+  const reportFailure = daemonSends.reportFailure;
+  const sendQuiet = daemonSends.sendQuiet;
+  const sendInput = daemonSends.sendInput;
 
   const attachment = createAttachment({
     links: {
@@ -244,23 +246,16 @@ export async function runTUI(host: TUIHost): Promise<void> {
 
   const findFocusedKey = (): SessionKey | null => focusedKey;
 
-  const restoreFleet = async () => {
-    try {
-      await sendToDaemon(links, primaryName, 'fleet.restore', { cols: cols(), rows: ptyRows() });
-    } catch {
-      return;
-    }
-
-    const first = sortSessionViews(
-      mirror.sessions.filter((session) => session.daemon === primaryName),
-    ).find((session) => session.alive);
-
-    if (first !== undefined) {
-      await attach({ daemon: primaryName, id: first.id });
-    }
-  };
+  const restoreFleet = createFleetRestorer({
+    primaryName,
+    mirror,
+    readSize: () => ({ cols: cols(), rows: ptyRows() }),
+    sendRequest,
+    attach,
+  });
 
   const quit = (code = 0, message?: string): never => {
+    statusReporter.clear();
     attachment.detach();
     links.stop();
     connection.transport.stop();
@@ -367,7 +362,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     findFocusedKey,
     getMode,
     getConfirm,
-    findConfirmKey: () => service.getSnapshot().context.confirmKey,
+    getConfirmContext: () => service.getSnapshot().context,
     isBootStale: () => getBoot().stale,
     isDaemonRestarting,
     isDaemonWaiting,
@@ -384,7 +379,6 @@ export async function runTUI(host: TUIHost): Promise<void> {
     getMode,
     attach,
     ptyRows,
-    findFocusedKey,
     reportFailure,
     showHomeNotice: notices.showHome,
   });
@@ -415,6 +409,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     setFocusedKey: (key) => {
       focusedKey = key;
     },
+    detach: attachment.detach,
     setLastUsedAgent,
     findFocused,
     scheduleStatus,
@@ -560,6 +555,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
   });
 
   process.on('uncaughtException', (err) => {
+    statusReporter.clear();
     screen.stop();
 
     restoreTerminal(screen.hasKittyKeyboard());

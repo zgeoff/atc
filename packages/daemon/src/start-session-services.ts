@@ -37,6 +37,7 @@ import type { SessionOutput } from './sessions/create-session-output';
 import { createSessionReads } from './sessions/create-session-reads';
 import type { SessionReads } from './sessions/create-session-reads';
 import type { SessionRuntime } from './sessions/create-session-runtime';
+import { createSessionStatus } from './sessions/create-session-status';
 import { createSpawnService } from './sessions/create-spawn-service';
 import type { SpawnService } from './sessions/create-spawn-service';
 import type { TapRegistry } from './sessions/create-tap-registry';
@@ -57,7 +58,7 @@ import { createEventTrail } from './transport/create-event-trail';
 import type { EventTrail } from './transport/create-event-trail';
 import { createIdempotencyLedger } from './transport/create-idempotency-ledger';
 import type { IdempotencyLedger } from './transport/create-idempotency-ledger';
-import type { DaemonOptions, TapClient } from './types';
+import type { DaemonOptions, LiveDefaults, TapClient } from './types';
 
 export interface SessionServicesDeps {
   readonly opts: DaemonOptions;
@@ -69,7 +70,7 @@ export interface SessionServicesDeps {
   readonly targetsByID: ReadonlyMap<string, ExecutionTarget>;
   readonly targetErrors: readonly TargetConfigError[];
   readonly gitTransports: readonly string[] | InvalidGitTransports;
-  readonly defaultTarget: string | null;
+  readonly defaults: LiveDefaults;
   readonly taps: TapRegistry<TapClient>;
   readonly findRuntime: (sessionID: SessionID) => SessionRuntime | undefined;
   readonly eventSignal: EventSignal;
@@ -116,7 +117,9 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
   const targetsByID = deps.targetsByID;
   const targetErrors = deps.targetErrors;
   const gitTransports = deps.gitTransports;
-  const defaultTarget = deps.defaultTarget;
+
+  // with no list in the config, a spawn may name no credential
+  const gitCredentials = opts.gitCredentials ?? new Map();
   const taps = deps.taps;
   const findRuntime = deps.findRuntime;
   const eventSignal = deps.eventSignal;
@@ -135,7 +138,9 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
 
   manager.records = records;
 
-  const authBinder = createRuntimeAuthBinder(store, () => clock.now());
+  const authBinder = createRuntimeAuthBinder(store, opts.legacyBrokerPlaceholders, () =>
+    clock.now(),
+  );
 
   manager.authBinder = authBinder;
 
@@ -165,6 +170,8 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     tapGraceMs: opts.tapGraceMs ?? TAP_GRACE_MS,
   });
 
+  const status = createSessionStatus({ manager, findRuntime });
+
   const hooks = createHookIntake({
     manager,
     store,
@@ -182,6 +189,7 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
       const held = revival.watchAgentStart(sessionID);
 
       detection.applyAgentStart(sessionID);
+      status.reapply(sessionID);
 
       return held;
     },
@@ -216,6 +224,9 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     clock,
     findRuntime,
     recordNeedsInput: hooks.recordScreenNeedsInput,
+    reapplyStatus: (sessionID) => {
+      status.reapply(sessionID);
+    },
     onDetectSkipped: opts.onDetectSkipped,
   });
 
@@ -227,6 +238,9 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     findHookScope,
     scheduleDetect: (sessionID) => {
       detection.scheduleDetect(sessionID);
+    },
+    readStatus: (session, data) => {
+      status.writeStatusReplies(session, data);
     },
   });
 
@@ -274,7 +288,8 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     ledger,
     findRuntime,
     gitTransports,
-    defaultTarget,
+    gitCredentials,
+    defaults: deps.defaults,
     ...(opts.workspaceRoots === undefined ? {} : { workspaceRoots: opts.workspaceRoots }),
     ...(opts.homeDir === undefined ? {} : { homeDir: opts.homeDir }),
   });
@@ -318,11 +333,11 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     store,
     build: opts.build,
     targets,
-    defaultTarget,
+    defaults: deps.defaults,
     targetErrors,
-    ...(opts.defaultAgent === undefined ? {} : { defaultAgent: opts.defaultAgent }),
     sources: opts.sources ?? [],
     gitTransports,
+    gitCredentials,
   });
 
   const restorer = createFleetRestorer({

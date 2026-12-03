@@ -1,6 +1,7 @@
 import type { Clock } from '@zgeoff/std';
 import { machineTypes, systemClock } from '@zgeoff/std';
 import { createActor, enqueueActions, raise, setup } from 'xstate';
+import { buildStatusSequence } from './build-status-sequence';
 import type { StubMemoryHarness } from './build-stub-memory-provider';
 
 interface StubMenu {
@@ -11,6 +12,14 @@ interface StubMenu {
   readonly submit?: string;
   readonly cursor?: number;
   readonly window?: number;
+
+  readonly style?: 'codex' | 'grok' | 'grok-trust';
+
+  readonly keys?: readonly string[];
+
+  // Codex and Grok report blocked over OSC 7501 with each prompt they draw. An idle report draws
+  // the same screen as one the agent no longer waits on, such as a prompt quoted in its output.
+  readonly status?: 'blocked' | 'idle';
 }
 
 interface StubMenuScenario {
@@ -20,6 +29,8 @@ interface StubMenuScenario {
   readonly holdMs?: number;
 
   readonly enterDelayMs?: number;
+
+  readonly moveKeys?: { readonly up: string; readonly down: string; readonly confirm: string };
   readonly pickOpensNext?: boolean;
 }
 
@@ -155,7 +166,15 @@ function runStubMenuSession(
   };
 
   const drawView = (view: MenuView) => {
-    emitLater(renderMenu(view.menu, view.cursor, view.top, view.checked));
+    emitLater(
+      `${renderMenuStatus(view.menu)}${renderMenu(view.menu, view.cursor, view.top, view.checked)}`,
+    );
+  };
+
+  const drawOutcome = (menu: StubMenu, outcome: string) => {
+    const status = menu.style === undefined ? '' : buildStatusSequence('state=working');
+
+    emitLater(`${status}${outcome}\r\n`);
   };
 
   const machine = setup({
@@ -198,7 +217,7 @@ function runStubMenuSession(
           if (plan.outcome === undefined) {
             drawView(plan.view);
           } else {
-            emitLater(`${plan.outcome}\r\n`);
+            drawOutcome(plan.view.menu, plan.outcome);
           }
         });
       }),
@@ -294,12 +313,26 @@ function runStubMenuSession(
   };
 }
 
+function renderMenuStatus(menu: StubMenu): string {
+  if (menu.style === undefined) {
+    return '';
+  }
+
+  const body = menu.status === 'idle' ? 'state=idle' : 'state=blocked:kind=permission';
+
+  return buildStatusSequence(body);
+}
+
 function renderMenu(
   menu: StubMenu,
   cursor: number,
   top: number,
   checked: readonly boolean[],
 ): string {
+  if (menu.style !== undefined) {
+    return renderForeignMenu(menu, menu.style, cursor);
+  }
+
   const size = menu.window ?? menu.options.length;
   const shown = menu.options.slice(top, top + size);
 
@@ -336,6 +369,47 @@ function renderMenu(
   ].join('\r\n');
 }
 
+function renderForeignMenu(
+  menu: StubMenu,
+  style: 'codex' | 'grok' | 'grok-trust',
+  cursor: number,
+): string {
+  const text = menu.text.map((line) => `  ${line}`);
+
+  if (style === 'codex') {
+    const rows = menu.options.map(
+      (label, index) =>
+        `${index === cursor ? '› ' : '  '}${index + 1}. ${label} (${menu.keys?.[index] ?? ''})`,
+    );
+
+    return [...text, ...rows, '  Press enter to confirm or esc to cancel'].join('\r\n');
+  }
+
+  if (style === 'grok-trust') {
+    const rows = menu.options.map(
+      (label, index) => `                       ${label.padEnd(30)}${menu.keys?.[index] ?? ''}`,
+    );
+
+    return [...text, '', ...rows, '', '', '  Grok Build  1.0.92 [stable]'].join('\r\n');
+  }
+
+  const rows = menu.options.map((label, index) => {
+    const number = index === menu.options.length - 1 ? ' ' : String(index + 2);
+
+    return `  ┃  ${number} ${index === cursor ? '(●)' : '(○)'} ${label}`;
+  });
+
+  return [
+    '  ┃',
+    ...menu.text.map((line) => `  ┃  ›  ${line}`),
+    '  ┃',
+    ...rows,
+    '  ┃',
+    '',
+    `  2/${menu.options.length}:select  │  Tab:next option  │  Ctrl+c:cancel  │  Esc:scrollback`,
+  ].join('\r\n');
+}
+
 interface RowMarks {
   readonly above: boolean;
   readonly below: boolean;
@@ -362,29 +436,47 @@ interface KeyPlan {
 function planKey(view: MenuView, data: string, scenario: StubMenuScenario): KeyPlan | null {
   const menu = view.menu;
   const items = menu.options.length + (menu.submit === undefined ? 0 : 1);
+  const up = scenario.moveKeys?.up ?? '\u001B[A';
+  const down = scenario.moveKeys?.down ?? '\u001B[B';
+  const confirm = scenario.moveKeys?.confirm ?? '\r';
 
-  if ((data === '\u001B[A' || data === '\u001B[B') && menu.window !== undefined) {
+  if (menu.style === 'grok-trust') {
+    const picked = menu.keys?.indexOf(data) ?? -1;
+
+    return picked === -1
+      ? null
+      : {
+          view,
+          logged: [{ picked: menu.options[picked] ?? '' }],
+          outcome: `Picked: ${menu.options[picked] ?? ''}`,
+        };
+  }
+
+  if ((data === up || data === down) && menu.window !== undefined) {
     const moved =
-      data === '\u001B[A'
+      data === up
         ? planWindowUp(menu, view.cursor, view.top)
         : planWindowDown(menu, view.cursor, view.top);
 
     return { view: { ...view, ...moved }, logged: [] };
   }
 
-  if (data === '\u001B[A') {
+  if (data === up) {
     return { view: { ...view, cursor: Math.max(0, view.cursor - 1) }, logged: [] };
   }
 
-  if (data === '\u001B[B') {
+  if (data === down) {
     return { view: { ...view, cursor: Math.min(items - 1, view.cursor + 1) }, logged: [] };
   }
 
   if (data === '\u001B') {
-    return { view, logged: [{ dismissed: true }], outcome: 'Dismissed' };
+    // Grok's Esc shows its scrollback and dismisses nothing.
+    return menu.style === 'grok'
+      ? null
+      : { view, logged: [{ dismissed: true }], outcome: 'Dismissed' };
   }
 
-  if (data !== '\r') {
+  if (data !== confirm) {
     return null;
   }
 

@@ -33,6 +33,7 @@ interface SessionRestorerDeps {
     | 'targets'
     | 'unrestored'
     | 'findAdapter'
+    | 'pinAdapter'
     | 'findExecutionRefusal'
     | 'hasHostLifecycle'
   >;
@@ -100,6 +101,7 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
       const target = entry.target ?? LOCAL_TARGET.id;
       const targetIdentity = entry.targetIdentity ?? LOCAL_TARGET_IDENTITY;
       const targetRefusal = findTargetRefusal(entry);
+      const restorableAdapter = registry.findAdapter(entry.agent);
 
       const exited =
         entry.exited === true || entry.agentSessionID === undefined || targetRefusal !== null;
@@ -115,7 +117,7 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
         lastMsg = targetRefusal;
       } else if (exited) {
         lastMsg = 'killed';
-      } else if (registry.findAdapter(entry.agent) === null) {
+      } else if (restorableAdapter === null) {
         lastMsg = `no adapter for '${entry.agent}'`;
       }
 
@@ -125,10 +127,9 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
         id: entry.sessionID,
         name: entry.name,
         cwd: entry.cwd,
-        kind: 'headless',
+        mode: 'headless',
         pty: null,
         state: exited ? 'exited' : 'done',
-        unread: false,
         lastMsg,
         ...(entry.agentSessionID === undefined ? {} : { agentSessionID: entry.agentSessionID }),
         agent: entry.agent,
@@ -166,6 +167,10 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
       };
 
       registry.sessions.push(session);
+
+      if (restorableAdapter !== null) {
+        registry.pinAdapter(session, restorableAdapter);
+      }
 
       if (!exited) {
         registry.unrestored.add(session.id);
@@ -235,10 +240,13 @@ function formatTargetRefusal(code: ErrorCode, target: string, isUnconfirmed: boo
 
 // An agent the host kept running across the restart still holds the turn or prompt the trail last
 // recorded, so a revive that reattaches to it lists that state.
-function pickReattachedState(attention: AttentionKind | null): 'running' | 'needs_you' | 'done' {
+function pickReattachedState(
+  attention: AttentionKind | null,
+): 'working' | 'blocked' | 'done' | 'error' {
   return match(attention)
-    .with('prompt-submitted', () => 'running' as const)
-    .with('needs-input', () => 'needs_you' as const)
-    .with('turn-done', null, () => 'done' as const)
+    .with('working', () => 'working' as const)
+    .with('blocked', () => 'blocked' as const)
+    .with('error', () => 'error' as const)
+    .with('done', null, () => 'done' as const)
     .exhaustive();
 }

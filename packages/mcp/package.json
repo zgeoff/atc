@@ -30,7 +30,9 @@
   },
   "devDependencies": {
     "@atc/daemon": "workspace:*",
+    "@atc/execution-local": "workspace:*",
     "@atc/plugin-api": "workspace:*",
+    "@atc/store": "workspace:*",
     "@faker-js/faker": "catalog:",
     "@simplewebauthn/server": "catalog:",
     "@zgeoff/testing": "catalog:"

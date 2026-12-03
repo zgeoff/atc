@@ -59,7 +59,7 @@ test('it leaves the messages of a remote session', async () => {
   const ctx = await setupTest();
 
   await ctx.store.writeFleet([
-    buildMockFleetEntry({ sessionID: toSessionID('s-1'), target: 'imp' }),
+    buildMockFleetEntry({ sessionID: toSessionID('s-1'), target: 'remote-vm' }),
   ]);
 
   await updateEndedFleetMessages(ctx);
@@ -78,7 +78,7 @@ test('it marks only its own messages when a live remote row holds the same agent
     }),
     buildMockFleetEntry({
       sessionID: toSessionID('s-2'),
-      target: 'imp',
+      target: 'remote-vm',
       agentSessionID: toAgentSessionID('a-1'),
       exited: false,
     }),

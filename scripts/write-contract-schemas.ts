@@ -11,10 +11,10 @@ interface ContractSchemas {
   readonly event: unknown;
 }
 
-// Collects the JSON Schema of each procedure's input and answer and of the event. The check runs
-// it on the current source and on the source at the latest release tag. A release with no fleet
-// contract records none, so the check compares nothing for it.
-export function collectContractSchemas(contract: unknown): ContractSchemas {
+// Collects the JSON Schema of each procedure's input and answer and of the event, from the current
+// source and from the latest release tag. The second argument is the clone mirror entry's module,
+// which a release without that entry omits.
+export function collectContractSchemas(contract: unknown, cloneMirror?: unknown): ContractSchemas {
   const procedures: Record<string, { input: unknown; output: unknown }> = {};
 
   collectSchemas(getExport(contract, 'DAEMON_CONTRACT'), '', procedures);
@@ -25,13 +25,17 @@ export function collectContractSchemas(contract: unknown): ContractSchemas {
     }
   }
 
+  if (hasExport(cloneMirror, 'cloneMirrorContract')) {
+    collectSchemas(getExport(cloneMirror, 'cloneMirrorContract'), 'clone-mirror:', procedures);
+  }
+
   const event = toJSONSchema(getExport(contract, 'DAEMON_EVENT_SCHEMA'), 'output');
 
   return { procedures, event };
 }
 
-export function writeContractSchemas(contract: unknown): void {
-  process.stdout.write(JSON.stringify(collectContractSchemas(contract)));
+export function writeContractSchemas(contract: unknown, cloneMirror?: unknown): void {
+  process.stdout.write(JSON.stringify(collectContractSchemas(contract, cloneMirror)));
 }
 
 function collectSchemas(

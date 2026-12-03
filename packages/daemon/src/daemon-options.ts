@@ -1,4 +1,5 @@
 import type {
+  GitCredentialHosts,
   HooksConfig,
   InvalidGitTransports,
   TargetConfigError,
@@ -29,6 +30,8 @@ export interface DaemonOptions {
   readonly defaultTarget?: string | null;
 
   readonly targetErrors?: readonly TargetConfigError[];
+
+  readonly legacyBrokerPlaceholders: readonly string[];
 
   readonly principals?: ReadonlyMap<string, readonly string[]> | null;
 
@@ -88,6 +91,8 @@ export interface DaemonOptions {
   readonly ghBin?: string;
 
   readonly gitTransports?: readonly string[] | InvalidGitTransports;
+
+  readonly gitCredentials?: GitCredentialHosts;
 
   readonly workspaceRoots?: Readonly<{
     root: string | null;

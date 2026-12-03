@@ -9,9 +9,18 @@ export const SESSION_ENTRY_PROPERTIES: Readonly<Record<string, unknown>> = {
   state: {
     type: 'string',
     description:
-      'running, needs_you, done or exited; the atc_sessions_list description holds their meanings, and a later daemon may add a value',
+      'idle, working, blocked, done, error or exited; the atc_sessions_list description holds their meanings, and a later daemon may add a value',
   },
-  unread: { type: 'boolean', description: 'whether the session has news no one has read' },
+  kind: {
+    type: 'string',
+    description:
+      'permission, question or auth while state is blocked and atc knows the cause; absent in every other state. A later daemon may add a value',
+  },
+  progress: {
+    type: 'number',
+    description:
+      'how far the work has come, as a whole percent from 0 to 100; absent when the agent reports none',
+  },
   pinned: { type: 'boolean', description: 'whether the session carries a pin of its own' },
   alive: { type: 'boolean', description: 'whether atc holds a live process for the session' },
   parent: {
@@ -19,7 +28,7 @@ export const SESSION_ENTRY_PROPERTIES: Readonly<Record<string, unknown>> = {
     description:
       'the id of the session this one is a sub-session of; absent on a top-level session',
   },
-  kind: {
+  mode: {
     type: 'string',
     description: 'pty for a terminal session, headless for a headless one',
   },
@@ -67,7 +76,8 @@ export const SESSION_ENTRY_PROPERTIES: Readonly<Record<string, unknown>> = {
   },
   lifecycle: {
     type: 'object',
-    description: "the wanted and actual state of the session's host, harness and attachment",
+    description:
+      "the wanted and actual state of the session's host, harness and attachment. When harness is exited, endConfirmed is false if atc did not see the agent exit, such as after a host stopped answering, so the process may still run on the host and the session may be resumable; it is true for an exit atc saw, and absent while the harness is running or suspended",
   },
 };
 
@@ -80,10 +90,9 @@ export const SESSION_ENTRY: Readonly<Record<string, unknown>> = {
     'cwd',
     'agent',
     'state',
-    'unread',
     'pinned',
     'alive',
-    'kind',
+    'mode',
     'lastMsg',
     'createdAt',
     'locator',

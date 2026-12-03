@@ -68,7 +68,7 @@ test('it runs a headless turn through the configured claude binary under the aut
     },
   );
 
-  const events = { onOutput: () => {}, onDone: () => {}, onNeedsYou: () => {} };
+  const events = { onOutput: () => {}, onDone: () => {}, onFailed: () => {} };
 
   adapter.headlessRunner?.(
     {
@@ -176,7 +176,7 @@ test('it runs a headless turn under the permission mode its configured arguments
     },
   );
 
-  const events = { onOutput: () => {}, onDone: () => {}, onNeedsYou: () => {} };
+  const events = { onOutput: () => {}, onDone: () => {}, onFailed: () => {} };
 
   adapter.headlessRunner?.(
     { cwd: '/tmp', prompt: 'go', reporterSocket: '/run/atc/atc.sock' },
@@ -404,7 +404,7 @@ test("it runs a headless turn with the config's plugin folders and then the sess
     },
   );
 
-  const events = { onOutput: () => {}, onDone: () => {}, onNeedsYou: () => {} };
+  const events = { onOutput: () => {}, onDone: () => {}, onFailed: () => {} };
 
   adapter.headlessRunner?.(
     {

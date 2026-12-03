@@ -88,7 +88,12 @@ export interface AuthSetup {
 interface AuthSetupDeps {
   readonly registry: Pick<
     SessionRegistry,
-    'sessions' | 'targets' | 'findAdapter' | 'findProvider' | 'requireExecution'
+    | 'sessions'
+    | 'targets'
+    | 'findAdapter'
+    | 'findSessionAdapter'
+    | 'findProvider'
+    | 'requireExecution'
   >;
   readonly fleet: Pick<SessionFleetWriter, 'emitChange'>;
   readonly claims: Pick<HostDirClaims, 'resolveHostHome'>;
@@ -96,6 +101,7 @@ interface AuthSetupDeps {
   readonly rollback: Pick<SpawnRollback, 'destroyFailedSpawnHost'>;
   readonly store: Pick<FleetStore, 'daemonID'>;
   readonly callbacks: Pick<SessionCallbacks, 'onEvent' | 'log' | 'findAuthBinder'>;
+  readonly legacyBrokerPlaceholders: readonly string[];
 }
 
 export function createAuthSetup(deps: AuthSetupDeps): AuthSetup {
@@ -164,7 +170,11 @@ export function createAuthSetup(deps: AuthSetupDeps): AuthSetup {
       throw new Error(`agent '${adapter.id}' decided on a credential without an auth selection`);
     }
 
-    const planned = buildAuthBinding(selection.gateway, selection.profiles);
+    const planned = buildAuthBinding(
+      selection.gateway,
+      selection.profiles,
+      deps.legacyBrokerPlaceholders,
+    );
 
     if ('problem' in planned) {
       throw new AtcError('auth_binding_invalid', planned.problem.message, {
@@ -496,7 +506,7 @@ export function createAuthSetup(deps: AuthSetupDeps): AuthSetup {
         return null;
       }
 
-      const adapter = registry.findAdapter(session.agent);
+      const adapter = registry.findSessionAdapter(session);
 
       if (adapter === null) {
         throw new AtcError('unsupported_operation', `no adapter for agent '${session.agent}'`, {

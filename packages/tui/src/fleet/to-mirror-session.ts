@@ -6,6 +6,18 @@ import { toSessionPlace } from '../places/to-session-place';
 import type { SessionPlace } from '../places/types';
 import type { DaemonName } from './session-key';
 
+export type WaitKind = 'permission' | 'question' | 'auth';
+
+// A record the session's agent reported under its own, as the descriptor carries it.
+export interface MirrorStatusRecord {
+  readonly id: string;
+  readonly state: 'idle' | 'working' | 'blocked' | 'done' | 'error';
+  readonly kind: WaitKind | null;
+  readonly progress: number | null;
+  readonly title: string | null;
+  readonly message: string | null;
+}
+
 export type HarnessLifecycle = 'running' | 'suspended' | 'exited';
 
 export interface MirrorSession {
@@ -17,10 +29,14 @@ export interface MirrorSession {
   lastAttachedAt: number;
   repoRoot: string;
   state: SessionViewState;
-  unread: boolean;
+
+  // what a blocked session waits for; null in every other state, and when the cause is unknown
+  kind: WaitKind | null;
+  progress: number | null;
   lastMsg: string;
+  statusRecords: readonly MirrorStatusRecord[];
   createdAt: number;
-  kind: 'pty' | 'headless';
+  mode: 'pty' | 'headless';
   alive: boolean;
   resumable: boolean;
   canEject: boolean;
@@ -50,7 +66,6 @@ const REQUIRED_MIRROR_FIELDS_SCHEMA = z.looseObject({
   name: z.string(),
   cwd: z.string(),
   state: z.string(),
-  unread: z.boolean(),
   lastMsg: z.string(),
   createdAt: z.number(),
   alive: z.boolean(),
@@ -76,10 +91,12 @@ export function toMirrorSession(value: unknown, daemon: DaemonName): MirrorSessi
       typeof record['lastAttachedAt'] === 'number' ? record['lastAttachedAt'] : record.createdAt,
     repoRoot: typeof record['repoRoot'] === 'string' ? record['repoRoot'] : record.cwd,
     state: parseSessionState(record.state),
-    unread: record.unread,
+    kind: parseWaitKind(record['kind']),
+    progress: typeof record['progress'] === 'number' ? record['progress'] : null,
     lastMsg: record.lastMsg,
+    statusRecords: parseStatusRecords(record['statusRecords']),
     createdAt: record.createdAt,
-    kind: record['kind'] === 'headless' ? 'headless' : 'pty',
+    mode: record['mode'] === 'headless' ? 'headless' : 'pty',
     alive: record.alive,
     resumable: typeof record['agentSessionID'] === 'string',
     canEject: record['canEject'] === true,
@@ -103,11 +120,60 @@ function getTargetID(locator: unknown): string {
   return 'local';
 }
 
-const SESSION_STATES: readonly SessionState[] = ['running', 'needs_you', 'done', 'exited'];
+const SESSION_STATES: readonly SessionState[] = [
+  'idle',
+  'working',
+  'blocked',
+  'done',
+  'error',
+  'exited',
+];
 
 // A state that a newer daemon adds shows as unknown.
 function parseSessionState(state: string): SessionViewState {
   return SESSION_STATES.find((known) => known === state) ?? 'unknown';
+}
+
+function parseWaitKind(kind: unknown): WaitKind | null {
+  return kind === 'permission' || kind === 'question' || kind === 'auth' ? kind : null;
+}
+
+const REPORTED_STATES: readonly MirrorStatusRecord['state'][] = [
+  'idle',
+  'working',
+  'blocked',
+  'done',
+  'error',
+];
+
+function parseStatusRecords(value: unknown): MirrorStatusRecord[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const records: MirrorStatusRecord[] = [];
+  const entries: unknown[] = value;
+
+  for (const entry of entries) {
+    if (!isRecord(entry) || typeof entry['id'] !== 'string') {
+      continue;
+    }
+
+    const state = REPORTED_STATES.find((known) => known === entry['state']);
+
+    if (state !== undefined) {
+      records.push({
+        id: entry['id'],
+        state,
+        kind: parseWaitKind(entry['kind']),
+        progress: typeof entry['progress'] === 'number' ? entry['progress'] : null,
+        title: typeof entry['title'] === 'string' ? entry['title'] : null,
+        message: typeof entry['message'] === 'string' ? entry['message'] : null,
+      });
+    }
+  }
+
+  return records;
 }
 
 function parseHarnessLifecycle(lifecycle: unknown, alive: boolean): HarnessLifecycle {

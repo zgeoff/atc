@@ -1,5 +1,5 @@
 import { CUT_S, UNIT_S } from './constants.ts';
-import { getColor, getURL } from './kit.ts';
+import { kit } from './kit.ts';
 import type { TokenName } from './kit.ts';
 import { Track } from './track.tsx';
 import type { When } from './when.ts';
@@ -23,9 +23,9 @@ export function Flash(props: FlashProps) {
         cx={props.x}
         cy={props.y}
         r={2}
-        fill={getColor('white')}
+        fill={kit.getColor('white')}
         opacity={0}
-        filter={getURL('glow')}
+        filter={kit.getURL('glow')}
       >
         <Track
           when={props.when}
@@ -51,7 +51,7 @@ export function Flash(props: FlashProps) {
         cy={props.y}
         r={2}
         fill="none"
-        stroke={getColor(props.tone)}
+        stroke={kit.getColor(props.tone)}
         stroke-width={3}
         opacity={0}
       >

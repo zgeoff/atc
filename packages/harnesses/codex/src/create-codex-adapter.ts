@@ -19,6 +19,7 @@ import type {
   TerminalInputModes,
 } from '@atc/plugin-api';
 import {
+  STANDARD_MENU_KEYS,
   buildArgsWithoutFlags,
   buildAuthRevisionFolder,
   buildCodexAuthFile,
@@ -37,6 +38,7 @@ import { buildCodexHookFile } from './hooks/build-codex-hook-file';
 import { planCodexHookEvents } from './hooks/plan-codex-hook-events';
 import { loadCodexName } from './load-codex-name';
 import { planCodexLineInput } from './plan-codex-line-input';
+import { findCodexMenu } from './screen/find-codex-menu';
 import { buildCodexTrustSeed } from './trust-seed/build-codex-trust-seed';
 
 export interface CodexAdapter extends AgentAdapter {
@@ -239,6 +241,10 @@ export function createCodexAdapter(
     headlessRunner: null,
 
     screenDetector: null,
+
+    findMenu: findCodexMenu,
+    promptsReportBlocked: true,
+    menuKeys: STANDARD_MENU_KEYS,
 
     profile: {
       label: entry.label,

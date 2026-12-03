@@ -1,7 +1,12 @@
-import { buildClaudeStyleHookEvent, buildNeedsInputEvent } from '@atc/plugin-api';
+import {
+  buildBlockedEvent,
+  buildClaudeStyleHookEvent,
+  buildIdleNoticeEvent,
+} from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
 import type { HookEvent } from '@atc/protocol/session';
 import { buildOptionalString } from '@atcx/contract/schema';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { CLAUDE_HOOKS } from './claude-hooks';
 
@@ -26,25 +31,14 @@ export function buildClaudeHookEvent(hookEvent: HookEvent): AdapterEvent {
 
       return parsed.success ? parsed.data : {};
     },
-    buildNeedsInput: (base, payload) => ({
-      ...buildNeedsInputEvent(base, payload.message),
-      ...buildPermissionPending(payload.notification_type),
-    }),
+    buildNotification: (base, payload) =>
+      match(payload.notification_type)
+        .with('permission_prompt', () => buildBlockedEvent(base, payload.message, 'permission'))
+        .with('idle_prompt', () => buildIdleNoticeEvent(payload.session_id))
+        .otherwise(() => base),
     buildSources: (payload: ClaudeHookPayload) =>
       payload.transcript_path === undefined
         ? {}
         : { nameSource: payload.transcript_path, transcriptSource: payload.transcript_path },
   });
-}
-
-function buildPermissionPending(type: string | undefined): { permissionPending?: boolean } {
-  if (type === 'permission_prompt') {
-    return { permissionPending: true };
-  }
-
-  if (type === 'idle_prompt') {
-    return { permissionPending: false };
-  }
-
-  return {};
 }

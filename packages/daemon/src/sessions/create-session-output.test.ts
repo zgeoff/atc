@@ -21,6 +21,7 @@ import { createSessionManager } from './create-session-manager';
 import { createSessionOutput } from './create-session-output';
 import { createSessionRuntime } from './create-session-runtime';
 import type { SessionRuntime } from './create-session-runtime';
+import { createSessionStatus } from './create-session-status';
 
 interface SetupTestConfig {
   readonly resize: boolean;
@@ -46,6 +47,7 @@ async function setupTest(config: SetupTestConfig) {
   });
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: null,
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),
@@ -78,6 +80,7 @@ async function setupTest(config: SetupTestConfig) {
 
   const emitted: EventMsg[] = [];
   const scheduleDetect = mock<(sessionID: SessionID) => void>();
+  const status = createSessionStatus({ manager, findRuntime: (id) => runtimes.get(id) });
 
   const output = createSessionOutput({
     manager,
@@ -88,6 +91,9 @@ async function setupTest(config: SetupTestConfig) {
     },
     findHookScope: () => null,
     scheduleDetect,
+    readStatus: (session, data) => {
+      status.writeStatusReplies(session, data);
+    },
   });
 
   return {
@@ -253,6 +259,65 @@ test('it refuses to attach a session whose terminal has ended', async () => {
   );
 
   expect(attached).toBe('dead');
+});
+
+test('it marks a session watched while a client attaches and unwatched after the last one leaves', async () => {
+  const ctx = await setupTest({ resize: true });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const first = { sendOutput: mock<OutputClient['sendOutput']>() };
+  const second = { sendOutput: mock<OutputClient['sendOutput']>() };
+
+  ctx.output.attachSession(first, session.id, { cols: 80, rows: 24 }, 'screen');
+  ctx.output.attachSession(second, session.id, { cols: 80, rows: 24 }, 'screen');
+
+  expect(ctx.manager.watchedIDs.has(session.id)).toBe(true);
+
+  ctx.output.detachSession(first, session.id);
+
+  expect(ctx.manager.watchedIDs.has(session.id)).toBe(true);
+
+  ctx.output.detachClient(second);
+
+  expect(ctx.manager.watchedIDs.has(session.id)).toBe(false);
+});
+
+test('it watches each session that has a client attached', async () => {
+  const ctx = await setupTest({ resize: true });
+
+  const first = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'one',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const second = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'two',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const clientA = { sendOutput: mock<OutputClient['sendOutput']>() };
+  const clientB = { sendOutput: mock<OutputClient['sendOutput']>() };
+
+  ctx.output.attachSession(clientA, first.id, { cols: 80, rows: 24 }, 'screen');
+  ctx.output.attachSession(clientB, second.id, { cols: 80, rows: 24 }, 'screen');
+
+  expect([first.id, second.id].map((id) => ctx.manager.watchedIDs.has(id))).toStrictEqual([
+    true,
+    true,
+  ]);
 });
 
 test('it sizes the terminal to the smallest size across its attached clients', async () => {
@@ -860,4 +925,51 @@ test('it sends a full-replay client a fresh replay on a resync', async () => {
   await ctx.output.sendReplay(session.id, client);
 
   expect(sent.map((event) => event.ev)).toStrictEqual(['SessionReplay', 'SessionReplay']);
+});
+
+test('it answers a status query before any client sees the chunk that holds it', async () => {
+  const ctx = await setupTest({ resize: true });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const [harness] = ctx.provider.harnesses;
+
+  invariant(harness);
+
+  const writtenWhenSeen: string[][] = [];
+
+  const client = {
+    sendOutput: () => {
+      writtenWhenSeen.push([...harness.written]);
+    },
+  };
+
+  ctx.output.attachSession(client, session.id, { cols: 80, rows: 24 }, 'screen');
+
+  writtenWhenSeen.length = 0;
+
+  harness.emitData('\u001B]7501;?\u001B\\\u001B[c');
+
+  expect(writtenWhenSeen).toStrictEqual([['\u001B]7501;?\u001B\\']]);
+});
+
+test('it answers a status query that arrives in two chunks', async () => {
+  const ctx = await setupTest({ resize: true });
+
+  await ctx.manager.spawn({ cwd: ctx.directory, name: 'worker', prompt: '', cols: 80, rows: 24 });
+
+  const [harness] = ctx.provider.harnesses;
+
+  invariant(harness);
+
+  harness.emitData('\u001B]75');
+  harness.emitData('01;?\u0007');
+
+  expect(harness.written).toStrictEqual(['\u001B]7501;?\u001B\\']);
 });

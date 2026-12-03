@@ -25,7 +25,7 @@ export function writeRemoteTestDaemonOptions(
       planHookEvents: (hook) => ({
         events: [
           {
-            kind: hook.event === 'Notification' ? 'needs-input' : 'prompt-submitted',
+            kind: hook.event === 'Notification' ? 'blocked' : 'working',
             ...(isRecord(hook.payload) && typeof hook.payload['session_id'] === 'string'
               ? { agentSessionID: toAgentSessionID(hook.payload['session_id']) }
               : {}),

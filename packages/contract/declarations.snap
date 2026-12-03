@@ -1,3 +1,28 @@
+// clone-mirror/clone-mirror-contract.d.ts
+import type { ContractRouterClient, InferContractRouterInputs } from '@orpc/contract';
+import { z } from 'zod';
+export declare const cloneMirrorContract: {
+    fetch: import("@orpc/contract").ContractProcedureBuilderWithInputOutput<z.ZodObject<{
+        url: z.ZodString;
+        ref: z.ZodString;
+        sha: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>, z.ZodDiscriminatedUnion<[z.ZodObject<{
+        ok: z.ZodLiteral<true>;
+        url: z.ZodString;
+        sha: z.ZodString;
+        branch: z.ZodNullable<z.ZodString>;
+    }, z.core.$strip>, z.ZodObject<{
+        ok: z.ZodLiteral<false>;
+        reason: z.ZodString;
+    }, z.core.$strip>], "ok">, Record<never, never>, Record<never, never>>;
+};
+export type CloneMirrorClient = ContractRouterClient<typeof cloneMirrorContract>;
+export type CloneMirrorFetchInput = InferContractRouterInputs<typeof cloneMirrorContract>['fetch'];
+export type CloneMirrorFetchOutput = Awaited<ReturnType<CloneMirrorClient['fetch']>>;
+
+// clone-mirror/index.d.ts
+export * from './clone-mirror-contract.js';
+
 // config/agent-list.d.ts
 import { z } from 'zod';
 export declare const AGENT_ENTRY_SCHEMA: z.ZodObject<{
@@ -649,13 +674,39 @@ export declare const DAEMON_CONTRACT: {
                 name: z.ZodString;
                 cwd: z.ZodString;
                 state: z.ZodEnum<{
+                    blocked: "blocked";
                     done: "done";
+                    error: "error";
                     exited: "exited";
-                    needs_you: "needs_you";
-                    running: "running";
+                    idle: "idle";
+                    working: "working";
                 }>;
-                unread: z.ZodBoolean;
+                kind: z.ZodOptional<z.ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: z.ZodOptional<z.ZodNumber>;
                 lastMsg: z.ZodString;
+                statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                    id: z.ZodString;
+                    state: z.ZodEnum<{
+                        blocked: "blocked";
+                        done: "done";
+                        error: "error";
+                        idle: "idle";
+                        working: "working";
+                    }>;
+                    kind: z.ZodOptional<z.ZodEnum<{
+                        auth: "auth";
+                        permission: "permission";
+                        question: "question";
+                    }>>;
+                    progress: z.ZodOptional<z.ZodNumber>;
+                    app: z.ZodOptional<z.ZodString>;
+                    title: z.ZodOptional<z.ZodString>;
+                    message: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>>>;
                 lastDetail: z.ZodOptional<z.ZodString>;
                 restoreRefusal: z.ZodOptional<z.ZodString>;
                 agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -669,7 +720,7 @@ export declare const DAEMON_CONTRACT: {
                     user: "user";
                 }>;
                 createdAt: z.ZodNumber;
-                kind: z.ZodEnum<{
+                mode: z.ZodEnum<{
                     headless: "headless";
                     pty: "pty";
                 }>;
@@ -709,6 +760,7 @@ export declare const DAEMON_CONTRACT: {
                         local: "local";
                         reattaching: "reattaching";
                     }>;
+                    endConfirmed: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>;
                 model: z.ZodOptional<z.ZodString>;
                 pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -774,13 +826,39 @@ export declare const DAEMON_CONTRACT: {
                 name: z.ZodString;
                 cwd: z.ZodString;
                 state: z.ZodEnum<{
+                    blocked: "blocked";
                     done: "done";
+                    error: "error";
                     exited: "exited";
-                    needs_you: "needs_you";
-                    running: "running";
+                    idle: "idle";
+                    working: "working";
                 }>;
-                unread: z.ZodBoolean;
+                kind: z.ZodOptional<z.ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: z.ZodOptional<z.ZodNumber>;
                 lastMsg: z.ZodString;
+                statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                    id: z.ZodString;
+                    state: z.ZodEnum<{
+                        blocked: "blocked";
+                        done: "done";
+                        error: "error";
+                        idle: "idle";
+                        working: "working";
+                    }>;
+                    kind: z.ZodOptional<z.ZodEnum<{
+                        auth: "auth";
+                        permission: "permission";
+                        question: "question";
+                    }>>;
+                    progress: z.ZodOptional<z.ZodNumber>;
+                    app: z.ZodOptional<z.ZodString>;
+                    title: z.ZodOptional<z.ZodString>;
+                    message: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>>>;
                 lastDetail: z.ZodOptional<z.ZodString>;
                 restoreRefusal: z.ZodOptional<z.ZodString>;
                 agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -794,7 +872,7 @@ export declare const DAEMON_CONTRACT: {
                     user: "user";
                 }>;
                 createdAt: z.ZodNumber;
-                kind: z.ZodEnum<{
+                mode: z.ZodEnum<{
                     headless: "headless";
                     pty: "pty";
                 }>;
@@ -834,6 +912,7 @@ export declare const DAEMON_CONTRACT: {
                         local: "local";
                         reattaching: "reattaching";
                     }>;
+                    endConfirmed: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>;
                 model: z.ZodOptional<z.ZodString>;
                 pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -1030,6 +1109,7 @@ export declare const DAEMON_CONTRACT: {
                 text: z.ZodString;
                 options: z.ZodReadonly<z.ZodArray<z.ZodObject<{
                     option: z.ZodNumber;
+                    printed: z.ZodOptional<z.ZodNumber>;
                     label: z.ZodString;
                     checked: z.ZodNullable<z.ZodBoolean>;
                     highlighted: z.ZodBoolean;
@@ -1053,6 +1133,7 @@ export declare const DAEMON_CONTRACT: {
                 text: z.ZodString;
                 options: z.ZodReadonly<z.ZodArray<z.ZodObject<{
                     option: z.ZodNumber;
+                    printed: z.ZodOptional<z.ZodNumber>;
                     label: z.ZodString;
                     checked: z.ZodNullable<z.ZodBoolean>;
                     highlighted: z.ZodBoolean;
@@ -1090,13 +1171,39 @@ export declare const DAEMON_CONTRACT: {
                 name: z.ZodString;
                 cwd: z.ZodString;
                 state: z.ZodEnum<{
+                    blocked: "blocked";
                     done: "done";
+                    error: "error";
                     exited: "exited";
-                    needs_you: "needs_you";
-                    running: "running";
+                    idle: "idle";
+                    working: "working";
                 }>;
-                unread: z.ZodBoolean;
+                kind: z.ZodOptional<z.ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: z.ZodOptional<z.ZodNumber>;
                 lastMsg: z.ZodString;
+                statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                    id: z.ZodString;
+                    state: z.ZodEnum<{
+                        blocked: "blocked";
+                        done: "done";
+                        error: "error";
+                        idle: "idle";
+                        working: "working";
+                    }>;
+                    kind: z.ZodOptional<z.ZodEnum<{
+                        auth: "auth";
+                        permission: "permission";
+                        question: "question";
+                    }>>;
+                    progress: z.ZodOptional<z.ZodNumber>;
+                    app: z.ZodOptional<z.ZodString>;
+                    title: z.ZodOptional<z.ZodString>;
+                    message: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>>>;
                 lastDetail: z.ZodOptional<z.ZodString>;
                 restoreRefusal: z.ZodOptional<z.ZodString>;
                 agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -1110,7 +1217,7 @@ export declare const DAEMON_CONTRACT: {
                     user: "user";
                 }>;
                 createdAt: z.ZodNumber;
-                kind: z.ZodEnum<{
+                mode: z.ZodEnum<{
                     headless: "headless";
                     pty: "pty";
                 }>;
@@ -1150,6 +1257,7 @@ export declare const DAEMON_CONTRACT: {
                         local: "local";
                         reattaching: "reattaching";
                     }>;
+                    endConfirmed: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>;
                 model: z.ZodOptional<z.ZodString>;
                 pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -1421,9 +1529,19 @@ export declare const DAEMON_CONTRACT: {
                 id: string;
                 name: string;
                 cwd: string;
-                state: "done" | "exited" | "needs_you" | "running";
-                unread: boolean;
+                state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
+                kind?: "auth" | "permission" | "question" | undefined;
+                progress?: number | undefined;
                 lastMsg: string;
+                statusRecords?: readonly {
+                    id: string;
+                    state: "blocked" | "done" | "error" | "idle" | "working";
+                    kind?: "auth" | "permission" | "question" | undefined;
+                    progress?: number | undefined;
+                    app?: string | undefined;
+                    title?: string | undefined;
+                    message?: string | undefined;
+                }[] | undefined;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
                 agentSessionID?: string | undefined;
@@ -1433,7 +1551,7 @@ export declare const DAEMON_CONTRACT: {
                 repoRoot: string;
                 namedBy: "agent" | "auto" | "user";
                 createdAt: number;
-                kind: "headless" | "pty";
+                mode: "headless" | "pty";
                 alive: boolean;
                 canEject: boolean;
                 parent?: string | undefined;
@@ -1452,6 +1570,7 @@ export declare const DAEMON_CONTRACT: {
                     vm: "asleep" | "awake" | "none" | "unknown";
                     harness: "exited" | "running" | "suspended";
                     attachment: "attached" | "detached" | "local" | "reattaching";
+                    endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
                 pluginDirs?: readonly string[] | undefined;
@@ -1472,9 +1591,19 @@ export declare const DAEMON_CONTRACT: {
                 id: string;
                 name: string;
                 cwd: string;
-                state: "done" | "exited" | "needs_you" | "running";
-                unread: boolean;
+                state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
+                kind?: "auth" | "permission" | "question" | undefined;
+                progress?: number | undefined;
                 lastMsg: string;
+                statusRecords?: readonly {
+                    id: string;
+                    state: "blocked" | "done" | "error" | "idle" | "working";
+                    kind?: "auth" | "permission" | "question" | undefined;
+                    progress?: number | undefined;
+                    app?: string | undefined;
+                    title?: string | undefined;
+                    message?: string | undefined;
+                }[] | undefined;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
                 agentSessionID?: string | undefined;
@@ -1484,7 +1613,7 @@ export declare const DAEMON_CONTRACT: {
                 repoRoot: string;
                 namedBy: "agent" | "auto" | "user";
                 createdAt: number;
-                kind: "headless" | "pty";
+                mode: "headless" | "pty";
                 alive: boolean;
                 canEject: boolean;
                 parent?: string | undefined;
@@ -1503,6 +1632,7 @@ export declare const DAEMON_CONTRACT: {
                     vm: "asleep" | "awake" | "none" | "unknown";
                     harness: "exited" | "running" | "suspended";
                     attachment: "attached" | "detached" | "local" | "reattaching";
+                    endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
                 pluginDirs?: readonly string[] | undefined;
@@ -1523,9 +1653,19 @@ export declare const DAEMON_CONTRACT: {
                 id: string;
                 name: string;
                 cwd: string;
-                state: "done" | "exited" | "needs_you" | "running";
-                unread: boolean;
+                state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
+                kind?: "auth" | "permission" | "question" | undefined;
+                progress?: number | undefined;
                 lastMsg: string;
+                statusRecords?: readonly {
+                    id: string;
+                    state: "blocked" | "done" | "error" | "idle" | "working";
+                    kind?: "auth" | "permission" | "question" | undefined;
+                    progress?: number | undefined;
+                    app?: string | undefined;
+                    title?: string | undefined;
+                    message?: string | undefined;
+                }[] | undefined;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
                 agentSessionID?: string | undefined;
@@ -1535,7 +1675,7 @@ export declare const DAEMON_CONTRACT: {
                 repoRoot: string;
                 namedBy: "agent" | "auto" | "user";
                 createdAt: number;
-                kind: "headless" | "pty";
+                mode: "headless" | "pty";
                 alive: boolean;
                 canEject: boolean;
                 parent?: string | undefined;
@@ -1554,6 +1694,7 @@ export declare const DAEMON_CONTRACT: {
                     vm: "asleep" | "awake" | "none" | "unknown";
                     harness: "exited" | "running" | "suspended";
                     attachment: "attached" | "detached" | "local" | "reattaching";
+                    endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
                 pluginDirs?: readonly string[] | undefined;
@@ -1574,9 +1715,19 @@ export declare const DAEMON_CONTRACT: {
                 id: string;
                 name: string;
                 cwd: string;
-                state: "done" | "exited" | "needs_you" | "running";
-                unread: boolean;
+                state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
+                kind?: "auth" | "permission" | "question" | undefined;
+                progress?: number | undefined;
                 lastMsg: string;
+                statusRecords?: readonly {
+                    id: string;
+                    state: "blocked" | "done" | "error" | "idle" | "working";
+                    kind?: "auth" | "permission" | "question" | undefined;
+                    progress?: number | undefined;
+                    app?: string | undefined;
+                    title?: string | undefined;
+                    message?: string | undefined;
+                }[] | undefined;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
                 agentSessionID?: string | undefined;
@@ -1586,7 +1737,7 @@ export declare const DAEMON_CONTRACT: {
                 repoRoot: string;
                 namedBy: "agent" | "auto" | "user";
                 createdAt: number;
-                kind: "headless" | "pty";
+                mode: "headless" | "pty";
                 alive: boolean;
                 canEject: boolean;
                 parent?: string | undefined;
@@ -1605,6 +1756,7 @@ export declare const DAEMON_CONTRACT: {
                     vm: "asleep" | "awake" | "none" | "unknown";
                     harness: "exited" | "running" | "suspended";
                     attachment: "attached" | "detached" | "local" | "reattaching";
+                    endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
                 pluginDirs?: readonly string[] | undefined;
@@ -1753,9 +1905,19 @@ export declare const DAEMON_CONTRACT: {
                 id: import("../index.js").SessionID;
                 name: string;
                 cwd: string;
-                state: "done" | "exited" | "needs_you" | "running";
-                unread: boolean;
+                state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
+                kind?: "auth" | "permission" | "question" | undefined;
+                progress?: number | undefined;
                 lastMsg: string;
+                statusRecords?: readonly {
+                    id: string;
+                    state: "blocked" | "done" | "error" | "idle" | "working";
+                    kind?: "auth" | "permission" | "question" | undefined;
+                    progress?: number | undefined;
+                    app?: string | undefined;
+                    title?: string | undefined;
+                    message?: string | undefined;
+                }[] | undefined;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
                 agentSessionID?: import("../index.js").AgentSessionID | undefined;
@@ -1765,7 +1927,7 @@ export declare const DAEMON_CONTRACT: {
                 repoRoot: string;
                 namedBy: "agent" | "auto" | "user";
                 createdAt: number;
-                kind: "headless" | "pty";
+                mode: "headless" | "pty";
                 alive: boolean;
                 canEject: boolean;
                 parent?: import("../index.js").SessionID | undefined;
@@ -1784,6 +1946,7 @@ export declare const DAEMON_CONTRACT: {
                     vm: "asleep" | "awake" | "none" | "unknown";
                     harness: "exited" | "running" | "suspended";
                     attachment: "attached" | "detached" | "local" | "reattaching";
+                    endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
                 pluginDirs?: readonly string[] | undefined;
@@ -1804,9 +1967,19 @@ export declare const DAEMON_CONTRACT: {
                 id: import("../index.js").SessionID;
                 name: string;
                 cwd: string;
-                state: "done" | "exited" | "needs_you" | "running";
-                unread: boolean;
+                state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
+                kind?: "auth" | "permission" | "question" | undefined;
+                progress?: number | undefined;
                 lastMsg: string;
+                statusRecords?: readonly {
+                    id: string;
+                    state: "blocked" | "done" | "error" | "idle" | "working";
+                    kind?: "auth" | "permission" | "question" | undefined;
+                    progress?: number | undefined;
+                    app?: string | undefined;
+                    title?: string | undefined;
+                    message?: string | undefined;
+                }[] | undefined;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
                 agentSessionID?: import("../index.js").AgentSessionID | undefined;
@@ -1816,7 +1989,7 @@ export declare const DAEMON_CONTRACT: {
                 repoRoot: string;
                 namedBy: "agent" | "auto" | "user";
                 createdAt: number;
-                kind: "headless" | "pty";
+                mode: "headless" | "pty";
                 alive: boolean;
                 canEject: boolean;
                 parent?: import("../index.js").SessionID | undefined;
@@ -1835,6 +2008,7 @@ export declare const DAEMON_CONTRACT: {
                     vm: "asleep" | "awake" | "none" | "unknown";
                     harness: "exited" | "running" | "suspended";
                     attachment: "attached" | "detached" | "local" | "reattaching";
+                    endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
                 pluginDirs?: readonly string[] | undefined;
@@ -1855,9 +2029,19 @@ export declare const DAEMON_CONTRACT: {
                 id: import("../index.js").SessionID;
                 name: string;
                 cwd: string;
-                state: "done" | "exited" | "needs_you" | "running";
-                unread: boolean;
+                state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
+                kind?: "auth" | "permission" | "question" | undefined;
+                progress?: number | undefined;
                 lastMsg: string;
+                statusRecords?: readonly {
+                    id: string;
+                    state: "blocked" | "done" | "error" | "idle" | "working";
+                    kind?: "auth" | "permission" | "question" | undefined;
+                    progress?: number | undefined;
+                    app?: string | undefined;
+                    title?: string | undefined;
+                    message?: string | undefined;
+                }[] | undefined;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
                 agentSessionID?: import("../index.js").AgentSessionID | undefined;
@@ -1867,7 +2051,7 @@ export declare const DAEMON_CONTRACT: {
                 repoRoot: string;
                 namedBy: "agent" | "auto" | "user";
                 createdAt: number;
-                kind: "headless" | "pty";
+                mode: "headless" | "pty";
                 alive: boolean;
                 canEject: boolean;
                 parent?: import("../index.js").SessionID | undefined;
@@ -1886,6 +2070,7 @@ export declare const DAEMON_CONTRACT: {
                     vm: "asleep" | "awake" | "none" | "unknown";
                     harness: "exited" | "running" | "suspended";
                     attachment: "attached" | "detached" | "local" | "reattaching";
+                    endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
                 pluginDirs?: readonly string[] | undefined;
@@ -1906,9 +2091,19 @@ export declare const DAEMON_CONTRACT: {
                 id: import("../index.js").SessionID;
                 name: string;
                 cwd: string;
-                state: "done" | "exited" | "needs_you" | "running";
-                unread: boolean;
+                state: "blocked" | "done" | "error" | "exited" | "idle" | "working";
+                kind?: "auth" | "permission" | "question" | undefined;
+                progress?: number | undefined;
                 lastMsg: string;
+                statusRecords?: readonly {
+                    id: string;
+                    state: "blocked" | "done" | "error" | "idle" | "working";
+                    kind?: "auth" | "permission" | "question" | undefined;
+                    progress?: number | undefined;
+                    app?: string | undefined;
+                    title?: string | undefined;
+                    message?: string | undefined;
+                }[] | undefined;
                 lastDetail?: string | undefined;
                 restoreRefusal?: string | undefined;
                 agentSessionID?: import("../index.js").AgentSessionID | undefined;
@@ -1918,7 +2113,7 @@ export declare const DAEMON_CONTRACT: {
                 repoRoot: string;
                 namedBy: "agent" | "auto" | "user";
                 createdAt: number;
-                kind: "headless" | "pty";
+                mode: "headless" | "pty";
                 alive: boolean;
                 canEject: boolean;
                 parent?: import("../index.js").SessionID | undefined;
@@ -1937,6 +2132,7 @@ export declare const DAEMON_CONTRACT: {
                     vm: "asleep" | "awake" | "none" | "unknown";
                     harness: "exited" | "running" | "suspended";
                     attachment: "attached" | "detached" | "local" | "reattaching";
+                    endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
                 pluginDirs?: readonly string[] | undefined;
@@ -2383,13 +2579,39 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
         name: z.ZodString;
         cwd: z.ZodString;
         state: z.ZodEnum<{
+            blocked: "blocked";
             done: "done";
+            error: "error";
             exited: "exited";
-            needs_you: "needs_you";
-            running: "running";
+            idle: "idle";
+            working: "working";
         }>;
-        unread: z.ZodBoolean;
+        kind: z.ZodOptional<z.ZodEnum<{
+            auth: "auth";
+            permission: "permission";
+            question: "question";
+        }>>;
+        progress: z.ZodOptional<z.ZodNumber>;
         lastMsg: z.ZodString;
+        statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            state: z.ZodEnum<{
+                blocked: "blocked";
+                done: "done";
+                error: "error";
+                idle: "idle";
+                working: "working";
+            }>;
+            kind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
+            app: z.ZodOptional<z.ZodString>;
+            title: z.ZodOptional<z.ZodString>;
+            message: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>>>;
         lastDetail: z.ZodOptional<z.ZodString>;
         restoreRefusal: z.ZodOptional<z.ZodString>;
         agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -2403,7 +2625,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
             user: "user";
         }>;
         createdAt: z.ZodNumber;
-        kind: z.ZodEnum<{
+        mode: z.ZodEnum<{
             headless: "headless";
             pty: "pty";
         }>;
@@ -2443,6 +2665,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 local: "local";
                 reattaching: "reattaching";
             }>;
+            endConfirmed: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>;
         model: z.ZodOptional<z.ZodString>;
         pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -2464,13 +2687,39 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
         name: z.ZodString;
         cwd: z.ZodString;
         state: z.ZodEnum<{
+            blocked: "blocked";
             done: "done";
+            error: "error";
             exited: "exited";
-            needs_you: "needs_you";
-            running: "running";
+            idle: "idle";
+            working: "working";
         }>;
-        unread: z.ZodBoolean;
+        kind: z.ZodOptional<z.ZodEnum<{
+            auth: "auth";
+            permission: "permission";
+            question: "question";
+        }>>;
+        progress: z.ZodOptional<z.ZodNumber>;
         lastMsg: z.ZodString;
+        statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            state: z.ZodEnum<{
+                blocked: "blocked";
+                done: "done";
+                error: "error";
+                idle: "idle";
+                working: "working";
+            }>;
+            kind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
+            app: z.ZodOptional<z.ZodString>;
+            title: z.ZodOptional<z.ZodString>;
+            message: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>>>;
         lastDetail: z.ZodOptional<z.ZodString>;
         restoreRefusal: z.ZodOptional<z.ZodString>;
         agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -2484,7 +2733,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
             user: "user";
         }>;
         createdAt: z.ZodNumber;
-        kind: z.ZodEnum<{
+        mode: z.ZodEnum<{
             headless: "headless";
             pty: "pty";
         }>;
@@ -2524,6 +2773,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 local: "local";
                 reattaching: "reattaching";
             }>;
+            endConfirmed: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>;
         model: z.ZodOptional<z.ZodString>;
         pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -2545,13 +2795,39 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
         name: z.ZodString;
         cwd: z.ZodString;
         state: z.ZodEnum<{
+            blocked: "blocked";
             done: "done";
+            error: "error";
             exited: "exited";
-            needs_you: "needs_you";
-            running: "running";
+            idle: "idle";
+            working: "working";
         }>;
-        unread: z.ZodBoolean;
+        kind: z.ZodOptional<z.ZodEnum<{
+            auth: "auth";
+            permission: "permission";
+            question: "question";
+        }>>;
+        progress: z.ZodOptional<z.ZodNumber>;
         lastMsg: z.ZodString;
+        statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            state: z.ZodEnum<{
+                blocked: "blocked";
+                done: "done";
+                error: "error";
+                idle: "idle";
+                working: "working";
+            }>;
+            kind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
+            app: z.ZodOptional<z.ZodString>;
+            title: z.ZodOptional<z.ZodString>;
+            message: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>>>;
         lastDetail: z.ZodOptional<z.ZodString>;
         restoreRefusal: z.ZodOptional<z.ZodString>;
         agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -2565,7 +2841,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
             user: "user";
         }>;
         createdAt: z.ZodNumber;
-        kind: z.ZodEnum<{
+        mode: z.ZodEnum<{
             headless: "headless";
             pty: "pty";
         }>;
@@ -2605,6 +2881,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 local: "local";
                 reattaching: "reattaching";
             }>;
+            endConfirmed: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>;
         model: z.ZodOptional<z.ZodString>;
         pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -2626,13 +2903,39 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
         name: z.ZodString;
         cwd: z.ZodString;
         state: z.ZodEnum<{
+            blocked: "blocked";
             done: "done";
+            error: "error";
             exited: "exited";
-            needs_you: "needs_you";
-            running: "running";
+            idle: "idle";
+            working: "working";
         }>;
-        unread: z.ZodBoolean;
+        kind: z.ZodOptional<z.ZodEnum<{
+            auth: "auth";
+            permission: "permission";
+            question: "question";
+        }>>;
+        progress: z.ZodOptional<z.ZodNumber>;
         lastMsg: z.ZodString;
+        statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            state: z.ZodEnum<{
+                blocked: "blocked";
+                done: "done";
+                error: "error";
+                idle: "idle";
+                working: "working";
+            }>;
+            kind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
+            app: z.ZodOptional<z.ZodString>;
+            title: z.ZodOptional<z.ZodString>;
+            message: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>>>;
         lastDetail: z.ZodOptional<z.ZodString>;
         restoreRefusal: z.ZodOptional<z.ZodString>;
         agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -2646,7 +2949,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
             user: "user";
         }>;
         createdAt: z.ZodNumber;
-        kind: z.ZodEnum<{
+        mode: z.ZodEnum<{
             headless: "headless";
             pty: "pty";
         }>;
@@ -2686,6 +2989,7 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 local: "local";
                 reattaching: "reattaching";
             }>;
+            endConfirmed: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>;
         model: z.ZodOptional<z.ZodString>;
         pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -3078,6 +3382,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
                 text: z.ZodString;
                 options: z.ZodReadonly<z.ZodArray<z.ZodObject<{
                     option: z.ZodNumber;
+                    printed: z.ZodOptional<z.ZodNumber>;
                     label: z.ZodString;
                     checked: z.ZodNullable<z.ZodBoolean>;
                     highlighted: z.ZodBoolean;
@@ -3097,6 +3402,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
                 text: z.ZodString;
                 options: z.ZodReadonly<z.ZodArray<z.ZodObject<{
                     option: z.ZodNumber;
+                    printed: z.ZodOptional<z.ZodNumber>;
                     label: z.ZodString;
                     checked: z.ZodNullable<z.ZodBoolean>;
                     highlighted: z.ZodBoolean;
@@ -3318,13 +3624,39 @@ export declare const DAEMON_SHAPES: {
             name: z.ZodString;
             cwd: z.ZodString;
             state: z.ZodEnum<{
+                blocked: "blocked";
                 done: "done";
+                error: "error";
                 exited: "exited";
-                needs_you: "needs_you";
-                running: "running";
+                idle: "idle";
+                working: "working";
             }>;
-            unread: z.ZodBoolean;
+            kind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
             lastMsg: z.ZodString;
+            statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                state: z.ZodEnum<{
+                    blocked: "blocked";
+                    done: "done";
+                    error: "error";
+                    idle: "idle";
+                    working: "working";
+                }>;
+                kind: z.ZodOptional<z.ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: z.ZodOptional<z.ZodNumber>;
+                app: z.ZodOptional<z.ZodString>;
+                title: z.ZodOptional<z.ZodString>;
+                message: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>>;
             lastDetail: z.ZodOptional<z.ZodString>;
             restoreRefusal: z.ZodOptional<z.ZodString>;
             agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -3338,7 +3670,7 @@ export declare const DAEMON_SHAPES: {
                 user: "user";
             }>;
             createdAt: z.ZodNumber;
-            kind: z.ZodEnum<{
+            mode: z.ZodEnum<{
                 headless: "headless";
                 pty: "pty";
             }>;
@@ -3378,6 +3710,7 @@ export declare const DAEMON_SHAPES: {
                     local: "local";
                     reattaching: "reattaching";
                 }>;
+                endConfirmed: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>;
             model: z.ZodOptional<z.ZodString>;
             pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -3399,13 +3732,39 @@ export declare const DAEMON_SHAPES: {
             name: z.ZodString;
             cwd: z.ZodString;
             state: z.ZodEnum<{
+                blocked: "blocked";
                 done: "done";
+                error: "error";
                 exited: "exited";
-                needs_you: "needs_you";
-                running: "running";
+                idle: "idle";
+                working: "working";
             }>;
-            unread: z.ZodBoolean;
+            kind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
             lastMsg: z.ZodString;
+            statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                state: z.ZodEnum<{
+                    blocked: "blocked";
+                    done: "done";
+                    error: "error";
+                    idle: "idle";
+                    working: "working";
+                }>;
+                kind: z.ZodOptional<z.ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: z.ZodOptional<z.ZodNumber>;
+                app: z.ZodOptional<z.ZodString>;
+                title: z.ZodOptional<z.ZodString>;
+                message: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>>;
             lastDetail: z.ZodOptional<z.ZodString>;
             restoreRefusal: z.ZodOptional<z.ZodString>;
             agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -3419,7 +3778,7 @@ export declare const DAEMON_SHAPES: {
                 user: "user";
             }>;
             createdAt: z.ZodNumber;
-            kind: z.ZodEnum<{
+            mode: z.ZodEnum<{
                 headless: "headless";
                 pty: "pty";
             }>;
@@ -3459,6 +3818,7 @@ export declare const DAEMON_SHAPES: {
                     local: "local";
                     reattaching: "reattaching";
                 }>;
+                endConfirmed: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>;
             model: z.ZodOptional<z.ZodString>;
             pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -3481,13 +3841,39 @@ export declare const DAEMON_SHAPES: {
             name: z.ZodString;
             cwd: z.ZodString;
             state: z.ZodEnum<{
+                blocked: "blocked";
                 done: "done";
+                error: "error";
                 exited: "exited";
-                needs_you: "needs_you";
-                running: "running";
+                idle: "idle";
+                working: "working";
             }>;
-            unread: z.ZodBoolean;
+            kind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
             lastMsg: z.ZodString;
+            statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                state: z.ZodEnum<{
+                    blocked: "blocked";
+                    done: "done";
+                    error: "error";
+                    idle: "idle";
+                    working: "working";
+                }>;
+                kind: z.ZodOptional<z.ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: z.ZodOptional<z.ZodNumber>;
+                app: z.ZodOptional<z.ZodString>;
+                title: z.ZodOptional<z.ZodString>;
+                message: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>>;
             lastDetail: z.ZodOptional<z.ZodString>;
             restoreRefusal: z.ZodOptional<z.ZodString>;
             agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -3501,7 +3887,7 @@ export declare const DAEMON_SHAPES: {
                 user: "user";
             }>;
             createdAt: z.ZodNumber;
-            kind: z.ZodEnum<{
+            mode: z.ZodEnum<{
                 headless: "headless";
                 pty: "pty";
             }>;
@@ -3541,6 +3927,7 @@ export declare const DAEMON_SHAPES: {
                     local: "local";
                     reattaching: "reattaching";
                 }>;
+                endConfirmed: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>;
             model: z.ZodOptional<z.ZodString>;
             pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -3962,13 +4349,39 @@ export declare const FLEET_CONTRACT: {
                 name: import("zod").ZodString;
                 cwd: import("zod").ZodString;
                 state: import("zod").ZodEnum<{
+                    blocked: "blocked";
                     done: "done";
+                    error: "error";
                     exited: "exited";
-                    needs_you: "needs_you";
-                    running: "running";
+                    idle: "idle";
+                    working: "working";
                 }>;
-                unread: import("zod").ZodBoolean;
+                kind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: import("zod").ZodOptional<import("zod").ZodNumber>;
                 lastMsg: import("zod").ZodString;
+                statusRecords: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
+                    id: import("zod").ZodString;
+                    state: import("zod").ZodEnum<{
+                        blocked: "blocked";
+                        done: "done";
+                        error: "error";
+                        idle: "idle";
+                        working: "working";
+                    }>;
+                    kind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                        auth: "auth";
+                        permission: "permission";
+                        question: "question";
+                    }>>;
+                    progress: import("zod").ZodOptional<import("zod").ZodNumber>;
+                    app: import("zod").ZodOptional<import("zod").ZodString>;
+                    title: import("zod").ZodOptional<import("zod").ZodString>;
+                    message: import("zod").ZodOptional<import("zod").ZodString>;
+                }, import("zod/v4/core").$strip>>>>;
                 lastDetail: import("zod").ZodOptional<import("zod").ZodString>;
                 restoreRefusal: import("zod").ZodOptional<import("zod").ZodString>;
                 agentSessionID: import("zod").ZodOptional<import("zod").ZodPipe<import("zod").ZodString, import("zod").ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -3982,7 +4395,7 @@ export declare const FLEET_CONTRACT: {
                     user: "user";
                 }>;
                 createdAt: import("zod").ZodNumber;
-                kind: import("zod").ZodEnum<{
+                mode: import("zod").ZodEnum<{
                     headless: "headless";
                     pty: "pty";
                 }>;
@@ -4017,6 +4430,7 @@ export declare const FLEET_CONTRACT: {
                         local: "local";
                         reattaching: "reattaching";
                     }>;
+                    endConfirmed: import("zod").ZodOptional<import("zod").ZodBoolean>;
                 }, import("zod/v4/core").$strip>;
                 model: import("zod").ZodOptional<import("zod").ZodString>;
                 pluginDirs: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
@@ -4058,13 +4472,39 @@ export declare const FLEET_CONTRACT: {
                 name: import("zod").ZodString;
                 cwd: import("zod").ZodString;
                 state: import("zod").ZodEnum<{
+                    blocked: "blocked";
                     done: "done";
+                    error: "error";
                     exited: "exited";
-                    needs_you: "needs_you";
-                    running: "running";
+                    idle: "idle";
+                    working: "working";
                 }>;
-                unread: import("zod").ZodBoolean;
+                kind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: import("zod").ZodOptional<import("zod").ZodNumber>;
                 lastMsg: import("zod").ZodString;
+                statusRecords: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
+                    id: import("zod").ZodString;
+                    state: import("zod").ZodEnum<{
+                        blocked: "blocked";
+                        done: "done";
+                        error: "error";
+                        idle: "idle";
+                        working: "working";
+                    }>;
+                    kind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                        auth: "auth";
+                        permission: "permission";
+                        question: "question";
+                    }>>;
+                    progress: import("zod").ZodOptional<import("zod").ZodNumber>;
+                    app: import("zod").ZodOptional<import("zod").ZodString>;
+                    title: import("zod").ZodOptional<import("zod").ZodString>;
+                    message: import("zod").ZodOptional<import("zod").ZodString>;
+                }, import("zod/v4/core").$strip>>>>;
                 lastDetail: import("zod").ZodOptional<import("zod").ZodString>;
                 restoreRefusal: import("zod").ZodOptional<import("zod").ZodString>;
                 agentSessionID: import("zod").ZodOptional<import("zod").ZodPipe<import("zod").ZodString, import("zod").ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -4078,7 +4518,7 @@ export declare const FLEET_CONTRACT: {
                     user: "user";
                 }>;
                 createdAt: import("zod").ZodNumber;
-                kind: import("zod").ZodEnum<{
+                mode: import("zod").ZodEnum<{
                     headless: "headless";
                     pty: "pty";
                 }>;
@@ -4113,6 +4553,7 @@ export declare const FLEET_CONTRACT: {
                         local: "local";
                         reattaching: "reattaching";
                     }>;
+                    endConfirmed: import("zod").ZodOptional<import("zod").ZodBoolean>;
                 }, import("zod/v4/core").$strip>;
                 model: import("zod").ZodOptional<import("zod").ZodString>;
                 pluginDirs: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
@@ -4183,13 +4624,39 @@ export declare const FLEET_CONTRACT: {
                 name: import("zod").ZodString;
                 cwd: import("zod").ZodString;
                 state: import("zod").ZodEnum<{
+                    blocked: "blocked";
                     done: "done";
+                    error: "error";
                     exited: "exited";
-                    needs_you: "needs_you";
-                    running: "running";
+                    idle: "idle";
+                    working: "working";
                 }>;
-                unread: import("zod").ZodBoolean;
+                kind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: import("zod").ZodOptional<import("zod").ZodNumber>;
                 lastMsg: import("zod").ZodString;
+                statusRecords: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
+                    id: import("zod").ZodString;
+                    state: import("zod").ZodEnum<{
+                        blocked: "blocked";
+                        done: "done";
+                        error: "error";
+                        idle: "idle";
+                        working: "working";
+                    }>;
+                    kind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                        auth: "auth";
+                        permission: "permission";
+                        question: "question";
+                    }>>;
+                    progress: import("zod").ZodOptional<import("zod").ZodNumber>;
+                    app: import("zod").ZodOptional<import("zod").ZodString>;
+                    title: import("zod").ZodOptional<import("zod").ZodString>;
+                    message: import("zod").ZodOptional<import("zod").ZodString>;
+                }, import("zod/v4/core").$strip>>>>;
                 lastDetail: import("zod").ZodOptional<import("zod").ZodString>;
                 restoreRefusal: import("zod").ZodOptional<import("zod").ZodString>;
                 agentSessionID: import("zod").ZodOptional<import("zod").ZodPipe<import("zod").ZodString, import("zod").ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -4203,7 +4670,7 @@ export declare const FLEET_CONTRACT: {
                     user: "user";
                 }>;
                 createdAt: import("zod").ZodNumber;
-                kind: import("zod").ZodEnum<{
+                mode: import("zod").ZodEnum<{
                     headless: "headless";
                     pty: "pty";
                 }>;
@@ -4238,6 +4705,7 @@ export declare const FLEET_CONTRACT: {
                         local: "local";
                         reattaching: "reattaching";
                     }>;
+                    endConfirmed: import("zod").ZodOptional<import("zod").ZodBoolean>;
                 }, import("zod/v4/core").$strip>;
                 model: import("zod").ZodOptional<import("zod").ZodString>;
                 pluginDirs: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
@@ -4328,6 +4796,7 @@ export declare const FLEET_CONTRACT: {
                 text: import("zod").ZodString;
                 options: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
                     option: import("zod").ZodNumber;
+                    printed: import("zod").ZodOptional<import("zod").ZodNumber>;
                     label: import("zod").ZodString;
                     checked: import("zod").ZodNullable<import("zod").ZodBoolean>;
                     highlighted: import("zod").ZodBoolean;
@@ -4348,6 +4817,7 @@ export declare const FLEET_CONTRACT: {
                 text: import("zod").ZodString;
                 options: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
                     option: import("zod").ZodNumber;
+                    printed: import("zod").ZodOptional<import("zod").ZodNumber>;
                     label: import("zod").ZodString;
                     checked: import("zod").ZodNullable<import("zod").ZodBoolean>;
                     highlighted: import("zod").ZodBoolean;
@@ -4759,13 +5229,39 @@ export declare const LOCAL_FLEET_CONTRACT: {
                 name: import("zod").ZodString;
                 cwd: import("zod").ZodString;
                 state: import("zod").ZodEnum<{
+                    blocked: "blocked";
                     done: "done";
+                    error: "error";
                     exited: "exited";
-                    needs_you: "needs_you";
-                    running: "running";
+                    idle: "idle";
+                    working: "working";
                 }>;
-                unread: import("zod").ZodBoolean;
+                kind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: import("zod").ZodOptional<import("zod").ZodNumber>;
                 lastMsg: import("zod").ZodString;
+                statusRecords: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
+                    id: import("zod").ZodString;
+                    state: import("zod").ZodEnum<{
+                        blocked: "blocked";
+                        done: "done";
+                        error: "error";
+                        idle: "idle";
+                        working: "working";
+                    }>;
+                    kind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                        auth: "auth";
+                        permission: "permission";
+                        question: "question";
+                    }>>;
+                    progress: import("zod").ZodOptional<import("zod").ZodNumber>;
+                    app: import("zod").ZodOptional<import("zod").ZodString>;
+                    title: import("zod").ZodOptional<import("zod").ZodString>;
+                    message: import("zod").ZodOptional<import("zod").ZodString>;
+                }, import("zod/v4/core").$strip>>>>;
                 lastDetail: import("zod").ZodOptional<import("zod").ZodString>;
                 restoreRefusal: import("zod").ZodOptional<import("zod").ZodString>;
                 agentSessionID: import("zod").ZodOptional<import("zod").ZodPipe<import("zod").ZodString, import("zod").ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -4779,7 +5275,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                     user: "user";
                 }>;
                 createdAt: import("zod").ZodNumber;
-                kind: import("zod").ZodEnum<{
+                mode: import("zod").ZodEnum<{
                     headless: "headless";
                     pty: "pty";
                 }>;
@@ -4819,6 +5315,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                         local: "local";
                         reattaching: "reattaching";
                     }>;
+                    endConfirmed: import("zod").ZodOptional<import("zod").ZodBoolean>;
                 }, import("zod/v4/core").$strip>;
                 model: import("zod").ZodOptional<import("zod").ZodString>;
                 pluginDirs: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
@@ -4842,13 +5339,39 @@ export declare const LOCAL_FLEET_CONTRACT: {
                 name: import("zod").ZodString;
                 cwd: import("zod").ZodString;
                 state: import("zod").ZodEnum<{
+                    blocked: "blocked";
                     done: "done";
+                    error: "error";
                     exited: "exited";
-                    needs_you: "needs_you";
-                    running: "running";
+                    idle: "idle";
+                    working: "working";
                 }>;
-                unread: import("zod").ZodBoolean;
+                kind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: import("zod").ZodOptional<import("zod").ZodNumber>;
                 lastMsg: import("zod").ZodString;
+                statusRecords: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
+                    id: import("zod").ZodString;
+                    state: import("zod").ZodEnum<{
+                        blocked: "blocked";
+                        done: "done";
+                        error: "error";
+                        idle: "idle";
+                        working: "working";
+                    }>;
+                    kind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                        auth: "auth";
+                        permission: "permission";
+                        question: "question";
+                    }>>;
+                    progress: import("zod").ZodOptional<import("zod").ZodNumber>;
+                    app: import("zod").ZodOptional<import("zod").ZodString>;
+                    title: import("zod").ZodOptional<import("zod").ZodString>;
+                    message: import("zod").ZodOptional<import("zod").ZodString>;
+                }, import("zod/v4/core").$strip>>>>;
                 lastDetail: import("zod").ZodOptional<import("zod").ZodString>;
                 restoreRefusal: import("zod").ZodOptional<import("zod").ZodString>;
                 agentSessionID: import("zod").ZodOptional<import("zod").ZodPipe<import("zod").ZodString, import("zod").ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -4862,7 +5385,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                     user: "user";
                 }>;
                 createdAt: import("zod").ZodNumber;
-                kind: import("zod").ZodEnum<{
+                mode: import("zod").ZodEnum<{
                     headless: "headless";
                     pty: "pty";
                 }>;
@@ -4902,6 +5425,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                         local: "local";
                         reattaching: "reattaching";
                     }>;
+                    endConfirmed: import("zod").ZodOptional<import("zod").ZodBoolean>;
                 }, import("zod/v4/core").$strip>;
                 model: import("zod").ZodOptional<import("zod").ZodString>;
                 pluginDirs: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
@@ -4966,13 +5490,39 @@ export declare const LOCAL_FLEET_CONTRACT: {
                 name: import("zod").ZodString;
                 cwd: import("zod").ZodString;
                 state: import("zod").ZodEnum<{
+                    blocked: "blocked";
                     done: "done";
+                    error: "error";
                     exited: "exited";
-                    needs_you: "needs_you";
-                    running: "running";
+                    idle: "idle";
+                    working: "working";
                 }>;
-                unread: import("zod").ZodBoolean;
+                kind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: import("zod").ZodOptional<import("zod").ZodNumber>;
                 lastMsg: import("zod").ZodString;
+                statusRecords: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
+                    id: import("zod").ZodString;
+                    state: import("zod").ZodEnum<{
+                        blocked: "blocked";
+                        done: "done";
+                        error: "error";
+                        idle: "idle";
+                        working: "working";
+                    }>;
+                    kind: import("zod").ZodOptional<import("zod").ZodEnum<{
+                        auth: "auth";
+                        permission: "permission";
+                        question: "question";
+                    }>>;
+                    progress: import("zod").ZodOptional<import("zod").ZodNumber>;
+                    app: import("zod").ZodOptional<import("zod").ZodString>;
+                    title: import("zod").ZodOptional<import("zod").ZodString>;
+                    message: import("zod").ZodOptional<import("zod").ZodString>;
+                }, import("zod/v4/core").$strip>>>>;
                 lastDetail: import("zod").ZodOptional<import("zod").ZodString>;
                 restoreRefusal: import("zod").ZodOptional<import("zod").ZodString>;
                 agentSessionID: import("zod").ZodOptional<import("zod").ZodPipe<import("zod").ZodString, import("zod").ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -4986,7 +5536,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                     user: "user";
                 }>;
                 createdAt: import("zod").ZodNumber;
-                kind: import("zod").ZodEnum<{
+                mode: import("zod").ZodEnum<{
                     headless: "headless";
                     pty: "pty";
                 }>;
@@ -5026,6 +5576,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                         local: "local";
                         reattaching: "reattaching";
                     }>;
+                    endConfirmed: import("zod").ZodOptional<import("zod").ZodBoolean>;
                 }, import("zod/v4/core").$strip>;
                 model: import("zod").ZodOptional<import("zod").ZodString>;
                 pluginDirs: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
@@ -5101,6 +5652,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                 text: import("zod").ZodString;
                 options: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
                     option: import("zod").ZodNumber;
+                    printed: import("zod").ZodOptional<import("zod").ZodNumber>;
                     label: import("zod").ZodString;
                     checked: import("zod").ZodNullable<import("zod").ZodBoolean>;
                     highlighted: import("zod").ZodBoolean;
@@ -5120,6 +5672,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                 text: import("zod").ZodString;
                 options: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
                     option: import("zod").ZodNumber;
+                    printed: import("zod").ZodOptional<import("zod").ZodNumber>;
                     label: import("zod").ZodString;
                     checked: import("zod").ZodNullable<import("zod").ZodBoolean>;
                     highlighted: import("zod").ZodBoolean;
@@ -5478,13 +6031,39 @@ export declare const GATEWAY_SHAPES: {
             name: z.ZodString;
             cwd: z.ZodString;
             state: z.ZodEnum<{
+                blocked: "blocked";
                 done: "done";
+                error: "error";
                 exited: "exited";
-                needs_you: "needs_you";
-                running: "running";
+                idle: "idle";
+                working: "working";
             }>;
-            unread: z.ZodBoolean;
+            kind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
             lastMsg: z.ZodString;
+            statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                state: z.ZodEnum<{
+                    blocked: "blocked";
+                    done: "done";
+                    error: "error";
+                    idle: "idle";
+                    working: "working";
+                }>;
+                kind: z.ZodOptional<z.ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: z.ZodOptional<z.ZodNumber>;
+                app: z.ZodOptional<z.ZodString>;
+                title: z.ZodOptional<z.ZodString>;
+                message: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>>;
             lastDetail: z.ZodOptional<z.ZodString>;
             restoreRefusal: z.ZodOptional<z.ZodString>;
             agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -5498,7 +6077,7 @@ export declare const GATEWAY_SHAPES: {
                 user: "user";
             }>;
             createdAt: z.ZodNumber;
-            kind: z.ZodEnum<{
+            mode: z.ZodEnum<{
                 headless: "headless";
                 pty: "pty";
             }>;
@@ -5533,6 +6112,7 @@ export declare const GATEWAY_SHAPES: {
                     local: "local";
                     reattaching: "reattaching";
                 }>;
+                endConfirmed: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>;
             model: z.ZodOptional<z.ZodString>;
             pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -5571,13 +6151,39 @@ export declare const GATEWAY_SHAPES: {
             name: z.ZodString;
             cwd: z.ZodString;
             state: z.ZodEnum<{
+                blocked: "blocked";
                 done: "done";
+                error: "error";
                 exited: "exited";
-                needs_you: "needs_you";
-                running: "running";
+                idle: "idle";
+                working: "working";
             }>;
-            unread: z.ZodBoolean;
+            kind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
             lastMsg: z.ZodString;
+            statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                state: z.ZodEnum<{
+                    blocked: "blocked";
+                    done: "done";
+                    error: "error";
+                    idle: "idle";
+                    working: "working";
+                }>;
+                kind: z.ZodOptional<z.ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: z.ZodOptional<z.ZodNumber>;
+                app: z.ZodOptional<z.ZodString>;
+                title: z.ZodOptional<z.ZodString>;
+                message: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>>;
             lastDetail: z.ZodOptional<z.ZodString>;
             restoreRefusal: z.ZodOptional<z.ZodString>;
             agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -5591,7 +6197,7 @@ export declare const GATEWAY_SHAPES: {
                 user: "user";
             }>;
             createdAt: z.ZodNumber;
-            kind: z.ZodEnum<{
+            mode: z.ZodEnum<{
                 headless: "headless";
                 pty: "pty";
             }>;
@@ -5626,6 +6232,7 @@ export declare const GATEWAY_SHAPES: {
                     local: "local";
                     reattaching: "reattaching";
                 }>;
+                endConfirmed: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>;
             model: z.ZodOptional<z.ZodString>;
             pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -5654,13 +6261,39 @@ export declare const GATEWAY_SHAPES: {
             name: z.ZodString;
             cwd: z.ZodString;
             state: z.ZodEnum<{
+                blocked: "blocked";
                 done: "done";
+                error: "error";
                 exited: "exited";
-                needs_you: "needs_you";
-                running: "running";
+                idle: "idle";
+                working: "working";
             }>;
-            unread: z.ZodBoolean;
+            kind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
             lastMsg: z.ZodString;
+            statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                state: z.ZodEnum<{
+                    blocked: "blocked";
+                    done: "done";
+                    error: "error";
+                    idle: "idle";
+                    working: "working";
+                }>;
+                kind: z.ZodOptional<z.ZodEnum<{
+                    auth: "auth";
+                    permission: "permission";
+                    question: "question";
+                }>>;
+                progress: z.ZodOptional<z.ZodNumber>;
+                app: z.ZodOptional<z.ZodString>;
+                title: z.ZodOptional<z.ZodString>;
+                message: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>>;
             lastDetail: z.ZodOptional<z.ZodString>;
             restoreRefusal: z.ZodOptional<z.ZodString>;
             agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -5674,7 +6307,7 @@ export declare const GATEWAY_SHAPES: {
                 user: "user";
             }>;
             createdAt: z.ZodNumber;
-            kind: z.ZodEnum<{
+            mode: z.ZodEnum<{
                 headless: "headless";
                 pty: "pty";
             }>;
@@ -5709,6 +6342,7 @@ export declare const GATEWAY_SHAPES: {
                     local: "local";
                     reattaching: "reattaching";
                 }>;
+                endConfirmed: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>;
             model: z.ZodOptional<z.ZodString>;
             pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -6338,6 +6972,7 @@ export declare const MENU_VIEW_SCHEMA: z.ZodObject<{
     text: z.ZodString;
     options: z.ZodReadonly<z.ZodArray<z.ZodObject<{
         option: z.ZodNumber;
+        printed: z.ZodOptional<z.ZodNumber>;
         label: z.ZodString;
         checked: z.ZodNullable<z.ZodBoolean>;
         highlighted: z.ZodBoolean;
@@ -6425,13 +7060,39 @@ export declare const SPAWN_ANSWER_SCHEMA: z.ZodObject<{
         name: z.ZodString;
         cwd: z.ZodString;
         state: z.ZodEnum<{
+            blocked: "blocked";
             done: "done";
+            error: "error";
             exited: "exited";
-            needs_you: "needs_you";
-            running: "running";
+            idle: "idle";
+            working: "working";
         }>;
-        unread: z.ZodBoolean;
+        kind: z.ZodOptional<z.ZodEnum<{
+            auth: "auth";
+            permission: "permission";
+            question: "question";
+        }>>;
+        progress: z.ZodOptional<z.ZodNumber>;
         lastMsg: z.ZodString;
+        statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            state: z.ZodEnum<{
+                blocked: "blocked";
+                done: "done";
+                error: "error";
+                idle: "idle";
+                working: "working";
+            }>;
+            kind: z.ZodOptional<z.ZodEnum<{
+                auth: "auth";
+                permission: "permission";
+                question: "question";
+            }>>;
+            progress: z.ZodOptional<z.ZodNumber>;
+            app: z.ZodOptional<z.ZodString>;
+            title: z.ZodOptional<z.ZodString>;
+            message: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>>>;
         lastDetail: z.ZodOptional<z.ZodString>;
         restoreRefusal: z.ZodOptional<z.ZodString>;
         agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -6445,7 +7106,7 @@ export declare const SPAWN_ANSWER_SCHEMA: z.ZodObject<{
             user: "user";
         }>;
         createdAt: z.ZodNumber;
-        kind: z.ZodEnum<{
+        mode: z.ZodEnum<{
             headless: "headless";
             pty: "pty";
         }>;
@@ -6485,6 +7146,7 @@ export declare const SPAWN_ANSWER_SCHEMA: z.ZodObject<{
                 local: "local";
                 reattaching: "reattaching";
             }>;
+            endConfirmed: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>;
         model: z.ZodOptional<z.ZodString>;
         pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -6523,6 +7185,13 @@ export * from './build-optional-boolean.js';
 export * from './build-optional-non-empty-string.js';
 export * from './build-optional-string.js';
 export * from './build-optional-string-array.js';
+
+// sessions/check-session-descriptor.d.ts
+import type { z } from 'zod';
+import type { SESSION_DESCRIPTOR_FIELDS_SCHEMA } from './session-descriptor-fields-schema.js';
+type DescriptorFields = z.output<typeof SESSION_DESCRIPTOR_FIELDS_SCHEMA>;
+export declare function checkSessionDescriptor(descriptor: Pick<DescriptorFields, 'state' | 'kind' | 'progress'>, ctx: z.RefinementCtx): void;
+export {};
 
 // sessions/fleet-entry-view-schema.d.ts
 import { z } from 'zod';
@@ -6610,20 +7279,46 @@ export interface RecordedPullRequest {
 }
 export {};
 
-// sessions/session-descriptor.d.ts
+// sessions/session-descriptor-fields-schema.d.ts
 import { z } from 'zod';
-export declare const SESSION_DESCRIPTOR_SCHEMA: z.ZodObject<{
+export declare const SESSION_DESCRIPTOR_FIELDS_SCHEMA: z.ZodObject<{
     id: z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").SessionID, string>>;
     name: z.ZodString;
     cwd: z.ZodString;
     state: z.ZodEnum<{
+        blocked: "blocked";
         done: "done";
+        error: "error";
         exited: "exited";
-        needs_you: "needs_you";
-        running: "running";
+        idle: "idle";
+        working: "working";
     }>;
-    unread: z.ZodBoolean;
+    kind: z.ZodOptional<z.ZodEnum<{
+        auth: "auth";
+        permission: "permission";
+        question: "question";
+    }>>;
+    progress: z.ZodOptional<z.ZodNumber>;
     lastMsg: z.ZodString;
+    statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        state: z.ZodEnum<{
+            blocked: "blocked";
+            done: "done";
+            error: "error";
+            idle: "idle";
+            working: "working";
+        }>;
+        kind: z.ZodOptional<z.ZodEnum<{
+            auth: "auth";
+            permission: "permission";
+            question: "question";
+        }>>;
+        progress: z.ZodOptional<z.ZodNumber>;
+        app: z.ZodOptional<z.ZodString>;
+        title: z.ZodOptional<z.ZodString>;
+        message: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>>>>;
     lastDetail: z.ZodOptional<z.ZodString>;
     restoreRefusal: z.ZodOptional<z.ZodString>;
     agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
@@ -6637,7 +7332,7 @@ export declare const SESSION_DESCRIPTOR_SCHEMA: z.ZodObject<{
         user: "user";
     }>;
     createdAt: z.ZodNumber;
-    kind: z.ZodEnum<{
+    mode: z.ZodEnum<{
         headless: "headless";
         pty: "pty";
     }>;
@@ -6677,6 +7372,116 @@ export declare const SESSION_DESCRIPTOR_SCHEMA: z.ZodObject<{
             local: "local";
             reattaching: "reattaching";
         }>;
+        endConfirmed: z.ZodOptional<z.ZodBoolean>;
+    }, z.core.$strip>;
+    model: z.ZodOptional<z.ZodString>;
+    pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
+    host: z.ZodOptional<z.ZodObject<{
+        name: z.ZodString;
+        id: z.ZodOptional<z.ZodString>;
+        issuer: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>>;
+    place: z.ZodOptional<z.ZodObject<{
+        key: z.ZodString;
+        label: z.ZodString;
+    }, z.core.$strip>>;
+    canDestroyHost: z.ZodOptional<z.ZodBoolean>;
+}, z.core.$strip>;
+
+// sessions/session-descriptor.d.ts
+import type { z } from 'zod';
+export declare const SESSION_DESCRIPTOR_SCHEMA: z.ZodObject<{
+    id: z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").SessionID, string>>;
+    name: z.ZodString;
+    cwd: z.ZodString;
+    state: z.ZodEnum<{
+        blocked: "blocked";
+        done: "done";
+        error: "error";
+        exited: "exited";
+        idle: "idle";
+        working: "working";
+    }>;
+    kind: z.ZodOptional<z.ZodEnum<{
+        auth: "auth";
+        permission: "permission";
+        question: "question";
+    }>>;
+    progress: z.ZodOptional<z.ZodNumber>;
+    lastMsg: z.ZodString;
+    statusRecords: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        state: z.ZodEnum<{
+            blocked: "blocked";
+            done: "done";
+            error: "error";
+            idle: "idle";
+            working: "working";
+        }>;
+        kind: z.ZodOptional<z.ZodEnum<{
+            auth: "auth";
+            permission: "permission";
+            question: "question";
+        }>>;
+        progress: z.ZodOptional<z.ZodNumber>;
+        app: z.ZodOptional<z.ZodString>;
+        title: z.ZodOptional<z.ZodString>;
+        message: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>>>>;
+    lastDetail: z.ZodOptional<z.ZodString>;
+    restoreRefusal: z.ZodOptional<z.ZodString>;
+    agentSessionID: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").AgentSessionID, string>>>;
+    agent: z.ZodString;
+    pinned: z.ZodBoolean;
+    lastAttachedAt: z.ZodNumber;
+    repoRoot: z.ZodString;
+    namedBy: z.ZodEnum<{
+        agent: "agent";
+        auto: "auto";
+        user: "user";
+    }>;
+    createdAt: z.ZodNumber;
+    mode: z.ZodEnum<{
+        headless: "headless";
+        pty: "pty";
+    }>;
+    alive: z.ZodBoolean;
+    canEject: z.ZodBoolean;
+    parent: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").SessionID, string>>>;
+    locator: z.ZodObject<{
+        daemonID: z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").DaemonID, string>>;
+        targetID: z.ZodString;
+    }, z.core.$strip>;
+    workspace: z.ZodOptional<z.ZodObject<{
+        repoURL: z.ZodString;
+        sha: z.ZodString;
+        ref: z.ZodOptional<z.ZodString>;
+        materializedAt: z.ZodNumber;
+    }, z.core.$strip>>;
+    lifecycle: z.ZodObject<{
+        desired: z.ZodEnum<{
+            run: "run";
+            sleep: "sleep";
+            stop: "stop";
+        }>;
+        vm: z.ZodEnum<{
+            asleep: "asleep";
+            awake: "awake";
+            none: "none";
+            unknown: "unknown";
+        }>;
+        harness: z.ZodEnum<{
+            exited: "exited";
+            running: "running";
+            suspended: "suspended";
+        }>;
+        attachment: z.ZodEnum<{
+            attached: "attached";
+            detached: "detached";
+            local: "local";
+            reattaching: "reattaching";
+        }>;
+        endConfirmed: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>;
     model: z.ZodOptional<z.ZodString>;
     pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
@@ -6718,6 +7523,7 @@ export declare const SESSION_LIFECYCLE_SCHEMA: z.ZodObject<{
         local: "local";
         reattaching: "reattaching";
     }>;
+    endConfirmed: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strip>;
 export type SessionLifecycle = Readonly<z.output<typeof SESSION_LIFECYCLE_SCHEMA>>;
 

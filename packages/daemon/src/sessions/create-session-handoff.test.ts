@@ -1,22 +1,28 @@
 import { expect, mock, test } from 'bun:test';
+import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { AgentAdapter, HeadlessRunner } from '@atc/plugin-api';
+import { buildMockAgentProfile } from '@atc/plugin-api/test-utils/build-mock-agent-profile';
 import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { seedReadyMaterialization } from '@atc/store/test-utils/seed-ready-materialization';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
+import { AtcError } from '@atcx/contract/light';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { buildTargetAccessFromGrants } from '../auth/build-target-access-from-grants';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
+import { buildStubHeadlessRunner } from '../test-utils/build-stub-headless-runner';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { createSessionHandoff } from './create-session-handoff';
 import { createSessionManager } from './create-session-manager';
 import { createSessionRuntime } from './create-session-runtime';
 import type { SessionRuntime } from './create-session-runtime';
+import { startHeadlessTurn as runHeadlessTurn } from './start-headless-turn';
 
 interface SetupTestConfig {
   readonly adapter: AgentAdapter;
@@ -39,6 +45,7 @@ async function setupTest(config: SetupTestConfig) {
   const provider = buildStubMemoryProvider({ kind: 'local-pty' });
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: null,
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),
@@ -71,6 +78,7 @@ async function setupTest(config: SetupTestConfig) {
 
   return {
     directory: temporaryDirectory.path,
+    store,
     clock,
     provider,
     manager,
@@ -78,6 +86,15 @@ async function setupTest(config: SetupTestConfig) {
     startHeadlessTurn,
     scheduleResize,
     handoff,
+    startTurn: (sessionID: SessionID, prompt: string) =>
+      runHeadlessTurn({
+        manager,
+        findRuntime: (id) => runtimes.get(id),
+        sessionID,
+        prompt,
+        recordTurnEvent: () => {},
+        reporterSocket: join(temporaryDirectory.path, 'reporter.sock'),
+      }),
   };
 }
 
@@ -92,16 +109,26 @@ test('it ends the terminal of an ejected session and starts its turn once the ej
     prompt: '',
     cols: 80,
     rows: 24,
+    resume: toAgentSessionID('a-1'),
   });
 
-  session.agentSessionID = toAgentSessionID('a-1');
+  const [terminal] = ctx.provider.harnesses;
+
+  invariant(terminal);
 
   const ejected = ctx.handoff.yankSession(session.id, 'finish the review');
 
   ctx.clock.advance(4000);
 
   expect(ejected).toBe('ok');
-  expect(session.kind).toBe('headless');
+  expect(session.mode).toBe('headless');
+
+  await waitFor(
+    () => {
+      expect(terminal.readExit()).not.toBeNull();
+    },
+    { timeoutMs: 2000 },
+  );
 
   await waitFor(() => {
     expect(ctx.startHeadlessTurn).toHaveBeenCalledExactlyOnceWith(session.id, 'finish the review');
@@ -117,9 +144,8 @@ test('it refuses to eject a session whose agent runs no headless turns', async (
     prompt: '',
     cols: 80,
     rows: 24,
+    resume: toAgentSessionID('a-1'),
   });
-
-  session.agentSessionID = toAgentSessionID('a-1');
 
   expect(ctx.handoff.yankSession(session.id, 'finish the review')).toBe('unsupported');
 });
@@ -144,7 +170,7 @@ test('it refuses to eject a session whose conversation its agent cannot resume',
   const ejected = ctx.handoff.yankSession(session.id, 'finish the review');
 
   expect(ejected).toBe('no_transcript');
-  expect(session.kind).toBe('pty');
+  expect(session.mode).toBe('pty');
 });
 
 test('it refuses to eject a session the manager does not hold', async () => {
@@ -162,9 +188,8 @@ test('it starts a terminal that resumes an ended session and sizes it for its cl
     prompt: '',
     cols: 80,
     rows: 24,
+    resume: toAgentSessionID('a-1'),
   });
-
-  session.agentSessionID = toAgentSessionID('a-1');
 
   const [harness] = ctx.provider.harnesses;
 
@@ -178,8 +203,18 @@ test('it starts a terminal that resumes an ended session and sizes it for its cl
 
   const adopted = await ctx.handoff.adoptSession(session.id, 100, 30, null);
 
+  const [, revived] = ctx.provider.harnesses;
+
+  invariant(revived);
+
   expect(adopted).toBe('ok');
   expect(ctx.provider.harnesses).toHaveLength(2);
+
+  expect({ cols: revived.spec.cols, rows: revived.spec.rows }).toStrictEqual({
+    cols: 100,
+    rows: 30,
+  });
+
   expect(ctx.scheduleResize).toHaveBeenCalledExactlyOnceWith(session.id);
 });
 
@@ -192,9 +227,8 @@ test('it stops the headless run of a session it adopts', async () => {
     prompt: '',
     cols: 80,
     rows: 24,
+    resume: toAgentSessionID('a-1'),
   });
-
-  session.agentSessionID = toAgentSessionID('a-1');
 
   ctx.manager.yankHeadless(session.id);
 
@@ -220,13 +254,14 @@ test('it refuses to adopt a session outside the access', async () => {
     prompt: '',
     cols: 80,
     rows: 24,
+    resume: toAgentSessionID('a-1'),
   });
-
-  session.agentSessionID = toAgentSessionID('a-1');
 
   ctx.manager.yankHeadless(session.id);
 
-  const access = buildTargetAccessFromGrants([{ target: 'imp', targetIdentity: 'imp:elsewhere' }]);
+  const access = buildTargetAccessFromGrants([
+    { target: 'remote-vm', targetIdentity: 'remote-vm:elsewhere' },
+  ]);
 
   const adopted = await ctx.handoff.adoptSession(session.id, 100, 30, access);
 
@@ -250,4 +285,319 @@ test('it refuses to adopt a session whose conversation its agent cannot resume',
   const adopted = await ctx.handoff.adoptSession(session.id, 100, 30, null);
 
   expect(adopted).toBe('no_transcript');
+});
+
+test('it refuses to adopt a session whose agent now takes the broker credential on a target that reaches no broker, and starts no terminal', async () => {
+  let isBrokered = false;
+
+  const ctx = await setupTest({
+    adapter: {
+      ...buildStubHarnessAdapter(),
+      findAuthSelection: () =>
+        isBrokered
+          ? {
+              brokerRequired: true,
+              gateway: {
+                id: 'glm',
+                baseURL: 'https://api.z.ai/api/anthropic',
+                auth: { profiles: ['glm'], placeholderEnv: {} },
+              },
+              profiles: new Map(),
+            }
+          : null,
+    },
+  });
+
+  const workspace = {
+    repoURL: 'file:///src',
+    sha: 'a'.repeat(40),
+    ref: 'main',
+    materializedAt: 1,
+  };
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    materialize: () => Promise.resolve({ workspace, branch: null, withheldEnv: [] }),
+  });
+
+  const [harness] = ctx.provider.harnesses;
+
+  invariant(harness);
+
+  harness.emitExit({ exitCode: 0 });
+
+  await waitFor(() => {
+    expect(session.pty).toBeNull();
+  });
+
+  const recorded = await seedReadyMaterialization(
+    { store: ctx.store, clock: ctx.clock },
+    { sessionID: session.id, target: 'local', directory: ctx.directory, sourceKind: 'path' },
+  );
+
+  isBrokered = true;
+
+  const adopted = ctx.handoff.adoptSession(session.id, 100, 30, null);
+
+  expect(adopted).rejects.toMatchObject({ code: 'auth_target_unsupported' });
+
+  await adopted.catch(() => null);
+
+  const stored = await ctx.store.readMaterialization(session.id);
+
+  expect(ctx.provider.harnesses).toHaveLength(1);
+  expect(session.workspace).toStrictEqual(workspace);
+  expect(stored).toStrictEqual(recorded);
+});
+
+test('it refuses to eject a session that never reported an agent session id', async () => {
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headlessRunner: mock<HeadlessRunner>() },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const ejected = ctx.handoff.yankSession(session.id, 'finish the review');
+
+  expect(ejected).toBe('missing');
+  expect(session.mode).toBe('pty');
+});
+
+test('it schedules no settle for a refused eject', async () => {
+  const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.handoff.yankSession(session.id, 'finish the review');
+
+  expect(ctx.clock.collectPending()).toStrictEqual([]);
+  expect(ctx.startHeadlessTurn).not.toHaveBeenCalled();
+});
+
+test('it schedules one settle of the eject delay for an eject it accepts', async () => {
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headlessRunner: mock<HeadlessRunner>() },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.handoff.yankSession(session.id, 'finish the review');
+
+  expect(ctx.clock.collectPending()).toStrictEqual([4000]);
+});
+
+test('it starts a terminal for a headless session whose turn ended, and lists it as working', async () => {
+  const headless = buildStubHeadlessRunner();
+
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headlessRunner: headless.runner },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const [run] = headless.runs;
+
+  invariant(run);
+
+  run.events.onDone('wrapped up cleanly');
+
+  const adopted = await ctx.handoff.adoptSession(session.id, 90, 28, null);
+
+  expect(adopted).toBe('ok');
+
+  expect({ mode: session.mode, alive: session.pty !== null, state: session.state }).toStrictEqual({
+    mode: 'pty',
+    alive: true,
+    state: 'working',
+  });
+});
+
+test('it stops the headless run of a session whose adopt is refused while its terminal is set up', async () => {
+  const headless = buildStubHeadlessRunner();
+  let isRefusing = false;
+
+  const ctx = await setupTest({
+    adapter: {
+      ...buildStubHarnessAdapter(),
+      headlessRunner: headless.runner,
+      planSpawn: () => {
+        if (isRefusing) {
+          throw new AtcError('unsupported_operation', 'the agent refuses this start');
+        }
+
+        return { bin: 'stub-harness', args: [] };
+      },
+    },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  isRefusing = true;
+
+  const adopted = ctx.handoff.adoptSession(session.id, 80, 24, null);
+
+  expect(adopted).rejects.toMatchObject({ code: 'unsupported_operation' });
+
+  await adopted.catch(() => null);
+
+  expect(headless.runs.map((run) => run.stopped)).toStrictEqual([true]);
+  expect(session.mode).toBe('headless');
+});
+
+test('it keeps the headless run of a session whose adopt is refused for a plugin folder that is gone', async () => {
+  const headless = buildStubHeadlessRunner();
+
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headlessRunner: headless.runner },
+  });
+
+  const folder = join(ctx.directory, 'plugins', 'band');
+
+  mkdirSync(folder, { recursive: true });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    overrides: { pluginDirs: [folder] },
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  rmSync(folder, { recursive: true });
+
+  const adopted = ctx.handoff.adoptSession(session.id, 80, 24, null);
+
+  expect(adopted).rejects.toMatchObject({
+    code: 'bad_args',
+    message: `plugin folder '${folder}' does not exist`,
+  });
+
+  await adopted.catch(() => null);
+
+  expect(headless.runs.map((run) => run.stopped)).toStrictEqual([false]);
+  expect(session.mode).toBe('headless');
+});
+
+test("it keeps the headless run of a session whose adopt is refused for a plugin folder the agent's config sets that is gone", async () => {
+  const headless = buildStubHeadlessRunner();
+  const plugins = createTempDir('atc-handoff-plugins-');
+  const folder = join(plugins.path, 'shared');
+
+  mkdirSync(folder);
+
+  const ctx = await setupTest({
+    adapter: {
+      ...buildStubHarnessAdapter(),
+      headlessRunner: headless.runner,
+      profile: buildMockAgentProfile({ pluginDirs: [folder] }),
+    },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  rmSync(folder, { recursive: true });
+
+  const adopted = ctx.handoff.adoptSession(session.id, 80, 24, null);
+
+  expect(adopted).rejects.toMatchObject({
+    code: 'bad_args',
+    message: `plugin folder '${folder}' does not exist`,
+  });
+
+  await adopted.catch(() => null);
+
+  expect(headless.runs.map((run) => run.stopped)).toStrictEqual([false]);
+  expect(session.mode).toBe('headless');
+});
+
+test('it keeps the terminal of a session whose eject is refused for a plugin folder that is gone', async () => {
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headlessRunner: mock<HeadlessRunner>() },
+  });
+
+  const folder = join(ctx.directory, 'plugins', 'band');
+
+  mkdirSync(folder, { recursive: true });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    overrides: { pluginDirs: [folder] },
+  });
+
+  rmSync(folder, { recursive: true });
+
+  expect(() => ctx.handoff.yankSession(session.id, 'keep going')).toThrow(
+    expect.objectContaining({
+      code: 'bad_args',
+      message: `plugin folder '${folder}' does not exist`,
+    }),
+  );
+
+  expect(session.mode).toBe('pty');
+  expect(session.pty).not.toBeNull();
 });

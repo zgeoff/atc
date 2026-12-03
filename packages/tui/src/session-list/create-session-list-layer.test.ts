@@ -13,7 +13,7 @@ function setupTest(animations: boolean) {
   const state: {
     isOpen: boolean;
     canFadeOut: boolean;
-    sessionState: 'done' | 'running';
+    sessionState: 'done' | 'working';
     stateSince: number | null;
     cols: number;
 
@@ -270,10 +270,10 @@ test('it leaves at once for a screen that takes over from the list', () => {
   expect(ctx.frames.at(-1)?.buffer.get(4, 7).ch).toBe(' ');
 });
 
-test('it keeps asking for frames at 10 Hz while a row shows a running session', () => {
+test('it keeps asking for frames at 10 Hz while a row shows a working session', () => {
   const ctx = setupTest(true);
 
-  ctx.state.sessionState = 'running';
+  ctx.state.sessionState = 'working';
   ctx.state.isOpen = true;
 
   ctx.frameClock.request();

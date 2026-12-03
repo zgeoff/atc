@@ -28,6 +28,7 @@ async function setupTest() {
   registerTestCleanup(() => store.stop());
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: null,
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),
@@ -95,6 +96,40 @@ test('it registers the stored sessions and reports the restore once it settles',
       outcome: 'finished',
     });
   });
+});
+
+test('it reports a restore of an empty stored fleet as finished with none restored', async () => {
+  const ctx = await setupTest();
+  const restored = await ctx.restorer.runFleetRestore(80, 24);
+
+  expect(restored).toBe(0);
+
+  await waitFor(() => {
+    expect(ctx.onRestoreSettled).toHaveBeenCalledExactlyOnceWith({
+      restored: 0,
+      outcome: 'finished',
+    });
+  });
+});
+
+test('it restores nothing for a restore after one that registered the whole stored fleet', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({ sessionID: toSessionID('s-1'), cwd: ctx.directory, exited: true }),
+    buildMockFleetEntry({ sessionID: toSessionID('s-2'), cwd: ctx.directory, exited: true }),
+  ]);
+
+  await ctx.restorer.runFleetRestore(80, 24);
+
+  await waitFor(() => {
+    expect(ctx.onRestoreSettled).toHaveBeenCalledOnce();
+  });
+
+  const again = await ctx.restorer.runFleetRestore(80, 24);
+
+  expect(again).toBe(0);
+  expect(ctx.manager.sessions).toHaveLength(2);
 });
 
 test('it joins a restore requested while another one runs', async () => {

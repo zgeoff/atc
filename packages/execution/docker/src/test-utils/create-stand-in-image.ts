@@ -30,7 +30,7 @@ report() {
   sh -c "$cmd"
 }
 printf '{"hook_event_name":"SessionStart","session_id":"stand-in-1","transcript_path":"%s/transcript.jsonl"}' "$HOME" | report SessionStart &
-printf '{"hook_event_name":"Notification","session_id":"stand-in-1","message":"needs permission"}' | report Notification
+printf '{"hook_event_name":"Notification","session_id":"stand-in-1","notification_type":"permission_prompt","message":"needs permission"}' | report Notification
 while read -r line; do echo "GOT:$line"; done
 `;
 

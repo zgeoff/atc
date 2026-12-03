@@ -43,7 +43,7 @@ export function buildPanelFrame(frame: Readonly<PanelFrameInput>): PanelFrame {
 }
 
 function buildTopBorder(frame: Readonly<PanelFrameInput>): PanelLine {
-  const needYou = frame.sessions.filter((row) => row.session.state === 'needs_you').length;
+  const needYou = frame.sessions.filter((row) => row.session.state === 'blocked').length;
   const count = String(frame.sessions.length);
   const noun = frame.sessions.length === 1 ? ' session' : ' sessions';
   const tail = `${noun}${formatGrouping(frame.input.grouping)}`;

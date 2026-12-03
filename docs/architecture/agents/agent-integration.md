@@ -17,6 +17,37 @@ atc writes into an agent's config in these cases:
 [Adapters](./adapters.md) covers the adapter each agent runs through, and
 [messages](../protocol/messages.md) covers the inbox the `atc-bridge` mod serves.
 
+## Status reports
+
+An agent can also tell atc what it is doing by writing the
+[Program Status Protocol](https://superlogical.com/rex/docs/build/program-status) to its terminal: a
+report is `OSC 7501 ; key=value:key=value ST`, with the keys `state`, `id`, `kind`, `progress`,
+`app`, `title` and `msg`. `title` and `msg` are base64 UTF-8. The daemon reads the reports in each
+session's output, whether or not a client is attached.
+
+- A program sends `OSC 7501 ; ? ST` to ask whether its terminal takes reports. The daemon answers
+  with the same sequence at once, ended with ST, before any client answers the other queries of the
+  chunk.
+- Each report replaces the record with the same `id`, whole. A report with no `id` is the root
+  record, the agent itself. The daemon keeps up to 256 records for a session and drops the one
+  updated longest ago past that. A `clear` removes the record and every record under it, and a clear
+  with no `id`, or a full terminal reset, removes all of them.
+- The daemon refuses a whole report whose `id`, `app`, key, `title` or `msg` breaks a limit, whose
+  text does not decode, or whose text holds a control character. It drops invisible formatting
+  characters from the text it keeps.
+- The root record sets the session's [state](../daemon/sessions.md#state), `kind`, `progress` and
+  last message. The session's other records are child records. A client reads them in the
+  `statusRecords` of the session's descriptor, and each change to them is a `SessionState` event.
+- A session whose agent has sent a valid report is a reporting session. From then on its reports set
+  its state, and its hooks and the screen leave the state alone.
+- When the agent's process ends, the daemon drops the records still in `working` or `blocked`, since
+  no process is left to finish them. A `done`, `error` or `idle` record stays. A `working` or
+  `blocked` session that loses its root record, through a clear or the record limit, becomes `idle`.
+
+atc never passes a session's report on to the user's terminal. The TUI reports the fleet to the
+user's terminal with records of its own, as [the compositor](../tui/compositor.md#status-reports)
+describes.
+
 ## Session helpers
 
 The hooks run `atc hook-report`, which sends the hook's JSON to the reporter socket of the session's
@@ -154,11 +185,11 @@ at launch on a cloud imp. Claude Code also loads every mod again when it replace
 that runs them all, which it does when the thread misses its heartbeat while no mod hook runs, as
 when the machine stalls.
 
-Claude Code loads a left-off mod again only after the bytes of one of its files change in a
-`--plugin-dir` folder. A write of the same bytes, or a change to the modification time alone, loads
-nothing. Claude Code applies the change at once while the SessionStart hooks run, and only at the
-end of the turn during a turn. It runs those hooks after every mod has loaded or been left off, and
-starts the first turn after they end.
+Short of a worker replacement, Claude Code loads a left-off mod again only after the bytes of one of
+its files change in a `--plugin-dir` folder. A write of the same bytes, or a change to the
+modification time alone, loads nothing. Claude Code applies the change at once while the
+SessionStart hooks run, and only at the end of the turn during a turn. It runs those hooks after
+every mod has loaded or been left off, and starts the first turn after they end.
 
 A local session runs the one copy of the mod in the daemon's state directory, so a change there
 would load the mod again in every local session, and the daemon leaves it alone. A remote session

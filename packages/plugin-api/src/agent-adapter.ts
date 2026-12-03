@@ -119,7 +119,7 @@ export interface AgentHomeLocation {
   readonly folder: string;
 }
 
-type AttentionJudgment = 'needs-input' | 'working';
+type AttentionJudgment = 'blocked' | 'working';
 
 interface ScreenDetector {
   readonly detectAttention: (screen: string) => AttentionJudgment | null;
@@ -153,7 +153,7 @@ export interface HeadlessRunEvents {
   readonly onOutput: (text: string) => void;
 
   readonly onDone: (result: string) => void;
-  readonly onNeedsYou: (message: string) => void;
+  readonly onFailed: (message: string) => void;
 }
 
 export interface HeadlessRunHandle {
@@ -194,6 +194,8 @@ export interface ScreenMenu {
   readonly text: string;
   readonly options: readonly ScreenMenuOption[];
 
+  // -1 keeps a menu with no cursor apart from a cursor on its first option: the daemon has no
+  // row to walk to, so it presses an option's key.
   readonly highlighted: number;
 
   readonly scroll?: ScreenMenuScroll;
@@ -210,7 +212,24 @@ export interface ScreenMenuScroll {
 export interface ScreenMenuOption {
   readonly label: string;
 
+  // The number the agent prints beside the option, when it prints one. The daemon numbers options
+  // by their place in the list, so this stays what the screen shows.
+  readonly printed?: number;
+
   readonly checked: boolean | null;
+
+  // A menu with no cursor takes no arrow keys or Enter, so the key is the only way to pick.
+  readonly key?: string;
+}
+
+export interface MenuKeys {
+  readonly up: string;
+  readonly down: string;
+  readonly confirm: string;
+
+  // null where the agent's Escape does something else, so the daemon refuses to dismiss the menu
+  // and never presses a key that leaves it open.
+  readonly cancel: string | null;
 }
 
 export type LineInputStep = string | { readonly pauseMs: number };
@@ -289,4 +308,11 @@ export interface AgentAdapter {
   readonly planLineInput?: (text: string, modes: TerminalInputModes) => readonly LineInputStep[];
 
   readonly findMenu?: (screen: string, rows?: number) => ScreenMenu | null;
+
+  // true where the agent reports blocked at every prompt it draws, so the daemon
+  // reads a menu only while the session is blocked: a prompt quoted in the agent's output can match
+  // the reader's text, but the agent never reports it.
+  readonly promptsReportBlocked?: boolean;
+
+  readonly menuKeys?: MenuKeys;
 }

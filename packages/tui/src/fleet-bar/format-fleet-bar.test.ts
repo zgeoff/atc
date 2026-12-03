@@ -7,14 +7,14 @@ import type { FleetBarSession } from './types';
 
 function setupTest() {
   const sessions: FleetBarSession[] = [
-    { daemon: null, state: 'needs_you', target: 'box', place: { key: 'a', label: 'laptop' } },
-    { daemon: null, state: 'running', target: 'box', place: { key: 'a', label: 'laptop' } },
-    { daemon: null, state: 'running', target: 'box', place: { key: 'a', label: 'laptop' } },
+    { daemon: null, state: 'blocked', target: 'box', place: { key: 'a', label: 'laptop' } },
+    { daemon: null, state: 'working', target: 'box', place: { key: 'a', label: 'laptop' } },
+    { daemon: null, state: 'working', target: 'box', place: { key: 'a', label: 'laptop' } },
     { daemon: null, state: 'done', target: 'box', place: { key: 'a', label: 'laptop' } },
     { daemon: null, state: 'exited', target: 'box', place: { key: 'a', label: 'laptop' } },
     { daemon: null, state: 'done', target: 'box', place: { key: 'a', label: 'laptop' } },
-    { daemon: null, state: 'running', target: 'box', place: { key: 'b', label: 'docker' } },
-    { daemon: null, state: 'needs_you', target: 'box', place: { key: 'c', label: 'ink' } },
+    { daemon: null, state: 'working', target: 'box', place: { key: 'b', label: 'docker' } },
+    { daemon: null, state: 'blocked', target: 'box', place: { key: 'c', label: 'ink' } },
     { daemon: null, state: 'done', target: 'box', place: { key: 'c', label: 'ink' } },
   ];
 

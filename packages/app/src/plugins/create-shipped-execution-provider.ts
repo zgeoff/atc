@@ -5,7 +5,7 @@ import { TargetUnavailableError } from '@atc/plugin-api';
 import { z } from 'zod';
 import { createPluginContract } from './create-plugin-contract';
 import { createProviderStateDir } from './create-provider-state-dir';
-import type { ExecutionPlugin } from './shipped-execution-plugins';
+import type { ExecutionPlugin } from './types';
 
 interface CreateShippedExecutionProviderOptions {
   readonly plugins: readonly ExecutionPlugin[];

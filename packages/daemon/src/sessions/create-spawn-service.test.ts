@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import type { CommandSpec } from '@atc/plugin-api';
@@ -9,6 +9,7 @@ import { toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
 import { systemClock } from '@zgeoff/std';
 import { registerTestCleanup, updateEnv } from '@zgeoff/testing';
+import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { $ } from 'bun';
 import { buildTargetAccessFromGrants } from '../auth/build-target-access-from-grants';
@@ -47,6 +48,7 @@ async function setupTest(config: SetupTestConfig) {
   const runtimes = new Map<SessionID, SessionRuntime>();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: null,
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),
@@ -74,7 +76,8 @@ async function setupTest(config: SetupTestConfig) {
     ledger,
     findRuntime: (id) => runtimes.get(id),
     gitTransports: config.gitTransports ?? ['https', 'ssh'],
-    defaultTarget: config.defaultTarget,
+    gitCredentials: new Map(),
+    defaults: { defaultTarget: config.defaultTarget },
     ...(config.workspaceRoots === undefined ? {} : { workspaceRoots: config.workspaceRoots }),
     homeDir: '/home/wrangler',
   });
@@ -642,3 +645,112 @@ test.each([
     expect(`${name.trim()} <${email.trim()}>`).toBe(expected);
   },
 );
+
+test('it refuses a git spawn with a credentialRef the config does not list before any git runs on a target that takes the host git identity', async () => {
+  const provider = buildStubLocalProvider({
+    kind: 'cloud',
+    remote: true,
+    guest: { directory: '/nonexistent/guest', atc: null },
+    cloneOnTarget: false,
+    hostGitIdentity: true,
+  });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'far', identity: 'cloud:test', provider })],
+    defaultTarget: 'far',
+  });
+
+  createStubBin(ctx.directory, 'git', {
+    script: `#!/bin/sh\necho ran >> '${join(ctx.directory, 'git-ran')}'\nexit 1\n`,
+  });
+
+  updateEnv('PATH', `${ctx.directory}:${process.env['PATH'] ?? ''}`);
+  updateEnv('ATC_TEST_SPAWN_CRED', 'fixture-not-a-secret');
+
+  const spawned = ctx.spawns.spawnSession(
+    () => ({
+      cwd: join(ctx.directory, 'ws'),
+      name: 'builder',
+      prompt: '',
+      cols: 100,
+      rows: 30,
+      resume: false,
+      namedBy: 'user',
+      agent: 'claude',
+      parent: null,
+      spawner: null,
+      atcAccess: null,
+      overrides: {},
+      target: 'far',
+      workspace: {
+        kind: 'git',
+        url: 'https://example.com/app.git',
+        ref: 'main',
+        credentialRef: { kind: 'env', name: 'ATC_TEST_SPAWN_CRED' },
+      },
+      scope: null,
+      autoDir: false,
+    }),
+    null,
+    null,
+  );
+
+  await spawned.catch(() => null);
+
+  expect(spawned).rejects.toMatchObject({ code: 'bad_args' });
+  expect(existsSync(join(ctx.directory, 'git-ran'))).toBeFalse();
+});
+
+test('it refuses a spawn to a target the config does not hold and starts no session', async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+    defaultTarget: 'local',
+  });
+
+  const spawn = ctx.spawns.spawnSession(
+    () => ({
+      cwd: ctx.directory,
+      name: 'builder',
+      prompt: '',
+      cols: 100,
+      rows: 30,
+      resume: false,
+      namedBy: 'user',
+      agent: 'claude',
+      parent: null,
+      spawner: null,
+      atcAccess: null,
+      overrides: {},
+      target: 'nope',
+      workspace: null,
+      scope: null,
+      autoDir: false,
+    }),
+    null,
+    null,
+  );
+
+  await spawn.catch(() => null);
+
+  expect(spawn).rejects.toMatchObject({ code: 'unknown_target', data: { target: 'nope' } });
+  expect(ctx.manager.collectDescriptors()).toStrictEqual([]);
+  expect(provider.harnesses).toStrictEqual([]);
+});
+
+test('it expands a ~ in a requested plugin folder against the home of the daemon', async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+    defaultTarget: 'local',
+  });
+
+  expect(() => ctx.spawns.requirePluginDirs('local', [], ['~/plugins/band'])).toThrow(
+    expect.objectContaining({
+      code: 'bad_args',
+      message: "plugin folder '/home/wrangler/plugins/band' does not exist",
+    }),
+  );
+});

@@ -1,0 +1,956 @@
+import { expect, test } from 'bun:test';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseConfig } from '@atc/config';
+import { getAgentEntry } from '@atc/config/test-utils/get-agent-entry';
+import { getRecord } from '@atc/core/test-utils/get-record';
+import { buildStubHeadlessRunner } from '@atc/daemon/test-utils/build-stub-headless-runner';
+import { buildStubTargets } from '@atc/daemon/test-utils/build-stub-targets';
+import type { TestDaemonConfig } from '@atc/daemon/test-utils/start-test-daemon';
+import { createCodexAdapter } from '@atc/harness-codex';
+import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
+import { buildTargetIdentity, createStateStore } from '@atc/store';
+import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
+import { toSessionID } from '@atcx/contract';
+import { registerTestCleanup } from '@zgeoff/testing';
+import { createTempDir } from '@zgeoff/testing/fs';
+import { startTestDaemon } from '../test-utils/start-test-daemon';
+import { loadShippedConfig } from './load-shipped-config';
+import { SHIPPED_HARNESS_PLUGINS } from './shipped-harness-plugins';
+
+function setupTest() {
+  const temporaryDirectory = createTempDir('atc-shipped-config-');
+  const directory = temporaryDirectory.path;
+  const headless = buildStubHeadlessRunner();
+  const harnesses: string[] = [];
+
+  return {
+    directory,
+    file: join(directory, 'config.json'),
+    stateDir: join(directory, 'state'),
+    claude: buildMockAgentAdapter({ headlessRunner: headless.runner }),
+    harnesses,
+    runs: headless.runs,
+    startDaemon: <const Config extends TestDaemonConfig>(config: Config) =>
+      startTestDaemon<Config>({ prefix: 'atc-shipped-config-daemon-', ...config }),
+  };
+}
+
+test('it loads a config that holds the old imp placeholder as the current placeholder, with a deprecation warning', () => {
+  const ctx = setupTest();
+
+  writeFileSync(
+    ctx.file,
+    JSON.stringify({
+      authProfiles: {
+        vault: {
+          secret: 'vault-token',
+          host: 'vault.example.com',
+          header: 'authorization',
+          scheme: 'bearer',
+          env: { VAULT_TOKEN: 'imp-broker-placeholder' },
+        },
+      },
+    }),
+  );
+
+  const config = loadShippedConfig(ctx.file, { home: ctx.directory, state: ctx.stateDir });
+
+  expect(config.authProfiles.get('vault')?.env).toStrictEqual({
+    VAULT_TOKEN: 'broker-placeholder',
+  });
+
+  expect(config.deprecations).toStrictEqual([
+    'config.json holds the placeholder imp-broker-placeholder, which atc reads as broker-placeholder; write broker-placeholder instead, since a later release stops reading the old value',
+  ]);
+});
+
+test('it loads a config that holds the current placeholder with no warning', () => {
+  const ctx = setupTest();
+
+  writeFileSync(
+    ctx.file,
+    JSON.stringify({
+      authProfiles: {
+        vault: {
+          secret: 'vault-token',
+          host: 'vault.example.com',
+          header: 'authorization',
+          scheme: 'bearer',
+          env: { VAULT_TOKEN: 'broker-placeholder' },
+        },
+      },
+    }),
+  );
+
+  const config = loadShippedConfig(ctx.file, { home: ctx.directory, state: ctx.stateDir });
+
+  expect(config.authProfiles.get('vault')?.env).toStrictEqual({
+    VAULT_TOKEN: 'broker-placeholder',
+  });
+
+  expect(config.deprecations).toStrictEqual([]);
+});
+
+test('it refuses a spawn without a target when an existing config holds invalid JSON', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.file, '{ "targets": { "box": { "provider": "imp" } },');
+
+  const daemon = await ctx.startDaemon({
+    options: () => {
+      const loaded = loadShippedConfig(ctx.file);
+
+      return {
+        adapter: ctx.claude,
+        ejectSettleMs: 0,
+        targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+        defaultTarget: loaded.defaultTarget,
+        targetErrors: loaded.targetErrors,
+        principals: loaded.principals,
+      };
+    },
+  });
+
+  const refused = daemon.client.sendRequest('session.spawn', { cwd: daemon.directory });
+
+  expect(refused).rejects.toMatchObject({
+    code: 'target_config_invalid',
+    data: {
+      problem: 'config_malformed',
+      path: ctx.file,
+      detail: 'the file is not valid JSON',
+    },
+  });
+
+  expect(ctx.harnesses).toStrictEqual([]);
+  expect(ctx.runs).toStrictEqual([]);
+});
+
+test('it refuses a spawn on the local target when an existing config holds invalid JSON', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.file, '{ "targets": { "box": { "provider": "imp" } },');
+
+  const daemon = await ctx.startDaemon({
+    options: () => {
+      const loaded = loadShippedConfig(ctx.file);
+
+      return {
+        adapter: ctx.claude,
+        ejectSettleMs: 0,
+        targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+        defaultTarget: loaded.defaultTarget,
+        targetErrors: loaded.targetErrors,
+        principals: loaded.principals,
+      };
+    },
+  });
+
+  const refused = daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    target: 'local',
+  });
+
+  expect(refused).rejects.toMatchObject({
+    code: 'target_config_invalid',
+    data: {
+      problem: 'config_malformed',
+      path: ctx.file,
+      detail: 'the file is not valid JSON',
+    },
+  });
+
+  expect(ctx.harnesses).toStrictEqual([]);
+  expect(ctx.runs).toStrictEqual([]);
+});
+
+test('it refuses a spawn without a target when the config path is a directory', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(ctx.file);
+
+  const daemon = await ctx.startDaemon({
+    options: () => {
+      const loaded = loadShippedConfig(ctx.file);
+
+      return {
+        adapter: ctx.claude,
+        ejectSettleMs: 0,
+        targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+        defaultTarget: loaded.defaultTarget,
+        targetErrors: loaded.targetErrors,
+        principals: loaded.principals,
+      };
+    },
+  });
+
+  const refused = daemon.client.sendRequest('session.spawn', { cwd: daemon.directory });
+
+  expect(refused).rejects.toMatchObject({
+    code: 'target_config_invalid',
+    data: {
+      problem: 'config_unreadable',
+      path: ctx.file,
+      detail: 'EISDIR',
+    },
+  });
+
+  expect(ctx.harnesses).toStrictEqual([]);
+  expect(ctx.runs).toStrictEqual([]);
+});
+
+test('it refuses a spawn on the local target when the config path is a directory', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(ctx.file);
+
+  const daemon = await ctx.startDaemon({
+    options: () => {
+      const loaded = loadShippedConfig(ctx.file);
+
+      return {
+        adapter: ctx.claude,
+        ejectSettleMs: 0,
+        targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+        defaultTarget: loaded.defaultTarget,
+        targetErrors: loaded.targetErrors,
+        principals: loaded.principals,
+      };
+    },
+  });
+
+  const refused = daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    target: 'local',
+  });
+
+  expect(refused).rejects.toMatchObject({
+    code: 'target_config_invalid',
+    data: {
+      problem: 'config_unreadable',
+      path: ctx.file,
+      detail: 'EISDIR',
+    },
+  });
+
+  expect(ctx.harnesses).toStrictEqual([]);
+  expect(ctx.runs).toStrictEqual([]);
+});
+
+test.each([
+  ['[]', 'the root is an array, not an object'],
+  ['3', 'the root is a number, not an object'],
+  ['"local"', 'the root is a string, not an object'],
+  ['null', 'the root is null, not an object'],
+])('it refuses a spawn without a target when the config root is %s', async (text, detail) => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.file, text);
+
+  const daemon = await ctx.startDaemon({
+    options: () => {
+      const loaded = loadShippedConfig(ctx.file);
+
+      return {
+        adapter: ctx.claude,
+        ejectSettleMs: 0,
+        targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+        defaultTarget: loaded.defaultTarget,
+        targetErrors: loaded.targetErrors,
+        principals: loaded.principals,
+      };
+    },
+  });
+
+  const refused = daemon.client.sendRequest('session.spawn', { cwd: daemon.directory });
+
+  expect(refused).rejects.toMatchObject({
+    code: 'target_config_invalid',
+    data: {
+      problem: 'config_malformed',
+      path: ctx.file,
+      detail,
+    },
+  });
+
+  expect(ctx.harnesses).toStrictEqual([]);
+  expect(ctx.runs).toStrictEqual([]);
+});
+
+test.each([
+  ['[]', 'the root is an array, not an object'],
+  ['3', 'the root is a number, not an object'],
+  ['"local"', 'the root is a string, not an object'],
+  ['null', 'the root is null, not an object'],
+])('it refuses a spawn on the local target when the config root is %s', async (text, detail) => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.file, text);
+
+  const daemon = await ctx.startDaemon({
+    options: () => {
+      const loaded = loadShippedConfig(ctx.file);
+
+      return {
+        adapter: ctx.claude,
+        ejectSettleMs: 0,
+        targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+        defaultTarget: loaded.defaultTarget,
+        targetErrors: loaded.targetErrors,
+        principals: loaded.principals,
+      };
+    },
+  });
+
+  const refused = daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    target: 'local',
+  });
+
+  expect(refused).rejects.toMatchObject({
+    code: 'target_config_invalid',
+    data: {
+      problem: 'config_malformed',
+      path: ctx.file,
+      detail,
+    },
+  });
+
+  expect(ctx.harnesses).toStrictEqual([]);
+  expect(ctx.runs).toStrictEqual([]);
+});
+
+test('it refuses a spawn without a target when a config file sets agents beside an old agent key', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.file, JSON.stringify({ agents: { claude: {} }, claudeArgs: [] }));
+
+  const daemon = await ctx.startDaemon({
+    options: () => {
+      const loaded = loadShippedConfig(ctx.file);
+
+      return {
+        adapter: ctx.claude,
+        ejectSettleMs: 0,
+        targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+        defaultTarget: loaded.defaultTarget,
+        targetErrors: loaded.targetErrors,
+        principals: loaded.principals,
+      };
+    },
+  });
+
+  const untargeted = daemon.client.sendRequest('session.spawn', { cwd: daemon.directory });
+
+  await untargeted.catch(() => null);
+
+  expect(untargeted).rejects.toMatchObject({
+    code: 'target_config_invalid',
+    data: {
+      problem: 'config_malformed',
+      path: ctx.file,
+      detail:
+        "claudeArgs cannot be set together with agents; move them into agents or run 'atc config migrate'",
+    },
+  });
+
+  expect(ctx.harnesses).toStrictEqual([]);
+});
+
+test('it refuses a spawn on the local target when a config file sets agents beside an old agent key', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.file, JSON.stringify({ agents: { claude: {} }, claudeArgs: [] }));
+
+  const daemon = await ctx.startDaemon({
+    options: () => {
+      const loaded = loadShippedConfig(ctx.file);
+
+      return {
+        adapter: ctx.claude,
+        ejectSettleMs: 0,
+        targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+        defaultTarget: loaded.defaultTarget,
+        targetErrors: loaded.targetErrors,
+        principals: loaded.principals,
+      };
+    },
+  });
+
+  const local = daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    target: 'local',
+  });
+
+  await local.catch(() => null);
+
+  expect(local).rejects.toMatchObject({
+    code: 'target_config_invalid',
+    data: {
+      problem: 'config_malformed',
+      path: ctx.file,
+      detail:
+        "claudeArgs cannot be set together with agents; move them into agents or run 'atc config migrate'",
+    },
+  });
+
+  expect(ctx.harnesses).toStrictEqual([]);
+});
+
+test('it refuses input to a restored local session without running a turn when the config holds invalid JSON', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.file, '{ "claudeBin": ');
+
+  const daemon = await ctx.startDaemon({
+    options: async (paths) => {
+      const store = await createStateStore(paths.dbPath);
+
+      registerTestCleanup(() => store.stop());
+
+      await store.writeFleet([
+        buildMockFleetEntry({
+          sessionID: toSessionID('s-old'),
+          name: 'old work',
+          cwd: paths.directory,
+        }),
+      ]);
+
+      const loaded = loadShippedConfig(ctx.file);
+
+      await store.stop();
+
+      return {
+        adapter: ctx.claude,
+        ejectSettleMs: 0,
+        targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+        defaultTarget: loaded.defaultTarget,
+        targetErrors: loaded.targetErrors,
+        principals: loaded.principals,
+      };
+    },
+  });
+
+  await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  const input = daemon.client.sendRequest('session.input', { session: 's-old', data: 'go\r' });
+
+  expect(input).rejects.toMatchObject({
+    code: 'target_config_invalid',
+    data: {
+      problem: 'config_malformed',
+      path: ctx.file,
+      detail: 'the file is not valid JSON',
+    },
+  });
+
+  expect(ctx.harnesses).toStrictEqual([]);
+  expect(ctx.runs).toStrictEqual([]);
+});
+
+test('it lists the config problem, no targets, and no default target when the config holds invalid JSON', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.file, '{ "targets": ');
+
+  const daemon = await ctx.startDaemon({
+    options: () => {
+      const loaded = loadShippedConfig(ctx.file);
+
+      return {
+        adapter: ctx.claude,
+        ejectSettleMs: 0,
+        targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+        defaultTarget: loaded.defaultTarget,
+        targetErrors: loaded.targetErrors,
+        principals: loaded.principals,
+      };
+    },
+  });
+
+  const listed = await daemon.client.sendRequest('agents.list');
+
+  expect({
+    targets: listed['targets'],
+    spawnDefaults: listed['spawnDefaults'],
+    targetErrors: listed['targetErrors'],
+  }).toStrictEqual({
+    targets: [],
+    spawnDefaults: { agent: 'claude', target: null },
+    targetErrors: [
+      {
+        scope: 'config',
+        problem: 'config_malformed',
+        path: ctx.file,
+        detail: 'the file is not valid JSON',
+      },
+    ],
+  });
+});
+
+test('it lists no sessions and keeps answering when the config holds invalid JSON', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.file, '{ "targets": ');
+
+  const daemon = await ctx.startDaemon({
+    options: () => {
+      const loaded = loadShippedConfig(ctx.file);
+
+      return {
+        adapter: ctx.claude,
+        ejectSettleMs: 0,
+        targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+        defaultTarget: loaded.defaultTarget,
+        targetErrors: loaded.targetErrors,
+        principals: loaded.principals,
+      };
+    },
+  });
+
+  expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
+});
+
+test('it spawns a session without a target on the local target when no config exists', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon({
+    options: () => {
+      const loaded = loadShippedConfig(ctx.file);
+
+      return {
+        adapter: ctx.claude,
+        ejectSettleMs: 0,
+        targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+        defaultTarget: loaded.defaultTarget,
+        targetErrors: loaded.targetErrors,
+        principals: loaded.principals,
+      };
+    },
+  });
+
+  const spawned = await daemon.client.sendRequest('session.spawn', { cwd: daemon.directory });
+
+  expect(getRecord(getRecord(spawned, 'session'), 'locator')['targetID']).toBe('local');
+  expect(ctx.harnesses).toStrictEqual(['local']);
+});
+
+test('it writes a first-run config with the three built-in sources and no old source key', () => {
+  const ctx = setupTest();
+
+  loadShippedConfig(ctx.file);
+
+  expect(JSON.parse(readFileSync(ctx.file, 'utf8'))).toStrictEqual({
+    agents: { claude: {} },
+    animations: true,
+    list: { grouping: 'flat' },
+    sources: { dirs: { roots: [] }, github: {}, git: {} },
+    hooks: {},
+    leader: { code: 0, label: '^Space' },
+    restoreFleetOnRestart: true,
+    workspaces: {
+      gitTransports: ['https', 'ssh'],
+      root: null,
+      targets: {},
+      cleanup: { enabled: true, check: 'unpushed' },
+    },
+  });
+});
+
+test('it refuses a spawn of an agent missing from this host with the config problem when the config holds invalid JSON', async () => {
+  const ctx = setupTest();
+
+  const codexConfig = parseConfig(SHIPPED_HARNESS_PLUGINS, {
+    agents: { codex: { kind: 'codex', bin: join(ctx.directory, 'missing', 'codex') } },
+  });
+
+  const codex = createCodexAdapter(getAgentEntry(codexConfig, 'codex'));
+
+  writeFileSync(ctx.file, '{ "targets": ');
+
+  const daemon = await ctx.startDaemon({
+    options: () => {
+      const loaded = loadShippedConfig(ctx.file);
+
+      return {
+        adapter: ctx.claude,
+        adapters: [codex],
+        ejectSettleMs: 0,
+        targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+        defaultTarget: loaded.defaultTarget,
+        targetErrors: loaded.targetErrors,
+        principals: loaded.principals,
+      };
+    },
+  });
+
+  const spawn = daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    agent: 'codex',
+  });
+
+  expect(spawn).rejects.toMatchObject({
+    code: 'target_config_invalid',
+    data: {
+      problem: 'config_malformed',
+      path: ctx.file,
+      detail: 'the file is not valid JSON',
+    },
+  });
+
+  expect(ctx.harnesses).toStrictEqual([]);
+});
+
+test('it refuses a spawn of an agent missing from this host as not installed when the config is usable', async () => {
+  const ctx = setupTest();
+
+  const codexConfig = parseConfig(SHIPPED_HARNESS_PLUGINS, {
+    agents: { codex: { kind: 'codex', bin: join(ctx.directory, 'missing', 'codex') } },
+  });
+
+  const codex = createCodexAdapter(getAgentEntry(codexConfig, 'codex'));
+
+  writeFileSync(ctx.file, '{}');
+
+  const daemon = await ctx.startDaemon({
+    options: () => {
+      const loaded = loadShippedConfig(ctx.file);
+
+      return {
+        adapter: ctx.claude,
+        adapters: [codex],
+        ejectSettleMs: 0,
+        targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+        defaultTarget: loaded.defaultTarget,
+        targetErrors: loaded.targetErrors,
+        principals: loaded.principals,
+      };
+    },
+  });
+
+  const spawn = daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    agent: 'codex',
+  });
+
+  expect(spawn).rejects.toMatchObject({
+    code: 'unsupported',
+    message: "agent 'codex' is registered but not installed on this host",
+  });
+
+  expect(ctx.harnesses).toStrictEqual([]);
+});
+
+test.each([
+  [
+    '{ "targets": { "local": { "provider": "local-pty" } }, "token": sk_fixture_NOT_A_SECRET_1234 }',
+    {},
+  ],
+  [
+    '{ "targets": { "local": { "provider": "local-pty" } }, "defaultTarget": { "token": "sk_fixture_NOT_A_SECRET_1234" } }',
+    {},
+  ],
+  [
+    '{ "targets": { "local": { "provider": "local-pty" }, "box": { "provider": 7, "token": "sk_fixture_NOT_A_SECRET_1234" } } }',
+    { target: 'box' },
+  ],
+])('it keeps a config value out of the spawn refusal for the config %s', async (text, params) => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.file, text);
+
+  const daemon = await ctx.startDaemon({
+    options: () => {
+      const loaded = loadShippedConfig(ctx.file);
+
+      return {
+        adapter: ctx.claude,
+        ejectSettleMs: 0,
+        targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+        defaultTarget: loaded.defaultTarget,
+        targetErrors: loaded.targetErrors,
+        principals: loaded.principals,
+      };
+    },
+  });
+
+  const refusal = daemon.client.sendRequest('session.spawn', { ...params, cwd: daemon.directory });
+
+  expect(refusal).rejects.toMatchObject({
+    code: 'target_config_invalid',
+    message: expect.not.toInclude('sk_fixture_NOT_A_SECRET_1234'),
+    data: expect.toSatisfy(
+      (data: unknown) => !JSON.stringify(data).includes('sk_fixture_NOT_A_SECRET_1234'),
+    ),
+  });
+});
+
+test('it keeps a config value out of the listed target error of a config that is not valid JSON', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(
+    ctx.file,
+    '{ "targets": { "local": { "provider": "local-pty" } }, "token": sk_fixture_NOT_A_SECRET_1234 }',
+  );
+
+  const daemon = await ctx.startDaemon({
+    options: () => {
+      const loaded = loadShippedConfig(ctx.file);
+
+      return {
+        adapter: ctx.claude,
+        ejectSettleMs: 0,
+        targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+        defaultTarget: loaded.defaultTarget,
+        targetErrors: loaded.targetErrors,
+        principals: loaded.principals,
+      };
+    },
+  });
+
+  const listed = await daemon.client.sendRequest('agents.list');
+
+  expect(listed['targetErrors']).toStrictEqual([
+    {
+      scope: 'config',
+      problem: 'config_malformed',
+      path: ctx.file,
+      detail: 'the file is not valid JSON',
+    },
+  ]);
+
+  expect(JSON.stringify(listed['targetErrors'])).not.toInclude('sk_fixture_NOT_A_SECRET_1234');
+});
+
+test.each([
+  [
+    '{ "targets": { "local": { "provider": "local-pty" } }, "defaultTarget": { "token": "sk_fixture_NOT_A_SECRET_1234" } }',
+    { scope: 'defaultTarget', problem: 'defaultTarget: expected a string, got an object' },
+  ],
+  [
+    '{ "targets": { "local": { "provider": "local-pty" }, "box": { "provider": 7, "token": "sk_fixture_NOT_A_SECRET_1234" } } }',
+    {
+      scope: 'target',
+      target: 'box',
+      problem: 'target "box" must be an object with a non-empty string provider',
+    },
+  ],
+])(
+  'it keeps a config value out of the listed target errors for the config %s',
+  async (text, error) => {
+    const ctx = setupTest();
+
+    writeFileSync(ctx.file, text);
+
+    const daemon = await ctx.startDaemon({
+      options: () => {
+        const loaded = loadShippedConfig(ctx.file);
+
+        return {
+          adapter: ctx.claude,
+          ejectSettleMs: 0,
+          targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+          defaultTarget: loaded.defaultTarget,
+          targetErrors: loaded.targetErrors,
+          principals: loaded.principals,
+        };
+      },
+    });
+
+    const listed = await daemon.client.sendRequest('agents.list');
+
+    expect(listed['targetErrors']).toStrictEqual([error]);
+    expect(JSON.stringify(listed['targetErrors'])).not.toInclude('sk_fixture_NOT_A_SECRET_1234');
+  },
+);
+
+test.each([
+  [
+    '{ "targets": { "local": { "provider": "local-pty" } }, "token": sk_fixture_NOT_A_SECRET_1234 }',
+    'local',
+  ],
+  [
+    '{ "targets": { "local": { "provider": "local-pty" } }, "defaultTarget": { "token": "sk_fixture_NOT_A_SECRET_1234" } }',
+    'local',
+  ],
+  [
+    '{ "targets": { "local": { "provider": "local-pty" }, "box": { "provider": 7, "token": "sk_fixture_NOT_A_SECRET_1234" } } }',
+    'box',
+  ],
+])(
+  'it keeps a config value out of the session rows of a restored fleet for the config %s',
+  async (text, target) => {
+    const ctx = setupTest();
+
+    writeFileSync(ctx.file, text);
+
+    const daemon = await ctx.startDaemon({
+      options: async (paths) => {
+        const store = await createStateStore(paths.dbPath);
+
+        registerTestCleanup(() => store.stop());
+
+        await store.writeFleet([
+          buildMockFleetEntry({
+            sessionID: toSessionID('s-old'),
+            name: 'old work',
+            cwd: paths.directory,
+            target,
+            targetIdentity: buildTargetIdentity('local-pty', {}),
+          }),
+        ]);
+
+        const loaded = loadShippedConfig(ctx.file);
+
+        await store.stop();
+
+        return {
+          adapter: ctx.claude,
+          ejectSettleMs: 0,
+          targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+          defaultTarget: loaded.defaultTarget,
+          targetErrors: loaded.targetErrors,
+          principals: loaded.principals,
+        };
+      },
+    });
+
+    await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+    const sessions = await daemon.client.sendRequest('session.list');
+
+    expect(sessions).toMatchObject({ sessions: [{ id: 's-old', name: 'old work' }] });
+    expect(JSON.stringify(sessions)).not.toInclude('sk_fixture_NOT_A_SECRET_1234');
+  },
+);
+
+test('it gives a principal legacy rights over a restored local session when no config exists', async () => {
+  const ctx = setupTest();
+
+  const daemon = await ctx.startDaemon({
+    options: async (paths) => {
+      const store = await createStateStore(paths.dbPath);
+
+      registerTestCleanup(() => store.stop());
+
+      await store.writeFleet([
+        buildMockFleetEntry({
+          sessionID: toSessionID('s-old'),
+          name: 'old work',
+          cwd: paths.directory,
+        }),
+      ]);
+
+      const loaded = loadShippedConfig(ctx.file);
+
+      await store.stop();
+
+      return {
+        adapter: ctx.claude,
+        ejectSettleMs: 0,
+        targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+        defaultTarget: loaded.defaultTarget,
+        targetErrors: loaded.targetErrors,
+        principals: loaded.principals,
+      };
+    },
+  });
+
+  await daemon.client.sendRequest('fleet.restore', { cols: 1, rows: 1 });
+
+  const listed = await daemon.client.sendRequest('session.list', {}, 'client-a');
+
+  expect(listed).toMatchObject({ sessions: [{ id: 's-old' }] });
+});
+
+test.each([
+  ['invalid JSON', '{ "claudeBin": '],
+  ['an array', '[]'],
+  ['a number', '42'],
+  ['null', 'null'],
+  ['a principals section that is not an object', '{ "principals": "all" }'],
+])(
+  'it hides a restored local session from a principal when the config holds %s',
+  async (_holding, text) => {
+    const ctx = setupTest();
+
+    writeFileSync(ctx.file, text);
+
+    const daemon = await ctx.startDaemon({
+      options: async (paths) => {
+        const store = await createStateStore(paths.dbPath);
+
+        registerTestCleanup(() => store.stop());
+
+        await store.writeFleet([
+          buildMockFleetEntry({
+            sessionID: toSessionID('s-old'),
+            name: 'old work',
+            cwd: paths.directory,
+          }),
+        ]);
+
+        const loaded = loadShippedConfig(ctx.file);
+
+        await store.stop();
+
+        return {
+          adapter: ctx.claude,
+          ejectSettleMs: 0,
+          targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+          defaultTarget: loaded.defaultTarget,
+          targetErrors: loaded.targetErrors,
+          principals: loaded.principals,
+        };
+      },
+    });
+
+    await daemon.client.sendRequest('fleet.restore', { cols: 1, rows: 1 });
+
+    const listed = await daemon.client.sendRequest('session.list', {}, 'client-a');
+
+    expect(listed).toStrictEqual({ sessions: [] });
+  },
+);
+
+test('it hides a restored local session from a principal when the config path is a directory', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(ctx.file);
+
+  const daemon = await ctx.startDaemon({
+    options: async (paths) => {
+      const store = await createStateStore(paths.dbPath);
+
+      registerTestCleanup(() => store.stop());
+
+      await store.writeFleet([
+        buildMockFleetEntry({
+          sessionID: toSessionID('s-old'),
+          name: 'old work',
+          cwd: paths.directory,
+        }),
+      ]);
+
+      const loaded = loadShippedConfig(ctx.file);
+
+      await store.stop();
+
+      return {
+        adapter: ctx.claude,
+        ejectSettleMs: 0,
+        targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
+        defaultTarget: loaded.defaultTarget,
+        targetErrors: loaded.targetErrors,
+        principals: loaded.principals,
+      };
+    },
+  });
+
+  await daemon.client.sendRequest('fleet.restore', { cols: 1, rows: 1 });
+
+  const listed = await daemon.client.sendRequest('session.list', {}, 'client-a');
+
+  expect(listed).toStrictEqual({ sessions: [] });
+});

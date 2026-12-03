@@ -36,7 +36,7 @@ test('it exits nonzero with an error line when the daemon closes the stream befo
     listener.stop(true);
   });
 
-  await runEvents(ctx);
+  await runEvents(false, ctx);
 
   expect(ctx.printError).toHaveBeenCalledExactlyOnceWith(
     `atc events: the daemon at ${ctx.socketPath} closed the stream before it sent an event`,
@@ -63,7 +63,7 @@ test('it writes the events the daemon sends and exits cleanly when the daemon cl
     listener.stop(true);
   });
 
-  await runEvents(ctx);
+  await runEvents(false, ctx);
 
   expect(ctx.out.join('')).toBe('{"version":7,"ev":"SessionRemoved","sessionID":"s-harbor"}\n');
   expect(ctx.printError).not.toHaveBeenCalled();
@@ -73,11 +73,60 @@ test('it writes the events the daemon sends and exits cleanly when the daemon cl
 test('it exits nonzero with a hint when no daemon listens', async () => {
   const ctx = setupTest();
 
-  await runEvents(ctx);
+  await runEvents(false, ctx);
 
   expect(ctx.printError).toHaveBeenCalledExactlyOnceWith(
     `atc events: no daemon at ${ctx.socketPath} — start atc first`,
   );
 
   expect(ctx.exit).toHaveBeenCalledExactlyOnceWith(1);
+});
+
+test('it prints one formatted line per event in pretty mode, across split chunks', async () => {
+  const ctx = setupTest();
+  const firstLine = Promise.withResolvers<void>();
+
+  const listener = Bun.listen({
+    unix: ctx.socketPath,
+    socket: {
+      open(socket) {
+        socket.write(
+          '{"ev":"SessionRemoved","sessionID":"s-1"}\n{"ev":"SessionAdded","session":{"id":"s-1","name":"cove-work","state":"idle",',
+        );
+
+        socket.flush();
+
+        void (async () => {
+          await firstLine.promise;
+
+          socket.write(
+            '"lastMsg":"ready"}}\n{"ev":"SessionOutput","sessionID":"s-1"}\n\nnot json\n',
+          );
+
+          socket.end();
+        })();
+      },
+      data() {},
+    },
+  });
+
+  registerTestCleanup(() => {
+    listener.stop(true);
+  });
+
+  await runEvents(true, {
+    ...ctx,
+    writeOut: (buf) => {
+      ctx.writeOut(buf);
+      firstLine.resolve();
+    },
+    line: { color: false },
+    now: () => new Date(2026, 0, 5, 8, 0, 1),
+  });
+
+  expect(ctx.out.join('')).toBe(
+    '08:00:01 removed    s-1\n08:00:01 added      cove-work         idle     ready\n\nnot json\n',
+  );
+
+  expect(ctx.exit).not.toHaveBeenCalled();
 });

@@ -1,6 +1,5 @@
 import { expect, mock, test } from 'bun:test';
 import { join } from 'node:path';
-import { LEGACY_BROKER_PLACEHOLDER } from '@atc/config';
 import { EffectRemainsError } from '@atc/plugin-api';
 import type { AuthProfile, LaunchTicket } from '@atc/plugin-api';
 import { buildMockAuthProfile } from '@atc/plugin-api/test-utils/build-mock-auth-profile';
@@ -32,11 +31,11 @@ async function setupTest() {
     store,
     host: buildStubBinderBroker('atc-'),
     broker: buildStubCredentialBroker('atc-'),
-    binder: createRuntimeAuthBinder(store),
+    binder: createRuntimeAuthBinder(store, ['old-broker-placeholder']),
   };
 }
 
-test('it provisions a host through the gate, a new imp and each grant, in that order, and records the imp and its grants', async () => {
+test('it provisions a host through the gate, a new remote VM and each grant, in that order, and records the remote VMand its grants', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -57,7 +56,7 @@ test('it provisions a host through the gate, a new imp and each grant, in that o
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -83,13 +82,13 @@ test('it provisions a host through the gate, a new imp and each grant, in that o
 
   const binding = await ctx.store.readAuthBinding(toSessionID('s1'));
   const grants = await ctx.store.readAuthGrants(toSessionID('s1'));
-  const imp = await ctx.host.readHost('atc-s1');
+  const remoteHost = await ctx.host.readHost('atc-s1');
 
-  invariant(imp);
+  invariant(remoteHost);
 
   expect(binding).toMatchObject({
     hostName: 'atc-s1',
-    hostID: imp.id,
+    hostID: remoteHost.id,
     revision: 1,
     bindingHash: 'h1',
     state: 'provisioning',
@@ -108,8 +107,8 @@ test('it provisions a host through the gate, a new imp and each grant, in that o
   ]);
 });
 
-test.each([['github-imp-agents'], ['gh']])(
-  'it provisions a host whose github secret %s impd 5 lists as static with its github preset rules',
+test.each([['github-vm-agents'], ['gh']])(
+  'it provisions a host whose github secret %s a VM host of version 5 lists as static with its github preset rules',
   async (secret) => {
     const ctx = await setupTest();
 
@@ -129,7 +128,7 @@ test.each([['github-imp-agents'], ['gh']])(
     await ctx.binder.createBinding(ctx.host, {
       hostKey: toSessionID('s1'),
       target: 'box',
-      targetIdentity: 'imp:test',
+      targetIdentity: 'remote-vm:test',
       binding: buildMockAuthBinding({
         profiles: ['github'],
         secrets: [{ secret, kind: 'github', rules: [] }],
@@ -153,7 +152,7 @@ test.each([['github-imp-agents'], ['gh']])(
   },
 );
 
-test('it provisions a host with two secrets in four round trips to impd', async () => {
+test('it provisions a host with two secrets in four round trips to the VM host', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -176,7 +175,7 @@ test('it provisions a host with two secrets in four round trips to impd', async 
   const created = ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm', 'judge'],
       secrets: [
@@ -224,7 +223,7 @@ test('it provisions a host with two secrets in four round trips to impd', async 
   ]);
 });
 
-test('it refuses an outdated impd as an unavailable host and records nothing', async () => {
+test('it refuses an outdated VM host as an unavailable host and records nothing', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -247,7 +246,7 @@ test('it refuses an outdated impd as an unavailable host and records nothing', a
   const created = ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -263,7 +262,7 @@ test('it refuses an outdated impd as an unavailable host and records nothing', a
 
   expect(created).rejects.toMatchObject({
     code: 'host_unavailable',
-    data: { provider: 'imp', problem: 'impd_outdated' },
+    data: { provider: 'remote-vm', problem: 'impd_outdated' },
   });
 
   const calls = [...ctx.host.calls];
@@ -274,7 +273,7 @@ test('it refuses an outdated impd as an unavailable host and records nothing', a
   expect(binding).toBeNull();
 });
 
-test('it refuses a token that reaches every imp and records nothing', async () => {
+test('it refuses a token that reaches every remote VMand records nothing', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -287,7 +286,7 @@ test('it refuses a token that reaches every imp and records nothing', async () =
   const created = ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -311,7 +310,7 @@ test('it refuses a token that reaches every imp and records nothing', async () =
   expect(binding).toBeNull();
 });
 
-test('it refuses a secret whose rules differ from the binding and creates no imp', async () => {
+test('it refuses a secret whose rules differ from the binding and creates no remote VM', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -333,7 +332,7 @@ test('it refuses a secret whose rules differ from the binding and creates no imp
   const created = ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -357,7 +356,7 @@ test('it refuses a secret whose rules differ from the binding and creates no imp
   expect(binding).toBeNull();
 });
 
-test('it refuses an imp that already holds the name and grants nothing to it', async () => {
+test('it refuses a remote VMthat already holds the name and grants nothing to it', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -380,7 +379,7 @@ test('it refuses an imp that already holds the name and grants nothing to it', a
   const created = ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -414,7 +413,7 @@ test('it refuses an imp that already holds the name and grants nothing to it', a
   expect(binding).toBeNull();
 });
 
-test('it takes back the imp a refused grant left and drops the record', async () => {
+test('it takes back the remote VMa refused grant left and drops the record', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -438,7 +437,7 @@ test('it takes back the imp a refused grant left and drops the record', async ()
   const created = ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -500,7 +499,7 @@ test('it verifies a bound host without granting anything again', async () => {
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -545,7 +544,7 @@ test('it verifies a bound host without granting anything again', async () => {
   ]);
 });
 
-test('it verifies a bound host in one round trip to impd', async () => {
+test('it verifies a bound host in one round trip to the VM host', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -562,7 +561,7 @@ test('it verifies a bound host in one round trip to impd', async () => {
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -632,7 +631,7 @@ test('it refuses a host whose grant was revoked outside atc and grants it no mor
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -702,7 +701,7 @@ test('it refuses a host that holds a grant its binding does not', async () => {
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -745,7 +744,7 @@ test('it refuses a host that holds a grant its binding does not', async () => {
   expect(grants).toStrictEqual(['glm', 'judge']);
 });
 
-test('it refuses a host whose used profiles changed before it reaches impd', async () => {
+test('it refuses a host whose used profiles changed before it reaches the VM host', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -766,7 +765,7 @@ test('it refuses a host whose used profiles changed before it reaches impd', asy
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -804,7 +803,7 @@ test('it refuses a host whose used profiles changed before it reaches impd', asy
   expect(ctx.host.calls).toStrictEqual([]);
 });
 
-test('it refuses an imp made again under the recorded name', async () => {
+test('it refuses a remote VMmade again under the recorded name', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -825,7 +824,7 @@ test('it refuses an imp made again under the recorded name', async () => {
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -884,7 +883,7 @@ test('it revokes every grant through the identity checks alone, without reading 
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -941,7 +940,7 @@ test('it blocks every launch on a host once its grants are revoked', async () =>
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -980,7 +979,7 @@ test('it blocks every launch on a host once its grants are revoked', async () =>
   expect(ctx.host.calls).toStrictEqual([]);
 });
 
-test('it records the block of a revoke and keeps it pending when impd cannot be reached', async () => {
+test('it records the block of a revoke and keeps it pending when the VM host cannot be reached', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -1001,7 +1000,7 @@ test('it records the block of a revoke and keeps it pending when impd cannot be 
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -1052,7 +1051,7 @@ test('it counts a grant a secret rebind already dropped as revoked though the to
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -1077,7 +1076,7 @@ test('it counts a grant a secret rebind already dropped as revoked though the to
   expect(binding).toMatchObject({ state: 'revoked' });
 });
 
-test('it keeps a revoke pending when the token cannot revoke a grant impd still holds', async () => {
+test('it keeps a revoke pending when the token cannot revoke a grant the VM host still holds', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -1098,7 +1097,7 @@ test('it keeps a revoke pending when the token cannot revoke a grant impd still 
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -1153,7 +1152,7 @@ test('it rebinds a host to the next revision, granting the new secret and revoki
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -1215,7 +1214,7 @@ test('it rebinds a host to the next revision, granting the new secret and revoki
   });
 });
 
-test('it removes only the grants a failed rebind added and keeps the imp at the old revision', async () => {
+test('it removes only the grants a failed rebind added and keeps the remote VMat the old revision', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -1236,7 +1235,7 @@ test('it removes only the grants a failed rebind added and keeps the imp at the 
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -1260,7 +1259,7 @@ test('it removes only the grants a failed rebind added and keeps the imp at the 
   });
 
   // Recreated after the token was made, so the token's list no longer
-  // covers it and impd refuses its grant.
+  // covers it and the VM host refuses its grant.
   ctx.host.createSecret('zeta', 'custom', [
     { host: 'zeta.example', header: 'authorization', scheme: 'bearer' },
   ]);
@@ -1329,7 +1328,7 @@ test('it removes only the grants a failed rebind added and keeps the imp at the 
   expect(binding?.rebind).toMatchObject({ revision: 2, bindingHash: 'h2' });
 });
 
-test('it takes back one attempt without touching the imp or grants of another host', async () => {
+test('it takes back one attempt without touching the remote VMor grants of another host', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -1350,7 +1349,7 @@ test('it takes back one attempt without touching the imp or grants of another ho
   const first = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -1367,7 +1366,7 @@ test('it takes back one attempt without touching the imp or grants of another ho
   await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s2'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -1426,7 +1425,7 @@ test('it leaves a host alone when asked to take back an attempt other than the o
   await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -1448,7 +1447,7 @@ test('it leaves a host alone when asked to take back an attempt other than the o
   expect(ctx.host.collectHostNames()).toStrictEqual(['atc-s1']);
 });
 
-test('it forgets a bound host by destroying its imp and dropping the record', async () => {
+test('it forgets a bound host by destroying its remote VMand dropping the record', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -1469,7 +1468,7 @@ test('it forgets a bound host by destroying its imp and dropping the record', as
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -1512,7 +1511,7 @@ test('it forgets a bound host by destroying its imp and dropping the record', as
   expect(binding).toBeNull();
 });
 
-test('it refuses to forget a host whose imp was made again and leaves that imp alone', async () => {
+test('it refuses to forget a host whose remote VMwas made again and leaves that remote VMalone', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -1533,7 +1532,7 @@ test('it refuses to forget a host whose imp was made again and leaves that imp a
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -1585,7 +1584,7 @@ test('it takes back a provisioning attempt no fleet entry lists as a daemon star
     await ctx.binder.createBinding(ctx.host, {
       hostKey: toSessionID(hostKey),
       target: 'box',
-      targetIdentity: 'imp:test',
+      targetIdentity: 'remote-vm:test',
       binding: buildMockAuthBinding({
         profiles: ['glm'],
         secrets: [
@@ -1642,7 +1641,7 @@ test('it fails a rebind a stopped daemon left in flight and revokes only the gra
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -1715,7 +1714,7 @@ test('it rebinds a provisioned host whose spawn listed but never recorded its st
   await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -1751,7 +1750,7 @@ test('it rebinds a provisioned host whose spawn listed but never recorded its st
   expect(binding).toMatchObject({ state: 'ready', revision: 2, rebind: null });
 });
 
-test('it refuses to rebind a host whose spawn is still provisioning before it created the imp', async () => {
+test('it refuses to rebind a host whose spawn is still provisioning before it created the remote VM', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -1773,7 +1772,7 @@ test('it refuses to rebind a host whose spawn is still provisioning before it cr
     {
       hostKey: toSessionID('s1'),
       target: 'box',
-      targetIdentity: 'imp:test',
+      targetIdentity: 'remote-vm:test',
       hostName: 'atc-s1',
       bindingHash: 'h1',
       bindingJSON: '{"secrets":[]}',
@@ -1801,7 +1800,7 @@ test('it refuses to rebind a host whose spawn is still provisioning before it cr
   expect(rebound).rejects.toMatchObject({ code: 'auth_blocked', data: { state: 'provisioning' } });
 });
 
-test('it refuses to take back an attempt through a target whose imp prefix changed, and destroys no imp', async () => {
+test('it refuses to take back an attempt through a target whose remote VMprefix changed, and destroys no remote VM', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -1822,7 +1821,7 @@ test('it refuses to take back an attempt through a target whose imp prefix chang
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -1855,7 +1854,7 @@ test('it refuses to take back an attempt through a target whose imp prefix chang
   expect(binding).toMatchObject({ state: 'rollback_pending' });
 });
 
-test('it keeps the grants a failed rebind added while impd cannot be reached', async () => {
+test('it keeps the grants a failed rebind added while the VM host cannot be reached', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -1876,7 +1875,7 @@ test('it keeps the grants a failed rebind added while impd cannot be reached', a
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -1926,7 +1925,7 @@ test('it keeps the grants a failed rebind added while impd cannot be reached', a
   expect(grants).toStrictEqual(['glm', 'judge']);
 });
 
-test('it retries the removal of the grants a failed rebind added on a later start once impd is reachable', async () => {
+test('it retries the removal of the grants a failed rebind added on a later start once the VM host is reachable', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -1947,7 +1946,7 @@ test('it retries the removal of the grants a failed rebind added on a later star
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -2029,7 +2028,7 @@ test('it hands a launch over before a revoke that arrives during its admission, 
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -2094,7 +2093,7 @@ test('it refuses a launch whose admission waits behind a revoke, handing nothing
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -2149,7 +2148,7 @@ test('it refuses a start planned under another binding hash than the ready one',
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -2201,7 +2200,7 @@ test('it holds a launch admission until its ticket is checked and lets the reque
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -2261,7 +2260,7 @@ test('it returns the launch admission of each ticket released unchecked', async 
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -2372,7 +2371,7 @@ test('it refuses to rebind a host with no binding', async () => {
   });
 });
 
-test('it refuses to rebind a host revoked before its spawn recorded the imp', async () => {
+test('it refuses to rebind a host revoked before its spawn recorded the remote VM', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -2390,7 +2389,7 @@ test('it refuses to rebind a host revoked before its spawn recorded the imp', as
     {
       hostKey: toSessionID('s1'),
       target: 'box',
-      targetIdentity: 'imp:test',
+      targetIdentity: 'remote-vm:test',
       hostName: 'atc-s1',
       bindingHash: 'h1',
       bindingJSON: '{"secrets":[]}',
@@ -2423,7 +2422,7 @@ test('it refuses to rebind a host revoked before its spawn recorded the imp', as
   });
 });
 
-test('it refuses a new imp that already holds a grant, grants it nothing and takes it back', async () => {
+test('it refuses a new remote VM that already holds a grant, grants it nothing and takes it back', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -2444,7 +2443,7 @@ test('it refuses a new imp that already holds a grant, grants it nothing and tak
   const created = ctx.binder.createBinding(buildStubPregrantedBrokerHost(ctx.host, 'judge'), {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -2501,7 +2500,7 @@ test('it fails a rebind that cannot revoke a secret the new binding drops as rev
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -2763,7 +2762,7 @@ test('it rebinds a changed selection at a verify given a rebind, granting the ad
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -2828,7 +2827,7 @@ test('it logs one line for each rebind at a verify with the host, the revisions,
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -2889,7 +2888,7 @@ test('it revokes the grant of a dropped profile at a verify given a rebind', asy
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm', 'judge'],
       secrets: [
@@ -2933,7 +2932,7 @@ test('it revokes the grant of a dropped profile at a verify given a rebind', asy
   expect(grants).toStrictEqual(['glm']);
 });
 
-test('it refuses a changed selection at a verify given a rebind when the imp lost a grant both bindings keep, granting nothing', async () => {
+test('it refuses a changed selection at a verify given a rebind when the remote VMlost a grant both bindings keep, granting nothing', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -2954,7 +2953,7 @@ test('it refuses a changed selection at a verify given a rebind when the imp los
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -3002,7 +3001,7 @@ test('it refuses a changed selection at a verify given a rebind when the imp los
   expect(binding).toMatchObject({ state: 'ready', revision: 1, bindingHash: 'h1' });
 });
 
-test('it refuses a changed selection at a verify given a rebind when the imp was made again under the recorded name', async () => {
+test('it refuses a changed selection at a verify given a rebind when the remote VMwas made again under the recorded name', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -3023,7 +3022,7 @@ test('it refuses a changed selection at a verify given a rebind when the imp was
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -3092,7 +3091,7 @@ test('it leaves a rebind that fails at a verify blocked as a failed rebind at th
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm', 'judge'],
       secrets: [
@@ -3160,7 +3159,7 @@ test('it retries a failed rebind at the next verify given a rebind and moves the
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm', 'judge'],
       secrets: [
@@ -3252,7 +3251,7 @@ test('it retries a failed rebind at the next verify given a rebind after taking 
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm', 'judge'],
       secrets: [
@@ -3353,7 +3352,7 @@ test('it keeps the pending admission of another harness on the host through a re
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: buildMockAuthBinding({
       profiles: ['glm'],
       secrets: [
@@ -3440,6 +3439,7 @@ test('it verifies a host bound under an older form of the same grants and moves 
         }),
       ],
     ]),
+    [],
   );
 
   invariant('binding' in planned);
@@ -3447,7 +3447,7 @@ test('it verifies a host bound under an older form of the same grants and moves 
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: planned.binding,
   });
 
@@ -3478,7 +3478,7 @@ test('it verifies a host bound under an older form of the same grants and moves 
           },
         ],
         placeholderEnv: {},
-        profileEnv: { GH_TOKEN: LEGACY_BROKER_PLACEHOLDER },
+        profileEnv: { GH_TOKEN: 'old-broker-placeholder' },
         hash: '5f'.repeat(32),
       }),
     },
@@ -3536,6 +3536,7 @@ test('it admits a start planned under the current form once a host bound under a
         }),
       ],
     ]),
+    [],
   );
 
   invariant('binding' in planned);
@@ -3543,7 +3544,7 @@ test('it admits a start planned under the current form once a host bound under a
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: planned.binding,
   });
 
@@ -3574,7 +3575,7 @@ test('it admits a start planned under the current form once a host bound under a
           },
         ],
         placeholderEnv: {},
-        profileEnv: { GH_TOKEN: LEGACY_BROKER_PLACEHOLDER },
+        profileEnv: { GH_TOKEN: 'old-broker-placeholder' },
         hash: '5f'.repeat(32),
       }),
     },
@@ -3597,7 +3598,7 @@ test('it admits a start planned under the current form once a host bound under a
   expect(sent).toStrictEqual(['start']);
 });
 
-test('it refuses a host bound under an older form whose grants changed since, with the rebind message, before it reaches impd', async () => {
+test('it refuses a host bound under an older form whose grants changed since, with the rebind message, before it reaches the VM host', async () => {
   const ctx = await setupTest();
 
   ctx.host.setIdentity({
@@ -3629,6 +3630,7 @@ test('it refuses a host bound under an older form whose grants changed since, wi
       auth: { profiles: ['gh'], placeholderEnv: {} },
     },
     new Map([['gh', githubProfile]]),
+    [],
   );
 
   const changed = buildAuthBinding(
@@ -3649,6 +3651,7 @@ test('it refuses a host bound under an older form whose grants changed since, wi
         }),
       ],
     ]),
+    [],
   );
 
   invariant('binding' in bound && 'binding' in changed);
@@ -3656,7 +3659,7 @@ test('it refuses a host bound under an older form whose grants changed since, wi
   const attemptID = await ctx.binder.createBinding(ctx.host, {
     hostKey: toSessionID('s1'),
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
     binding: bound.binding,
   });
 
@@ -3687,7 +3690,7 @@ test('it refuses a host bound under an older form whose grants changed since, wi
           },
         ],
         placeholderEnv: {},
-        profileEnv: { GH_TOKEN: LEGACY_BROKER_PLACEHOLDER },
+        profileEnv: { GH_TOKEN: 'old-broker-placeholder' },
         hash: '5f'.repeat(32),
       }),
     },

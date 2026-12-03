@@ -24,7 +24,7 @@ import type { HookScope } from './make-hook-runner';
 import { parseNote } from './parse-note';
 
 interface HookIntakeDeps {
-  readonly manager: Pick<SessionManager, 'sessions' | 'findAdapter' | 'applyHook' | 'log'>;
+  readonly manager: Pick<SessionManager, 'sessions' | 'findSessionAdapter' | 'applyHook' | 'log'>;
   readonly store: Pick<
     StateStore,
     | 'recordEvent'
@@ -178,7 +178,7 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
       runtime !== undefined &&
       !isOwnHookEvent(
         hookEvent.agent,
-        manager.findAdapter(before.agent)?.hookAgent ?? before.agent,
+        manager.findSessionAdapter(before)?.hookAgent ?? before.agent,
         runtime.hasAgentHookLines,
       )
     ) {
@@ -204,7 +204,7 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
 
     // A headless session's trail comes from its runs alone. Hook reports from its dying terminal or
     // a run's own CLI would add events that no run produced.
-    const trailEvent = before?.kind === 'headless' ? null : (events.at(-1) ?? null);
+    const trailEvent = before?.mode === 'headless' ? null : (events.at(-1) ?? null);
 
     if (hookEvent.event !== 'Statusline') {
       void recordHookEvent(hookEvent, trailEvent);
@@ -288,7 +288,7 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
                 : { session_id: session.agentSessionID }),
             },
           },
-          { kind: 'needs-input', message, detail: message },
+          { kind: 'blocked', message, detail: message },
         );
 
         return true;

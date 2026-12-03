@@ -9,10 +9,9 @@ test('it builds a default session record', () => {
     id: expect.toBeString(),
     name: expect.toBeString(),
     cwd: expect.toStartWith('/'),
-    kind: 'pty',
+    mode: 'pty',
     pty: null,
     state: 'exited',
-    unread: false,
     lastMsg: '',
     agent: 'claude',
     pinned: false,
@@ -41,10 +40,9 @@ test('it keys the default host by an overridden id', () => {
     id: toSessionID('s-1'),
     name: expect.toBeString(),
     cwd: expect.toStartWith('/'),
-    kind: 'pty',
+    mode: 'pty',
     pty: null,
     state: 'exited',
-    unread: false,
     lastMsg: '',
     agent: 'claude',
     pinned: false,
@@ -67,16 +65,15 @@ test('it keys the default host by an overridden id', () => {
 });
 
 test('it applies overrides on top of the defaults', () => {
-  const session = buildMockSession({ state: 'running', parent: toSessionID('s-parent') });
+  const session = buildMockSession({ state: 'working', parent: toSessionID('s-parent') });
 
   expect(session).toStrictEqual({
     id: expect.toBeString(),
     name: expect.toBeString(),
     cwd: expect.toStartWith('/'),
-    kind: 'pty',
+    mode: 'pty',
     pty: null,
-    state: 'running',
-    unread: false,
+    state: 'working',
     lastMsg: '',
     agent: 'claude',
     pinned: false,

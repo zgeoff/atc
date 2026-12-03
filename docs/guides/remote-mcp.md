@@ -192,7 +192,7 @@ an owner token:
    http://127.0.0.1:8000/live-terminal.html#server=http://127.0.0.1:8414&session=<session_id>&token=<token>
    ```
 
-   Expect the session's screen, followed by its state, such as `running`. A session's ID is
+   Expect the session's screen, followed by its state, such as `working`. A session's ID is
    `$ATC_SESSION_ID` inside the session, and the `atc_sessions_list` tool lists every one.
 
 The browser never sends a fragment to a server, so the token stays out of the page server's log. The

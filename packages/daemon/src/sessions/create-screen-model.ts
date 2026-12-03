@@ -17,6 +17,10 @@ interface FullReplay<T> {
   readonly mark: T;
 }
 
+interface CaptureOptions {
+  readonly keepTrailingSpaces?: boolean;
+}
+
 export interface ScreenModel {
   readonly record: (data: string) => void;
 
@@ -28,7 +32,9 @@ export interface ScreenModel {
 
   readonly hasBracketedPaste: () => boolean;
 
-  readonly captureText: () => Promise<ScreenText>;
+  // A menu reader needs each row's own trailing spaces, because a quoted argument that gains one is a
+  // different command; every other reader gets rows without them.
+  readonly captureText: (options?: CaptureOptions) => Promise<ScreenText>;
   readonly updateDims: (cols: number, rows: number) => void;
   readonly stop: () => void;
 }
@@ -37,7 +43,13 @@ export function createScreenModel(cols: number, rows: number): ScreenModel {
   let flushed: Promise<void> = Promise.resolve();
   const tracker = createInputModeTracker();
 
-  const term = new Terminal({ cols, rows, allowProposedApi: true, scrollback: 300 });
+  const term = new Terminal({
+    cols,
+    rows,
+    allowProposedApi: true,
+    scrollback: 300,
+  });
+
   const serializer = new SerializeAddon();
 
   term.loadAddon(serializer);
@@ -111,17 +123,22 @@ export function createScreenModel(cols: number, rows: number): ScreenModel {
 
     hasBracketedPaste: () => term.modes.bracketedPasteMode,
 
-    captureText: async () => {
+    captureText: async (options) => {
+      const isKept = options?.keepTrailingSpaces === true;
+
       await waitForFlush();
 
       const buffer = term.buffer.active;
       const lines: string[] = [];
 
       for (let y = 0; y < term.rows; y++) {
-        lines.push((buffer.getLine(buffer.baseY + y)?.translateToString(true) ?? '').trimEnd());
+        const row = buffer.getLine(buffer.baseY + y)?.translateToString(true) ?? '';
+        const kept = isKept ? row : row.trimEnd();
+
+        lines.push(kept);
       }
 
-      while (lines.length > 0 && lines.at(-1) === '') {
+      while (lines.length > 0 && lines.at(-1)?.trim() === '') {
         lines.pop();
       }
 

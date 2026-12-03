@@ -50,6 +50,13 @@ bun add -d @opentelemetry/api
   probe paths, and `GATEWAY_REGISTRY_SCHEMA`, the rules of the gateway's registry file.
 - **The light entry.** `@atcx/contract/light` holds the session environment names, the state paths
   and the error codes without the request contract, for a process that starts once per event.
+- **The clone mirror.** `@atcx/contract/clone-mirror` holds `cloneMirrorContract`, the oRPC contract
+  with one procedure, `fetch`, that a clone mirror service can implement and a client can call. No
+  atc execution provider calls it yet. It takes `{ url, ref, sha? }` and answers
+  `{ ok: true, url, sha, branch }` or `{ ok: false, reason }`, where `url` is the mirror's own clone
+  URL and `branch` is `null` when the source sits on no branch. It imports only `@orpc/contract` and
+  `zod`, nothing from the request contract. The
+  [design](../../docs/design/clone-source.md#the-mirror-contract) gives the reasons.
 
 ## Configuration
 

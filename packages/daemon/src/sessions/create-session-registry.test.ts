@@ -160,12 +160,10 @@ test('it clears the focus when the removed session held it', () => {
   });
 
   registry.sessions.push(session);
-
-  registry.focusedId = session.id;
-
+  registry.watchedIDs.add(session.id);
   registry.remove(session);
 
-  expect(registry.focusedId).toBeNull();
+  expect(registry.watchedIDs.has(session.id)).toBe(false);
 });
 
 test('it keeps the focus when another session is removed', () => {
@@ -181,12 +179,10 @@ test('it keeps the focus when another session is removed', () => {
   });
 
   registry.sessions.push(focused, dropped);
-
-  registry.focusedId = focused.id;
-
+  registry.watchedIDs.add(focused.id);
   registry.remove(dropped);
 
-  expect(registry.focusedId).toBe(focused.id);
+  expect(registry.watchedIDs.has(focused.id)).toBe(true);
 });
 
 test('it raises a removed event for a removed session', () => {
@@ -291,4 +287,102 @@ test('it collects the sub-sessions of a session in list order', () => {
   registry.sessions.push(parent, first, unrelated, second);
 
   expect(registry.collectChildren(parent.id)).toStrictEqual([first, second]);
+});
+
+test('it resolves a pinned session to its pinned adapter after the adapters are replaced', () => {
+  const pinned = buildMockAgentAdapter({ id: 'zai' });
+  const replacement = buildMockAgentAdapter({ id: 'zai' });
+  const session = buildMockSession({ agent: 'zai' });
+
+  const registry = createSessionRegistry({
+    fallback: null,
+    adapters: [pinned],
+    targets: [],
+    targetErrors: [],
+    callbacks: { onEvent: mock<() => void>() },
+  });
+
+  registry.pinAdapter(session, pinned);
+  registry.replaceAdapters([replacement]);
+
+  expect(registry.findSessionAdapter(session)).toBe(pinned);
+  expect(registry.findAdapter('zai')).toBe(replacement);
+});
+
+test('it keeps resolving a pinned session whose adapter id left the adapters', () => {
+  const pinned = buildMockAgentAdapter({ id: 'zai' });
+  const session = buildMockSession({ agent: 'zai' });
+
+  const registry = createSessionRegistry({
+    fallback: null,
+    adapters: [pinned],
+    targets: [],
+    targetErrors: [],
+    callbacks: { onEvent: mock<() => void>() },
+  });
+
+  registry.pinAdapter(session, pinned);
+  registry.replaceAdapters([]);
+
+  expect(registry.findSessionAdapter(session)).toBe(pinned);
+  expect(registry.findAdapter('zai')).toBeNull();
+});
+
+test('it resolves an unpinned session through the current adapters', () => {
+  const current = buildMockAgentAdapter({ id: 'zai' });
+  const session = buildMockSession({ agent: 'zai' });
+
+  const registry = createSessionRegistry({
+    fallback: null,
+    adapters: [],
+    targets: [],
+    targetErrors: [],
+    callbacks: { onEvent: mock<() => void>() },
+  });
+
+  registry.replaceAdapters([current]);
+
+  expect(registry.findSessionAdapter(session)).toBe(current);
+});
+
+test('it drops the pin of a removed session', () => {
+  const pinned = buildMockAgentAdapter({ id: 'zai' });
+  const session = buildMockSession({ agent: 'zai' });
+
+  const registry = createSessionRegistry({
+    fallback: null,
+    adapters: [pinned],
+    targets: [],
+    targetErrors: [],
+    callbacks: { onEvent: mock<() => void>() },
+  });
+
+  registry.sessions.push(session);
+  registry.pinAdapter(session, pinned);
+  registry.replaceAdapters([]);
+  registry.remove(session);
+
+  expect(registry.findSessionAdapter(session)).toBeNull();
+});
+
+test('it keeps reporting a screen detector that only a pinned adapter provides', () => {
+  const detecting = buildMockAgentAdapter({
+    id: 'zai',
+    screenDetector: { detectAttention: () => null, untilAgentStart: false },
+  });
+
+  const session = buildMockSession({ agent: 'zai' });
+
+  const registry = createSessionRegistry({
+    fallback: null,
+    adapters: [detecting],
+    targets: [],
+    targetErrors: [],
+    callbacks: { onEvent: mock<() => void>() },
+  });
+
+  registry.pinAdapter(session, detecting);
+  registry.replaceAdapters([]);
+
+  expect(registry.hasScreenDetector).toBeTrue();
 });

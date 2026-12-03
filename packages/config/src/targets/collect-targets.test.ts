@@ -14,14 +14,14 @@ test('it reads each named target with its provider and the rest of its keys as o
     collectTargets(
       {
         local: { provider: 'local-pty' },
-        box: { provider: 'imp', image: 'dev', region: 'syd' },
+        box: { provider: 'remote-vm', image: 'dev', region: 'syd' },
       },
       'box',
     ),
   ).toStrictEqual({
     targets: [
       { id: 'local', provider: 'local-pty', options: {} },
-      { id: 'box', provider: 'imp', options: { image: 'dev', region: 'syd' } },
+      { id: 'box', provider: 'remote-vm', options: { image: 'dev', region: 'syd' } },
     ],
     defaultTarget: 'box',
     errors: [],
@@ -30,10 +30,10 @@ test('it reads each named target with its provider and the rest of its keys as o
 
 test('it defaults to the local entry of a targets map without a defaultTarget', () => {
   expect(
-    collectTargets({ box: { provider: 'imp' }, local: { provider: 'local-pty' } }, undefined),
+    collectTargets({ box: { provider: 'remote-vm' }, local: { provider: 'local-pty' } }, undefined),
   ).toStrictEqual({
     targets: [
-      { id: 'box', provider: 'imp', options: {} },
+      { id: 'box', provider: 'remote-vm', options: {} },
       { id: 'local', provider: 'local-pty', options: {} },
     ],
     defaultTarget: 'local',
@@ -42,8 +42,8 @@ test('it defaults to the local entry of a targets map without a defaultTarget', 
 });
 
 test('it leaves no default for a targets map without local or a defaultTarget', () => {
-  expect(collectTargets({ box: { provider: 'imp' } }, undefined)).toStrictEqual({
-    targets: [{ id: 'box', provider: 'imp', options: {} }],
+  expect(collectTargets({ box: { provider: 'remote-vm' } }, undefined)).toStrictEqual({
+    targets: [{ id: 'box', provider: 'remote-vm', options: {} }],
     defaultTarget: null,
     errors: [],
   });
@@ -82,19 +82,19 @@ test('it holds no targets and an error when targets is empty', () => {
 });
 
 test('it leaves out an entry that is not an object with an error and keeps the other entries', () => {
-  expect(collectTargets({ local: { provider: 'local-pty' }, box: 'imp' }, undefined)).toStrictEqual(
-    {
-      targets: [{ id: 'local', provider: 'local-pty', options: {} }],
-      defaultTarget: 'local',
-      errors: [
-        {
-          scope: 'target',
-          target: 'box',
-          problem: 'target "box" must be an object with a non-empty string provider',
-        },
-      ],
-    },
-  );
+  expect(
+    collectTargets({ local: { provider: 'local-pty' }, box: 'remote-vm' }, undefined),
+  ).toStrictEqual({
+    targets: [{ id: 'local', provider: 'local-pty', options: {} }],
+    defaultTarget: 'local',
+    errors: [
+      {
+        scope: 'target',
+        target: 'box',
+        problem: 'target "box" must be an object with a non-empty string provider',
+      },
+    ],
+  });
 });
 
 test('it leaves out an entry without a provider with an error and keeps the other entries', () => {
@@ -146,19 +146,19 @@ test('it leaves out an entry whose provider is empty with an error and keeps the
 });
 
 test('it leaves no default when a malformed local entry is the one the default would be', () => {
-  expect(collectTargets({ local: 'local-pty', box: { provider: 'imp' } }, undefined)).toStrictEqual(
-    {
-      targets: [{ id: 'box', provider: 'imp', options: {} }],
-      defaultTarget: null,
-      errors: [
-        {
-          scope: 'target',
-          target: 'local',
-          problem: 'target "local" must be an object with a non-empty string provider',
-        },
-      ],
-    },
-  );
+  expect(
+    collectTargets({ local: 'local-pty', box: { provider: 'remote-vm' } }, undefined),
+  ).toStrictEqual({
+    targets: [{ id: 'box', provider: 'remote-vm', options: {} }],
+    defaultTarget: null,
+    errors: [
+      {
+        scope: 'target',
+        target: 'local',
+        problem: 'target "local" must be an object with a non-empty string provider',
+      },
+    ],
+  });
 });
 
 test('it leaves no default and an error for a defaultTarget that is a target the map does not hold', () => {
@@ -236,13 +236,13 @@ test('it leaves no default for a defaultTarget other than local without a target
 test.each([true, false])(
   'it preserves the explicit target clone trust default %s',
   (trustClonedWorkspace) => {
-    expect(collectTargets({ box: { provider: 'imp', trustClonedWorkspace } }, 'box')).toStrictEqual(
-      {
-        targets: [{ id: 'box', provider: 'imp', options: { trustClonedWorkspace } }],
-        defaultTarget: 'box',
-        errors: [],
-      },
-    );
+    expect(
+      collectTargets({ box: { provider: 'remote-vm', trustClonedWorkspace } }, 'box'),
+    ).toStrictEqual({
+      targets: [{ id: 'box', provider: 'remote-vm', options: { trustClonedWorkspace } }],
+      defaultTarget: 'box',
+      errors: [],
+    });
   },
 );
 
@@ -251,7 +251,7 @@ test.each(['true', 1, null, {}])(
   (trustClonedWorkspace) => {
     expect(
       collectTargets(
-        { local: { provider: 'local-pty' }, box: { provider: 'imp', trustClonedWorkspace } },
+        { local: { provider: 'local-pty' }, box: { provider: 'remote-vm', trustClonedWorkspace } },
         undefined,
       ),
     ).toStrictEqual({
@@ -304,7 +304,7 @@ test('it takes two sprites targets whose prefixes differ, and ignores another pr
     {
       first: { provider: 'sprites', spritePrefix: 'one-' },
       second: { provider: 'sprites', spritePrefix: 'two-' },
-      other: { provider: 'imp', spritePrefix: 'one-' },
+      other: { provider: 'remote-vm', spritePrefix: 'one-' },
     },
     undefined,
   );
@@ -316,12 +316,17 @@ test('it takes two sprites targets whose prefixes differ, and ignores another pr
 test('it takes the label out of a target entry and keeps it off the options', () => {
   expect(
     collectTargets(
-      { box: { provider: 'imp', url: 'https://imp.example.dev', label: 'imp' } },
+      { box: { provider: 'remote-vm', url: 'https://vm.example.dev', label: 'remote-vm' } },
       'box',
     ),
   ).toStrictEqual({
     targets: [
-      { id: 'box', provider: 'imp', label: 'imp', options: { url: 'https://imp.example.dev' } },
+      {
+        id: 'box',
+        provider: 'remote-vm',
+        label: 'remote-vm',
+        options: { url: 'https://vm.example.dev' },
+      },
     ],
     defaultTarget: 'box',
     errors: [],
@@ -331,7 +336,7 @@ test('it takes the label out of a target entry and keeps it off the options', ()
 test.each(['', 5, null, {}])('it rejects the target label %p', (label) => {
   expect(
     collectTargets(
-      { local: { provider: 'local-pty' }, box: { provider: 'imp', label } },
+      { local: { provider: 'local-pty' }, box: { provider: 'remote-vm', label } },
       undefined,
     ),
   ).toStrictEqual({

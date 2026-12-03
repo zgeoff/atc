@@ -59,6 +59,7 @@ function setupTest() {
       }),
     },
     isHomeShown: () => state.isHomeShown,
+    onStatusReports: () => {},
     sendSessionReply: () => {},
   });
 
@@ -159,12 +160,14 @@ test('#filterInput passes keys byte for byte', () => {
   ).toStrictEqual(Buffer.from([0x00, 0x1b, 0x5b, 0x41, 0xe4, 0xb8, 0x96]));
 });
 
-test('#start asks the terminal for its colours and its keyboard protocol', () => {
+test('#start asks the terminal for its colours, its keyboard protocol and its status support', () => {
   const ctx = setupTest();
 
   ctx.screen.start();
 
-  expect(ctx.written[0]).toBe('\u001B]10;?\u001B\\\u001B]11;?\u001B\\\u001B[?u\u001B[c');
+  expect(ctx.written[0]).toBe(
+    '\u001B]10;?\u001B\\\u001B]11;?\u001B\\\u001B[?u\u001B]7501;?\u001B\\\u001B[c',
+  );
 });
 
 test('#stop takes the mirrored modes off the terminal', async () => {

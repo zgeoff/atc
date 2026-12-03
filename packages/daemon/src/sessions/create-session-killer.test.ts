@@ -97,7 +97,7 @@ test('it kills a live sub-session along with its parent', async () => {
   const parent = buildMockSession({
     id: toSessionID('s-parent'),
     name: 'wrangler',
-    state: 'running',
+    state: 'working',
     pty: local.spawnHarness({
       session: 's-parent',
       host: 's-parent',
@@ -113,7 +113,7 @@ test('it kills a live sub-session along with its parent', async () => {
   const child = buildMockSession({
     id: toSessionID('s-child'),
     name: 'worker',
-    state: 'running',
+    state: 'working',
     parent: toSessionID('s-parent'),
     pty: local.spawnHarness({
       session: 's-child',
@@ -153,14 +153,14 @@ test('it stops the revive of a sub-session that waits on its outdated harness al
   const parent = buildMockSession({
     id: toSessionID('s-r-parent'),
     name: 'wrangler',
-    state: 'running',
+    state: 'working',
     pty: null,
   });
 
   const child = buildMockSession({
     id: toSessionID('s-r-child'),
     name: 'worker',
-    state: 'running',
+    state: 'working',
     parent: toSessionID('s-r-parent'),
     pty: null,
   });
@@ -199,7 +199,7 @@ test('it forgets a dead parent with its dead sub-sessions and promotes the live 
   const live = buildMockSession({
     id: toSessionID('s-c-live'),
     name: 'live worker',
-    state: 'running',
+    state: 'working',
     parent: toSessionID('s-c-parent'),
     pty: local.spawnHarness({
       session: 's-c-live',
@@ -233,8 +233,8 @@ test('it keeps an exited sub-session on a host-destroying target when a second k
       }),
       buildMockExecutionTarget({
         id: 'box',
-        kind: 'imp-like',
-        identity: 'imp-like:test',
+        kind: 'remote-vm',
+        identity: 'remote-vm:test',
         provider: buildStubMemoryProvider({
           capabilities: { suspend: true, destroy: true },
           remote: true,
@@ -255,7 +255,7 @@ test('it keeps an exited sub-session on a host-destroying target when a second k
     name: 'remote worker',
     parent: toSessionID('s-parent'),
     target: 'box',
-    targetIdentity: 'imp-like:test',
+    targetIdentity: 'remote-vm:test',
     pty: null,
   });
 
@@ -273,8 +273,8 @@ test("it refuses to forget a session kept asleep inside its parent's host and ke
     targets: [
       buildMockExecutionTarget({
         id: 'box',
-        kind: 'imp-like',
-        identity: 'imp-like:test',
+        kind: 'remote-vm',
+        identity: 'remote-vm:test',
         provider: buildStubMemoryProvider({
           capabilities: { suspend: true, destroy: true },
           remote: true,
@@ -288,7 +288,7 @@ test("it refuses to forget a session kept asleep inside its parent's host and ke
       id: toSessionID('s-parent'),
       name: 'wrangler',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
       desired: 'sleep',
       vm: 'asleep',
       pty: null,
@@ -299,7 +299,7 @@ test("it refuses to forget a session kept asleep inside its parent's host and ke
       parent: toSessionID('s-parent'),
       hostKey: toSessionID('s-parent'),
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
       desired: 'sleep',
       vm: 'asleep',
       pty: null,
@@ -324,8 +324,8 @@ test("it forgets an exited session on its parent's host while that host is not a
     targets: [
       buildMockExecutionTarget({
         id: 'box',
-        kind: 'imp-like',
-        identity: 'imp-like:test',
+        kind: 'remote-vm',
+        identity: 'remote-vm:test',
         provider: buildStubMemoryProvider({
           capabilities: { suspend: true, destroy: true },
           remote: true,
@@ -339,7 +339,7 @@ test("it forgets an exited session on its parent's host while that host is not a
       id: toSessionID('s-parent'),
       name: 'wrangler',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
       vm: 'unknown',
       pty: null,
     }),
@@ -349,7 +349,7 @@ test("it forgets an exited session on its parent's host while that host is not a
       parent: toSessionID('s-parent'),
       hostKey: toSessionID('s-parent'),
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
       vm: 'unknown',
       pty: null,
     }),
@@ -374,8 +374,8 @@ test('it puts the host of a killed host owner to sleep and marks each session on
     targets: [
       buildMockExecutionTarget({
         id: 'box',
-        kind: 'imp-like',
-        identity: 'imp-like:test',
+        kind: 'remote-vm',
+        identity: 'remote-vm:test',
         provider: box,
       }),
     ],
@@ -385,9 +385,9 @@ test('it puts the host of a killed host owner to sleep and marks each session on
     buildMockSession({
       id: toSessionID('s-owner'),
       name: 'wrangler',
-      state: 'running',
+      state: 'working',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
       vm: 'awake',
       attachment: 'attached',
       pty: box.spawnHarness({
@@ -404,11 +404,11 @@ test('it puts the host of a killed host owner to sleep and marks each session on
     buildMockSession({
       id: toSessionID('s-guest'),
       name: 'guest',
-      state: 'running',
+      state: 'working',
       parent: toSessionID('s-owner'),
       hostKey: toSessionID('s-owner'),
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
       vm: 'awake',
       attachment: 'attached',
       pty: box.spawnHarness({
@@ -469,8 +469,8 @@ test('it refuses to kill a dead session on a target that destroys its host witho
     targets: [
       buildMockExecutionTarget({
         id: 'box',
-        kind: 'imp-like',
-        identity: 'imp-like:test',
+        kind: 'remote-vm',
+        identity: 'remote-vm:test',
         provider: buildStubMemoryProvider({
           capabilities: { suspend: true, destroy: true },
           remote: true,
@@ -484,7 +484,7 @@ test('it refuses to kill a dead session on a target that destroys its host witho
       id: toSessionID('s-dead'),
       name: 'dead',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
       pty: null,
     }),
   );
@@ -515,8 +515,8 @@ test('it destroys the host of a forgotten host owner and removes every session o
       }),
       buildMockExecutionTarget({
         id: 'box',
-        kind: 'imp-like',
-        identity: 'imp-like:test',
+        kind: 'remote-vm',
+        identity: 'remote-vm:test',
         provider: box,
       }),
     ],
@@ -527,7 +527,7 @@ test('it destroys the host of a forgotten host owner and removes every session o
       id: toSessionID('s-owner'),
       name: 'wrangler',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
       pty: null,
     }),
     buildMockSession({
@@ -535,7 +535,7 @@ test('it destroys the host of a forgotten host owner and removes every session o
       name: 'guest',
       hostKey: toSessionID('s-owner'),
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
       pty: null,
     }),
     buildMockSession({ id: toSessionID('s-other'), name: 'bystander', target: 'local', pty: null }),
@@ -578,7 +578,7 @@ test('it still waits on a harness a second kill ended while an earlier probe wai
 
   const session = buildMockSession({
     id: toSessionID('s-worker'),
-    state: 'running',
+    state: 'working',
     pty: local.spawnHarness(spec),
   });
 
@@ -598,7 +598,7 @@ test('it still waits on a harness a second kill ended while an earlier probe wai
   });
 
   session.pty = local.spawnHarness(spec);
-  session.state = 'running';
+  session.state = 'working';
 
   const [, second] = local.harnesses;
 
@@ -613,6 +613,60 @@ test('it still waits on a harness a second kill ended while an earlier probe wai
   const ended = await probing;
 
   expect(ended).toBeFalse();
+});
+
+test('it keeps a stopped session as ending while its process still runs after the harness reports an exit', async () => {
+  const local = buildStubMemoryProvider();
+
+  const ctx = await setupTest({
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: local,
+      }),
+    ],
+  });
+
+  const spawned = local.spawnHarness({
+    session: 's-worker',
+    host: 's-worker',
+    bin: 'claude',
+    args: [],
+    cwd: '/work/proj',
+    env: {},
+    cols: 80,
+    rows: 24,
+  });
+
+  const [stub] = local.harnesses;
+
+  invariant(stub !== undefined);
+
+  const waitForExit = mock(() => Promise.resolve(false));
+
+  const session = buildMockSession({
+    id: toSessionID('s-worker'),
+    state: 'working',
+    pty: { ...spawned, waitForExit, killForced: mock<() => void>() },
+  });
+
+  ctx.registry.sessions.push(session);
+  stub.holdExit();
+
+  await ctx.killer.kill(session.id, true);
+
+  stub.emitExit({ exitCode: 0 });
+
+  await waitFor(() => {
+    expect(waitForExit).toHaveBeenCalledTimes(2);
+  });
+
+  await Promise.resolve();
+  await Promise.resolve();
+
+  expect(ctx.killer.hasEndingHarness(session.id)).toBeTrue();
 });
 
 test('it leaves a dead session unchanged when the kill only stops', async () => {

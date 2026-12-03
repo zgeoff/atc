@@ -158,7 +158,7 @@ test('it leaves out an old Claude auth that sets placeholders, which only the ag
         'jev',
         {
           name: 'jev',
-          secret: 'jev-imp-agents',
+          secret: 'jev-remote-vm-agents',
           kind: 'custom',
           host: 'api.typesafe.ai',
           header: 'authorization',

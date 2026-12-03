@@ -32,25 +32,25 @@ test('it resolves with an event collected while it waits', async () => {
 
 test('it matches nested fields partially and resolves with the first match', async () => {
   const events: EventMsg[] = [
-    { version: PROTOCOL_V, ev: 'SessionState', session: { id: 's-1', state: 'running' } },
+    { version: PROTOCOL_V, ev: 'SessionState', session: { id: 's-1', state: 'working' } },
     {
       version: PROTOCOL_V,
       ev: 'SessionState',
-      session: { id: 's-1', state: 'needs_you', lastMsg: 'first' },
+      session: { id: 's-1', state: 'blocked', lastMsg: 'first' },
     },
     {
       version: PROTOCOL_V,
       ev: 'SessionState',
-      session: { id: 's-1', state: 'needs_you', lastMsg: 'second' },
+      session: { id: 's-1', state: 'blocked', lastMsg: 'second' },
     },
   ];
 
-  const found = await waitForEvent(events, { ev: 'SessionState', session: { state: 'needs_you' } });
+  const found = await waitForEvent(events, { ev: 'SessionState', session: { state: 'blocked' } });
 
   expect(found).toStrictEqual({
     version: PROTOCOL_V,
     ev: 'SessionState',
-    session: { id: 's-1', state: 'needs_you', lastMsg: 'first' },
+    session: { id: 's-1', state: 'blocked', lastMsg: 'first' },
   });
 });
 

@@ -8,23 +8,29 @@ import type {
   SessionLifecycle,
   SessionWorkspace,
 } from '@atcx/contract';
+import type { StatusRecord } from './types';
 
 export interface Session {
   id: SessionID;
   name: string;
   cwd: string;
-  kind: 'pty' | 'headless';
+  mode: 'pty' | 'headless';
 
   pty: HarnessHandle | null;
   state: SessionState;
-  unread: boolean;
+
+  // what the session waits for while it is blocked; unset when the cause is unknown
+  kind?: 'permission' | 'question' | 'auth';
+  progress?: number;
+
+  // the records the agent reported under its own, with an id; unset while it holds none
+  statusRecords?: readonly StatusRecord[];
+
+  // True once the agent has sent a valid status report. From then on the reports set the state,
+  // and the hooks and the screen leave it alone.
+  isStatusReporting?: boolean;
   lastMsg: string;
   lastDetail?: string;
-
-  permissionPending?: boolean;
-
-  // Kept out of the fleet row, since a revive brings the session back done.
-  turnFailed?: boolean;
   agentSessionID?: AgentSessionID;
   agent: AgentID;
   transcriptSource?: string;
@@ -79,7 +85,7 @@ export interface Session {
   bridgeEpoch: number;
 
   // The runtime auth revision the session's latest harness launched under;
-  // absent for a harness that takes no credential from impd's broker.
+  // absent for a harness that takes no credential from the VM host's broker.
   authRevision?: number;
 
   agentHome?: string | undefined;
@@ -92,5 +98,5 @@ export interface Session {
 
   // The state a restored session takes when its revive reattaches to an agent the host kept
   // running. A revive that starts a new agent leaves the session done.
-  reattachedState?: 'running' | 'needs_you' | 'done';
+  reattachedState?: 'working' | 'blocked' | 'done' | 'error';
 }

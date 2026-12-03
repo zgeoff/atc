@@ -24,6 +24,7 @@ import type { ExecutionTarget } from '../fleet/build-execution-targets';
 import { createSessionFleetWriter } from '../fleet/create-session-fleet-writer';
 import { createSessionRestorer } from '../fleet/create-session-restorer';
 import type { SessionRestorer } from '../fleet/create-session-restorer';
+import { applySessionState } from './apply-session-state';
 import { collectSessionDescriptors } from './collect-session-descriptors';
 import { createHarnessFates } from './create-harness-fates';
 import type { HarnessFates } from './create-harness-fates';
@@ -45,9 +46,12 @@ import type { Session } from './session';
 import type { MessageBridgeLaunch, SessionCallbacks } from './session-callbacks';
 import type { SessionChanges } from './session-changes';
 import type { SessionEventKind } from './session-event-kind';
+import type { StatusRecord } from './types';
 import { updateSession } from './update-session';
 import { updateSessionAttention } from './update-session-attention';
 import { updateSessionScope } from './update-session-scope';
+import { updateSessionStatus } from './update-session-status';
+import { updateSessionStatusRecords } from './update-session-status-records';
 import { updateSessionSurfaceState } from './update-session-surface-state';
 import { yankSessionHeadless } from './yank-session-headless';
 
@@ -98,7 +102,7 @@ export interface SessionManager {
 
   sessions: Session[];
 
-  focusedId: SessionID | null;
+  readonly watchedIDs: Set<SessionID>;
 
   readonly hasScreenDetector: boolean;
 
@@ -116,6 +120,8 @@ export interface SessionManager {
 
   readonly findProvider: (session: Session) => ExecutionProvider | null;
   readonly findAdapter: (id: AgentID) => AgentAdapter | null;
+  readonly findSessionAdapter: (session: Session) => AgentAdapter | null;
+  readonly replaceAdapters: (adapters: readonly AgentAdapter[]) => void;
   readonly collectAdapters: () => AgentAdapter[];
   readonly isLocalTarget: (target: string) => boolean;
   readonly hasHostLifecycle: (target: string) => boolean;
@@ -183,11 +189,13 @@ export interface SessionManager {
 
   readonly updateAttention: (
     id: SessionID,
-    state: 'needs_you' | 'running' | 'done',
+    state: 'blocked' | 'working' | 'done',
     message: string,
   ) => boolean;
 
-  readonly focused: Session | null;
+  readonly updateStatus: (id: SessionID, root: StatusRecord) => boolean;
+  readonly updateStatusRecords: (id: SessionID, children: readonly StatusRecord[]) => boolean;
+
   readonly collectDescriptors: () => SessionDescriptor[];
   readonly applyHook: (hookEvent: HookEvent, previous?: unknown) => HookPlan | null;
   readonly planResumeCommand: (id: SessionID) => ResumeCommand;
@@ -206,6 +214,7 @@ interface CreateSessionManagerOptions {
   readonly adapters?: readonly AgentAdapter[] | undefined;
   readonly targets?: readonly ExecutionTarget[] | undefined;
   readonly targetErrors?: readonly TargetConfigError[] | undefined;
+  readonly legacyBrokerPlaceholders: readonly string[];
   readonly events?: SessionManagerEvents | undefined;
 }
 
@@ -282,6 +291,7 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
     rollback,
     store: options.store,
     callbacks,
+    legacyBrokerPlaceholders: options.legacyBrokerPlaceholders,
   });
 
   const restorer = createSessionRestorer({ registry, fleet, callbacks });
@@ -382,12 +392,8 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
       registry.sessions = sessions;
     },
 
-    get focusedId(): SessionID | null {
-      return registry.focusedId;
-    },
-
-    set focusedId(id: SessionID | null) {
-      registry.focusedId = id;
+    get watchedIDs(): Set<SessionID> {
+      return registry.watchedIDs;
     },
 
     get hasScreenDetector(): boolean {
@@ -410,6 +416,12 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
     findProvider: (session) => registry.findProvider(session),
 
     findAdapter: (id) => registry.findAdapter(id),
+
+    findSessionAdapter: (session) => registry.findSessionAdapter(session),
+
+    replaceAdapters: (list) => {
+      registry.replaceAdapters(list);
+    },
 
     collectAdapters: () => registry.collectAdapters(),
 
@@ -502,11 +514,17 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
     updateAttention: (id, state, message) =>
       updateSessionAttention({ registry, fleet, callbacks }, id, state, message),
 
-    get focused(): Session | null {
-      return registry.sessions.find((session) => session.id === registry.focusedId) ?? null;
-    },
+    updateStatus: (id, root) => updateSessionStatus({ registry, fleet, callbacks }, id, root),
 
-    collectDescriptors: () => collectSessionDescriptors(registry, options.store),
+    updateStatusRecords: (id, children) =>
+      updateSessionStatusRecords({ registry, fleet, callbacks }, id, children),
+
+    collectDescriptors: () =>
+      collectSessionDescriptors(
+        registry,
+        options.store,
+        (id) => harnesses.unconfirmedEnds.has(id) || killer.hasEndingHarness(id),
+      ),
 
     applyHook: (hookEvent, previous) => hooks.applyHook(hookEvent, previous),
 
@@ -519,20 +537,14 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
         return;
       }
 
-      session.unread = false;
       session.lastAttachedAt = clock.now();
       void fleet.tryWriteFleet(session.id);
 
-      // A prompt that is still pending flags the session again on the next notification. A failed
-      // turn leaves the agent idle at its prompt, so that session is done.
-      if (session.state === 'needs_you' && session.turnFailed === true) {
-        session.state = 'done';
-      } else if (session.state === 'needs_you') {
-        session.state = 'running';
-        session.lastMsg = 'attached';
+      // Only a finished turn waits for the owner to look. A blocked or failed session keeps its
+      // state until its wait ends or the next prompt.
+      if (session.state === 'done') {
+        applySessionState(session, 'idle');
       }
-
-      session.turnFailed = false;
 
       onEvent('state', session);
 
@@ -543,7 +555,9 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
       const session = registry.sessions.find((x) => x.id === id);
 
       if (session) {
-        session.unread = false;
+        if (session.state === 'done') {
+          applySessionState(session, 'idle');
+        }
 
         onEvent('state', session);
       }

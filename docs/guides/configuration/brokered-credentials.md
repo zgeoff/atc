@@ -37,8 +37,9 @@ host's side, to requests an imp sends to the backend. The config holds secret na
 A variable that atc or your config sets in place of a credential holds `broker-placeholder`; impd's
 own `github` variables, below, hold impd's value. impd sets the credential header on each request it
 brokers, whatever the header held, so the placeholder only gets a tool past its own check for a
-credential. atc reads `imp-broker-placeholder` as `broker-placeholder`, and the daemon prints a
-deprecation warning when it starts with a config that holds that value.
+credential. An older config may hold `imp-broker-placeholder`, which the imp plugin declares as a
+legacy value. atc reads it as `broker-placeholder`, and the daemon prints a deprecation warning when
+it starts with a config that holds it.
 
 Each profile in `authProfiles` holds a reference to a secret impd holds and the rule impd applies
 with it:
@@ -81,7 +82,8 @@ select the profile beside the model's:
 ```
 
 impd sets `GH_TOKEN` and `GITHUB_TOKEN` to `imp-broker-placeholder` in the session, so `gh` and
-`git` run with no sign-in, and the token stays on the host. atc takes the hosts and headers of a
+`git` run with no sign-in, and the token stays on the host. That value is impd's own setting, not a
+config value, so the deprecation warning does not apply to it. atc takes the hosts and headers of a
 `github` secret from impd when a session launches. The launch fails with `auth_secret_mismatch` when
 another selected profile sends its secret to one of those hosts.
 
@@ -184,10 +186,11 @@ The daemon starts without an agent entry that has one of these faults, and print
 - Two of the profiles the entry reaches set `logs` to `true`.
 - A profile the entry reaches sets `logs` to `true`, and the entry's `env`, `settings.env` or
   `auth.placeholderEnv` sets one of the four variables.
-- One profile the entry reaches sets `logs` to `true`, and another sets one of the four variables in
-  its `env`.
-- A profile the entry selects sets `logs` to `true` and one of the four variables in its own `env`.
-  The daemon drops that profile and prints why, so the entry has a profile that does not resolve.
+- A profile the entry reaches sets `logs` to `true`, and the `env` of a profile it reaches sets
+  `OTEL_EXPORTER_OTLP_ENDPOINT`. Of the four variables, only this one can pass the profile `env`
+  rules above, because the other three hold values that are neither `broker-placeholder` nor the
+  profile's host. When the same profile sets both, the daemon drops that profile and prints why, so
+  the entry has a profile that does not resolve.
 
 Without `telemetry`, you can still set the four variables by hand: `OTEL_EXPORTER_OTLP_ENDPOINT` in
 the profile's `env`, and the other three in the entry's `env`. Claude Code then sends its log

@@ -175,7 +175,7 @@ async function readFailedRows(
       pending ||= !outcome.restored;
     } else if (
       !row.exited &&
-      !(session['alive'] === true && session['kind'] === 'pty') &&
+      !(session['alive'] === true && session['mode'] === 'pty') &&
       typeof session['restoreRefusal'] === 'string'
     ) {
       failed.push({
@@ -183,7 +183,7 @@ async function readFailedRows(
         id: row.id,
         reason: `restore refused (${session['restoreRefusal']}): ${String(session['lastMsg'])}`,
       });
-    } else if (!row.exited && !(session['alive'] === true && session['kind'] === 'pty')) {
+    } else if (!row.exited && !(session['alive'] === true && session['mode'] === 'pty')) {
       failed.push({
         name: row.name,
         id: row.id,

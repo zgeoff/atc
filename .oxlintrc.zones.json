@@ -48,6 +48,13 @@
           "daemon-workspace": ["packages/daemon/src/workspace/**"],
           "daemon-testing": ["packages/daemon/src/test-utils/**", "packages/daemon/test-utils/**"],
 
+          // the local execution provider's stand-in, which a front end's tests use as a target of
+          // a daemon
+          "execution-local-test-utils": [
+            "packages/execution/local/src/test-utils/**",
+            "packages/execution/local/test-utils/**"
+          ],
+
           // the MCP tools serve stdio and HTTP alike, so they reach nothing of
           // the authorization server that guards HTTP
           "mcp-tools": ["packages/mcp/src/tools/**"],
@@ -63,8 +70,7 @@
           "tests": [
             "**/*.test.{ts,tsx,js,mjs}",
             "packages/**/src/test-utils/**",
-            "e2e/**",
-            "integration/**",
+            "packages/app/e2e/**",
             "scripts/**"
           ],
 
@@ -101,8 +107,7 @@
             "packages/daemon/src/sessions/{create-screen-model,read-emulator-internals,find-cell-link,serialize-link-runs,render-pen,read-state-replay}.ts",
             "packages/tui/src/emulator/**"
           ],
-          "e2e": ["e2e/**"],
-          "integration": ["integration/**"],
+          "e2e": ["packages/app/e2e/**"],
           "scripts": ["scripts/**"],
           "mods": ["mods/**"]
         },
@@ -129,9 +134,7 @@
         ],
         // a package name with no entry for the subpath, a deep import into a
         // package's src/, and a computed specifier all fail here
-        "unresolved": [
-          { "name": "entry-points", "from": ["packages", "e2e", "integration", "scripts"] }
-        ],
+        "unresolved": [{ "name": "entry-points", "from": ["packages", "scripts"] }],
         "selfImports": [
           {
             "name": "self-import",
@@ -233,6 +236,7 @@
               "config",
               "daemon-testing",
               "plugin-api-test-utils",
+              "execution-local-test-utils",
               "store-test-utils"
             ],
             "allowWithin": "packages/*"
@@ -332,7 +336,7 @@
             "modules": ["@anthropic-ai/claude-agent-sdk"],
             "allow": ["claude-sdk-files"]
           },
-          // tests, e2e journeys, and integration flows open a state database to
+          // tests and e2e journeys open a state database to
           // check what a run wrote; the authorization server takes the
           // connection the app opens for it
           {

@@ -56,7 +56,7 @@ async function setupTest(config: SetupTestConfig) {
     now: () => 0,
   });
 
-  const authBinder = createRuntimeAuthBinder(store);
+  const authBinder = createRuntimeAuthBinder(store, []);
   const stopMessageBridge = mock(() => Promise.resolve());
 
   const startMessageBridge = mock<SessionCallbacks['startMessageBridge']>(() =>
@@ -110,7 +110,17 @@ async function setupTest(config: SetupTestConfig) {
 
   const harnesses = createSessionHarnesses({ registry, fleet, killer, callbacks });
   const rollback = createSpawnRollback({ registry, fleet, claims, harnesses, callbacks });
-  const auth = createAuthSetup({ registry, fleet, claims, harnesses, rollback, store, callbacks });
+
+  const auth = createAuthSetup({
+    registry,
+    fleet,
+    claims,
+    harnesses,
+    rollback,
+    store,
+    callbacks,
+    legacyBrokerPlaceholders: [],
+  });
 
   const spawner = createSessionSpawner({
     registry,
@@ -157,7 +167,7 @@ test('it lists a running session and starts its harness on the local target', as
   });
 
   expect(ctx.registry.sessions).toMatchObject([
-    { name: 'work', cwd: ctx.directory, state: 'running' },
+    { name: 'work', cwd: ctx.directory, state: 'working' },
   ]);
 
   expect(provider.harnesses).toHaveLength(1);
@@ -765,7 +775,7 @@ test('it gives a sub-session on a target without host lifecycle a host of its ow
   ctx.registry.sessions.push(
     buildMockSession({
       id: toSessionID('s-parent'),
-      state: 'running',
+      state: 'working',
       target: 'local',
       targetIdentity: 'local-pty:test',
       hostKey: toSessionID('s-parent'),
@@ -790,10 +800,10 @@ test("it runs a sub-session on its parent's host on a target with host lifecycle
     adapters: [buildStubHarnessAdapter()],
     targets: [
       buildMockExecutionTarget({
-        id: 'imp',
-        identity: 'imp:test',
+        id: 'remote-vm',
+        identity: 'remote-vm:test',
         provider: buildStubMemoryProvider({
-          kind: 'imp',
+          kind: 'remote-vm',
           capabilities: { suspend: true, destroy: true },
         }),
       }),
@@ -803,9 +813,9 @@ test("it runs a sub-session on its parent's host on a target with host lifecycle
   ctx.registry.sessions.push(
     buildMockSession({
       id: toSessionID('s-parent'),
-      state: 'running',
-      target: 'imp',
-      targetIdentity: 'imp:test',
+      state: 'working',
+      target: 'remote-vm',
+      targetIdentity: 'remote-vm:test',
       hostKey: toSessionID('s-parent-host'),
     }),
   );
@@ -818,7 +828,7 @@ test("it runs a sub-session on its parent's host on a target with host lifecycle
     rows: 24,
     parent: toSessionID('s-parent'),
     id: toSessionID('s-child'),
-    target: 'imp',
+    target: 'remote-vm',
   });
 
   expect(session.hostKey).toBe(toSessionID('s-parent-host'));

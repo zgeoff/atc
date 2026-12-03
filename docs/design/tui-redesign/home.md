@@ -78,7 +78,7 @@ type Wordmark = { kind: 'outline'; size: 's10' | 'xs8' } | { kind: 'bitmap' } | 
 - The fleet line reads `<n> sessions` (`1 session` for one, `no sessions` for none), then
   `  ·  ◆ <k> need you` when `k > 0`. `<n>` counts the sessions that the
   [session list](../../architecture/tui/session-list.md) shows, and `k` counts those in the
-  `needs_you` state. The two numbers are bold, `◆ <k>` is amber (`#f0b45a`), and the words are dim.
+  `blocked` state. The two numbers are bold, `◆ <k>` is amber (`#f0b45a`), and the words are dim.
 - When the fleet line is wider than the window, it drops the `◆ <k> need you` part first, then cuts
   `<n> sessions` with `…`.
 - The keys form two columns: each key right-aligned in bold blue (`#7aa2f7`), then two spaces, then

@@ -6,6 +6,7 @@ import { toDaemonID, toSessionID } from '@atcx/contract';
 import type { ExecutionTarget } from '../fleet/build-execution-targets';
 import { createSessionRegistry } from '../sessions/create-session-registry';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
+import { buildStubBrokeredAgentAdapter } from '../test-utils/build-stub-brokered-agent-adapter';
 import { buildStubGuestFilesProvider } from '../test-utils/build-stub-guest-files-provider';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
@@ -38,6 +39,7 @@ function setupTest(config: SetupConfig) {
       log: mock<() => void>(),
       findAuthBinder: () => null,
     },
+    legacyBrokerPlaceholders: [],
   });
 
   return { registry, auth };
@@ -76,6 +78,54 @@ test('it refuses an agent that starts only behind the broker on a target that re
   expect(() => {
     ctx.auth.requireAgentTarget('glm', 'remote');
   }).toThrow(expect.objectContaining({ code: 'auth_target_unsupported' }));
+});
+
+test('it refuses a brokered agent on a target the registry does not hold', () => {
+  const glm = buildStubBrokeredAgentAdapter({
+    id: 'glm',
+    brokerRequired: true,
+    isSelected: () => true,
+  });
+
+  const ctx = setupTest({ adapters: [glm], targets: [] });
+
+  expect(() => {
+    ctx.auth.requireAgentTarget('glm', 'local');
+  }).toThrow(expect.objectContaining({ code: 'auth_target_unsupported' }));
+});
+
+test('it passes an agent that takes the broker credential only where a broker is on a target that reaches none', () => {
+  const subscription = buildStubBrokeredAgentAdapter({
+    id: 'subscription',
+    brokerRequired: false,
+    isSelected: () => true,
+  });
+
+  const ctx = setupTest({
+    adapters: [subscription],
+    targets: [buildMockExecutionTarget({ id: 'local', provider: buildStubMemoryProvider() })],
+  });
+
+  expect(() => {
+    ctx.auth.requireAgentTarget('subscription', 'local');
+  }).not.toThrow();
+});
+
+test('it resolves no harness auth for an agent that takes the broker credential only where a broker is on a target that reaches none', () => {
+  const subscription = buildStubBrokeredAgentAdapter({
+    id: 'subscription',
+    brokerRequired: false,
+    isSelected: () => true,
+  });
+
+  const provider = buildStubMemoryProvider();
+
+  const ctx = setupTest({
+    adapters: [subscription],
+    targets: [buildMockExecutionTarget({ id: 'local', provider })],
+  });
+
+  expect(ctx.auth.resolveHarnessAuth(subscription, provider, 'local')).toBeNull();
 });
 
 test('it resolves no harness auth for an agent with no auth selection', () => {

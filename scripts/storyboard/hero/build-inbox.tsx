@@ -1,9 +1,8 @@
 import type { StoryNode } from '@zgeoff/storyboard';
-import { CUT_S, FADE_S, UNIT_S } from './constants.ts';
+import { CUT_S, FADE_S, INBOX, INBOX_FIRST_ROW_Y, UNIT_S } from './constants.ts';
 import { Flash } from './flash.tsx';
-import { Ambient, Def, defineHost, getColor, getID, getURL } from './kit.ts';
+import { kit } from './kit.ts';
 import type { TokenName } from './kit.ts';
-import { INBOX, INBOX_FIRST_ROW_Y } from './layout.ts';
 import { Show } from './show.tsx';
 import { times } from './times.ts';
 import { Track } from './track.tsx';
@@ -22,7 +21,7 @@ const SETTLE_S = 0.7 * FADE_S;
 
 // The inbox that floats above the tower: one row for each agent, and the gate that waits for a
 // person. It is a host, so that a change can make it the acting part.
-export const buildInbox = defineHost<undefined, never>({
+export const buildInbox = kit.defineHost<undefined, never>({
   name: 'Inbox',
   render: () => <Panel />,
 });
@@ -30,13 +29,13 @@ export const buildInbox = defineHost<undefined, never>({
 function Panel() {
   return (
     <>
-      <Def>
-        <clipPath id={getID('feedClip')}>
+      <kit.Def>
+        <clipPath id={kit.getID('feedClip')}>
           <rect x={PX} y={PY + 31} width={PW} height={ROW_Y + 2 * ROW_H + 13 - PY - 31} />
         </clipPath>
-      </Def>
+      </kit.Def>
       <g>
-        <Ambient
+        <kit.Ambient
           attribute="transform"
           transform="translate"
           periodS={5}
@@ -78,7 +77,7 @@ function Panel() {
           />
           {renderFrame()}
           {renderHeader()}
-          <g clip-path={getURL('feedClip')}>
+          <g clip-path={kit.getURL('feedClip')}>
             {renderRow({ name: 'builder-api', event: 'working', tone: 'dimText', slot: 0 })}
             {renderRow({ name: 'orchestrator', event: 'online', tone: 'dimText', slot: 1 })}
             {renderLandedRow()}
@@ -102,9 +101,9 @@ function renderFrame() {
         width={PW}
         height={PH}
         rx={12}
-        fill={getColor('panel')}
+        fill={kit.getColor('panel')}
         fill-opacity={0.95}
-        stroke={getColor('white')}
+        stroke={kit.getColor('white')}
         stroke-opacity={0.1}
       />
       <rect
@@ -114,12 +113,12 @@ function renderFrame() {
         height={PH}
         rx={12}
         fill="none"
-        stroke={getColor('amber')}
+        stroke={kit.getColor('amber')}
         stroke-width={1.8}
         opacity={0}
       >
         <Show from={times.needLanded} to={times.clear} />
-        <Ambient attribute="stroke-opacity" periodS={1} values={[1, 0.45, 1]} />
+        <kit.Ambient attribute="stroke-opacity" periodS={1} values={[1, 0.45, 1]} />
       </rect>
       <rect
         x={PX}
@@ -128,7 +127,7 @@ function renderFrame() {
         height={PH}
         rx={12}
         fill="none"
-        stroke={getColor('green')}
+        stroke={kit.getColor('green')}
         stroke-width={1.8}
         opacity={0}
       >
@@ -160,7 +159,7 @@ function renderHeader() {
     <>
       <g
         fill="none"
-        stroke={getColor('text')}
+        stroke={kit.getColor('text')}
         stroke-width={1.4}
         stroke-linejoin="round"
         stroke-linecap="round"
@@ -173,7 +172,7 @@ function renderHeader() {
       <text x={PX + 28} y={textY} class="name">
         inbox
       </text>
-      <text x={EVENT_X} y={textY} class="status" text-anchor="end" fill={getColor('dimText')}>
+      <text x={EVENT_X} y={textY} class="status" text-anchor="end" fill={kit.getColor('dimText')}>
         <Track
           when={times.eventLanded}
           attribute="opacity"
@@ -189,7 +188,7 @@ function renderHeader() {
         y={textY}
         class="status"
         text-anchor="end"
-        fill={getColor('dimText')}
+        fill={kit.getColor('dimText')}
         opacity={0}
       >
         <Show from={times.eventLanded} to={times.needLanded} />
@@ -209,7 +208,7 @@ function renderHeader() {
         y={textY}
         class="status"
         text-anchor="end"
-        fill={getColor('amber')}
+        fill={kit.getColor('amber')}
         font-weight={700}
         opacity={0}
       >
@@ -220,7 +219,7 @@ function renderHeader() {
         y={textY}
         class="status"
         text-anchor="end"
-        fill={getColor('green')}
+        fill={kit.getColor('green')}
         font-weight={700}
         opacity={0}
       >
@@ -232,7 +231,7 @@ function renderHeader() {
         y1={PY + 30}
         x2={PX + PW}
         y2={PY + 30}
-        stroke={getColor('white')}
+        stroke={kit.getColor('white')}
         stroke-opacity={0.08}
       />
     </>
@@ -259,8 +258,14 @@ function renderRow(props: RowProps) {
   return (
     <g>
       <Track when={times.eventLanded} attribute="transform" transform="translate" keys={keys} />
-      <circle cx={BAR_X} cy={ROW_Y} r={3.5} fill={getColor(props.tone)} />
-      <text x={EVENT_X} y={ROW_Y + 4} class="rowev" text-anchor="end" fill={getColor(props.tone)}>
+      <circle cx={BAR_X} cy={ROW_Y} r={3.5} fill={kit.getColor(props.tone)} />
+      <text
+        x={EVENT_X}
+        y={ROW_Y + 4}
+        class="rowev"
+        text-anchor="end"
+        fill={kit.getColor(props.tone)}
+      >
         {props.event}
       </text>
       <text x={PX + 26} y={ROW_Y + 4} class="row">
@@ -334,14 +339,14 @@ function renderLandedRow() {
           ]}
         />
       </Band>
-      <circle cx={BAR_X} cy={ROW_Y} r={3.5} fill={getColor('violet')} />
-      <circle cx={BAR_X} cy={ROW_Y} r={3.5} fill={getColor('amber')} opacity={0}>
+      <circle cx={BAR_X} cy={ROW_Y} r={3.5} fill={kit.getColor('violet')} />
+      <circle cx={BAR_X} cy={ROW_Y} r={3.5} fill={kit.getColor('amber')} opacity={0}>
         <Show from={times.needLanded} to={times.clear} />
       </circle>
-      <circle cx={BAR_X} cy={ROW_Y} r={3.5} fill={getColor('green')} opacity={0}>
+      <circle cx={BAR_X} cy={ROW_Y} r={3.5} fill={kit.getColor('green')} opacity={0}>
         <Show from={times.clear} />
       </circle>
-      <text x={EVENT_X} y={ROW_Y + 4} class="rowev" text-anchor="end" fill={getColor('violet')}>
+      <text x={EVENT_X} y={ROW_Y + 4} class="rowev" text-anchor="end" fill={kit.getColor('violet')}>
         <Track
           when={times.needLanded}
           attribute="opacity"
@@ -357,7 +362,7 @@ function renderLandedRow() {
         y={ROW_Y + 4}
         class="rowev"
         text-anchor="end"
-        fill={getColor('amber')}
+        fill={kit.getColor('amber')}
         font-weight={700}
         opacity={0}
       >
@@ -384,7 +389,7 @@ function renderLandedRow() {
         y={ROW_Y + 4}
         class="rowev"
         text-anchor="end"
-        fill={getColor('green')}
+        fill={kit.getColor('green')}
         opacity={0}
       >
         <Track
@@ -425,7 +430,7 @@ function Band(props: BandProps) {
       width={PW - 12}
       height={21}
       rx={6}
-      fill={getColor(props.tone)}
+      fill={kit.getColor(props.tone)}
       opacity={0}
     >
       {props.children}
@@ -446,7 +451,7 @@ function renderVeil() {
   ];
 
   return (
-    <rect x={PX} y={PY} width={PW} height={PH} rx={12} fill={getColor('veil')} opacity={0.6}>
+    <rect x={PX} y={PY} width={PW} height={PH} rx={12} fill={kit.getColor('veil')} opacity={0.6}>
       <Track when={times.eventLanded} attribute="opacity" keys={lit} />
       <Track when={times.askLine} attribute="opacity" keys={dim} />
       <Track when={times.needLanded} attribute="opacity" keys={lit} />

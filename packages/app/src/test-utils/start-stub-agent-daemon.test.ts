@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { LOCAL_TARGET } from '@atc/config';
 import { getRecord } from '@atc/core/test-utils/get-record';
+import { getRecords } from '@atc/core/test-utils/get-records';
 import { getString } from '@atc/core/test-utils/get-string';
 import { waitForEvent } from '@atc/protocol/test-utils/wait-for-event';
 import { startStubAgentDaemon } from './start-stub-agent-daemon';
@@ -17,7 +19,7 @@ test('it binds a Claude session that reports its start through the stand-in', as
 
   const changed = await waitForEvent(stub.daemon.events, {
     ev: 'SessionState',
-    session: { state: 'needs_you' },
+    session: { state: 'blocked' },
   });
 
   expect(changed).toMatchObject({
@@ -55,7 +57,7 @@ test('it refuses a message to a started session without a tap once the grace it 
 
   const id = getString(getRecord(ok, 'session'), 'id');
 
-  await waitForEvent(stub.daemon.events, { ev: 'SessionState', session: { state: 'needs_you' } });
+  await waitForEvent(stub.daemon.events, { ev: 'SessionState', session: { state: 'blocked' } });
 
   expect(
     stub.daemon.client.sendRequest('session.message', { session: id, text: 'hello' }),
@@ -74,7 +76,20 @@ test('it registers the agents the config builds from the stand-in executables', 
     rows: 24,
   });
 
-  await waitForEvent(stub.daemon.events, { ev: 'SessionState', session: { state: 'needs_you' } });
+  await waitForEvent(stub.daemon.events, { ev: 'SessionState', session: { state: 'blocked' } });
 
   expect(stub.agents.sessions.map((session) => session.kind)).toStrictEqual(['grok']);
+});
+
+test('it builds the targets it is given', async () => {
+  const stub = await startStubAgentDaemon({
+    targets: [LOCAL_TARGET, { id: 'other', provider: 'local-pty', options: {} }],
+  });
+
+  const listed = await stub.daemon.client.sendRequest('agents.list');
+
+  expect(getRecords(listed, 'targets').map((target) => target['id'])).toStrictEqual([
+    'local',
+    'other',
+  ]);
 });

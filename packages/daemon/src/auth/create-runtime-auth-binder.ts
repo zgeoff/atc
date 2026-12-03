@@ -94,6 +94,7 @@ export interface RuntimeAuthBinder {
 
 export function createRuntimeAuthBinder(
   store: RuntimeAuthStore,
+  legacyBrokerPlaceholders: readonly string[],
   now: () => number = systemClock.now,
 ): RuntimeAuthBinder {
   const withHostLock = makeKeyedLock();
@@ -311,7 +312,7 @@ export function createRuntimeAuthBinder(
 
         const isChanged =
           row.bindingHash !== binding.hash &&
-          buildStoredBindingHash(row.bindingJSON) !== binding.hash;
+          buildStoredBindingHash(row.bindingJSON, legacyBrokerPlaceholders) !== binding.hash;
 
         const plan = planBindingVerify(row, isChanged, rebind !== null);
 

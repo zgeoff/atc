@@ -3,6 +3,7 @@ import type { SessionID } from '@atcx/contract';
 import { formatAuthNotice } from '../auth/format-auth-notice';
 import type { BridgeBinding } from '../auth/is-binding-current';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
+import { applySessionState } from './apply-session-state';
 import type { SessionKiller } from './create-session-killer';
 import type { SessionRegistry } from './create-session-registry';
 import { HARNESS_EXIT_TRANSITIONS } from './harness-exit-transitions';
@@ -15,7 +16,7 @@ export interface SpawnReadied {
 }
 
 interface SessionHarnessesDeps {
-  readonly registry: Pick<SessionRegistry, 'sessions' | 'focusedId' | 'findProvider'>;
+  readonly registry: Pick<SessionRegistry, 'sessions' | 'watchedIDs' | 'findProvider'>;
   readonly fleet: Pick<SessionFleetWriter, 'emitChange' | 'tryWriteFleet'>;
   readonly killer: Pick<SessionKiller, 'updateSuspended'>;
   readonly callbacks: Pick<SessionCallbacks, 'onOutput' | 'onEvent' | 'onProcessEnded' | 'log'>;
@@ -173,9 +174,8 @@ export function createSessionHarnesses(deps: SessionHarnessesDeps): SessionHarne
 
         // a session mid-handoff keeps its headless state, since its terminal
         // dying is expected there
-        if (session.kind === 'pty' && session.state !== 'exited') {
-          session.state = 'exited';
-          session.unread = registry.focusedId !== session.id;
+        if (session.mode === 'pty' && session.state !== 'exited') {
+          applySessionState(session, 'exited');
 
           session.lastMsg = transition.takesDetail
             ? (exit.detail ?? transition.message)

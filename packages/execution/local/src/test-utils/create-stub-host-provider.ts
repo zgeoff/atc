@@ -5,7 +5,7 @@ export function createStubHostProvider(): ExecutionProvider {
   const local = createLocalPTYProvider();
 
   return {
-    kind: 'imp-like',
+    kind: 'remote-vm',
     remote: false,
     capabilities: { ...local.capabilities, suspend: true, destroy: true },
     prepareHost: () => Promise.resolve(),

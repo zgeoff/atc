@@ -6,6 +6,11 @@
     "es2024": true
   },
   "rules": {
+    // storyboard loads each scene's tokens.ts and scene.tsx by name, through their default export
+    "zgeoff/file-named-for-export": [
+      "error",
+      { "loaderFiles": [{ "files": ["scripts/storyboard/*/{tokens.ts,scene.tsx}"] }] }
+    ],
     // Bun's synchronous spawn can lose a child's exit and spin its caller
     // forever (oven-sh/bun#34069); an async spawn keeps the caller's event
     // loop and its timeouts alive. The property rule catches access and
@@ -51,8 +56,7 @@
         "allow": ["jest-extended", "**/augment-bun-test.ts", "./point-bun-pty-at-copy"]
       }
     ],
-    "zgeoff/feature-folders": "error",
-    "zgeoff/file-named-for-export": "error"
+    "zgeoff/feature-folders": "error"
   },
   "overrides": [
     {
@@ -62,8 +66,7 @@
       "files": [
         "**/*.test.ts",
         "packages/**/src/test-utils/**",
-        "e2e/**",
-        "integration/**",
+        "packages/app/e2e/**",
         "scripts/**"
       ],
       "rules": {
@@ -78,99 +81,22 @@
       }
     },
     {
-      // @zgeoff/storyboard sets the shape of a scene folder: its two suites sit beside no module and
-      // call one function at module level, and tokens.ts, kit.ts and scene.tsx export what a call
-      // returns
-      "files": ["scripts/storyboard/**"],
-      "rules": {
-        "zgeoff/test-beside-module": "off",
-        "zgeoff/setup-test-only": "off",
-        "zgeoff/file-named-for-export": "off",
-        "zgeoff/no-pick-destructuring": "off"
-      }
-    },
-    {
-      // an integration flow crosses packages, so no one module sits beside it
-      "files": ["integration/**"],
-      "rules": { "zgeoff/test-beside-module": "off" }
-    },
-    {
-      // the generic packages name no execution provider in their text
-      "files": ["packages/**"],
+      // the generic packages name no execution provider in their text; the imp execution plugin,
+      // and the app files that ship it or test it, must, so these globs leave them out. A plugin
+      // module's test sits beside it, so each plugin test file is left out with it.
+      "files": [
+        "packages/[!a]*/src/**",
+        "packages/{harnesses,sources}/*/**",
+        "packages/execution/{docker,local,sprites}/**",
+        "packages/app/src/*.ts",
+        "packages/app/src/{agents,auth,config,daemon,daemon-connection,events,gateway,mcp,message-get,remote-daemon,send,service-token,sources,test-utils,tui,workspaces}/**",
+        "packages/app/src/cli/{build,create,format,process,run-atc,run-command,types}*",
+        "packages/app/src/cli/run-session-action.ts",
+        "packages/app/src/plugins/{build-harness-plugins,build-shipped-daemon-options,create-plugin-contract,create-provider-state-dir,create-shipped-execution-provider,load-execution-plugins,load-shipped-config,pick-provider-state-dir,run-shipped-config-migrate,shipped-harness-plugins,types}.ts"
+      ],
       "rules": {
         "zgeoff/no-restricted-words": ["error", { "words": ["imp", "impd", "impz"] }]
       }
-    },
-    {
-      // the imp execution plugin and the composition
-      // root that ships the plugin may name imp
-      "files": ["packages/execution/**", "packages/app/src/plugins/shipped-execution-plugins.ts"],
-      "rules": { "zgeoff/no-restricted-words": "off" }
-    },
-    {
-      // the deprecation code reads the old broker placeholder, which names imp
-      "files": ["packages/config/src/config-file/build-current-placeholder-config.ts"],
-      "rules": { "zgeoff/no-restricted-words": "off" }
-    },
-    {
-      // GEO-1286 cleans the imp words out of these files; each follow-up
-      // removes the files it cleans
-      "files": [
-        "packages/app/src/config/build-migrated-config.test.ts",
-        "packages/tui/src/overlay/collect-target-picks.test.ts",
-        "packages/tui/src/overlay/collect-target-picks.ts",
-        "packages/tui/src/picker/create-spawn-picker.test.ts",
-        "packages/tui/src/fleet/to-mirror-session.test.ts",
-        "packages/tui/src/terminal/draw-overlay.test.ts",
-        "packages/tui/src/client/xstate-stopped-actor.test.ts",
-        "packages/gateway/src/ids/build-gateway-error.test.ts",
-        "e2e/mcp-run-tool.test.ts",
-        "packages/app/src/plugins/create-shipped-execution-provider.test.ts",
-        "packages/app/src/plugins/shipped-execution-plugins.test.ts",
-        "packages/app/src/cli/run-session-action.test.ts",
-        "packages/app/src/agents/collect-legacy-agents.test.ts",
-        "packages/config/src/targets/collect-targets.test.ts",
-        "packages/config/src/config-file/config.test.ts",
-        "packages/core/src/time/create-step-timer.test.ts",
-        "packages/core/src/concurrency/get-settled-value.test.ts",
-        "packages/core/src/broker/is-broker-variable.ts",
-        "packages/daemon/src/auth/create-runtime-auth-binder.test.ts",
-        "packages/daemon/src/fleet/build-config-revision.test.ts",
-        "packages/daemon/src/fleet/build-execution-targets.test.ts",
-        "packages/daemon/src/fleet/build-target-list.test.ts",
-        "packages/daemon/src/fleet/build-target-list.ts",
-        "packages/daemon/src/fleet/create-session-fleet-writer.test.ts",
-        "packages/daemon/src/fleet/create-session-restorer.test.ts",
-        "packages/daemon/src/fleet/resolve-restored-target-identity.test.ts",
-        "packages/daemon/src/fleet/restore-fleet.test.ts",
-        "packages/daemon/src/fleet/update-ended-fleet-messages.test.ts",
-        "packages/daemon/src/sessions/apply-workspace-trust.ts",
-        "packages/daemon/src/sessions/build-agent-list.ts",
-        "packages/daemon/src/sessions/plan-resume-command.ts",
-        "packages/daemon/src/sessions/create-host-dir-claims.test.ts",
-        "packages/daemon/src/sessions/create-published-records.ts",
-        "packages/daemon/src/sessions/require-session-plugin-dirs.test.ts",
-        "packages/daemon/src/sessions/create-session-adopter.test.ts",
-        "packages/daemon/src/sessions/create-session-handoff.test.ts",
-        "packages/daemon/src/sessions/create-session-harnesses.test.ts",
-        "packages/daemon/src/sessions/create-session-killer.test.ts",
-        "packages/daemon/src/sessions/create-session-spawner.test.ts",
-        "packages/daemon/src/sessions/session.ts",
-        "packages/daemon/src/sessions/create-session-manager.ts",
-        "packages/daemon/src/sessions/create-spawn-replay.test.ts",
-        "packages/daemon/src/sessions/start-bridge-revival.test.ts",
-        "packages/daemon/src/test-utils/build-mock-execution-target.test.ts",
-        "packages/daemon/src/test-utils/build-stub-binder-broker.ts",
-        "packages/daemon/src/test-utils/build-stub-memory-provider.test.ts",
-        "packages/daemon/src/test-utils/build-stub-restore-imp-provider.test.ts",
-        "packages/daemon/src/test-utils/build-stub-restore-imp-provider.ts",
-        "packages/daemon/src/test-utils/build-stub-targets.test.ts",
-        "packages/daemon/src/test-utils/build-target-options-from-config.test.ts",
-        "packages/daemon/src/transport/start-session-bridge.test.ts",
-        "packages/harnesses/claude/src/guest/build-claude-config-seed.test.ts",
-        "packages/store/src/fleet/fleet-entry.ts"
-      ],
-      "rules": { "zgeoff/no-restricted-words": "off" }
     }
   ],
   "ignorePatterns": [".claude/**", ".agents/skills/**", "docs/design/**", "mods/**"]

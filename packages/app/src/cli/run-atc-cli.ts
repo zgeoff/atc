@@ -24,7 +24,7 @@ export interface ATCCLIIO
   readonly runConfigMigrate: (file: string | null, write: boolean) => Promise<void>;
   readonly runBackup: (path: string) => Promise<void>;
   readonly runWorkspacesPrune: (remove: boolean) => Promise<void>;
-  readonly runEvents: () => Promise<void>;
+  readonly runEvents: (pretty: boolean) => Promise<void>;
   readonly printCodexHooks: () => Promise<void>;
   readonly printGrokHooks: () => Promise<void>;
   readonly runHookReport: (agent: string) => Promise<void>;
@@ -205,10 +205,21 @@ export async function runATCCLI(argv: readonly string[], io: ATCCLIIO): Promise<
   const message = createMessageCommand(io);
 
   const events = lazy(
-    () => async () => {
-      await io.runEvents();
+    () => async (ctx) => {
+      await io.runEvents(ctx.values.pretty);
     },
-    { name: 'events', description: 'Stream daemon wire events to stdout as NDJSON' },
+    {
+      name: 'events',
+      description:
+        'Stream daemon wire events to stdout as NDJSON, or one readable line each with --pretty',
+      args: {
+        pretty: {
+          type: 'boolean',
+          default: false,
+          description: 'Print one aligned, readable line per event in place of raw NDJSON',
+        },
+      },
+    },
   );
 
   const codexHooks = lazy(

@@ -338,6 +338,17 @@ test('it declares the written flag as the result of typing a line', () => {
   });
 });
 
+test('it declares the printed number of a menu option as an optional whole number', () => {
+  const tool = MCP_TOOLS.find((candidate) => candidate.name === 'atc_terminal_choose');
+  const menu = getRecord(getRecord(tool?.outputSchema ?? {}, 'properties'), 'menu');
+  const option = getRecord(getRecord(getRecord(menu, 'properties'), 'options'), 'items');
+
+  expect(option).toMatchObject({
+    properties: { printed: { type: 'integer', description: expect.any(String) } },
+    required: ['option', 'label', 'checked', 'highlighted'],
+  });
+});
+
 test('it declares the stopped flag as the result of stopping a session', () => {
   const tool = MCP_TOOLS.find((candidate) => candidate.name === 'atc_session_stop');
 
@@ -438,11 +449,10 @@ test('it accepts a gateway session list whose entries carry the gateway locator 
         cwd: '/srv/lighthouse',
         agent: 'claude',
         state: 'exited',
-        unread: false,
         pinned: false,
         alive: false,
         parent: 'harbor.1.s-6',
-        kind: 'pty',
+        mode: 'pty',
         lastMsg: 'exited',
         createdAt: 1_760_000_000_000,
         locator: { daemon: 'harbor', incarnation: '1', targetID: 'local' },
@@ -467,10 +477,9 @@ test('it accepts a session read whose prompt, pending, result and record are nul
       cwd: '/srv/lighthouse',
       agent: 'claude',
       state: 'done',
-      unread: false,
       pinned: false,
       alive: true,
-      kind: 'pty',
+      mode: 'pty',
       lastMsg: 'the beacon is lit',
       createdAt: 1_760_000_000_000,
       locator: { daemonID: 'd-1', targetID: 'local' },
@@ -500,10 +509,9 @@ test('it rejects a session read whose lifecycle harness is not text', () => {
       cwd: '/srv/lighthouse',
       agent: 'claude',
       state: 'done',
-      unread: false,
       pinned: false,
       alive: true,
-      kind: 'pty',
+      mode: 'pty',
       lastMsg: 'the beacon is lit',
       createdAt: 1_760_000_000_000,
       locator: { daemonID: 'd-1', targetID: 'local' },
@@ -601,3 +609,11 @@ test.each(
     ).toSatisfyAll((procedureScope) => procedureScope === scope);
   },
 );
+
+test('it says that an agent whose Escape dismisses no menu refuses key escape', () => {
+  const tool = MCP_TOOLS.find((candidate) => candidate.name === 'atc_terminal_choose');
+
+  invariant(tool !== undefined, 'the choose tool is missing');
+
+  expect(tool.description).toInclude('refuses key escape with unsupported and presses nothing');
+});

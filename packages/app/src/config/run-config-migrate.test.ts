@@ -21,7 +21,7 @@ test('it prints the migrated config and leaves the file alone without --write', 
   let stdout = '';
   let stderr = '';
 
-  const code = runConfigMigrate(file, false, {
+  const code = runConfigMigrate(file, false, [], {
     printText: (text) => {
       stdout += text;
     },
@@ -56,7 +56,7 @@ test('it backs the file up, rewrites it, and prints both paths with --write', ()
   let stdout = '';
   let stderr = '';
 
-  const code = runConfigMigrate(file, true, {
+  const code = runConfigMigrate(file, true, [], {
     printText: (text) => {
       stdout += text;
     },
@@ -103,7 +103,7 @@ test('it says nothing to migrate and writes nothing for a file that uses agents'
   let stdout = '';
   let stderr = '';
 
-  const code = runConfigMigrate(file, true, {
+  const code = runConfigMigrate(file, true, [], {
     printText: (text) => {
       stdout += text;
     },
@@ -133,7 +133,7 @@ test('it names both registries when a file that uses agents and sources has noth
   let stdout = '';
   let stderr = '';
 
-  const code = runConfigMigrate(file, true, {
+  const code = runConfigMigrate(file, true, [], {
     printText: (text) => {
       stdout += text;
     },
@@ -164,7 +164,7 @@ test('it says nothing to migrate and leaves a file that uses only sources unchan
   let stdout = '';
   let stderr = '';
 
-  const code = runConfigMigrate(file, true, {
+  const code = runConfigMigrate(file, true, [], {
     printText: (text) => {
       stdout += text;
     },
@@ -198,7 +198,7 @@ test('it exits 1 and writes nothing for a file that sets agents beside an old ke
   let stdout = '';
   let stderr = '';
 
-  const code = runConfigMigrate(file, true, {
+  const code = runConfigMigrate(file, true, [], {
     printText: (text) => {
       stdout += text;
     },
@@ -232,7 +232,7 @@ test('it notes each dropped gateway on stderr without printing a value', () => {
   let stdout = '';
   let stderr = '';
 
-  const code = runConfigMigrate(file, false, {
+  const code = runConfigMigrate(file, false, [], {
     printText: (text) => {
       stdout += text;
     },
@@ -260,7 +260,7 @@ test('it exits 1 for a file that is not valid JSON', () => {
   let stdout = '';
   let stderr = '';
 
-  const code = runConfigMigrate(file, false, {
+  const code = runConfigMigrate(file, false, [], {
     printText: (text) => {
       stdout += text;
     },
@@ -285,7 +285,7 @@ test('it exits 1 for a file that does not exist', () => {
   let stdout = '';
   let stderr = '';
 
-  const code = runConfigMigrate(file, false, {
+  const code = runConfigMigrate(file, false, [], {
     printText: (text) => {
       stdout += text;
     },

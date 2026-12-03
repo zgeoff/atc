@@ -2,9 +2,9 @@
 
 An adapter is everything atc knows about one agent CLI. The daemon's session core never sees past
 the adapter interface, so a new agent CLI needs only a new adapter. Each adapter plans how its agent
-starts on a local or a remote host, maps the agent's hook reports to atc's attention kinds, reads
-the agent's session names, builds its resume command, and declares what it supports: transcript
-reads, a headless runner, a message tap, and how a submitted line is typed.
+starts on a local or a remote host, maps the agent's hook reports to atc's state kinds, reads the
+agent's session names, builds its resume command, and declares what it supports: transcript reads, a
+headless runner, a message tap, and how a submitted line is typed.
 
 [Agent integration](./agent-integration.md) covers how each agent reports to atc, and
 [sessions](../daemon/sessions.md) covers what the core does with the reports.
@@ -37,15 +37,17 @@ another session's lines read.
 ## Choosing an agent
 
 The spawn picker asks the daemon for its agents as it opens and lists only those the daemon reports
-as able to start on some target, so an uninstalled agent never shows up later as a terminal that
-dies on exec. The daemon resolves each binary on its own host, so a remote daemon's menu shows what
-that host can run. A picker with one row is no choice, so the flow takes that agent without showing
-the picker. The opening selection is the last agent the owner spawned on purpose, which the daemon
-records when that spawn's agent reports its start, so a fleet restore never changes it. An MCP spawn
-without an agent ignores that value and runs Claude Code.
+as able to start on some target, so every row is a session that can start. An agent whose binary is
+missing from the daemon's host still shows up when a remote target, such as an imp, can run it. The
+daemon resolves each binary on its own host, and a remote daemon's menu shows what that host and its
+remote targets can run. A picker with one row is no choice, so the flow takes that agent without
+showing the picker. The opening selection is the last agent the owner spawned on purpose, which the
+daemon records when that spawn's agent reports its start, so a fleet restore never changes it. An
+MCP spawn without an agent ignores that value and runs Claude Code.
 
-The target step follows the same rule: it lists only the targets that can run the chosen source, and
-takes the only one without a picker ([targets](../execution/targets.md)).
+At the target step, the owner can pick only a target in the agent's `spawnTargets` that can run the
+chosen source, and sees an unavailable target as a row they can't pick. The flow takes a lone target
+without a picker ([targets](../execution/targets.md)).
 
 The agent listing holds what a caller needs to know about each agent: its kind, whether its binary
 is installed, whether it takes its credential from impd's broker, the targets a spawn of it can
@@ -86,8 +88,9 @@ alike:
    folder written two ways loads once. It reads no symlink while it does so, so each launch loads
    the folder a symlink points at when that launch runs.
 3. The fleet row stores the spawn's own folders in that form. The adapter reads the config's folders
-   once, when the daemon starts, so a change to them takes effect only after a daemon restart. From
-   then on, every launch loads the new list, a restored session's included.
+   when the daemon starts and again on each
+   [reload](../../guides/configuration/agents.md#reloading-without-a-restart). Every launch after
+   that loads the new list, a restored session's included, while a running session keeps its own.
 4. Each launch checks the config's folders and the session's own together, before it changes
    anything. A path that does not exist or is not a folder on the daemon's machine is refused as
    `bad_args`, naming the path. Any folder on a target that runs the agent on another machine is

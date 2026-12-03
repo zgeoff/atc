@@ -3,7 +3,7 @@ import { buildStubHeadlessRunner } from './build-stub-headless-runner';
 
 test('it records each run with its request and events as still going', () => {
   const stub = buildStubHeadlessRunner();
-  const hooks = { onOutput: () => {}, onDone: () => {}, onNeedsYou: () => {} };
+  const hooks = { onOutput: () => {}, onDone: () => {}, onFailed: () => {} };
 
   stub.runner({ cwd: '/work/a', prompt: 'first', reporterSocket: '/run/atc/atc.sock' }, hooks);
   stub.runner({ cwd: '/work/b', prompt: 'second', reporterSocket: '/run/atc/atc.sock' }, hooks);
@@ -24,7 +24,7 @@ test('it records each run with its request and events as still going', () => {
 
 test('it marks only the run the daemon stops as stopped', () => {
   const stub = buildStubHeadlessRunner();
-  const hooks = { onOutput: () => {}, onDone: () => {}, onNeedsYou: () => {} };
+  const hooks = { onOutput: () => {}, onDone: () => {}, onFailed: () => {} };
 
   stub.runner({ cwd: '/work/a', prompt: 'first', reporterSocket: '/run/atc/atc.sock' }, hooks);
 
@@ -48,7 +48,7 @@ test('it emits nothing through the run hooks', () => {
       onDone: (result) => {
         emitted.push(`done ${result}`);
       },
-      onNeedsYou: (message) => {
+      onFailed: (message) => {
         emitted.push(`needs-you ${message}`);
       },
     },
@@ -59,7 +59,7 @@ test('it emits nothing through the run hooks', () => {
 
 test('it resolves a wait for a run the daemon starts later with that run', () => {
   const stub = buildStubHeadlessRunner();
-  const events = { onOutput: mock(() => {}), onDone: mock(() => {}), onNeedsYou: mock(() => {}) };
+  const events = { onOutput: mock(() => {}), onDone: mock(() => {}), onFailed: mock(() => {}) };
   const started = stub.waitForRun(1);
 
   stub.runner({ cwd: '/work/a', prompt: 'first', reporterSocket: '/run/atc/atc.sock' }, events);
@@ -74,7 +74,7 @@ test('it resolves a wait for a run the daemon starts later with that run', () =>
 
 test('it resolves a wait for a run the daemon already started with that run', () => {
   const stub = buildStubHeadlessRunner();
-  const events = { onOutput: mock(() => {}), onDone: mock(() => {}), onNeedsYou: mock(() => {}) };
+  const events = { onOutput: mock(() => {}), onDone: mock(() => {}), onFailed: mock(() => {}) };
 
   stub.runner({ cwd: '/work/a', prompt: 'first', reporterSocket: '/run/atc/atc.sock' }, events);
 

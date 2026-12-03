@@ -9,7 +9,6 @@ type DefaultedKey =
   | 'name'
   | 'cwd'
   | 'state'
-  | 'unread'
   | 'lastMsg'
   | 'agent'
   | 'pinned'
@@ -17,7 +16,7 @@ type DefaultedKey =
   | 'repoRoot'
   | 'namedBy'
   | 'createdAt'
-  | 'kind'
+  | 'mode'
   | 'alive'
   | 'canEject'
   | 'locator'
@@ -33,8 +32,7 @@ export function buildMockSessionDescriptor(
       id: toSessionID(faker.string.uuid()),
       name: faker.word.noun(),
       cwd,
-      state: 'running',
-      unread: false,
+      state: 'working',
       lastMsg: faker.lorem.sentence(),
       agent: 'claude',
       pinned: false,
@@ -42,7 +40,7 @@ export function buildMockSessionDescriptor(
       repoRoot: cwd,
       namedBy: 'user',
       createdAt: faker.date.past().getTime(),
-      kind: 'pty',
+      mode: 'pty',
       alive: true,
       canEject: false,
       locator: { daemonID: toDaemonID(faker.string.uuid()), targetID: 'local' },

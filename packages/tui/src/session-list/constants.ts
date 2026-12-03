@@ -8,6 +8,7 @@ export const TEXT: RGB = { red: 0xc0, green: 0xca, blue: 0xf5 };
 export const MUTED: RGB = { red: 0x6e, green: 0x76, blue: 0x81 };
 export const FAINT: RGB = { red: 0x4a, green: 0x52, blue: 0x68 };
 export const RUNNING: RGB = { red: 0x7d, green: 0xcf, blue: 0xff };
+export const ERROR: RGB = { red: 0xf7, green: 0x76, blue: 0x8e };
 export const DONE: RGB = { red: 0x9e, green: 0xce, blue: 0x6a };
 
 // how far the selected row's background moves toward blue

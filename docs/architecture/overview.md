@@ -38,7 +38,7 @@ flowchart LR
    screen model, a headless terminal emulator. It forwards the output only to the clients attached
    to that session ([terminals](./daemon/terminals.md)).
 4. The agent's hooks report each turn's start, end and pending prompt on a separate reporter socket.
-   The daemon turns those reports into the session's attention state, which every client sees
+   The daemon turns those reports into the session's state, which every client sees
    ([sessions](./daemon/sessions.md)).
 
 ## Topology
@@ -99,8 +99,9 @@ connection that orders every query ([fleet and restore](./daemon/fleet-and-resto
 
 The state directory holds these entries beside `atc.db` and its SQLite WAL files:
 
-- `status.json` holds the fleet's counts, and stays a plain file because a script can read it
-  without speaking the protocol.
+- `status.json` holds one count for each of the states `idle`, `working`, `blocked`, `done`, `error`
+  and `exited`, and `urgent`, the name of the first `blocked` session or `null`. It stays a plain
+  file because a script can read it without speaking the protocol.
 - `mcp-auth.db` holds the OAuth state of `atc mcp --http`, which the daemon never opens
   ([OAuth](./remote/oauth.md)).
 - `daemon.lock` is the lock file that admits one daemon per state directory, and `daemon.json` holds

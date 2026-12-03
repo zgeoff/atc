@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { formatAge } from './format-age';
 
 test.each([
-  { title: 'blank for a running session', state: 'running', since: 0, now: 5000, expected: '' },
+  { title: 'blank for a working session', state: 'working', since: 0, now: 5000, expected: '' },
   {
     title: 'blank when the state time is null',
     state: 'done',
@@ -10,7 +10,7 @@ test.each([
     now: 5000,
     expected: '',
   },
-  { title: 'seconds under a minute', state: 'needs_you', since: 1000, now: 7999, expected: '6s' },
+  { title: 'seconds under a minute', state: 'blocked', since: 1000, now: 7999, expected: '6s' },
   {
     title: 'minutes under an hour',
     state: 'done',

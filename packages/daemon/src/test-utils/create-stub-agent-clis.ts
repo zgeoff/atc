@@ -220,7 +220,12 @@ function runStubAgent(session: StubAgentSession, script: StubAgentScript, home: 
 }
 
 const DEFAULT_PROMPTS: Readonly<Record<StubAgentKind, Readonly<Record<string, unknown>>>> = {
-  claude: { hook_event_name: 'Notification', session_id: 'fake-1', message: 'needs permission' },
+  claude: {
+    hook_event_name: 'Notification',
+    session_id: 'fake-1',
+    notification_type: 'permission_prompt',
+    message: 'needs permission',
+  },
   grok: {
     hookEventName: 'notification',
     sessionId: 'fake-grok-1',

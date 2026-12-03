@@ -38,7 +38,7 @@ test('it reads a finished turn of the recorded thread as it reads', () => {
   ).toStrictEqual({
     events: [
       {
-        kind: 'turn-done',
+        kind: 'done',
         agentSessionID: toAgentSessionID('thread-a'),
         nameSource: 'thread-a',
         detail: 'tests pass',
@@ -110,7 +110,7 @@ test('it reads a line before any session start as it reads and records no thread
   ).toStrictEqual({
     events: [
       {
-        kind: 'prompt-submitted',
+        kind: 'working',
         agentSessionID: toAgentSessionID('thread-a'),
         nameSource: 'thread-a',
         message: 'add a test',

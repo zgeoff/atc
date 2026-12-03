@@ -1,6 +1,9 @@
 import { expect, mock, test } from 'bun:test';
 import { toSessionID } from '@atcx/contract';
 import type { SessionWatch } from '../sessions/create-session-output';
+import { buildMockAgentEntry } from '../test-utils/build-mock-agent-entry';
+import { buildMockAgentList } from '../test-utils/build-mock-agent-list';
+import { buildMockTargetEntry } from '../test-utils/build-mock-target-entry';
 import { buildStubDaemonContext } from '../test-utils/build-stub-daemon-context';
 import type { DaemonContext, OutputClient } from '../types';
 import { buildScopedContext } from './build-scoped-context';
@@ -102,4 +105,194 @@ test('it applies no menu choice in a session outside the access', () => {
   expect(
     scoped.applySessionMenuChoice(toSessionID('s-hidden'), { menuToken: 'm-1', key: 'escape' }),
   ).resolves.toBe('missing');
+});
+
+test.each([
+  [
+    'a principal granted only local',
+    [{ target: 'local', targetIdentity: 'test:local' }],
+    ['local'],
+  ],
+  [
+    'a principal granted both targets',
+    [
+      { target: 'local', targetIdentity: 'test:local' },
+      { target: 'box', targetIdentity: 'test:box' },
+    ],
+    ['local', 'box'],
+  ],
+])('it lists %s only the spawn targets it may use', (_label, grants, expected) => {
+  const ctx = buildStubDaemonContext({
+    findTargetIdentity: (target) => `test:${target}`,
+    collectAgents: () =>
+      buildMockAgentList({
+        agents: [buildMockAgentEntry({ spawnTargets: ['local', 'box'] })],
+        targets: [buildMockTargetEntry({ id: 'local' }), buildMockTargetEntry({ id: 'box' })],
+      }),
+  });
+
+  const scoped = buildScopedContext(ctx, buildTargetAccessFromGrants(grants), 'principal-a');
+
+  expect(scoped.collectAgents().agents).toMatchObject([
+    { id: 'claude', spawnTargets: expected, capabilities: { spawn: true } },
+  ]);
+});
+
+test('it lists a target outside the access neither as a target nor as the default', () => {
+  const ctx = buildStubDaemonContext({
+    findTargetIdentity: (target) => `test:${target}`,
+    collectAgents: () =>
+      buildMockAgentList({
+        targets: [buildMockTargetEntry({ id: 'local' }), buildMockTargetEntry({ id: 'box' })],
+        spawnDefaults: { agent: 'claude', target: 'local' },
+      }),
+  });
+
+  const scoped = buildScopedContext(
+    ctx,
+    buildTargetAccessFromGrants([{ target: 'box', targetIdentity: 'test:box' }]),
+    'principal-a',
+  );
+
+  const list = scoped.collectAgents();
+
+  expect(list.targets.map((target) => target.id)).toStrictEqual(['box']);
+  expect(list.spawnDefaults).toStrictEqual({ agent: 'claude', target: null });
+});
+
+test('it lists an agent as unable to spawn when the access holds none of its spawn targets', () => {
+  const ctx = buildStubDaemonContext({
+    findTargetIdentity: (target) => `test:${target}`,
+    collectAgents: () =>
+      buildMockAgentList({
+        agents: [buildMockAgentEntry({ spawnTargets: ['local', 'box'] })],
+        targets: [buildMockTargetEntry({ id: 'local' }), buildMockTargetEntry({ id: 'box' })],
+      }),
+  });
+
+  const scoped = buildScopedContext(ctx, buildTargetAccessFromGrants([]), 'principal-a');
+
+  expect(scoped.collectAgents().agents).toMatchObject([
+    {
+      id: 'claude',
+      spawnTargets: [],
+      capabilities: { spawn: false },
+      spawnOptions: {
+        model: { supported: true, available: false },
+        effort: { supported: true, available: false },
+        pluginDirs: { supported: true, available: false },
+      },
+    },
+  ]);
+});
+
+test('it lists an agent as spawnable without plugin folders when the access holds only a remote target', () => {
+  const ctx = buildStubDaemonContext({
+    findTargetIdentity: (target) => `test:${target}`,
+    collectAgents: () =>
+      buildMockAgentList({
+        agents: [buildMockAgentEntry({ spawnTargets: ['local', 'box'] })],
+        targets: [
+          buildMockTargetEntry({ id: 'local', remote: false }),
+          buildMockTargetEntry({ id: 'box', remote: true }),
+        ],
+      }),
+  });
+
+  const scoped = buildScopedContext(
+    ctx,
+    buildTargetAccessFromGrants([{ target: 'box', targetIdentity: 'test:box' }]),
+    'principal-a',
+  );
+
+  expect(scoped.collectAgents().agents).toMatchObject([
+    {
+      spawnTargets: ['box'],
+      capabilities: { spawn: true },
+      spawnOptions: {
+        model: { supported: true, available: true },
+        effort: { supported: true, available: true },
+        pluginDirs: { supported: true, available: false },
+      },
+    },
+  ]);
+});
+
+test('it lists the targets the daemon could not read to the access only when they name a target it may use', () => {
+  const ctx = buildStubDaemonContext({
+    findTargetIdentity: (target) => `test:${target}`,
+    collectAgents: () =>
+      buildMockAgentList({
+        targetErrors: [
+          { scope: 'target', target: 'local', problem: 'unknown provider' },
+          { scope: 'target', target: 'box', problem: 'unknown provider' },
+          { scope: 'config', problem: 'config_malformed', path: '/home/owner/config', detail: 'x' },
+        ],
+      }),
+  });
+
+  const scoped = buildScopedContext(
+    ctx,
+    buildTargetAccessFromGrants([{ target: 'box', targetIdentity: 'test:box' }]),
+    'principal-a',
+  );
+
+  expect(scoped.collectAgents().targetErrors).toStrictEqual([
+    { scope: 'target', target: 'box', problem: 'unknown provider' },
+  ]);
+});
+
+test('it refuses a spawn on a requested target outside the access, without reaching the daemon', () => {
+  const resolveSpawnTarget = mock<DaemonContext['resolveSpawnTarget']>(
+    (requested) => requested ?? 'local',
+  );
+
+  const ctx = buildStubDaemonContext({
+    findTargetIdentity: (target) => `test:${target}`,
+    resolveSpawnTarget,
+  });
+
+  const scoped = buildScopedContext(
+    ctx,
+    buildTargetAccessFromGrants([{ target: 'local', targetIdentity: 'test:local' }]),
+    'principal-a',
+  );
+
+  expect(() => scoped.resolveSpawnTarget('box')).toThrow(
+    expect.objectContaining({ code: 'target_forbidden', data: { target: 'box' } }),
+  );
+
+  expect(resolveSpawnTarget).not.toHaveBeenCalled();
+});
+
+test('it refuses a spawn whose default target lies outside the access', () => {
+  const ctx = buildStubDaemonContext({
+    findTargetIdentity: (target) => `test:${target}`,
+    resolveSpawnTarget: () => 'box',
+  });
+
+  const scoped = buildScopedContext(
+    ctx,
+    buildTargetAccessFromGrants([{ target: 'local', targetIdentity: 'test:local' }]),
+    'principal-a',
+  );
+
+  expect(() => scoped.resolveSpawnTarget(undefined)).toThrow(
+    expect.objectContaining({ code: 'target_forbidden', data: { target: 'box' } }),
+  );
+});
+
+test('it resolves a spawn target inside the access to the daemon choice', () => {
+  const ctx = buildStubDaemonContext({
+    findTargetIdentity: (target) => `test:${target}`,
+    resolveSpawnTarget: (requested) => requested ?? 'local',
+  });
+
+  const scoped = buildScopedContext(
+    ctx,
+    buildTargetAccessFromGrants([{ target: 'local', targetIdentity: 'test:local' }]),
+    'principal-a',
+  );
+
+  expect(scoped.resolveSpawnTarget(undefined)).toBe('local');
 });

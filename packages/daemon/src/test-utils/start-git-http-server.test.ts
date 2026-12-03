@@ -35,6 +35,22 @@ test('it clones a served repository for a client that authenticates and records 
   );
 });
 
+test('it serves a client that sends no credential when it is open', async () => {
+  const ctx = await setupTest();
+
+  const server = startGitHTTPServer(ctx.directory, ctx.env, { open: true });
+
+  const clone =
+    await $`git clone --quiet ${`${server.url}upstream.git`} ${join(ctx.directory, 'c')}`
+      .env(ctx.env)
+      .nothrow()
+      .quiet();
+
+  expect(clone.exitCode).toBe(0);
+  expect(server.authorizations).toStrictEqual([]);
+  expect(server.requests).toContain('/upstream.git/info/refs?service=git-upload-pack');
+});
+
 test('it refuses a client that does not authenticate', async () => {
   const ctx = await setupTest();
 

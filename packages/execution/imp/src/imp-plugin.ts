@@ -23,6 +23,7 @@ export const IMP_PLUGIN = definePlugin({
     'rebindChangedAuth',
     'dropSysAdmin',
     'sessionEnv',
+    'cloneMirror',
   ],
 
   // impd refuses a profile whose names break its rules, so a target is
@@ -44,6 +45,7 @@ export const IMP_PLUGIN = definePlugin({
       'guestATC',
       'rebindChangedAuth',
       'sessionEnv',
+      'cloneMirror',
     ],
   },
 

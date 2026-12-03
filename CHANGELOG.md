@@ -1,5 +1,109 @@
 # Changelog
 
+## [9.2.1](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.2.0...@zgeoff/atc@9.2.1) (2026-11-30)
+
+### Bug Fixes
+
+- **tui:** list agents that a remote target can run in the spawn picker
+  ([#1484](https://github.com/zgeoff/atc/issues/1484))
+  ([e6d75fc](https://github.com/zgeoff/atc/commit/e6d75fc6cd7451955e04803e1dfcb05b6bc73d5b))
+
+## [9.2.0](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.1.0...@zgeoff/atc@9.2.0) (2026-11-30)
+
+### Features
+
+- **imp:** clone workspaces from a configured mirror service
+  ([#1459](https://github.com/zgeoff/atc/issues/1459))
+  ([016d782](https://github.com/zgeoff/atc/commit/016d7829bfa82dcb6ba0031769a513814f6f1186))
+
+## [9.1.0](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.0.2...@zgeoff/atc@9.1.0) (2026-11-30)
+
+### Features
+
+- **bridge:** give the atc-bridge mod an icon ([#1444](https://github.com/zgeoff/atc/issues/1444))
+  ([98a57af](https://github.com/zgeoff/atc/commit/98a57afcac4c40eb6e3eaa2083ca9ca16463c1e8))
+- **contract:** add the clone-mirror contract subpath
+  ([#1454](https://github.com/zgeoff/atc/issues/1454))
+  ([d75f7d0](https://github.com/zgeoff/atc/commit/d75f7d03d13680bae4493500f716bf19258d5fb6))
+- **daemon:** clone a workspace from a source the provider names
+  ([#1457](https://github.com/zgeoff/atc/issues/1457))
+  ([a1ef933](https://github.com/zgeoff/atc/commit/a1ef9338995785bc5668e32072cce9d709cabc30))
+- **daemon:** report whether atc confirmed a session's end
+  ([#1449](https://github.com/zgeoff/atc/issues/1449))
+  ([9af1b50](https://github.com/zgeoff/atc/commit/9af1b50f22a13c89f61defd47b9cee7d3068d178))
+
+## [9.0.2](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.0.1...@zgeoff/atc@9.0.2) (2026-11-29)
+
+### Bug Fixes
+
+- **bridge:** keep a subagent's turn from replacing the main turn
+  ([#1442](https://github.com/zgeoff/atc/issues/1442))
+  ([f9fb870](https://github.com/zgeoff/atc/commit/f9fb87070daa1e8bb5ba9174c67cb34caf84d6c5))
+
+## [9.0.1](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.0.0...@zgeoff/atc@9.0.1) (2026-11-29)
+
+### Bug Fixes
+
+- **execution-imp:** keep reattaching while impd is unreachable
+  ([#1440](https://github.com/zgeoff/atc/issues/1440))
+  ([e6c5627](https://github.com/zgeoff/atc/commit/e6c5627fdf03193459e4aa2f443d0eb1ff35453c))
+
+## [9.0.0](https://github.com/zgeoff/atc/compare/@zgeoff/atc@8.0.0...@zgeoff/atc@9.0.0) (2026-11-29)
+
+### ⚠ BREAKING CHANGES
+
+- the session state is idle, working, blocked, done, error or exited, where running is now working
+  and needs_you is now blocked. The unread flag is gone: opening a done session or
+  atc_session_mark_read moves it to idle. A blocked session reports its cause as blockedKind, and a
+  failed turn is an error. status.json counts the six states, and the stored event kinds become
+  working, blocked, done and error.
+
+### Features
+
+- **mcp:** answer codex and grok menus with atc_terminal_choose
+  ([#1438](https://github.com/zgeoff/atc/issues/1438))
+  ([cb20d94](https://github.com/zgeoff/atc/commit/cb20d9460aee3fea9bdcdc78c4d5622065ec1aa9))
+- report session state in the program status protocol's words
+  ([#1435](https://github.com/zgeoff/atc/issues/1435))
+  ([672c33f](https://github.com/zgeoff/atc/commit/672c33f2f48beaf3b00451db88bd8fed9a6d2115))
+
+### Bug Fixes
+
+- **verify:** flag only the features a change can reach
+  ([#1421](https://github.com/zgeoff/atc/issues/1421))
+  ([a4e540b](https://github.com/zgeoff/atc/commit/a4e540bd10a0e3e39cd000a5bdc2aef068c418c2))
+
+## [8.0.0](https://github.com/zgeoff/atc/compare/@zgeoff/atc@7.27.1...@zgeoff/atc@8.0.0) (2026-11-27)
+
+### ⚠ BREAKING CHANGES
+
+- **daemon:** with no workspaces.gitCredentials in config.json, the daemon refuses every
+  credentialRef. A config that relies on credentialRef must list each variable with its hosts, such
+  as { "ATC_GIT_CLONE_TOKEN": { "hosts": ["github.com"] } }. A credentialRef on an ssh or file URL
+  is refused too.
+
+### Bug Fixes
+
+- **daemon:** restrict which credentials a spawn may name
+  ([#1419](https://github.com/zgeoff/atc/issues/1419))
+  ([ad03699](https://github.com/zgeoff/atc/commit/ad03699f6a71a8df220f9ada29aef3f3142945af))
+
+## [7.27.1](https://github.com/zgeoff/atc/compare/@zgeoff/atc@7.27.0...@zgeoff/atc@7.27.1) (2026-11-26)
+
+### Bug Fixes
+
+- **tui:** end on a second kill, and keep the session list open
+  ([#1417](https://github.com/zgeoff/atc/issues/1417))
+  ([db6bc4f](https://github.com/zgeoff/atc/commit/db6bc4f0715cf75bd248be60c6808fb7b2db9fdb))
+
+## [7.27.0](https://github.com/zgeoff/atc/compare/@zgeoff/atc@7.26.0...@zgeoff/atc@7.27.0) (2026-11-26)
+
+### Features
+
+- **daemon:** reload agents, defaults and hooks on sighup
+  ([#1414](https://github.com/zgeoff/atc/issues/1414))
+  ([c929d4f](https://github.com/zgeoff/atc/commit/c929d4f042a86f66cb105acb907e9ead7f857b04))
+
 ## [7.26.0](https://github.com/zgeoff/atc/compare/@zgeoff/atc@7.25.1...@zgeoff/atc@7.26.0) (2026-11-24)
 
 ### Features

@@ -16,11 +16,13 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { buildTarArchive } from '@atc/core';
 import { writeStubProgram } from '@atc/core/test-utils/write-stub-program';
+import type { HarnessExit } from '@atc/plugin-api';
 import { buildMockSessionDescriptor } from '@atc/protocol/test-utils/build-mock-session-descriptor';
 import { SESSION_DESCRIPTOR_SCHEMA } from '@atcx/contract';
 import { checkSessionImp } from '@impz/client/identity';
 import { startTestImpd } from '@impz/testing';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { createImpClientPort } from './client/create-imp-client-port';
@@ -2373,4 +2375,146 @@ test("it lets a service check a caller's imp against the host a session read rep
     { kind: 'refused', reason: 'other-imp' },
     { kind: 'refused', reason: 'other-host' },
   ]);
+});
+
+test('it reconnects every 30 s and ends 10 minutes after the first failed reconnect, by default', async () => {
+  const ctx = setupTest();
+  const clock = createFakeClock();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0', clock },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await provider.prepareHost({ host: 's1', daemonID: 'd1' });
+
+  const harness = provider.spawnHarness({
+    session: 's1',
+    host: 's1',
+    bin: 'sleep',
+    args: ['30'],
+    cwd: ctx.directory,
+    env: {},
+    cols: 80,
+    rows: 24,
+    onRelay: () => {},
+  });
+
+  registerTestCleanup(() => {
+    harness.kill();
+  });
+
+  const exits: HarnessExit[] = [];
+
+  harness.onExit((exit) => {
+    exits.push(exit);
+  });
+
+  invariant(harness.waitForStart !== undefined, 'the imp harness reports no start');
+
+  await harness.waitForStart();
+
+  ctx.port.setUpgradeFailures(1000);
+  ctx.port.stopConnection('atc-s1', 'atc-s1', 1006);
+
+  // 25 timers: the 5 default delays, 19 of 30 s, and the last one cut to the window's end.
+  for (const timerNumber of Array.from({ length: 25 }, (_, index) => index)) {
+    await waitFor(() => {
+      expect(clock.countPending()).toBe(1);
+    });
+
+    const nextDueMs = clock.readNextDueMs();
+
+    invariant(nextDueMs !== null, `timer ${timerNumber} is pending`);
+
+    clock.advance(nextDueMs - clock.now());
+  }
+
+  expect(exits).toHaveLength(1);
+  expect(clock.now()).toBe(600_000);
+
+  expect(clock.delays).toStrictEqual([
+    250,
+    1000,
+    2000,
+    4000,
+    8000,
+    ...Array.from({ length: 19 }, () => 30_000),
+    14_750,
+  ]);
+});
+
+test('it reconnects on the steady delay and the window that its options give', async () => {
+  const ctx = setupTest();
+  const clock = createFakeClock();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    {
+      atcBinary: null,
+      version: '1.0.0',
+      reconnectDelaysMs: [10],
+      steadyReconnectDelayMs: 20,
+      reattachWindowMs: 50,
+      clock,
+    },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await provider.prepareHost({ host: 's1', daemonID: 'd1' });
+
+  const harness = provider.spawnHarness({
+    session: 's1',
+    host: 's1',
+    bin: 'sleep',
+    args: ['30'],
+    cwd: ctx.directory,
+    env: {},
+    cols: 80,
+    rows: 24,
+    onRelay: () => {},
+  });
+
+  registerTestCleanup(() => {
+    harness.kill();
+  });
+
+  const exits: HarnessExit[] = [];
+
+  harness.onExit((exit) => {
+    exits.push(exit);
+  });
+
+  invariant(harness.waitForStart !== undefined, 'the imp harness reports no start');
+
+  await harness.waitForStart();
+
+  ctx.port.setUpgradeFailures(1000);
+  ctx.port.stopConnection('atc-s1', 'atc-s1', 1006);
+
+  for (const stepMs of [10, 20]) {
+    await waitFor(() => {
+      expect(clock.countPending()).toBe(1);
+    });
+
+    clock.advance(stepMs);
+  }
+
+  await waitFor(() => {
+    expect(clock.countPending()).toBe(1);
+  });
+
+  clock.advance(20);
+
+  expect(exits).toHaveLength(1);
+  expect(clock.delays).toStrictEqual([10, 20, 20]);
 });

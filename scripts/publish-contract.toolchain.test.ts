@@ -23,10 +23,18 @@ function setupTest() {
     'publish-tarball.sh',
     'check-tarball-imports.mjs',
     'smoke-client.mjs',
-    'serve-stub-daemon.ts',
   ]) {
     symlinkSync(join(root, 'scripts', script), join(directory, 'scripts', script));
   }
+
+  const stubDaemonFolder = 'packages/client/src/test-utils';
+
+  mkdirSync(join(directory, stubDaemonFolder), { recursive: true });
+
+  symlinkSync(
+    join(root, stubDaemonFolder, 'serve-stub-daemon.ts'),
+    join(directory, stubDaemonFolder, 'serve-stub-daemon.ts'),
+  );
 
   symlinkSync(join(root, 'package.json'), join(directory, 'package.json'));
 

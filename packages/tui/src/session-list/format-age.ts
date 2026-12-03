@@ -1,14 +1,14 @@
 import type { SessionViewState } from '@atc/protocol';
 import { DAY_MS, HOUR_MS, MINUTE_MS, SECOND_MS } from './constants';
 
-// The time since a session entered its state, as `6s`, `4m`, `3h` or `2d`. A session in `running`,
+// The time since a session entered its state, as `6s`, `4m`, `3h` or `2d`. A session in `working`,
 // and one whose state time the TUI never saw, has none.
 export function formatAge(
   state: SessionViewState,
   stateSinceMs: number | null,
   nowMs: number,
 ): string {
-  if (stateSinceMs === null || state === 'running' || state === 'unknown') {
+  if (stateSinceMs === null || state === 'working' || state === 'unknown') {
     return '';
   }
 

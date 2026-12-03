@@ -52,7 +52,7 @@ blue and its label after it in dim text.
 
 The fleet line counts the sessions that the session list shows, so it leaves out the sessions of a
 daemon that is down. It reads `<n> sessions`, `1 session` or `no sessions`. While `k` of those
-sessions are in the `needs_you` state and `k` is above zero, the line ends in `  ·  ◆ <k> need you`.
+sessions are in the `blocked` state and `k` is above zero, the line ends in `  ·  ◆ <k> need you`.
 When the line is wider than the window, home drops that whole ending first, then cuts the count with
 `…`.
 
@@ -106,9 +106,9 @@ the [fleet bar](./fleet-bar.md). Home leaves the last row empty, and shows the n
 line, centred, one blank row under the keys. They show in this order, joined by `  ·  `:
 
 - `@<daemon>`, the name of the daemon the client is on, when it is not the default daemon;
-- the client's one current notice, such as a failed call. After the user ends the attached session,
-  the notice shows the path of the folder that atc kept. A notice shows until it times out or the
-  session list next opens;
+- the client's one current notice, such as a failed call, or the folder that atc kept for a session
+  whose end answered after the user closed the session list. A notice shows until it times out or
+  the session list next opens;
 - `⟳ waiting for daemon`, `⟳ restarting daemon` or `⟳ update ready`, for the state of the daemon.
 
 The notice line is not part of the stack, so the stack stays where it is when a notice shows or

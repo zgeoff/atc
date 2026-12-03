@@ -5,18 +5,18 @@ import type { FleetBarSession } from './types';
 function setupTest() {
   const sessions: FleetBarSession[] = [
     { daemon: 'lab', state: 'done', target: 'box', place: { key: 'k-laptop', label: 'laptop' } },
-    { daemon: 'lab', state: 'running', target: 'box', place: { key: 'k-laptop', label: 'laptop' } },
+    { daemon: 'lab', state: 'working', target: 'box', place: { key: 'k-laptop', label: 'laptop' } },
     {
       daemon: 'lab',
-      state: 'needs_you',
+      state: 'blocked',
       target: 'box',
       place: { key: 'k-laptop', label: 'laptop' },
     },
     { daemon: 'lab', state: 'exited', target: 'box', place: { key: 'k-laptop', label: 'laptop' } },
-    { daemon: 'lab', state: 'running', target: 'box', place: { key: 'k-laptop', label: 'laptop' } },
+    { daemon: 'lab', state: 'working', target: 'box', place: { key: 'k-laptop', label: 'laptop' } },
     { daemon: 'lab', state: 'done', target: 'box', place: { key: 'k-laptop', label: 'laptop' } },
-    { daemon: 'lab', state: 'running', target: 'box', place: { key: 'k-docker', label: 'docker' } },
-    { daemon: 'lab', state: 'needs_you', target: 'box', place: { key: 'k-ink', label: 'ink' } },
+    { daemon: 'lab', state: 'working', target: 'box', place: { key: 'k-docker', label: 'docker' } },
+    { daemon: 'lab', state: 'blocked', target: 'box', place: { key: 'k-ink', label: 'ink' } },
     { daemon: 'lab', state: 'done', target: 'box', place: { key: 'k-ink', label: 'ink' } },
   ];
 
@@ -56,11 +56,11 @@ test('#buildFleetBar counts the sessions that need you across every place', () =
   });
 });
 
-test('#buildFleetBar moves a needs_you glyph into the rest only past 4 of them', () => {
+test('#buildFleetBar moves a blocked glyph into the rest only past 4 of them', () => {
   const bar = buildFleetBar(
     Array.from({ length: 5 }, () => ({
       daemon: 'lab',
-      state: 'needs_you' as const,
+      state: 'blocked' as const,
       target: 'box',
       place: { key: 'k', label: 'big' },
     })),
@@ -109,7 +109,7 @@ test('#buildFleetBar marks a place unreachable while a daemon that serves it is 
 
 test('#buildFleetBar turns the spinner with the frame', () => {
   const sessions: FleetBarSession[] = [
-    { daemon: 'lab', state: 'running', target: 'box', place: { key: 'k', label: 'one' } },
+    { daemon: 'lab', state: 'working', target: 'box', place: { key: 'k', label: 'one' } },
   ];
 
   const options = { leaderLabel: 'ctrl+space', attachedPlaceKey: null, cols: 120 };
@@ -118,4 +118,21 @@ test('#buildFleetBar turns the spinner with the frame', () => {
     buildFleetBar(sessions, { ...options, spinnerFrame: 0 }).places[0]?.glyphs,
     buildFleetBar(sessions, { ...options, spinnerFrame: 1 }).places[0]?.glyphs,
   ]).toStrictEqual([['⠋'], ['⠙']]);
+});
+
+test('#buildFleetBar draws a glyph for each state, most urgent first', () => {
+  const states = ['idle', 'exited', 'done', 'working', 'error', 'blocked'] as const;
+
+  const bar = buildFleetBar(
+    states.map((state) => ({
+      daemon: 'lab',
+      state,
+      target: 'box',
+      place: { key: 'k', label: 'all' },
+    })),
+    { leaderLabel: 'ctrl+space', attachedPlaceKey: null, cols: 120 },
+  );
+
+  expect(bar.places[0]?.glyphs).toStrictEqual(['◆', '✗', '⠋', '✓']);
+  expect(bar.places[0]?.more).toBe(2);
 });

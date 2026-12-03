@@ -25,6 +25,7 @@ interface AuthGateway {
 export function buildAuthBinding(
   gateway: AuthGateway,
   profiles: ReadonlyMap<string, AuthProfile>,
+  legacyBrokerPlaceholders: readonly string[],
 ): { readonly binding: AuthBinding } | { readonly problem: AuthProfileProblem } {
   const resolution = resolveAuthProfiles(profiles, gateway.auth.profiles);
 
@@ -45,7 +46,7 @@ export function buildAuthBinding(
       placeholderEnv: gateway.auth.placeholderEnv,
       profileEnv,
       telemetryHost,
-      hash: buildBindingHash({ secrets, profileEnv, telemetryHost }),
+      hash: buildBindingHash({ secrets, profileEnv, telemetryHost }, legacyBrokerPlaceholders),
     },
   };
 }

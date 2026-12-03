@@ -1,8 +1,8 @@
 import { BackgroundCube } from './background-cube.tsx';
 import { Beacon } from './beacon.tsx';
+import { BUILDER_API, GATEWAY, IMPZ, LAPTOP, ORCHESTRATOR } from './constants.ts';
 import { Flash } from './flash.tsx';
 import { Island } from './island.tsx';
-import { BUILDER_API, GATEWAY, IMPZ, LAPTOP, ORCHESTRATOR } from './layout.ts';
 import { NamedCube } from './named-cube.tsx';
 import { Ripple } from './ripple.tsx';
 import { SpritesIsland } from './sprites-island.tsx';

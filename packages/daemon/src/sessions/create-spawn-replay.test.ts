@@ -26,6 +26,7 @@ async function setupTest() {
   registerTestCleanup(() => store.stop());
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: null,
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),
@@ -174,7 +175,7 @@ test('it refuses a replay whose stored tree holds a session on a target the acce
     buildMockFleetEntry({
       sessionID: toSessionID('s-lead'),
       target: 'remote',
-      targetIdentity: 'imp:remote',
+      targetIdentity: 'remote-vm:remote',
     }),
     buildMockFleetEntry({
       sessionID: toSessionID('s-1'),

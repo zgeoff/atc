@@ -10,7 +10,7 @@ Codex and Grok.
 
 ```text
   laptop ◆ ⠋ ✓ ○ +1  docker ⠴  ink ◆ ⠸ ✓ ✓ +2                  ◆ 2 need you   ^Space
-  └─ place label, in its colour  └─ glyphs: ◆ needs you · spinner running · ✓ done · ○ exited
+  └─ place label, in its colour  └─ glyphs: ◆ needs you · spinner working · ✓ done · ○ exited
 ```
 
 [The place a session runs in](../daemon/sessions.md#the-place-a-session-runs-in) defines a place and
@@ -26,7 +26,7 @@ flowchart LR
   links["the TUI's daemon connections"] -->|"daemons that are down"| build
   build -->|"places, counts, detail level"| format[formatFleetBar]
   format -->|"cells"| layer[bar layer]
-  clock[frame clock] -->|"10 frames a second while a session is running"| layer
+  clock[frame clock] -->|"10 frames a second while a session is working"| layer
   layer --> buffer["cell buffer, last row"]
 ```
 
@@ -73,10 +73,10 @@ that is left.
 - The bar keeps 3 columns between the left part and the right part.
 - The bar paints no background.
 
-A session's glyph follows its state: `◆` for `needs_you`, a braille spinner for `running`, `✓` for
-`done`, `○` for `exited` and `?` for a state that a newer daemon added and this TUI doesn't know.
-Glyphs sort in that order, so a `◆` goes into the `+<n>` count only when a place has more than 4
-sessions in `needs_you`.
+A session's glyph follows its state: `◆` for `blocked`, `✗` for `error`, a braille spinner for
+`working`, `✓` for `done`, `·` for `idle`, `○` for `exited` and `?` for a state that a newer daemon
+added and this TUI doesn't know. Glyphs sort in that order, so a `◆` goes into the `+<n>` count only
+when a place has more than 4 sessions in `blocked`.
 
 The left part uses the most detailed level that fits its width:
 
@@ -90,7 +90,7 @@ When `short` leaves no room for every place, the bar drops places from the end o
 writes `…` after the last place it kept. When no place fits, the bar writes no `…`.
 
 The right part shows the need-you count, `◆ <k> need you` in amber, then the leader key's label in
-bold blue. `k` is the number of sessions in `needs_you` across every place, the dropped places
+bold blue. `k` is the number of sessions in `blocked` across every place, the dropped places
 included. When `k` is 0, the right part shows only the leader key's label. Under 90 columns the
 count shows as `◆ <k>`, without the words. When the right part doesn't fit between the edge columns,
 the bar drops the leader key's label first, then the need-you count.
@@ -118,10 +118,10 @@ While the TUI shows a notice, such as a failed call, the advice to update a daem
 connection, the TUI draws the notice on the last row. The bar layer then draws nothing, so the
 notice layer below it shows through, and the bar draws again once the notice clears.
 
-While any session the TUI holds is in the `running` state, the spinner turns 10 times a second. A
+While any session the TUI holds is in the `working` state, the spinner turns 10 times a second. A
 down daemon's sessions count, in the state they were last listed in. The spinner turns even with the
 config's `animations` off. The bar layer asks the frame clock for frames only while the bar shows
-and a session is `running`.
+and a session is `working`.
 
 ## Claude Code's status line
 

@@ -1,4 +1,5 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { AgentAdapter } from '@atc/plugin-api';
@@ -7,6 +8,7 @@ import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import { buildTargetIdentity, createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { seedReadyMaterialization } from '@atc/store/test-utils/seed-ready-materialization';
 import type { SessionID } from '@atcx/contract';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
@@ -19,16 +21,19 @@ import type { SessionRuntime } from '../sessions/create-session-runtime';
 import type { Session } from '../sessions/session';
 import { startHeadlessTurn } from '../sessions/start-headless-turn';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
+import { buildStubBrokeredAgentAdapter } from '../test-utils/build-stub-brokered-agent-adapter';
 import { buildStubHeadlessRunner } from '../test-utils/build-stub-headless-runner';
 import { buildStubLog } from '../test-utils/build-stub-log';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
-import { buildStubRestoreImpProvider } from '../test-utils/build-stub-restore-imp-provider';
+import { buildStubRestoreVMProvider } from '../test-utils/build-stub-restore-vm-provider';
 import { makeQueuedAnswers } from '../test-utils/make-queued-answers';
 import type { ExecutionTarget } from './build-execution-targets';
 import { buildExecutionTargets } from './build-execution-targets';
 import { restoreFleet } from './restore-fleet';
 
-async function setupTest(config: Readonly<{ targets?: readonly ExecutionTarget[] }> = {}) {
+async function setupTest(
+  config: Readonly<{ targets?: readonly ExecutionTarget[]; takesMessages?: boolean }> = {},
+) {
   const temporaryDirectory = createTempDir('atc-restore-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
 
@@ -38,7 +43,7 @@ async function setupTest(config: Readonly<{ targets?: readonly ExecutionTarget[]
 
   registerTestCleanup(() => store.stop());
 
-  const impProvider = buildStubRestoreImpProvider({ runCommand: runLocalCommand });
+  const vmProvider = buildStubRestoreVMProvider({ runCommand: runLocalCommand });
 
   const heldPrepares = new Map<string, PromiseWithResolvers<void>>();
 
@@ -67,7 +72,8 @@ async function setupTest(config: Readonly<{ targets?: readonly ExecutionTarget[]
   ];
 
   const manager = createSessionManager({
-    fallback: buildMockAgentAdapter(),
+    legacyBrokerPlaceholders: [],
+    fallback: buildMockAgentAdapter({ takesMessages: config.takesMessages === true }),
     store,
     statusPath,
     adapters: [],
@@ -84,7 +90,7 @@ async function setupTest(config: Readonly<{ targets?: readonly ExecutionTarget[]
     directory: temporaryDirectory.path,
     statusPath,
     store,
-    impProvider,
+    vmProvider,
     held,
     release: (host: string) => {
       heldPrepares.get(host)?.resolve();
@@ -122,9 +128,9 @@ test('it lists every restored session under the session id its row holds', async
 });
 
 test.each([
-  { saved: 'a finished turn', kinds: ['prompt-submitted', 'turn-done'] },
-  { saved: 'a permission prompt', kinds: ['prompt-submitted', 'needs-input'] },
-  { saved: 'a turn still under way', kinds: ['prompt-submitted'] },
+  { saved: 'a finished turn', kinds: ['working', 'done'] },
+  { saved: 'a permission prompt', kinds: ['working', 'blocked'] },
+  { saved: 'a turn still under way', kinds: ['working'] },
   { saved: 'no turn', kinds: ['started'] },
 ] as const)('it revives a session saved after $saved as done', async (row) => {
   const ctx = await setupTest();
@@ -157,7 +163,7 @@ test.each([
   expect(
     ctx.manager.sessions.map((session) => [
       session.id,
-      session.kind,
+      session.mode,
       session.state,
       session.lastMsg,
     ]),
@@ -204,6 +210,7 @@ test('it keeps a sub-session under the session that resumed its parent agent ses
   const ctx = await setupTest();
 
   const restarted = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -276,6 +283,7 @@ test('it keeps a sub-session under a sub-session that resumed their parent agent
   const ctx = await setupTest();
 
   const restarted = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -354,6 +362,7 @@ test('it restores two crossed resumes with the earlier one top-level and the lat
   const ctx = await setupTest();
 
   const restarted = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -451,6 +460,7 @@ test('it starts no terminal on a later restore for a session an earlier restore 
   const headless = buildStubHeadlessRunner();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter({ planSpawn, headlessRunner: headless.runner }),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -508,7 +518,7 @@ test('it starts no terminal on a later restore for a session an earlier restore 
   await restored.settled;
 
   expect(planSpawn).toHaveBeenCalledOnce();
-  expect(manager.sessions).toMatchObject([{ id: 's-headless', kind: 'headless', pty: null }]);
+  expect(manager.sessions).toMatchObject([{ id: 's-headless', mode: 'headless', pty: null }]);
   expect(headless.runs.map((run) => run.stopped)).toStrictEqual([false]);
 });
 
@@ -523,6 +533,7 @@ test('it revives on a later restore a session an earlier restore left without a 
   });
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter({
       planSpawn,
       headlessRunner: () => {
@@ -584,7 +595,7 @@ test('it revives on a later restore a session an earlier restore left without a 
 
   await restored.settled;
 
-  expect(manager.sessions).toMatchObject([{ id: 's-headless', kind: 'pty', lastMsg: 'revived' }]);
+  expect(manager.sessions).toMatchObject([{ id: 's-headless', mode: 'pty', lastMsg: 'revived' }]);
 });
 
 test('it starts no terminal for a queued session whose headless turn starts while the restore waits on an earlier session', async () => {
@@ -598,6 +609,7 @@ test('it starts no terminal for a queued session whose headless turn starts whil
   const headless = buildStubHeadlessRunner();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter({ planSpawn, headlessRunner: headless.runner }),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -658,8 +670,8 @@ test('it starts no terminal for a queued session whose headless turn starts whil
   expect(planSpawn).toHaveBeenCalledOnce();
 
   expect(manager.sessions).toMatchObject([
-    { id: 's-first', kind: 'pty' },
-    { id: 's-second', kind: 'headless', pty: null, lastMsg: 'headless turn running' },
+    { id: 's-first', mode: 'pty' },
+    { id: 's-second', mode: 'headless', pty: null, lastMsg: 'headless turn running' },
   ]);
 
   expect(headless.runs.map((run) => run.stopped)).toStrictEqual([false]);
@@ -671,9 +683,9 @@ test('it restores sessions stored before the providers moved into packages by ta
       { id: 'local', provider: 'local-pty', options: {} },
       {
         id: 'cloud',
-        provider: 'imp',
+        provider: 'remote-vm',
         options: {
-          url: 'http://impd.example:7070',
+          url: 'http://vm-host.example:7070',
           tokenEnv: 'FIXTURE_IMP_TOKEN',
           image: 'atc-base',
         },
@@ -684,7 +696,7 @@ test('it restores sessions stored before the providers moved into packages by ta
       problem: null,
       identityRule: new Map([
         [
-          'imp',
+          'remote-vm',
           {
             version: 'reach-v1',
             ignoredOptions: ['image', 'memoryMib', 'guestATC', 'rebindChangedAuth'],
@@ -713,7 +725,7 @@ test('it restores sessions stored before the providers moved into packages by ta
       sessionID: toSessionID('s-on-cloud'),
       cwd: ctx.directory,
       target: 'cloud',
-      targetIdentity: 'imp:reach-v1:c97f60aac21db24e',
+      targetIdentity: 'remote-vm:reach-v1:da53ccc1b21c58a6',
       exited: true,
     }),
   ]);
@@ -737,7 +749,7 @@ test('it restores sessions stored before the providers moved into packages by ta
     ]),
   ).toStrictEqual([
     ['s-on-local', 'local', 'local-pty:44136fa355b3678a', 'done', 'revived'],
-    ['s-on-cloud', 'cloud', 'imp:reach-v1:c97f60aac21db24e', 'exited', 'killed'],
+    ['s-on-cloud', 'cloud', 'remote-vm:reach-v1:da53ccc1b21c58a6', 'exited', 'killed'],
   ]);
 });
 
@@ -746,9 +758,9 @@ test('it refuses a stored session whose target config revision differs from the 
     [
       {
         id: 'cloud',
-        provider: 'imp',
+        provider: 'remote-vm',
         options: {
-          url: 'http://impd.example:7171',
+          url: 'http://vm-host.example:7171',
           tokenEnv: 'FIXTURE_IMP_TOKEN',
           image: 'atc-base',
         },
@@ -759,7 +771,7 @@ test('it refuses a stored session whose target config revision differs from the 
       problem: null,
       identityRule: new Map([
         [
-          'imp',
+          'remote-vm',
           {
             version: 'reach-v1',
             ignoredOptions: ['image', 'memoryMib', 'guestATC', 'rebindChangedAuth'],
@@ -782,7 +794,7 @@ test('it refuses a stored session whose target config revision differs from the 
       sessionID: toSessionID('s-on-cloud'),
       cwd: ctx.directory,
       target: 'cloud',
-      targetIdentity: 'imp:reach-v1:c97f60aac21db24e',
+      targetIdentity: 'remote-vm:reach-v1:da53ccc1b21c58a6',
     }),
   ]);
 
@@ -805,7 +817,7 @@ test('it keeps a restored session whose target changed out of the place the targ
     [
       {
         id: 'cloud',
-        provider: 'imp',
+        provider: 'remote-vm',
         options: { url: 'https://new.example.dev', tokenEnv: 'FIXTURE_IMP_TOKEN' },
       },
     ],
@@ -834,7 +846,7 @@ test('it keeps a restored session whose target changed out of the place the targ
       sessionID: toSessionID('s-on-cloud'),
       cwd: ctx.directory,
       target: 'cloud',
-      targetIdentity: 'imp:reach-v1:0123456789abcdef',
+      targetIdentity: 'remote-vm:reach-v1:0123456789abcdef',
     }),
   ]);
 
@@ -849,7 +861,9 @@ test('it keeps a restored session whose target changed out of the place the targ
 
   const [descriptor] = ctx.manager.collectDescriptors();
 
-  expect(descriptor?.place?.key).toMatch(/^daemon:[^:]+:cloud:imp%3Areach-v1%3A0123456789abcdef$/u);
+  expect(descriptor?.place?.key).toMatch(
+    /^daemon:[^:]+:cloud:remote-vm%3Areach-v1%3A0123456789abcdef$/u,
+  );
 });
 
 test('it restores a stored session on its own target config revision after another target is added', async () => {
@@ -858,8 +872,8 @@ test('it restores a stored session on its own target config revision after anoth
       { id: 'local', provider: 'local-pty', options: {} },
       {
         id: 'spare',
-        provider: 'imp',
-        options: { url: 'http://impd.example:7272', tokenEnv: 'FIXTURE_IMP_TOKEN' },
+        provider: 'remote-vm',
+        options: { url: 'http://vm-host.example:7272', tokenEnv: 'FIXTURE_IMP_TOKEN' },
       },
     ],
     (config) => ({
@@ -867,7 +881,7 @@ test('it restores a stored session on its own target config revision after anoth
       problem: null,
       identityRule: new Map([
         [
-          'imp',
+          'remote-vm',
           {
             version: 'reach-v1',
             ignoredOptions: ['image', 'memoryMib', 'guestATC', 'rebindChangedAuth'],
@@ -913,16 +927,23 @@ test('it restores a stored session on its own target config revision after anoth
   ).toStrictEqual([['s-on-local', 'local-pty:44136fa355b3678a', 'done', 'revived']]);
 });
 
-test('it restores the fleet with no terminal for each session whose agent is not signed in on its imp', async () => {
+test('it restores the fleet with no terminal for each session whose agent is not signed in on its remote VM', async () => {
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter({ planAuthCheck: () => ['false'] }),
     store: ctx.store,
     statusPath: ctx.statusPath,
     adapters: [],
     targets: [
-      { id: 'box', kind: 'imp', options: {}, identity: 'imp:test', provider: ctx.impProvider },
+      {
+        id: 'box',
+        kind: 'remote-vm',
+        options: {},
+        identity: 'remote-vm:test',
+        provider: ctx.vmProvider,
+      },
     ],
   });
 
@@ -937,13 +958,13 @@ test('it restores the fleet with no terminal for each session whose agent is not
       sessionID: toSessionID('s-first'),
       cwd: ctx.directory,
       target: 'box',
-      targetIdentity: 'imp:test',
+      targetIdentity: 'remote-vm:test',
     }),
     buildMockFleetEntry({
       sessionID: toSessionID('s-second'),
       cwd: ctx.directory,
       target: 'box',
-      targetIdentity: 'imp:test',
+      targetIdentity: 'remote-vm:test',
     }),
   ]);
 
@@ -984,12 +1005,19 @@ test('it logs a later session whose revive fails and leaves it without a termina
     });
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter({ planGuestSpawn }),
     store: ctx.store,
     statusPath: ctx.statusPath,
     adapters: [],
     targets: [
-      { id: 'box', kind: 'imp', options: {}, identity: 'imp:test', provider: ctx.impProvider },
+      {
+        id: 'box',
+        kind: 'remote-vm',
+        options: {},
+        identity: 'remote-vm:test',
+        provider: ctx.vmProvider,
+      },
     ],
   });
 
@@ -1004,13 +1032,13 @@ test('it logs a later session whose revive fails and leaves it without a termina
       sessionID: toSessionID('s-first'),
       cwd: ctx.directory,
       target: 'box',
-      targetIdentity: 'imp:test',
+      targetIdentity: 'remote-vm:test',
     }),
     buildMockFleetEntry({
       sessionID: toSessionID('s-second'),
       cwd: ctx.directory,
       target: 'box',
-      targetIdentity: 'imp:test',
+      targetIdentity: 'remote-vm:test',
     }),
   ]);
 
@@ -1057,12 +1085,19 @@ test('it logs a first session whose revive fails with a plain error and still re
   });
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter({ planGuestSpawn }),
     store: ctx.store,
     statusPath: ctx.statusPath,
     adapters: [],
     targets: [
-      { id: 'box', kind: 'imp', options: {}, identity: 'imp:test', provider: ctx.impProvider },
+      {
+        id: 'box',
+        kind: 'remote-vm',
+        options: {},
+        identity: 'remote-vm:test',
+        provider: ctx.vmProvider,
+      },
     ],
   });
 
@@ -1077,13 +1112,13 @@ test('it logs a first session whose revive fails with a plain error and still re
       sessionID: toSessionID('s-first'),
       cwd: ctx.directory,
       target: 'box',
-      targetIdentity: 'imp:test',
+      targetIdentity: 'remote-vm:test',
     }),
     buildMockFleetEntry({
       sessionID: toSessionID('s-second'),
       cwd: ctx.directory,
       target: 'box',
-      targetIdentity: 'imp:test',
+      targetIdentity: 'remote-vm:test',
     }),
   ]);
 
@@ -1120,9 +1155,10 @@ test("it lists the plugin refusal of a session on a remote target once its agent
   const ctx = await setupTest();
 
   const local = buildStubMemoryProvider({ kind: 'local-pty' });
-  const remote = buildStubMemoryProvider({ kind: 'imp-like', remote: true });
+  const remote = buildStubMemoryProvider({ kind: 'remote-vm', remote: true });
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter({
       profile: {
         label: 'Claude',
@@ -1161,7 +1197,7 @@ test("it lists the plugin refusal of a session on a remote target once its agent
         identity: buildTargetIdentity('local-pty', {}),
         provider: local,
       },
-      { id: 'box', kind: 'imp-like', options: {}, identity: 'imp-like:test', provider: remote },
+      { id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:test', provider: remote },
     ],
   });
 
@@ -1177,7 +1213,7 @@ test("it lists the plugin refusal of a session on a remote target once its agent
       cwd: '/work',
       agentSessionID: toAgentSessionID('c-remote'),
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
     }),
     buildMockFleetEntry({
       sessionID: toSessionID('s-local'),
@@ -1215,7 +1251,7 @@ test("it lists the plugin refusal of a session on a remote target once its agent
   });
 
   expect(manager.sessions.find((session) => session.id === toSessionID('s-local'))).toMatchObject({
-    kind: 'pty',
+    mode: 'pty',
     pty: local.harnesses[0],
   });
 
@@ -1228,6 +1264,7 @@ test("it lists the plugin refusal of a local session whose agent's configured pl
   const local = buildStubMemoryProvider({ kind: 'local-pty' });
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter({
       profile: {
         label: 'Claude',
@@ -1309,16 +1346,113 @@ test("it lists the plugin refusal of a local session whose agent's configured pl
   expect(local.harnesses).toStrictEqual([]);
 });
 
-test('it lists and logs the refusal of a session whose imp refuses it with no retry left', async () => {
+test('it lists a session as headless with the broker refusal once its agent takes the broker credential on a target that reaches no broker', async () => {
+  const ctx = await setupTest();
+
+  let isBrokered = false;
+
+  const glm = buildStubBrokeredAgentAdapter({
+    id: 'glm',
+    brokerRequired: true,
+    isSelected: () => isBrokered,
+  });
+
+  const local = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
+    fallback: buildMockAgentAdapter(),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [glm],
+    targets: [
+      {
+        id: 'local',
+        kind: 'local-pty',
+        options: {},
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: local,
+      },
+    ],
+  });
+
+  registerTestCleanup(() => {
+    manager.detachAll();
+  });
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-glm'),
+      cwd: ctx.directory,
+      agent: 'glm',
+      agentSessionID: toAgentSessionID('c-glm'),
+    }),
+  ]);
+
+  const recorded = await seedReadyMaterialization(
+    { store: ctx.store, clock: buildStubClock(1_000_000) },
+    {
+      sessionID: toSessionID('s-glm'),
+      target: 'local',
+      directory: ctx.directory,
+      sourceKind: 'path',
+    },
+  );
+
+  isBrokered = true;
+
+  const restored = await restoreFleet({
+    manager,
+    store: ctx.store,
+    findRuntime: () => {},
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+    retryDelaysMs: [],
+  });
+
+  await restored.settled;
+
+  const stored = await ctx.store.readMaterialization(toSessionID('s-glm'));
+
+  const refusal =
+    "agent 'glm' takes its credential from a credential broker, which target 'local' does not reach";
+
+  expect(manager.sessions).toMatchObject([
+    {
+      id: 's-glm',
+      pty: null,
+      lastMsg: refusal,
+      restoreRefusal: { code: 'auth_target_unsupported', message: refusal },
+      workspace: {
+        repoURL: 'https://example.com/acme/app.git',
+        sha: '0123456789abcdef0123456789abcdef01234567',
+        materializedAt: 1_000_000,
+      },
+    },
+  ]);
+
+  expect(stored).toStrictEqual(recorded);
+  expect(local.harnesses).toStrictEqual([]);
+});
+
+test('it lists and logs the refusal of a session whose remote VM refuses it with no retry left', async () => {
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
     adapters: [],
     targets: [
-      { id: 'box', kind: 'imp', options: {}, identity: 'imp:test', provider: ctx.impProvider },
+      {
+        id: 'box',
+        kind: 'remote-vm',
+        options: {},
+        identity: 'remote-vm:test',
+        provider: ctx.vmProvider,
+      },
     ],
   });
 
@@ -1333,11 +1467,11 @@ test('it lists and logs the refusal of a session whose imp refuses it with no re
       sessionID: toSessionID('s-busy'),
       cwd: ctx.directory,
       target: 'box',
-      targetIdentity: 'imp:test',
+      targetIdentity: 'remote-vm:test',
     }),
   ]);
 
-  ctx.impProvider.refuseNextPrepare('UNAVAILABLE');
+  ctx.vmProvider.refuseNextPrepare('UNAVAILABLE');
 
   const restored = await restoreFleet({
     manager,
@@ -1351,10 +1485,10 @@ test('it lists and logs the refusal of a session whose imp refuses it with no re
 
   await restored.settled;
 
-  const refusal = `imp ${ctx.impProvider.getImpName('s-busy')} cannot be used: impd refused the lease (UNAVAILABLE)`;
+  const refusal = `VM ${ctx.vmProvider.getVMName('s-busy')} cannot be used: the VM host refused the lease (UNAVAILABLE)`;
 
   expect(manager.sessions).toMatchObject([
-    { id: 's-busy', kind: 'headless', state: 'done', pty: null, lastMsg: refusal },
+    { id: 's-busy', mode: 'headless', state: 'done', pty: null, lastMsg: refusal },
   ]);
 
   await waitFor(() => {
@@ -1365,16 +1499,23 @@ test('it lists and logs the refusal of a session whose imp refuses it with no re
   });
 });
 
-test('it revives a session on a later try once its imp stops refusing it', async () => {
+test('it revives a session on a later try once its remote VM stops refusing it', async () => {
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
     adapters: [],
     targets: [
-      { id: 'box', kind: 'imp', options: {}, identity: 'imp:test', provider: ctx.impProvider },
+      {
+        id: 'box',
+        kind: 'remote-vm',
+        options: {},
+        identity: 'remote-vm:test',
+        provider: ctx.vmProvider,
+      },
     ],
   });
 
@@ -1389,11 +1530,11 @@ test('it revives a session on a later try once its imp stops refusing it', async
       sessionID: toSessionID('s-busy'),
       cwd: ctx.directory,
       target: 'box',
-      targetIdentity: 'imp:test',
+      targetIdentity: 'remote-vm:test',
     }),
   ]);
 
-  ctx.impProvider.refuseNextPrepare('UNAVAILABLE');
+  ctx.vmProvider.refuseNextPrepare('UNAVAILABLE');
 
   const restored = await restoreFleet({
     manager,
@@ -1407,11 +1548,11 @@ test('it revives a session on a later try once its imp stops refusing it', async
 
   await restored.settled;
 
-  expect(manager.sessions).toMatchObject([{ id: 's-busy', kind: 'pty', lastMsg: 'revived' }]);
+  expect(manager.sessions).toMatchObject([{ id: 's-busy', mode: 'pty', lastMsg: 'revived' }]);
 
   await waitFor(() => {
     expect<readonly unknown[]>(ctx.logged).toStrictEqual([
-      `atc could not revive session s-busy (imp ${ctx.impProvider.getImpName('s-busy')} cannot be used: impd refused the lease (UNAVAILABLE)); trying again`,
+      `atc could not revive session s-busy (VM ${ctx.vmProvider.getVMName('s-busy')} cannot be used: the VM host refused the lease (UNAVAILABLE)); trying again`,
       expect.stringMatching(/^atc: wake of session s-busy on target 'box' took /u),
       'atc restored the fleet (registered 1; remote: terminals 1, attached 0, started 0, last start none)',
     ]);
@@ -1425,12 +1566,19 @@ test('it waits for the last session a round started to boot before a retry start
   const runtime = createSessionRuntime();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
     adapters: [],
     targets: [
-      { id: 'box', kind: 'imp', options: {}, identity: 'imp:test', provider: ctx.impProvider },
+      {
+        id: 'box',
+        kind: 'remote-vm',
+        options: {},
+        identity: 'remote-vm:test',
+        provider: ctx.vmProvider,
+      },
     ],
   });
 
@@ -1443,17 +1591,17 @@ test('it waits for the last session a round started to boot before a retry start
       sessionID: toSessionID('s-refused'),
       cwd: ctx.directory,
       target: 'box',
-      targetIdentity: 'imp:test',
+      targetIdentity: 'remote-vm:test',
     }),
     buildMockFleetEntry({
       sessionID: toSessionID('s-booting'),
       cwd: ctx.directory,
       target: 'box',
-      targetIdentity: 'imp:test',
+      targetIdentity: 'remote-vm:test',
     }),
   ]);
 
-  ctx.impProvider.refuseNextPrepare('UNAVAILABLE');
+  ctx.vmProvider.refuseNextPrepare('UNAVAILABLE');
 
   const restored = await restoreFleet({
     manager,
@@ -1476,14 +1624,14 @@ test('it waits for the last session a round started to boot before a retry start
     expect(runtime.bootWaiter).toBeFunction();
   });
 
-  const startedBeforeBoot = ctx.impProvider.harnesses.length;
+  const startedBeforeBoot = ctx.vmProvider.harnesses.length;
 
   runtime.bootWaiter?.();
 
   await restored.settled;
 
   expect(startedBeforeBoot).toBe(1);
-  expect(ctx.impProvider.harnesses).toBeArrayOfSize(2);
+  expect(ctx.vmProvider.harnesses).toBeArrayOfSize(2);
 
   expect<readonly unknown[]>(
     manager.sessions.map((session) => [session.id, session.pty !== null]),
@@ -1493,18 +1641,25 @@ test('it waits for the last session a round started to boot before a retry start
   ]);
 });
 
-test('it leaves stopped a refused session a caller stops while its retry readies the imp', async () => {
+test('it leaves stopped a refused session a caller stops while its retry readies the remote VM', async () => {
   const ctx = await setupTest();
 
   const clock = buildStubClock(Date.now());
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
     adapters: [],
     targets: [
-      { id: 'box', kind: 'imp', options: {}, identity: 'imp:test', provider: ctx.impProvider },
+      {
+        id: 'box',
+        kind: 'remote-vm',
+        options: {},
+        identity: 'remote-vm:test',
+        provider: ctx.vmProvider,
+      },
     ],
   });
 
@@ -1517,11 +1672,11 @@ test('it leaves stopped a refused session a caller stops while its retry readies
       sessionID: toSessionID('s-busy'),
       cwd: ctx.directory,
       target: 'box',
-      targetIdentity: 'imp:test',
+      targetIdentity: 'remote-vm:test',
     }),
   ]);
 
-  ctx.impProvider.refuseNextPrepare('UNAVAILABLE');
+  ctx.vmProvider.refuseNextPrepare('UNAVAILABLE');
 
   const restored = await restoreFleet({
     manager,
@@ -1538,16 +1693,16 @@ test('it leaves stopped a refused session a caller stops while its retry readies
     expect(clock.collectPending()).toStrictEqual([1000]);
   });
 
-  ctx.impProvider.startPrepareHold();
+  ctx.vmProvider.startPrepareHold();
   clock.advance(5000);
 
   await waitFor(() => {
-    expect(ctx.impProvider.countHeldPrepares()).toBe(1);
+    expect(ctx.vmProvider.countHeldPrepares()).toBe(1);
   });
 
   await manager.kill(toSessionID('s-busy'), true);
 
-  ctx.impProvider.stopPrepareHold();
+  ctx.vmProvider.stopPrepareHold();
 
   await restored.settled;
 
@@ -1555,19 +1710,26 @@ test('it leaves stopped a refused session a caller stops while its retry readies
     { id: 's-busy', state: 'exited', lastMsg: 'killed', pty: null },
   ]);
 
-  expect(ctx.impProvider.harnesses).toStrictEqual([]);
+  expect(ctx.vmProvider.harnesses).toStrictEqual([]);
 });
 
-test('it leaves stopped a session a caller stops while a try its imp then refuses readies the imp', async () => {
+test('it leaves stopped a session a caller stops while a try its remote VM then refuses readies the remote VM', async () => {
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
     adapters: [],
     targets: [
-      { id: 'box', kind: 'imp', options: {}, identity: 'imp:test', provider: ctx.impProvider },
+      {
+        id: 'box',
+        kind: 'remote-vm',
+        options: {},
+        identity: 'remote-vm:test',
+        provider: ctx.vmProvider,
+      },
     ],
   });
 
@@ -1582,12 +1744,12 @@ test('it leaves stopped a session a caller stops while a try its imp then refuse
       sessionID: toSessionID('s-busy'),
       cwd: ctx.directory,
       target: 'box',
-      targetIdentity: 'imp:test',
+      targetIdentity: 'remote-vm:test',
     }),
   ]);
 
-  ctx.impProvider.refuseNextPrepare('UNAVAILABLE');
-  ctx.impProvider.startPrepareHold();
+  ctx.vmProvider.refuseNextPrepare('UNAVAILABLE');
+  ctx.vmProvider.startPrepareHold();
 
   const restoring = restoreFleet({
     manager,
@@ -1600,12 +1762,12 @@ test('it leaves stopped a session a caller stops while a try its imp then refuse
   });
 
   await waitFor(() => {
-    expect(ctx.impProvider.countHeldPrepares()).toBe(1);
+    expect(ctx.vmProvider.countHeldPrepares()).toBe(1);
   });
 
   await manager.kill(toSessionID('s-busy'), true);
 
-  ctx.impProvider.stopPrepareHold();
+  ctx.vmProvider.stopPrepareHold();
 
   const restored = await restoring;
 
@@ -1615,11 +1777,11 @@ test('it leaves stopped a session a caller stops while a try its imp then refuse
     { id: 's-busy', state: 'exited', lastMsg: 'killed', pty: null },
   ]);
 
-  expect(ctx.impProvider.harnesses).toStrictEqual([]);
+  expect(ctx.vmProvider.harnesses).toStrictEqual([]);
 
   await waitFor(() => {
     expect<readonly unknown[]>(ctx.logged).toStrictEqual([
-      `atc could not revive session s-busy (imp ${ctx.impProvider.getImpName('s-busy')} cannot be used: impd refused the lease (UNAVAILABLE))`,
+      `atc could not revive session s-busy (VM ${ctx.vmProvider.getVMName('s-busy')} cannot be used: the VM host refused the lease (UNAVAILABLE))`,
       'atc restored the fleet (registered 1; remote: terminals 0, attached 0, started 0, last start none)',
     ]);
   });
@@ -1629,12 +1791,19 @@ test('it revives on a later restore a session an earlier restore left without a 
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
     adapters: [],
     targets: [
-      { id: 'box', kind: 'imp', options: {}, identity: 'imp:test', provider: ctx.impProvider },
+      {
+        id: 'box',
+        kind: 'remote-vm',
+        options: {},
+        identity: 'remote-vm:test',
+        provider: ctx.vmProvider,
+      },
     ],
   });
 
@@ -1647,11 +1816,11 @@ test('it revives on a later restore a session an earlier restore left without a 
       sessionID: toSessionID('s-busy'),
       cwd: ctx.directory,
       target: 'box',
-      targetIdentity: 'imp:test',
+      targetIdentity: 'remote-vm:test',
     }),
   ]);
 
-  ctx.impProvider.refuseNextPrepare('UNAVAILABLE');
+  ctx.vmProvider.refuseNextPrepare('UNAVAILABLE');
 
   const first = await restoreFleet({
     manager,
@@ -1677,7 +1846,7 @@ test('it revives on a later restore a session an earlier restore left without a 
 
   await restored.settled;
 
-  expect(manager.sessions).toMatchObject([{ id: 's-busy', kind: 'pty', lastMsg: 'revived' }]);
+  expect(manager.sessions).toMatchObject([{ id: 's-busy', mode: 'pty', lastMsg: 'revived' }]);
   expect(manager.sessions).toBeArrayOfSize(1);
 });
 
@@ -1685,12 +1854,19 @@ test('it never adopts a terminal for a live headless run a later restore finds l
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
     adapters: [],
     targets: [
-      { id: 'box', kind: 'imp', options: {}, identity: 'imp:test', provider: ctx.impProvider },
+      {
+        id: 'box',
+        kind: 'remote-vm',
+        options: {},
+        identity: 'remote-vm:test',
+        provider: ctx.vmProvider,
+      },
     ],
   });
 
@@ -1702,7 +1878,7 @@ test('it never adopts a terminal for a live headless run a later restore finds l
     sessionID: toSessionID('s-headless'),
     cwd: ctx.directory,
     target: 'box',
-    targetIdentity: 'imp:test',
+    targetIdentity: 'remote-vm:test',
   });
 
   await ctx.store.writeFleet([entry]);
@@ -1725,7 +1901,7 @@ test('it never adopts a terminal for a live headless run a later restore finds l
 
   manager.yankHeadless(session.id);
 
-  const requests = ctx.impProvider.harnesses.length;
+  const requests = ctx.vmProvider.harnesses.length;
 
   const restored = await restoreFleet({
     manager,
@@ -1739,18 +1915,19 @@ test('it never adopts a terminal for a live headless run a later restore finds l
 
   await restored.settled;
 
-  expect(ctx.impProvider.harnesses.length - requests).toBe(0);
-  expect(manager.sessions).toMatchObject([{ id: 's-headless', kind: 'headless', pty: null }]);
+  expect(ctx.vmProvider.harnesses.length - requests).toBe(0);
+  expect(manager.sessions).toMatchObject([{ id: 's-headless', mode: 'headless', pty: null }]);
 });
 
 test('it restores and persists a live legacy cloud session after an image change', async () => {
-  const options = { url: 'http://impd', image: 'new' };
+  const options = { url: 'http://vm-host', image: 'new' };
   const identityRule = { version: 'reach-v1', ignoredOptions: ['image'] };
-  const identity = buildTargetIdentity('imp', options, identityRule);
+  const identity = buildTargetIdentity('remote-vm', options, identityRule);
 
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1758,11 +1935,11 @@ test('it restores and persists a live legacy cloud session after an image change
     targets: [
       buildMockExecutionTarget({
         id: 'cloud',
-        kind: 'imp',
+        kind: 'remote-vm',
         options,
         identity,
         identityRule,
-        provider: ctx.impProvider,
+        provider: ctx.vmProvider,
       }),
     ],
   });
@@ -1774,10 +1951,10 @@ test('it restores and persists a live legacy cloud session after an image change
   const entry = buildMockFleetEntry({
     cwd: ctx.directory,
     target: 'cloud',
-    targetIdentity: 'imp:0123456789abcdef',
+    targetIdentity: 'remote-vm:0123456789abcdef',
   });
 
-  ctx.impProvider.createHost(entry.sessionID);
+  ctx.vmProvider.createHost(entry.sessionID);
 
   await ctx.store.writeFleet([entry]);
 
@@ -1809,17 +1986,18 @@ test('it restores and persists a live legacy cloud session after an image change
   const fleet = await ctx.store.loadFleet();
 
   expect(fleet).toMatchObject([{ sessionID: entry.sessionID, targetIdentity: identity }]);
-  expect(ctx.impProvider.created).toStrictEqual([]);
+  expect(ctx.vmProvider.created).toStrictEqual([]);
 });
 
 test('it keeps a cloud session usable after the image changes under a versioned binding', async () => {
-  const options = { url: 'http://impd', image: 'new' };
+  const options = { url: 'http://vm-host', image: 'new' };
   const identityRule = { version: 'reach-v1', ignoredOptions: ['image'] };
-  const identity = buildTargetIdentity('imp', options, identityRule);
+  const identity = buildTargetIdentity('remote-vm', options, identityRule);
 
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1827,11 +2005,11 @@ test('it keeps a cloud session usable after the image changes under a versioned 
     targets: [
       buildMockExecutionTarget({
         id: 'cloud',
-        kind: 'imp',
+        kind: 'remote-vm',
         options,
         identity,
         identityRule,
-        provider: ctx.impProvider,
+        provider: ctx.vmProvider,
       }),
     ],
   });
@@ -1843,10 +2021,14 @@ test('it keeps a cloud session usable after the image changes under a versioned 
   const entry = buildMockFleetEntry({
     cwd: ctx.directory,
     target: 'cloud',
-    targetIdentity: buildTargetIdentity('imp', { url: 'http://impd', image: 'old' }, identityRule),
+    targetIdentity: buildTargetIdentity(
+      'remote-vm',
+      { url: 'http://vm-host', image: 'old' },
+      identityRule,
+    ),
   });
 
-  ctx.impProvider.createHost(entry.sessionID);
+  ctx.vmProvider.createHost(entry.sessionID);
 
   await ctx.store.writeFleet([entry]);
 
@@ -1872,14 +2054,15 @@ test('it keeps a cloud session usable after the image changes under a versioned 
   ).toBeNull();
 });
 
-test('it leaves a missing legacy imp refused instead of creating a replacement', async () => {
-  const options = { url: 'http://impd', image: 'new' };
+test('it leaves a missing legacy remote VM refused instead of creating a replacement', async () => {
+  const options = { url: 'http://vm-host', image: 'new' };
   const identityRule = { version: 'reach-v1', ignoredOptions: ['image'] };
-  const identity = buildTargetIdentity('imp', options, identityRule);
+  const identity = buildTargetIdentity('remote-vm', options, identityRule);
 
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1887,11 +2070,11 @@ test('it leaves a missing legacy imp refused instead of creating a replacement',
     targets: [
       buildMockExecutionTarget({
         id: 'cloud',
-        kind: 'imp',
+        kind: 'remote-vm',
         options,
         identity,
         identityRule,
-        provider: ctx.impProvider,
+        provider: ctx.vmProvider,
       }),
     ],
   });
@@ -1903,7 +2086,7 @@ test('it leaves a missing legacy imp refused instead of creating a replacement',
   const entry = buildMockFleetEntry({
     cwd: ctx.directory,
     target: 'cloud',
-    targetIdentity: 'imp:0123456789abcdef',
+    targetIdentity: 'remote-vm:0123456789abcdef',
   });
 
   await ctx.store.writeFleet([entry]);
@@ -1922,24 +2105,25 @@ test('it leaves a missing legacy imp refused instead of creating a replacement',
   expect(manager.sessions).toMatchObject([
     {
       id: entry.sessionID,
-      targetIdentity: 'imp:0123456789abcdef',
+      targetIdentity: 'remote-vm:0123456789abcdef',
       state: 'exited',
       pty: null,
       lastMsg: "target 'cloud' binding unverified",
     },
   ]);
 
-  expect(ctx.impProvider.prepared).toStrictEqual([]);
+  expect(ctx.vmProvider.prepared).toStrictEqual([]);
 });
 
-test('it restores a listed legacy session when its imp becomes reachable on a later restore', async () => {
-  const options = { url: 'http://impd', image: 'new' };
+test('it restores a listed legacy session when its remote VM becomes reachable on a later restore', async () => {
+  const options = { url: 'http://vm-host', image: 'new' };
   const identityRule = { version: 'reach-v1', ignoredOptions: ['image'] };
-  const identity = buildTargetIdentity('imp', options, identityRule);
+  const identity = buildTargetIdentity('remote-vm', options, identityRule);
 
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1947,11 +2131,11 @@ test('it restores a listed legacy session when its imp becomes reachable on a la
     targets: [
       buildMockExecutionTarget({
         id: 'cloud',
-        kind: 'imp',
+        kind: 'remote-vm',
         options,
         identity,
         identityRule,
-        provider: ctx.impProvider,
+        provider: ctx.vmProvider,
       }),
     ],
   });
@@ -1963,7 +2147,7 @@ test('it restores a listed legacy session when its imp becomes reachable on a la
   const entry = buildMockFleetEntry({
     cwd: ctx.directory,
     target: 'cloud',
-    targetIdentity: 'imp:0123456789abcdef',
+    targetIdentity: 'remote-vm:0123456789abcdef',
   });
 
   await ctx.store.writeFleet([entry]);
@@ -1981,7 +2165,7 @@ test('it restores a listed legacy session when its imp becomes reachable on a la
 
   const refused = manager.sessions[0]?.lastMsg;
 
-  ctx.impProvider.createHost(entry.sessionID);
+  ctx.vmProvider.createHost(entry.sessionID);
 
   const restored = await restoreFleet({
     manager,
@@ -1997,7 +2181,7 @@ test('it restores a listed legacy session when its imp becomes reachable on a la
   expect(refused).toBe("target 'cloud' binding unverified");
 
   expect(manager.sessions).toMatchObject([
-    { id: entry.sessionID, targetIdentity: identity, state: 'running' },
+    { id: entry.sessionID, targetIdentity: identity, state: 'working' },
   ]);
 
   expect(manager.sessions).toBeArrayOfSize(1);
@@ -2005,13 +2189,14 @@ test('it restores a listed legacy session when its imp becomes reachable on a la
 });
 
 test('it lists the adoption refusal in place of a stale binding refusal once the host check succeeds', async () => {
-  const options = { url: 'http://impd', image: 'new' };
+  const options = { url: 'http://vm-host', image: 'new' };
   const identityRule = { version: 'reach-v1', ignoredOptions: ['image'] };
-  const identity = buildTargetIdentity('imp', options, identityRule);
+  const identity = buildTargetIdentity('remote-vm', options, identityRule);
 
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -2019,11 +2204,11 @@ test('it lists the adoption refusal in place of a stale binding refusal once the
     targets: [
       buildMockExecutionTarget({
         id: 'cloud',
-        kind: 'imp',
+        kind: 'remote-vm',
         options,
         identity,
         identityRule,
-        provider: ctx.impProvider,
+        provider: ctx.vmProvider,
       }),
     ],
   });
@@ -2035,7 +2220,7 @@ test('it lists the adoption refusal in place of a stale binding refusal once the
   const entry = buildMockFleetEntry({
     cwd: ctx.directory,
     target: 'cloud',
-    targetIdentity: 'imp:0123456789abcdef',
+    targetIdentity: 'remote-vm:0123456789abcdef',
   });
 
   await ctx.store.writeFleet([entry]);
@@ -2051,8 +2236,8 @@ test('it lists the adoption refusal in place of a stale binding refusal once the
 
   await first.settled;
 
-  ctx.impProvider.createHost(entry.sessionID);
-  ctx.impProvider.refuseNextPrepare('LEASED');
+  ctx.vmProvider.createHost(entry.sessionID);
+  ctx.vmProvider.refuseNextPrepare('LEASED');
 
   const restored = await restoreFleet({
     manager,
@@ -2071,7 +2256,7 @@ test('it lists the adoption refusal in place of a stale binding refusal once the
       id: entry.sessionID,
       targetIdentity: identity,
       state: 'exited',
-      lastMsg: `imp ${ctx.impProvider.getImpName(entry.sessionID)} cannot be used: impd refused the lease (LEASED)`,
+      lastMsg: `VM ${ctx.vmProvider.getVMName(entry.sessionID)} cannot be used: the VM host refused the lease (LEASED)`,
     },
   ]);
 });
@@ -2080,6 +2265,7 @@ test('it starts no harness once the daemon stopped before the restore began', as
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -2127,6 +2313,7 @@ test('it starts no harness once the daemon stops while the first one starts', as
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -2184,6 +2371,7 @@ test('it starts no harness for a queued session once the daemon stops during its
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -2253,7 +2441,7 @@ test('it starts every local session while a remote session queued before them wa
   const local = buildStubMemoryProvider({ kind: 'local-pty' });
 
   const remote = buildStubMemoryProvider({
-    kind: 'imp-like',
+    kind: 'remote-vm',
     remote: true,
     guest: { directory: '/guest/atc', atc: null },
   });
@@ -2267,7 +2455,7 @@ test('it starts every local session while a remote session queued before them wa
         identity: buildTargetIdentity('local-pty', {}),
         provider: local,
       },
-      { id: 'box', kind: 'imp-like', options: {}, identity: 'imp-like:test', provider: remote },
+      { id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:test', provider: remote },
     ],
   });
 
@@ -2283,13 +2471,13 @@ test('it starts every local session while a remote session queued before them wa
       sessionID: toSessionID('s-remote-1'),
       cwd: '/work',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
     }),
     buildMockFleetEntry({
       sessionID: toSessionID('s-remote-2'),
       cwd: '/work',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
     }),
     buildMockFleetEntry({ sessionID: toSessionID('s-local-1'), cwd: ctx.directory }),
     buildMockFleetEntry({ sessionID: toSessionID('s-local-2'), cwd: ctx.directory }),
@@ -2334,7 +2522,7 @@ test('it starts each of ten local sessions a second after the one before while t
   });
 
   const remote = buildStubMemoryProvider({
-    kind: 'imp-like',
+    kind: 'remote-vm',
     remote: true,
     guest: { directory: '/guest/atc', atc: null },
     prepareHost: makeQueuedAnswers([
@@ -2353,7 +2541,7 @@ test('it starts each of ten local sessions a second after the one before while t
         identity: buildTargetIdentity('local-pty', {}),
         provider: local,
       },
-      { id: 'box', kind: 'imp-like', options: {}, identity: 'imp-like:test', provider: remote },
+      { id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:test', provider: remote },
     ],
   });
 
@@ -2370,7 +2558,7 @@ test('it starts each of ten local sessions a second after the one before while t
         sessionID,
         cwd: '/work',
         target: 'box',
-        targetIdentity: 'imp-like:test',
+        targetIdentity: 'remote-vm:test',
       }),
     ),
     ...localIDs.map((sessionID) => buildMockFleetEntry({ sessionID, cwd: ctx.directory })),
@@ -2412,7 +2600,7 @@ test('it starts every local session while the remote host of a session queued be
   const wake = Promise.withResolvers<void>();
 
   const remote = buildStubMemoryProvider({
-    kind: 'imp-like',
+    kind: 'remote-vm',
     remote: true,
     guest: { directory: '/guest/atc', atc: null },
     prepareHost: () => wake.promise,
@@ -2427,7 +2615,7 @@ test('it starts every local session while the remote host of a session queued be
         identity: buildTargetIdentity('local-pty', {}),
         provider: local,
       },
-      { id: 'box', kind: 'imp-like', options: {}, identity: 'imp-like:test', provider: remote },
+      { id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:test', provider: remote },
     ],
   });
 
@@ -2436,7 +2624,7 @@ test('it starts every local session while the remote host of a session queued be
       sessionID: toSessionID('s-remote'),
       cwd: '/work',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
     }),
     buildMockFleetEntry({ sessionID: toSessionID('s-local-1'), cwd: ctx.directory }),
     buildMockFleetEntry({ sessionID: toSessionID('s-local-2'), cwd: ctx.directory }),
@@ -2477,7 +2665,7 @@ test('it retries a refused local session while a remote session queued before it
   });
 
   const remote = buildStubMemoryProvider({
-    kind: 'imp-like',
+    kind: 'remote-vm',
     remote: true,
     guest: { directory: '/guest/atc', atc: null },
     prepareHost: () => Promise.withResolvers<void>().promise,
@@ -2492,7 +2680,7 @@ test('it retries a refused local session while a remote session queued before it
         identity: buildTargetIdentity('local-pty', {}),
         provider: local,
       },
-      { id: 'box', kind: 'imp-like', options: {}, identity: 'imp-like:test', provider: remote },
+      { id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:test', provider: remote },
     ],
   });
 
@@ -2501,7 +2689,7 @@ test('it retries a refused local session while a remote session queued before it
       sessionID: toSessionID('s-remote'),
       cwd: '/work',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
     }),
     buildMockFleetEntry({ sessionID: toSessionID('s-local'), cwd: ctx.directory }),
   ]);
@@ -2531,15 +2719,16 @@ test('it retries a refused local session while a remote session queued before it
 });
 
 test.each([
-  { saved: 'a turn still under way', kinds: ['prompt-submitted'], state: 'running' },
-  { saved: 'a pending prompt', kinds: ['prompt-submitted', 'needs-input'], state: 'needs_you' },
-  { saved: 'a finished turn', kinds: ['prompt-submitted', 'turn-done'], state: 'done' },
+  { saved: 'a turn still under way', kinds: ['working'], state: 'working' },
+  { saved: 'a pending prompt', kinds: ['working', 'blocked'], state: 'blocked' },
+  { saved: 'a failed turn', kinds: ['working', 'error'], state: 'error' },
+  { saved: 'a finished turn', kinds: ['working', 'done'], state: 'done' },
   { saved: 'no turn', kinds: ['started'], state: 'done' },
 ] as const)(
   'it revives a remote session saved after $saved in state $state when its host kept the agent running',
   async (row) => {
     const remote = buildStubMemoryProvider({
-      kind: 'imp-like',
+      kind: 'remote-vm',
       remote: true,
       guest: { directory: '/guest/atc', atc: null },
       harnessStart: { created: false },
@@ -2547,7 +2736,7 @@ test.each([
 
     const ctx = await setupTest({
       targets: [
-        { id: 'box', kind: 'imp-like', options: {}, identity: 'imp-like:test', provider: remote },
+        { id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:test', provider: remote },
       ],
     });
 
@@ -2556,7 +2745,7 @@ test.each([
         sessionID: toSessionID('s-busy'),
         cwd: '/work',
         target: 'box',
-        targetIdentity: 'imp-like:test',
+        targetIdentity: 'remote-vm:test',
         agentSessionID: toAgentSessionID('c-busy'),
       }),
     ]);
@@ -2586,16 +2775,16 @@ test.each([
     expect(
       ctx.manager.sessions.map((session) => ({
         id: session.id,
-        kind: session.kind,
+        mode: session.mode,
         state: session.state,
       })),
-    ).toStrictEqual([{ id: toSessionID('s-busy'), kind: 'pty', state: row.state }]);
+    ).toStrictEqual([{ id: toSessionID('s-busy'), mode: 'pty', state: row.state }]);
   },
 );
 
 test('it revives a remote session saved mid-turn as done when its host starts a new agent', async () => {
   const remote = buildStubMemoryProvider({
-    kind: 'imp-like',
+    kind: 'remote-vm',
     remote: true,
     guest: { directory: '/guest/atc', atc: null },
     harnessStart: { created: true },
@@ -2603,7 +2792,7 @@ test('it revives a remote session saved mid-turn as done when its host starts a 
 
   const ctx = await setupTest({
     targets: [
-      { id: 'box', kind: 'imp-like', options: {}, identity: 'imp-like:test', provider: remote },
+      { id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:test', provider: remote },
     ],
   });
 
@@ -2612,14 +2801,14 @@ test('it revives a remote session saved mid-turn as done when its host starts a 
       sessionID: toSessionID('s-busy'),
       cwd: '/work',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
       agentSessionID: toAgentSessionID('c-busy'),
     }),
   ]);
 
   await ctx.store.recordEvent(
     { atcId: toSessionID('s-busy'), event: 'Hook', payload: { session_id: 'c-busy' } },
-    { kind: 'prompt-submitted' },
+    { kind: 'working' },
   );
 
   const restored = await restoreFleet({
@@ -2639,15 +2828,15 @@ test('it revives a remote session saved mid-turn as done when its host starts a 
   expect(
     ctx.manager.sessions.map((session) => ({
       id: session.id,
-      kind: session.kind,
+      mode: session.mode,
       state: session.state,
     })),
-  ).toStrictEqual([{ id: toSessionID('s-busy'), kind: 'pty', state: 'done' }]);
+  ).toStrictEqual([{ id: toSessionID('s-busy'), mode: 'pty', state: 'done' }]);
 });
 
 test('it starts the next remote session once the one before it attaches to an agent its host still runs', async () => {
   const remote = buildStubMemoryProvider({
-    kind: 'imp-like',
+    kind: 'remote-vm',
     remote: true,
     guest: { directory: '/guest/atc', atc: null },
     harnessStart: { created: false },
@@ -2655,7 +2844,7 @@ test('it starts the next remote session once the one before it attaches to an ag
 
   const ctx = await setupTest({
     targets: [
-      { id: 'box', kind: 'imp-like', options: {}, identity: 'imp-like:test', provider: remote },
+      { id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:test', provider: remote },
     ],
   });
 
@@ -2669,13 +2858,13 @@ test('it starts the next remote session once the one before it attaches to an ag
       sessionID: toSessionID('s-remote-1'),
       cwd: '/work',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
     }),
     buildMockFleetEntry({
       sessionID: toSessionID('s-remote-2'),
       cwd: '/work',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
     }),
   ]);
 
@@ -2702,7 +2891,7 @@ test('it starts the next remote session once the one before it attaches to an ag
 
 test('it starts the next remote session once the harness start of the one before it fails', async () => {
   const remote = buildStubMemoryProvider({
-    kind: 'imp-like',
+    kind: 'remote-vm',
     remote: true,
     guest: { directory: '/guest/atc', atc: null },
     harnessStartRefusal: new Error('host ended the harness'),
@@ -2710,7 +2899,7 @@ test('it starts the next remote session once the harness start of the one before
 
   const ctx = await setupTest({
     targets: [
-      { id: 'box', kind: 'imp-like', options: {}, identity: 'imp-like:test', provider: remote },
+      { id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:test', provider: remote },
     ],
   });
 
@@ -2724,13 +2913,13 @@ test('it starts the next remote session once the harness start of the one before
       sessionID: toSessionID('s-remote-1'),
       cwd: '/work',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
     }),
     buildMockFleetEntry({
       sessionID: toSessionID('s-remote-2'),
       cwd: '/work',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
     }),
   ]);
 
@@ -2877,7 +3066,7 @@ test('it keeps the start a local session had in the restore when it restarts bef
   const local = buildStubMemoryProvider({ kind: 'local-pty' });
 
   const remote = buildStubMemoryProvider({
-    kind: 'imp-like',
+    kind: 'remote-vm',
     remote: true,
     guest: { directory: '/guest/atc', atc: null },
     prepareHost: makeQueuedAnswers([{ kind: 'succeed-after', clock, delayMs: 30_000 }]),
@@ -2892,7 +3081,7 @@ test('it keeps the start a local session had in the restore when it restarts bef
         identity: buildTargetIdentity('local-pty', {}),
         provider: local,
       },
-      { id: 'box', kind: 'imp-like', options: {}, identity: 'imp-like:test', provider: remote },
+      { id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:test', provider: remote },
     ],
   });
 
@@ -2913,7 +3102,7 @@ test('it keeps the start a local session had in the restore when it restarts bef
       sessionID: toSessionID('s-remote'),
       cwd: '/work',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
     }),
   ]);
 
@@ -2963,7 +3152,7 @@ test("it keeps the start of a lane's last session when it restarts before the ot
   const local = buildStubMemoryProvider({ kind: 'local-pty' });
 
   const remote = buildStubMemoryProvider({
-    kind: 'imp-like',
+    kind: 'remote-vm',
     remote: true,
     guest: { directory: '/guest/atc', atc: null },
     prepareHost: makeQueuedAnswers([{ kind: 'succeed-after', clock, delayMs: 30_000 }]),
@@ -2978,7 +3167,7 @@ test("it keeps the start of a lane's last session when it restarts before the ot
         identity: buildTargetIdentity('local-pty', {}),
         provider: local,
       },
-      { id: 'box', kind: 'imp-like', options: {}, identity: 'imp-like:test', provider: remote },
+      { id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:test', provider: remote },
     ],
   });
 
@@ -2992,7 +3181,7 @@ test("it keeps the start of a lane's last session when it restarts before the ot
       sessionID: toSessionID('s-remote'),
       cwd: '/work',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
     }),
   ]);
 
@@ -3056,7 +3245,7 @@ test("it logs each lane's terminals, attaches, and starts, with the time from th
   const local = buildStubMemoryProvider({ kind: 'local-pty' });
 
   const remote = buildStubMemoryProvider({
-    kind: 'imp-like',
+    kind: 'remote-vm',
     remote: true,
     guest: { directory: '/guest/atc', atc: null },
     harnessStart: { created: false },
@@ -3071,7 +3260,7 @@ test("it logs each lane's terminals, attaches, and starts, with the time from th
         identity: buildTargetIdentity('local-pty', {}),
         provider: local,
       },
-      { id: 'box', kind: 'imp-like', options: {}, identity: 'imp-like:test', provider: remote },
+      { id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:test', provider: remote },
     ],
   });
 
@@ -3090,7 +3279,7 @@ test("it logs each lane's terminals, attaches, and starts, with the time from th
       sessionID: toSessionID('s-remote'),
       cwd: '/work',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
     }),
     buildMockFleetEntry({ sessionID: toSessionID('s-local'), cwd: ctx.directory }),
   ]);
@@ -3178,7 +3367,7 @@ test('it boots a local sub-session of a remote session after its parent, in the 
   });
 
   const remote = buildStubMemoryProvider({
-    kind: 'imp-like',
+    kind: 'remote-vm',
     remote: true,
     guest: { directory: '/guest/atc', atc: null },
     prepareHost: () => wake.promise,
@@ -3196,7 +3385,7 @@ test('it boots a local sub-session of a remote session after its parent, in the 
         identity: buildTargetIdentity('local-pty', {}),
         provider: local,
       },
-      { id: 'box', kind: 'imp-like', options: {}, identity: 'imp-like:test', provider: remote },
+      { id: 'box', kind: 'remote-vm', options: {}, identity: 'remote-vm:test', provider: remote },
     ],
   });
 
@@ -3205,7 +3394,7 @@ test('it boots a local sub-session of a remote session after its parent, in the 
       sessionID: toSessionID('s-remote'),
       cwd: '/work',
       target: 'box',
-      targetIdentity: 'imp-like:test',
+      targetIdentity: 'remote-vm:test',
     }),
     buildMockFleetEntry({
       sessionID: toSessionID('s-child'),
@@ -3364,4 +3553,317 @@ test('it changes nothing for a host whose harness fates cannot be read', async (
   });
 
   expect(ctx.manager.sessions.map((session) => session.lastMsg)).toStrictEqual(['asleep']);
+});
+
+test('it restores the rest of the fleet past a row whose repository cannot be resolved', async () => {
+  const ctx = await setupTest();
+
+  const locked = createTempDir('atc-restore-locked-').path;
+
+  mkdirSync(join(locked, 'work'));
+  chmodSync(locked, 0o000);
+
+  registerTestCleanup(() => {
+    chmodSync(locked, 0o700);
+  });
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({ sessionID: toSessionID('s-local'), cwd: ctx.directory }),
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-cloud'),
+      cwd: join(ctx.directory, 'cloud-main'),
+      target: 'cloud',
+      exited: true,
+    }),
+    buildMockFleetEntry({ sessionID: toSessionID('s-locked'), cwd: join(locked, 'work') }),
+    buildMockFleetEntry({ sessionID: toSessionID('s-killed'), cwd: ctx.directory, exited: true }),
+    buildMockFleetEntry({ sessionID: toSessionID('s-after'), cwd: ctx.directory }),
+  ]);
+
+  const restored = await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  await restored.settled;
+
+  expect(
+    ctx.manager.sessions.map((session) => [session.id, session.mode, session.pty !== null]),
+  ).toIncludeAllMembers([
+    ['s-local', 'pty', true],
+    ['s-cloud', 'headless', false],
+    ['s-killed', 'headless', false],
+    ['s-after', 'pty', true],
+  ]);
+
+  expect(ctx.manager.sessions.map((session) => session.id)).toContain(toSessionID('s-locked'));
+});
+
+test('it forgets an exited session restored on a target the daemon cannot use', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-cloud'),
+      cwd: join(ctx.directory, 'cloud-main'),
+      target: 'cloud',
+      exited: true,
+    }),
+  ]);
+
+  const restored = await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  await ctx.manager.forget(toSessionID('s-cloud'));
+
+  expect(restored.restored).toBe(1);
+  expect(ctx.manager.sessions).toStrictEqual([]);
+});
+
+test('it lists a restored exited worktree session under the worktree itself', async () => {
+  const ctx = await setupTest();
+
+  const worktree = join(ctx.directory, 'wt');
+
+  mkdirSync(worktree);
+  writeFileSync(join(worktree, '.git'), `gitdir: ${ctx.directory}/main/.git/worktrees/wt\n`);
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({ sessionID: toSessionID('s-wt'), cwd: worktree, exited: true }),
+  ]);
+
+  await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  expect(ctx.manager.sessions.map((session) => [session.id, session.repoRoot])).toStrictEqual([
+    ['s-wt', worktree],
+  ]);
+});
+
+test('it regroups a revived exited worktree session under its repository', async () => {
+  const ctx = await setupTest();
+
+  const worktree = join(ctx.directory, 'wt');
+
+  mkdirSync(worktree);
+  writeFileSync(join(worktree, '.git'), `gitdir: ${ctx.directory}/main/.git/worktrees/wt\n`);
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({ sessionID: toSessionID('s-wt'), cwd: worktree, exited: true }),
+  ]);
+
+  await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  await ctx.manager.adoptTerminal(toSessionID('s-wt'), 80, 24, () => true);
+
+  expect(
+    ctx.manager.sessions.map((session) => [session.id, session.pty !== null, session.repoRoot]),
+  ).toStrictEqual([['s-wt', true, join(ctx.directory, 'main')]]);
+});
+
+test('it lists one local session after a local spawn resumes the agent session of a stored row without a target identity', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-legacy'),
+      agentSessionID: toAgentSessionID('a-shared'),
+      cwd: ctx.directory,
+    }),
+  ]);
+
+  await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'resumed',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-shared'),
+    target: 'local',
+  });
+
+  const restarted = createSessionManager({
+    legacyBrokerPlaceholders: [],
+    fallback: buildMockAgentAdapter(),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [],
+    targets: ctx.targets,
+  });
+
+  registerTestCleanup(() => {
+    restarted.detachAll();
+  });
+
+  const restored = await restoreFleet({
+    manager: restarted,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  await restored.settled;
+
+  expect(restarted.sessions.map((session) => session.pty !== null)).toStrictEqual([true]);
+});
+
+test('it keeps every stored fleet row restorable when a spawn writes the fleet before the restore', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({ sessionID: toSessionID('s-live-a'), name: 'live-a', cwd: ctx.directory }),
+    buildMockFleetEntry({ sessionID: toSessionID('s-live-b'), name: 'live-b', cwd: ctx.directory }),
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-exited-a'),
+      name: 'exited-a',
+      cwd: ctx.directory,
+      exited: true,
+    }),
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-exited-b'),
+      name: 'exited-b',
+      cwd: ctx.directory,
+      exited: true,
+    }),
+  ]);
+
+  await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'fresh',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const restored = await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  await restored.settled;
+
+  expect(restored.restored).toBe(4);
+
+  expect(
+    ctx.manager.sessions.map((session) => [session.name, session.pty !== null]),
+  ).toIncludeSameMembers([
+    ['live-a', true],
+    ['live-b', true],
+    ['exited-a', false],
+    ['exited-b', false],
+    ['fresh', true],
+  ]);
+});
+
+test('it keeps every stored fleet row when a rename and a deliberate kill write the fleet before the restore', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({ sessionID: toSessionID('s-live-a'), name: 'live-a', cwd: ctx.directory }),
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-exited-a'),
+      name: 'exited-a',
+      cwd: ctx.directory,
+      exited: true,
+    }),
+  ]);
+
+  const fresh = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'fresh',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  ctx.manager.updateSession(fresh.id, { name: 'renamed' });
+
+  await ctx.manager.kill(fresh.id);
+
+  await waitFor(() => {
+    expect(fresh.state).toBe('exited');
+  });
+
+  await ctx.manager.kill(fresh.id);
+
+  const restored = await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  await restored.settled;
+
+  expect(restored.restored).toBe(2);
+
+  expect(
+    ctx.manager.sessions.map((session) => [session.name, session.pty !== null]),
+  ).toIncludeSameMembers([
+    ['live-a', true],
+    ['exited-a', false],
+  ]);
+});
+
+test('it queues no message for the sessions it restores', async () => {
+  const ctx = await setupTest({ takesMessages: true });
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-a'),
+      agentSessionID: toAgentSessionID('a-a'),
+      cwd: ctx.directory,
+    }),
+    buildMockFleetEntry({ sessionID: toSessionID('s-b'), cwd: ctx.directory }),
+  ]);
+
+  await ctx.store.recordEvent(
+    { atcId: toSessionID('s-a'), event: 'UserPromptSubmit', payload: { session_id: 'a-a' } },
+    { kind: 'working' },
+  );
+
+  await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  const pendingA = await ctx.store.readPendingMessages({ atcID: toSessionID('s-a') });
+  const pendingB = await ctx.store.readPendingMessages({ atcID: toSessionID('s-b') });
+
+  expect([pendingA, pendingB]).toStrictEqual([[], []]);
 });

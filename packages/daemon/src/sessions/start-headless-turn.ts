@@ -19,7 +19,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   const runner =
     session === undefined
       ? null
-      : (options.manager.findAdapter(session.agent)?.headlessRunner ?? null);
+      : (options.manager.findSessionAdapter(session)?.headlessRunner ?? null);
 
   const runtime = options.findRuntime(options.sessionID);
 
@@ -41,10 +41,10 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     return false;
   }
 
-  options.manager.updateSurfaceState(options.sessionID, 'running', 'headless turn running');
+  options.manager.updateSurfaceState(options.sessionID, 'working', 'headless turn running');
 
   options.recordTurnEvent(options.sessionID, {
-    kind: 'prompt-submitted',
+    kind: 'working',
     detail: truncateDetail(options.prompt),
   });
 
@@ -77,17 +77,17 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
         options.manager.updateSurfaceState(options.sessionID, 'done', doneMsg, result);
 
         options.recordTurnEvent(options.sessionID, {
-          kind: 'turn-done',
+          kind: 'done',
           detail: truncateDetail(result),
         });
       },
-      onNeedsYou: (message) => {
+      onFailed: (message) => {
         runtime.headlessRun = null;
 
-        options.manager.updateSurfaceState(options.sessionID, 'needs_you', message);
+        options.manager.updateSurfaceState(options.sessionID, 'error', message);
 
         options.recordTurnEvent(options.sessionID, {
-          kind: 'needs-input',
+          kind: 'error',
           message,
           detail: message,
         });

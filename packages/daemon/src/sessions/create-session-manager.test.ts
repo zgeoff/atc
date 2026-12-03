@@ -30,12 +30,54 @@ async function setupTest() {
   const local = buildStubMemoryProvider({ kind: 'local-pty' });
   const recorder = buildStubLog();
 
+  const startSessionEnd = async () => {
+    const manager = createSessionManager({
+      legacyBrokerPlaceholders: [],
+      fallback: buildMockAgentAdapter(),
+      store,
+      statusPath: join(temporaryDirectory.path, 'status.json'),
+      adapters: [],
+      targets: [
+        buildMockExecutionTarget({
+          id: 'local',
+          kind: 'local-pty',
+          identity: buildTargetIdentity('local-pty', {}),
+          provider: local,
+        }),
+      ],
+    });
+
+    registerTestCleanup(() => {
+      manager.detachAll();
+    });
+
+    manager.log = recorder.log;
+
+    const session = await manager.spawn({
+      cwd: temporaryDirectory.path,
+      name: 'worker',
+      prompt: '',
+      cols: 80,
+      rows: 24,
+    });
+
+    const [harness] = local.harnesses;
+
+    invariant(harness !== undefined);
+
+    const readLifecycle = () =>
+      manager.collectDescriptors().find((descriptor) => descriptor.id === session.id)?.lifecycle;
+
+    return { manager, session, harness, readLifecycle };
+  };
+
   return {
     directory: temporaryDirectory.path,
     statusPath: join(temporaryDirectory.path, 'status.json'),
     store,
     local,
     log: recorder.log,
+    startSessionEnd,
   };
 }
 
@@ -43,6 +85,7 @@ test('it pins a sub-session on its own and leaves its parent unpinned', async ()
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -95,6 +138,7 @@ test("it refuses to pin a sub-session that runs in its parent's host and leaves 
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -147,6 +191,7 @@ test('it detaches a sub-session and leaves its former parent pinned', async () =
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -201,6 +246,7 @@ test("it refuses to detach a sub-session that runs in its parent's host and leav
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -254,6 +300,7 @@ test('it pins a sub-session in the update that detaches it', async () => {
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -305,6 +352,7 @@ test('it persists a detached sub-session as top-level', async () => {
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -380,6 +428,7 @@ test('it pins a parent that has a sub-session', async () => {
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -428,12 +477,13 @@ test("it keeps a finished turn's last message as the session result", async () =
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
     adapters: [
       buildMockAgentAdapter({
-        planHookEvents: () => ({ events: [{ kind: 'turn-done', result: 'all green' }] }),
+        planHookEvents: () => ({ events: [{ kind: 'done', result: 'all green' }] }),
       }),
     ],
     targets: [
@@ -487,6 +537,7 @@ test('it keeps a name the agent set and reports the rename it skipped', async ()
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -540,6 +591,7 @@ test('it reads no name for a remote session whose target changed since it was bo
   const loadName = mock<AgentAdapter['loadName']>(() => Promise.resolve(null));
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -589,12 +641,13 @@ test('it truncates a stored result past 16 KiB', async () => {
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
     adapters: [
       buildMockAgentAdapter({
-        planHookEvents: () => ({ events: [{ kind: 'turn-done', result: 'x'.repeat(20_000) }] }),
+        planHookEvents: () => ({ events: [{ kind: 'done', result: 'x'.repeat(20_000) }] }),
       }),
     ],
     targets: [
@@ -635,6 +688,7 @@ test('it persists the transcript path its hooks report', async () => {
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -700,12 +754,13 @@ test('it keeps a crashed sibling restorable as live when another session finishe
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
     adapters: [
       buildMockAgentAdapter({
-        planHookEvents: () => ({ events: [{ kind: 'turn-done', result: 'all green' }] }),
+        planHookEvents: () => ({ events: [{ kind: 'done', result: 'all green' }] }),
       }),
     ],
     targets: [
@@ -791,6 +846,7 @@ test('it lets go of each harness when disposed', async () => {
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -823,6 +879,7 @@ test('it allows a second disposal', async () => {
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -858,6 +915,7 @@ test('it gives the boot handler it was built with the first spawn on the harness
   const onBoot = mock<(session: Session, cols: number, rows: number) => void>();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -895,6 +953,7 @@ test('it gives the event handler it was built with a session restored at daemon 
   const onEvent = mock<(kind: SessionEventKind, session: Session) => void>();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -932,6 +991,7 @@ test("it reports a session's harness as running while a failed spawn's kill of i
   const ctx = await setupTest();
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -976,19 +1036,98 @@ test("it reports a session's harness as running while a failed spawn's kill of i
   expect(ended).toBeFalse();
 });
 
-test('it moves a session whose turn failed to done on attach and keeps the error text', async () => {
+test('it reports a harness that exited as an end atc confirmed', async () => {
+  const ctx = await setupTest();
+  const end = await ctx.startSessionEnd();
+
+  end.harness.emitExit({ exitCode: 0 });
+
+  expect(end.readLifecycle()).toStrictEqual({
+    desired: 'run',
+    vm: 'none',
+    harness: 'exited',
+    attachment: 'local',
+    endConfirmed: true,
+  });
+});
+
+test('it reports a harness whose reconnect gave up as an end atc did not confirm', async () => {
+  const ctx = await setupTest();
+  const end = await ctx.startSessionEnd();
+
+  end.harness.emitExit({ exitCode: 0, reason: 'ended' });
+
+  expect(end.readLifecycle()).toStrictEqual({
+    desired: 'run',
+    vm: 'none',
+    harness: 'exited',
+    attachment: 'local',
+    endConfirmed: false,
+  });
+});
+
+test('it reports no end flag once a session whose reconnect gave up has a harness again', async () => {
+  const ctx = await setupTest();
+  const end = await ctx.startSessionEnd();
+
+  end.harness.emitExit({ exitCode: 0, reason: 'ended' });
+
+  end.session.agentSessionID = toAgentSessionID('c-revived');
+
+  await end.manager.adoptTerminal(end.session.id, 80, 24);
+
+  expect(end.readLifecycle()).toStrictEqual({
+    desired: 'run',
+    vm: 'none',
+    harness: 'running',
+    attachment: 'local',
+  });
+});
+
+test('it reports a stopped session as an unconfirmed end until its harness exits', async () => {
+  const ctx = await setupTest();
+  const end = await ctx.startSessionEnd();
+
+  end.harness.holdExit();
+
+  await end.manager.kill(end.session.id, true);
+
+  expect(end.readLifecycle()).toStrictEqual({
+    desired: 'stop',
+    vm: 'none',
+    harness: 'exited',
+    attachment: 'local',
+    endConfirmed: false,
+  });
+
+  end.harness.emitExit({ exitCode: 0 });
+
+  await waitFor(() => {
+    expect(end.readLifecycle()?.endConfirmed).toBeTrue();
+  });
+
+  expect(end.readLifecycle()).toStrictEqual({
+    desired: 'stop',
+    vm: 'none',
+    harness: 'exited',
+    attachment: 'local',
+    endConfirmed: true,
+  });
+});
+
+test('it keeps a failed turn as an error on attach, with the error text', async () => {
   const ctx = await setupTest();
 
   const events: Readonly<Record<string, AdapterEvent>> = {
     StopFailure: {
-      kind: 'needs-input',
+      kind: 'error',
       message: 'API Error: weekly limit reached',
-      permissionPending: false,
-      turnFailed: true,
+      detail: 'API Error: weekly limit reached',
     },
   };
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1023,19 +1162,20 @@ test('it moves a session whose turn failed to done on attach and keeps the error
   manager.attach(session.id);
 
   expect({ state: session.state, lastMsg: session.lastMsg }).toStrictEqual({
-    state: 'done',
+    state: 'error',
     lastMsg: 'API Error: weekly limit reached',
   });
 });
 
-test('it moves a session waiting on a prompt to running on attach', async () => {
+test('it keeps a session blocked on a permission prompt after attach', async () => {
   const ctx = await setupTest();
 
   const events: Readonly<Record<string, AdapterEvent>> = {
-    Notification: { kind: 'needs-input', message: 'Allow the edit?', permissionPending: true },
+    Notification: { kind: 'blocked', blocked: { kind: 'permission' }, message: 'Allow the edit?' },
   };
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1069,25 +1209,26 @@ test('it moves a session waiting on a prompt to running on attach', async () => 
   manager.applyHook({ atcId: session.id, event: 'Notification', payload: {} });
   manager.attach(session.id);
 
-  expect({ state: session.state, lastMsg: session.lastMsg }).toStrictEqual({
-    state: 'running',
-    lastMsg: 'attached',
+  expect({
+    state: session.state,
+    kind: session.kind,
+    lastMsg: session.lastMsg,
+  }).toStrictEqual({
+    state: 'blocked',
+    kind: 'permission',
+    lastMsg: 'Allow the edit?',
   });
 });
 
-test('it moves a session to running on attach when the screen raised a prompt after a failed turn cleared', async () => {
+test('it moves a finished turn to idle on attach', async () => {
   const ctx = await setupTest();
 
   const events: Readonly<Record<string, AdapterEvent>> = {
-    StopFailure: {
-      kind: 'needs-input',
-      message: 'API Error: weekly limit reached',
-      permissionPending: false,
-      turnFailed: true,
-    },
+    Stop: { kind: 'done' },
   };
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1118,37 +1259,301 @@ test('it moves a session to running on attach when the screen raised a prompt af
     rows: 24,
   });
 
-  manager.applyHook({ atcId: session.id, event: 'StopFailure', payload: {} });
-  manager.updateAttention(session.id, 'done', 'turn done');
-  manager.updateAttention(session.id, 'needs_you', 'Allow the edit?');
+  manager.applyHook({ atcId: session.id, event: 'Stop', payload: {} });
   manager.attach(session.id);
 
-  expect({ state: session.state, lastMsg: session.lastMsg }).toStrictEqual({
-    state: 'running',
-    lastMsg: 'attached',
-  });
+  expect(session.state).toBe('idle');
 });
 
-test('it keeps the error text of a failed turn through a later idle notification', async () => {
+test('it moves a finished turn to idle when the session is acknowledged', async () => {
+  const ctx = await setupTest();
+
+  const events: Readonly<Record<string, AdapterEvent>> = {
+    Stop: { kind: 'done' },
+  };
+
+  const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
+    fallback: buildMockAgentAdapter(),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [
+      buildMockAgentAdapter({
+        planHookEvents: (hook) => ({ events: [events[hook.event] ?? { kind: 'heartbeat' }] }),
+      }),
+    ],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: ctx.local,
+      }),
+    ],
+  });
+
+  registerTestCleanup(() => {
+    manager.detachAll();
+  });
+
+  const session = await manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: 'go',
+    cols: 80,
+    rows: 24,
+  });
+
+  manager.applyHook({ atcId: session.id, event: 'Stop', payload: {} });
+  manager.ack(session.id);
+
+  expect(session.state).toBe('idle');
+});
+
+test('it leaves a blocked session blocked when it is acknowledged', async () => {
+  const ctx = await setupTest();
+
+  const events: Readonly<Record<string, AdapterEvent>> = {
+    Notification: { kind: 'blocked', blocked: { kind: 'permission' }, message: 'Allow the edit?' },
+  };
+
+  const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
+    fallback: buildMockAgentAdapter(),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [
+      buildMockAgentAdapter({
+        planHookEvents: (hook) => ({ events: [events[hook.event] ?? { kind: 'heartbeat' }] }),
+      }),
+    ],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: ctx.local,
+      }),
+    ],
+  });
+
+  registerTestCleanup(() => {
+    manager.detachAll();
+  });
+
+  const session = await manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: 'go',
+    cols: 80,
+    rows: 24,
+  });
+
+  manager.applyHook({ atcId: session.id, event: 'Notification', payload: {} });
+  manager.ack(session.id);
+
+  expect(session.state).toBe('blocked');
+});
+
+test('it leaves a finished turn done while the owner is not looking', async () => {
+  const ctx = await setupTest();
+
+  const events: Readonly<Record<string, AdapterEvent>> = {
+    Stop: { kind: 'done' },
+  };
+
+  const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
+    fallback: buildMockAgentAdapter(),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [
+      buildMockAgentAdapter({
+        planHookEvents: (hook) => ({ events: [events[hook.event] ?? { kind: 'heartbeat' }] }),
+      }),
+    ],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: ctx.local,
+      }),
+    ],
+  });
+
+  registerTestCleanup(() => {
+    manager.detachAll();
+  });
+
+  const session = await manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: 'go',
+    cols: 80,
+    rows: 24,
+  });
+
+  manager.applyHook({ atcId: session.id, event: 'Stop', payload: {} });
+
+  expect(session.state).toBe('done');
+});
+
+test('it leaves a turn that ends under the focused session idle', async () => {
+  const ctx = await setupTest();
+
+  const events: Readonly<Record<string, AdapterEvent>> = {
+    Stop: { kind: 'done' },
+  };
+
+  const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
+    fallback: buildMockAgentAdapter(),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [
+      buildMockAgentAdapter({
+        planHookEvents: (hook) => ({ events: [events[hook.event] ?? { kind: 'heartbeat' }] }),
+      }),
+    ],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: ctx.local,
+      }),
+    ],
+  });
+
+  registerTestCleanup(() => {
+    manager.detachAll();
+  });
+
+  const session = await manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: 'go',
+    cols: 80,
+    rows: 24,
+  });
+
+  manager.watchedIDs.add(session.id);
+  manager.applyHook({ atcId: session.id, event: 'Stop', payload: {} });
+
+  expect(session.state).toBe('idle');
+});
+
+test.each([
+  { hook: 'UserPromptSubmit', event: { kind: 'working' }, state: 'working' },
+  { hook: 'Stop', event: { kind: 'done' }, state: 'done' },
+  {
+    hook: 'Permission',
+    event: { kind: 'blocked', blocked: { kind: 'permission' } },
+    state: 'blocked',
+  },
+  { hook: 'StopFailure', event: { kind: 'error', message: 'Rate limited' }, state: 'error' },
+] as const)('it sets a headless session to $state on its $hook hook', async (row) => {
+  const ctx = await setupTest();
+
+  const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
+    fallback: buildMockAgentAdapter(),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [buildMockAgentAdapter({ planHookEvents: () => ({ events: [row.event] }) })],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: ctx.local,
+      }),
+    ],
+  });
+
+  registerTestCleanup(() => {
+    manager.detachAll();
+  });
+
+  const session = await manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: 'go',
+    cols: 80,
+    rows: 24,
+  });
+
+  session.pty = null;
+  session.mode = 'headless';
+
+  manager.applyHook({ atcId: session.id, event: row.hook, payload: {} });
+
+  expect(session.state).toBe(row.state);
+});
+
+test.each([
+  { title: 'a blocked session', before: 'blocked', after: 'idle' },
+  { title: 'a working session', before: 'working', after: 'working' },
+  { title: 'a failed session', before: 'error', after: 'error' },
+] as const)('it applies an idle notice to $title as $after', async (row) => {
+  const ctx = await setupTest();
+
+  const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
+    fallback: buildMockAgentAdapter(),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [
+      buildMockAgentAdapter({
+        planHookEvents: () => ({ events: [{ kind: 'heartbeat', idle: true }] }),
+      }),
+    ],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: ctx.local,
+      }),
+    ],
+  });
+
+  registerTestCleanup(() => {
+    manager.detachAll();
+  });
+
+  const session = await manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: 'go',
+    cols: 80,
+    rows: 24,
+  });
+
+  const readState = (): string => session.state;
+
+  session.state = row.before;
+
+  manager.applyHook({ atcId: session.id, event: 'Notification', payload: {} });
+
+  expect(readState()).toBe(row.after);
+});
+
+test('it keeps the error text of a failed turn through a later notice that sets no state', async () => {
   const ctx = await setupTest();
 
   const events: Readonly<Record<string, AdapterEvent>> = {
     StopFailure: {
-      kind: 'needs-input',
+      kind: 'error',
       message: 'API Error: weekly limit reached',
       detail: 'API Error: weekly limit reached',
-      permissionPending: false,
-      turnFailed: true,
     },
-    Notification: {
-      kind: 'needs-input',
-      message: 'Claude is waiting for your input',
-      detail: 'Claude is waiting for your input',
-      permissionPending: false,
-    },
+    Notification: { kind: 'heartbeat' },
   };
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1187,7 +1592,7 @@ test('it keeps the error text of a failed turn through a later idle notification
     lastMsg: session.lastMsg,
     lastDetail: session.lastDetail,
   }).toStrictEqual({
-    state: 'needs_you',
+    state: 'error',
     lastMsg: 'API Error: weekly limit reached',
     lastDetail: 'API Error: weekly limit reached',
   });
@@ -1198,15 +1603,15 @@ test('it shows a permission notification that follows a failed turn', async () =
 
   const events: Readonly<Record<string, AdapterEvent>> = {
     StopFailure: {
-      kind: 'needs-input',
+      kind: 'error',
       message: 'API Error: weekly limit reached',
-      permissionPending: false,
-      turnFailed: true,
+      detail: 'API Error: weekly limit reached',
     },
-    Notification: { kind: 'needs-input', message: 'Allow the edit?', permissionPending: true },
+    Notification: { kind: 'blocked', blocked: { kind: 'permission' }, message: 'Allow the edit?' },
   };
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1241,30 +1646,25 @@ test('it shows a permission notification that follows a failed turn', async () =
   manager.applyHook({ atcId: session.id, event: 'Notification', payload: {} });
 
   expect({ state: session.state, lastMsg: session.lastMsg }).toStrictEqual({
-    state: 'needs_you',
+    state: 'blocked',
     lastMsg: 'Allow the edit?',
   });
 });
 
-test('it shows an idle notification once a prompt after a failed turn has been submitted', async () => {
+test('it moves a failed session to working when the next prompt is submitted', async () => {
   const ctx = await setupTest();
 
   const events: Readonly<Record<string, AdapterEvent>> = {
     StopFailure: {
-      kind: 'needs-input',
+      kind: 'error',
       message: 'API Error: weekly limit reached',
-      permissionPending: false,
-      turnFailed: true,
+      detail: 'API Error: weekly limit reached',
     },
-    UserPromptSubmit: { kind: 'prompt-submitted', message: 'try again' },
-    Notification: {
-      kind: 'needs-input',
-      message: 'Claude is waiting for your input',
-      permissionPending: false,
-    },
+    UserPromptSubmit: { kind: 'working', message: 'try again' },
   };
 
   const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter(),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -1297,10 +1697,9 @@ test('it shows an idle notification once a prompt after a failed turn has been s
 
   manager.applyHook({ atcId: session.id, event: 'StopFailure', payload: {} });
   manager.applyHook({ atcId: session.id, event: 'UserPromptSubmit', payload: {} });
-  manager.applyHook({ atcId: session.id, event: 'Notification', payload: {} });
 
   expect({ state: session.state, lastMsg: session.lastMsg }).toStrictEqual({
-    state: 'needs_you',
-    lastMsg: 'Claude is waiting for your input',
+    state: 'working',
+    lastMsg: 'try again',
   });
 });

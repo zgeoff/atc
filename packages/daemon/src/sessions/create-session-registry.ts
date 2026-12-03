@@ -33,7 +33,8 @@ interface SessionRegistryDeps {
 export interface SessionRegistry {
   sessions: Session[];
 
-  focusedId: SessionID | null;
+  // the sessions with a client attached: a turn that ends in one of them is seen at once
+  readonly watchedIDs: Set<SessionID>;
 
   readonly hasScreenDetector: boolean;
 
@@ -57,6 +58,12 @@ export interface SessionRegistry {
 
   readonly findAdapter: (id: AgentID) => AgentAdapter | null;
 
+  readonly findSessionAdapter: (session: Session) => AgentAdapter | null;
+
+  readonly pinAdapter: (session: Session, adapter: AgentAdapter) => void;
+
+  readonly replaceAdapters: (adapters: readonly AgentAdapter[]) => void;
+
   readonly collectAdapters: () => AgentAdapter[];
 
   readonly hasHostLifecycle: (target: string) => boolean;
@@ -73,12 +80,17 @@ export interface SessionRegistry {
 }
 
 export function createSessionRegistry(deps: SessionRegistryDeps): SessionRegistry {
-  const adapters: Readonly<Record<AgentID, AgentAdapter>> = Object.fromEntries(
-    [
-      ...(deps.fallback === null || deps.fallback === undefined ? [] : [deps.fallback]),
-      ...deps.adapters,
-    ].map((adapter) => [adapter.id, adapter]),
-  );
+  const indexAdapters = (list: readonly AgentAdapter[]): Readonly<Record<AgentID, AgentAdapter>> =>
+    Object.fromEntries(
+      [
+        ...(deps.fallback === null || deps.fallback === undefined ? [] : [deps.fallback]),
+        ...list,
+      ].map((adapter) => [adapter.id, adapter]),
+    );
+
+  let adapters = indexAdapters(deps.adapters);
+
+  const pins = new Map<SessionID, AgentAdapter>();
 
   const targets: ReadonlyMap<string, ExecutionTarget> = new Map(
     deps.targets.map((target) => [target.id, target]),
@@ -90,9 +102,13 @@ export function createSessionRegistry(deps: SessionRegistryDeps): SessionRegistr
   const registry: SessionRegistry = {
     sessions: [],
 
-    focusedId: null,
+    watchedIDs: new Set<SessionID>(),
 
-    hasScreenDetector: Object.values(adapters).some((adapter) => adapter.screenDetector !== null),
+    get hasScreenDetector(): boolean {
+      return [...Object.values(adapters), ...pins.values()].some(
+        (adapter) => adapter.screenDetector !== null,
+      );
+    },
 
     targets,
 
@@ -123,6 +139,16 @@ export function createSessionRegistry(deps: SessionRegistryDeps): SessionRegistr
     findProvider: (session) => targets.get(session.target)?.provider ?? null,
 
     findAdapter: (id) => adapters[id] ?? null,
+
+    findSessionAdapter: (session) => pins.get(session.id) ?? adapters[session.agent] ?? null,
+
+    pinAdapter: (session, adapter) => {
+      pins.set(session.id, adapter);
+    },
+
+    replaceAdapters: (list) => {
+      adapters = indexAdapters(list);
+    },
 
     collectAdapters: () => Object.values(adapters),
 
@@ -161,22 +187,21 @@ export function createSessionRegistry(deps: SessionRegistryDeps): SessionRegistr
 
       registry.removedIDs.add(session.id);
       registry.unrestored.delete(session.id);
-
-      if (registry.focusedId === session.id) {
-        registry.focusedId = null;
-      }
-
+      pins.delete(session.id);
+      registry.watchedIDs.delete(session.id);
       callbacks.onEvent('removed', session);
     },
 
-    // A daemon knows every state it holds, so the status file keeps the four counts it always had.
+    // A daemon knows every state it holds, so the status file leaves out the count of unknown ones.
     countStates: () => {
       const counts = countSessionStates(registry.sessions);
 
       return {
-        needs_you: counts.needs_you,
-        running: counts.running,
+        idle: counts.idle,
+        working: counts.working,
+        blocked: counts.blocked,
         done: counts.done,
+        error: counts.error,
         exited: counts.exited,
       };
     },

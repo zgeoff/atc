@@ -128,7 +128,8 @@ export const register: Register = (on) => {
   on('turn.start', async ($, e, next) => {
     const started = await next(e);
 
-    if (state.sessionID !== null) {
+    // A subagent's turn runs inside the main turn, which stays the one a message joins.
+    if (state.sessionID !== null && e.agentId === undefined) {
       updateTurnStarted(state, e.turnId, e.text);
     }
 

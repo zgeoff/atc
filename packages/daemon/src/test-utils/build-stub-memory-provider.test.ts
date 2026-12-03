@@ -29,7 +29,7 @@ test('it applies the kind, remoteness, capabilities, guest, and broker the confi
   const broker = buildStubCredentialBroker();
 
   const provider = buildStubMemoryProvider({
-    kind: 'imp',
+    kind: 'remote-vm',
     remote: true,
     capabilities: { suspend: true, input: false },
     guest: { directory: '/guest', atc: null },
@@ -38,7 +38,7 @@ test('it applies the kind, remoteness, capabilities, guest, and broker the confi
 
   const guest = await provider.readGuest?.('s-1');
 
-  expect(provider.kind).toBe('imp');
+  expect(provider.kind).toBe('remote-vm');
   expect(provider.remote).toBeTrue();
   expect(provider.capabilities.suspend).toBeTrue();
   expect(provider.capabilities.input).toBeFalse();

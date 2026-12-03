@@ -14,7 +14,7 @@ test.each([
 });
 
 test.each([
-  { title: 'a running session', state: 'running', since: 0 },
+  { title: 'a working session', state: 'working', since: 0 },
   { title: 'a session in an unknown state', state: 'unknown', since: 0 },
   { title: 'a session whose state time the TUI never saw', state: 'done', since: null },
 ] as const)('#findNextAgeChangeAt gives null for $title', (row) => {

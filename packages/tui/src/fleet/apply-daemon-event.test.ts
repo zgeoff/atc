@@ -20,13 +20,14 @@ function setupTest() {
   const mirror = createFleetMirror(null);
   let focused: SessionKey | null = null;
   let livenessChanges = 0;
+  let detached = 0;
 
   mirror.upsert(
-    buildMockMirrorSession({ daemon: null, id: 's-1', name: 'near', state: 'running' }),
+    buildMockMirrorSession({ daemon: null, id: 's-1', name: 'near', state: 'working' }),
   );
 
   mirror.upsert(
-    buildMockMirrorSession({ daemon: 'box', id: 's-1', name: 'far', state: 'running' }),
+    buildMockMirrorSession({ daemon: 'box', id: 's-1', name: 'far', state: 'working' }),
   );
 
   const deps: DaemonEventDeps = {
@@ -34,10 +35,13 @@ function setupTest() {
     mirror,
     overlay: { render: () => {} },
     clock: { now: () => 5000, schedule: () => () => {} },
-    getMode: () => 'overlay',
+    getMode: () => service.getSnapshot().value.mode,
     findFocusedKey: () => focused,
     setFocusedKey: (key) => {
       focused = key;
+    },
+    detach: () => {
+      detached += 1;
     },
     setLastUsedAgent: () => {},
     findFocused: () => null,
@@ -53,8 +57,10 @@ function setupTest() {
   };
 
   return {
+    service,
     mirror,
     apply,
+    countDetaches: () => detached,
     focus: (key: SessionKey) => (focused = key),
     getFocused: () => focused,
     countLivenessChanges: () => livenessChanges,
@@ -102,6 +108,30 @@ test('it clears the focus only when the removed session is the focused one on it
   expect(ctx.getFocused()).toStrictEqual({ daemon: null, id: 's-1' });
 });
 
+test.each([
+  { mode: 'overlay', events: [{ type: 'OVERLAY' }], detaches: 1 },
+  { mode: 'attached', events: [{ type: 'ATTACH', key: { daemon: null, id: 's-1' } }], detaches: 0 },
+  { mode: 'help', events: [{ type: 'OVERLAY' }, { type: 'HELP' }], detaches: 0 },
+] as const)(
+  'it stays in $mode and lets go of the removed focused session $detaches times',
+  (row) => {
+    const ctx = setupTest();
+
+    for (const event of row.events) {
+      ctx.service.send(event);
+    }
+
+    ctx.focus({ daemon: null, id: 's-1' });
+    ctx.apply(ctx.mirror.primary, { ev: 'SessionRemoved', sessionID: 's-1' });
+
+    expect({
+      mode: ctx.service.getSnapshot().value.mode,
+      focused: ctx.getFocused(),
+      detaches: ctx.countDetaches(),
+    }).toStrictEqual({ mode: row.mode, focused: null, detaches: row.detaches });
+  },
+);
+
 test('it records the done time of the session on the daemon whose state flipped', () => {
   const ctx = setupTest();
 
@@ -112,7 +142,6 @@ test('it records the done time of the session on the daemon whose state flipped'
       name: 'far',
       cwd: '/repo',
       state: 'done',
-      unread: false,
       lastMsg: 'hi',
       createdAt: 1000,
       alive: true,
@@ -134,8 +163,7 @@ test('it stamps the state time of a session that a SessionAdded event adds', () 
       id: 's-2',
       name: 'fresh',
       cwd: '/repo',
-      state: 'running',
-      unread: false,
+      state: 'working',
       lastMsg: 'hi',
       createdAt: 1000,
       alive: true,
@@ -173,8 +201,7 @@ test.each([
       id: 's-1',
       name: 'near',
       cwd: '/repo',
-      state: 'needs_you',
-      unread: false,
+      state: 'blocked',
       lastMsg: 'hi',
       createdAt: 1000,
       alive: row.alive,

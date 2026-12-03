@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./imp-legacy-broker-placeholders": "./src/imp-legacy-broker-placeholders.ts",
     "./guest-scripts": "./src/guest-scripts/index.ts",
     "./test-utils/*": "./src/test-utils/*.ts"
   },
@@ -15,6 +16,7 @@
     "@atc/protocol": "workspace:*",
     "@atcx/contract": "workspace:*",
     "@impz/client": "catalog:",
+    "@orpc/client": "catalog:",
     "@zgeoff/std": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
@@ -24,6 +26,7 @@
   "devDependencies": {
     "@faker-js/faker": "catalog:",
     "@impz/testing": "catalog:",
+    "@orpc/server": "catalog:",
     "@zgeoff/testing": "catalog:",
     "bun-pty": "catalog:"
   }

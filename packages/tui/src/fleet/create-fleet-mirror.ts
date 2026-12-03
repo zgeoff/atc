@@ -63,9 +63,11 @@ export function createFleetMirror(
         }
 
         existing.state = session.state;
-        existing.unread = session.unread;
-        existing.lastMsg = session.lastMsg;
         existing.kind = session.kind;
+        existing.progress = session.progress;
+        existing.statusRecords = session.statusRecords;
+        existing.lastMsg = session.lastMsg;
+        existing.mode = session.mode;
         existing.alive = session.alive;
         existing.resumable = session.resumable;
         existing.canEject = session.canEject;

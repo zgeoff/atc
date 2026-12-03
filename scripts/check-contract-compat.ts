@@ -124,12 +124,19 @@ function linkDependencies(root: string, folder: string): void {
 async function readSchemas(root: string, folder: string): Promise<ContractSchemas> {
   const entry = join(folder, 'write-schemas.ts');
 
+  // A release that predates the clone mirror entry has no such file, so it records no mirror
+  // procedure.
+  const hasCloneMirror = existsSync(join(folder, SOURCE, 'clone-mirror/index.ts'));
+
   await Bun.write(
     entry,
     [
       `import * as contract from './${SOURCE}/index.ts';`,
+      ...(hasCloneMirror
+        ? [`import * as cloneMirror from './${SOURCE}/clone-mirror/index.ts';`]
+        : []),
       `import { writeContractSchemas } from '${join(import.meta.dir, 'write-contract-schemas.ts')}';`,
-      'writeContractSchemas(contract);',
+      `writeContractSchemas(contract${hasCloneMirror ? ', cloneMirror' : ''});`,
       '',
     ].join('\n'),
   );

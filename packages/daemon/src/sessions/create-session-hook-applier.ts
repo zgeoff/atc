@@ -7,6 +7,7 @@ import type { FleetStore } from '@atc/store';
 import type { AgentSessionID } from '@atcx/contract';
 import { match } from 'ts-pattern';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
+import { applySessionState } from './apply-session-state';
 import type { SessionRegistry } from './create-session-registry';
 import type { Session } from './session';
 import type { SessionCallbacks } from './session-callbacks';
@@ -16,8 +17,8 @@ interface SessionHookApplierDeps {
   readonly registry: Pick<
     SessionRegistry,
     | 'sessions'
-    | 'focusedId'
-    | 'findAdapter'
+    | 'watchedIDs'
+    | 'findSessionAdapter'
     | 'findProvider'
     | 'findExecutionRefusal'
     | 'requireExecution'
@@ -37,7 +38,7 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
   const callbacks = deps.callbacks;
 
   const refreshName = async (session: Session, source: string) => {
-    const adapter = registry.findAdapter(session.agent);
+    const adapter = registry.findSessionAdapter(session);
 
     if (adapter === null) {
       return;
@@ -117,13 +118,17 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
   };
 
   const applyAdapterEvent = (session: Session, ev: Readonly<AdapterEvent>): void => {
-    // Reporters belong to the terminal process; once a session is headless,
-    // late reports from the dying terminal must not clobber its state.
-    if (session.kind === 'headless') {
+    // A headless session has no terminal, so its hooks alone set its state. The lifecycle reports
+    // of a terminal that is gone must not touch it.
+    if (session.mode === 'headless' && ['started', 'ended', 'heartbeat'].includes(ev.kind)) {
       return;
     }
 
-    const focused = registry.focusedId === session.id;
+    const isWatched = registry.watchedIDs.has(session.id);
+
+    // A session that reports its own status takes its state from the reports. Its hooks still
+    // carry the agent session id, the name, the result and the detail.
+    const isReporting = session.isStatusReporting === true;
     let dirty = false;
     let persist = false;
     const rowUpdate: { result?: string; transcriptPath?: string } = {};
@@ -148,29 +153,13 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
       }
     }
 
-    const isIdleAfterFailedTurn =
-      ev.kind === 'needs-input' &&
-      ev.turnFailed !== true &&
-      ev.permissionPending === false &&
-      session.state === 'needs_you' &&
-      session.turnFailed === true;
-
-    if (ev.detail !== undefined && !isIdleAfterFailedTurn) {
+    if (ev.detail !== undefined && session.lastDetail !== ev.detail) {
       session.lastDetail = ev.detail;
+      dirty = true;
     }
 
     if (ev.nameSource !== undefined) {
       void refreshName(session, ev.nameSource);
-    }
-
-    if (ev.kind === 'needs-input') {
-      session.permissionPending = ev.permissionPending ?? session.permissionPending === true;
-    } else if (ev.kind !== 'heartbeat') {
-      session.permissionPending = false;
-    }
-
-    if (ev.kind !== 'heartbeat' && ev.kind !== 'started' && !isIdleAfterFailedTurn) {
-      session.turnFailed = ev.turnFailed === true;
     }
 
     const changed = match(ev.kind)
@@ -191,20 +180,45 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
 
         return false;
       })
-      .with('needs-input', () => {
-        if (isIdleAfterFailedTurn) {
+      .with('blocked', () => {
+        if (isReporting) {
           return false;
         }
 
-        session.state = 'needs_you';
-        session.unread = !focused;
+        applySessionState(session, 'blocked', ev.blocked?.kind);
+
         session.lastMsg = ev.message ?? 'needs input';
 
         return true;
       })
-      .with('turn-done', () => {
-        session.state = 'done';
-        session.unread = !focused;
+      .with('error', () => {
+        if (isReporting) {
+          return false;
+        }
+
+        applySessionState(session, 'error');
+
+        session.lastMsg = ev.message ?? 'turn failed';
+
+        return true;
+      })
+      .with('done', () => {
+        if (isReporting) {
+          if (ev.result === undefined) {
+            return false;
+          }
+
+          session.result = truncateToBytes(ev.result, 16_384);
+          rowUpdate.result = session.result;
+
+          return true;
+        }
+
+        // A turn that ends under the owner's eyes leaves nothing unseen.
+        const state = isWatched ? 'idle' : 'done';
+
+        applySessionState(session, state);
+
         session.lastMsg = 'turn done';
 
         if (ev.result !== undefined) {
@@ -214,9 +228,13 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
 
         return true;
       })
-      .with('prompt-submitted', () => {
-        session.state = 'running';
-        session.unread = false;
+      .with('working', () => {
+        if (isReporting) {
+          return false;
+        }
+
+        applySessionState(session, 'working');
+
         session.lastMsg = ev.message ?? 'working';
 
         return true;
@@ -226,18 +244,33 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
       // closes the superseded session while its process stays interactive.
       // Exited is reserved for a gone terminal; onExit owns that transition.
       .with('ended', () => {
-        if (session.pty === null) {
-          session.state = 'exited';
+        // A live terminal that reports keeps the message of its last report.
+        if (isReporting && session.pty !== null) {
+          return false;
         }
 
-        session.unread = false;
+        if (session.pty === null) {
+          applySessionState(session, 'exited');
+        }
+
         session.lastMsg = 'session ended';
 
         return true;
       })
 
-      // Heartbeats only matter for the agent-session-id capture above.
-      .with('heartbeat', () => false)
+      // A heartbeat sets no state. An idle one shows the agent's prompt, so it ends a wait that the
+      // owner dismissed, and only that.
+      .with('heartbeat', () => {
+        if (isReporting || ev.idle !== true || session.state !== 'blocked') {
+          return false;
+        }
+
+        applySessionState(session, 'idle');
+
+        session.lastMsg = 'waiting for a prompt';
+
+        return true;
+      })
       .exhaustive();
 
     dirty ||= changed;
@@ -264,7 +297,7 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
         return null;
       }
 
-      const adapter = registry.findAdapter(session.agent);
+      const adapter = registry.findSessionAdapter(session);
 
       if (adapter === null) {
         return null;

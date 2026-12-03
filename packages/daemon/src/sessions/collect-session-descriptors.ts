@@ -1,6 +1,6 @@
 import type { HostFact } from '@atc/plugin-api';
 import type { FleetStore } from '@atc/store';
-import type { DaemonID, SessionDescriptor, SessionLifecycle } from '@atcx/contract';
+import type { DaemonID, SessionDescriptor, SessionID, SessionLifecycle } from '@atcx/contract';
 import type { AtcError } from '@atcx/contract/light';
 import type { ExecutionTarget } from '../fleet/build-execution-targets';
 import { buildPlaceKey } from '../fleet/build-place-key';
@@ -8,35 +8,47 @@ import { buildSessionLifecycle } from './build-session-lifecycle';
 import type { SessionRegistry } from './create-session-registry';
 import { pickSessionState } from './pick-session-state';
 import type { Session } from './session';
+import type { StatusRecord } from './types';
 
 export function collectSessionDescriptors(
   registry: Pick<
     SessionRegistry,
-    'sessions' | 'findAdapter' | 'findProvider' | 'findExecutionRefusal' | 'targets'
+    'sessions' | 'findSessionAdapter' | 'findProvider' | 'findExecutionRefusal' | 'targets'
   >,
   store: Pick<FleetStore, 'daemonID'>,
+  isEndUnconfirmed: (id: SessionID) => boolean,
 ): SessionDescriptor[] {
-  return registry.sessions.map((session) => collectDescriptor(registry, store, session));
+  return registry.sessions.map((session) =>
+    collectDescriptor(registry, store, isEndUnconfirmed, session),
+  );
 }
 
 function collectDescriptor(
   registry: Pick<
     SessionRegistry,
-    'findAdapter' | 'findProvider' | 'findExecutionRefusal' | 'targets'
+    'findSessionAdapter' | 'findProvider' | 'findExecutionRefusal' | 'targets'
   >,
   store: Pick<FleetStore, 'daemonID'>,
+  isEndUnconfirmed: (id: SessionID) => boolean,
   session: Session,
 ): SessionDescriptor {
   // session.forget deletes a host only when this check passes, so the descriptor asks the same
   const destroyRefusal = registry.findExecutionRefusal(session, 'destroy');
+  const state = pickSessionState(buildLifecycle(session, isEndUnconfirmed), session.state);
 
   return {
     id: session.id,
     name: session.name,
     cwd: session.cwd,
-    state: pickSessionState(buildLifecycle(session), session.state),
-    unread: session.unread,
+    state,
+    ...(session.kind === undefined || state !== 'blocked' ? {} : { kind: session.kind }),
+    ...(session.progress === undefined || (state !== 'working' && state !== 'blocked')
+      ? {}
+      : { progress: session.progress }),
     lastMsg: session.lastMsg,
+    ...(session.statusRecords === undefined || session.statusRecords.length === 0
+      ? {}
+      : { statusRecords: session.statusRecords.map(toDescriptorRecord) }),
     ...(session.lastDetail === undefined ? {} : { lastDetail: session.lastDetail }),
     ...(session.pty === null && session.restoreRefusal?.message === session.lastMsg
       ? { restoreRefusal: session.restoreRefusal.code }
@@ -48,13 +60,13 @@ function collectDescriptor(
     repoRoot: session.repoRoot,
     namedBy: session.namedBy,
     createdAt: session.createdAt,
-    kind: session.kind,
-    alive: session.pty !== null || (session.kind === 'headless' && session.state !== 'exited'),
-    canEject: (registry.findAdapter(session.agent)?.headlessRunner ?? null) !== null,
+    mode: session.mode,
+    alive: session.pty !== null || (session.mode === 'headless' && session.state !== 'exited'),
+    canEject: (registry.findSessionAdapter(session)?.headlessRunner ?? null) !== null,
     ...(session.parent === null ? {} : { parent: session.parent }),
     locator: { daemonID: store.daemonID, targetID: session.target },
     ...(session.workspace === undefined ? {} : { workspace: session.workspace }),
-    lifecycle: buildLifecycle(session),
+    lifecycle: buildLifecycle(session, isEndUnconfirmed),
     ...(session.model === undefined ? {} : { model: session.model }),
     ...(session.pluginDirs === undefined ? {} : { pluginDirs: session.pluginDirs }),
     ...buildHostField(registry.findProvider(session)?.findHostFact?.(session.hostKey) ?? null),
@@ -68,16 +80,34 @@ function collectDescriptor(
   };
 }
 
-function buildLifecycle(session: Session): SessionLifecycle {
+function buildLifecycle(
+  session: Session,
+  isEndUnconfirmed: (id: SessionID) => boolean,
+): SessionLifecycle {
   return buildSessionLifecycle({
     desired: session.desired,
     vm: session.vm,
     attachment: session.attachment,
     suspended: session.suspended,
     hasHarness: session.pty !== null,
-    kind: session.kind,
+    mode: session.mode,
     state: session.state,
+    endUnconfirmed: isEndUnconfirmed(session.id),
   });
+}
+
+function toDescriptorRecord(
+  record: StatusRecord,
+): NonNullable<SessionDescriptor['statusRecords']>[number] {
+  return {
+    id: record.id,
+    state: record.state,
+    ...(record.kind === null ? {} : { kind: record.kind }),
+    ...(record.progress === null ? {} : { progress: record.progress }),
+    ...(record.app === null ? {} : { app: record.app }),
+    ...(record.title === null ? {} : { title: record.title }),
+    ...(record.message === null ? {} : { message: record.message }),
+  };
 }
 
 function buildHostField(fact: HostFact | null): Pick<SessionDescriptor, 'host'> {

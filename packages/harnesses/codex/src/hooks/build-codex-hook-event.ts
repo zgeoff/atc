@@ -1,4 +1,4 @@
-import { buildClaudeStyleHookEvent, buildNeedsInputEvent } from '@atc/plugin-api';
+import { buildBlockedEvent, buildClaudeStyleHookEvent } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
 import type { HookEvent } from '@atc/protocol/session';
 import { buildOptionalString } from '@atcx/contract/schema';
@@ -23,13 +23,13 @@ export function buildCodexHookEvent(hookEvent: HookEvent): AdapterEvent {
 
       return parsed.success ? parsed.data : {};
     },
-    buildNeedsInput: (base, payload) => {
+    buildNotification: (base, payload) => {
       const message =
         payload.tool_name === undefined || payload.tool_name === ''
           ? 'waiting for approval'
           : `waiting for approval: ${payload.tool_name}`;
 
-      return buildNeedsInputEvent(base, message);
+      return buildBlockedEvent(base, message, 'permission');
     },
     buildSources: (payload: CodexHookPayload) => ({
       ...(payload.session_id === undefined ? {} : { nameSource: payload.session_id }),

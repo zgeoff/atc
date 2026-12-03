@@ -48,7 +48,6 @@ const sent = [];
 const gateway = connectGateway({
   url: 'https://gateway.example/',
   token: () => 'atcs_smoke',
-  // oxlint-disable-next-line zgeoff/function-verb -- connectGateway names its transport option fetch
   fetch: (request) => {
     sent.push({
       url: request.url,

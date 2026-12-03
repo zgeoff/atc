@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { chmodSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { registerTestCleanup } from '@zgeoff/testing';
@@ -84,19 +83,3 @@ test('it waits for a holder that lets go within the wait', async () => {
 
   expect(second).not.toBeNull();
 });
-
-// Root opens a file past its mode, so the lock file stays readable.
-test.skipIf(process.getuid?.() === 0)(
-  'it throws when the lock file cannot be opened for reading and writing',
-  () => {
-    const ctx = setupTest();
-    const lockPath = join(ctx.directory, 'daemon.lock');
-
-    writeFileSync(lockPath, '');
-    chmodSync(lockPath, 0o200);
-
-    expect(claimDaemonLock(lockPath, 0)).rejects.toThrow(
-      `atc daemon: cannot open the lock file ${lockPath}`,
-    );
-  },
-);

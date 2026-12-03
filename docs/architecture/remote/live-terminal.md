@@ -76,7 +76,7 @@ write. A text frame holds one JSON control object, with its kind in the `type` f
 | ---------- | -------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `snapshot` | `cols`, `rows`, `seq`, `state`, `data` | the whole screen as a replay in `data`; reset the terminal to `cols` by `rows`, then write it |
 | `resize`   | `cols`, `rows`                         | the session's size changed; resize the terminal                                               |
-| `state`    | `state`                                | the session's state changed, such as to `needs_you`                                           |
+| `state`    | `state`                                | the session's state changed, such as to `blocked`                                             |
 | `closed`   | `reason`                               | the stream ended, and the server closes the socket next                                       |
 
 The first frame is a snapshot, except when the stream ends before the browser's socket opens, such
