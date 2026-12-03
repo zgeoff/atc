@@ -6,8 +6,7 @@ layer of the [compositor](./compositor.md). The compositor builds each frame in 
 cell per terminal cell, and home writes its cells into that buffer. Home sets a background colour
 only on the wordmark cells that need two colours (see [The wordmark](#the-wordmark)), and leaves
 every other cell at the terminal's default background. Home then sits on the user's own terminal
-theme. The target screens and the pixel geometry of the wordmark are in
-[the design](../../design/tui-redesign/home.md).
+theme. The pixel geometry of each wordmark is in the TUI's `home` module.
 
 ```text
                         [ atc ]           the wordmark, sized to the window
@@ -40,21 +39,22 @@ The text of an earlier screen then never shows through, and the cursor never sho
 
 Home keeps no state of its own, apart from a cache of each wordmark's pixels and its last read of
 the saved fleet. On each frame it reads the client's copy of the sessions on each daemon. Home never
-asks the compositor for a frame, so it never animates. It redraws when the compositor draws a frame
-for another reason: a change to the sessions, a notice, or the window size. The compositor writes
-only the cells that changed, so a frame that changes nothing on home writes nothing.
+asks the compositor for a frame, so it never animates: it stays calm under the session list, which
+opens over it, and in a pane left open for hours. It redraws when the compositor draws a frame for
+another reason: a change to the sessions, a notice, or the window size. The compositor writes only
+the cells that changed, so a frame that changes nothing on home writes nothing.
 
 Home stacks [the wordmark](#the-wordmark), the fleet line and the keys, and centres the stack in the
 window from top to bottom. It leaves two blank rows under an outline wordmark and one under the
 bitmap or text wordmark, then one blank row under the fleet line. It centres the wordmark and the
 fleet line from left to right. It centres the keys as one block, with each key right-aligned in bold
-blue and its label after it in dim text.
+blue (`#7aa2f7`) and its label after it in dim text.
 
 The fleet line counts the sessions that the session list shows, so it leaves out the sessions of a
 daemon that is down. It reads `<n> sessions`, `1 session` or `no sessions`. While `k` of those
 sessions are in the `blocked` state and `k` is above zero, the line ends in `  ·  ◆ <k> need you`.
-When the line is wider than the window, home drops that whole ending first, then cuts the count with
-`…`.
+The two numbers are bold, `◆ <k>` is amber (`#f0b45a`), and the words are dim. When the line is
+wider than the window, home drops that whole ending first, then cuts the count with `…`.
 
 The keys that home lists are:
 
@@ -75,12 +75,12 @@ conversation, and `q` quits the client. A key row wider than the window ends in 
 Each wordmark has a smallest window that it fits. `pickWordmark` picks the largest wordmark that
 fits, by both columns and rows:
 
-| Wordmark                | Smallest window, in columns by rows |
-| ----------------------- | ----------------------------------- |
-| large outline, `s10`    | 164 by 50                           |
-| small outline, `xs8`    | 136 by 40                           |
-| bitmap                  | 30 by 10                            |
-| the word `atc`, in bold | any                                 |
+| Wordmark                          | Smallest window, in columns by rows |
+| --------------------------------- | ----------------------------------- |
+| large outline, `s10`              | 164 by 50                           |
+| small outline, `xs8`              | 136 by 40                           |
+| bitmap                            | 30 by 10                            |
+| the word `atc`, in bold `#eef1f8` | any                                 |
 
 Home draws the outline and bitmap wordmarks in pixels, two in each terminal cell: `▀` draws the top
 half of a cell, and `▄` draws the bottom half. When both pixels of a cell are on, `▀` draws the top

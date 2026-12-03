@@ -113,8 +113,6 @@ runs and a recommendation.
 - [Codex read-signal spike](design/codex-app-server-bridge/spikes/read-signal/README.md) — whether
   the Codex App Server bridge can tell that the model read a delivered message, with the runs and a
   recommendation
-- [TUI home screen](design/tui-redesign/home.md) — the quiet home screen drawn through the
-  compositor, with the wordmark sizes and the fleet line
 
 ## Guides
 
