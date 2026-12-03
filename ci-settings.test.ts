@@ -52,6 +52,14 @@ test('it lists in .github/ci.yml only scripts that package.json holds', async ()
   expect(ctx.listed.filter((name) => !ctx.scriptNames.includes(name))).toStrictEqual([]);
 });
 
+// ci:test is the unit suite inside the canary test home, and ci:bridges runs the bridge checks
+// against the pinned CLIs; no other entry runs either one
+test('it lists the unit suite and the bridge checks in .github/ci.yml', async () => {
+  const ctx = await setupTest();
+
+  expect(['ci:test', 'ci:bridges'].filter((name) => !ctx.listed.includes(name))).toStrictEqual([]);
+});
+
 // pick-tests and checks are the gates, and every other job before the release is a slow test
 test('it gives each slow test of main.yml a slow-tests entry', async () => {
   const ctx = await setupTest();

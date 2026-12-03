@@ -14,14 +14,20 @@ function setupTest() {
 
   mkdirSync(root, { recursive: true });
 
-  const assets = join(temporaryDirectory.path, 'release-assets.json');
+  const assets = join(temporaryDirectory.path, 'release-assets');
+  const releases = join(temporaryDirectory.path, 'releases.json');
 
-  // `gh release view` answers from the assets file, and says the release is missing without one
+  mkdirSync(assets);
+
+  // `gh release view` answers from the file of the tag's assets, and says the release is missing
+  // without one; `gh release list` answers from the releases file
   createStubBin(bin, 'gh', {
     script: [
       '#!/bin/sh',
+      `if [ "$2" = list ]; then cat '${releases}'; exit 0; fi`,
       `if [ "$2" = view ]; then`,
-      `  if [ -f '${assets}' ]; then cat '${assets}'; exit 0; fi`,
+      `  file='${assets}'/$(printf %s "$3" | tr / _)`,
+      `  if [ -f "$file" ]; then cat "$file"; exit 0; fi`,
       `  echo 'release not found' >&2; exit 1`,
       'fi',
       `printf '%s\\n' "$@" >> '${calls}'`,
@@ -29,11 +35,20 @@ function setupTest() {
     ].join('\n'),
   });
 
-  writeFileSync(assets, JSON.stringify({ assets: [] }));
+  const tags = new Set<string>();
 
-  const writeReleaseAssets = (names: readonly string[]): void => {
-    writeFileSync(assets, JSON.stringify({ assets: names.map((name) => ({ name })) }));
+  const writeReleaseAssets = (version: string, names: readonly string[]): void => {
+    tags.add(`@zgeoff/atc@${version}`);
+
+    writeFileSync(
+      join(assets, `@zgeoff_atc@${version}`),
+      JSON.stringify({ assets: names.map((name) => ({ name })) }),
+    );
+
+    writeFileSync(releases, JSON.stringify([...tags].map((tagName) => ({ tagName }))));
   };
+
+  writeReleaseAssets('4.2.0', []);
 
   // Writes each binary and the checksum file that lists them, as the build job does, and returns
   // the digest of that file.
@@ -51,7 +66,7 @@ function setupTest() {
     return Bun.SHA256.hash(sums.join(''), 'hex');
   };
 
-  return { root, bin, calls, assets, writeBinaries, writeReleaseAssets };
+  return { root, bin, calls, assets, releases, writeBinaries, writeReleaseAssets };
 }
 
 test('it uploads every binary and the checksums to the release of the checkout version', async () => {
@@ -89,7 +104,7 @@ test('it uploads again when the release holds only some of the binaries', async 
 
   const digest = ctx.writeBinaries({ 'atc-linux-x64': 'one', 'atc-darwin-arm64': 'two' });
 
-  ctx.writeReleaseAssets(['atc-linux-x64', 'SHA256SUMS']);
+  ctx.writeReleaseAssets('4.2.0', ['atc-linux-x64', 'SHA256SUMS']);
 
   await runReleaseUpload({
     root: ctx.root,
@@ -111,7 +126,7 @@ test('it uploads nothing when the release holds every binary already', async () 
 
   const digest = ctx.writeBinaries({ 'atc-linux-x64': 'one', 'atc-darwin-arm64': 'two' });
 
-  ctx.writeReleaseAssets(['atc-linux-x64', 'atc-darwin-arm64', 'SHA256SUMS']);
+  ctx.writeReleaseAssets('4.2.0', ['atc-linux-x64', 'atc-darwin-arm64', 'SHA256SUMS']);
 
   await runReleaseUpload({
     root: ctx.root,
@@ -130,7 +145,7 @@ test('it uploads nothing when the release of the checkout version does not exist
 
   const digest = ctx.writeBinaries({ 'atc-linux-x64': 'one' });
 
-  rmSync(ctx.assets);
+  rmSync(join(ctx.assets, '@zgeoff_atc@4.2.0'));
 
   await runReleaseUpload({
     root: ctx.root,
@@ -241,4 +256,27 @@ test('it exits 1 and names the refusal when the checkout it runs in holds no bin
       stderr: `run-release-upload: no binaries match dist/atc-* under ${realpathSync(ctx.root)}\n`,
     },
   );
+});
+
+test('it fails and names an older release that lacks binaries, after it ships the checkout version', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(join(ctx.root, 'package.json'), JSON.stringify({ version: '4.2.0' }));
+
+  const digest = ctx.writeBinaries({ 'atc-linux-x64': 'one' });
+
+  ctx.writeReleaseAssets('4.1.0', ['atc-linux-x64']);
+  ctx.writeReleaseAssets('4.0.0', ['atc-linux-x64', 'SHA256SUMS']);
+  ctx.writeReleaseAssets('4.3.0', []);
+
+  await expect(
+    runReleaseUpload({
+      root: ctx.root,
+      repository: 'example/tower',
+      checksumsDigest: digest,
+      env: { ...process.env, PATH: `${ctx.bin}:${process.env['PATH'] ?? ''}` },
+    }),
+  ).rejects.toThrowWithMessage(Error, /^@zgeoff\/atc@4\.1\.0 lack binaries/u);
+
+  expect(readFileSync(ctx.calls, 'utf8').split('\n')[2]).toBe('@zgeoff/atc@4.2.0');
 });

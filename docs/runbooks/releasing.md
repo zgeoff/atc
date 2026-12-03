@@ -85,13 +85,17 @@ package that exists.
   3. Merge no pull request that changes `.github/workflows/` until the new release PR has merged and
      its run has tagged it.
 - **The release is tagged, but its binaries, formula or npm package are missing.** Re-run the failed
-  jobs of the release's run, or wait for the next passed push run. The `ship-release` job runs after
-  each passed run whose `release` job succeeded, tagged or not, and attaches the binaries when the
-  release of the checkout's version holds fewer than the run built. The `publish` job sends each
-  package version that npm lacks. A re-run of the `release` job itself sees the tag and tags
+  jobs of the run that tagged it: that run holds the binaries and tarballs it built, so the release
+  ships the bytes its tests passed. A re-run of the `release` job itself sees the tag and tags
   nothing, and the jobs after it then ship. Each step replaces what the failed run left, so a re-run
   is safe. A re-run of a failed job uses the workflow file of the original commit, so it cannot help
   when the failure is deterministic: fix it, then merge a commit.
+- **The `ship-release` job fails and names an older release that lacks binaries.** A run attaches
+  its binaries to its own version's release only, and after it ships, it checks the 5 newest older
+  releases, and it stops before the formula step. Find the main run that tagged the named release,
+  and re-run its failed jobs. Then re-run the failed jobs of the run that named it. The formula step
+  of the older run writes the older version, and the re-run of the newer run writes the newest one
+  back.
 
 - **A release needs a specific version.** Put `Release-As: <version>` in the footer of a commit that
   lands on `main`. A squash merge takes the footer from the squash body, so pass it there:
