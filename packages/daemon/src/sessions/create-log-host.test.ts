@@ -55,6 +55,18 @@ test('it lists nothing below a folder that is a link', async () => {
   expect(listed).toBeNull();
 });
 
+test('it lists nothing for a home that does not exist', async () => {
+  const ctx = setupTest();
+
+  const listed = await ctx.host.listFiles(
+    { home: join(ctx.outside, 'no-home'), folder: 'projects' },
+    3,
+    '*.jsonl',
+  );
+
+  expect(listed).toBeNull();
+});
+
 test('it lists a home that is itself a link', async () => {
   const ctx = setupTest();
 

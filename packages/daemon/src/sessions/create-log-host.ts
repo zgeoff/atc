@@ -9,7 +9,8 @@ import type { TranscriptWindow } from './types';
 // The agent's home may be a link its owner set, but no folder below it may be. Each step enters a
 // folder and checks that the working directory is that folder's own place below its parent, so a
 // link, or a swap for one at any moment, lands elsewhere and is refused.
-const ENTER_FOLDERS = `cd -P -- "$1" || exit 4
+const ENTER_FOLDERS = `[ -e "$1" ] || exit ${NO_TRANSCRIPT_CODE}
+cd -P -- "$1" || exit 4
 here=$(pwd -P) || exit 4
 enter() {
   cd -P -- "$1" 2>/dev/null || return 1
