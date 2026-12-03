@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildTestLogSpec } from '../test-utils/build-test-log-spec';
+import { buildLogCursor } from './build-log-cursor';
 import { loadFullTranscriptPage, toLogKey } from './load-full-transcript-page';
 
 function setupTest() {
@@ -180,4 +181,37 @@ test('it starts a log again from its beginning when the log has shrunk below the
   );
 
   expect(page.rows.map((row) => row.blocks)).toStrictEqual([[{ type: 'text', text: 'one' }]]);
+});
+
+test('it keeps the cursor of a session with a very large number of logs under the request line', async () => {
+  const ctx = setupTest();
+
+  const files = Object.fromEntries(
+    Array.from({ length: 35_000 }, (_, index) => [`agent-${index}`, ctx.line('x')]),
+  );
+
+  const page = await loadFullTranscriptPage(ctx.request(files, 100_000, 100_000_000, {}));
+
+  const cursor = buildLogCursor(new Uint8Array(32), {
+    session: 's-1',
+    caller: 'owner',
+    state: { kind: 'full', offsets: page.offsets },
+  });
+
+  expect(Buffer.byteLength(cursor)).toBeLessThan(1_048_576 / 2);
+});
+
+test('it says how many bytes of logs it left out when a session has more logs than a cursor can track', async () => {
+  const ctx = setupTest();
+
+  const files = Object.fromEntries(
+    Array.from({ length: 10_001 }, (_, index) => [`agent-${index}`, ctx.line('x')]),
+  );
+
+  const page = await loadFullTranscriptPage(ctx.request(files, 100_000, 100_000_000, {}));
+
+  expect([page.rows[0]?.blocks, page.rows.length]).toStrictEqual([
+    [{ type: 'omitted', bytes: Buffer.byteLength(ctx.line('x')) }],
+    10_001,
+  ]);
 });

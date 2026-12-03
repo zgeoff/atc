@@ -33,6 +33,10 @@ export interface FullPage {
 
 const WINDOW_BYTES = 1_048_576;
 
+// A cursor holds one offset for each log it tracks, and the protocol refuses a request line over
+// 1 MiB. At about 30 bytes an offset, 10,000 logs keep a cursor near 300 KB.
+const MAX_TRACKED_LOGS = 10_000;
+
 // The key of a log in a cursor, so a cursor names no file.
 export function toLogKey(name: string): string {
   return createHash('sha256').update(name).digest('hex').slice(0, 16);
@@ -50,7 +54,15 @@ export async function loadFullTranscriptPage(req: FullPageRequest): Promise<Full
 
   const decoder = new TextDecoder();
 
-  for (const log of req.logs) {
+  const logs = req.logs.slice(0, MAX_TRACKED_LOGS);
+  const leftOutBytes = req.logs.slice(MAX_TRACKED_LOGS).reduce((sum, log) => sum + log.size, 0);
+
+  // The first page says once that the logs past the limit are not read.
+  if (leftOutBytes > 0 && Object.keys(req.offsets).length === 0) {
+    placeRow(rows, held, buildOmittedRow('main', leftOutBytes), req);
+  }
+
+  for (const log of logs) {
     const key = toLogKey(log.name);
     let offset = offsets[key] ?? 0;
 
@@ -152,23 +164,13 @@ export async function loadFullTranscriptPage(req: FullPageRequest): Promise<Full
 
   const more =
     isFull ||
-    req.logs.some((log) => {
+    logs.some((log) => {
       const key = toLogKey(log.name);
 
       return !unfinished.has(key) && (offsets[key] ?? 0) < (sizes[key] ?? 0);
     });
 
   return { rows, offsets, more };
-}
-
-function buildOmittedRow(thread: string, bytes: number): FullTranscriptRow {
-  return {
-    thread,
-    role: 'system',
-    at: null,
-    blocks: [{ type: 'omitted', bytes }],
-    truncated: false,
-  };
 }
 
 // A row may be larger than a page; the cap keeps it inside one protocol line.
@@ -202,4 +204,14 @@ function placeRow(
   held.bytes += rowBytes;
 
   return 'placed';
+}
+
+function buildOmittedRow(thread: string, bytes: number): FullTranscriptRow {
+  return {
+    thread,
+    role: 'system',
+    at: null,
+    blocks: [{ type: 'omitted', bytes }],
+    truncated: false,
+  };
 }
