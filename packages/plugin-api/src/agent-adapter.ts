@@ -43,9 +43,6 @@ export interface SpawnPlan {
   readonly env?: Readonly<Record<string, string>>;
 
   readonly scratch?: string;
-
-  // The agent session id that atc started the agent on, when the plan itself fixes one.
-  readonly logSessionID?: AgentSessionID;
 }
 
 export interface GuestPaths {

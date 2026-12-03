@@ -473,7 +473,9 @@ test('it takes the first agent session a hook reports as the one whose logs atc 
 
   await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'SessionStart', payload: {} });
 
-  expect(session.logAgentSessionID).toBe(toAgentSessionID('a-first'));
+  await waitFor(() => {
+    expect(session.logAgentSessionID).toBe(toAgentSessionID('a-first'));
+  });
 });
 
 test('it keeps the first agent session when a later hook reports another', async () => {
@@ -495,10 +497,12 @@ test('it keeps the first agent session when a later hook reports another', async
   await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'SessionStart', payload: {} });
   await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'UserPromptSubmit', payload: {} });
 
-  expect([session.agentSessionID, session.logAgentSessionID]).toStrictEqual([
-    toAgentSessionID('a-later'),
-    toAgentSessionID('a-first'),
-  ]);
+  await waitFor(() => {
+    expect([session.agentSessionID, session.logAgentSessionID]).toStrictEqual([
+      toAgentSessionID('a-later'),
+      toAgentSessionID('a-first'),
+    ]);
+  });
 });
 
 test('it fixes the log session on the first report even when it repeats the id the session holds', async () => {
@@ -522,7 +526,9 @@ test('it fixes the log session on the first report even when it repeats the id t
   await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'SessionStart', payload: {} });
   await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'UserPromptSubmit', payload: {} });
 
-  expect(session.logAgentSessionID).toBe(toAgentSessionID('a-first'));
+  await waitFor(() => {
+    expect(session.logAgentSessionID).toBe(toAgentSessionID('a-first'));
+  });
 });
 
 test('it never sets the log session of an agent whose session id atc chose', async () => {

@@ -14,7 +14,8 @@ import type { Session } from './session';
 
 interface SetupTestConfig {
   readonly hooks: Readonly<Record<string, readonly Readonly<AdapterEvent>[]>>;
-  readonly session: Session;
+  readonly sessions: readonly Session[];
+  readonly remote: boolean;
 }
 
 async function setupTest(config: SetupTestConfig) {
@@ -28,12 +29,14 @@ async function setupTest(config: SetupTestConfig) {
   registerTestCleanup(() => store.stop());
 
   const adapter = buildStubHarnessAdapter({ id: 'codex', hooks: config.hooks });
-  const provider = buildStubMemoryProvider({ remote: true });
+  const provider = buildStubMemoryProvider({ remote: config.remote });
   const writes: string[] = [];
+  const rowUpdates: unknown[] = [];
+  const logs: string[] = [];
 
   const applier = createSessionHookApplier({
     registry: {
-      sessions: [config.session],
+      sessions: [...config.sessions],
       watchedIDs: new Set(),
       findSessionAdapter: () => adapter,
       findProvider: () => provider,
@@ -49,13 +52,23 @@ async function setupTest(config: SetupTestConfig) {
 
         return Promise.resolve(true);
       },
-      tryUpdateFleetEntry: () => Promise.resolve(true),
+      tryUpdateFleetEntry: (id, update) => {
+        rowUpdates.push({ id, update });
+
+        return Promise.resolve(true);
+      },
     },
     store,
-    callbacks: { onEvent: () => {}, findRecords: () => null, log: () => {} },
+    callbacks: {
+      onEvent: () => {},
+      findRecords: () => null,
+      log: (line) => {
+        logs.push(line);
+      },
+    },
   });
 
-  return { applier, writes };
+  return { applier, writes, rowUpdates, logs };
 }
 
 test('it keeps the first reported log session of a remote session when a later report repeats the id it holds', async () => {
@@ -66,7 +79,8 @@ test('it keeps the first reported log session of a remote session when a later r
   });
 
   const ctx = await setupTest({
-    session,
+    sessions: [session],
+    remote: true,
     hooks: {
       SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('a-first') }],
       UserPromptSubmit: [{ kind: 'working', agentSessionID: toAgentSessionID('a-known') }],
@@ -87,7 +101,8 @@ test('it keeps the locked log session of a remote session when a second report n
   const session = buildMockSession({ id: toSessionID('remote-codex'), agent: 'codex' });
 
   const ctx = await setupTest({
-    session,
+    sessions: [session],
+    remote: true,
     hooks: {
       SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('a-first') }],
       UserPromptSubmit: [{ kind: 'working', agentSessionID: toAgentSessionID('a-second') }],
@@ -102,4 +117,87 @@ test('it keeps the locked log session of a remote session when a second report n
   });
 
   expect(session.logAgentSessionID).toBe(toAgentSessionID('a-first'));
+});
+
+test('it takes no log session from a first report that names the agent session another session on the same host holds', async () => {
+  const session = buildMockSession({ id: toSessionID('local-codex'), agent: 'codex' });
+
+  const other = buildMockSession({
+    id: toSessionID('other-codex'),
+    agent: 'codex',
+    agentSessionID: toAgentSessionID('a-other'),
+  });
+
+  const ctx = await setupTest({
+    sessions: [session, other],
+    remote: false,
+    hooks: { SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('a-other') }] },
+  });
+
+  ctx.applier.applyHook({ atcId: session.id, event: 'SessionStart', payload: {} });
+
+  await waitFor(() => {
+    expect(session.agentSessionID).toBe(toAgentSessionID('a-other'));
+  });
+
+  expect(session.logAgentSessionID).toBeUndefined();
+});
+
+test('it takes no log session from a later report once the first report of a remote session was refused', async () => {
+  const session = buildMockSession({ id: toSessionID('remote-codex'), agent: 'codex' });
+
+  const elsewhere = buildMockSession({
+    id: toSessionID('elsewhere-codex'),
+    agent: 'codex',
+    agentSessionID: toAgentSessionID('a-first'),
+    hostKey: toSessionID('other-host'),
+  });
+
+  const ctx = await setupTest({
+    sessions: [session, elsewhere],
+    remote: true,
+    hooks: {
+      SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('a-first') }],
+      UserPromptSubmit: [{ kind: 'working', agentSessionID: toAgentSessionID('a-second') }],
+    },
+  });
+
+  ctx.applier.applyHook({ atcId: session.id, event: 'SessionStart', payload: {} });
+
+  await waitFor(() => {
+    expect(ctx.logs).toSatisfyAny((line: string) => line.includes('atc reads no log'));
+  });
+
+  ctx.applier.applyHook({ atcId: session.id, event: 'UserPromptSubmit', payload: {} });
+
+  await waitFor(() => {
+    expect(session.agentSessionID).toBe(toAgentSessionID('a-second'));
+  });
+
+  expect(session.logAgentSessionID).toBeUndefined();
+});
+
+test('it saves the log session of a first report that repeats the id the session holds in its own row alone', async () => {
+  const session = buildMockSession({
+    id: toSessionID('restored-codex'),
+    agent: 'codex',
+    agentSessionID: toAgentSessionID('a-held'),
+  });
+
+  const ctx = await setupTest({
+    sessions: [session],
+    remote: false,
+    hooks: { SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('a-held') }] },
+  });
+
+  ctx.applier.applyHook({ atcId: session.id, event: 'SessionStart', payload: {} });
+
+  await waitFor(() => {
+    expect(ctx.rowUpdates).toContainEqual({
+      id: session.id,
+      update: { logAgentSessionID: toAgentSessionID('a-held') },
+    });
+  });
+
+  expect(ctx.writes).toStrictEqual([]);
 });

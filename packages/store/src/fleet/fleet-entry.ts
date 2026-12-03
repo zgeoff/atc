@@ -86,4 +86,5 @@ export interface AgentSessionHolder {
 export interface FleetEntryUpdate {
   readonly result?: string;
   readonly transcriptPath?: string;
+  readonly logAgentSessionID?: AgentSessionID;
 }

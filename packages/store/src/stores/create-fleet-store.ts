@@ -266,6 +266,9 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
       const values = {
         ...(fields.result === undefined ? {} : { result: fields.result }),
         ...(fields.transcriptPath === undefined ? {} : { transcript_path: fields.transcriptPath }),
+        ...(fields.logAgentSessionID === undefined
+          ? {}
+          : { log_agent_session_id: fields.logAgentSessionID }),
       };
 
       if (Object.keys(values).length === 0) {

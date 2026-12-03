@@ -84,16 +84,20 @@ and an agent with no log files answers `unsupported`.
 `session.export` returns the session's raw log files as one `tar.gz`, in chunks that stay under the
 protocol's line limit once base64 encodes them, each with its offset, the archive's whole size and
 the cursor of the next chunk. The first call takes the archive, so a session that keeps writing
-changes nothing in it, and each later call reads the same archive. The daemon finds the files from
-its own record of the agent and the one session id it stored: the id atc launched, resumed or
-bridged, or for an agent whose id atc does not choose, the first id a hook reported, which no later
-report changes. A Claude launch that opens Claude's own session picker gets an id from atc too: atc
-drops any configured flag that would pick another conversation, and Claude forks the one the owner
-picks into that id. It never takes a path from a hook or a guest. It lists only regular files, never
-a link, below a folder it checked on the host. For Claude the archive holds the session's log and
-its subagent logs and tool results, and for Codex the session's log. Only a log file or a tool
-result file is allowed, so it holds no credential, config, settings, plugin or scratch file. A
-session with no stored id fails the export with `unsupported_operation` and `problem` `no_log`.
+changes nothing in it, and each later call reads the same archive.
+
+The daemon finds the files from its own record of the agent and the one session id it stored. For
+Claude, that is the id atc launched or resumed, and atc drops any configured flag that would pick or
+fork another conversation. A Claude launch that opens Claude's own session picker gets an id from
+atc too, and Claude forks the conversation the owner picks into that id. For Codex, whose id atc
+does not choose, it is the id of the session's first hook report, unless another session holds that
+id; no later report sets or changes it, so a refused first report leaves the session with no log.
+The daemon never takes a path from a hook or a guest: a remote session's logs are read only from the
+folder atc made for the agent there. It lists only regular files, never a link, below a folder it
+checked on the host. For Claude the archive holds the session's log and its subagent logs and tool
+results, and for Codex the session's log. Only a log file or a tool result file is allowed, so it
+holds no credential, config, settings, plugin or scratch file. A session with no stored id fails the
+export with `unsupported_operation` and `problem` `no_log`.
 
 An export is bounded. Logs past the size limit fail with `unsupported_operation` and `problem`
 `export_too_large`, which names the size. A caller builds a few exports at once and gets

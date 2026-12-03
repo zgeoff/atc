@@ -251,6 +251,27 @@ test('it starts a picker launch of an agent that takes a session id under an id 
   expect(session.logAgentSessionID).toBe(launched);
 });
 
+test('it records no session for the logs of an agent that takes no session id when it resumes one', async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+  const adapter = buildStubHarnessAdapter();
+
+  const ctx = await setupTest({
+    adapters: [adapter],
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  const session = await ctx.spawner.spawn({
+    cwd: ctx.directory,
+    name: 'work',
+    prompt: '',
+    cols: 120,
+    rows: 40,
+    resume: toAgentSessionID('a-resumed'),
+  });
+
+  expect(session.logAgentSessionID).toBeUndefined();
+});
+
 test('it records no session for the logs of an agent that takes no session id', async () => {
   const provider = buildStubMemoryProvider({ kind: 'local-pty' });
   const adapter = buildStubHarnessAdapter();

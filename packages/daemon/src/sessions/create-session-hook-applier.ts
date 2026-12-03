@@ -72,20 +72,58 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
     fleet.emitChange();
   };
 
-  // An agent whose session id atc does not choose reports it in a hook. The first report fixes the
-  // session whose logs atc reads, and no later report moves it. A remote session's first report
-  // waits on a store check, and until that check ends no other report may take the log session.
-  const pendingLogClaims = new Set<Session['id']>();
+  // An agent whose session id atc does not choose reports it in a hook. Its first report alone may
+  // fix the session whose logs atc reads, and only when no other session holds that id.
+  const takenLogReports = new Set<Session['id']>();
 
   const isLogSessionOpen = (session: Session): boolean =>
     session.logAgentSessionID === undefined &&
-    !pendingLogClaims.has(session.id) &&
+    !takenLogReports.has(session.id) &&
     registry.findSessionAdapter(session)?.takesSessionID !== true;
 
-  const lockLogSession = (session: Session, agentSessionID: AgentSessionID): void => {
-    if (isLogSessionOpen(session)) {
-      session.logAgentSessionID = agentSessionID;
+  const probeHeldByAnother = async (
+    session: Session,
+    agentSessionID: AgentSessionID,
+  ): Promise<boolean> => {
+    const isHeldLive = registry.sessions.some(
+      (other) =>
+        other.id !== session.id &&
+        (other.agentSessionID === agentSessionID || other.logAgentSessionID === agentSessionID),
+    );
+
+    if (isHeldLive) {
+      return true;
     }
+
+    const holders = await deps.store.readAgentSessionHolders(agentSessionID);
+
+    return holders.some((holder) => holder.sessionID !== session.id);
+  };
+
+  const takeLogSession = async (session: Session, agentSessionID: AgentSessionID) => {
+    takenLogReports.add(session.id);
+
+    let isHeld = true;
+
+    try {
+      isHeld = await probeHeldByAnother(session, agentSessionID);
+    } catch (error) {
+      callbacks.log(
+        `session ${session.id} could not check agent session ${agentSessionID}: ${String(error)}`,
+      );
+    }
+
+    if (isHeld || session.logAgentSessionID !== undefined) {
+      callbacks.log(
+        `session ${session.id} first reported agent session ${agentSessionID}, which another session holds; atc reads no log for it`,
+      );
+
+      return;
+    }
+
+    session.logAgentSessionID = agentSessionID;
+
+    await fleet.tryUpdateFleetEntry(session.id, { logAgentSessionID: agentSessionID });
   };
 
   // A conversation on another host never resumes on this one, so sessions on different hosts
@@ -94,12 +132,6 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
     session: Session,
     agentSessionID: AgentSessionID,
   ): Promise<void> => {
-    const isFirstReport = isLogSessionOpen(session);
-
-    if (isFirstReport) {
-      pendingLogClaims.add(session.id);
-    }
-
     let isHeldElsewhere = true;
 
     try {
@@ -119,15 +151,9 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
       callbacks.log(
         `session ${session.id} could not check agent session ${agentSessionID}: ${String(error)}`,
       );
-    } finally {
-      if (isFirstReport) {
-        pendingLogClaims.delete(session.id);
-      }
     }
 
-    const isLocking = isFirstReport && session.logAgentSessionID === undefined;
-
-    if (session.agentSessionID === agentSessionID && !isLocking) {
+    if (session.agentSessionID === agentSessionID) {
       return;
     }
 
@@ -140,11 +166,6 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
     }
 
     session.agentSessionID = agentSessionID;
-
-    if (isLocking) {
-      session.logAgentSessionID = agentSessionID;
-    }
-
     void fleet.tryWriteFleet(session.id);
     callbacks.onEvent('state', session);
     fleet.emitChange();
@@ -184,15 +205,8 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
       }
     }
 
-    // A report that repeats the id the session holds is still its first report.
-    if (
-      ev.agentSessionID !== undefined &&
-      session.agentSessionID === ev.agentSessionID &&
-      isLogSessionOpen(session)
-    ) {
-      lockLogSession(session, ev.agentSessionID);
-
-      persist = true;
+    if (ev.agentSessionID !== undefined && isLogSessionOpen(session)) {
+      void takeLogSession(session, ev.agentSessionID);
     }
 
     if (ev.agentSessionID !== undefined && session.agentSessionID !== ev.agentSessionID) {
@@ -200,9 +214,6 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
         void claimRemoteAgentSession(session, ev.agentSessionID);
       } else {
         session.agentSessionID = ev.agentSessionID;
-
-        lockLogSession(session, ev.agentSessionID);
-
         persist = true;
         dirty = true;
       }
@@ -331,7 +342,7 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
     dirty ||= changed;
 
     // A full fleet write marks every session without a PTY as exited, so use it only when the agent
-    // session id or the log session changed. The row update follows it, so the write cannot drop it.
+    // session id changed. The row update follows it, so the write cannot drop it.
     if (persist) {
       void writeFleetThenRow(session, rowUpdate);
     } else {

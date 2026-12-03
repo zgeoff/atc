@@ -230,14 +230,10 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
 
     const launch = bridged ?? { bin: plan.bin, args: plan.args };
 
-    // The agent session whose logs atc reads starts as the one atc itself launched: the one it
-    // resumed, the one it picked, or the thread its own bridge started. An agent whose id atc does
-    // not choose gets its id from the first hook report instead.
-    const logSessionID =
-      typeof spawn.resume === 'string'
-        ? spawn.resume
-        : (spawn.launchSessionID ?? bridged?.logSessionID);
-
+    // An agent that starts under the session id atc gives it keeps its logs under the id atc
+    // launched or resumed. Any other agent gets its log session from its first hook report.
+    const launchedID = typeof spawn.resume === 'string' ? spawn.resume : spawn.launchSessionID;
+    const logSessionID = adapter.takesSessionID === true ? (launchedID ?? undefined) : undefined;
     const binding = harnesses.mintBridgeBinding(id, target, spawn.execution.identity, hostKey);
     let initialMsg = spawn.prompt;
 
