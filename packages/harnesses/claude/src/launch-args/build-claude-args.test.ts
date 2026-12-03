@@ -81,3 +81,23 @@ test('it drops the configured flags that would pick another conversation from a 
     '/tmp/bridge',
   ]);
 });
+
+test('it drops the configured flags that would fork or pick another conversation from a launch that resumes one', () => {
+  const ctx = setupTest();
+
+  const args = buildClaudeArgs(
+    ['--verbose', '--fork-session', '--continue', '--session-id', 'a-configured'],
+    { prompt: '', resume: toAgentSessionID('a-old') },
+    ctx.paths,
+  );
+
+  expect(args).toStrictEqual([
+    '--verbose',
+    '--settings',
+    '/tmp/settings.json',
+    '--plugin-dir',
+    '/tmp/bridge',
+    '--resume',
+    'a-old',
+  ]);
+});

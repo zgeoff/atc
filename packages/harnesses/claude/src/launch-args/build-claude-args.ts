@@ -18,8 +18,8 @@ export function buildClaudeArgs(
 ): string[] {
   // --add-dir and --plugin-dir are variadic and would take the prompt as a value, so the
   // settings flag sits after them and the prompt comes last.
-  const kept =
-    opts.launchSessionID === undefined ? configured : buildArgsWithoutConversation(configured);
+  const isPicked = opts.launchSessionID !== undefined || typeof opts.resume === 'string';
+  const kept = isPicked ? buildArgsWithoutConversation(configured) : configured;
 
   return [
     ...buildClaudeOverrideArgs(kept, opts),
@@ -43,7 +43,7 @@ export function buildClaudeArgs(
 const CONVERSATION_SWITCHES = new Set(['--continue', '-c', '--fork-session']);
 const CONVERSATION_RESUMES = new Set(['--resume', '-r']);
 
-// A launch under an id atc picked must start that conversation, so it drops each configured flag
+// A launch whose conversation atc picks must start that one, so it drops each configured flag
 // that would pick another: a session id, a continue, a fork, and a resume with or without its value.
 function buildArgsWithoutConversation(configured: readonly string[]): string[] {
   const kept: string[] = [];
