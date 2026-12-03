@@ -501,6 +501,30 @@ test('it keeps the first agent session when a later hook reports another', async
   ]);
 });
 
+test('it fixes the log session on the first report even when it repeats the id the session holds', async () => {
+  const ctx = await setupTest({
+    hooks: {
+      SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('a-first') }],
+      UserPromptSubmit: [{ kind: 'working', agentSessionID: toAgentSessionID('a-later') }],
+    },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  session.agentSessionID = toAgentSessionID('a-first');
+
+  await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'SessionStart', payload: {} });
+  await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'UserPromptSubmit', payload: {} });
+
+  expect(session.logAgentSessionID).toBe(toAgentSessionID('a-first'));
+});
+
 test('it never sets the log session of an agent whose session id atc chose', async () => {
   const ctx = await setupTest({
     hooks: { SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('a-reported') }] },

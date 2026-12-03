@@ -2,13 +2,13 @@ import type { LogHomeRequest, SessionLogSpec } from '@atc/plugin-api';
 import { CLAUDE_CONFIG_FOLDER } from '../guest/claude-config-folder';
 import { parseClaudeFullLine } from './parse-claude-full-line';
 
-// Only a subagent log and a tool result leave the session folder. A tool result is one file of
-// text or JSON named by an id, and a name that reads as a credential, a config or a setting stays
-// behind wherever it sits.
+// Only a subagent log and a tool result leave the session folder. Claude names a tool result for
+// its call id, toolu_ and letters or a short lowercase id with a digit, so any other name stays
+// behind, as does a name that reads as a credential, a config or a setting.
 const SIBLING_LOG =
-  /^(?:subagents\/agent-[\w-]+\.jsonl|tool-results\/[A-Za-z0-9][\w-]*\.(?:txt|json|jsonl))$/u;
+  /^(?:subagents\/agent-[\w-]+\.jsonl|tool-results\/(?:toolu_[A-Za-z0-9]+|(?=[a-z]*\d)[a-z0-9]{6,16})\.(?:txt|json|jsonl))$/u;
 
-const PRIVATE_NAME = /auth|credential|config|setting|secret|token|password/iu;
+const PRIVATE_NAME = /auth|credential|config|setting|secret|token|password|key|cert|private/iu;
 const SUBAGENT_LOG = /^[\w-]+\/subagents\/(?<thread>agent-[\w-]+)\.jsonl$/u;
 
 // Claude keeps a session's log at projects/<folder named for the directory>/<id>.jsonl, and the

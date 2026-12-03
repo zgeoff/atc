@@ -25,11 +25,6 @@ interface FleetRouterOptions<TContract extends ContractRouter<Meta>> {
   readonly clock?: Pick<Clock, 'sleep'>;
 }
 
-// The procedures that hand back what the fleet holds. Every call checks the caller's access before
-// it runs, and a call that waited for its answer checks again before it returns one of these, so a
-// grant revoked meanwhile gets no data.
-const DATA_SCOPES: ReadonlySet<GrantScope> = new Set(['read', 'transcript']);
-
 // One router for the gateway and for one daemon. It runs the operation rules for every front door
 // and reaches the daemons only through the caller it is given. Each procedure keeps the contract's
 // meta and error map, so a refusal reads as an error the procedure declares.
@@ -84,6 +79,7 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
           const events = streamFleetEvents({
             caller: opts.caller,
             clock: opts.clock ?? systemClock,
+            checkAccess: () => refuseRevokedCaller(meta, call.context),
             findItemProblem: (item) => {
               const checked = lenientItem.safeParse(item);
 
@@ -96,8 +92,6 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
           });
 
           for await (const item of events) {
-            await refuseRevokedCaller(meta, call.context);
-
             yield item;
           }
         });
@@ -148,9 +142,7 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
             throw toFleetError(error);
           });
 
-        if (DATA_SCOPES.has(meta.scope)) {
-          await refuseRevokedCaller(meta, context);
-        }
+        await refuseRevokedCaller(meta, context);
 
         const checked = lenient.safeParse(answer);
 

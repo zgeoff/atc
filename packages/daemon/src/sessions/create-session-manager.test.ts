@@ -742,6 +742,7 @@ test('it persists the transcript path its hooks report', async () => {
       name: 'worker',
       cwd: ctx.directory,
       agentSessionID: toAgentSessionID('c-2'),
+      logAgentSessionID: toAgentSessionID('c-2'),
       agent: 'claude',
       target: 'local',
       targetIdentity: buildTargetIdentity('local-pty', {}),
