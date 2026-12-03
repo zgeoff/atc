@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { randomBytes } from 'node:crypto';
 import { linkSync, mkdirSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
@@ -40,9 +41,13 @@ function setupTest() {
   const readService = (
     provider: ExecutionProvider,
     adapter: AgentAdapter,
-    requireExecution = () => ({ provider, identity: 'stub' }),
+    options: {
+      readonly requireExecution?: () => { provider: ExecutionProvider; identity: string };
+      readonly maxExportBytes?: number;
+    } = {},
   ) =>
     createSessionLogs({
+      ...(options.maxExportBytes === undefined ? {} : { maxExportBytes: options.maxExportBytes }),
       manager: {
         sessions: [
           buildMockSession({
@@ -54,7 +59,7 @@ function setupTest() {
         ],
         findSessionAdapter: () => adapter,
         findProvider: () => provider,
-        requireExecution,
+        requireExecution: options.requireExecution ?? (() => ({ provider, identity: 'stub' })),
       },
       exports: createLogExports({
         directory: join(root, 'exports', provider.kind),
@@ -86,6 +91,11 @@ function setupTest() {
       buildMockAgentAdapter({ logFiles: buildTestLogSpec(remoteHome) }),
     ),
     unsupported: readService(buildStubLocalProvider(), buildMockAgentAdapter()),
+    small: readService(
+      buildStubLocalProvider(),
+      buildMockAgentAdapter({ logFiles: buildTestLogSpec(localHome) }),
+      { maxExportBytes: 1000 },
+    ),
     shrinking: readService(
       buildStubLocalProvider({
         runCommand: (spec) => {
@@ -111,23 +121,25 @@ function setupTest() {
     misconfigured: readService(
       buildStubLocalProvider(),
       buildMockAgentAdapter({ logFiles: buildTestLogSpec(localHome) }),
-      () => {
-        const refusal = findExecutionRefusal(
-          new Map(),
-          [
-            {
-              scope: 'config',
-              problem: 'config_malformed',
-              path: '/synthetic/atc/config.json',
-              detail: 'unexpected token in /synthetic/atc/config.json',
-            },
-          ],
-          { target: 'local', targetIdentity: null },
-          'run',
-        );
+      {
+        requireExecution: () => {
+          const refusal = findExecutionRefusal(
+            new Map(),
+            [
+              {
+                scope: 'config',
+                problem: 'config_malformed',
+                path: '/synthetic/atc/config.json',
+                detail: 'unexpected token in /synthetic/atc/config.json',
+              },
+            ],
+            { target: 'local', targetIdentity: null },
+            'run',
+          );
 
-        invariant(refusal !== null, 'expected a refusal');
-        throw refusal;
+          invariant(refusal !== null, 'expected a refusal');
+          throw refusal;
+        },
       },
     ),
     writeLogs: (folder: string) => {
@@ -377,6 +389,19 @@ test('it fails an export when a log shrinks after the listing', () => {
   const outcome = ctx.shrinking.exportSessionLog(ctx.session, 'owner', null);
 
   expect(outcome).rejects.toMatchObject({ code: 'host_unavailable' });
+});
+
+test('it names the size when the archive passes the limit of an export', () => {
+  const ctx = setupTest();
+
+  writeFileSync(join(ctx.localFolder, `${ctx.agent}.jsonl`), randomBytes(1000));
+
+  const outcome = ctx.small.exportSessionLog(ctx.session, 'owner', null);
+
+  expect(outcome).rejects.toMatchObject({
+    code: 'unsupported_operation',
+    data: { problem: 'export_too_large', size: expect.any(Number), limit: 1000 },
+  });
 });
 
 test('it refuses to export a session that has no log yet', () => {

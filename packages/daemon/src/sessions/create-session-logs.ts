@@ -17,6 +17,7 @@ import type { Session } from './session';
 
 // A page stays far under the protocol's 1 MiB line cap.
 const FULL_PAGE_MAX_BYTES = 262_144;
+const EXPORT_MAX_BYTES = 67_108_864;
 
 interface SessionLogsDeps {
   readonly manager: Pick<
@@ -26,6 +27,9 @@ interface SessionLogsDeps {
   readonly exports: LogExports;
   readonly secret: Uint8Array;
   readonly log: (message: string) => void;
+
+  // The limit of the bytes an export reads, and of the archive it makes.
+  readonly maxExportBytes?: number;
 }
 
 export interface FullTranscriptRead {
@@ -59,6 +63,7 @@ interface LocatedLogs {
 
 export function createSessionLogs(deps: SessionLogsDeps): SessionLogs {
   const manager = deps.manager;
+  const maxExportBytes = deps.maxExportBytes ?? EXPORT_MAX_BYTES;
 
   const locate = async (session: Session, spec: SessionLogSpec): Promise<LocatedLogs | null> => {
     const agentSessionID = session.logAgentSessionID;
@@ -203,7 +208,7 @@ export function createSessionLogs(deps: SessionLogsDeps): SessionLogs {
               });
             }
 
-            return readArchive(located);
+            return readArchive(located, maxExportBytes);
           },
         });
       }),
@@ -251,13 +256,12 @@ function sealFullCursor(
 }
 
 const READ_WINDOW_BYTES = 1_048_576;
-const EXPORT_MAX_SOURCE_BYTES = 67_108_864;
 
-async function readArchive(located: LocatedLogs): Promise<Uint8Array> {
+async function readArchive(located: LocatedLogs, maxBytes: number): Promise<Uint8Array> {
   const total = located.files.reduce((sum, file) => sum + file.size, 0);
 
-  if (total > EXPORT_MAX_SOURCE_BYTES) {
-    throw buildTooLargeError(total);
+  if (total > maxBytes) {
+    throw buildTooLargeError(`the session's logs hold ${total} bytes`, total, maxBytes);
   }
 
   const entries: { path: string; content: Uint8Array }[] = [];
@@ -279,8 +283,8 @@ async function readArchive(located: LocatedLogs): Promise<Uint8Array> {
 
       readBytes += window.bytes.length;
 
-      if (readBytes > EXPORT_MAX_SOURCE_BYTES) {
-        throw buildTooLargeError(readBytes);
+      if (readBytes > maxBytes) {
+        throw buildTooLargeError(`the session's logs hold ${readBytes} bytes`, readBytes, maxBytes);
       }
 
       parts.push(window.bytes);
@@ -291,13 +295,23 @@ async function readArchive(located: LocatedLogs): Promise<Uint8Array> {
     entries.push({ path: file.name, content: Buffer.concat(parts) });
   }
 
-  return Bun.gzipSync(Uint8Array.from(buildTarArchive(entries)));
+  const archive = Bun.gzipSync(Uint8Array.from(buildTarArchive(entries)));
+
+  if (archive.length > maxBytes) {
+    throw buildTooLargeError(
+      `the archive of the session's logs holds ${archive.length} bytes`,
+      archive.length,
+      maxBytes,
+    );
+  }
+
+  return archive;
 }
 
-function buildTooLargeError(size: number): AtcError {
+function buildTooLargeError(what: string, size: number, limit: number): AtcError {
   return new AtcError(
     'unsupported_operation',
-    `the session's logs hold ${size} bytes, over the ${EXPORT_MAX_SOURCE_BYTES} byte limit of an export`,
-    { problem: 'export_too_large', size, limit: EXPORT_MAX_SOURCE_BYTES },
+    `${what}, over the ${limit} byte limit of an export`,
+    { problem: 'export_too_large', size, limit },
   );
 }
