@@ -25,6 +25,7 @@ export interface SpawnRequest {
   readonly agent: AgentID;
   readonly parent: SessionID | null;
   readonly spawner: SessionID | null;
+  readonly spawnerPrincipal: string | null;
   readonly atcAccess: readonly GrantScope[] | null;
   readonly overrides: SpawnOverrides;
   readonly materialize: SpawnMaterializer | null;

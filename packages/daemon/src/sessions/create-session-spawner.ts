@@ -98,6 +98,7 @@ export interface SpawnSessionOptions {
   readonly agent?: AgentID | undefined;
   readonly parent?: SessionID | null | undefined;
   readonly spawner?: SessionID | null | undefined;
+  readonly spawnerPrincipal?: string | null | undefined;
   readonly atcAccess?: readonly GrantScope[] | null | undefined;
   readonly overrides?: SpawnOverrides | undefined;
   readonly id?: SessionID | undefined;
@@ -268,6 +269,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
           createdAt: callbacks.getClock().now(),
           parent: spawn.parent,
           spawner: spawn.spawner,
+          ...(spawn.spawnerPrincipal === null ? {} : { spawnerPrincipal: spawn.spawnerPrincipal }),
           ...(spawn.atcAccess === null ? {} : { atcAccess: spawn.atcAccess }),
           ...(spawn.prompt === '' ? {} : { prompt: spawn.prompt }),
           ...(spawn.overrides.model === undefined ? {} : { model: spawn.overrides.model }),
@@ -473,6 +475,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
             agent,
             parent,
             spawner: options.spawner ?? null,
+            spawnerPrincipal: options.spawnerPrincipal ?? null,
             atcAccess,
             overrides,
             materialize,

@@ -41,6 +41,8 @@ interface FleetTable {
 
   spawner_session_id: string | null;
 
+  spawner_principal: string | null;
+
   trusted_root: string | null;
 }
 

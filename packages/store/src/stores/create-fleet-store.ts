@@ -63,6 +63,7 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
           'fleet.suspended',
           'fleet.atc_access',
           'fleet.spawner_session_id',
+          'fleet.spawner_principal',
           'fleet.trusted_root',
         ])
         .execute();
@@ -110,6 +111,7 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
           ...(row.spawner_session_id === null
             ? {}
             : { spawner: toSessionID(row.spawner_session_id) }),
+          ...(row.spawner_principal === null ? {} : { spawnerPrincipal: row.spawner_principal }),
           ...(row.trusted_root === null ? {} : { trustedRoot: row.trusted_root }),
         });
       }
@@ -226,6 +228,7 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
                   ? null
                   : JSON.stringify(entry.atcAccess),
               spawner_session_id: entry.spawner ?? null,
+              spawner_principal: entry.spawnerPrincipal ?? null,
               trusted_root: entry.trustedRoot ?? null,
             })
             .execute();

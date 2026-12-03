@@ -51,6 +51,9 @@ export interface Session {
 
   spawner: SessionID | null;
 
+  // The principal whose request spawned the session; unset for a spawn by the owner or by a session.
+  spawnerPrincipal?: string;
+
   atcAccess?: readonly GrantScope[];
 
   prompt?: string;

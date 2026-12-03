@@ -517,4 +517,9 @@ export const MIGRATIONS: Record<string, Migration> = {
       await updateEventKindsToStateWords(db);
     },
   },
+  '045_add_fleet_spawner_principal': {
+    async up(db: Kysely<StateStoreSchema>) {
+      await db.schema.alterTable('fleet').addColumn('spawner_principal', 'text').execute();
+    },
+  },
 };

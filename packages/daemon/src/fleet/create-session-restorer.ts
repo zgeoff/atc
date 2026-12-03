@@ -143,6 +143,9 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
             ? parent
             : null,
         spawner: entry.spawner ?? null,
+        ...(entry.spawnerPrincipal === undefined
+          ? {}
+          : { spawnerPrincipal: entry.spawnerPrincipal }),
         ...(entry.atcAccess === undefined ? {} : { atcAccess: entry.atcAccess }),
         ...(entry.prompt === undefined ? {} : { prompt: entry.prompt }),
         ...(entry.result === undefined ? {} : { result: entry.result }),

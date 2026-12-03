@@ -769,6 +769,19 @@ test('it round-trips a fleet row with the atc access and the spawner its spawn g
   expect(fleet).toStrictEqual([spawner, granted, ungranted]);
 });
 
+test('it round-trips a fleet row with the principal that spawned the session', async () => {
+  const ctx = await setupTest();
+
+  const spawned = buildMockFleetEntry({ spawnerPrincipal: 'service:ledger' });
+  const unspawned = buildMockFleetEntry();
+
+  await ctx.store.writeFleet([spawned, unspawned]);
+
+  const fleet = await ctx.store.loadFleet();
+
+  expect(fleet).toStrictEqual([spawned, unspawned]);
+});
+
 test('it round-trips a fleet row with the clone root its guest config trusts', async () => {
   const ctx = await setupTest();
 
@@ -1234,6 +1247,7 @@ test('it runs every migration once on the first open of a fresh database', async
     '042_add_fleet_atc_access',
     '043_add_fleet_trusted_root',
     '044_rename_event_state_kinds',
+    '045_add_fleet_spawner_principal',
   ]);
 });
 

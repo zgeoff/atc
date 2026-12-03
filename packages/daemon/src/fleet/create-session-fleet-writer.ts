@@ -88,6 +88,9 @@ export function createSessionFleetWriter(deps: SessionFleetWriterDeps): SessionF
         ...(!live && session.suspended ? { suspended: true } : {}),
         ...(session.atcAccess === undefined ? {} : { atcAccess: session.atcAccess }),
         ...(session.spawner === null ? {} : { spawner: session.spawner }),
+        ...(session.spawnerPrincipal === undefined
+          ? {}
+          : { spawnerPrincipal: session.spawnerPrincipal }),
         ...(session.trustedRoot === undefined ? {} : { trustedRoot: session.trustedRoot }),
       });
     }

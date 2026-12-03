@@ -53,6 +53,10 @@ export interface FleetEntry {
 
   readonly spawner?: SessionID;
 
+  // The principal that spawned the session; absent for a session the owner spawned, and for one
+  // that an older daemon recorded.
+  readonly spawnerPrincipal?: string;
+
   readonly trustedRoot?: string;
 }
 
