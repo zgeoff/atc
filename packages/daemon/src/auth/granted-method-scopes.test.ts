@@ -32,3 +32,14 @@ test('it closes the methods that read the daemon host or the whole fleet', () =>
     'permission.respond',
   ]);
 });
+
+test.each(['session.readFull', 'session.export'])(
+  'it opens %s only to a session that holds the transcript scope',
+  (method) => {
+    expect(Reflect.get(GRANTED_METHOD_SCOPES, method)).toBe('transcript');
+  },
+);
+
+test('it keeps the summary read under the read scope', () => {
+  expect(Reflect.get(GRANTED_METHOD_SCOPES, 'session.read')).toBe('read');
+});

@@ -27,6 +27,8 @@ const REQUIRED_PATHS: readonly (readonly string[])[] = [
   ['session', 'menu'],
   ['session', 'choose'],
   ['session', 'read'],
+  ['session', 'readFull'],
+  ['session', 'export'],
   ['session', 'message'],
   ['session', 'scope', 'add'],
   ['session', 'auth', 'rebind'],

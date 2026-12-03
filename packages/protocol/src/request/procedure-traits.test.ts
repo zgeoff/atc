@@ -47,6 +47,8 @@ test('it marks only the procedures that change nothing as read-only', () => {
     'session.watch',
     'session.get',
     'session.read',
+    'session.readFull',
+    'session.export',
     'events.read',
     'events.subscribe',
     'message.get',

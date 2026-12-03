@@ -47,6 +47,8 @@ export interface FleetClient {
     readonly menu: FleetProcedure;
     readonly choose: FleetProcedure;
     readonly read: FleetProcedure;
+    readonly readFull: FleetProcedure;
+    readonly export: FleetProcedure;
     readonly message: FleetProcedure;
     readonly scope: { readonly add: FleetProcedure };
     readonly auth: { readonly rebind: FleetProcedure };

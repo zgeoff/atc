@@ -17,6 +17,14 @@ const DESCRIPTOR_RULES: readonly (readonly [string, IDRule])[] = [
 export const ID_RULES: Readonly<Record<string, ReadonlyMap<string, IDRule>>> = {
   'agents.list': new Map(),
   'dirs.list': new Map([['dirs', 'opaque']]),
+  'session.readFull': new Map([
+    ['rows', 'opaque'],
+    ['cursor', 'opaque'],
+  ]),
+  'session.export': new Map([
+    ['data', 'opaque'],
+    ['cursor', 'opaque'],
+  ]),
   'session.read': new Map([
     ['rows', 'opaque'],
     ['cursor', 'opaque'],

@@ -361,6 +361,13 @@ export const REQUEST_PARAM_SCHEMAS = {
       Math.min(Math.max(Math.trunc(value), 1), 200),
     ),
   }),
+  'session.readFull': SESSION_DEFAULTED.extend({
+    cursor: buildOptionalCursor(),
+    limit: buildDefaultedNumber(50).transform((value) =>
+      Math.min(Math.max(Math.trunc(value), 1), 200),
+    ),
+  }),
+  'session.export': SESSION_DEFAULTED.extend({ cursor: buildOptionalCursor() }),
   'events.read': z
     .object({
       cursor: buildOptionalCursor(),

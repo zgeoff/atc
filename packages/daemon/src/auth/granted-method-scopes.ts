@@ -13,6 +13,8 @@ export const GRANTED_METHOD_SCOPES: Readonly<Record<string, GrantScope | 'any'>>
   'session.list': 'read',
   'session.get': 'read',
   'session.read': 'read',
+  'session.readFull': 'transcript',
+  'session.export': 'transcript',
   'session.screen': 'read',
   'session.menu': 'read',
   'events.read': 'read',
