@@ -1,10 +1,16 @@
 import { eventsSocketPath } from '@atc/config';
+import { buildEventLineOptions } from './build-event-line-options';
+import { buildEventLineState } from './build-event-line-state';
+import type { EventLineOptions } from './types';
+import { updateEventFeed } from './update-event-feed';
 
 interface EventsIO {
   readonly socketPath: string;
   readonly writeOut: (buf: Buffer) => void;
   readonly printError: (line: string) => void;
   readonly exit: (code: number) => void;
+  readonly line?: EventLineOptions;
+  readonly now?: () => Date;
 }
 
 const processIO: EventsIO = {
@@ -18,8 +24,9 @@ const processIO: EventsIO = {
   exit: (code) => process.exit(code),
 };
 
-export async function runEvents(io: EventsIO = processIO): Promise<void> {
+export async function runEvents(pretty = false, io: EventsIO = processIO): Promise<void> {
   const closed = Promise.withResolvers<void>();
+  const write = pretty ? makePrettyWriter(io) : io.writeOut;
   let bytes = 0;
 
   try {
@@ -29,7 +36,7 @@ export async function runEvents(io: EventsIO = processIO): Promise<void> {
         data(_socket, buf) {
           bytes += buf.byteLength;
 
-          io.writeOut(buf);
+          write(buf);
         },
         close() {
           closed.resolve();
@@ -62,4 +69,37 @@ export async function runEvents(io: EventsIO = processIO): Promise<void> {
 
     io.exit(1);
   }
+}
+
+function makePrettyWriter(io: EventsIO): (buf: Buffer) => void {
+  const state = buildEventLineState();
+  const options = io.line ?? buildEventLineOptions(readTerminal());
+
+  const decoder = new TextDecoder();
+
+  let pending = '';
+
+  return (buf) => {
+    pending += decoder.decode(buf, { stream: true });
+
+    const lines = pending.split('\n');
+
+    pending = lines.pop() ?? '';
+
+    for (const line of lines) {
+      const formatted = updateEventFeed(line, state, (io.now ?? (() => new Date()))(), options);
+
+      if (formatted !== undefined) {
+        io.writeOut(Buffer.from(`${formatted}\n`));
+      }
+    }
+  };
+}
+
+function readTerminal() {
+  return {
+    isTTY: process.stdout.isTTY,
+    columns: process.stdout.columns,
+    noColor: process.env['NO_COLOR'] !== undefined,
+  };
 }

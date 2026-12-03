@@ -1,4 +1,5 @@
 import { realpath } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { WringerError } from '@wringer/core';
 import type { Endpoints } from '@wringer/core';
 import { isInsideFolder } from './is-inside-folder.ts';
@@ -9,7 +10,9 @@ export async function checkDaemon(endpoints: Endpoints): Promise<{ socket: strin
   const run = parseRunEndpoints(endpoints);
 
   const root = await realpath(run.root);
-  const socket = await realpath(run.socket);
+  const socketFolder = await realpath(dirname(run.socket));
+
+  const socket = join(socketFolder, basename(run.socket));
 
   if (!isInsideFolder(root, socket)) {
     throw new WringerError('check-failed', {
