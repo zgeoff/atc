@@ -1,11 +1,11 @@
 # Events
 
-Every change to the fleet broadcasts as a wire event — sessions added, state changes, attaches,
-renames, permission requests, and each daemon restart with its result. Each event is one JSON line,
-identical for every consumer. The event names and shapes are in the
-[protocol](../architecture/protocol/protocol.md#events). Three consumers ride the stream: daemon
-hooks for running your own commands, `atc events` for a stdout feed, and the events socket for a
-direct subscription.
+The daemon broadcasts a wire event for every change to the fleet, such as a session added, a state
+change, an attach, a rename, a permission request, and each daemon restart with its result. Each
+event is one JSON line, identical for every consumer. The event names and shapes are in the
+[protocol](../architecture/protocol/protocol.md#events). Read the stream through daemon hooks, which
+run your own commands, through `atc events`, which prints it to stdout, or by connecting to the
+events socket yourself.
 
 ## Daemon hooks
 
@@ -90,4 +90,4 @@ A subscriber written against one atc version keeps working across upgrades: ever
 protocol version, and unknown fields are ignored by contract. The
 [protocol](../architecture/protocol/events.md#the-events-socket) has the delivery contract: bounded
 per-subscriber queues, disconnect on overflow with a fresh snapshot on reconnect, and no
-`SessionOutput` (screen bytes stay attach-scoped).
+`SessionOutput`, because a session's screen bytes go only to the clients attached to it.

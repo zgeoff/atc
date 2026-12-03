@@ -12,10 +12,10 @@ a structured Agent SDK run with no terminal.
 ## State
 
 A session's state comes from its agent's hook reports. Two of the owner's own actions change it too,
-opening the session and submitting a prompt, and so does a menu on the screen of a Claude session
-that has not started yet ([waits before the agent starts](#waits-before-the-agent-starts)). The
-agent's hooks report each turn's start, end and pending prompt on the reporter socket, the adapter
-maps each report to one of a closed set of kinds, and the session core applies it:
+opening the session and submitting a prompt. So does a menu on the screen of a Claude session that
+has not started yet ([waits before the agent starts](#waits-before-the-agent-starts)). The agent's
+hooks report each turn's start, end and pending prompt on the reporter socket, the adapter maps each
+report to one of a closed set of kinds, and the session core applies it:
 
 ```mermaid
 stateDiagram-v2
@@ -114,11 +114,11 @@ folder-trust check, so no report shows that wait. Until a Claude session reports
 daemon reads its screen each time the output goes quiet. A menu on the screen moves the session to
 `blocked` and writes a blocked event to the session's events, which an event subscriber sees as the
 session waiting on the owner. When the menu leaves the screen, or the start report arrives, the
-session goes back to the state it had before the menu: `done`, with its earlier message, when it was
-`done`, because the dialog started no turn, and `working` otherwise. The start report also ends the
-screen reads, since every dialog before the start is answered by then.
-[Restoring the fleet](./fleet-and-restore.md#restoring-the-fleet) gives the state a revived session
-comes back in.
+session goes back to the state it had before the menu. A session that was `done` goes back to `done`
+with its earlier message, because the dialog started no turn, and any other session goes to
+`working`. The start report also ends the screen reads, since every dialog before the start is
+answered by then. [Restoring the fleet](./fleet-and-restore.md#restoring-the-fleet) gives the state
+a revived session comes back in.
 
 ## The adapter a session runs on
 
