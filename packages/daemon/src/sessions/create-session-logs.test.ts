@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { AgentAdapter, ExecutionProvider } from '@atc/plugin-api';
@@ -320,6 +320,28 @@ test('it leaves a linked log out of an export', async () => {
   writeFileSync(join(ctx.root, 'secret.jsonl'), 'secret\n');
 
   symlinkSync(
+    join(ctx.root, 'secret.jsonl'),
+    join(ctx.localFolder, ctx.agent, 'notes', 'sub-2.jsonl'),
+  );
+
+  const chunk = await ctx.local.exportSessionLog(ctx.session, 'owner', null);
+
+  invariant(typeof chunk !== 'string', 'expected a chunk');
+
+  expect(ctx.listArchive(chunk.data)).toStrictEqual([
+    `${ctx.agent}.jsonl`,
+    `${ctx.agent}/notes/sub-1.jsonl`,
+  ]);
+});
+
+test('it leaves a hard-linked log out of an export', async () => {
+  const ctx = setupTest();
+
+  ctx.writeLogs(ctx.localFolder);
+
+  writeFileSync(join(ctx.root, 'secret.jsonl'), 'secret\n');
+
+  linkSync(
     join(ctx.root, 'secret.jsonl'),
     join(ctx.localFolder, ctx.agent, 'notes', 'sub-2.jsonl'),
   );

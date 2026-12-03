@@ -93,11 +93,11 @@ atc too, and Claude forks the conversation the owner picks into that id. For Cod
 does not choose, it is the id of the session's first hook report, unless another session holds that
 id; no later report sets or changes it, so a refused first report leaves the session with no log.
 The daemon never takes a path from a hook or a guest: a remote session's logs are read only from the
-folder atc made for the agent there. It lists only regular files, never a link, below a folder it
-checked on the host. For Claude the archive holds the session's log and its subagent logs and tool
-results, and for Codex the session's log. Only a log file or a tool result file is allowed, so it
-holds no credential, config, settings, plugin or scratch file. A session with no stored id fails the
-export with `unsupported_operation` and `problem` `no_log`.
+folder atc made for the agent there. It lists only regular files, never a link or a file with a
+second hard link, below a folder it checked on the host. For Claude the archive holds the session's
+log and its subagent logs and tool results, and for Codex the session's log. Only a log file or a
+tool result file is allowed, so it holds no credential, config, settings, plugin or scratch file. A
+session with no stored id fails the export with `unsupported_operation` and `problem` `no_log`.
 
 An export is bounded. Logs past the size limit fail with `unsupported_operation` and `problem`
 `export_too_large`, which names the size. A caller builds a few exports at once and gets

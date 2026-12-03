@@ -27,14 +27,15 @@ while [ -n "$rel" ]; do
 done`;
 
 // Prints the size and the name of each regular file below the folder, one per line. find never
-// follows a link, so a link is no regular file and never appears.
+// follows a link, so a link is no regular file and never appears. A file with a second hard link
+// may be a file from elsewhere, so it never appears either.
 export const LIST_LOG_FILES_SCRIPT = `${ENTER_FOLDERS}
-find . -mindepth 1 -maxdepth "$3" -type f -name "$4" -exec wc -c {} +
+find . -mindepth 1 -maxdepth "$3" -type f -links 1 -name "$4" -exec wc -c {} +
 exit 0`;
 
-// Reads whole blocks of one file from the folder the steps above entered. The file opens right after
-// its type check and only once, and the checks that follow compare the open file with the name, so
-// a link swapped in at the name is refused. The size comes from the open file too.
+// Reads whole blocks of one file from the folder the steps above entered. The file opens once,
+// right after its type check, and the checks that follow compare the open file with the name, so a
+// link swapped in at the name is refused. The open file gives the size and has no other hard link.
 export const READ_LOG_FILE_SCRIPT = `${ENTER_FOLDERS}
 file=$3
 while :; do
@@ -50,10 +51,11 @@ done
 [ -f "$file" ] && [ ! -L "$file" ] && exec 3< "$file" || exit ${NO_TRANSCRIPT_CODE}
 [ -f "$file" ] && [ ! -L "$file" ] && [ "$file" -ef /dev/fd/3 ] || exit ${NO_TRANSCRIPT_CODE}
 info=$(ls -lnL /dev/fd/3) || exit 1
-read -r mode _ _ _ size _ <<EOF
+read -r mode links _ _ size _ <<EOF
 $info
 EOF
 case $mode in -*) ;; *) exit ${NO_TRANSCRIPT_CODE} ;; esac
+[ "$links" = 1 ] || exit ${NO_TRANSCRIPT_CODE}
 window=$(mktemp) || exit 1
 trap 'rm -f "$window"' EXIT
 dd bs=${BLOCK_BYTES} skip="$4" count="$5" of="$window" <&3 || exit 1

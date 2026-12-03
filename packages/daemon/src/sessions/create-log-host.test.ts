@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -199,15 +199,17 @@ test('it reads the file it opened, never a pipe swapped in at its name', async (
   const folder = join(ctx.home, 'projects', 'p1');
   const stage = join(ctx.outside, 'stage');
   const shims = join(ctx.outside, 'shims');
+  const name = join(folder, 'n1.jsonl');
+  const kept = join(ctx.outside, 'kept.jsonl');
 
-  writeFileSync(join(folder, 'n1.jsonl'), 'inside\n');
+  writeFileSync(name, 'inside\n');
   mkdirSync(shims);
   spawnSync(['mkfifo', stage]);
 
   for (const tool of ['wc', 'ls']) {
     writeFileSync(
       join(shims, tool),
-      `#!/bin/sh\n[ -p '${stage}' ] && mv -f '${stage}' '${join(folder, 'n1.jsonl')}'\nexec '${Bun.which(tool)}' "$@"\n`,
+      `#!/bin/sh\n[ -p '${stage}' ] && mv '${name}' '${kept}' && mv '${stage}' '${name}'\nexec '${Bun.which(tool)}' "$@"\n`,
       { mode: 0o755 },
     );
   }
@@ -231,4 +233,31 @@ test('it reads the file it opened, never a pipe swapped in at its name', async (
   );
 
   expect(window).toStrictEqual({ size: 7, bytes: Buffer.from('inside\n') });
+});
+
+test('it lists no file that has another hard link', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(join(ctx.outside, 'secret.jsonl'), 'secret\n');
+  linkSync(join(ctx.outside, 'secret.jsonl'), join(ctx.home, 'projects', 'p1', 's1.jsonl'));
+
+  const listed = await ctx.host.listFiles({ home: ctx.home, folder: 'projects' }, 3, '*.jsonl');
+
+  expect(listed).toStrictEqual([]);
+});
+
+test('it reads nothing of a file that has another hard link', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(join(ctx.outside, 'secret.jsonl'), 'secret\n');
+  linkSync(join(ctx.outside, 'secret.jsonl'), join(ctx.home, 'projects', 'p1', 's1.jsonl'));
+
+  const window = await ctx.host.readWindow(
+    { home: ctx.home, folder: 'projects/p1' },
+    's1.jsonl',
+    0,
+    100,
+  );
+
+  expect(window).toBeNull();
 });
