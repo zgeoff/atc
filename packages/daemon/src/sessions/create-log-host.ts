@@ -32,9 +32,9 @@ export const LIST_LOG_FILES_SCRIPT = `${ENTER_FOLDERS}
 find . -mindepth 1 -maxdepth "$3" -type f -name "$4" -exec wc -c {} +
 exit 0`;
 
-// Reads whole blocks of one file from the folder the steps above entered. The file opens once, and
-// the checks that follow compare the open file with the name, so a link swapped in at the name is
-// refused.
+// Reads whole blocks of one file from the folder the steps above entered. The file opens right after
+// its type check and only once, and the checks that follow compare the open file with the name, so
+// a link swapped in at the name is refused. The size comes from the open file too.
 export const READ_LOG_FILE_SCRIPT = `${ENTER_FOLDERS}
 file=$3
 while :; do
@@ -47,10 +47,13 @@ while :; do
     *) break ;;
   esac
 done
-[ -f "$file" ] && [ ! -L "$file" ] || exit ${NO_TRANSCRIPT_CODE}
-size=$(wc -c < "$file") || exit 1
-exec 3< "$file" || exit ${NO_TRANSCRIPT_CODE}
+[ -f "$file" ] && [ ! -L "$file" ] && exec 3< "$file" || exit ${NO_TRANSCRIPT_CODE}
 [ -f "$file" ] && [ ! -L "$file" ] && [ "$file" -ef /dev/fd/3 ] || exit ${NO_TRANSCRIPT_CODE}
+info=$(ls -lnL /dev/fd/3) || exit 1
+read -r mode _ _ _ size _ <<EOF
+$info
+EOF
+case $mode in -*) ;; *) exit ${NO_TRANSCRIPT_CODE} ;; esac
 window=$(mktemp) || exit 1
 trap 'rm -f "$window"' EXIT
 dd bs=${BLOCK_BYTES} skip="$4" count="$5" of="$window" <&3 || exit 1

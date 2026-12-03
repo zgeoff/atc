@@ -3,6 +3,7 @@ import { mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:
 import { join } from 'node:path';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { spawnSync } from 'bun';
 import { createLogHost } from './create-log-host';
 
 function setupTest() {
@@ -191,4 +192,43 @@ test('it never reads the file of another folder while a folder is swapped for a 
   isSwapping = false;
 
   expect(texts.filter((text) => text.includes('secret'))).toStrictEqual([]);
+});
+
+test('it reads the file it opened, never a pipe swapped in at its name', async () => {
+  const ctx = setupTest();
+  const folder = join(ctx.home, 'projects', 'p1');
+  const stage = join(ctx.outside, 'stage');
+  const shims = join(ctx.outside, 'shims');
+
+  writeFileSync(join(folder, 'n1.jsonl'), 'inside\n');
+  mkdirSync(shims);
+  spawnSync(['mkfifo', stage]);
+
+  for (const tool of ['wc', 'ls']) {
+    writeFileSync(
+      join(shims, tool),
+      `#!/bin/sh\n[ -p '${stage}' ] && mv -f '${stage}' '${join(folder, 'n1.jsonl')}'\nexec '${Bun.which(tool)}' "$@"\n`,
+      { mode: 0o755 },
+    );
+  }
+
+  const host = createLogHost(
+    {
+      runCommand: (spec) =>
+        runLocalCommand({
+          ...spec,
+          argv: ['env', `PATH=${shims}:${process.env['PATH']}`, ...spec.argv],
+        }),
+    },
+    'local',
+  );
+
+  const window = await host.readWindow(
+    { home: ctx.home, folder: 'projects/p1' },
+    'n1.jsonl',
+    0,
+    100,
+  );
+
+  expect(window).toStrictEqual({ size: 7, bytes: Buffer.from('inside\n') });
 });
