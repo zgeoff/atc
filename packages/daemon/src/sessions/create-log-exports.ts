@@ -127,16 +127,13 @@ export function createLogExports(deps: LogExportsDeps): LogExports {
   };
 
   const writeSnapshot = async (key: string, archive: Uint8Array): Promise<Snapshot> => {
-    // The export this caller took of the session before is replaced.
-    const previous = snapshots.get(snapshotsByKey.get(key) ?? '');
-
-    if (previous !== undefined) {
-      await removeSnapshot(previous);
-    }
-
     await sweepExpired();
 
-    if (countStoredBytes() + archive.length > maxStorageBytes) {
+    // The export this caller took of the session before stays readable until its replacement is
+    // stored, and its bytes do not count against the replacement.
+    const previous = snapshots.get(snapshotsByKey.get(key) ?? '');
+
+    if (countStoredBytes() - (previous?.size ?? 0) + archive.length > maxStorageBytes) {
       throw new AtcError(
         'unsupported_operation',
         `the exports in progress hold too much to keep another ${archive.length} bytes; read or wait out the others first`,
@@ -154,7 +151,17 @@ export function createLogExports(deps: LogExportsDeps): LogExports {
       lastReadAtMs: deps.clock.now(),
     };
 
-    await Bun.write(snapshot.path, archive);
+    try {
+      await Bun.write(snapshot.path, archive);
+    } catch (error) {
+      await rm(snapshot.path, { force: true });
+
+      throw error;
+    }
+
+    if (previous !== undefined) {
+      await removeSnapshot(previous);
+    }
 
     snapshots.set(snapshot.id, snapshot);
     snapshotsByKey.set(key, snapshot.id);

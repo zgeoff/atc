@@ -336,3 +336,67 @@ test('it keeps one snapshot when two builds of one session finish together', asy
 
   expect(outcomes.map((outcome) => outcome.status)).toStrictEqual(['rejected', 'fulfilled']);
 });
+
+test('it keeps the previous export when its replacement exceeds the quota', async () => {
+  const ctx = setupTest();
+  const directory = createTempDir('atc-export-replacement-');
+
+  const exports = createLogExports({
+    directory: join(directory.path, 'exports'),
+    clock: ctx.clock,
+    secret: new Uint8Array(32),
+    maxStorageBytes: 700_001,
+  });
+
+  const request = { session: ctx.session, caller: 'owner', cursor: null };
+
+  const first = await exports.readChunk({
+    ...request,
+    readArchive: () => Promise.resolve(ctx.archive(700_001)),
+  });
+
+  const replacement = exports.readChunk({
+    ...request,
+    readArchive: () => Promise.resolve(ctx.archive(700_002)),
+  });
+
+  expect(replacement).rejects.toMatchObject({ data: { problem: 'export_storage_full' } });
+
+  await Promise.allSettled([replacement]);
+
+  const continuation = await exports.readChunk({
+    ...request,
+    cursor: first.cursor,
+    readArchive: () => Promise.resolve(ctx.archive(700_001)),
+  });
+
+  expect(continuation).toStrictEqual({
+    data: 'QQ==',
+    offset: 700_000,
+    size: 700_001,
+    cursor: null,
+  });
+});
+
+test('it replaces the previous export when the new one fits only without it', async () => {
+  const ctx = setupTest();
+  const directory = createTempDir('atc-export-swap-');
+
+  const exports = createLogExports({
+    directory: join(directory.path, 'exports'),
+    clock: ctx.clock,
+    secret: new Uint8Array(32),
+    maxStorageBytes: 800_000,
+  });
+
+  const request = { session: ctx.session, caller: 'owner', cursor: null };
+
+  await exports.readChunk({ ...request, readArchive: () => Promise.resolve(ctx.archive(700_001)) });
+
+  const second = await exports.readChunk({
+    ...request,
+    readArchive: () => Promise.resolve(ctx.archive(700_002)),
+  });
+
+  expect(second.size).toBe(700_002);
+});
