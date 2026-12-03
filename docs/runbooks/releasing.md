@@ -84,13 +84,14 @@ package that exists.
   2. Merge a commit with the footer `Release-As: <next patch version>`.
   3. Merge no pull request that changes `.github/workflows/` until the new release PR has merged and
      its run has tagged it.
-- **The release is tagged, but its binaries, formula or npm package are missing.** Wait for the next
-  passed push run, or re-run the failed job. The `ship-release` and `publish` jobs run on each
-  passed push run, whether or not that run tagged anything, and they ship what the tagged version
-  lacks: `ship-release` attaches the binaries when the release holds fewer than the run built, and
-  `publish` sends each package version that npm lacks. Each step replaces what the failed run left,
-  so a re-run is safe. A re-run of a failed job uses the workflow file of the original commit, so it
-  cannot help when the failure is deterministic: fix it, then merge a commit.
+- **The release is tagged, but its binaries, formula or npm package are missing.** Re-run the failed
+  jobs of the release's run, or wait for the next passed push run. The `ship-release` job runs after
+  each passed run whose `release` job succeeded, tagged or not, and attaches the binaries when the
+  release of the checkout's version holds fewer than the run built. The `publish` job sends each
+  package version that npm lacks. A re-run of the `release` job itself sees the tag and tags
+  nothing, and the jobs after it then ship. Each step replaces what the failed run left, so a re-run
+  is safe. A re-run of a failed job uses the workflow file of the original commit, so it cannot help
+  when the failure is deterministic: fix it, then merge a commit.
 
 - **A release needs a specific version.** Put `Release-As: <version>` in the footer of a commit that
   lands on `main`. A squash merge takes the footer from the squash body, so pass it there:

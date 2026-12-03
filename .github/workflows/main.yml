@@ -56,8 +56,9 @@ jobs:
   #   job. The PR then waits for someone to merge it by hand, so merge stays off.
   # - the run of that merge's push tags the release, and the jobs below attach the binaries,
   #   update the Homebrew formula and publish @atcx/contract and @atcx/client.
-  # A tag whose ship failed needs no run at the tag: each later passed push run ships a release
-  # that lacks its binaries, so the main run never starts another run of itself.
+  # A tag whose ship failed needs no run at the tag: the re-run of the failed job, and each later
+  # passed push run, ships a release that lacks its binaries, so the main run never starts another
+  # run of itself.
   #
   # Every release job runs on a push only, after every test job passed or was skipped, so a release
   # ships a commit the tests passed. release-please runs on every such run, so the release PR stays
@@ -81,19 +82,18 @@ jobs:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
   # Ships the binaries this run built and tested to the release of the checkout's version, and
-  # writes the Homebrew formula. It needs no tag from this run: it runs after a passed run whose
-  # release job failed too, and a run that finds the release already holds every binary ships
-  # nothing. A release that a run tagged and then failed to ship therefore gets its binaries from
-  # the next passed push run, which no tag output could tell it to do. The gateway's own releases
-  # ship nothing: its binary ships with atc's. A newer run's ship waits for this one to end, and
-  # queue: max keeps every waiting run, where the default would replace a waiting one. Each step
-  # replaces what a failed run left, so a re-run of a failed job is safe.
+  # writes the Homebrew formula. It reads no tag output: it runs after each passed run whose
+  # release job succeeded, and ships nothing when the release holds every binary already. A run
+  # that tagged and then failed in the release job therefore ships on the re-run of that job, which
+  # sees the tag and reports no new release, and on every later passed push run. The gateway's own
+  # releases ship nothing: its binary ships with atc's. A newer run's ship waits for this one to
+  # end, and queue: max keeps every waiting run, where the default would replace a waiting one.
+  # Each step replaces what a failed run left, so a re-run of a failed job is safe.
   ship-release:
     needs: [pick-tests, checks, binaries, release]
     if: >-
-      ${{ !cancelled() && github.event_name == 'push' && needs.pick-tests.result == 'success' &&
-      needs.checks.result == 'success' && needs.binaries.result == 'success' && needs.release.result
-      != 'cancelled' }}
+      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') && needs.release.result == 'success' }}
     environment: release
     concurrency:
       group: main-release
