@@ -1321,6 +1321,8 @@ test('it gives a remote Claude session settings, a statusline, and a mod that re
         'sh',
         join(directory, 'scratch'),
         expect.any(String),
+        '--session-id',
+        expect.any(String),
         '--add-dir',
         join(directory, 'scratch'),
         '--settings',

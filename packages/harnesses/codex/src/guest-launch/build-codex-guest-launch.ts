@@ -2,7 +2,7 @@ import type { SpawnPlan } from '@atc/plugin-api';
 import { CODEX_CREDENTIAL_VARIABLES } from '../config/codex-credential-variables';
 import { CODEX_TRUST_SEED_FILE } from '../trust-seed/codex-trust-seed-file';
 
-const CODEX_HOME_FOLDER = 'codex-home';
+export const CODEX_HOME_FOLDER = 'codex-home';
 
 const SEED_HOME_SCRIPT = [
   '( umask 077 && mkdir -p "$1" && cp "$2/auth.json" "$1/auth.json" )',

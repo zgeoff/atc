@@ -14,14 +14,11 @@ const SUBAGENT_LOG = /^[\w-]+\/subagents\/(?<thread>agent-[\w-]+)\.jsonl$/u;
 // Claude keeps a session's log at projects/<folder named for the directory>/<id>.jsonl, and the
 // subagent logs and tool results in the folder beside it, named for the id.
 export function buildClaudeLogSpec(resolveLocalHome: () => string): SessionLogSpec {
+  // A remote session's log stays in the config folder atc made for it, never in a home that the host
+  // reports.
   const resolveHome = (request: LogHomeRequest): string | null => {
     if (!request.isRemote) {
       return resolveLocalHome();
-    }
-
-    // A launch that sets no config folder leaves Claude its own, which atc resolved at spawn.
-    if (request.agentHome !== undefined) {
-      return request.agentHome;
     }
 
     return request.guestSessionDirectory === null

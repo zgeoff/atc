@@ -120,7 +120,8 @@ export interface NameUpdate {
 export interface LogHomeRequest {
   readonly isRemote: boolean;
 
-  // The agent's home on a remote host, once atc has resolved it.
+  // The home the session stored at its spawn. A spec may compare it with a folder atc made, and
+  // never reads a log from it, since a remote host may have reported it.
   readonly agentHome: string | undefined;
 
   // The folder atc made for the session on a remote host.

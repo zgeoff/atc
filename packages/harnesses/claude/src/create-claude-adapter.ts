@@ -383,7 +383,6 @@ export function createClaudeAdapter(
     screenDetector: { detectAttention: pickClaudeAttention, untilAgentStart: true },
 
     parseTranscriptLine: parseClaudeTranscriptLine,
-    agentHomeLocation: { env: 'CLAUDE_CONFIG_DIR', folder: '.claude' },
     logFiles: buildClaudeLogSpec(() =>
       resolveAgentHome('CLAUDE_CONFIG_DIR', '.claude', options.homeDir),
     ),

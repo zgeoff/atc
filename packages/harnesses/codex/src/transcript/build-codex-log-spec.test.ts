@@ -17,16 +17,36 @@ test('it keeps the logs of a local session under the configured home', () => {
   ).toBe('/home/pat/.codex');
 });
 
-test('it keeps the logs of a remote session in the home atc resolved on its host', () => {
+test('it keeps the logs of a remote session in the home folder atc made for it', () => {
   const ctx = setupTest();
 
   expect(
     ctx.spec.resolveHome({
       isRemote: true,
       agentHome: '/srv/atc/sessions/s-1/codex-home',
-      guestSessionDirectory: null,
+      guestSessionDirectory: '/srv/atc/sessions/s-1',
     }),
   ).toBe('/srv/atc/sessions/s-1/codex-home');
+});
+
+test('it cannot place the logs of a remote session whose home the host reported', () => {
+  const ctx = setupTest();
+
+  expect(
+    ctx.spec.resolveHome({
+      isRemote: true,
+      agentHome: '/srv/atc/sessions/s-2/codex-home',
+      guestSessionDirectory: '/srv/atc/sessions/s-1',
+    }),
+  ).toBeNull();
+});
+
+test('it keeps the logs of a local session under the home the agent entry sets', () => {
+  const spec = buildCodexLogSpec(() => '/home/pat/.codex', '/srv/codex-entry');
+
+  expect(
+    spec.resolveHome({ isRemote: false, agentHome: undefined, guestSessionDirectory: null }),
+  ).toBe('/srv/codex-entry');
 });
 
 test('it cannot place the logs of a remote session whose home is unknown', () => {

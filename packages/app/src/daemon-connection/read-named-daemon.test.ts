@@ -29,7 +29,7 @@ async function setupTest() {
       adapters: buildAgentAdapters(
         parseConfig(SHIPPED_HARNESS_PLUGINS, {
           agents: {
-            claude: { bin: 'bash', args: ['-c', 'sleep 30'] },
+            claude: { bin: sleeper },
             codex: { bin: sleeper },
             grok: { bin: sleeper },
           },
