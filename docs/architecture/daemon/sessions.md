@@ -113,12 +113,13 @@ Claude Code runs no hook while a dialog it shows before its start waits on the o
 folder-trust check, so no report shows that wait. Until a Claude session reports its start, the
 daemon reads its screen each time the output goes quiet. A menu on the screen moves the session to
 `blocked` and writes a blocked event to the session's events, which an event subscriber sees as the
-session waiting on the owner. When the menu leaves the screen, or the start report arrives, the
-session goes back to the state it had before the menu. A session that was `done` goes back to `done`
-with its earlier message, because the dialog started no turn, and any other session goes to
-`working`. The start report also ends the screen reads, since every dialog before the start is
-answered by then. [Restoring the fleet](./fleet-and-restore.md#restoring-the-fleet) gives the state
-a revived session comes back in.
+session waiting on the owner. When the menu leaves the screen, or the start report arrives, a
+session that was `done` goes back to `done` with its earlier message, because the dialog started no
+turn. Any other session goes to `working`, even one that was `idle`. When the session has already
+sent a status report, the daemon takes its state from the reports instead. The start report also
+ends the screen reads, since every dialog before the start is answered by then.
+[Restoring the fleet](./fleet-and-restore.md#restoring-the-fleet) gives the state a revived session
+comes back in.
 
 ## The adapter a session runs on
 
