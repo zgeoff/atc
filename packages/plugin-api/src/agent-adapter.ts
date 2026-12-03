@@ -1,7 +1,13 @@
 import type { AgentID } from '@atc/core';
 import type { AdapterEvent } from '@atc/protocol';
 import type { HookEvent } from '@atc/protocol/session';
-import type { AgentSessionID, SessionID, SpawnOptionSpec, TranscriptRow } from '@atcx/contract';
+import type {
+  AgentSessionID,
+  FullTranscriptRow,
+  SessionID,
+  SpawnOptionSpec,
+  TranscriptRow,
+} from '@atcx/contract';
 import type { AtcError } from '@atcx/contract/light';
 import type { AuthProfile } from './credentials/auth-profile';
 import type { GatewayAuth } from './credentials/gateway-auth';
@@ -100,6 +106,48 @@ export interface ProjectSettingsCheck {
 export interface NameUpdate {
   name: string;
   namedBy?: 'agent';
+}
+
+// Where a session's agent keeps its logs on the host the session runs on. atc finds the logs from
+// the agent session id it launched, inside the folder this names, and never from a path that a hook
+// or the guest reports.
+export interface LogHomeRequest {
+  readonly isRemote: boolean;
+
+  // The agent's home on a remote host, once atc has resolved it.
+  readonly agentHome: string | undefined;
+
+  // The folder atc made for the session on a remote host.
+  readonly guestSessionDirectory: string | null;
+}
+
+// The allow-list of one agent kind's log files. A file this spec does not name never reaches an
+// archive or a full read.
+export interface SessionLogSpec {
+  // The agent's home: an absolute path, or null when the request does not say.
+  readonly resolveHome: (request: LogHomeRequest) => string | null;
+
+  // The folder under the home that holds every session's main log, and how many levels below it a
+  // main log sits.
+  readonly searchFolder: string;
+  readonly searchDepth: number;
+
+  // The glob that finds a session's main log by file name, and the check on each name it finds.
+  readonly mainLogPattern: (agentSessionID: AgentSessionID) => string;
+  readonly isMainLog: (fileName: string, agentSessionID: AgentSessionID) => boolean;
+
+  // The folder, beside the main log, that holds the session's other logs, and how deep they sit.
+  readonly findSiblingFolder: (mainLogName: string) => string | null;
+  readonly siblingDepth: number;
+
+  // Whether a file under the sibling folder is a log, by its name relative to that folder.
+  readonly isSiblingLog: (relativeName: string) => boolean;
+
+  // The conversation thread a log file holds, by its name relative to the main log's folder: 'main'
+  // for the main log, a subagent's id for its log, and null for a file that is no conversation.
+  readonly findThread: (relativeName: string, mainLogName: string) => string | null;
+
+  readonly parseFullLine: (line: string, thread: string) => FullTranscriptRow | null;
 }
 
 export interface HostFiles {
@@ -304,6 +352,8 @@ export interface AgentAdapter {
   ) => string | null;
 
   readonly parseTranscriptLine?: (line: string) => TranscriptRow | null;
+
+  readonly logFiles?: SessionLogSpec;
 
   readonly planLineInput?: (text: string, modes: TerminalInputModes) => readonly LineInputStep[];
 

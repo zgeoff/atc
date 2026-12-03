@@ -39,6 +39,7 @@ import { planCodexHookEvents } from './hooks/plan-codex-hook-events';
 import { loadCodexName } from './load-codex-name';
 import { planCodexLineInput } from './plan-codex-line-input';
 import { findCodexMenu } from './screen/find-codex-menu';
+import { buildCodexLogSpec } from './transcript/build-codex-log-spec';
 import { buildCodexTrustSeed } from './trust-seed/build-codex-trust-seed';
 
 export interface CodexAdapter extends AgentAdapter {
@@ -291,6 +292,8 @@ export function createCodexAdapter(
     planHookEvents: (hookEvent, previous) => planCodexHookEvents(hookEvent, previous),
 
     agentHomeLocation: CODEX_HOME_LOCATION,
+
+    logFiles: buildCodexLogSpec(resolveCodexHome),
 
     loadName: (source, namedBy, sessionHost) =>
       loadCodexName(

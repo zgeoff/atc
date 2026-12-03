@@ -11,3 +11,4 @@ export * from './headless/make-claude-headless-runner';
 export * from './headless/start-claude-headless-run';
 export * from './scratch/build-local-scratch-path';
 export * from './transcript/parse-claude-transcript-line';
+export * from './transcript/parse-claude-full-line';

@@ -1,6 +1,7 @@
 import { join, resolve } from 'node:path';
 import type { Config } from '@atc/config';
 import { buildTelemetryEnv, resolveAuthProfiles } from '@atc/config';
+import { resolveAgentHome } from '@atc/config/host';
 import {
   BROKER_PLACEHOLDER,
   CLAUDE_CREDENTIAL_VARIABLES,
@@ -59,6 +60,7 @@ import { findClaudePermissionMode } from '../screen/find-claude-permission-mode'
 import { pickClaudeAttention } from '../screen/pick-claude-attention';
 import { planClaudeLineInput } from '../screen/plan-claude-line-input';
 import { resolveClaudePermissionMode } from '../screen/resolve-claude-permission-mode';
+import { buildClaudeLogSpec } from '../transcript/build-claude-log-spec';
 import { loadClaudeName } from '../transcript/load-claude-name';
 import { parseClaudeTranscriptLine } from '../transcript/parse-claude-transcript-line';
 
@@ -276,6 +278,9 @@ export function createGatewayAdapter(
     screenDetector: { detectAttention: pickClaudeAttention, untilAgentStart: true },
 
     parseTranscriptLine: parseClaudeTranscriptLine,
+    logFiles: buildClaudeLogSpec(
+      () => localConfigDir ?? resolveAgentHome('CLAUDE_CONFIG_DIR', '.claude', options.homeDir),
+    ),
     planLineInput: planClaudeLineInput,
     findMenu: findClaudeMenu,
     menuKeys: STANDARD_MENU_KEYS,
