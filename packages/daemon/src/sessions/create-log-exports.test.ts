@@ -286,3 +286,51 @@ test('it refuses an archive that would pass the storage the exports may hold', a
     data: { problem: 'export_storage_full' },
   });
 });
+
+test('it keeps within the storage cap when two builds of different sessions finish together', async () => {
+  const ctx = setupTest();
+
+  const outcomes = await Promise.allSettled(
+    ['s-a', 's-b'].map((session) =>
+      ctx.smallExports.readChunk({
+        session: toSessionID(session),
+        caller: 'owner',
+        cursor: null,
+        readArchive: () => Promise.resolve(ctx.archive(60)),
+      }),
+    ),
+  );
+
+  expect(outcomes.map((outcome) => outcome.status).toSorted()).toStrictEqual([
+    'fulfilled',
+    'rejected',
+  ]);
+});
+
+test('it keeps one snapshot when two builds of one session finish together', async () => {
+  const ctx = setupTest();
+
+  const [first, second] = await Promise.all(
+    [1, 2].map((size) =>
+      ctx.exports.readChunk({
+        session: ctx.session,
+        caller: 'owner',
+        cursor: null,
+        readArchive: () => Promise.resolve(ctx.archive(700_000 + size)),
+      }),
+    ),
+  );
+
+  const outcomes = await Promise.allSettled(
+    [first, second].map((chunk) =>
+      ctx.exports.readChunk({
+        session: ctx.session,
+        caller: 'owner',
+        cursor: chunk?.cursor ?? null,
+        readArchive: () => Promise.resolve(ctx.archive(1)),
+      }),
+    ),
+  );
+
+  expect(outcomes.map((outcome) => outcome.status)).toStrictEqual(['rejected', 'fulfilled']);
+});

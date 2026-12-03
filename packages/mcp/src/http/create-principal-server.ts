@@ -14,6 +14,7 @@ export function createPrincipalServer(ctx: HTTPServerContext, access: VerifiedAc
     build: ctx.build,
     toolContext: { callerSessionID: null },
     scopes: access.scopes,
+    readCurrentScopes: () => ctx.auth.findClientScopes(access.clientID),
   });
 
   registerEventMethods(server, {

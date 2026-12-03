@@ -133,6 +133,8 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
             throw toFleetError(error);
           });
 
+        await refuseRevokedCaller(meta, context);
+
         const checked = lenient.safeParse(answer);
 
         if (!checked.success) {
@@ -210,6 +212,21 @@ function refuseUngrantedAccess(requested: unknown, held: readonly GrantScope[]):
     throw buildFleetError('insufficient_scope', {
       message: `atcAccess grants ${missing.join(', ')}, which this token does not hold`,
       data: { required: missing },
+    });
+  }
+}
+
+async function refuseRevokedCaller(meta: FleetProcedureMeta, context: FleetContext): Promise<void> {
+  if (meta.scope !== 'transcript' || context.readCurrentScopes === undefined) {
+    return;
+  }
+
+  const current = await context.readCurrentScopes();
+
+  if (current === null || !current.includes(meta.scope)) {
+    throw buildFleetError('insufficient_scope', {
+      message: `this token lacks the ${meta.scope} scope`,
+      data: { required: [meta.scope] },
     });
   }
 }

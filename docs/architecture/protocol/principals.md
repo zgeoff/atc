@@ -117,6 +117,10 @@ sub-sessions, and of no other session, even on a target other principals share. 
 recorded principal, such as one from before the daemon kept the record, is out of reach of every
 principal, and the owner reaches all.
 
+A full read or an export finds the log from the first agent session id atc recorded for the session,
+so a later report of another id moves no read. A call that waited asks again for the caller's
+`transcript` scope before it returns data, so a grant revoked during the call stops the data.
+
 A session's atc access holds `transcript` only when its spawner holds it, so a session never grants
 more than it has. The scope is checked in the MCP tools, on the `/rpc` route and in the daemon's own
 bridge for a session's access, and the local owner socket acts as the owner. A cursor from a log

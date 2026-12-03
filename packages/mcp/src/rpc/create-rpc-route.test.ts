@@ -4,6 +4,7 @@ import { buildMockEventsPage } from '@atc/fleet-api/test-utils/build-mock-events
 import { buildPagedFleetCaller } from '@atc/fleet-api/test-utils/build-paged-fleet-caller';
 import { buildStubFleetCaller } from '@atc/fleet-api/test-utils/build-stub-fleet-caller';
 import { FLEET_CONTRACT, GRANT_SCOPES } from '@atcx/contract';
+import type { GrantScope } from '@atcx/contract';
 import { AtcError, CONTRACT_MAJOR } from '@atcx/contract/light';
 import { parseServiceTokenFile } from '@zgeoff/mcp-auth';
 import type { SecurityEvent } from '@zgeoff/mcp-auth';
@@ -622,4 +623,79 @@ test('it ends a stream when its bearer no longer verifies, sending nothing after
   const ended = await read;
 
   expect(ended.messages.map((message) => message.event)).toStrictEqual(['done']);
+});
+
+test('it answers a full read for a bearer that holds transcript, and sends it to the daemon', async () => {
+  const ctx = setupTest();
+
+  const caller = buildStubFleetCaller({
+    answer: () => ({ rows: [], cursor: 'c-1', more: false }),
+  });
+
+  const route = ctx.createRoute({
+    caller,
+    verify: () => Promise.resolve(buildMockServiceAccess(['transcript'])),
+  });
+
+  const response = await route(
+    buildRPCRequest('session/readFull', { session: 'build-box.k3f9.s7-m4x2p' }, 'good'),
+  );
+
+  expect([response.status, await response.json()]).toStrictEqual([
+    200,
+    { json: { rows: [], cursor: 'c-1', more: false } },
+  ]);
+});
+
+test('it refuses a full read for a bearer with read alone, which still reads a summary', async () => {
+  const ctx = setupTest();
+  const caller = buildStubFleetCaller({ answer: () => ({ rows: [], cursor: 'c-1', more: false }) });
+
+  const route = ctx.createRoute({
+    caller,
+    verify: () => Promise.resolve(buildMockServiceAccess(['read'])),
+  });
+
+  const full = await route(
+    buildRPCRequest('session/readFull', { session: 'build-box.k3f9.s7-m4x2p' }, 'good'),
+  );
+
+  const summary = await route(
+    buildRPCRequest('session/read', { session: 'build-box.k3f9.s7-m4x2p' }, 'good'),
+  );
+
+  expect([full.status, summary.status]).toStrictEqual([500, 200]);
+});
+
+test('it withholds the data of a full read whose bearer lost the transcript scope while the call waited', async () => {
+  const ctx = setupTest();
+  let isRevoked = false;
+
+  const caller = buildStubFleetCaller({
+    answer: () => {
+      isRevoked = true;
+
+      return { rows: [], cursor: 'c-1', more: false };
+    },
+  });
+
+  const route = ctx.createRoute({
+    caller,
+    verify: () => {
+      const scopes: GrantScope[] = isRevoked ? ['read'] : ['transcript'];
+      const held = buildMockServiceAccess(scopes);
+
+      return Promise.resolve(held);
+    },
+  });
+
+  const response = await route(
+    buildRPCRequest('session/readFull', { session: 'build-box.k3f9.s7-m4x2p' }, 'good'),
+  );
+
+  const answer: unknown = await response.json();
+
+  const body = JSON.stringify(answer);
+
+  expect([response.status, body.includes('c-1')]).toStrictEqual([500, false]);
 });

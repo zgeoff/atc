@@ -52,6 +52,7 @@ export async function loadFullTranscriptPage(req: FullPageRequest): Promise<Full
     let offset = offsets[key] ?? 0;
     let skippedBytes = 0;
     let isSkipping = false;
+    let skippedFromOffset = 0;
 
     sizes[key] = log.size;
 
@@ -79,6 +80,10 @@ export async function loadFullTranscriptPage(req: FullPageRequest): Promise<Full
           break;
         }
 
+        if (!isSkipping) {
+          skippedFromOffset = offset;
+        }
+
         isSkipping = true;
         skippedBytes += chunk.length;
         offset += chunk.length;
@@ -91,7 +96,9 @@ export async function loadFullTranscriptPage(req: FullPageRequest): Promise<Full
 
         lineStart = newline + 1;
 
-        const row = isSkipping
+        const wasSkipping = isSkipping;
+
+        const row = wasSkipping
           ? buildOmittedRow(log.thread, skippedBytes + lineBytes)
           : req.parseLine(decoder.decode(chunk.subarray(startOfLine, newline)), log.thread);
 
@@ -99,7 +106,8 @@ export async function loadFullTranscriptPage(req: FullPageRequest): Promise<Full
         skippedBytes = 0;
 
         if (placeRow(rows, held, row, req) === 'over') {
-          offset += startOfLine;
+          // A line that began in an earlier window is read again whole on the next page.
+          offset = wasSkipping ? skippedFromOffset : offset + startOfLine;
           isFull = true;
           break;
         }

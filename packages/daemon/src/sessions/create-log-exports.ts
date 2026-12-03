@@ -64,6 +64,7 @@ export function createLogExports(deps: LogExportsDeps): LogExports {
   const buildsByCaller = new Map<string, number>();
 
   let isPrepared = false;
+  let keepQueue: Promise<void> = Promise.resolve();
 
   const prepareDirectory = async (): Promise<void> => {
     if (isPrepared) {
@@ -122,6 +123,10 @@ export function createLogExports(deps: LogExportsDeps): LogExports {
       buildsByCaller.set(request.caller, (buildsByCaller.get(request.caller) ?? 1) - 1);
     }
 
+    return keepSnapshot(request, key, archive);
+  };
+
+  const writeSnapshot = async (key: string, archive: Uint8Array): Promise<Snapshot> => {
     // The export this caller took of the session before is replaced.
     const previous = snapshots.get(snapshotsByKey.get(key) ?? '');
 
@@ -153,6 +158,31 @@ export function createLogExports(deps: LogExportsDeps): LogExports {
 
     snapshots.set(snapshot.id, snapshot);
     snapshotsByKey.set(key, snapshot.id);
+
+    return snapshot;
+  };
+
+  // The checks and the registration of a snapshot run one at a time, so builds that finish
+  // together cannot each pass the size check before either registers.
+  const keepSnapshot = async (
+    request: ExportRequest,
+    key: string,
+    archive: Uint8Array,
+  ): Promise<ExportChunk> => {
+    const earlier = keepQueue;
+    const turn = Promise.withResolvers<void>();
+
+    keepQueue = turn.promise;
+
+    await earlier;
+
+    let snapshot: Snapshot;
+
+    try {
+      snapshot = await writeSnapshot(key, archive);
+    } finally {
+      turn.resolve();
+    }
 
     return readSnapshot(snapshot, request, 0);
   };

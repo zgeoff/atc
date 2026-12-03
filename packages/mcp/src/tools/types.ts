@@ -25,4 +25,7 @@ export interface MCPToolDefinition {
     readonly inputs?: Readonly<Record<string, FleetFeature>>;
   };
   readonly scope: GrantScope;
+
+  // The scope a call needs in place of scope when it sets detail to full.
+  readonly fullDetailScope?: GrantScope;
 }

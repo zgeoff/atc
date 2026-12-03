@@ -70,10 +70,10 @@ exception for a session's own atc access below:
   and a session's atc access holds it only when its spawner holds it. The owner holds it, and grants
   it to a service principal only when that service needs whole logs.
 
-`atc_transcript_read` takes `read` for its summary detail. Its `full` detail calls a procedure that
-needs `transcript`, so a token without that scope gets `insufficient_scope` for a full read and
-keeps the summary. A test compares this table with the tool definitions, so a tool added without a
-row fails it:
+`atc_transcript_read` takes `read` for its summary detail. Its `full` detail takes `transcript` and
+no other scope, so a token with `transcript` alone reads in full, and a token without it gets
+`insufficient_scope` for a full read and keeps the summary. A test compares this table with the tool
+definitions, so a tool added without a row fails it:
 
 | Tool                      | Scope        |
 | ------------------------- | ------------ |

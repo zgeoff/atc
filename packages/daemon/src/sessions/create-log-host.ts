@@ -6,16 +6,23 @@ import type { LogFileEntry } from './parse-log-listing';
 import { parseTranscriptWindow } from './parse-transcript-window';
 import type { TranscriptWindow } from './types';
 
-// The agent's home may be a link its owner set, but no folder below it may be. Each step checks a
-// folder from inside its parent and enters it, so the process's working directory is the handle
-// that every later name resolves against, and a swap of a path afterward redirects nothing.
+// The agent's home may be a link its owner set, but no folder below it may be. Each step enters a
+// folder and checks that the working directory is that folder's own place below its parent, so a
+// link, or a swap for one at any moment, lands elsewhere and is refused.
 const ENTER_FOLDERS = `cd -P -- "$1" || exit 4
+here=$(pwd -P) || exit 4
+enter() {
+  cd -P -- "$1" 2>/dev/null || return 1
+  now=$(pwd -P) || return 1
+  case $here in /) expected=/$1 ;; *) expected=$here/$1 ;; esac
+  [ "$now" = "$expected" ] || return 1
+  here=$now
+}
 rel=$2
 while [ -n "$rel" ]; do
   part=\${rel%%/*}
   case $rel in */*) rel=\${rel#*/} ;; *) rel= ;; esac
-  [ -d "$part" ] && [ ! -L "$part" ] || exit ${NO_TRANSCRIPT_CODE}
-  cd -P -- "$part" || exit 4
+  enter "$part" || exit ${NO_TRANSCRIPT_CODE}
 done`;
 
 // Prints the size and the name of each regular file below the folder, one per line. find never
@@ -24,8 +31,9 @@ export const LIST_LOG_FILES_SCRIPT = `${ENTER_FOLDERS}
 find . -mindepth 1 -maxdepth "$3" -type f -name "$4" -exec wc -c {} +
 exit 0`;
 
-// Reads whole blocks of one file. The file opens once, and the checks that follow compare the
-// open file with the name, so a link swapped in at the name is refused.
+// Reads whole blocks of one file from the folder the steps above entered. The file opens once, and
+// the checks that follow compare the open file with the name, so a link swapped in at the name is
+// refused.
 export const READ_LOG_FILE_SCRIPT = `${ENTER_FOLDERS}
 file=$3
 while :; do
@@ -33,8 +41,7 @@ while :; do
     */*)
       part=\${file%%/*}
       file=\${file#*/}
-      [ -d "$part" ] && [ ! -L "$part" ] || exit ${NO_TRANSCRIPT_CODE}
-      cd -P -- "$part" || exit 4
+      enter "$part" || exit ${NO_TRANSCRIPT_CODE}
       ;;
     *) break ;;
   esac
@@ -75,8 +82,8 @@ export interface LogHost {
 
 // An error that holds no path and no output of the host, because a caller sees its message.
 class LogReadError extends Error {
-  constructor() {
-    super('the session log could not be read');
+  constructor(cause?: unknown) {
+    super('the session log could not be read', { cause });
 
     this.name = 'LogReadError';
   }
@@ -86,9 +93,18 @@ export function createLogHost(
   provider: Pick<ExecutionProvider, 'runCommand'>,
   hostKey: string,
 ): LogHost {
+  // A provider's own failure holds the text of the host, which no caller may see.
+  const runCommand = async (request: Parameters<ExecutionProvider['runCommand']>[0]) => {
+    try {
+      return await provider.runCommand(request);
+    } catch (error) {
+      throw new LogReadError(error);
+    }
+  };
+
   return {
     listFiles: async (where, depth, pattern) => {
-      const listed = await provider.runCommand({
+      const listed = await runCommand({
         argv: [
           'sh',
           '-c',
@@ -117,7 +133,7 @@ export function createLogHost(
     readWindow: async (where, name, offset, length) => {
       const [first, count] = buildTranscriptWindowArgs(name, offset, length).slice(1);
 
-      const read = await provider.runCommand({
+      const read = await runCommand({
         argv: [
           'sh',
           '-c',

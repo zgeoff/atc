@@ -637,3 +637,72 @@ test('it keeps an error that the contract procedure declares beside the fleet er
 
   expect(kill.errorCodes).toIncludeAllMembers(['example_failure', 'insufficient_scope']);
 });
+
+test('it returns a full read to a caller whose transcript scope still holds after the call', async () => {
+  const caller = buildStubFleetCaller({ answer: () => ({ rows: [], cursor: 'c-1', more: false }) });
+
+  const client = createRouterClient(createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }), {
+    context: {
+      principal: null,
+      scopes: ['transcript'],
+      readCurrentScopes: () => Promise.resolve(['transcript']),
+    },
+  });
+
+  await expect(client.session.readFull({ session: 's-1' })).resolves.toStrictEqual({
+    rows: [],
+    cursor: 'c-1',
+    more: false,
+  });
+});
+
+test('it refuses a full read whose caller loses the transcript scope while the call waited', () => {
+  const caller = buildStubFleetCaller({ answer: () => ({ rows: [], cursor: 'c-1', more: false }) });
+
+  const client = createRouterClient(createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }), {
+    context: {
+      principal: null,
+      scopes: ['transcript'],
+      readCurrentScopes: () => Promise.resolve(['read']),
+    },
+  });
+
+  expect(client.session.readFull({ session: 's-1' })).rejects.toMatchObject({
+    code: 'insufficient_scope',
+    data: { required: ['transcript'] },
+  });
+});
+
+test('it refuses a full read whose caller lost its access while the call waited', () => {
+  const caller = buildStubFleetCaller({ answer: () => ({ rows: [], cursor: 'c-1', more: false }) });
+
+  const client = createRouterClient(createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }), {
+    context: {
+      principal: null,
+      scopes: ['transcript'],
+      readCurrentScopes: () => Promise.resolve(null),
+    },
+  });
+
+  expect(client.session.readFull({ session: 's-1' })).rejects.toMatchObject({
+    code: 'insufficient_scope',
+  });
+});
+
+test('it refuses an export whose caller loses the transcript scope while the call waited', () => {
+  const caller = buildStubFleetCaller({
+    answer: () => ({ data: '', offset: 0, size: 0, cursor: null }),
+  });
+
+  const client = createRouterClient(createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }), {
+    context: {
+      principal: null,
+      scopes: ['transcript'],
+      readCurrentScopes: () => Promise.resolve([]),
+    },
+  });
+
+  expect(client.session.export({ session: 's-1' })).rejects.toMatchObject({
+    code: 'insufficient_scope',
+  });
+});

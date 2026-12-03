@@ -29,6 +29,18 @@ test('it keeps the logs of a remote session in the config folder atc made for it
   ).toBe('/srv/atc/sessions/s-1/claude-config');
 });
 
+test('it keeps the logs of a remote session in the home atc resolved at its spawn', () => {
+  const ctx = setupTest();
+
+  expect(
+    ctx.spec.resolveHome({
+      isRemote: true,
+      agentHome: '/home/guest/.claude',
+      guestSessionDirectory: '/srv/atc/sessions/s-1',
+    }),
+  ).toBe('/home/guest/.claude');
+});
+
 test('it cannot place the logs of a remote session whose folder is unknown', () => {
   const ctx = setupTest();
 

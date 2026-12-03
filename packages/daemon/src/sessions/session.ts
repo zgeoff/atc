@@ -32,6 +32,10 @@ export interface Session {
   lastMsg: string;
   lastDetail?: string;
   agentSessionID?: AgentSessionID;
+
+  // The agent session whose logs a full read or an export takes: the first one atc recorded for the
+  // session. A later report of another agent session id never moves it.
+  logAgentSessionID?: AgentSessionID;
   agent: AgentID;
   transcriptSource?: string;
   pinned: boolean;

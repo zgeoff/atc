@@ -6,6 +6,7 @@ import type { AgentAdapter, ExecutionProvider } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
+import { AtcError } from '@atcx/contract/light';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { buildMockSession } from '../test-utils/build-mock-session';
@@ -20,6 +21,7 @@ function setupTest() {
   const root = temporaryDirectory.path;
   const session = toSessionID('s-1');
   const agent = toAgentSessionID('agent-1');
+  const reportedAgent = toAgentSessionID('agent-reported');
   const localHome = join(root, 'home');
   const guest = join(root, 'guest');
   const remoteHome = join(guest, 'sessions', session);
@@ -36,7 +38,14 @@ function setupTest() {
   const readService = (provider: ExecutionProvider, adapter: AgentAdapter) =>
     createSessionLogs({
       manager: {
-        sessions: [buildMockSession({ id: session, agentSessionID: agent, hostKey: session })],
+        sessions: [
+          buildMockSession({
+            id: session,
+            agentSessionID: reportedAgent,
+            logAgentSessionID: agent,
+            hostKey: session,
+          }),
+        ],
         findSessionAdapter: () => adapter,
         findProvider: () => provider,
         requireExecution: () => ({ provider, identity: 'stub' }),
@@ -71,6 +80,16 @@ function setupTest() {
       buildMockAgentAdapter({ logFiles: buildTestLogSpec(remoteHome) }),
     ),
     unsupported: readService(buildStubLocalProvider(), buildMockAgentAdapter()),
+    failing: readService(
+      buildStubMemoryProvider({
+        kind: 'remote',
+        remote: true,
+        guest: { directory: guest, atc: null },
+        runCommand: () =>
+          Promise.reject(new AtcError('host_unavailable', 'box-7 cannot be used: /root/secret')),
+      }),
+      buildMockAgentAdapter({ logFiles: buildTestLogSpec(remoteHome) }),
+    ),
     writeLogs: (folder: string) => {
       writeFileSync(join(folder, `${agent}.jsonl`), '{"text":"main one"}\n{"text":"main two"}\n');
       writeFileSync(join(folder, agent, 'notes', 'sub-1.jsonl'), '{"text":"sub one"}\n');
@@ -107,6 +126,24 @@ test('it reads the main log and the subagent log of a local session whole', asyn
     ['main', [{ type: 'text', text: 'main one' }]],
     ['main', [{ type: 'text', text: 'main two' }]],
     ['sub-1', [{ type: 'text', text: 'sub one' }]],
+  ]);
+});
+
+test('it reads the log of the agent session atc recorded, not the one a report named', async () => {
+  const ctx = setupTest();
+
+  ctx.writeLogs(ctx.localFolder);
+
+  writeFileSync(join(ctx.localFolder, 'agent-reported.jsonl'), '{"text":"someone else"}\n');
+
+  const read = await ctx.local.loadFullTranscript(ctx.session, 'owner', null, 50);
+
+  invariant(typeof read !== 'string', 'expected a page');
+
+  expect(read.rows.map((row) => row.blocks)).toStrictEqual([
+    [{ type: 'text', text: 'main one' }],
+    [{ type: 'text', text: 'main two' }],
+    [{ type: 'text', text: 'sub one' }],
   ]);
 });
 
@@ -175,6 +212,16 @@ test('it answers missing for an unknown session', async () => {
   const read = await ctx.local.loadFullTranscript(toSessionID('nope'), 'owner', null, 50);
 
   expect(read).toBe('missing');
+});
+
+test('it shows no text of the host when the host refuses a read of the log', async () => {
+  const ctx = setupTest();
+  const outcome = ctx.failing.loadFullTranscript(ctx.session, 'owner', null, 50);
+
+  await expect(outcome).rejects.toMatchObject({
+    code: 'internal',
+    message: 'the session log could not be read',
+  });
 });
 
 test('it answers unsupported for an agent with no log spec', async () => {

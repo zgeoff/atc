@@ -122,3 +122,16 @@ test('it keeps a key for each log in the offsets and no name', async () => {
 
   expect(Object.keys(page.offsets)).toStrictEqual([toLogKey('main')]);
 });
+
+test('it carries a page that ends before an oversized line to the start of that line', async () => {
+  const ctx = setupTest();
+  const files = { main: ctx.line('first') + ctx.line('a'.repeat(2_200_000)) + ctx.line('after') };
+
+  const first = await loadFullTranscriptPage(ctx.request(files, 50, 100, {}));
+  const second = await loadFullTranscriptPage(ctx.request(files, 50, 262_144, first.offsets));
+
+  expect([
+    first.rows.map((row) => row.blocks[0]?.type),
+    second.rows.map((row) => row.blocks[0]?.type),
+  ]).toStrictEqual([['text'], ['omitted', 'text']]);
+});

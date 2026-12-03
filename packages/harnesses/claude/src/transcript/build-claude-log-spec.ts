@@ -13,6 +13,11 @@ export function buildClaudeLogSpec(resolveLocalHome: () => string): SessionLogSp
       return resolveLocalHome();
     }
 
+    // A launch that sets no config folder leaves Claude its own, which atc resolved at spawn.
+    if (request.agentHome !== undefined) {
+      return request.agentHome;
+    }
+
     return request.guestSessionDirectory === null
       ? null
       : `${request.guestSessionDirectory}/${CLAUDE_CONFIG_FOLDER}`;

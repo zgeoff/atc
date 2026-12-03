@@ -136,6 +136,11 @@ export function createRPCRoute(opts: RPCRouteOptions): (request: Request) => Pro
       context: {
         principal: { id: access.clientID, name: access.clientName },
         scopes: access.scopes,
+        readCurrentScopes: async () => {
+          const current = await opts.verify(token);
+
+          return current === null ? null : current.scopes;
+        },
         bearer: token,
         isMajorMatching: major !== null && /^\d+$/u.test(major) && Number(major) === CONTRACT_MAJOR,
       },

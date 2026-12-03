@@ -61,7 +61,7 @@ export function createSessionLogs(deps: SessionLogsDeps): SessionLogs {
   const manager = deps.manager;
 
   const locate = async (session: Session, spec: SessionLogSpec): Promise<LocatedLogs | null> => {
-    const agentSessionID = session.agentSessionID;
+    const agentSessionID = session.logAgentSessionID;
 
     if (agentSessionID === undefined || !isLogSessionID(agentSessionID)) {
       return null;
@@ -106,7 +106,10 @@ export function createSessionLogs(deps: SessionLogsDeps): SessionLogs {
         throw error;
       }
 
-      deps.log(`session ${id}: reading its log failed (${String(error)})`);
+      const cause =
+        error instanceof Error && error.cause !== undefined ? ` after ${String(error.cause)}` : '';
+
+      deps.log(`session ${id}: reading its log failed (${String(error)}${cause})`);
       throw new AtcError('internal', 'the session log could not be read');
     }
   };

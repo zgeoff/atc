@@ -326,6 +326,7 @@ export const SESSION_READ_TOOLS: readonly MCPToolDefinition[] = [
     name: 'atc_transcript_read',
     annotations: TOOL_ANNOTATIONS.readOnly,
     scope: 'read',
+    fullDetailScope: 'transcript',
     description:
       "Read a session's conversation log a page at a time, oldest first. Detail summary, the default, returns user and assistant messages with tool uses summarised, for Claude and Claude-compatible agents only. Detail full needs the transcript scope and returns every message whole, with each tool use and its full input, each tool result, the thinking and the content of each edit or write, for every agent whose log atc can find; a subagent's conversation comes in the same read, and each row names its thread. A secret that the agent read or printed is in a full read. Pass the returned cursor to continue; more is true when the page stopped at limit or at its size cap, even when the log ends there, so a page with no rows ends the read. A summary cursor from before the session moved to a new log file reads the new log from its start, and a summary read skips a line over 1 MiB. A full read returns such a line as an omitted part, and a part too long for one response is cut and the row says truncated; atc_session_export holds the whole log. Other agents return unsupported, a session out of your reach returns no_such_session, and a cursor from another caller, another session or another daemon returns bad_args.",
     inputSchema: SESSION_READ_INPUT,

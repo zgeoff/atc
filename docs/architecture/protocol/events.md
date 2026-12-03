@@ -92,10 +92,10 @@ log. It holds no credential, config, plugin or scratch file.
 
 An export is bounded. Logs past the size limit fail with `unsupported_operation` and `problem`
 `export_too_large`, which names the size. A caller builds a few exports at once and gets
-`export_busy` past that, and the archives the daemon holds in total have a ceiling, past which a new
-one fails with `export_storage_full`. A caller holds one archive per session, and a new first call
-replaces it. The daemon deletes an archive that no one has read for a while, and drops the archives
-of an earlier daemon when it starts. The code owns each value.
+`export_busy` past that, and the archives the daemon holds in total have a size limit, past which a
+new one fails with `export_storage_full`. A caller holds one archive per session, and a new first
+call replaces it. The daemon deletes an archive that no one has read for a while, and drops the
+archives of an earlier daemon when it starts. The code owns each value.
 
 ## The events socket
 

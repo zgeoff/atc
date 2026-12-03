@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -129,4 +129,54 @@ test('it reads nothing of a file that is gone', async () => {
   );
 
   expect(window).toBeNull();
+});
+
+test('it never reads the file of another folder while a folder is swapped for a link', async () => {
+  const ctx = setupTest();
+  const folder = join(ctx.home, 'projects', 'p1');
+  const kept = join(ctx.home, 'projects', 'p1-kept');
+  const decoy = join(ctx.outside, 'decoy');
+
+  mkdirSync(decoy);
+  writeFileSync(join(decoy, 'n1.jsonl'), 'secret\n');
+  writeFileSync(join(folder, 'n1.jsonl'), 'inside\n');
+
+  let isSwapping = true;
+  let isLinked = false;
+
+  const swap = () => {
+    if (!isSwapping) {
+      return;
+    }
+
+    if (isLinked) {
+      rmSync(folder);
+      renameSync(kept, folder);
+    } else {
+      renameSync(folder, kept);
+      symlinkSync(decoy, folder);
+    }
+
+    isLinked = !isLinked;
+
+    setImmediate(swap);
+  };
+
+  setImmediate(swap);
+
+  const texts: string[] = [];
+
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const window = await ctx.host
+      .readWindow({ home: ctx.home, folder: 'projects/p1' }, 'n1.jsonl', 0, 100)
+      .catch(() => null);
+
+    const text = window === null ? '' : Buffer.from(window.bytes).toString();
+
+    texts.push(text);
+  }
+
+  isSwapping = false;
+
+  expect(texts.filter((text) => text.includes('secret'))).toStrictEqual([]);
 });
