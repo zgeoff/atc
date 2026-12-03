@@ -206,8 +206,9 @@ test('it runs in the main workflow after each shipped or tagged release, in the 
     jobs: {
       'latest-release': {
         needs: ['pick-tests', 'checks', 'binaries', 'release', 'ship-release'],
-        if: `\${{ !cancelled() && github.event_name == 'push' && needs.release.result == 'success' && needs.release.outputs.releases_created == 'true' }}`,
-        concurrency: { group: 'atc-latest-release', 'cancel-in-progress': false },
+        if: `\${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && needs.release.result == 'success' && needs.release.outputs.releases_created == 'true' }}`,
+        environment: 'release',
+        concurrency: { group: 'main-latest-release', 'cancel-in-progress': false, queue: 'max' },
         permissions: { contents: 'write' },
         steps: expect.arrayContaining([
           expect.objectContaining({
