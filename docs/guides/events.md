@@ -1,15 +1,16 @@
 # Events
 
-Everything the fleet does broadcasts as a wire event — sessions added, state changes, attaches,
-renames, permission requests, and each daemon restart with its result. Each event is one JSON line,
-identical for every consumer; the [protocol](../architecture/protocol/protocol.md#events) defines
-the event names and shapes. Three consumers ride the stream: daemon hooks for running your own
-commands, `atc events` for a stdout feed, and the events socket for a direct subscription.
+The daemon broadcasts an event for everything that happens to the sessions it hosts: a session is
+added, changes state, is attached or renamed, asks for permission, or survives a daemon restart.
+Each event is one line of JSON, the same for every consumer, and the
+[protocol](../architecture/protocol/protocol.md#events) defines the event names and shapes. You can
+receive the stream through daemon hooks that run your own commands, through `atc events`, which
+prints it to stdout, or by connecting to the events socket yourself.
 
 ## Daemon hooks
 
-The daemon runs your commands when fleet events happen — focus another window when a session needs
-you, tell another tool which session just got attached. Configure them in the `hooks` map of
+The daemon runs your commands when events happen. You can focus another window when a session needs
+you, or tell another tool which session was just attached. Configure them in the `hooks` map of
 [`config.json`](./configuration.md), keyed by event name:
 
 ```json
@@ -26,29 +27,31 @@ Each command runs through `/bin/sh -c` with the event's JSON on stdin and the ev
 
 | Field       | Default  | Meaning                                                                                             |
 | ----------- | -------- | --------------------------------------------------------------------------------------------------- |
-| `command`   | required | The shell command to run. An entry without one is left out.                                         |
+| `command`   | required | The shell command to run. The daemon skips an entry that has none.                                  |
 | `directory` | none     | Only fire for sessions whose repo root or working directory sits at or under this path (`~` works). |
 | `timeout`   | `10000`  | Milliseconds before a still-running hook is killed.                                                 |
 
-Hooks are observational and fire-and-forget: the daemon never waits on one, and a nonzero exit is
-logged and ignored — a broken hook cannot break the daemon or gate an event. The `directory` match
-uses the session as it was at the emit site, so a directory-scoped hook still fires for the removal
-of a matching session. Events that carry no session, such as `PermissionResolved`, skip
-`directory`-filtered entries.
+The daemon starts each hook and does not wait for it. It logs a nonzero exit and ignores it, so a
+broken hook cannot break the daemon or hold up an event. The `directory` match uses the session as
+it was when the event happened, so a directory-scoped hook still fires when a matching session is
+removed. Events that carry no session, such as `PermissionResolved`, skip `directory`-filtered
+entries.
 
 ## `atc events`
 
-`atc events` prints the stream to stdout, one NDJSON line per event: first the current fleet as
-`SessionAdded` lines, then every event behind it, until the daemon goes away. Pipe it into `jq` or
-your own daemon:
+`atc events` prints the stream to stdout as one line of
+[newline-delimited JSON](https://github.com/ndjson/ndjson-spec) per event. It starts with the
+current sessions as `SessionAdded` lines, then prints every event after them until the daemon goes
+away. Pipe it into `jq` or into any program that reads stdin:
 
 ```sh
 atc events | jq -r 'select(.ev == "SessionState") | .session.name + " -> " + .session.state'
 ```
 
-When no atc daemon is running, `atc events` exits nonzero with a hint instead of booting one. When
+When no atc daemon is running, `atc events` exits nonzero with a hint instead of starting one. When
 the daemon closes the stream before it sends an event, `atc events` prints an error and exits
-nonzero, so a watch never mistakes a refused stream for a quiet one.
+nonzero. A script that watches the stream can tell a refused stream from a quiet one by that exit
+code.
 
 Add `--pretty` to read the stream in a terminal. You get one aligned line per event in place of the
 raw JSON, as in this sample.
@@ -61,22 +64,30 @@ raw JSON, as in this sample.
 14:04:58 renamed    rex-setup         -> rex-pane-fix
 ```
 
-Each line shows the time it arrived, the event, the session name and a short tail. A session that
-needs you shows as `needs_you`. You never see `SessionOutput`, `SessionResized` or `SessionDesync`,
-and a line that is not JSON prints as it came. On a terminal, sessions that need you and permission
-requests show in yellow, exited states dim, and each line is cut to the terminal width. Set
-`NO_COLOR` to turn off the colour and the cut. Pipe the raw form into `jq` or another program.
+Each line holds four columns: the time the event arrived, the event name without its `Session`
+prefix (`SessionAdded` shows as `added`), the session name, and the details. The details of `added`
+and `state` lines are the session's state and its last message. A `renamed` line shows the new name,
+a permission request shows `asks` and the request, and a permission answer shows the decision.
+
+A session that is waiting on you has the state `needs_you`. The pretty output leaves out
+`SessionOutput`, `SessionResized` and `SessionDesync` lines, and prints a line that is not JSON as
+it came.
+
+When stdout is a terminal, `needs_you` states and permission requests print in yellow, `exited`
+states print dim, and each line is cut to the terminal width. When stdout is a pipe or a file, or
+`NO_COLOR` is set, the output has no colour and no cut. Pipe the raw form into `jq` or another
+program, because `--pretty` is for reading.
 
 ## The events socket
 
-`atc events` is a thin reader over `$XDG_RUNTIME_DIR/atc-events.sock`, and any program can connect
-to that socket directly — no handshake, no version negotiation, no requests. The daemon ignores
-anything written to it. On connect you receive the same fleet snapshot as `SessionAdded` lines, then
-live events. A process inside an atc session can read it too, such as a coordinator's background
-watch.
+`atc events` reads `$XDG_RUNTIME_DIR/atc-events.sock`, and any program can connect to that socket
+directly. Connect and read: the socket needs no handshake and no version negotiation, and the daemon
+ignores anything you write to it. On connect you receive the same fleet snapshot as `SessionAdded`
+lines, then live events. A process inside an atc session can read it too, such as a coordinator's
+background watch.
 
 A subscriber written against one atc version keeps working across upgrades: every line carries the
 protocol version, and unknown fields are ignored by contract. The
-[protocol](../architecture/protocol/events.md#the-events-socket) covers the delivery contract —
-bounded per-subscriber queues, disconnect on overflow with a fresh snapshot on reconnect, and no
-`SessionOutput` (screen bytes stay attach-scoped).
+[protocol](../architecture/protocol/events.md#the-events-socket) covers the delivery contract:
+bounded queues for each subscriber, disconnect on overflow with a fresh snapshot on reconnect, and
+no `SessionOutput`, because screen bytes stay attach-scoped.

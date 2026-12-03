@@ -111,14 +111,17 @@ for await (const event of cloud.events()) {
   [every daemon in your config](./docs/guides/using-atc.md#opening-every-daemon-at-once) in one
   list.
 - **Targets:** Run sessions
-  [locally, in Docker, on imp microVMs or on Sprites](./docs/guides/configuration/targets.md). Imps
-  and sprites sleep when you stop their sessions, and reviving them wakes them where they left off.
+  [locally, in Docker, on imp microVMs (VMs that impd hosts) or on Sprites (persistent Linux VMs on Fly.io)](./docs/guides/configuration/targets.md).
+  Imps and sprites sleep when you stop their sessions, and reviving them wakes them where they left
+  off.
 - **MCP server:** Agents can spawn, read, message and unstick each other, over
   [stdio](./docs/guides/using-atc.md#agents-that-drive-agents) locally or over
   [HTTP with OAuth](./docs/guides/remote-mcp.md) for a hosted assistant.
-- **Events:** Every state change, message and note is [streamed](./docs/guides/events.md) to
-  `atc events` (add `--pretty` for one readable line per event), a socket, your hooks or a hosted
-  assistant's webhook, with a history you can resume from.
+- **Events:** Every state change, message and note streams to
+  [`atc events`, a socket and your daemon hooks](./docs/guides/events.md). Add `--pretty` to
+  `atc events` for one readable line per event. A hosted assistant can subscribe by
+  [webhook](./docs/architecture/remote/mcp-events.md) and resume from the
+  [event trail](./docs/architecture/protocol/events.md#the-event-trail).
 - **Workspaces:** Spawn a session on a [fresh clone](./docs/guides/configuration/workspaces.md) of
   any branch. Forget the session and atc cleans up after itself.
 - **Scoped access:** Each client sees only the
