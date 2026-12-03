@@ -4,7 +4,7 @@ import { BLOCK_BYTES, NO_TRANSCRIPT_CODE, RESPONSE_FIELDS } from './constants';
 import { parseLogListing } from './parse-log-listing';
 import type { LogFileEntry } from './parse-log-listing';
 import { parseTranscriptWindow } from './parse-transcript-window';
-import type { TranscriptWindow } from './types';
+import type { LogWindow } from './types';
 
 // The agent's home may be a link its owner set, but no folder below it may be. Each step enters a
 // folder and checks that the working directory is that folder's own place below its parent, so a
@@ -82,7 +82,7 @@ export interface LogHost {
     name: string,
     offset: number,
     length: number,
-  ) => Promise<TranscriptWindow | null>;
+  ) => Promise<LogWindow | null>;
 }
 
 // An error that holds no path and no output of the host, because a caller sees its message.

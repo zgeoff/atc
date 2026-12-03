@@ -1,6 +1,13 @@
 import { expect, test } from 'bun:test';
 import { randomBytes } from 'node:crypto';
-import { linkSync, mkdirSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  linkSync,
+  mkdirSync,
+  symlinkSync,
+  truncateSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { AgentAdapter, ExecutionProvider } from '@atc/plugin-api';
@@ -91,6 +98,19 @@ function setupTest() {
       buildMockAgentAdapter({ logFiles: buildTestLogSpec(remoteHome) }),
     ),
     unsupported: readService(buildStubLocalProvider(), buildMockAgentAdapter()),
+    growing: readService(
+      buildStubLocalProvider({
+        runCommand: (spec) => {
+          if (spec.argv[2] === READ_LOG_FILE_SCRIPT) {
+            appendFileSync(join(localFolder, `${agent}.jsonl`), 'x'.repeat(65_526));
+          }
+
+          return runLocalCommand(spec);
+        },
+      }),
+      buildMockAgentAdapter({ logFiles: buildTestLogSpec(localHome) }),
+      { maxExportBytes: 1000 },
+    ),
     small: readService(
       buildStubLocalProvider(),
       buildMockAgentAdapter({ logFiles: buildTestLogSpec(localHome) }),
@@ -401,6 +421,19 @@ test('it names the size when the archive passes the limit of an export', () => {
   expect(outcome).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { problem: 'export_too_large', size: expect.any(Number), limit: 1000 },
+  });
+});
+
+test('it counts the whole blocks it reads toward the limit of an export', () => {
+  const ctx = setupTest();
+
+  writeFileSync(join(ctx.localFolder, `${ctx.agent}.jsonl`), '{"text":1}');
+
+  const outcome = ctx.growing.exportSessionLog(ctx.session, 'owner', null);
+
+  expect(outcome).rejects.toMatchObject({
+    code: 'unsupported_operation',
+    data: { problem: 'export_too_large', size: 65_536, limit: 1000 },
   });
 });
 

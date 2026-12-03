@@ -31,6 +31,6 @@ export function makeGuestTranscriptReader(
       throw new Error(`reading ${path} on host ${host} failed: ${read.stderr.trim()}`);
     }
 
-    return window;
+    return { size: window.size, bytes: window.bytes };
   };
 }

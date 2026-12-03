@@ -281,7 +281,7 @@ async function readArchive(located: LocatedLogs, maxBytes: number): Promise<Uint
         throw new AtcError('host_unavailable', 'a log of the session went away during the export');
       }
 
-      readBytes += window.bytes.length;
+      readBytes += window.readBytes;
 
       if (readBytes > maxBytes) {
         throw buildTooLargeError(`the session's logs hold ${readBytes} bytes`, readBytes, maxBytes);

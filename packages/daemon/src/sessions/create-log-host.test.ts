@@ -104,7 +104,7 @@ test('it reads a window of a file below a folder', async () => {
     6,
   );
 
-  expect(window).toStrictEqual({ size: 23, bytes: Buffer.from('second') });
+  expect(window).toStrictEqual({ size: 23, bytes: Buffer.from('second'), readBytes: 23 });
 });
 
 test('it reads nothing of a file that is a link', async () => {
@@ -241,7 +241,7 @@ test('it reads the file it opened, never a pipe swapped in at its name', async (
     100,
   );
 
-  expect(window).toStrictEqual({ size: 7, bytes: Buffer.from('inside\n') });
+  expect(window).toStrictEqual({ size: 7, bytes: Buffer.from('inside\n'), readBytes: 7 });
 });
 
 test('it lists no file that has another hard link', async () => {
