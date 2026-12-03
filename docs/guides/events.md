@@ -50,8 +50,8 @@ When no atc daemon is running, `atc events` exits nonzero with a hint instead of
 the daemon closes the stream before it sends an event, `atc events` prints an error and exits
 nonzero, so a watch never mistakes a refused stream for a quiet one.
 
-`atc events --pretty` prints one aligned line per event in place of the raw JSON, for reading in a
-terminal:
+Add `--pretty` to read the stream in a terminal. You get one aligned line per event in place of the
+raw JSON, as in this sample.
 
 ```text
 14:02:11 added      rex-setup         idle     turn done
@@ -61,11 +61,11 @@ terminal:
 14:04:58 renamed    rex-setup         -> rex-pane-fix
 ```
 
-Each line shows the time it arrived, the event, the session name and a short tail. The feed hides
-`SessionOutput`, `SessionReplay`, `SessionResized` and `SessionDesync`, and prints a line that is
-not JSON as it came. On a terminal, blocked states and permission requests show in yellow and exited
-states dim, unless `NO_COLOR` is set, and each line is cut to the terminal width. Keep the raw form
-for `jq` and other programs.
+Each line shows the time it arrived, the event, the session name and a short tail. A session that
+needs you shows as `needs_you`. You never see `SessionOutput`, `SessionResized` or `SessionDesync`,
+and a line that is not JSON prints as it came. On a terminal, sessions that need you and permission
+requests show in yellow, exited states dim, and each line is cut to the terminal width. Set
+`NO_COLOR` to turn off the colour and the cut. Pipe the raw form into `jq` or another program.
 
 ## The events socket
 

@@ -37,10 +37,23 @@ test('it formats an added session with its state and last message', () => {
   );
 });
 
-test('it never prints the last detail', () => {
+test('it formats a state change with its state and last message and never its last detail', () => {
   const ctx = setupTest();
 
-  expect(ctx.run({ ev: 'SessionState', session: ctx.buildSession() })).not.toContain('secret');
+  expect(
+    ctx.run({
+      ev: 'SessionState',
+      session: ctx.buildSession({ state: 'working', lastMsg: 'Running tests' }),
+    }),
+  ).toBe('14:02:11 state      quay-setup        working  Running tests');
+});
+
+test('it shows a blocked session as needs_you', () => {
+  const ctx = setupTest();
+
+  expect(
+    ctx.run({ ev: 'SessionState', session: ctx.buildSession({ state: 'blocked', lastMsg: '' }) }),
+  ).toBe('14:02:11 state      quay-setup        needs_you');
 });
 
 test.each([
@@ -104,18 +117,16 @@ test('it resolves a permission by the session of its request', () => {
   );
 });
 
-test('it formats a note with its kind and text', () => {
-  const ctx = setupTest();
+test.each(['SessionNote', 'SessionReport'])(
+  'it formats %s as a report with its kind and text',
+  (ev) => {
+    const ctx = setupTest();
 
-  expect(
-    ctx.run({
-      ev: 'SessionNote',
-      sessionID: 's-quay',
-      kind: 'cause',
-      text: 'Counter never resets',
-    }),
-  ).toBe('14:02:11 note       s-quay            cause    Counter never resets');
-});
+    expect(ctx.run({ ev, sessionID: 's-quay', kind: 'cause', text: 'Counter never resets' })).toBe(
+      '14:02:11 report     s-quay            cause    Counter never resets',
+    );
+  },
+);
 
 test('it formats a message from its sender name', () => {
   const ctx = setupTest();
@@ -161,14 +172,63 @@ test('it formats inbox messages, notices and closures', () => {
   );
 });
 
-test.each(['SessionOutput', 'SessionReplay', 'SessionResized', 'SessionDesync'])(
-  'it hides %s',
-  (ev) => {
-    const ctx = setupTest();
+test.each(['SessionOutput', 'SessionResized', 'SessionDesync'])('it hides %s', (ev) => {
+  const ctx = setupTest();
 
-    expect(ctx.run({ ev, sessionID: 's-quay' })).toBeUndefined();
-  },
-);
+  expect(ctx.run({ ev, sessionID: 's-quay' })).toBeUndefined();
+});
+
+test('it formats a message whose sender is an object by its name', () => {
+  const ctx = setupTest();
+
+  expect(
+    ctx.run({
+      ev: 'InboxMessage',
+      sessionID: 's-quay',
+      from: { kind: 'owner', name: 'dana' },
+      text: 'Hello',
+    }),
+  ).toBe('14:02:11 inbox      s-quay            from dana: Hello');
+
+  expect(
+    ctx.run({ ev: 'InboxMessage', sessionID: 's-quay', from: { kind: 'local' }, text: 'Hi' }),
+  ).toBe('14:02:11 inbox      s-quay            from local: Hi');
+});
+
+test('it shows an inline session name over a cached older name', () => {
+  const ctx = setupTest();
+
+  ctx.run({ ev: 'SessionAdded', session: ctx.buildSession({ name: 'cove' }) });
+
+  expect(ctx.run({ ev: 'SessionState', session: ctx.buildSession({ name: 'bay' }) })).toBe(
+    '14:02:11 state      bay               idle     turn done',
+  );
+});
+
+test('it shows the session of an unknown event that carries its id as s', () => {
+  const ctx = setupTest();
+
+  expect(
+    ctx.run(
+      Object.fromEntries([
+        ['ev', 'Wobbled'],
+        ['s', 's-9'],
+      ]),
+    ),
+  ).toBe('14:02:11 wobbled    s-9');
+});
+
+test('it keeps the full name of an unknown event that starts with a known group', () => {
+  const ctx = setupTest();
+
+  expect(ctx.run({ ev: 'InboxArchived', sessionID: 's-9' })).toBe('14:02:11 inboxarchived s-9');
+});
+
+test('it shows a replay event as an unknown event', () => {
+  const ctx = setupTest();
+
+  expect(ctx.run({ ev: 'SessionReplay', sessionID: 's-9' })).toBe('14:02:11 replay     s-9');
+});
 
 test('it formats an unknown event by its lowercased name and session', () => {
   const ctx = setupTest();
@@ -193,12 +253,41 @@ test('it flattens newlines in a tail into spaces', () => {
   ).toContain('one two three');
 });
 
+test('it replaces carriage returns and escape sequences with spaces', () => {
+  const ctx = setupTest();
+
+  const line = ctx.run({
+    ev: 'SessionNote',
+    sessionID: 's-quay',
+    kind: 'cause',
+    text: 'one\rtwo \u001B[31mred\u001B[0m',
+  });
+
+  expect(line).toBe('14:02:11 report     s-quay            cause    one two  [31mred [0m');
+});
+
+test('it cuts the line to the width without splitting a surrogate pair', () => {
+  const ctx = setupTest();
+
+  expect(ctx.run({ ev: 'SessionRemoved', sessionID: '🌊🌊🌊' }, { color: false, width: 21 })).toBe(
+    '14:02:11 removed    🌊',
+  );
+});
+
 test('it cuts the line to the width', () => {
   const ctx = setupTest();
 
   expect(
     ctx.run({ ev: 'SessionAdded', session: ctx.buildSession() }, { color: false, width: 21 }),
   ).toBe('14:02:11 added      q');
+});
+
+test('it keeps a state tail inside the width', () => {
+  const ctx = setupTest();
+
+  expect(
+    ctx.run({ ev: 'SessionState', session: ctx.buildSession() }, { color: false, width: 56 }),
+  ).toBe('14:02:11 state      quay-setup        idle     turn done');
 });
 
 test('it cuts a coloured line by its visible characters', () => {
@@ -212,24 +301,37 @@ test('it cuts a coloured line by its visible characters', () => {
   ).toBe('\u001B[33m14:02:11 s\u001B[0m');
 });
 
-test('it colours blocked states and permission requests yellow and exited states dim', () => {
+test('it colours a state that needs you yellow', () => {
   const ctx = setupTest();
-  const color = { color: true };
 
   expect(
-    ctx.run({ ev: 'SessionState', session: ctx.buildSession({ state: 'blocked' }) }, color),
-  ).toStartWith('\u001B[33m');
+    ctx.run(
+      { ev: 'SessionState', session: ctx.buildSession({ state: 'blocked', lastMsg: 'Allow?' }) },
+      { color: true },
+    ),
+  ).toBe('\u001B[33m14:02:11 state      quay-setup        needs_you Allow?\u001B[0m');
+});
+
+test('it colours a permission request yellow', () => {
+  const ctx = setupTest();
 
   expect(
     ctx.run(
       { ev: 'PermissionRequested', request: 'r-2', sessionID: 's-quay', message: 'ok?' },
-      color,
+      { color: true },
     ),
-  ).toStartWith('\u001B[33m');
+  ).toBe('\u001B[33m14:02:11 permission s-quay            asks     ok?\u001B[0m');
+});
+
+test('it dims an exited state', () => {
+  const ctx = setupTest();
 
   expect(
-    ctx.run({ ev: 'SessionState', session: ctx.buildSession({ state: 'exited' }) }, color),
-  ).toStartWith('\u001B[2m');
+    ctx.run(
+      { ev: 'SessionState', session: ctx.buildSession({ state: 'exited', lastMsg: 'bye' }) },
+      { color: true },
+    ),
+  ).toBe('\u001B[2m14:02:11 state      quay-setup        exited   bye\u001B[0m');
 });
 
 test('it adds no escapes when colour is off', () => {

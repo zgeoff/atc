@@ -84,21 +84,27 @@ test('it exits nonzero with a hint when no daemon listens', async () => {
 
 test('it prints one formatted line per event in pretty mode, across split chunks', async () => {
   const ctx = setupTest();
+  const firstLine = Promise.withResolvers<void>();
 
   const listener = Bun.listen({
     unix: ctx.socketPath,
     socket: {
       open(socket) {
         socket.write(
-          '{"ev":"SessionAdded","session":{"id":"s-1","name":"cove-work","state":"idle",',
+          '{"ev":"SessionRemoved","sessionID":"s-1"}\n{"ev":"SessionAdded","session":{"id":"s-1","name":"cove-work","state":"idle",',
         );
 
         socket.flush();
 
-        setTimeout(() => {
-          socket.write('"lastMsg":"ready"}}\n{"ev":"SessionOutput","sessionID":"s-1"}\nnot json\n');
+        void (async () => {
+          await firstLine.promise;
+
+          socket.write(
+            '"lastMsg":"ready"}}\n{"ev":"SessionOutput","sessionID":"s-1"}\n\nnot json\n',
+          );
+
           socket.end();
-        }, 20);
+        })();
       },
       data() {},
     },
@@ -110,10 +116,17 @@ test('it prints one formatted line per event in pretty mode, across split chunks
 
   await runEvents(true, {
     ...ctx,
+    writeOut: (buf) => {
+      ctx.writeOut(buf);
+      firstLine.resolve();
+    },
     line: { color: false },
     now: () => new Date(2026, 0, 5, 8, 0, 1),
   });
 
-  expect(ctx.out.join('')).toBe('08:00:01 added      cove-work         idle     ready\nnot json\n');
+  expect(ctx.out.join('')).toBe(
+    '08:00:01 removed    s-1\n08:00:01 added      cove-work         idle     ready\n\nnot json\n',
+  );
+
   expect(ctx.exit).not.toHaveBeenCalled();
 });

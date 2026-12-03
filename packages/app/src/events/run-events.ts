@@ -1,4 +1,5 @@
 import { eventsSocketPath } from '@atc/config';
+import { buildEventLineOptions } from './build-event-line-options';
 import { buildEventLineState } from './build-event-line-state';
 import type { EventLineOptions } from './types';
 import { updateEventFeed } from './update-event-feed';
@@ -72,7 +73,7 @@ export async function runEvents(pretty = false, io: EventsIO = processIO): Promi
 
 function makePrettyWriter(io: EventsIO): (buf: Buffer) => void {
   const state = buildEventLineState();
-  const options = io.line ?? readLineOptions();
+  const options = io.line ?? buildEventLineOptions(readTerminal());
 
   const decoder = new TextDecoder();
 
@@ -86,10 +87,7 @@ function makePrettyWriter(io: EventsIO): (buf: Buffer) => void {
     pending = lines.pop() ?? '';
 
     for (const line of lines) {
-      const formatted =
-        line === ''
-          ? undefined
-          : updateEventFeed(line, state, (io.now ?? (() => new Date()))(), options);
+      const formatted = updateEventFeed(line, state, (io.now ?? (() => new Date()))(), options);
 
       if (formatted !== undefined) {
         io.writeOut(Buffer.from(`${formatted}\n`));
@@ -98,11 +96,10 @@ function makePrettyWriter(io: EventsIO): (buf: Buffer) => void {
   };
 }
 
-function readLineOptions(): EventLineOptions {
-  const isTTY = process.stdout.isTTY;
-
+function readTerminal() {
   return {
-    color: isTTY && process.env['NO_COLOR'] === undefined,
-    ...(isTTY ? { width: process.stdout.columns } : {}),
+    isTTY: process.stdout.isTTY,
+    columns: process.stdout.columns,
+    noColor: process.env['NO_COLOR'] !== undefined,
   };
 }

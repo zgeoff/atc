@@ -7,7 +7,6 @@ import type { EventLineOptions, EventLineState, EventRecord } from './types';
 
 const HIDDEN_EVENTS: ReadonlySet<string> = new Set([
   'SessionOutput',
-  'SessionReplay',
   'SessionResized',
   'SessionDesync',
 ]);
@@ -37,12 +36,12 @@ export function formatEventLine(
     formatTail(ev, event),
   ]
     .join(' ')
-    .replaceAll(/\r?\n/gu, ' ')
+    .replaceAll(/\r\n|\p{Cc}/gu, ' ')
     .trimEnd();
 
-  const cut = options.width === undefined ? text : text.slice(0, options.width);
+  const cut = options.width === undefined ? text : cutToWidth(text, options.width);
 
-  return options.color ? paint(cut, ev, event) : cut;
+  return options.color ? renderColoredLine(cut, ev, event) : cut;
 }
 
 function pickSessionID(event: EventRecord, state: EventLineState): string | undefined {
@@ -64,7 +63,7 @@ function getSessionName(
   const session = findEventSession(event);
   const inlineName = session && findEventString(session, 'name');
 
-  return state.names.get(sessionID) ?? inlineName ?? sessionID;
+  return inlineName ?? state.names.get(sessionID) ?? sessionID;
 }
 
 function formatClock(now: Date): string {
@@ -74,69 +73,112 @@ function formatClock(now: Date): string {
 }
 
 function formatEventName(ev: string): string {
-  const name = ev.replace(/^Session/u, '');
-  const group = /^(?<group>Permission|Inbox)/u.exec(name)?.groups?.['group'];
-
-  return (group ?? name).toLowerCase();
+  return match(ev)
+    .with('PermissionRequested', 'PermissionResolved', () => 'permission')
+    .with('InboxMessage', 'InboxNotice', 'InboxClosed', () => 'inbox')
+    .with('SessionNote', 'SessionReport', () => 'report')
+    .otherwise(() => ev.replace(/^Session/u, '').toLowerCase());
 }
 
 const WORD_COLUMN_WIDTH = 8;
 
 function formatTail(ev: string, event: EventRecord): string {
   const session = findEventSession(event);
-  const text = (key: string): string => findEventString(event, key) ?? '';
 
   return match(ev)
     .with('SessionAdded', 'SessionState', () => {
       const state = session && findEventString(session, 'state');
       const lastMsg = session && findEventString(session, 'lastMsg');
 
-      return `${(state ?? '').padEnd(WORD_COLUMN_WIDTH)} ${lastMsg ?? ''}`;
+      return `${formatStateName(state ?? '').padEnd(WORD_COLUMN_WIDTH)} ${lastMsg ?? ''}`;
     })
-    .with('SessionRenamed', () => `-> ${text('name')}`)
-    .with('PermissionRequested', () => `${'asks'.padEnd(WORD_COLUMN_WIDTH)} ${text('message')}`)
-    .with('PermissionResolved', () => text('decision'))
-    .with('SessionNote', () => `${text('kind').padEnd(WORD_COLUMN_WIDTH)} ${text('text')}`)
+    .with('SessionRenamed', () => `-> ${getEventText(event, 'name')}`)
+    .with(
+      'PermissionRequested',
+      () => `${'asks'.padEnd(WORD_COLUMN_WIDTH)} ${getEventText(event, 'message')}`,
+    )
+    .with('PermissionResolved', () => getEventText(event, 'decision'))
+    .with(
+      'SessionNote',
+      'SessionReport',
+      () =>
+        `${getEventText(event, 'kind').padEnd(WORD_COLUMN_WIDTH)} ${getEventText(event, 'text')}`,
+    )
     .with('SessionMessage', () => {
       const answer = findEventString(event, 'answerPreview');
 
       return answer === undefined
-        ? `from ${getSenderName(event)}: ${text('textPreview')}`
+        ? `from ${getSenderName(event)}: ${getEventText(event, 'textPreview')}`
         : `answered: ${answer}`;
     })
-    .with('InboxMessage', () => `from ${getSenderName(event)}: ${text('text')}`)
+    .with('InboxMessage', () => `from ${getSenderName(event)}: ${getEventText(event, 'text')}`)
     .with('InboxNotice', () =>
-      text('status') === 'answered'
-        ? `answered: ${text('answer')}`
-        : `unanswered (${text('reason')})`,
+      getEventText(event, 'status') === 'answered'
+        ? `answered: ${getEventText(event, 'answer')}`
+        : `unanswered (${getEventText(event, 'reason')})`,
     )
-    .with('InboxClosed', () => `closed (${text('reason')})`)
+    .with('InboxClosed', () => `closed (${getEventText(event, 'reason')})`)
     .otherwise(() => '');
+}
+
+function formatStateName(state: string): string {
+  return state === 'blocked' ? 'needs_you' : state;
+}
+
+function getEventText(event: EventRecord, key: string): string {
+  return findEventString(event, key) ?? '';
 }
 
 function getSenderName(event: EventRecord): string {
   const sender = event['sender'];
   const senderName = isEventRecord(sender) ? findEventString(sender, 'name') : undefined;
 
-  return senderName ?? findEventString(event, 'from') ?? '';
+  return senderName ?? formatParty(event['from']);
+}
+
+function formatParty(from: unknown): string {
+  if (typeof from === 'string') {
+    return from;
+  }
+
+  if (!isEventRecord(from)) {
+    return '';
+  }
+
+  return (
+    findEventString(from, 'name') ??
+    findEventString(from, 'session') ??
+    findEventString(from, 'client') ??
+    findEventString(from, 'kind') ??
+    'unknown'
+  );
+}
+
+const GRAPHEME_SEGMENTER = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+function cutToWidth(text: string, width: number): string {
+  const segments = Array.from(GRAPHEME_SEGMENTER.segment(text), (part) => part.segment);
+
+  return segments.slice(0, width).join('');
 }
 
 const YELLOW = '\u001B[33m';
 const DIM = '\u001B[2m';
 const RESET = '\u001B[0m';
 
-function paint(line: string, ev: string, event: EventRecord): string {
+function renderColoredLine(line: string, ev: string, event: EventRecord): string {
   const session = findEventSession(event);
   const state = session && findEventString(session, 'state');
+  const isStateEvent = ev === 'SessionState' || ev === 'SessionAdded';
 
   if (
     ev === 'PermissionRequested' ||
-    ((ev === 'SessionState' || ev === 'SessionAdded') && state === 'blocked')
+    (isStateEvent && formatStateName(state ?? '') === 'needs_you')
   ) {
     return `${YELLOW}${line}${RESET}`;
   }
 
-  if ((ev === 'SessionState' || ev === 'SessionAdded') && state === 'exited') {
+  if (isStateEvent && state === 'exited') {
     return `${DIM}${line}${RESET}`;
   }
 
