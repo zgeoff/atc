@@ -66,7 +66,26 @@ const OUTPUT_SCHEMA = z.object({
   output: z.unknown().optional(),
 });
 
-const REASONING_SCHEMA = z.object({ type: z.literal('reasoning'), summary: z.array(z.unknown()) });
+const SEARCH_CALL_SCHEMA = z.object({
+  type: z.literal('web_search_call'),
+  id: z.string().optional(),
+  action: z.unknown().optional(),
+});
+
+const SHELL_CALL_SCHEMA = z.object({
+  type: z.literal('local_shell_call'),
+  id: z.string().optional(),
+  call_id: z.string().nullish(),
+  action: z.unknown().optional(),
+});
+
+// The text of the reasoning is in content when the model returned it, and the summary is a
+// shorter account that may be empty.
+const REASONING_SCHEMA = z.object({
+  type: z.literal('reasoning'),
+  summary: z.array(z.unknown()).default([]),
+  content: z.array(z.unknown()).nullish(),
+});
 
 interface ParsedItem {
   readonly role: 'user' | 'assistant';
@@ -117,12 +136,49 @@ function parseItem(payload: Record<string, unknown>): ParsedItem | null {
     };
   }
 
+  const search = SEARCH_CALL_SCHEMA.safeParse(payload);
+
+  if (search.success) {
+    return {
+      role: 'assistant',
+      blocks: [
+        {
+          type: 'tool_use',
+          id: search.data.id ?? '',
+          name: 'web_search',
+          input: JSON.stringify(search.data.action ?? {}),
+        },
+      ],
+    };
+  }
+
+  const shell = SHELL_CALL_SCHEMA.safeParse(payload);
+
+  if (shell.success) {
+    return {
+      role: 'assistant',
+      blocks: [
+        {
+          type: 'tool_use',
+          id: shell.data.call_id ?? shell.data.id ?? '',
+          name: 'local_shell',
+          input: JSON.stringify(shell.data.action ?? {}),
+        },
+      ],
+    };
+  }
+
   const reasoning = REASONING_SCHEMA.safeParse(payload);
 
   if (reasoning.success) {
+    const full = collectText(reasoning.data.content);
+
     return {
       role: 'assistant',
-      blocks: collectText(reasoning.data.summary).map((text) => ({ type: 'thinking', text })),
+      blocks: (full.length > 0 ? full : collectText(reasoning.data.summary)).map((text) => ({
+        type: 'thinking',
+        text,
+      })),
     };
   }
 

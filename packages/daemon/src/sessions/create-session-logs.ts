@@ -9,6 +9,7 @@ import { createLogHost } from './create-log-host';
 import type { LogFolder, LogHost } from './create-log-host';
 import type { SessionManager } from './create-session-manager';
 import { loadFullTranscriptPage } from './load-full-transcript-page';
+import { makeStoredOutputExpander } from './make-stored-output-expander';
 import { parseLogCursor } from './parse-log-cursor';
 import { readGuestLayout } from './read-guest-layout';
 import { isLogSessionID, readSessionLogFiles } from './read-session-log-files';
@@ -162,6 +163,9 @@ export function createSessionLogs(deps: SessionLogsDeps): SessionLogs {
           };
         }
 
+        const readWindow = (name: string, offset: number, length: number) =>
+          located.host.readWindow(located.where, name, offset, length);
+
         const page = await loadFullTranscriptPage({
           logs: located.files.flatMap((file) =>
             file.thread === null ? [] : [{ name: file.name, size: file.size, thread: file.thread }],
@@ -170,8 +174,15 @@ export function createSessionLogs(deps: SessionLogsDeps): SessionLogs {
           limit,
           maxBytes: FULL_PAGE_MAX_BYTES,
           parseLine: spec.parseFullLine,
-          readWindow: (name, offset, length) =>
-            located.host.readWindow(located.where, name, offset, length),
+          expandRow:
+            spec.findStoredOutput === undefined
+              ? undefined
+              : makeStoredOutputExpander({
+                  findStoredOutput: spec.findStoredOutput,
+                  files: located.files,
+                  readWindow,
+                }),
+          readWindow,
         });
 
         return {

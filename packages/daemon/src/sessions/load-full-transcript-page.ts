@@ -18,6 +18,9 @@ export interface FullPageRequest {
   readonly limit: number;
   readonly maxBytes: number;
   readonly parseLine: (line: string, thread: string) => FullTranscriptRow | null;
+
+  // Fills in a row that keeps only a preview of what it reports.
+  readonly expandRow?: ((row: FullTranscriptRow) => Promise<FullTranscriptRow>) | undefined;
   readonly readWindow: (
     name: string,
     offset: number,
@@ -120,9 +123,14 @@ export async function loadFullTranscriptPage(req: FullPageRequest): Promise<Full
 
         const wasSkipping = isSkipping;
 
-        const row = wasSkipping
+        const parsedRow = wasSkipping
           ? buildOmittedRow(log.thread, skippedBytes + lineBytes)
           : req.parseLine(decoder.decode(chunk.subarray(startOfLine, newline)), log.thread);
+
+        const row =
+          parsedRow === null || req.expandRow === undefined
+            ? parsedRow
+            : await req.expandRow(parsedRow);
 
         isSkipping = false;
         skippedBytes = 0;

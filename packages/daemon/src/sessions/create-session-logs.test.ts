@@ -461,3 +461,23 @@ test('it names the size when the logs pass the limit of an export', async () => 
     data: { problem: 'export_too_large', size: 73_400_320 },
   });
 });
+
+test('it reads the stored result that a tool result line only previews', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(join(ctx.localFolder, ctx.agent, 'results'), { recursive: true });
+  writeFileSync(join(ctx.localFolder, ctx.agent, 'results', 'big-1.txt'), 'the whole result');
+
+  writeFileSync(
+    join(ctx.localFolder, `${ctx.agent}.jsonl`),
+    '{"result":"stored results/big-1.txt"}\n',
+  );
+
+  const read = await ctx.local.loadFullTranscript(ctx.session, 'owner', null, 50);
+
+  invariant(typeof read !== 'string', 'expected a page');
+
+  expect(read.rows.map((row) => row.blocks)).toStrictEqual([
+    [{ type: 'tool_result', toolUseID: 't-1', text: 'the whole result', isError: false }],
+  ]);
+});

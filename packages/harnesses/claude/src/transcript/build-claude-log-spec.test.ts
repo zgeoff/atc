@@ -92,3 +92,44 @@ test.each([
 
   expect(ctx.spec.findThread(name, 'sess-1.jsonl')).toBe(thread);
 });
+
+test.each([
+  ['a Bedrock call', 'tool-results/toolu_bdrk_01AbCdEfGh.json', true],
+  ['a Bedrock call whose id spells a key', 'tool-results/toolu_bdrk_01KeYabc.txt', true],
+  ['a call with a path in it', 'tool-results/toolu_bdrk_01/../x.json', false],
+])('it allows the tool result of %s: %s', (_label, name, allowed) => {
+  const ctx = setupTest();
+
+  expect(ctx.spec.isSiblingLog(name)).toBe(allowed);
+});
+
+test('it finds the stored result that a persisted preview names', () => {
+  const ctx = setupTest();
+
+  const text = [
+    '<persisted-output>',
+    'Output too large (182.9KB). Full output saved to:',
+    '/home/pat/.claude/projects/-work/sess-1/tool-results/toolu_bdrk_01AbC.json',
+    '',
+    'Preview (first 2KB):',
+    '[',
+  ].join('\n');
+
+  expect(ctx.spec.findStoredOutput?.(text)).toBe('tool-results/toolu_bdrk_01AbC.json');
+});
+
+test.each([
+  ['plain text', 'the build passed'],
+  [
+    'a preview of a file outside the tool results',
+    '<persisted-output>\nOutput too large (1MB). Full output saved to:\n/home/pat/.claude/.credentials.json\n',
+  ],
+  [
+    'a preview of a name the log does not allow',
+    '<persisted-output>\nOutput too large (1MB). Full output saved to:\n/x/tool-results/auth.json\n',
+  ],
+])('it finds no stored result in %s', (_label, text) => {
+  const ctx = setupTest();
+
+  expect(ctx.spec.findStoredOutput?.(text)).toBeNull();
+});

@@ -152,6 +152,11 @@ export interface SessionLogSpec {
   readonly findThread: (relativeName: string, mainLogName: string) => string | null;
 
   readonly parseFullLine: (line: string, thread: string) => FullTranscriptRow | null;
+
+  // The name, relative to the sibling folder, of the file that holds the full text of a tool result
+  // whose log line keeps only a preview; null when the text names none. The name must pass
+  // isSiblingLog, so a name the log reports reaches no other file.
+  readonly findStoredOutput?: (resultText: string) => string | null;
 }
 
 export interface HostFiles {
