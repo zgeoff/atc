@@ -173,7 +173,7 @@ test('it refuses a download that lacks a binary the checksum file lists', async 
       checksumsDigest: digest,
       env: { ...process.env, PATH: `${ctx.bin}:${process.env['PATH'] ?? ''}` },
     }),
-  ).rejects.toThrowWithMessage(Error, /lists atc-linux-arm64, which the download lacks/u);
+  ).rejects.toThrow(/lists atc-linux-arm64, which the download lacks/u);
 
   expect(existsSync(ctx.calls)).toBeFalse();
 });
@@ -191,7 +191,7 @@ test('it refuses a checkout whose dist holds no binary', () => {
       checksumsDigest: Bun.SHA256.hash('', 'hex'),
       env: { ...process.env, PATH: `${ctx.bin}:${process.env['PATH'] ?? ''}` },
     }),
-  ).rejects.toThrowWithMessage(Error, /no binaries match dist\/atc-\*/u);
+  ).rejects.toThrow(/no binaries match dist\/atc-\*/u);
 });
 
 test('it refuses a checksum file that is not the one the build job output', async () => {
@@ -208,7 +208,7 @@ test('it refuses a checksum file that is not the one the build job output', asyn
       checksumsDigest: Bun.SHA256.hash('another file', 'hex'),
       env: { ...process.env, PATH: `${ctx.bin}:${process.env['PATH'] ?? ''}` },
     }),
-  ).rejects.toThrowWithMessage(Error, /dist\/SHA256SUMS does not match the digest/u);
+  ).rejects.toThrow(/dist\/SHA256SUMS does not match the digest/u);
 
   expect(existsSync(ctx.calls)).toBeFalse();
 });
@@ -229,7 +229,7 @@ test('it refuses a binary that differs from its line in the checksum file', asyn
       checksumsDigest: digest,
       env: { ...process.env, PATH: `${ctx.bin}:${process.env['PATH'] ?? ''}` },
     }),
-  ).rejects.toThrowWithMessage(Error, /dist\/atc-linux-x64 does not match its line/u);
+  ).rejects.toThrow(/dist\/atc-linux-x64 does not match its line/u);
 
   expect(existsSync(ctx.calls)).toBeFalse();
 });
@@ -276,7 +276,7 @@ test('it fails and names an older release that lacks binaries, after it ships th
       checksumsDigest: digest,
       env: { ...process.env, PATH: `${ctx.bin}:${process.env['PATH'] ?? ''}` },
     }),
-  ).rejects.toThrowWithMessage(Error, /^@zgeoff\/atc@4\.1\.0 lack binaries/u);
+  ).rejects.toThrow(/^@zgeoff\/atc@4\.1\.0 lack binaries/u);
 
   expect(readFileSync(ctx.calls, 'utf8').split('\n')[2]).toBe('@zgeoff/atc@4.2.0');
 });
