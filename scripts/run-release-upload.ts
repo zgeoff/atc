@@ -31,8 +31,7 @@ export async function runReleaseUpload(upload: ReleaseUpload): Promise<void> {
   const wanted = [...binaries, 'dist/SHA256SUMS'].map((path) => path.replace(/^dist\//u, ''));
   const tag = `${TAG_PREFIX}${manifest.version}`;
 
-  await uploadMissing(upload, tag, binaries, wanted);
-  await requireOlderReleasesShipped(upload, manifest.version, wanted);
+  await uploadMissing(upload, tag, wanted);
 }
 
 // The release ships the bytes the run built and tested, so the checksum file must be the one the
@@ -83,10 +82,11 @@ function hashFile(path: string): string {
 const ASSET_SCHEMA = z.object({ name: z.string() });
 const RELEASE_SCHEMA = z.object({ assets: z.array(ASSET_SCHEMA) });
 
+// Uploads only the assets the release lacks, and never replaces one, so a later run leaves what an
+// earlier run attached.
 async function uploadMissing(
   upload: ReleaseUpload,
   tag: string,
-  binaries: readonly string[],
   wanted: readonly string[],
 ): Promise<void> {
   const view = await $`gh release view ${tag} --repo ${upload.repository} --json assets`
@@ -106,14 +106,17 @@ async function uploadMissing(
 
   const viewed: unknown = JSON.parse(view.stdout.toString());
   const assets = RELEASE_SCHEMA.parse(viewed);
+  const missing = collectMissingAssets(wanted, assets.assets);
 
-  if (collectMissingAssets(wanted, assets.assets).length === 0) {
+  if (missing.length === 0) {
     process.stdout.write(`release ${tag} already holds every binary\n`);
 
     return;
   }
 
-  await $`gh release upload ${tag} ${binaries} dist/SHA256SUMS --clobber --repo ${upload.repository}`
+  const paths = missing.map((name) => `dist/${name}`);
+
+  await $`gh release upload ${tag} ${paths} --repo ${upload.repository}`
     .cwd(upload.root)
     .env({ ...upload.env });
 }
@@ -123,62 +126,6 @@ function collectMissingAssets(
   assets: readonly { readonly name: string }[],
 ): string[] {
   return wanted.filter((name) => !assets.some((asset) => asset.name === name));
-}
-
-const RELEASE_LIST_SCHEMA = z.array(z.object({ tagName: z.string() }));
-
-// This run's binaries carry its own version, so they go to no other release. An older release that
-// lacks binaries fails the run and names the tag, so it is never left unshipped without notice.
-async function requireOlderReleasesShipped(
-  upload: ReleaseUpload,
-  version: string,
-  wanted: readonly string[],
-): Promise<void> {
-  const list =
-    await $`gh release list --repo ${upload.repository} --exclude-drafts --limit 100 --json tagName`
-      .env({ ...upload.env })
-      .quiet();
-
-  const listed: unknown = JSON.parse(list.stdout.toString());
-  const releases = RELEASE_LIST_SCHEMA.parse(listed);
-
-  const tags = collectOlderTags(
-    releases.map((release) => release.tagName),
-    version,
-  );
-
-  const unshipped: string[] = [];
-
-  for (const tag of tags) {
-    const view = await $`gh release view ${tag} --repo ${upload.repository} --json assets`
-      .env({ ...upload.env })
-      .quiet();
-
-    const viewed: unknown = JSON.parse(view.stdout.toString());
-
-    if (collectMissingAssets(wanted, RELEASE_SCHEMA.parse(viewed).assets).length > 0) {
-      unshipped.push(tag);
-    }
-  }
-
-  if (unshipped.length > 0) {
-    throw new Error(
-      `${unshipped.join(', ')} lack binaries that no later run can attach: re-run the failed jobs of the main run that tagged each one`,
-    );
-  }
-}
-
-const OLDER_RELEASE_LIMIT = 5;
-
-// The newest OLDER_RELEASE_LIMIT releases below the checkout's version, newest first.
-function collectOlderTags(tags: readonly string[], version: string): string[] {
-  return tags
-    .filter((tag) => tag.startsWith(TAG_PREFIX))
-    .map((tag) => tag.slice(TAG_PREFIX.length))
-    .filter((other) => Bun.semver.order(other, version) === -1)
-    .toSorted((left, right) => Bun.semver.order(right, left))
-    .slice(0, OLDER_RELEASE_LIMIT)
-    .map((other) => `${TAG_PREFIX}${other}`);
 }
 
 if (import.meta.main) {

@@ -85,12 +85,10 @@ jobs:
   # release job succeeded, and ships nothing when the release holds every binary already. A run
   # that tagged and then failed in the release job therefore ships on the re-run of that job, which
   # sees the tag and reports no new release. The binaries carry their version, so no run ships to
-  # another version's release: the script fails the run and names each of the 5 newest older
-  # releases that lacks a binary, and the re-run of the failed jobs of the run that tagged it ships
-  # that release. The gateway's own releases ship nothing: its binary ships with atc's. A newer
-  # run's ship waits for this one to end, and queue: max keeps every waiting run, where the default
-  # would replace a waiting one. Each step replaces what a failed run left, so a re-run of a failed
-  # job is safe.
+  # another version's release. The gateway's own releases ship nothing: its binary ships with
+  # atc's. A newer run's ship waits for this one to end, and queue: max keeps every waiting run,
+  # where the default would replace a waiting one. The upload attaches only the binaries the
+  # release lacks and replaces none, so a re-run of a failed job is safe.
   ship-release:
     needs: [pick-tests, checks, binaries, release]
     if: >-
