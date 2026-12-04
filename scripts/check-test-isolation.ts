@@ -25,7 +25,7 @@ async function main(): Promise<void> {
 
   try {
     const home = join(outer, 'home');
-    const run = join(outer, 'runtime');
+    const run = join(outer, 'run');
     const bin = join(outer, 'bin');
     const claudeCalls = join(outer, 'claude-calls');
     const canaries = buildCanaryPaths(home, run);
@@ -45,7 +45,7 @@ async function main(): Promise<void> {
 
     const before = readSnapshot(canaries, watched);
 
-    const exitCode = await runGate(gate, outer, bin);
+    const exitCode = await runGate(gate, home, run, bin);
 
     if (existsSync(claudeCalls)) {
       console.error(
@@ -176,9 +176,7 @@ function readSnapshot(canaries: readonly string[], watched: readonly string[]): 
   return [...lines, ...paths.toSorted()];
 }
 
-function runGate(gate: readonly string[], outer: string, bin: string): Promise<number> {
-  const home = join(outer, 'home');
-  const run = join(outer, 'runtime');
+function runGate(gate: readonly string[], home: string, run: string, bin: string): Promise<number> {
   const { ATC_TEST_HOME: _testHome, ...inherited } = process.env;
   const hostHome = inherited['HOME'] ?? home;
 
@@ -187,9 +185,6 @@ function runGate(gate: readonly string[], outer: string, bin: string): Promise<n
   // from the canary home.
   const env = {
     ...inherited,
-
-    // with-test-home.sh then runs the suite in the home that holds the canaries
-    ATC_TEST_HOME_ROOT: outer,
     MISE_CONFIG_DIR:
       inherited['MISE_CONFIG_DIR'] ??
       join(inherited['XDG_CONFIG_HOME'] ?? join(hostHome, '.config'), 'mise'),

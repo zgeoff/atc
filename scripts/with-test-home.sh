@@ -12,9 +12,6 @@
 # On exit it kills each process still running in the directory and removes the
 # directory, and at start it does the same for each directory of a run that a
 # kill stopped.
-# With ATC_TEST_HOME_ROOT set to an existing directory, it uses that directory's home and runtime
-# folders in place of a fresh one, and leaves the directory for its owner to remove. The test
-# isolation check sets it, so its canary files sit in the home the suite runs in.
 # It also sets ATC_CLI_ENTRY and ATC_GATEWAY_ENTRY to the source entries of
 # the atc and atc-gateway commands, so a shared test helper that runs either
 # finds it without knowing where the app package sits.
@@ -34,14 +31,8 @@ if [ -f "$repo/scripts/remove-stale-test-homes.ts" ]; then
     echo 'with-test-home: the sweep of stale test homes failed; this run goes on' >&2
 fi
 
-if [ -n "${ATC_TEST_HOME_ROOT:-}" ]; then
-  root="$ATC_TEST_HOME_ROOT"
-  owned=0
-else
-  root=$(mktemp -d "${tmp%/}/atc-test-home-XXXXXX")
-  echo "$$" > "$root/owner.pid"
-  owned=1
-fi
+root=$(mktemp -d "${tmp%/}/atc-test-home-XXXXXX")
+echo "$$" > "$root/owner.pid"
 
 # A daemon or agent stand-in that a test failed to stop holds the run's
 # ATC_TEST_HOME, and dies with the run.
@@ -49,9 +40,7 @@ remove_root() {
   if [ -f "$repo/scripts/stop-test-home-processes.ts" ]; then
     bun "$repo/scripts/stop-test-home-processes.ts" "$root" || true
   fi
-  if [ "$owned" -eq 1 ]; then
-    rm -rf "$root"
-  fi
+  rm -rf "$root"
 }
 trap remove_root EXIT
 
@@ -81,7 +70,6 @@ export CODEX_HOME="$root/home/.codex"
 export ATC_TEST_HOME="$root"
 export ATC_CLI_ENTRY="$repo/packages/app/src/cli.ts"
 export ATC_GATEWAY_ENTRY="$repo/packages/app/src/gateway.ts"
-unset ATC_TEST_HOME_ROOT
 unset ATC_SESSION_ID ATC_SOCKET ATC_BRIDGE ATC_OUTBOX ATC_SESSION_RECORD AUTO_MODE_SCOPE_FILE CLAUDE_CONFIG_DIR
 unset CODEX_THREAD_ID CODEX_SESSION_ID CODEX_TOOL_CALL_ID
 
