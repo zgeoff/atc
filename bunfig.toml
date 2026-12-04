@@ -36,6 +36,8 @@ minimumReleaseAgeExcludes = [
   "@zgeoff/std",
   "@zgeoff/storyboard",
   "@zgeoff/testing",
+  # cross-spawn 7.1.1 (published 2026-11-28, patches GHSA-w3gc-668g-rf8f) ages past the gate ~2026-12-05 — remove then
+  "cross-spawn",
 ]
 
 [test]
