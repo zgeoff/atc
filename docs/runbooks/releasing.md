@@ -88,16 +88,10 @@ publisher only on a package that exists.
 - **The release is tagged, but its binaries, formula or npm package are missing.** Re-run the failed
   jobs of the run that tagged it: that run holds the binaries and tarballs it built, so the release
   ships the bytes its tests passed. A re-run of the `release` job itself sees the tag and tags
-  nothing, and the jobs after it then ship. Each step replaces what the failed run left, so a re-run
-  is safe. A re-run of a failed job uses the workflow file of the original commit, so it cannot help
-  when the failure is deterministic: fix it, then merge a commit.
-- **The `ship-release` job fails and names an older release that lacks binaries.** A run attaches
-  its binaries to its own version's release only, and after it ships, it checks the 5 newest older
-  releases. When one of them lacks binaries, it stops before the formula step. Find the main run
-  that tagged the named release, and re-run its failed jobs. Then re-run the failed jobs of the run
-  that named it. The formula step of the older run writes the older version, and the re-run of the
-  newer run writes the newest one back.
-
+  nothing, and the jobs after it then ship. The re-run attaches only the binaries the release lacks
+  and replaces none, so you can re-run safely. A re-run of a failed job uses the workflow file of
+  the original commit, so it cannot help when the failure is deterministic: fix it, then merge a
+  commit.
 - **A release needs a specific version.** Put `Release-As: <version>` in the footer of a commit that
   lands on `main`. A squash merge takes the footer from the squash body, so pass it there:
 

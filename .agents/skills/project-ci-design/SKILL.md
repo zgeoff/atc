@@ -35,8 +35,9 @@ slow test and the release jobs.
   calls. It builds the 4 binaries and the npm tarballs, stores both under the commit's SHA, and
   smoke-tests each binary on its platform. Its `slow-tests` entry is `always`, because it builds
   what ships.
-- Keep each release job in `main.yml` push-only, and make it need every other job. The
-  `ci-settings.test.ts` test at the repo root fails when one does not.
+- Keep each release job in `main.yml` push-only, and make `release` need every test job.
+  `bun x chex workflows` fails a release job without the push condition, and a `release` job that
+  lacks a test job in its needs.
 
 ## Running the binaries on a branch
 
