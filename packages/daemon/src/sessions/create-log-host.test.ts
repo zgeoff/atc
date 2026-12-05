@@ -13,7 +13,7 @@ import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { spawnSync } from 'bun';
-import { createLogHost } from './create-log-host';
+import { OPEN_LOG_FILE_SCRIPT, createLogHost } from './create-log-host';
 
 function setupTest() {
   const temporaryDirectory = createTempDir('atc-log-host-');
@@ -300,4 +300,61 @@ test('it fails a listing whose folder exists but cannot be entered', () => {
   const listed = ctx.host.listFiles({ home: ctx.home, folder: 'projects/p1' }, 3, '*.jsonl');
 
   expect(listed).rejects.toThrow('the session log could not be read');
+});
+
+test('it refuses a pipe at the name it opens, without waiting for a writer', async () => {
+  const ctx = setupTest();
+  const pipe = join(ctx.outside, 'n1.jsonl');
+
+  spawnSync(['mkfifo', pipe]);
+
+  const opened = Bun.spawn(['sh', '-c', OPEN_LOG_FILE_SCRIPT, 'sh', pipe, 'cat'], {
+    stdout: 'pipe',
+    timeout: 2000,
+  });
+
+  const exitCode = await opened.exited;
+
+  expect(exitCode).toBe(3);
+});
+
+test('it runs the command with the regular file it opened as its input', async () => {
+  const ctx = setupTest();
+  const name = join(ctx.outside, 'n1.jsonl');
+
+  writeFileSync(name, 'inside\n');
+
+  const opened = Bun.spawn(['sh', '-c', OPEN_LOG_FILE_SCRIPT, 'sh', name, 'cat'], {
+    stdout: 'pipe',
+  });
+
+  const output = await new Response(opened.stdout).text();
+
+  const exitCode = await opened.exited;
+
+  expect([exitCode, output]).toStrictEqual([0, 'inside\n']);
+});
+
+test('it runs the command with the file it opened on a host with no perl', async () => {
+  const ctx = setupTest();
+  const name = join(ctx.outside, 'n1.jsonl');
+  const tools = join(ctx.outside, 'tools');
+
+  writeFileSync(name, 'inside\n');
+  mkdirSync(tools);
+
+  for (const tool of ['cat', 'sleep']) {
+    symlinkSync(Bun.which(tool) ?? tool, join(tools, tool));
+  }
+
+  const opened = Bun.spawn(['/bin/sh', '-c', OPEN_LOG_FILE_SCRIPT, 'sh', name, 'cat'], {
+    stdout: 'pipe',
+    env: { PATH: tools },
+  });
+
+  const output = await new Response(opened.stdout).text();
+
+  const exitCode = await opened.exited;
+
+  expect([exitCode, output]).toStrictEqual([0, 'inside\n']);
 });

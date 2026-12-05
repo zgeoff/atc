@@ -7,7 +7,11 @@ import {
   RESOLVE_HOME_SCRIPT,
   RESOLVE_UNLINKED_DIR_SCRIPT,
 } from '../sessions/create-host-dir-claims';
-import { LIST_LOG_FILES_SCRIPT, READ_LOG_FILE_SCRIPT } from '../sessions/create-log-host';
+import {
+  LIST_LOG_FILES_SCRIPT,
+  OPEN_LOG_FILE_SCRIPT,
+  READ_LOG_FILE_SCRIPT,
+} from '../sessions/create-log-host';
 import { PLACE_COPY_SCRIPT, REFRESH_COPY_SCRIPT } from '../sessions/create-published-records';
 import { DIR_BYTES_SCRIPT } from '../sessions/read-host-dir-bytes';
 import { LIST_SUBDIRS_SCRIPT } from '../sessions/read-host-subdirs';
@@ -26,6 +30,7 @@ export const DAEMON_GUEST_SCRIPTS = {
   GUEST_CLONE_SCRIPT,
   LIST_LOG_FILES_SCRIPT,
   LIST_SUBDIRS_SCRIPT,
+  OPEN_LOG_FILE_SCRIPT,
   PLACE_COPY_SCRIPT,
   READ_LOG_FILE_SCRIPT,
   READ_PROJECT_SETTINGS_SCRIPT,
