@@ -38,8 +38,8 @@ import { connect } from '@atcx/client';
 
 await using atc = await connect({ client: 'build-watcher' });
 
-const { sessions } = await atc.session.list({});
-const [first] = sessions;
+const list = await atc.session.list({});
+const [first] = list.sessions;
 
 if (first !== undefined) {
   await atc.session.message({
