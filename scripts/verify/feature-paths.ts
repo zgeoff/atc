@@ -32,7 +32,7 @@ const ownPaths = {
   ],
 } as const satisfies Record<string, readonly string[]>;
 
-export type FeatureName = keyof typeof ownPaths;
+type FeatureName = keyof typeof ownPaths;
 
 // The journeys that run for a change to the core paths or to any feature's files: a session spawns
 // from the TUI and shows in the list, and the MCP tools drive a session. The first one also checks
