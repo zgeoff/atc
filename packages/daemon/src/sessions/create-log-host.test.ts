@@ -286,3 +286,18 @@ test('it fails a listing that cannot read a folder below it', () => {
 
   expect(listed).rejects.toThrow('the session log could not be read');
 });
+
+test('it fails a listing whose folder exists but cannot be entered', () => {
+  const ctx = setupTest();
+  const closed = join(ctx.home, 'projects');
+
+  chmodSync(closed, 0o000);
+
+  registerTestCleanup(() => {
+    chmodSync(closed, 0o755);
+  });
+
+  const listed = ctx.host.listFiles({ home: ctx.home, folder: 'projects/p1' }, 3, '*.jsonl');
+
+  expect(listed).rejects.toThrow('the session log could not be read');
+});

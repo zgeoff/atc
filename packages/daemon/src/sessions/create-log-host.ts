@@ -12,6 +12,10 @@ import type { LogWindow } from './types';
 const ENTER_FOLDERS = `[ -e "$1" ] || exit ${NO_TRANSCRIPT_CODE}
 cd -P -- "$1" || exit 4
 here=$(pwd -P) || exit 4
+refuse() {
+  if [ -e "$1" ] && [ ! -L "$1" ]; then exit 1; fi
+  exit ${NO_TRANSCRIPT_CODE}
+}
 enter() {
   cd -P -- "$1" 2>/dev/null || return 1
   now=$(pwd -P) || return 1
@@ -23,7 +27,7 @@ rel=$2
 while [ -n "$rel" ]; do
   part=\${rel%%/*}
   case $rel in */*) rel=\${rel#*/} ;; *) rel= ;; esac
-  enter "$part" || exit ${NO_TRANSCRIPT_CODE}
+  enter "$part" || refuse "$part"
 done`;
 
 // Prints the size and the name of each regular file below the folder, one per line. find never
@@ -42,7 +46,7 @@ while :; do
     */*)
       part=\${file%%/*}
       file=\${file#*/}
-      enter "$part" || exit ${NO_TRANSCRIPT_CODE}
+      enter "$part" || refuse "$part"
       ;;
     *) break ;;
   esac
