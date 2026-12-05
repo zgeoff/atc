@@ -46,7 +46,7 @@ Find the daemon, then check that it speaks your version of the contract:
 ```ts
 import { checkDaemon, resolveAtcPaths } from '@atcx/contract';
 
-const paths = resolveAtcPaths(process.env); // { daemonSocketPath, eventsSocketPath, configFile, ... }
+const paths = resolveAtcPaths(process.env); // { daemonSocketPath, configFile, ... }
 const check = checkDaemon(hello); // hello is the answer to `daemon.hello`
 // { verdict: 'match', missing, added }, 'older', 'newer' or 'unreadable'
 ```
