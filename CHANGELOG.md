@@ -1,5 +1,25 @@
 # Changelog
 
+## [9.3.0](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.2.1...@zgeoff/atc@9.3.0) (2026-12-05)
+
+### Features
+
+- **events:** add a --pretty flag for human-readable output
+  ([#1523](https://github.com/zgeoff/atc/issues/1523))
+  ([8c9d58c](https://github.com/zgeoff/atc/commit/8c9d58c294755ccac42939ac9d4b00c28a2c2193))
+- read whole transcripts and export session logs
+  ([#1537](https://github.com/zgeoff/atc/issues/1537))
+  ([bdb6804](https://github.com/zgeoff/atc/commit/bdb6804071da205096097cb1c8f1286cd70707d2))
+
+### Bug Fixes
+
+- **deps:** ignore the low minimatch advisory until 11.0.10 ages in
+  ([#1546](https://github.com/zgeoff/atc/issues/1546))
+  ([a1f2a5a](https://github.com/zgeoff/atc/commit/a1f2a5a945af09178d8044ba62009b33deef1093))
+- **deps:** update cross-spawn to clear the audit
+  ([#1544](https://github.com/zgeoff/atc/issues/1544))
+  ([ba600ce](https://github.com/zgeoff/atc/commit/ba600ce412705ccea6018391b574a75fa5dc681b))
+
 ## [9.2.1](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.2.0...@zgeoff/atc@9.2.1) (2026-11-30)
 
 ### Bug Fixes
