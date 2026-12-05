@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   checks:
-    uses: zgeoff/tools/.github/workflows/checks.yml@f6f164aca2134034f59951a0dbf8302836d8bb6d # main
+    uses: zgeoff/tools/.github/workflows/checks.yml@f16ba31078ebc5556d51f9aaaaf025210c1df034 # main
 
   # The gate runs after a failed or skipped job, so the required check always
   # reports. It alone can comment on the pull request.
@@ -26,6 +26,6 @@ jobs:
       contents: read
       pull-requests: write
       actions: read
-    uses: zgeoff/tools/.github/workflows/pr-gate.yml@f6f164aca2134034f59951a0dbf8302836d8bb6d # main
+    uses: zgeoff/tools/.github/workflows/pr-gate.yml@f16ba31078ebc5556d51f9aaaaf025210c1df034 # main
     with:
       needs: ${{ toJSON(needs) }}
