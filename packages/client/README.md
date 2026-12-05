@@ -13,7 +13,7 @@
 </div>
 
 **client** connects your program to an atc daemon, with every daemon procedure typed: `connect()`
-finds the local daemon, opens its socket, and returns them all.
+finds the local daemon, opens its socket, and returns them, with the event stream as `atc.events()`.
 
 atc hosts coding-agent sessions in a daemon, and atc's own terminal client, MCP server and gateway
 open their daemon connections through this package. A program of your own connects the same way, on
@@ -39,9 +39,15 @@ import { connect } from '@atcx/client';
 await using atc = await connect({ client: 'build-watcher' });
 
 const { sessions } = await atc.session.list({});
-const session = sessions[0].id;
+const [first] = sessions;
 
-await atc.session.message({ session, text: 'the build is green', idempotencyKey: 'build-512' });
+if (first !== undefined) {
+  await atc.session.message({
+    session: first.id,
+    text: 'the build is green',
+    idempotencyKey: 'build-512',
+  });
+}
 
 for await (const event of atc.events()) {
   console.log(event.ev);
