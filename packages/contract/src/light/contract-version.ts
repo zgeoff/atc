@@ -1,5 +1,5 @@
 // x-release-please-start-version
 // oxlint-disable-next-line typescript/no-inferrable-types -- without it the declaration holds the literal version, and each release would change the published types
-export const CONTRACT_VERSION: string = '9.2.1';
+export const CONTRACT_VERSION: string = '9.3.0';
 
 // x-release-please-end

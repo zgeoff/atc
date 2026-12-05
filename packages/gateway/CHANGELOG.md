@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.14.0](https://github.com/zgeoff/atc/compare/@atc/gateway@7.13.0...@atc/gateway@7.14.0) (2026-12-05)
+
+
+### Features
+
+* read whole transcripts and export session logs ([#1537](https://github.com/zgeoff/atc/issues/1537)) ([bdb6804](https://github.com/zgeoff/atc/commit/bdb6804071da205096097cb1c8f1286cd70707d2))
+
 ## [7.13.0](https://github.com/zgeoff/atc/compare/@atc/gateway@7.12.0...@atc/gateway@7.13.0) (2026-11-24)
 
 ### Features
