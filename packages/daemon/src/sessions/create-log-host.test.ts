@@ -358,3 +358,25 @@ test('it runs the command with the file it opened on a host with no perl', async
 
   expect([exitCode, output]).toStrictEqual([0, 'inside\n']);
 });
+
+test('it lists and reads the size in bytes whatever block size the host environment sets', async () => {
+  const ctx = setupTest();
+
+  const host = createLogHost(
+    {
+      runCommand: (spec) =>
+        runLocalCommand({
+          ...spec,
+          argv: ['env', 'LS_BLOCK_SIZE=1K', 'BLOCK_SIZE=1K', ...spec.argv],
+        }),
+    },
+    'local',
+  );
+
+  writeFileSync(join(ctx.home, 'projects', 'p1', 's1.jsonl'), 'x'.repeat(6697));
+
+  const listed = await host.listFiles({ home: ctx.home, folder: 'projects' }, 3, '*.jsonl');
+  const window = await host.readWindow({ home: ctx.home, folder: 'projects' }, 'p1/s1.jsonl', 0, 4);
+
+  expect([listed, window?.size]).toStrictEqual([[{ name: 'p1/s1.jsonl', size: 6697 }], 6697]);
+});

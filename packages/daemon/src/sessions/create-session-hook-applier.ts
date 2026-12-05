@@ -102,6 +102,8 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
   const takeLogSession = async (session: Session, agentSessionID: AgentSessionID) => {
     session.logReportTaken = true;
 
+    // The mark is saved before the check, so a daemon that stops during the check keeps it.
+    const savedMark = fleet.tryUpdateFleetEntry(session.id, { logReportTaken: true });
     let isHeld = true;
 
     try {
@@ -123,17 +125,16 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
         `session ${session.id} first reported agent session ${agentSessionID}, which another session holds; atc reads no log for it`,
       );
 
-      await fleet.tryUpdateFleetEntry(session.id, { logReportTaken: true });
+      await savedMark;
 
       return;
     }
 
     session.logAgentSessionID = agentSessionID;
 
-    await fleet.tryUpdateFleetEntry(session.id, {
-      logAgentSessionID: agentSessionID,
-      logReportTaken: true,
-    });
+    await savedMark;
+
+    await fleet.tryUpdateFleetEntry(session.id, { logAgentSessionID: agentSessionID });
   };
 
   // A conversation on another host never resumes on this one, so sessions on different hosts

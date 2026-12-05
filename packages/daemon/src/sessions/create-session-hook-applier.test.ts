@@ -195,7 +195,7 @@ test('it saves the log session of a first report that repeats the id the session
   await waitFor(() => {
     expect(ctx.rowUpdates).toContainEqual({
       id: session.id,
-      update: { logAgentSessionID: toAgentSessionID('a-held'), logReportTaken: true },
+      update: { logAgentSessionID: toAgentSessionID('a-held') },
     });
   });
 
@@ -242,4 +242,18 @@ test("it saves a refused first report in the session's row", async () => {
   await waitFor(() => {
     expect(ctx.rowUpdates).toContainEqual({ id: session.id, update: { logReportTaken: true } });
   });
+});
+
+test('it saves that the first report was taken before it checks who holds the id', async () => {
+  const session = buildMockSession({ id: toSessionID('local-codex'), agent: 'codex' });
+
+  const ctx = await setupTest({
+    sessions: [session],
+    remote: false,
+    hooks: { SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('a-first') }] },
+  });
+
+  ctx.applier.applyHook({ atcId: session.id, event: 'SessionStart', payload: {} });
+
+  expect(ctx.rowUpdates).toContainEqual({ id: session.id, update: { logReportTaken: true } });
 });
