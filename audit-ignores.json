@@ -1,1 +1,7 @@
-{}
+{
+  "GHSA-3924-r96c-gp9w": {
+    "package": "minimatch",
+    "reason": "Low severity: a prototype key can skew the weighting of minimatch's shared matcher cache, and only eslint tooling in dev reaches it. The fix, minimatch 11.0.10, clears the release-age gate on 2026-12-07, and Renovate then removes the need for this ignore.",
+    "expires": "2026-12-14"
+  }
+}
