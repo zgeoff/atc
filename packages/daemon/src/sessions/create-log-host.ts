@@ -55,7 +55,7 @@ exec { $ARGV[0] } @ARGV or exit 1;
 ' "$file" "$@"
 fi
 [ -f "$file" ] && [ ! -L "$file" ] || exit ${NO_TRANSCRIPT_CODE}
-( sleep 10; kill -9 $$ ) 2>/dev/null &
+( sleep 10; kill -9 $$ ) </dev/null >/dev/null 2>&1 &
 dog=$!
 command exec 0< "$file" || exit ${NO_TRANSCRIPT_CODE}
 kill "$dog" 2>/dev/null
