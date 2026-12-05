@@ -41,6 +41,8 @@ export function buildStubFleetClient(config: StubFleetClientConfig = {}): {
       menu: at('session.menu'),
       choose: at('session.choose'),
       read: at('session.read'),
+      readFull: at('session.readFull'),
+      export: at('session.export'),
       message: at('session.message'),
       scope: { add: at('session.scope.add') },
       auth: { rebind: at('session.auth.rebind') },

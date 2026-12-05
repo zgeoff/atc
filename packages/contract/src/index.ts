@@ -50,6 +50,8 @@ export * from './ids/to-daemon-id';
 export * from './ids/to-message-id';
 export * from './ids/to-session-id';
 export * from './daemon-events/transcript-row';
+export * from './daemon-events/full-transcript-row';
+export * from './daemon-events/export-chunk-schema';
 export * from './workspaces/workspace-cleanup';
 export * from './workspaces/workspace-prune';
 export * from './fleet-contract/build-fleet-contract';

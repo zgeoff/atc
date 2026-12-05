@@ -18,7 +18,11 @@ import invariant from 'tiny-invariant';
 import { createMCPServer } from './create-mcp-server';
 import { createTransportCaller } from './create-transport-caller';
 
-async function setupTest(caller: FleetCaller, scopes?: readonly GrantScope[]) {
+async function setupTest(
+  caller: FleetCaller,
+  scopes?: readonly GrantScope[],
+  readCurrentScopes?: () => Promise<readonly GrantScope[] | null>,
+) {
   const server = createMCPServer({
     caller,
     router: createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }),
@@ -26,6 +30,7 @@ async function setupTest(caller: FleetCaller, scopes?: readonly GrantScope[]) {
     scopes: scopes ?? GRANT_SCOPES,
     build: 'atc/test-build',
     toolContext: { callerSessionID: null },
+    ...(readCurrentScopes === undefined ? {} : { readCurrentScopes }),
   });
 
   const [client, served] = InMemoryTransport.createLinkedPair();
@@ -401,4 +406,28 @@ test('it names the error shape in the server instructions', async () => {
   expect(getRecord(initialized, 'result')['instructions']).toInclude(
     'structuredContent { code, problem }',
   );
+});
+
+test('it withholds the data of a full transcript read whose caller lost the transcript scope while the call waited', async () => {
+  const caller = buildStubFleetCaller({
+    answer: () => ({ rows: [], cursor: 'c-1', more: false }),
+  });
+
+  const ctx = await setupTest(caller, ['transcript'], () => Promise.resolve(['read']));
+
+  await ctx.client.send({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/call',
+    params: { name: 'atc_transcript_read', arguments: { session: 's-1', detail: 'full' } },
+  });
+
+  await waitFor(() => {
+    expect(ctx.answers).toPartiallyContain({ id: 1 });
+  });
+
+  expect(ctx.answers.at(-1)).toMatchObject({
+    id: 1,
+    result: { isError: true, structuredContent: { code: 'insufficient_scope' } },
+  });
 });

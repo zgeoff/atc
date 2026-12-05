@@ -69,7 +69,7 @@ test('it keeps the configured model and effort when a claude spawn sets neither'
     return read;
   });
 
-  expect(screen['text']).toInclude('args: --model opus --effort low --add-dir ');
+  expect(screen['text']).toInclude('args: --model opus --effort low --session-id ');
 });
 
 test('it keeps the configured model and effort when a gateway spawn sets neither', async () => {
@@ -113,7 +113,7 @@ test('it keeps the configured model and effort when a gateway spawn sets neither
     return read;
   });
 
-  expect(screen['text']).toInclude('args: --model opus --effort low --add-dir ');
+  expect(screen['text']).toInclude('args: --model opus --effort low --session-id ');
 });
 
 test("it replaces the configured model with a claude spawn's model override", async () => {
@@ -151,7 +151,7 @@ test("it replaces the configured model with a claude spawn's model override", as
     return read;
   });
 
-  expect(screen['text']).toInclude('args: --effort low --model sonnet --add-dir ');
+  expect(screen['text']).toInclude('args: --effort low --model sonnet --session-id ');
 });
 
 test("it replaces the configured model and effort with a gateway spawn's overrides", async () => {
@@ -197,5 +197,5 @@ test("it replaces the configured model and effort with a gateway spawn's overrid
     return read;
   });
 
-  expect(screen['text']).toInclude('args: --model haiku --effort max --add-dir ');
+  expect(screen['text']).toInclude('args: --model haiku --effort max --session-id ');
 });

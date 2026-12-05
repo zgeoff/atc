@@ -88,13 +88,13 @@ the owner alone.
 
 ## A session's atc access
 
-A spawn can grant the new session atc access: a set of the grant scopes `read`, `message`, `spawn`
-and `kill`, which the [MCP servers](../remote/mcp.md#scopes) define. The session's guest then runs
-an atc MCP server, and the daemon serves that server's requests as the session, with the session's
-scopes and reach alone. A session without the grant gets no atc MCP server, and the daemon closes a
-client connection from its host unanswered. The daemon holds the grant on the session and its fleet
-row and never reads it from the guest, so the guest holds no secret, a restore brings the grant
-back, and a host's sleep changes nothing.
+A spawn can grant the new session atc access: a set of the grant scopes `read`, `message`, `spawn`,
+`kill` and `transcript`, which the [MCP servers](../remote/mcp.md#scopes) define. The session's
+guest then runs an atc MCP server, and the daemon serves that server's requests as the session, with
+the session's scopes and reach alone. A session without the grant gets no atc MCP server, and the
+daemon closes a client connection from its host unanswered. The daemon holds the grant on the
+session and its fleet row and never reads it from the guest, so the guest holds no secret, a restore
+brings the grant back, and a host's sleep changes nothing.
 
 The access reaches three sets of sessions, each read from the live fleet on every check, so a
 session the holder spawns is in reach at once:
@@ -108,14 +108,38 @@ session the holder spawns is in reach at once:
 - For a message, the holder's parent too: its parent link, else the session that spawned it. The
   parent takes messages and nothing else.
 
-A session out of reach answers as an unknown one does, as for a principal. Each request needs one
-scope the holder holds, and the daemon refuses with `unauthorized` a request whose method needs a
-scope the holder lacks, and every request that reads the daemon host's files or the whole fleet,
-such as the recent directories, the sources, a fleet read or a restore. Each method takes the scope
-of its tool in the [MCP scope table](../remote/mcp.md#scopes). One exception: a holder needs `kill`
-to add to a session's record scope, since the addition widens what a running session may touch and
-the holder acts with no person in the loop. A request also fails once the holder's harness has
-started again or moved, since the connection came from the harness that held the bridge before.
+A session out of reach answers as an unknown one does, as for a principal.
+
+The `transcript` scope has a narrower reach than the other four, for a principal and for a session's
+atc access alike. The daemon records which principal's request spawned each session, and a principal
+with `transcript` reads the whole log and the export of the sessions it spawned and their
+sub-sessions, and of no other session, even on a target other principals share. A session with no
+recorded principal, such as one from before the daemon kept the record, is out of reach of every
+principal, and the owner reaches all.
+
+A full read or an export finds the log from one stored agent session id. For Claude, that is the id
+atc launched or resumed the session under. For an agent whose id atc does not choose, such as Codex,
+it is the first id a hook reports for the session, unless atc launched, resumed or bridged the
+session under an id of its own. atc stores that id, refuses every later report that would change it,
+and keeps it across a restart. A session with no stored id has no log to read yet: its full read
+returns an empty page, and its export fails with `unsupported_operation` and `problem` `no_log`. An
+agent with no log files answers `unsupported`. A call that waited asks again for the caller's own
+grant, by its bearer, before it returns data, so a grant revoked during the call stops the data, a
+summary read included. Every call asks before it runs, and an event stream asks before each item it
+sends.
+
+A session's atc access holds `transcript` only when its spawner holds it, so a session never grants
+more than it has. The scope is checked in the MCP tools, on the `/rpc` route and in the daemon's own
+bridge for a session's access, and the local owner socket acts as the owner. A cursor from a log
+read or an export is bound to the daemon, the session and the caller that took it, and carries no
+path, so another caller's cursor is refused with `bad_args`. Each request needs one scope the holder
+holds, and the daemon refuses with `unauthorized` a request whose method needs a scope the holder
+lacks, and every request that reads the daemon host's files or the whole fleet, such as the recent
+directories, the sources, a fleet read or a restore. Each method takes the scope of its tool in the
+[MCP scope table](../remote/mcp.md#scopes). One exception: a holder needs `kill` to add to a
+session's record scope, since the addition widens what a running session may touch and the holder
+acts with no person in the loop. A request also fails once the holder's harness has started again or
+moved, since the connection came from the harness that held the bridge before.
 
 A holder spawns only on its own target and identity, so a spawn without a target runs there and a
 spawn to any other target fails with `target_forbidden`. A holder's spawn takes no workspace source,

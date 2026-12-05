@@ -769,6 +769,58 @@ test('it round-trips a fleet row with the atc access and the spawner its spawn g
   expect(fleet).toStrictEqual([spawner, granted, ungranted]);
 });
 
+test('it round-trips a fleet row with the principal that spawned the session', async () => {
+  const ctx = await setupTest();
+
+  const spawned = buildMockFleetEntry({ spawnerPrincipal: 'service:ledger' });
+  const unspawned = buildMockFleetEntry();
+
+  await ctx.store.writeFleet([spawned, unspawned]);
+
+  const fleet = await ctx.store.loadFleet();
+
+  expect(fleet).toStrictEqual([spawned, unspawned]);
+});
+
+test('it round-trips a fleet row with the agent session whose logs atc reads', async () => {
+  const ctx = await setupTest();
+
+  const logged = buildMockFleetEntry({ logAgentSessionID: toAgentSessionID('c-log') });
+  const unlogged = buildMockFleetEntry();
+
+  await ctx.store.writeFleet([logged, unlogged]);
+
+  const fleet = await ctx.store.loadFleet();
+
+  expect(fleet).toStrictEqual([logged, unlogged]);
+});
+
+test('it round-trips a fleet row whose first log report atc already took', async () => {
+  const ctx = await setupTest();
+
+  const taken = buildMockFleetEntry({ logReportTaken: true });
+  const open = buildMockFleetEntry();
+
+  await ctx.store.writeFleet([taken, open]);
+
+  const fleet = await ctx.store.loadFleet();
+
+  expect(fleet).toStrictEqual([taken, open]);
+});
+
+test('it marks a fleet row whose first log report atc took through a row update', async () => {
+  const ctx = await setupTest();
+
+  const entry = buildMockFleetEntry();
+
+  await ctx.store.writeFleet([entry]);
+  await ctx.store.updateFleetEntry(entry.sessionID, { logReportTaken: true });
+
+  const fleet = await ctx.store.loadFleet();
+
+  expect(fleet).toStrictEqual([{ ...entry, logReportTaken: true }]);
+});
+
 test('it round-trips a fleet row with the clone root its guest config trusts', async () => {
   const ctx = await setupTest();
 
@@ -806,6 +858,21 @@ test('it reads every stored row that holds an agent session id with the host it 
     { sessionID: host.sessionID, hostKey: host.sessionID },
     { sessionID: guest.sessionID, hostKey: toSessionID('host-elsewhere') },
   ]);
+});
+
+test('it reads a stored row whose log session holds the agent session id', async () => {
+  const ctx = await setupTest();
+
+  const logged = buildMockFleetEntry({
+    agentSessionID: toAgentSessionID('conversation-later'),
+    logAgentSessionID: toAgentSessionID('conversation-first'),
+  });
+
+  await ctx.store.writeFleet([logged]);
+
+  const holders = await ctx.store.readAgentSessionHolders(toAgentSessionID('conversation-first'));
+
+  expect(holders).toStrictEqual([{ sessionID: logged.sessionID, hostKey: logged.sessionID }]);
 });
 
 test('it loads a fleet row whose stored atc access names an unknown scope as holding no access', async () => {
@@ -1234,6 +1301,9 @@ test('it runs every migration once on the first open of a fresh database', async
     '042_add_fleet_atc_access',
     '043_add_fleet_trusted_root',
     '044_rename_event_state_kinds',
+    '045_add_fleet_spawner_principal',
+    '046_add_fleet_log_agent_session_id',
+    '047_add_fleet_log_report_taken',
   ]);
 });
 

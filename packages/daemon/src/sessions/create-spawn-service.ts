@@ -166,6 +166,7 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
       agent: params.agent,
       parent: params.parent,
       spawner: params.spawner,
+      spawnerPrincipal: params.spawnerPrincipal ?? null,
       atcAccess: params.atcAccess,
       overrides: params.overrides,
       id,

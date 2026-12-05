@@ -16,6 +16,16 @@ export interface ReadRequests {
     ctx: DaemonContext,
   ) => Promise<DaemonAnswer<'session.read'>>;
 
+  readonly applySessionReadFull: (
+    data: RequestParams<'session.readFull'>,
+    ctx: DaemonContext,
+  ) => Promise<DaemonAnswer<'session.readFull'>>;
+
+  readonly applySessionExport: (
+    data: RequestParams<'session.export'>,
+    ctx: DaemonContext,
+  ) => Promise<DaemonAnswer<'session.export'>>;
+
   readonly applyEventsRead: (
     data: RequestParams<'events.read'>,
     ctx: DaemonContext,
@@ -78,6 +88,44 @@ export function buildReadRequests(): ReadRequests {
         cursor: encodeCursor({ kind: 'transcript', path: read.path, offset: read.page.offset }),
         more: read.page.more,
       };
+    },
+
+    applySessionReadFull: async (data, ctx) => {
+      const id = data.session;
+
+      const read = await ctx.loadFullTranscript(id, null, data.cursor ?? null, data.limit);
+
+      if (read === 'missing' || !ctx.isSessionVisible(id)) {
+        throw new AtcError('no_such_session', `no session '${id}'`);
+      }
+
+      if (read === 'unsupported') {
+        throw new AtcError(
+          'unsupported',
+          `session '${id}' runs an agent whose log atc cannot read`,
+        );
+      }
+
+      return { rows: read.rows, cursor: read.cursor, more: read.more };
+    },
+
+    applySessionExport: async (data, ctx) => {
+      const id = data.session;
+
+      const chunk = await ctx.exportSessionLog(id, null, data.cursor ?? null);
+
+      if (chunk === 'missing' || !ctx.isSessionVisible(id)) {
+        throw new AtcError('no_such_session', `no session '${id}'`);
+      }
+
+      if (chunk === 'unsupported') {
+        throw new AtcError(
+          'unsupported',
+          `session '${id}' runs an agent whose log atc cannot read`,
+        );
+      }
+
+      return chunk;
     },
 
     applyEventsRead: async (data, ctx) => {

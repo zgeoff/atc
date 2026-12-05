@@ -53,6 +53,17 @@ export interface FleetEntry {
 
   readonly spawner?: SessionID;
 
+  // The principal that spawned the session; absent for a session the owner spawned, and for one
+  // that an older daemon recorded.
+  readonly spawnerPrincipal?: string;
+
+  // The agent session whose logs a full read or an export takes, which atc chose when it launched
+  // the session; absent when atc knows none.
+  readonly logAgentSessionID?: AgentSessionID;
+
+  // Set once atc took the session's first log report, whether it took the id or refused it.
+  readonly logReportTaken?: true;
+
   readonly trustedRoot?: string;
 }
 
@@ -78,4 +89,6 @@ export interface AgentSessionHolder {
 export interface FleetEntryUpdate {
   readonly result?: string;
   readonly transcriptPath?: string;
+  readonly logAgentSessionID?: AgentSessionID;
+  readonly logReportTaken?: true;
 }

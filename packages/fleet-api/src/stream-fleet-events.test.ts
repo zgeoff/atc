@@ -302,3 +302,64 @@ test('it streams one daemon trail through the local contract', async () => {
 
   expect(toStreamItemSummary(first.value)).toStrictEqual(['event', 'c1', null]);
 });
+
+test('it ends an event stream with a refusal once the grant behind it is revoked', async () => {
+  const ctx = setupTest();
+  const caller = buildPagedFleetCaller([buildMockEventsPage('g1.c', ['g1.a', 'g1.b'])]);
+  let isRevoked = false;
+  const router = createFleetRouter({ caller, contract: FLEET_CONTRACT, clock: ctx.clock });
+
+  const client = createRouterClient(router, {
+    context: {
+      principal: ctx.principal,
+      scopes: ['read'],
+      readCurrentScopes: () => {
+        const current = isRevoked ? null : (['read'] as const);
+
+        return Promise.resolve(current);
+      },
+    },
+  });
+
+  const stream = await client.events.stream({ cursor: 'g1.0' });
+  const first = await stream.next();
+
+  isRevoked = true;
+
+  expect(toStreamItemSummary(first.value)).toStrictEqual(['event', 'g1.a', null]);
+  expect(stream.next()).rejects.toMatchObject({ code: 'insufficient_scope' });
+});
+
+test('it ends an idle event stream with a refusal once the grant behind it is revoked', async () => {
+  const ctx = setupTest();
+
+  const caller = buildPagedFleetCaller([
+    buildMockEventsPage('g1.a', ['g1.a']),
+    buildMockEventsPage('g1.a', []),
+    buildMockEventsPage('g1.a', []),
+  ]);
+
+  let isRevoked = false;
+  const router = createFleetRouter({ caller, contract: FLEET_CONTRACT, clock: ctx.clock });
+
+  const client = createRouterClient(router, {
+    context: {
+      principal: ctx.principal,
+      scopes: ['read'],
+      readCurrentScopes: () => {
+        const current = isRevoked ? null : (['read'] as const);
+
+        return Promise.resolve(current);
+      },
+    },
+  });
+
+  const stream = await client.events.stream({ cursor: 'g1.0' });
+
+  await stream.next();
+
+  isRevoked = true;
+
+  expect(stream.next()).rejects.toMatchObject({ code: 'insufficient_scope' });
+  expect(caller.requests).toHaveLength(2);
+});

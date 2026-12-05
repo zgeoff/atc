@@ -21,7 +21,7 @@ import { buildToolList } from './build-tool-list';
 import { formatToolError } from './format-tool-error';
 import { MCP_TOOLS } from './mcp-tools';
 import { runTool } from './run-tool';
-import type { ToolContext } from './types';
+import type { MCPToolDefinition, ToolContext } from './types';
 
 interface MCPServerDeps {
   readonly caller: FleetCaller;
@@ -33,6 +33,9 @@ interface MCPServerDeps {
   readonly toolContext: ToolContext;
 
   readonly scopes?: readonly GrantScope[];
+
+  // Asks which scopes the caller holds now, as the fleet context does.
+  readonly readCurrentScopes?: () => Promise<readonly GrantScope[] | null>;
 }
 
 const SERVER_INSTRUCTIONS =
@@ -84,9 +87,9 @@ export function createMCPServer(deps: MCPServerDeps): McpServer {
   );
 
   for (const tool of buildToolList(deps.caller.features, null)) {
-    const scope = MCP_TOOLS.find((candidate) => candidate.name === tool.name)?.scope;
+    const definition = MCP_TOOLS.find((candidate) => candidate.name === tool.name);
 
-    invariant(scope, `the tool table holds no scope for ${tool.name}`);
+    invariant(definition, `the tool table holds no scope for ${tool.name}`);
 
     server.registerTool(
       tool.name,
@@ -97,10 +100,13 @@ export function createMCPServer(deps: MCPServerDeps): McpServer {
           ? {}
           : { outputSchema: fromJsonSchema(tool.outputSchema, schemaValidator) }),
         annotations: tool.annotations,
-        scopeChallenge: () =>
-          deps.scopes === undefined || deps.scopes.includes(scope)
+        scopeChallenge: (call) => {
+          const scope = pickCallScope(definition, call.request.params?.['arguments']);
+
+          return deps.scopes === undefined || deps.scopes.includes(scope)
             ? undefined
-            : { scopes: [scope] },
+            : { scopes: [scope] };
+        },
       },
       (args: unknown) => answerToolCall(deps, tool.name, args),
     );
@@ -124,6 +130,12 @@ export function createMCPServer(deps: MCPServerDeps): McpServer {
   return server;
 }
 
+function pickCallScope(definition: MCPToolDefinition, args: unknown): GrantScope {
+  return definition.fullDetailScope !== undefined && isRecord(args) && args['detail'] === 'full'
+    ? definition.fullDetailScope
+    : definition.scope;
+}
+
 async function answerToolCall(
   deps: MCPServerDeps,
   name: string,
@@ -135,6 +147,9 @@ async function answerToolCall(
     const client = createFleetClient(deps.router, {
       principal: deps.principal,
       scopes: deps.scopes ?? GRANT_SCOPES,
+      ...(deps.readCurrentScopes === undefined
+        ? {}
+        : { readCurrentScopes: deps.readCurrentScopes }),
     });
 
     const result = await runTool(client, name, input, deps.toolContext);

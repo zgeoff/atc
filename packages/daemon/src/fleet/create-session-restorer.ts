@@ -132,6 +132,10 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
         state: exited ? 'exited' : 'done',
         lastMsg,
         ...(entry.agentSessionID === undefined ? {} : { agentSessionID: entry.agentSessionID }),
+        ...(entry.logAgentSessionID === undefined
+          ? {}
+          : { logAgentSessionID: entry.logAgentSessionID }),
+        ...(entry.logReportTaken === true ? { logReportTaken: true as const } : {}),
         agent: entry.agent,
         pinned: entry.pinned ?? false,
         lastAttachedAt: entry.lastAttachedAt ?? callbacks.getClock().now(),
@@ -143,6 +147,9 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
             ? parent
             : null,
         spawner: entry.spawner ?? null,
+        ...(entry.spawnerPrincipal === undefined
+          ? {}
+          : { spawnerPrincipal: entry.spawnerPrincipal }),
         ...(entry.atcAccess === undefined ? {} : { atcAccess: entry.atcAccess }),
         ...(entry.prompt === undefined ? {} : { prompt: entry.prompt }),
         ...(entry.result === undefined ? {} : { result: entry.result }),

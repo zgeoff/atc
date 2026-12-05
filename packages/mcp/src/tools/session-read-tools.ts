@@ -20,6 +20,24 @@ const SESSION_READ_INPUT: Readonly<Record<string, unknown>> = z.toJSONSchema(
       .max(200)
       .optional()
       .describe('Most rows to return; defaults to 50'),
+    detail: z
+      .enum(['summary', 'full'])
+      .optional()
+      .describe(
+        "summary returns each message's text cut to 16 KiB, with each tool use summarised. full returns every message whole, with the tool uses, the tool results, the thinking and the subagents' conversations. Defaults to summary. A cursor from one detail is refused by the other.",
+      ),
+  }).strict(),
+  { io: 'input' },
+);
+
+const SESSION_EXPORT_INPUT: Readonly<Record<string, unknown>> = z.toJSONSchema(
+  SESSION_ID_BASE.extend({
+    cursor: z
+      .string()
+      .optional()
+      .describe(
+        'The cursor the previous atc_session_export call returned; omit to take a new archive of the log and read its first chunk',
+      ),
   }).strict(),
   { io: 'input' },
 );
@@ -219,6 +237,29 @@ const SESSION_GET_OUTPUT: Readonly<Record<string, unknown>> = {
   required: ['session'],
 };
 
+const SESSION_EXPORT_OUTPUT: Readonly<Record<string, unknown>> = {
+  type: 'object',
+  properties: {
+    data: {
+      type: 'string',
+      description: 'this chunk of the archive, in base64; join the decoded chunks in order',
+    },
+    offset: {
+      type: 'number',
+      description: "where this chunk starts in the archive, in bytes of the archive's size",
+    },
+    size: {
+      type: 'number',
+      description: "the archive's whole size in bytes, which stays the same across its chunks",
+    },
+    cursor: {
+      type: ['string', 'null'],
+      description: 'the cursor of the next chunk; null on the last chunk',
+    },
+  },
+  required: ['data', 'offset', 'size', 'cursor'],
+};
+
 const TRANSCRIPT_OUTPUT: Readonly<Record<string, unknown>> = {
   type: 'object',
   properties: {
@@ -239,6 +280,21 @@ const TRANSCRIPT_OUTPUT: Readonly<Record<string, unknown>> = {
             type: ['number', 'null'],
             description:
               'when the message was written, in epoch milliseconds; null when the log holds no time',
+          },
+          thread: {
+            type: 'string',
+            description:
+              "full detail only: main for the session's own conversation, else the id of the subagent that wrote the row",
+          },
+          blocks: {
+            type: 'array',
+            description:
+              "full detail only, in place of text and tools: the row's parts in order, each with a type of text, thinking, tool_use (id, name, input as JSON text), tool_result (toolUseID, text, isError) or omitted (bytes, for a log line too long to return)",
+          },
+          truncated: {
+            type: 'boolean',
+            description:
+              'full detail only: true when a part was cut to fit one response; atc_session_export holds the whole log',
           },
         },
       },
@@ -270,10 +326,20 @@ export const SESSION_READ_TOOLS: readonly MCPToolDefinition[] = [
     name: 'atc_transcript_read',
     annotations: TOOL_ANNOTATIONS.readOnly,
     scope: 'read',
+    fullDetailScope: 'transcript',
     description:
-      "Read a session's conversation log a page at a time, oldest first: user and assistant messages, with tool uses summarised. Pass the returned cursor to continue; more is true when the page stopped at limit or at its size cap, even when the log ends there, so a page with no rows ends the read. A cursor from before the session moved to a new log file reads the new log from its start. A line over 1 MiB is skipped. Claude and Claude-compatible agents only; other agents return unsupported, and an unknown session returns no_such_session.",
+      "Read a session's conversation log a page at a time, oldest first. Detail summary, the default, returns user and assistant messages with tool uses summarised, for Claude and Claude-compatible agents only. Detail full needs the transcript scope and returns every message whole, with each tool use and its full input, each tool result, the thinking and the content of each edit or write, for every agent whose log atc can find; a subagent's conversation comes in the same read, and each row names its thread. A secret that the agent read or printed is in a full read. Pass the returned cursor to continue; more is true when the page stopped at limit or at its size cap, even when the log ends there, so a page with no rows ends the read. A summary cursor from before the session moved to a new log file reads the new log from its start, and a summary read skips a line over 1 MiB. A full read returns such a line as an omitted part, and a part too long for one response is cut and the row says truncated; atc_session_export holds the whole log. Other agents return unsupported, a session out of your reach returns no_such_session, and a cursor from another caller, another session or another daemon returns bad_args.",
     inputSchema: SESSION_READ_INPUT,
     outputSchema: TRANSCRIPT_OUTPUT,
+  },
+  {
+    name: 'atc_session_export',
+    annotations: TOOL_ANNOTATIONS.readOnly,
+    scope: 'transcript',
+    description:
+      "Export a session's raw agent log files as one tar.gz archive, to keep: the agent's own log of the conversation, and for Claude the subagent logs and tool results beside it, and for other agents their session log. It holds nothing else of the agent's home. The first call, with no cursor, takes the archive and returns its first chunk; pass each returned cursor to read the next chunk, until the cursor is null, then join the decoded chunks in order. Later chunks come from the same archive, so a session that keeps writing changes nothing in it. A chunk is at most 700000 bytes of the archive, in base64. Use atc_transcript_read to read the conversation instead of keeping it. The archive holds whatever the agent read or printed, secrets included. Logs over 64 MiB fail with unsupported_operation and problem export_too_large, naming the size; a caller with two exports building, or exports that hold 512 MiB together, fails with problem export_busy or export_storage_full; an archive not read for 10 minutes is deleted, and its cursor returns bad_args. A new first call replaces your earlier archive of the same session. Other agents return unsupported, and a session out of your reach returns no_such_session.",
+    inputSchema: SESSION_EXPORT_INPUT,
+    outputSchema: SESSION_EXPORT_OUTPUT,
   },
   {
     name: 'atc_events_read',

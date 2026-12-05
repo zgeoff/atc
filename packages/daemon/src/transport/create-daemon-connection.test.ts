@@ -240,6 +240,74 @@ test("it refuses a request through a session's bridge that needs a scope the ses
   });
 });
 
+test("it refuses a full read through a session's bridge that holds read without transcript, for a session it can see", async () => {
+  const ctx = setupTest();
+
+  startConnectionListener(
+    ctx.socketPath,
+    buildStubDaemonContext({
+      canSeeSession: () => true,
+      collectSubtree: () => new Set([toSessionID('s-2')]),
+      loadFullTranscript: () => Promise.resolve({ rows: [], cursor: 'c-1', more: false }),
+      findHeldAtcAccess: () => ({
+        scopes: ['read'],
+        grant: { target: 'box', targetIdentity: 'remote:a' },
+        parent: null,
+        spawner: null,
+      }),
+    }),
+    null,
+    { id: toSessionID('s-1'), isBridgeCurrent: () => true },
+  );
+
+  const client = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    client.stop();
+  });
+
+  await client.sendHello('atc/test');
+
+  expect(
+    client.sendRequest('session.readFull', { session: 's-2', limit: 50 }),
+  ).rejects.toMatchObject({ code: 'unauthorized' });
+});
+
+test("it answers a summary read through a session's bridge that holds read, for a session it can see", async () => {
+  const ctx = setupTest();
+
+  startConnectionListener(
+    ctx.socketPath,
+    buildStubDaemonContext({
+      canSeeSession: () => true,
+      isSessionVisible: () => true,
+      collectSubtree: () => new Set([toSessionID('s-2')]),
+      loadSessionTranscript: () =>
+        Promise.resolve({ path: 'p', page: { rows: [], offset: 0, more: false } }),
+      findHeldAtcAccess: () => ({
+        scopes: ['read'],
+        grant: { target: 'box', targetIdentity: 'remote:a' },
+        parent: null,
+        spawner: null,
+      }),
+    }),
+    null,
+    { id: toSessionID('s-1'), isBridgeCurrent: () => true },
+  );
+
+  const client = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    client.stop();
+  });
+
+  await client.sendHello('atc/test');
+
+  const answer = await client.sendRequest('session.read', { session: 's-2', limit: 50 });
+
+  expect(answer).toMatchObject({ rows: [], more: false });
+});
+
 test("it answers a request through a session's bridge that a scope the session holds opens", async () => {
   const ctx = setupTest();
 
@@ -1617,6 +1685,8 @@ test.each([
   ['permission.respond', 'bad_args'],
   ['session.get', 'no_such_session'],
   ['session.read', 'no_such_session'],
+  ['session.readFull', 'no_such_session'],
+  ['session.export', 'no_such_session'],
   ['session.message', 'bad_args'],
   ['session.tap', 'no_such_session'],
   ['message.get', 'bad_args'],

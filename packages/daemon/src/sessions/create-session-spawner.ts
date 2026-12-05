@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import type { AgentID } from '@atc/core';
 import { createStepTimer } from '@atc/core';
 import type { SpawnOverrides } from '@atc/plugin-api';
 import { EffectRemainsError } from '@atc/plugin-api';
 import type { DeclaredScope } from '@atc/protocol';
 import type { AgentSessionID, GrantScope, SessionID } from '@atcx/contract';
+import { toAgentSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import type { AuthSetup } from '../auth/create-auth-setup';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
@@ -98,6 +100,7 @@ export interface SpawnSessionOptions {
   readonly agent?: AgentID | undefined;
   readonly parent?: SessionID | null | undefined;
   readonly spawner?: SessionID | null | undefined;
+  readonly spawnerPrincipal?: string | null | undefined;
   readonly atcAccess?: readonly GrantScope[] | null | undefined;
   readonly overrides?: SpawnOverrides | undefined;
   readonly id?: SessionID | undefined;
@@ -213,6 +216,9 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
               options: {
                 prompt: spawn.prompt,
                 resume: spawn.resume,
+                ...(spawn.launchSessionID === null
+                  ? {}
+                  : { launchSessionID: spawn.launchSessionID }),
                 ...spawn.overrides,
                 ...(spawn.atcAccess === null ? {} : { atcMCP: true }),
               },
@@ -223,6 +229,11 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
     await steps.run('reach', spawn.requireInReach);
 
     const launch = bridged ?? { bin: plan.bin, args: plan.args };
+
+    // An agent that starts under the session id atc gives it keeps its logs under the id atc
+    // launched or resumed. Any other agent gets its log session from its first hook report.
+    const launchedID = typeof spawn.resume === 'string' ? spawn.resume : spawn.launchSessionID;
+    const logSessionID = adapter.takesSessionID === true ? (launchedID ?? undefined) : undefined;
     const binding = harnesses.mintBridgeBinding(id, target, spawn.execution.identity, hostKey);
     let initialMsg = spawn.prompt;
 
@@ -260,6 +271,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
           state: 'working',
           lastMsg: initialMsg,
           ...(typeof spawn.resume === 'string' ? { agentSessionID: spawn.resume } : {}),
+          ...(logSessionID === undefined ? {} : { logAgentSessionID: logSessionID }),
           agent: spawn.agent,
           pinned: false,
           lastAttachedAt: callbacks.getClock().now(),
@@ -268,6 +280,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
           createdAt: callbacks.getClock().now(),
           parent: spawn.parent,
           spawner: spawn.spawner,
+          ...(spawn.spawnerPrincipal === null ? {} : { spawnerPrincipal: spawn.spawnerPrincipal }),
           ...(spawn.atcAccess === null ? {} : { atcAccess: spawn.atcAccess }),
           ...(spawn.prompt === '' ? {} : { prompt: spawn.prompt }),
           ...(spawn.overrides.model === undefined ? {} : { model: spawn.overrides.model }),
@@ -469,10 +482,15 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
             cols: options.cols,
             rows: options.rows,
             resume: options.resume ?? false,
+            launchSessionID:
+              adapter.takesSessionID === true && typeof options.resume !== 'string'
+                ? toAgentSessionID(randomUUID())
+                : null,
             namedBy: options.namedBy ?? 'auto',
             agent,
             parent,
             spawner: options.spawner ?? null,
+            spawnerPrincipal: options.spawnerPrincipal ?? null,
             atcAccess,
             overrides,
             materialize,

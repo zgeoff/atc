@@ -204,6 +204,40 @@ test("it restores an entry's agent home onto the session", () => {
   expect(session.agentHome).toBe('/tmp/atc/sessions/s-c-1/codex-home');
 });
 
+test("it restores an entry's log agent session apart from the agent session the hooks reported", () => {
+  const ctx = setupTest({
+    adapters: [buildMockAgentAdapter()],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: buildStubMemoryProvider(),
+      }),
+    ],
+  });
+
+  const logged = ctx.restorer.restore(
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-c-1'),
+      agent: 'claude',
+      agentSessionID: toAgentSessionID('a-reported'),
+      logAgentSessionID: toAgentSessionID('a-launched'),
+    }),
+  );
+
+  const unlogged = ctx.restorer.restore(
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-c-2'),
+      agent: 'claude',
+      agentSessionID: toAgentSessionID('a-reported'),
+    }),
+  );
+
+  expect(logged.logAgentSessionID).toBe(toAgentSessionID('a-launched'));
+  expect(unlogged.logAgentSessionID).toBeUndefined();
+});
+
 test("it restores an entry's trusted clone root onto the session", () => {
   const ctx = setupTest({
     adapters: [buildMockAgentAdapter()],

@@ -7,6 +7,11 @@ export interface TranscriptWindow {
   readonly bytes: Uint8Array;
 }
 
+// A window read on a host in whole blocks, with the count of the bytes those blocks held.
+export interface LogWindow extends TranscriptWindow {
+  readonly readBytes: number;
+}
+
 export type MessageView = NonNullable<Awaited<ReturnType<DaemonContext['readMessage']>>>;
 
 export interface HarnessLaunch {

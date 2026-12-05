@@ -31,6 +31,7 @@ test('it reads the exact bytes of a window that splits a character', async () =>
   expect(parseTranscriptWindow(read.stdout, 3, 4)).toStrictEqual({
     size: 18,
     bytes: Buffer.from([0xc3, 0xa9, 0x0a, 0x73]),
+    readBytes: 18,
   });
 });
 
@@ -51,6 +52,7 @@ test('it reads the exact bytes of a window across a block boundary', async () =>
   expect(parseTranscriptWindow(read.stdout, 65_530, 10)).toStrictEqual({
     size: 70_000,
     bytes: Buffer.from('0123456789'),
+    readBytes: 70_000,
   });
 });
 
@@ -71,6 +73,7 @@ test('it reads an empty window from an offset past the end of the file', async (
   expect(parseTranscriptWindow(read.stdout, 500, 10)).toStrictEqual({
     size: 11,
     bytes: Buffer.from(''),
+    readBytes: 11,
   });
 });
 
@@ -109,6 +112,7 @@ test('it parses blocks that base64 wrapped over several lines', () => {
   expect(parseTranscriptWindow('11\nZmlyc3Qg\ndHVybgo=\n', 0, 11)).toStrictEqual({
     size: 11,
     bytes: Buffer.from('first turn\n'),
+    readBytes: 11,
   });
 });
 

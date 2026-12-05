@@ -45,6 +45,8 @@ test.each<{
   { method: 'session.update', fields: ['session', 'name', 'pinned', 'parent'] },
   { method: 'session.scope.add', fields: ['session', 'scope'] },
   { method: 'session.read', fields: ['session', 'cursor', 'limit'] },
+  { method: 'session.readFull', fields: ['session', 'cursor', 'limit'] },
+  { method: 'session.export', fields: ['session', 'cursor'] },
   { method: 'message.get', fields: ['message', 'waitMs'] },
   { method: 'note.get', fields: ['note'] },
   { method: 'answer.get', fields: ['answer'] },
@@ -112,6 +114,7 @@ test('it holds no procedure beyond the design list in either contract', () => {
       'session.adopt',
       'session.auth.rebind',
       'session.choose',
+      'session.export',
       'session.forget',
       'session.get',
       'session.kill',
@@ -119,6 +122,7 @@ test('it holds no procedure beyond the design list in either contract', () => {
       'session.menu',
       'session.message',
       'session.read',
+      'session.readFull',
       'session.scope.add',
       'session.screen',
       'session.spawn',
@@ -163,6 +167,7 @@ test.each<{ scope: string; methods: string[] }>([
     ],
   },
   { scope: 'kill', methods: ['session.kill', 'session.forget'] },
+  { scope: 'transcript', methods: ['session.readFull', 'session.export'] },
 ])('it gives the $scope scope to its procedures in the scope table and in each meta', (row) => {
   const metaScopes = collectContractProcedures(FLEET_CONTRACT)
     .filter((procedure) => row.methods.includes(procedure.method))
@@ -248,6 +253,8 @@ test.each([
   'session.kill',
   'session.submit',
   'session.read',
+  'session.readFull',
+  'session.export',
   'session.update',
   'session.scope.add',
   'session.forget',

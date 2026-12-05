@@ -319,10 +319,11 @@ test('it lists the fleet tools', async () => {
                       "message",
                       "spawn",
                       "kill",
+                      "transcript",
                     ],
                     "type": "string",
                   },
-                  "maxItems": 4,
+                  "maxItems": 5,
                   "type": "array",
                 },
                 "cwd": {
@@ -1979,13 +1980,21 @@ test('it lists the fleet tools', async () => {
               "openWorldHint": false,
               "readOnlyHint": true,
             },
-            "description": "Read a session's conversation log a page at a time, oldest first: user and assistant messages, with tool uses summarised. Pass the returned cursor to continue; more is true when the page stopped at limit or at its size cap, even when the log ends there, so a page with no rows ends the read. A cursor from before the session moved to a new log file reads the new log from its start. A line over 1 MiB is skipped. Claude and Claude-compatible agents only; other agents return unsupported, and an unknown session returns no_such_session.",
+            "description": "Read a session's conversation log a page at a time, oldest first. Detail summary, the default, returns user and assistant messages with tool uses summarised, for Claude and Claude-compatible agents only. Detail full needs the transcript scope and returns every message whole, with each tool use and its full input, each tool result, the thinking and the content of each edit or write, for every agent whose log atc can find; a subagent's conversation comes in the same read, and each row names its thread. A secret that the agent read or printed is in a full read. Pass the returned cursor to continue; more is true when the page stopped at limit or at its size cap, even when the log ends there, so a page with no rows ends the read. A summary cursor from before the session moved to a new log file reads the new log from its start, and a summary read skips a line over 1 MiB. A full read returns such a line as an omitted part, and a part too long for one response is cut and the row says truncated; atc_session_export holds the whole log. Other agents return unsupported, a session out of your reach returns no_such_session, and a cursor from another caller, another session or another daemon returns bad_args.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
               "properties": {
                 "cursor": {
                   "description": "The cursor a previous atc_transcript_read returned; omit to read from the start of the conversation",
+                  "type": "string",
+                },
+                "detail": {
+                  "description": "summary returns each message's text cut to 16 KiB, with each tool use summarised. full returns every message whole, with the tool uses, the tool results, the thinking and the subagents' conversations. Defaults to summary. A cursor from one detail is refused by the other.",
+                  "enum": [
+                    "summary",
+                    "full",
+                  ],
                   "type": "string",
                 },
                 "limit": {
@@ -2026,6 +2035,10 @@ test('it lists the fleet tools', async () => {
                           "null",
                         ],
                       },
+                      "blocks": {
+                        "description": "full detail only, in place of text and tools: the row's parts in order, each with a type of text, thinking, tool_use (id, name, input as JSON text), tool_result (toolUseID, text, isError) or omitted (bytes, for a log line too long to return)",
+                        "type": "array",
+                      },
                       "role": {
                         "description": "user or assistant",
                         "type": "string",
@@ -2034,9 +2047,17 @@ test('it lists the fleet tools', async () => {
                         "description": "the message's text",
                         "type": "string",
                       },
+                      "thread": {
+                        "description": "full detail only: main for the session's own conversation, else the id of the subagent that wrote the row",
+                        "type": "string",
+                      },
                       "tools": {
                         "description": "the tool uses in the message, each with its name and a summary of its input",
                         "type": "array",
+                      },
+                      "truncated": {
+                        "description": "full detail only: true when a part was cut to fit one response; atc_session_export holds the whole log",
+                        "type": "boolean",
                       },
                     },
                     "type": "object",
@@ -2046,6 +2067,63 @@ test('it lists the fleet tools', async () => {
               },
               "required": [
                 "rows",
+                "cursor",
+              ],
+              "type": "object",
+            },
+          },
+          {
+            "annotations": {
+              "destructiveHint": false,
+              "openWorldHint": false,
+              "readOnlyHint": true,
+            },
+            "description": "Export a session's raw agent log files as one tar.gz archive, to keep: the agent's own log of the conversation, and for Claude the subagent logs and tool results beside it, and for other agents their session log. It holds nothing else of the agent's home. The first call, with no cursor, takes the archive and returns its first chunk; pass each returned cursor to read the next chunk, until the cursor is null, then join the decoded chunks in order. Later chunks come from the same archive, so a session that keeps writing changes nothing in it. A chunk is at most 700000 bytes of the archive, in base64. Use atc_transcript_read to read the conversation instead of keeping it. The archive holds whatever the agent read or printed, secrets included. Logs over 64 MiB fail with unsupported_operation and problem export_too_large, naming the size; a caller with two exports building, or exports that hold 512 MiB together, fails with problem export_busy or export_storage_full; an archive not read for 10 minutes is deleted, and its cursor returns bad_args. A new first call replaces your earlier archive of the same session. Other agents return unsupported, and a session out of your reach returns no_such_session.",
+            "inputSchema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "additionalProperties": false,
+              "properties": {
+                "cursor": {
+                  "description": "The cursor the previous atc_session_export call returned; omit to take a new archive of the log and read its first chunk",
+                  "type": "string",
+                },
+                "session": {
+                  "description": "The atc session id, from atc_sessions_list",
+                  "type": "string",
+                },
+              },
+              "required": [
+                "session",
+              ],
+              "type": "object",
+            },
+            "name": "atc_session_export",
+            "outputSchema": {
+              "properties": {
+                "cursor": {
+                  "description": "the cursor of the next chunk; null on the last chunk",
+                  "type": [
+                    "string",
+                    "null",
+                  ],
+                },
+                "data": {
+                  "description": "this chunk of the archive, in base64; join the decoded chunks in order",
+                  "type": "string",
+                },
+                "offset": {
+                  "description": "where this chunk starts in the archive, in bytes of the archive's size",
+                  "type": "number",
+                },
+                "size": {
+                  "description": "the archive's whole size in bytes, which stays the same across its chunks",
+                  "type": "number",
+                },
+              },
+              "required": [
+                "data",
+                "offset",
+                "size",
                 "cursor",
               ],
               "type": "object",
@@ -2522,6 +2600,14 @@ test('it lists every tool with its three safety hints', async () => {
         }),
         expect.objectContaining({
           name: 'atc_transcript_read',
+          annotations: {
+            readOnlyHint: expect.toBeBoolean(),
+            destructiveHint: expect.toBeBoolean(),
+            openWorldHint: expect.toBeBoolean(),
+          },
+        }),
+        expect.objectContaining({
+          name: 'atc_session_export',
           annotations: {
             readOnlyHint: expect.toBeBoolean(),
             destructiveHint: expect.toBeBoolean(),

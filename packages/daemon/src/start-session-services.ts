@@ -17,6 +17,8 @@ import { createConfirmTokens } from './sessions/create-confirm-tokens';
 import { createForgetCleanup } from './sessions/create-forget-cleanup';
 import { createHookIntake } from './sessions/create-hook-intake';
 import type { HookIntake } from './sessions/create-hook-intake';
+import { createLogExports } from './sessions/create-log-exports';
+import type { LogExports } from './sessions/create-log-exports';
 import { createMessageBridges } from './sessions/create-message-bridges';
 import type { MessageBridges } from './sessions/create-message-bridges';
 import { createMessageService } from './sessions/create-message-service';
@@ -31,6 +33,8 @@ import { createSessionHandoff } from './sessions/create-session-handoff';
 import type { SessionHandoff } from './sessions/create-session-handoff';
 import { createSessionInput } from './sessions/create-session-input';
 import type { SessionInput } from './sessions/create-session-input';
+import { createSessionLogs } from './sessions/create-session-logs';
+import type { SessionLogs } from './sessions/create-session-logs';
 import type { SessionManager } from './sessions/create-session-manager';
 import { createSessionOutput } from './sessions/create-session-output';
 import type { SessionOutput } from './sessions/create-session-output';
@@ -94,6 +98,8 @@ export interface SessionServices {
   readonly input: SessionInput;
   readonly handoff: SessionHandoff;
   readonly reads: SessionReads;
+  readonly logs: SessionLogs;
+  readonly logExports: LogExports;
   readonly reporter: ReturnType<typeof startHookServer>;
   readonly revival: BridgeRevival;
   readonly spawns: SpawnService;
@@ -277,6 +283,25 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
 
   const reads = createSessionReads({ manager, store, records });
 
+  // A cursor that a call makes is signed with this secret, so another daemon's cursor, and one
+  // from before a restart, is refused.
+  const logSecret = crypto.getRandomValues(new Uint8Array(32));
+
+  const logExports = createLogExports({
+    directory: join(stateDir, 'exports'),
+    clock,
+    secret: logSecret,
+  });
+
+  const logs = createSessionLogs({
+    manager,
+    exports: logExports,
+    secret: logSecret,
+    log: (line) => {
+      manager.log(line);
+    },
+  });
+
   const reporter = startHookServer((hookEvent) => {
     void hooks.applyHookEvent(hookEvent);
   }, opts.reporterSocketPath);
@@ -365,6 +390,8 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     input,
     handoff,
     reads,
+    logs,
+    logExports,
     reporter,
     revival,
     spawns,

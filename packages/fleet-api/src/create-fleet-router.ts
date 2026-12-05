@@ -57,8 +57,10 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
         .$context<FleetContext>()
         .$meta<FleetProcedureMeta>(meta)
         .errors({ ...FLEET_ERROR_MAP, ...def.errorMap })
-        .use((options) => {
+        .use(async (options) => {
           refuseCaller(method, meta, options.context);
+
+          await refuseRevokedCaller(meta, options.context);
 
           return options.next();
         })
@@ -74,9 +76,10 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
 
           const cursor: unknown = isRecord(parsed.data) ? parsed.data['cursor'] : undefined;
 
-          yield* streamFleetEvents({
+          const events = streamFleetEvents({
             caller: opts.caller,
             clock: opts.clock ?? systemClock,
+            checkAccess: () => refuseRevokedCaller(meta, call.context),
             findItemProblem: (item) => {
               const checked = lenientItem.safeParse(item);
 
@@ -87,6 +90,10 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
             lastEventID: call.lastEventId,
             signal: call.signal,
           });
+
+          for await (const item of events) {
+            yield item;
+          }
         });
 
       putProcedure(tree, entry.path, stream);
@@ -102,8 +109,10 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
       .$context<FleetContext>()
       .$meta<FleetProcedureMeta>(meta)
       .errors({ ...FLEET_ERROR_MAP, ...def.errorMap })
-      .use((options) => {
+      .use(async (options) => {
         refuseCaller(method, meta, options.context);
+
+        await refuseRevokedCaller(meta, options.context);
 
         return options.next();
       })
@@ -114,6 +123,12 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
           const requested = isRecord(call.input) ? call.input['atcAccess'] : undefined;
 
           refuseUngrantedAccess(requested, context.scopes);
+
+          if (context.readCurrentScopes !== undefined) {
+            const current = await context.readCurrentScopes();
+
+            refuseUngrantedAccess(requested, current ?? []);
+          }
         }
 
         const parsed = await inputSchema.safeParseAsync(call.input);
@@ -132,6 +147,8 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
           .catch((error: unknown) => {
             throw toFleetError(error);
           });
+
+        await refuseRevokedCaller(meta, context);
 
         const checked = lenient.safeParse(answer);
 
@@ -167,6 +184,21 @@ function refuseCaller(method: string, meta: FleetProcedureMeta, context: FleetCo
   if (meta.access === 'owner' && context.principal !== null) {
     throw buildFleetError('unauthorized', {
       message: `${method} is open to the daemon's owner only`,
+    });
+  }
+}
+
+async function refuseRevokedCaller(meta: FleetProcedureMeta, context: FleetContext): Promise<void> {
+  if (context.readCurrentScopes === undefined) {
+    return;
+  }
+
+  const current = await context.readCurrentScopes();
+
+  if (current === null || !current.includes(meta.scope)) {
+    throw buildFleetError('insufficient_scope', {
+      message: `this token lacks the ${meta.scope} scope`,
+      data: { required: [meta.scope] },
     });
   }
 }

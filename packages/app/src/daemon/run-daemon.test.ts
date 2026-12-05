@@ -1,5 +1,5 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { LOCAL_TARGET, buildDaemonStatePaths } from '@atc/config';
 import { buildMockAgentEntry } from '@atc/config/test-utils/build-mock-agent-entry';
@@ -18,6 +18,8 @@ import type { TestDaemonConfig } from '@atc/daemon/test-utils/start-test-daemon'
 import { createStubExecutionProvider } from '@atc/execution-local/test-utils/create-stub-execution-provider';
 import { createStubSoftKillProvider } from '@atc/execution-local/test-utils/create-stub-soft-kill-provider';
 import { createClaudeAdapter } from '@atc/harness-claude';
+import { createCodexAdapter } from '@atc/harness-codex';
+import type { AgentAdapter } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
 import { openRawDaemonClient as openDaemonClient } from '@atc/protocol/test-utils/open-raw-daemon-client';
@@ -58,6 +60,39 @@ function setupTest() {
       startStubAgentDaemon({
         agents: (bins) => ({ claude: { bin: bins.claude }, grok: { bin: bins.grok } }),
       }),
+    startLogDaemon: (agent: Partial<AgentAdapter>) =>
+      startTestDaemon({
+        prefix: 'atc-export-',
+        options: () => ({
+          adapter: buildMockAgentAdapter({
+            planSpawn: () => ({ bin: 'sleep', args: ['30'] }),
+            ...agent,
+          }),
+        }),
+      }),
+    writeFiles: (root: string, files: Readonly<Record<string, string>>) => {
+      for (const [name, text] of Object.entries(files)) {
+        mkdirSync(dirname(join(root, name)), { recursive: true });
+        writeFileSync(join(root, name), text);
+      }
+    },
+    listArchive: async (directory: string, exported: unknown): Promise<string[]> => {
+      const archive = join(directory, 'export.tar.gz');
+      const data = getString(getRecord({ exported }, 'exported'), 'data');
+
+      writeFileSync(archive, Buffer.from(data, 'base64'));
+
+      const listed = Bun.spawn(['tar', '-tzf', archive], { stdout: 'pipe' });
+
+      const names = await new Response(listed.stdout).text();
+
+      await listed.exited;
+
+      return names
+        .split('\n')
+        .filter((name) => name !== '' && !name.endsWith('/'))
+        .toSorted();
+    },
     startDaemon: <const Config extends TestDaemonConfig>(config: Config) =>
       startTestDaemon<Config>({ prefix: 'atc-daemon-', ...config }),
     startNoticeDaemon: async (config: NoticeDaemonConfig = {}) => {
@@ -2940,4 +2975,128 @@ test("it records a headless turn's finish in the event trail", async () => {
   expect(finished['events']).toStrictEqual([
     expect.objectContaining({ session: sessionID, kind: 'done', detail: 'all green' }),
   ]);
+});
+
+test("it exports a Claude session's log, subagent logs and tool results, and none of Claude's own files", async () => {
+  const ctx = setupTest();
+  const home = createTempDir('atc-claude-home-').path;
+  const agent = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b';
+
+  updateEnv('CLAUDE_CONFIG_DIR', home);
+
+  ctx.writeFiles(home, {
+    '.credentials.json': '{"token":"t-1"}',
+    'settings.json': '{}',
+    [`projects/-tmp-work/${agent}.jsonl`]: '{"type":"user"}\n',
+    [`projects/-tmp-work/${agent}/subagents/agent-a1.jsonl`]: '{"type":"user"}\n',
+    [`projects/-tmp-work/${agent}/tool-results/toolu_01ABC.txt`]: 'output',
+    [`projects/-tmp-work/${agent}/tool-results/toolu_bdrk_01KeYabc.json`]: '[]',
+    [`projects/-tmp-work/${agent}/tool-results/api-key.json`]: '{"key":"k-1"}',
+    [`projects/-tmp-work/${agent}/settings.json`]: '{}',
+    'projects/-tmp-work/0a0b0c0d-1e1f-4a2b-8c3d-4e5f6a7b8c9d.jsonl': '{"type":"user"}\n',
+  });
+
+  const claude = createClaudeAdapter(
+    buildMockAgentEntry({ id: 'claude' }),
+    { authProfiles: new Map() },
+    buildMockHostServices(),
+  );
+
+  const daemon = await ctx.startLogDaemon({
+    ...(claude.logFiles === undefined ? {} : { logFiles: claude.logFiles }),
+    takesSessionID: true,
+  });
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    resume: agent,
+    cols: 80,
+    rows: 24,
+  });
+
+  const exported = await daemon.client.sendRequest('session.export', {
+    session: getString(getRecord(spawned, 'session'), 'id'),
+  });
+
+  const names = await ctx.listArchive(daemon.directory, exported);
+
+  expect(names).toStrictEqual([
+    `${agent}.jsonl`,
+    `${agent}/subagents/agent-a1.jsonl`,
+    `${agent}/tool-results/toolu_01ABC.txt`,
+    `${agent}/tool-results/toolu_bdrk_01KeYabc.json`,
+  ]);
+});
+
+test("it exports a Codex session's rollout log and none of Codex's own files", async () => {
+  const ctx = setupTest();
+  const home = createTempDir('atc-codex-home-').path;
+  const agent = '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
+
+  ctx.writeFiles(home, {
+    'auth.json': '{"token":"t-1"}',
+    'config.toml': 'model = "m"',
+    [`sessions/2026/12/04/rollout-2026-12-04T10-00-00-${agent}.jsonl`]: '{"type":"session_meta"}\n',
+    'sessions/2026/12/04/rollout-2026-12-04T11-00-00-0a0b0c0d-1e1f-4a2b-8c3d-4e5f6a7b8c9d.jsonl':
+      '{"type":"session_meta"}\n',
+  });
+
+  const codex = createCodexAdapter(buildMockAgentEntry({ id: 'codex' }), undefined, home);
+
+  const daemon = await ctx.startLogDaemon({
+    ...(codex.logFiles === undefined ? {} : { logFiles: codex.logFiles }),
+    planHookEvents: () => ({
+      events: [{ kind: 'started', agentSessionID: toAgentSessionID(agent) }],
+    }),
+  });
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+  });
+
+  const session = getString(getRecord(spawned, 'session'), 'id');
+
+  await daemon.sendHookLines({ atcId: session, event: 'SessionStart', payload: {} });
+
+  const exported = await waitFor(() => daemon.client.sendRequest('session.export', { session }));
+  const names = await ctx.listArchive(daemon.directory, exported);
+
+  expect(names).toStrictEqual([`rollout-2026-12-04T10-00-00-${agent}.jsonl`]);
+});
+
+test("it exports a Codex session's archived and compressed rollout log", async () => {
+  const ctx = setupTest();
+  const home = createTempDir('atc-codex-home-').path;
+  const agent = '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
+
+  ctx.writeFiles(home, {
+    'auth.json': '{"token":"t-1"}',
+    [`archived_sessions/rollout-2026-12-04T10-00-00-${agent}.jsonl.zst`]: 'zstd bytes',
+  });
+
+  const codex = createCodexAdapter(buildMockAgentEntry({ id: 'codex' }), undefined, home);
+
+  const daemon = await ctx.startLogDaemon({
+    ...(codex.logFiles === undefined ? {} : { logFiles: codex.logFiles }),
+    planHookEvents: () => ({
+      events: [{ kind: 'started', agentSessionID: toAgentSessionID(agent) }],
+    }),
+  });
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    cols: 80,
+    rows: 24,
+  });
+
+  const session = getString(getRecord(spawned, 'session'), 'id');
+
+  await daemon.sendHookLines({ atcId: session, event: 'SessionStart', payload: {} });
+
+  const exported = await waitFor(() => daemon.client.sendRequest('session.export', { session }));
+  const names = await ctx.listArchive(daemon.directory, exported);
+
+  expect(names).toStrictEqual([`rollout-2026-12-04T10-00-00-${agent}.jsonl.zst`]);
 });

@@ -337,7 +337,9 @@ export function createDaemonConnection(
       }
 
       const requestCtx =
-        scope === null ? ctx : buildScopedContext(ctx, scope.access, scope.keyNamespace);
+        scope === null
+          ? ctx
+          : buildScopedContext(ctx, scope.access, scope.keyNamespace, scope.principal);
 
       return buildProcedureContext(requestCtx, as);
     } catch (error) {
