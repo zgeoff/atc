@@ -178,9 +178,8 @@ session-name, `db` and `mcp --server` rules that `--help` leaves out.
 <!-- repo: registry -->
 
 Name each package in [`feature-paths.ts`](../../../scripts/verify/feature-paths.ts), in a feature's
-own paths or the ignore list, and list what every smoke journey runs in
-[`core-paths.ts`](../../../scripts/verify/core-paths.ts). A core change runs only the smoke
-journeys.
+own paths or the ignore list, and what every smoke journey runs in
+[`core-paths.ts`](../../../scripts/verify/core-paths.ts).
 
 <!-- /repo -->
 
