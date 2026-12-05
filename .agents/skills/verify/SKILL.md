@@ -177,18 +177,16 @@ session-name, `db` and `mcp --server` rules that `--help` leaves out.
 
 <!-- repo: registry -->
 
-Name each package by hand in [`feature-paths.ts`](../../../scripts/verify/feature-paths.ts): in a
-feature's own paths, or in the ignore list. List the paths that every smoke journey runs in
-[`core-paths.ts`](../../../scripts/verify/core-paths.ts). A change to a core path runs only the
-smoke journeys, and a change to a feature's own path runs that feature and the smoke journeys. The
-first smoke journey also checks the verify tool.
+Name each package by hand in [`feature-paths.ts`](../../../scripts/verify/feature-paths.ts), in a
+feature's own paths or the ignore list, and list what every smoke journey runs in
+[`core-paths.ts`](../../../scripts/verify/core-paths.ts). A core change runs only the smoke
+journeys.
 
 <!-- /repo -->
 
-In the registry, map each file your change adds: add a glob that matches it to a feature's own
-paths, to the core paths or to `.ignore()`. Never add a glob over every package: a new package stays
-unmapped until you place it. The gate fails on a changed file that no glob matches. Add a file that
-the running app never reads, such as a test, to `.ignore()`. `bun verify features` lists the globs.
+In the registry, map each file your change adds: add a glob that names it to a feature's own paths,
+to the core paths or, for a file the running app never reads, to `.ignore()`. The gate fails on a
+changed file that no glob matches. `bun verify features` lists the globs.
 
 When a change to a feature breaks its journey, fix the journey in the same PR. Before you edit this
 skill or a feature file, read [Edit the skill](references/edit-the-skill.md). After you change this
