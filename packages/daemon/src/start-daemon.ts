@@ -51,6 +51,7 @@ import type { DaemonOptions, LiveDefaults, TapClient } from './types';
 
 const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
 const IDEMPOTENCY_SWEEP_MS = 60 * 60 * 1000;
+const EXPORT_SWEEP_MS = 60 * 1000;
 const HANDSHAKE_FAILURE_DELAY_MS = 10_000;
 const MAX_DELAYED_HANDSHAKES = 64;
 const REFUSAL_LOG_INTERVAL_MS = 60_000;
@@ -306,6 +307,12 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
   const revival = services.revival;
   const restorer = services.restorer;
 
+  const exportSweep = setInterval(() => {
+    void services.logExports.sweep();
+  }, EXPORT_SWEEP_MS);
+
+  exportSweep.unref();
+
   const ctx = buildDaemonContext({
     opts,
     store,
@@ -325,6 +332,10 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
     released = true;
 
     clearInterval(idempotencySweep);
+    clearInterval(exportSweep);
+
+    services.logExports.dispose();
+
     stopEventSweep();
     eventsServer?.stop();
     reporter.stop(true);

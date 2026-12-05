@@ -10,6 +10,7 @@ import {
 import type { AuthInfo } from '@modelcontextprotocol/server';
 import type { HTTPServerContext, VerifiedAccess } from '../auth/types';
 import { createMCPServer } from '../tools/create-mcp-server';
+import { readBearerScopes } from './read-bearer-scopes';
 
 export async function answerMCPRequest(
   ctx: HTTPServerContext,
@@ -57,6 +58,7 @@ export async function answerMCPRequest(
     build: ctx.build,
     toolContext: { callerSessionID: null },
     scopes: access.scopes,
+    readCurrentScopes: () => readBearerScopes(ctx.auth, token),
   });
 
   const transport = new WebStandardStreamableHTTPServerTransport({

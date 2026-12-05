@@ -3,7 +3,7 @@ import { toSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { pick } from '@zgeoff/std';
 import type { KeyedRequest } from '../transport/create-idempotency-ledger';
-import type { DaemonContext } from '../types';
+import type { DaemonContext, SpawnParams } from '../types';
 import { buildGrantFromFleetEntry } from './build-grant-from-fleet-entry';
 import type { TargetAccess, TargetGrant } from './build-target-access-from-grants';
 import { buildTargetForbiddenError } from './build-target-forbidden-error';
@@ -19,11 +19,23 @@ export function buildScopedContext(
   ctx: DaemonContext,
   access: TargetAccess,
   keyNamespace: string,
+
+  // The principal the request acts as. A principal reads the full log of its own sessions only,
+  // even on a target that other principals share.
+  principal: string | null = null,
 ): DaemonContext {
   const buildPrincipalKey = (keyed: KeyedRequest | null): KeyedRequest | null =>
     keyed === null ? null : { ...keyed, principal: keyNamespace };
 
   const canSee = (id: SessionID): boolean => ctx.canSeeSession(id, access);
+
+  const canReadLog = (id: SessionID): boolean =>
+    canSee(id) && (principal === null || ctx.isSpawnedByPrincipal(id, principal));
+
+  const callerKey = principal === null ? keyNamespace : `${keyNamespace}|${principal}`;
+
+  const bindCaller = (outer: string | null): string =>
+    outer === null ? callerKey : `${outer}>${callerKey}`;
 
   const mergeAccess = (outer: TargetAccess | null): TargetAccess =>
     outer === null ? access : outer.merge(access);
@@ -139,8 +151,11 @@ export function buildScopedContext(
       return target;
     },
     spawnSession: async (plan, keyed) => {
+      const planned = (): SpawnParams =>
+        principal === null ? plan() : { ...plan(), spawnerPrincipal: principal };
+
       try {
-        return await ctx.spawnSession(plan, buildPrincipalKey(keyed), access);
+        return await ctx.spawnSession(planned, buildPrincipalKey(keyed), access);
       } catch (error) {
         if (error instanceof AtcError && typeof error.data?.['effectRef'] === 'string') {
           await requireSessionInReach(toSessionID(error.data['effectRef']));
@@ -221,6 +236,25 @@ export function buildScopedContext(
         : Promise.resolve('missing' as const),
     loadSessionTranscript: (id, from, limit) =>
       canSee(id) ? ctx.loadSessionTranscript(id, from, limit) : Promise.resolve('missing' as const),
+    loadFullTranscript: async (id, outer, cursor, limit) => {
+      if (!canReadLog(id)) {
+        return 'missing';
+      }
+
+      const read = await ctx.loadFullTranscript(id, bindCaller(outer), cursor, limit);
+
+      // A call that waited answers only while the caller still reaches the session.
+      return canReadLog(id) ? read : 'missing';
+    },
+    exportSessionLog: async (id, outer, cursor) => {
+      if (!canReadLog(id)) {
+        return 'missing';
+      }
+
+      const chunk = await ctx.exportSessionLog(id, bindCaller(outer), cursor);
+
+      return canReadLog(id) ? chunk : 'missing';
+    },
     readEvents: (params) => {
       const merged = params.access === null ? access : params.access.merge(access);
 

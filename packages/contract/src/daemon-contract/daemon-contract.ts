@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { AGENT_LIST_SCHEMA } from '../config/agent-list';
 import { DAEMON_EVENT_SCHEMA } from '../daemon-events/daemon-event';
 import { EVENTS_PAGE_SCHEMA } from '../daemon-events/events-page-schema';
+import { EXPORT_CHUNK_SCHEMA } from '../daemon-events/export-chunk-schema';
+import { FULL_TRANSCRIPT_ROW_SCHEMA } from '../daemon-events/full-transcript-row';
 import { TRANSCRIPT_ROW_SCHEMA } from '../daemon-events/transcript-row';
 import { HELLO_RESULT_SCHEMA } from '../hello/hello-result';
 import { ANSWER_VIEW_SCHEMA } from '../messages/answer-view-schema';
@@ -194,6 +196,17 @@ export const DAEMON_CONTRACT = {
           more: z.boolean(),
         }),
       ),
+    readFull: base
+      .meta(READ)
+      .input(PARAMS['session.readFull'])
+      .output(
+        z.object({
+          rows: z.array(FULL_TRANSCRIPT_ROW_SCHEMA).readonly(),
+          cursor: z.string(),
+          more: z.boolean(),
+        }),
+      ),
+    export: base.meta(READ).input(PARAMS['session.export']).output(EXPORT_CHUNK_SCHEMA),
     message: base.meta(KEYED).input(PARAMS['session.message']).output(MESSAGE_ANSWER_SCHEMA),
     tap: base.input(PARAMS['session.tap']).output(EMPTY),
   },

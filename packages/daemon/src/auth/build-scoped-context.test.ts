@@ -296,3 +296,104 @@ test('it resolves a spawn target inside the access to the daemon choice', () => 
 
   expect(scoped.resolveSpawnTarget(undefined)).toBe('local');
 });
+
+test('it reads no full log of a session outside the access, without reaching the daemon', () => {
+  const loadFullTranscript = mock(() => Promise.resolve('unsupported' as const));
+  const ctx = buildStubDaemonContext({ canSeeSession: () => false, loadFullTranscript });
+  const scoped = buildScopedContext(ctx, buildTargetAccessFromGrants([]), 'principal-a');
+
+  expect(scoped.loadFullTranscript(toSessionID('s-hidden'), null, null, 50)).resolves.toBe(
+    'missing',
+  );
+
+  expect(loadFullTranscript).not.toHaveBeenCalled();
+});
+
+test('it exports no log of a session outside the access, without reaching the daemon', () => {
+  const exportSessionLog = mock(() => Promise.resolve('unsupported' as const));
+  const ctx = buildStubDaemonContext({ canSeeSession: () => false, exportSessionLog });
+  const scoped = buildScopedContext(ctx, buildTargetAccessFromGrants([]), 'principal-a');
+
+  expect(scoped.exportSessionLog(toSessionID('s-hidden'), null, null)).resolves.toBe('missing');
+  expect(exportSessionLog).not.toHaveBeenCalled();
+});
+
+test('it gives a principal no full log of a session that it did not spawn', () => {
+  const loadFullTranscript = mock(() => Promise.resolve('unsupported' as const));
+
+  const ctx = buildStubDaemonContext({
+    canSeeSession: () => true,
+    isSpawnedByPrincipal: () => false,
+    loadFullTranscript,
+  });
+
+  const scoped = buildScopedContext(
+    ctx,
+    buildTargetAccessFromGrants([]),
+    'principal-a',
+    'service:ledger',
+  );
+
+  expect(scoped.loadFullTranscript(toSessionID('s-1'), null, null, 50)).resolves.toBe('missing');
+  expect(loadFullTranscript).not.toHaveBeenCalled();
+});
+
+test('it gives a principal no export of a session that it did not spawn', () => {
+  const ctx = buildStubDaemonContext({
+    canSeeSession: () => true,
+    isSpawnedByPrincipal: () => false,
+    exportSessionLog: mock(() => Promise.resolve('unsupported' as const)),
+  });
+
+  const scoped = buildScopedContext(
+    ctx,
+    buildTargetAccessFromGrants([]),
+    'principal-a',
+    'service:ledger',
+  );
+
+  expect(scoped.exportSessionLog(toSessionID('s-1'), null, null)).resolves.toBe('missing');
+});
+
+test('it gives a principal the full log of a session that it spawned, bound to its own caller key', async () => {
+  const loadFullTranscript = mock(() => Promise.resolve('unsupported' as const));
+
+  const ctx = buildStubDaemonContext({
+    canSeeSession: () => true,
+    isSpawnedByPrincipal: (_id, principal) => principal === 'service:ledger',
+    loadFullTranscript,
+  });
+
+  const scoped = buildScopedContext(
+    ctx,
+    buildTargetAccessFromGrants([]),
+    'principal-a',
+    'service:ledger',
+  );
+
+  await scoped.loadFullTranscript(toSessionID('s-1'), null, null, 50);
+
+  expect(loadFullTranscript).toHaveBeenCalledWith(
+    toSessionID('s-1'),
+    'principal-a|service:ledger',
+    null,
+    50,
+  );
+});
+
+test('it answers missing when the caller loses the session while the log is read', () => {
+  let visible = true;
+
+  const ctx = buildStubDaemonContext({
+    canSeeSession: () => visible,
+    loadFullTranscript: () => {
+      visible = false;
+
+      return Promise.resolve({ rows: [], cursor: 'c', more: false });
+    },
+  });
+
+  const scoped = buildScopedContext(ctx, buildTargetAccessFromGrants([]), 'principal-a');
+
+  expect(scoped.loadFullTranscript(toSessionID('s-1'), null, null, 50)).resolves.toBe('missing');
+});

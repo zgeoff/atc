@@ -424,7 +424,7 @@ test('it passes the model and effort of a spawn to the agent CLI', async () => {
     return result.text;
   });
 
-  expect(screen).toStartWith('FAKE_CLAUDE_UP args: --model opus --effort high --add-dir ');
+  expect(screen).toStartWith('FAKE_CLAUDE_UP args: --model opus --effort high --session-id ');
 });
 
 test('it passes the plugin folders of a spawn to the agent CLI with ~ expanded', async () => {

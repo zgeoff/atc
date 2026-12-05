@@ -89,6 +89,7 @@ const TOOL_CALLS: Readonly<Record<string, readonly ToolScopeCall[]>> = {
   atc_terminal_read: [{ args: { session: 's1' }, served: GATEWAY, methods: ['session.screen'] }],
   atc_session_get: [{ args: { session: 's1' }, served: GATEWAY, methods: ['session.get'] }],
   atc_transcript_read: [{ args: { session: 's1' }, served: GATEWAY, methods: ['session.read'] }],
+  atc_session_export: [{ args: { session: 's1' }, served: GATEWAY, methods: ['session.export'] }],
   atc_events_read: [
     {
       args: {},

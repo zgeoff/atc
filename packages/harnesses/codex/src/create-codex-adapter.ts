@@ -39,6 +39,7 @@ import { planCodexHookEvents } from './hooks/plan-codex-hook-events';
 import { loadCodexName } from './load-codex-name';
 import { planCodexLineInput } from './plan-codex-line-input';
 import { findCodexMenu } from './screen/find-codex-menu';
+import { buildCodexLogSpec } from './transcript/build-codex-log-spec';
 import { buildCodexTrustSeed } from './trust-seed/build-codex-trust-seed';
 
 export interface CodexAdapter extends AgentAdapter {
@@ -82,6 +83,8 @@ export function createCodexAdapter(
 ): CodexAdapter {
   const authProfiles: Config['authProfiles'] = config?.authProfiles ?? new Map();
   const syncEnvFile = makeAgentEnvFileSyncer(entry, stateDirectory);
+  const configuredHome = entry.env['CODEX_HOME'];
+  const entryCodexHome = configuredHome === '' ? undefined : configuredHome;
 
   const resolveCodexHome = (): string =>
     codexHome ?? resolveAgentHome(CODEX_HOME_LOCATION.env, CODEX_HOME_LOCATION.folder);
@@ -291,6 +294,8 @@ export function createCodexAdapter(
     planHookEvents: (hookEvent, previous) => planCodexHookEvents(hookEvent, previous),
 
     agentHomeLocation: CODEX_HOME_LOCATION,
+
+    logFiles: buildCodexLogSpec(resolveCodexHome, entryCodexHome),
 
     loadName: (source, namedBy, sessionHost) =>
       loadCodexName(

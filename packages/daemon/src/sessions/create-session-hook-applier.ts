@@ -3,7 +3,7 @@ import { buildHostFiles } from '@atc/plugin-api';
 import type { ExecutionProvider, HookPlan, HostFiles, SessionHost } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
 import type { HookEvent } from '@atc/protocol/session';
-import type { FleetStore } from '@atc/store';
+import type { FleetEntryUpdate, FleetStore } from '@atc/store';
 import type { AgentSessionID } from '@atcx/contract';
 import { match } from 'ts-pattern';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
@@ -72,6 +72,71 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
     fleet.emitChange();
   };
 
+  // An agent whose session id atc does not choose reports it in a hook. Its first report alone may
+  // fix the session whose logs atc reads, and only when no other session holds that id. The session
+  // keeps the mark that its first report was taken, and its row keeps it across a restart.
+  const isLogSessionOpen = (session: Session): boolean =>
+    session.logAgentSessionID === undefined &&
+    session.logReportTaken !== true &&
+    registry.findSessionAdapter(session)?.takesSessionID !== true;
+
+  const probeHeldByAnother = async (
+    session: Session,
+    agentSessionID: AgentSessionID,
+  ): Promise<boolean> => {
+    const isHeldLive = registry.sessions.some(
+      (other) =>
+        other.id !== session.id &&
+        (other.agentSessionID === agentSessionID || other.logAgentSessionID === agentSessionID),
+    );
+
+    if (isHeldLive) {
+      return true;
+    }
+
+    const holders = await deps.store.readAgentSessionHolders(agentSessionID);
+
+    return holders.some((holder) => holder.sessionID !== session.id);
+  };
+
+  const takeLogSession = async (session: Session, agentSessionID: AgentSessionID) => {
+    session.logReportTaken = true;
+
+    // The mark is saved before the check, so a daemon that stops during the check keeps it.
+    const savedMark = fleet.tryUpdateFleetEntry(session.id, { logReportTaken: true });
+    let isHeld = true;
+
+    try {
+      isHeld = await probeHeldByAnother(session, agentSessionID);
+    } catch (error) {
+      callbacks.log(
+        `session ${session.id} could not check agent session ${agentSessionID}: ${String(error)}`,
+      );
+    }
+
+    // Another session may have taken the id while the store answered, and nothing between this check
+    // and the assignment below waits.
+    const isTakenMeanwhile = registry.sessions.some(
+      (other) => other.id !== session.id && other.logAgentSessionID === agentSessionID,
+    );
+
+    if (isHeld || isTakenMeanwhile || session.logAgentSessionID !== undefined) {
+      callbacks.log(
+        `session ${session.id} first reported agent session ${agentSessionID}, which another session holds; atc reads no log for it`,
+      );
+
+      await savedMark;
+
+      return;
+    }
+
+    session.logAgentSessionID = agentSessionID;
+
+    await savedMark;
+
+    await fleet.tryUpdateFleetEntry(session.id, { logAgentSessionID: agentSessionID });
+  };
+
   // A conversation on another host never resumes on this one, so sessions on different hosts
   // must not share an agent session id.
   const claimRemoteAgentSession = async (
@@ -117,6 +182,14 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
     fleet.emitChange();
   };
 
+  const writeFleetThenRow = async (
+    session: Session,
+    rowUpdate: FleetEntryUpdate,
+  ): Promise<void> => {
+    await fleet.tryWriteFleet(session.id);
+    await fleet.tryUpdateFleetEntry(session.id, rowUpdate);
+  };
+
   const applyAdapterEvent = (session: Session, ev: Readonly<AdapterEvent>): void => {
     // A headless session has no terminal, so its hooks alone set its state. The lifecycle reports
     // of a terminal that is gone must not touch it.
@@ -141,6 +214,10 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
         rowUpdate.transcriptPath = ev.transcriptSource;
         void updateRecordIdentity({ registry, callbacks }, session);
       }
+    }
+
+    if (ev.agentSessionID !== undefined && isLogSessionOpen(session)) {
+      void takeLogSession(session, ev.agentSessionID);
     }
 
     if (ev.agentSessionID !== undefined && session.agentSessionID !== ev.agentSessionID) {
@@ -276,9 +353,9 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
     dirty ||= changed;
 
     // A full fleet write marks every session without a PTY as exited, so use it only when the agent
-    // session id changed.
+    // session id changed. The row update follows it, so the write cannot drop it.
     if (persist) {
-      void fleet.tryWriteFleet(session.id);
+      void writeFleetThenRow(session, rowUpdate);
     } else {
       void fleet.tryUpdateFleetEntry(session.id, rowUpdate);
     }

@@ -8,6 +8,8 @@ export const FLEET_PROCEDURE_SCOPES = {
   'session.list': 'read',
   'session.get': 'read',
   'session.read': 'read',
+  'session.readFull': 'transcript',
+  'session.export': 'transcript',
   'session.screen': 'read',
   'message.get': 'read',
   'note.get': 'read',

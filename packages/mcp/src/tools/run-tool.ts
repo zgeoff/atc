@@ -215,10 +215,23 @@ export function runTool(
       return buildObjectResult(ok);
     })
     .with('atc_transcript_read', async () => {
-      const ok = await client.session.read({
+      const page = {
         session: args['session'],
         ...(typeof args['cursor'] === 'string' ? { cursor: args['cursor'] } : {}),
         ...(typeof args['limit'] === 'number' ? { limit: args['limit'] } : {}),
+      };
+
+      const ok =
+        args['detail'] === 'full'
+          ? await client.session.readFull(page)
+          : await client.session.read(page);
+
+      return buildObjectResult(ok);
+    })
+    .with('atc_session_export', async () => {
+      const ok = await client.session.export({
+        session: args['session'],
+        ...(typeof args['cursor'] === 'string' ? { cursor: args['cursor'] } : {}),
       });
 
       return buildObjectResult(ok);

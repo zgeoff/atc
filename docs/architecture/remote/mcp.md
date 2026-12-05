@@ -20,8 +20,8 @@ A tool's name is `atc_<noun>_<verb>`, where the noun is the channel the tool rea
   end a session or a headless turn, type into a session, or withdraw a host's grant is destructive.
   A tool that starts an agent or puts text in front of one is open-world, because the agent acts on
   that text outside atc's control.
-- **One grant scope** out of `read`, `message`, `spawn` and `kill`, which groups the tool by the
-  access it needs ([scopes](#scopes)).
+- **One grant scope** out of `read`, `message`, `spawn`, `kill` and `transcript`, which groups the
+  tool by the access it needs ([scopes](#scopes)).
 
 A tool result holds its output as text, and a result that is data also holds it as structured
 content with an output schema. Both servers run on the MCP TypeScript SDK, so they speak each
@@ -42,7 +42,7 @@ Only the gateway adds the daemons tool and the inputs that name a daemon.
 
 ## Scopes
 
-A grant holds one or more of four scopes, and each tool needs exactly one of them, with the one
+A grant holds one or more of five scopes, and each tool needs exactly one of them, with the one
 exception for a session's own atc access below:
 
 - `read` reads the fleet, a session, its terminal, its transcript and the event feed, and changes
@@ -63,31 +63,41 @@ exception for a session's own atc access below:
   rebind to its owner only, so a remote client that holds `spawn` still gets `unauthorized`
   ([runtime auth](../execution/runtime-auth.md#revoke-and-rebind)).
 - `kill` stops or forgets a session. A tool atc does not know needs `kill`, the strictest.
+- `transcript` reads a session's whole log: every message in full, with each tool use and result,
+  the thinking and the subagents' conversations, and exports the raw log files. A log holds whatever
+  the agent read or printed, secrets included, and atc scrubs nothing from it, so the scope is the
+  control. A summary read of the transcript stays under `read`. No older grant carries `transcript`,
+  and a session's atc access holds it only when its spawner holds it. The owner holds it, and grants
+  it to a service principal only when that service needs whole logs.
 
-A test compares this table with the tool definitions, so a tool added without a row fails it:
+`atc_transcript_read` takes `read` for its summary detail. Its `full` detail takes `transcript` and
+no other scope, so a token with `transcript` alone reads in full, and a token without it gets
+`insufficient_scope` for a full read and keeps the summary. A test compares this table with the tool
+definitions, so a tool added without a row fails it:
 
-| Tool                      | Scope     |
-| ------------------------- | --------- |
-| `atc_sessions_list`       | `read`    |
-| `atc_session_get`         | `read`    |
-| `atc_terminal_read`       | `read`    |
-| `atc_transcript_read`     | `read`    |
-| `atc_events_read`         | `read`    |
-| `atc_message_get`         | `read`    |
-| `atc_recent_dirs_list`    | `read`    |
-| `atc_spawn_options_get`   | `read`    |
-| `atc_daemons_list`        | `read`    |
-| `atc_message_send`        | `message` |
-| `atc_session_update`      | `message` |
-| `atc_session_mark_read`   | `message` |
-| `atc_session_spawn`       | `spawn`   |
-| `atc_terminal_type`       | `spawn`   |
-| `atc_terminal_choose`     | `spawn`   |
-| `atc_session_scope_add`   | `spawn`   |
-| `atc_session_adopt`       | `spawn`   |
-| `atc_session_auth_rebind` | `spawn`   |
-| `atc_session_stop`        | `kill`    |
-| `atc_session_forget`      | `kill`    |
+| Tool                      | Scope        |
+| ------------------------- | ------------ |
+| `atc_sessions_list`       | `read`       |
+| `atc_session_get`         | `read`       |
+| `atc_terminal_read`       | `read`       |
+| `atc_transcript_read`     | `read`       |
+| `atc_session_export`      | `transcript` |
+| `atc_events_read`         | `read`       |
+| `atc_message_get`         | `read`       |
+| `atc_recent_dirs_list`    | `read`       |
+| `atc_spawn_options_get`   | `read`       |
+| `atc_daemons_list`        | `read`       |
+| `atc_message_send`        | `message`    |
+| `atc_session_update`      | `message`    |
+| `atc_session_mark_read`   | `message`    |
+| `atc_session_spawn`       | `spawn`      |
+| `atc_terminal_type`       | `spawn`      |
+| `atc_terminal_choose`     | `spawn`      |
+| `atc_session_scope_add`   | `spawn`      |
+| `atc_session_adopt`       | `spawn`      |
+| `atc_session_auth_rebind` | `spawn`      |
+| `atc_session_stop`        | `kill`       |
+| `atc_session_forget`      | `kill`       |
 
 ## The stdio server
 

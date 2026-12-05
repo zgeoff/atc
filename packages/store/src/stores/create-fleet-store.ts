@@ -63,6 +63,9 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
           'fleet.suspended',
           'fleet.atc_access',
           'fleet.spawner_session_id',
+          'fleet.spawner_principal',
+          'fleet.log_agent_session_id',
+          'fleet.log_report_taken',
           'fleet.trusted_root',
         ])
         .execute();
@@ -110,6 +113,11 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
           ...(row.spawner_session_id === null
             ? {}
             : { spawner: toSessionID(row.spawner_session_id) }),
+          ...(row.spawner_principal === null ? {} : { spawnerPrincipal: row.spawner_principal }),
+          ...(row.log_agent_session_id === null
+            ? {}
+            : { logAgentSessionID: toAgentSessionID(row.log_agent_session_id) }),
+          ...(row.log_report_taken === 1 ? { logReportTaken: true as const } : {}),
           ...(row.trusted_root === null ? {} : { trustedRoot: row.trusted_root }),
         });
       }
@@ -226,6 +234,9 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
                   ? null
                   : JSON.stringify(entry.atcAccess),
               spawner_session_id: entry.spawner ?? null,
+              spawner_principal: entry.spawnerPrincipal ?? null,
+              log_agent_session_id: entry.logAgentSessionID ?? null,
+              log_report_taken: entry.logReportTaken === true ? 1 : null,
               trusted_root: entry.trustedRoot ?? null,
             })
             .execute();
@@ -258,6 +269,10 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
       const values = {
         ...(fields.result === undefined ? {} : { result: fields.result }),
         ...(fields.transcriptPath === undefined ? {} : { transcript_path: fields.transcriptPath }),
+        ...(fields.logAgentSessionID === undefined
+          ? {}
+          : { log_agent_session_id: fields.logAgentSessionID }),
+        ...(fields.logReportTaken === true ? { log_report_taken: 1 } : {}),
       };
 
       if (Object.keys(values).length === 0) {
@@ -275,7 +290,12 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
       const rows = await db
         .selectFrom('fleet')
         .select(['session_id', 'host_key'])
-        .where('agent_session_id', '=', agentSessionID)
+        .where((eb) =>
+          eb.or([
+            eb('agent_session_id', '=', agentSessionID),
+            eb('log_agent_session_id', '=', agentSessionID),
+          ]),
+        )
         .execute();
 
       return rows.map((row) => ({

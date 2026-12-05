@@ -6,7 +6,7 @@ import { EffectRemainsError } from '@atc/plugin-api';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
-import { toSessionID } from '@atcx/contract';
+import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { systemClock } from '@zgeoff/std';
 import { registerTestCleanup, updateEnv } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -179,6 +179,118 @@ test('it lists a running session and starts its harness on the local target', as
   });
 
   expect(ctx.callbacks.onEvent).toHaveBeenCalledExactlyOnceWith('added', session);
+});
+
+test('it starts an agent that takes a session id under an id it picked, and records that id for its logs', async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+  const adapter = buildStubHarnessAdapter({ takesSessionID: true });
+
+  const ctx = await setupTest({
+    adapters: [adapter],
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  const session = await ctx.spawner.spawn({
+    cwd: ctx.directory,
+    name: 'work',
+    prompt: '',
+    cols: 120,
+    rows: 40,
+  });
+
+  const launched = adapter.spawns[0]?.opts.launchSessionID;
+
+  expect(launched).toBeString();
+  expect(session.logAgentSessionID).toBe(launched);
+});
+
+test('it records the session it resumes as the one whose logs it reads', async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+  const adapter = buildStubHarnessAdapter({ takesSessionID: true });
+  const resumed = toAgentSessionID('a-resumed');
+
+  const ctx = await setupTest({
+    adapters: [adapter],
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  const session = await ctx.spawner.spawn({
+    cwd: ctx.directory,
+    name: 'work',
+    prompt: '',
+    cols: 120,
+    rows: 40,
+    resume: resumed,
+  });
+
+  expect(adapter.spawns[0]?.opts.launchSessionID).toBeUndefined();
+  expect(session.logAgentSessionID).toBe(resumed);
+});
+
+test('it starts a picker launch of an agent that takes a session id under an id it picked, and records that id for its logs', async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+  const adapter = buildStubHarnessAdapter({ takesSessionID: true });
+
+  const ctx = await setupTest({
+    adapters: [adapter],
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  const session = await ctx.spawner.spawn({
+    cwd: ctx.directory,
+    name: 'work',
+    prompt: '',
+    cols: 120,
+    rows: 40,
+    resume: true,
+  });
+
+  const launched = adapter.spawns[0]?.opts.launchSessionID;
+
+  expect(launched).toBeString();
+  expect(session.logAgentSessionID).toBe(launched);
+});
+
+test('it records no session for the logs of an agent that takes no session id when it resumes one', async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+  const adapter = buildStubHarnessAdapter();
+
+  const ctx = await setupTest({
+    adapters: [adapter],
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  const session = await ctx.spawner.spawn({
+    cwd: ctx.directory,
+    name: 'work',
+    prompt: '',
+    cols: 120,
+    rows: 40,
+    resume: toAgentSessionID('a-resumed'),
+  });
+
+  expect(session.logAgentSessionID).toBeUndefined();
+});
+
+test('it records no session for the logs of an agent that takes no session id', async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+  const adapter = buildStubHarnessAdapter();
+
+  const ctx = await setupTest({
+    adapters: [adapter],
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  const session = await ctx.spawner.spawn({
+    cwd: ctx.directory,
+    name: 'work',
+    prompt: '',
+    cols: 120,
+    rows: 40,
+  });
+
+  expect(adapter.spawns[0]?.opts.launchSessionID).toBeUndefined();
+  expect(session.logAgentSessionID).toBeUndefined();
 });
 
 test('it points the hooks of a session it starts at the reporter socket the daemon listens on', async () => {

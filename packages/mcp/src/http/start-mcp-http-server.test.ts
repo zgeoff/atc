@@ -140,7 +140,7 @@ test('it advertises public clients with PKCE, issuer responses, and no registrat
     authorization_endpoint: `${ctx.origin}/oauth2/authorize`,
     token_endpoint: `${ctx.origin}/oauth2/token`,
     revocation_endpoint: `${ctx.origin}/oauth2/revoke`,
-    scopes_supported: ['read', 'message', 'spawn', 'kill', 'offline_access'],
+    scopes_supported: ['read', 'message', 'spawn', 'kill', 'transcript', 'offline_access'],
     response_types_supported: ['code'],
     grant_types_supported: ['authorization_code', 'refresh_token'],
     code_challenge_methods_supported: ['S256'],
@@ -167,7 +167,7 @@ test.each([
   expect(metadata).toMatchObject({
     resource: `${ctx.origin}/mcp`,
     authorization_servers: [ctx.origin],
-    scopes_supported: ['read', 'message', 'spawn', 'kill'],
+    scopes_supported: ['read', 'message', 'spawn', 'kill', 'transcript'],
   });
 
   expect(Object.keys(metadata)).toSatisfyAll((key: string) => !key.startsWith('dpop_'));
@@ -4370,4 +4370,110 @@ test('it refreshes a grant issued before the passkeys were reset', async () => {
   });
 
   expect(refreshed.status).toBe(200);
+});
+
+test('it runs a full transcript read for a token that holds transcript alone', async () => {
+  const ctx = await setupTest();
+
+  const created = await ctx.admin.clients.add('ChatGPT', [
+    'https://chatgpt.com/connector_platform_oauth_redirect',
+  ]);
+
+  const grant = await runMCPTokenGrant(ctx, {
+    clientID: created.clientID,
+    redirectURI: 'https://chatgpt.com/connector_platform_oauth_redirect',
+    scope: 'transcript',
+    ticked: ['transcript'],
+  });
+
+  const answer = await sendModernMCPRequest(ctx.url, grant.accessToken, 'tools/call', {
+    name: 'atc_transcript_read',
+    arguments: { session: 's-unknown', detail: 'full' },
+  });
+
+  expect(answer).toMatchObject({
+    status: 200,
+    body: { result: { isError: true, structuredContent: { code: 'no_such_session' } } },
+  });
+});
+
+test('it refuses a full transcript read to a token that holds read alone, which can still read a summary', async () => {
+  const ctx = await setupTest();
+
+  const created = await ctx.admin.clients.add('ChatGPT', [
+    'https://chatgpt.com/connector_platform_oauth_redirect',
+  ]);
+
+  const grant = await runMCPTokenGrant(ctx, {
+    clientID: created.clientID,
+    redirectURI: 'https://chatgpt.com/connector_platform_oauth_redirect',
+    scope: 'read',
+    ticked: ['read'],
+  });
+
+  const full = await sendModernMCPRequest(ctx.url, grant.accessToken, 'tools/call', {
+    name: 'atc_transcript_read',
+    arguments: { session: 's-unknown', detail: 'full' },
+  });
+
+  const summary = await sendModernMCPRequest(ctx.url, grant.accessToken, 'tools/call', {
+    name: 'atc_transcript_read',
+    arguments: { session: 's-unknown' },
+  });
+
+  expect([full.status, summary.status]).toStrictEqual([403, 200]);
+});
+
+test('it refuses a waiting call whose own grant is revoked mid-call while another grant of its client stays live', async () => {
+  const ctx = await setupTest();
+
+  const created = await ctx.admin.clients.add('ChatGPT', [
+    'https://chatgpt.com/connector_platform_oauth_redirect',
+  ]);
+
+  const first = await runMCPTokenGrant(ctx, {
+    clientID: created.clientID,
+    redirectURI: 'https://chatgpt.com/connector_platform_oauth_redirect',
+    scope: 'read',
+    ticked: ['read'],
+  });
+
+  const [firstGrant] = await ctx.admin.grants.list();
+
+  invariant(firstGrant !== undefined, 'the first exchange left no grant');
+
+  const second = await runMCPTokenGrant(ctx, {
+    clientID: created.clientID,
+    redirectURI: 'https://chatgpt.com/connector_platform_oauth_redirect',
+    scope: 'read',
+    ticked: ['read'],
+  });
+
+  const waiting = sendModernMCPRequest(ctx.url, first.accessToken, 'tools/call', {
+    name: 'atc_events_read',
+    arguments: { waitMs: 1000 },
+  });
+
+  await waitFor(async () => {
+    const grants = await ctx.admin.grants.list();
+
+    expect(grants.find((grant) => grant.grantID === firstGrant.grantID)?.lastUsedAt).toBeString();
+  });
+
+  await ctx.admin.grants.revoke(firstGrant.grantID);
+
+  const revoked = await waiting;
+
+  const live = await sendModernMCPRequest(ctx.url, second.accessToken, 'tools/call', {
+    name: 'atc_events_read',
+    arguments: {},
+  });
+
+  expect([revoked, live]).toMatchObject([
+    {
+      status: 200,
+      body: { result: { isError: true, structuredContent: { code: 'insufficient_scope' } } },
+    },
+    { status: 200, body: { result: { structuredContent: { events: [], more: false } } } },
+  ]);
 });

@@ -2,6 +2,8 @@ import { eventIterator } from '@orpc/contract';
 import { z } from 'zod';
 import { DAEMON_CONTRACT } from '../daemon-contract/daemon-contract';
 import { REQUEST_PARAM_SCHEMAS } from '../daemon-contract/request-param-schemas';
+import { EXPORT_CHUNK_SCHEMA } from '../daemon-events/export-chunk-schema';
+import { FULL_TRANSCRIPT_ROW_SCHEMA } from '../daemon-events/full-transcript-row';
 import { TRANSCRIPT_ROW_SCHEMA } from '../daemon-events/transcript-row';
 import { ANSWER_VIEW_SCHEMA } from '../messages/answer-view-schema';
 import { MENU_VIEW_SCHEMA } from '../messages/menu-view';
@@ -23,6 +25,8 @@ const MESSAGE = PARAMS['session.message'].shape;
 const FORGET = PARAMS['session.forget'].shape;
 const CHOOSE = PARAMS['session.choose'].shape;
 const READ = PARAMS['session.read'].shape;
+const READ_FULL = PARAMS['session.readFull'].shape;
+const EXPORT = PARAMS['session.export'].shape;
 const EVENTS = PARAMS['events.read'].shape;
 const SESSION = PARAMS['session.get'].shape;
 
@@ -217,6 +221,25 @@ export function buildFleetContract<
             more: z.boolean(),
           }),
         ),
+      readFull: FLEET_BASE.meta(buildFleetMeta(DAEMON.session.readFull, 'session.readFull'))
+        .input(
+          z.object({
+            ...daemon,
+            session: READ_FULL.session,
+            cursor: READ_FULL.cursor,
+            limit: READ_FULL.limit,
+          }),
+        )
+        .output(
+          z.object({
+            rows: z.array(FULL_TRANSCRIPT_ROW_SCHEMA).readonly(),
+            cursor: z.string(),
+            more: z.boolean(),
+          }),
+        ),
+      export: FLEET_BASE.meta(buildFleetMeta(DAEMON.session.export, 'session.export'))
+        .input(z.object({ ...daemon, session: EXPORT.session, cursor: EXPORT.cursor }))
+        .output(EXPORT_CHUNK_SCHEMA),
       message: FLEET_BASE.meta(buildFleetMeta(DAEMON.session.message, 'session.message'))
         .input(
           z

@@ -32,6 +32,15 @@ export interface Session {
   lastMsg: string;
   lastDetail?: string;
   agentSessionID?: AgentSessionID;
+
+  // The agent session whose logs a full read or an export takes: the id atc launched, resumed or
+  // bridged, or for an agent whose id atc does not choose, the first id a hook reported. Nothing
+  // changes it once set, and a session without one has no logs that atc reads yet.
+  logAgentSessionID?: AgentSessionID;
+
+  // Set once atc took the first report of an agent whose id it does not choose, so no later report,
+  // even after a restart, sets the log session.
+  logReportTaken?: true;
   agent: AgentID;
   transcriptSource?: string;
   pinned: boolean;
@@ -50,6 +59,9 @@ export interface Session {
   parent: SessionID | null;
 
   spawner: SessionID | null;
+
+  // The principal whose request spawned the session; unset for a spawn by the owner or by a session.
+  spawnerPrincipal?: string;
 
   atcAccess?: readonly GrantScope[];
 

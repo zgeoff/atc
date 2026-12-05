@@ -637,3 +637,173 @@ test('it keeps an error that the contract procedure declares beside the fleet er
 
   expect(kill.errorCodes).toIncludeAllMembers(['example_failure', 'insufficient_scope']);
 });
+
+test('it returns a full read to a caller whose transcript scope still holds after the call', () => {
+  const caller = buildStubFleetCaller({ answer: () => ({ rows: [], cursor: 'c-1', more: false }) });
+
+  const client = createRouterClient(createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }), {
+    context: {
+      principal: null,
+      scopes: ['transcript'],
+      readCurrentScopes: () => Promise.resolve(['transcript']),
+    },
+  });
+
+  expect(client.session.readFull({ session: 's-1' })).resolves.toStrictEqual({
+    rows: [],
+    cursor: 'c-1',
+    more: false,
+  });
+});
+
+test('it refuses a full read whose caller loses the transcript scope while the call waited', () => {
+  const caller = buildStubFleetCaller({ answer: () => ({ rows: [], cursor: 'c-1', more: false }) });
+
+  const client = createRouterClient(createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }), {
+    context: {
+      principal: null,
+      scopes: ['transcript'],
+      readCurrentScopes: () => Promise.resolve(['read']),
+    },
+  });
+
+  expect(client.session.readFull({ session: 's-1' })).rejects.toMatchObject({
+    code: 'insufficient_scope',
+    data: { required: ['transcript'] },
+  });
+});
+
+test('it refuses a full read whose caller lost its access while the call waited', () => {
+  const caller = buildStubFleetCaller({ answer: () => ({ rows: [], cursor: 'c-1', more: false }) });
+
+  const client = createRouterClient(createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }), {
+    context: {
+      principal: null,
+      scopes: ['transcript'],
+      readCurrentScopes: () => Promise.resolve(null),
+    },
+  });
+
+  expect(client.session.readFull({ session: 's-1' })).rejects.toMatchObject({
+    code: 'insufficient_scope',
+  });
+});
+
+test('it refuses an export whose caller loses the transcript scope while the call waited', () => {
+  const caller = buildStubFleetCaller({
+    answer: () => ({ data: '', offset: 0, size: 0, cursor: null }),
+  });
+
+  const client = createRouterClient(createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }), {
+    context: {
+      principal: null,
+      scopes: ['transcript'],
+      readCurrentScopes: () => Promise.resolve([]),
+    },
+  });
+
+  expect(client.session.export({ session: 's-1' })).rejects.toMatchObject({
+    code: 'insufficient_scope',
+  });
+});
+
+test('it refuses a summary read whose caller lost its access while the call waited', () => {
+  const caller = buildStubFleetCaller({ answer: () => ({ rows: [], cursor: 'c-1', more: false }) });
+
+  const client = createRouterClient(createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }), {
+    context: {
+      principal: null,
+      scopes: ['read'],
+      readCurrentScopes: () => Promise.resolve(null),
+    },
+  });
+
+  expect(client.session.read({ session: 's-1' })).rejects.toMatchObject({
+    code: 'insufficient_scope',
+    data: { required: ['read'] },
+  });
+});
+
+test('it returns a summary read to a caller whose read scope still holds after the call', () => {
+  const caller = buildStubFleetCaller({ answer: () => ({ rows: [], cursor: 'c-1', more: false }) });
+
+  const client = createRouterClient(createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }), {
+    context: {
+      principal: null,
+      scopes: ['read'],
+      readCurrentScopes: () => Promise.resolve(['read']),
+    },
+  });
+
+  expect(client.session.read({ session: 's-1' })).resolves.toStrictEqual({
+    rows: [],
+    cursor: 'c-1',
+    more: false,
+  });
+});
+
+test('it refuses a kill from a caller whose access is gone, before it reaches a daemon', () => {
+  const caller = buildStubFleetCaller();
+  const ctx = setupTest();
+
+  const client = createRouterClient(ctx.createGatewayRouter(caller), {
+    context: {
+      principal: ctx.principal,
+      scopes: ['kill'],
+      readCurrentScopes: () => Promise.resolve(null),
+    },
+  });
+
+  expect(client.session.kill({ session: 'a.b.s1' })).rejects.toMatchObject({
+    code: 'insufficient_scope',
+    data: { required: ['kill'] },
+  });
+
+  expect(caller.requests).toStrictEqual([]);
+});
+
+test('it refuses a spawn from a caller that lost the spawn scope, before it reaches a daemon', () => {
+  const caller = buildStubFleetCaller();
+  const ctx = setupTest();
+
+  const client = createRouterClient(ctx.createGatewayRouter(caller), {
+    context: {
+      principal: ctx.principal,
+      scopes: ['spawn'],
+      readCurrentScopes: () => Promise.resolve(['read']),
+    },
+  });
+
+  expect(client.session.spawn({ cwd: '/work', idempotencyKey: 'job-1' })).rejects.toMatchObject({
+    code: 'insufficient_scope',
+    data: { required: ['spawn'] },
+  });
+
+  expect(caller.requests).toStrictEqual([]);
+});
+
+test('it refuses a spawn that grants an atcAccess scope its caller lost, before it reaches a daemon', () => {
+  const caller = buildStubFleetCaller();
+  const ctx = setupTest();
+
+  const client = createRouterClient(ctx.createGatewayRouter(caller), {
+    context: {
+      principal: ctx.principal,
+      scopes: ['spawn', 'transcript'],
+      readCurrentScopes: () => Promise.resolve(['spawn']),
+    },
+  });
+
+  const call = client.session.spawn({
+    cwd: '/work',
+    atcAccess: ['transcript'],
+    idempotencyKey: 'job-1',
+  });
+
+  expect(call).rejects.toMatchObject({
+    code: 'insufficient_scope',
+    data: { required: ['transcript'] },
+  });
+
+  expect(caller.requests).toStrictEqual([]);
+});

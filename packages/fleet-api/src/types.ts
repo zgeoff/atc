@@ -22,6 +22,11 @@ export interface FleetContext {
 
   // the bearer's scopes; the stdio server passes all four
   readonly scopes: readonly GrantScope[];
+
+  // The scopes the bearer holds now; null when its access is gone. Each call asks before it runs,
+  // so a revoked grant acts on nothing, and a call that returns data asks again after it waited. An
+  // event stream asks before each item it sends. Unset for a caller whose access nothing revokes.
+  readonly readCurrentScopes?: () => Promise<readonly GrantScope[] | null>;
 }
 
 export type FleetProcedure = (
@@ -47,6 +52,8 @@ export interface FleetClient {
     readonly menu: FleetProcedure;
     readonly choose: FleetProcedure;
     readonly read: FleetProcedure;
+    readonly readFull: FleetProcedure;
+    readonly export: FleetProcedure;
     readonly message: FleetProcedure;
     readonly scope: { readonly add: FleetProcedure };
     readonly auth: { readonly rebind: FleetProcedure };

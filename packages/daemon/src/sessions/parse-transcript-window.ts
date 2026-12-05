@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BLOCK_BYTES, RESPONSE_FIELDS } from './constants';
-import type { TranscriptWindow } from './types';
+import type { LogWindow } from './types';
 
 type ResponseField = (typeof RESPONSE_FIELDS)[number]['name'];
 
@@ -18,7 +18,7 @@ export function parseTranscriptWindow(
   stdout: string,
   offset: number,
   length: number,
-): TranscriptWindow | null {
+): LogWindow | null {
   const parsed = RESPONSE_SCHEMA.safeParse(RESPONSE_PATTERN.exec(stdout)?.groups);
 
   if (!parsed.success) {
@@ -27,5 +27,9 @@ export function parseTranscriptWindow(
 
   const start = offset % BLOCK_BYTES;
 
-  return { size: parsed.data.size, bytes: parsed.data.blocks.subarray(start, start + length) };
+  return {
+    size: parsed.data.size,
+    bytes: parsed.data.blocks.subarray(start, start + length),
+    readBytes: parsed.data.blocks.length,
+  };
 }

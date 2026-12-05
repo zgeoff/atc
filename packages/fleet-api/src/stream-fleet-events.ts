@@ -12,6 +12,10 @@ export interface FleetEventStreamOptions {
 
   // Checks one item against the stream's contract and returns an error message when it fails.
   readonly findItemProblem: (item: unknown) => string | null;
+
+  // Throws when the caller no longer has access. The stream runs it after every page it reads,
+  // one that holds no event included, and before each event it yields, so a stream that waits on an idle trail ends at a revocation.
+  readonly checkAccess: () => Promise<void>;
   readonly principal: Principal | undefined;
   readonly cursor: string | undefined;
   readonly lastEventID: string | undefined;
@@ -40,10 +44,14 @@ export async function* streamFleetEvents(
       return;
     }
 
+    await opts.checkAccess();
+
     position = read.cursor;
 
     if (!isDiscarding) {
       for (const event of read.events) {
+        await opts.checkAccess();
+
         yield buildItem(opts, { kind: 'event', event }, event.cursor);
       }
     }

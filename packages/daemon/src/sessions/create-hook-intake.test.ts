@@ -34,6 +34,7 @@ import { createTapRegistry } from './create-tap-registry';
 
 interface SetupTestConfig {
   readonly hooks: Readonly<Record<string, readonly Readonly<AdapterEvent>[]>>;
+  readonly takesSessionID?: boolean;
 }
 
 async function setupTest(config: SetupTestConfig) {
@@ -50,7 +51,12 @@ async function setupTest(config: SetupTestConfig) {
 
   const runtimes = new Map<SessionID, SessionRuntime>();
 
-  const adapter = buildStubHarnessAdapter({ hooks: config.hooks, takesMessages: true });
+  const adapter = buildStubHarnessAdapter({
+    hooks: config.hooks,
+    takesMessages: true,
+    ...(config.takesSessionID === undefined ? {} : { takesSessionID: config.takesSessionID }),
+  });
+
   const grokAdapter = buildStubHarnessAdapter({ id: 'grok', hooks: config.hooks });
 
   const manager = createSessionManager({
@@ -325,6 +331,59 @@ test('it reports grok as the last-used agent after a spawned grok session report
   });
 });
 
+test('it keeps the log session a restored session held when a later hook reports another', async () => {
+  const ctx = await setupTest({
+    hooks: { UserPromptSubmit: [{ kind: 'working', agentSessionID: toAgentSessionID('a-later') }] },
+  });
+
+  const sessionID = toSessionID('restored-codex');
+
+  const session = ctx.manager.restore(
+    buildMockFleetEntry({
+      sessionID,
+      cwd: ctx.directory,
+      agent: 'claude',
+      agentSessionID: toAgentSessionID('a-first'),
+      logAgentSessionID: toAgentSessionID('a-first'),
+    }),
+  );
+
+  await ctx.hooks.applyHookEvent({ atcId: sessionID, event: 'UserPromptSubmit', payload: {} });
+
+  expect([session.agentSessionID, session.logAgentSessionID]).toStrictEqual([
+    toAgentSessionID('a-later'),
+    toAgentSessionID('a-first'),
+  ]);
+});
+
+test('it takes no log session from a report to a restored session whose first report atc refused', async () => {
+  const ctx = await setupTest({
+    hooks: { UserPromptSubmit: [{ kind: 'working', agentSessionID: toAgentSessionID('a-later') }] },
+  });
+
+  const sessionID = toSessionID('restored-codex');
+
+  const session = ctx.manager.restore(
+    buildMockFleetEntry({
+      sessionID,
+      cwd: ctx.directory,
+      agent: 'claude',
+      agentSessionID: toAgentSessionID('a-first'),
+      logReportTaken: true,
+    }),
+  );
+
+  await ctx.hooks.applyHookEvent({ atcId: sessionID, event: 'UserPromptSubmit', payload: {} });
+
+  // The store answers in order, so this read ends after any check a report started.
+  await ctx.store.readAgentSessionHolders(toAgentSessionID('a-later'));
+
+  expect([session.agentSessionID, session.logAgentSessionID]).toStrictEqual([
+    toAgentSessionID('a-later'),
+    undefined,
+  ]);
+});
+
 test('it keeps the last-used agent a hello reports when a restored grok session reports its start', async () => {
   const ctx = await setupTest({ hooks: { SessionStart: [{ kind: 'started' }] } });
 
@@ -425,6 +484,105 @@ test('it moves the bridge to the conversation a session start shows', async () =
   await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'SessionStart', payload: {} });
 
   expect(ctx.updateBridgeThread).toHaveBeenCalledExactlyOnceWith(session.id, 'a-2');
+});
+
+test('it takes the first agent session a hook reports as the one whose logs atc reads', async () => {
+  const ctx = await setupTest({
+    hooks: { SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('a-first') }] },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'SessionStart', payload: {} });
+
+  await waitFor(() => {
+    expect(session.logAgentSessionID).toBe(toAgentSessionID('a-first'));
+  });
+});
+
+test('it keeps the first agent session when a later hook reports another', async () => {
+  const ctx = await setupTest({
+    hooks: {
+      SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('a-first') }],
+      UserPromptSubmit: [{ kind: 'working', agentSessionID: toAgentSessionID('a-later') }],
+    },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'SessionStart', payload: {} });
+  await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'UserPromptSubmit', payload: {} });
+
+  await waitFor(() => {
+    expect([session.agentSessionID, session.logAgentSessionID]).toStrictEqual([
+      toAgentSessionID('a-later'),
+      toAgentSessionID('a-first'),
+    ]);
+  });
+});
+
+test('it fixes the log session on the first report even when it repeats the id the session holds', async () => {
+  const ctx = await setupTest({
+    hooks: {
+      SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('a-first') }],
+      UserPromptSubmit: [{ kind: 'working', agentSessionID: toAgentSessionID('a-later') }],
+    },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  session.agentSessionID = toAgentSessionID('a-first');
+
+  await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'SessionStart', payload: {} });
+  await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'UserPromptSubmit', payload: {} });
+
+  await waitFor(() => {
+    expect(session.logAgentSessionID).toBe(toAgentSessionID('a-first'));
+  });
+});
+
+test('it never sets the log session of an agent whose session id atc chose', async () => {
+  const ctx = await setupTest({
+    hooks: { SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('a-reported') }] },
+    takesSessionID: true,
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const launched = session.logAgentSessionID;
+
+  await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'SessionStart', payload: {} });
+
+  expect([session.agentSessionID, session.logAgentSessionID]).toStrictEqual([
+    toAgentSessionID('a-reported'),
+    launched,
+  ]);
+
+  expect(launched).toBeDefined();
 });
 
 test('it records a note from a listed session and broadcasts it', async () => {

@@ -10,6 +10,8 @@ interface StubHarnessAdapterConfig {
   readonly hooks?: Readonly<Record<string, readonly Readonly<AdapterEvent>[]>>;
 
   readonly takesMessages?: boolean;
+
+  readonly takesSessionID?: boolean;
 }
 
 interface StubHookRead {
@@ -33,6 +35,7 @@ export function buildStubHarnessAdapter(config: StubHarnessAdapterConfig = {}): 
     headlessRunner: null,
     screenDetector: null,
     takesMessages: config.takesMessages ?? false,
+    ...(config.takesSessionID === undefined ? {} : { takesSessionID: config.takesSessionID }),
     spawns,
     hookReads,
     planSpawn: (opts, session) => {

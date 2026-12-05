@@ -1,9 +1,9 @@
 import type { SpawnPlan } from '@atc/plugin-api';
 import { SESSION_SCRATCH_FOLDER } from '../scratch/session-scratch-folder';
 import { CLAUDE_CONFIG_BUNDLE_FOLDER } from './claude-config-bundle-folder';
+import { CLAUDE_CONFIG_FOLDER } from './claude-config-folder';
 import { CLAUDE_CONFIG_SEED_FILE } from './claude-config-seed-file';
 
-const CLAUDE_CONFIG_FOLDER = 'claude-config';
 const SEEN_OFFER_KEY = 'hasSeenAutoModeOutsideReadPrompt';
 const COLON = '[[:space:]]*:[[:space:]]*';
 const SEEN_OFFER_SET_SED = `s/"${SEEN_OFFER_KEY}"${COLON}false/"${SEEN_OFFER_KEY}": true/`;

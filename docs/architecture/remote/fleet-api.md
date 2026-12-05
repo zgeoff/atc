@@ -61,12 +61,13 @@ Each procedure takes the scope of the MCP tool that calls it, and a test ties ea
 the scopes of the procedures it calls. The MCP SDK still checks each tool's scope before the router
 does, because only it sends the HTTP 403 challenge that an MCP client needs to ask for the scope.
 
-| Scope     | Procedures                                                                                                                                                                           |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `read`    | `daemons.list`, `agents.list`, `dirs.list`, `session.list`, `session.get`, `session.read`, `session.screen`, `message.get`, `note.get`, `answer.get`, `events.read`, `events.stream` |
-| `message` | `session.message`, `session.update`, `session.ack`                                                                                                                                   |
-| `spawn`   | `session.spawn`, `session.submit`, `session.menu`, `session.choose`, `session.adopt`, `session.scope.add`, `session.auth.rebind`                                                     |
-| `kill`    | `session.kill`, `session.forget`                                                                                                                                                     |
+| Scope        | Procedures                                                                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `read`       | `daemons.list`, `agents.list`, `dirs.list`, `session.list`, `session.get`, `session.read`, `session.screen`, `message.get`, `note.get`, `answer.get`, `events.read`, `events.stream` |
+| `message`    | `session.message`, `session.update`, `session.ack`                                                                                                                                   |
+| `spawn`      | `session.spawn`, `session.submit`, `session.menu`, `session.choose`, `session.adopt`, `session.scope.add`, `session.auth.rebind`                                                     |
+| `transcript` | `session.readFull`, `session.export`                                                                                                                                                 |
+| `kill`       | `session.kill`, `session.forget`                                                                                                                                                     |
 
 `session.menu` takes `spawn`, because only the tool that chooses a menu option reads a menu.
 `note.get` and `answer.get` take `read`, because each returns the text that an event read inlines
