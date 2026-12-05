@@ -227,3 +227,41 @@ test('it says how many bytes of a compressed log it left out, once', async () =>
     [[[{ type: 'omitted', bytes: 10 }]], false, [], false],
   );
 });
+
+test('it keeps no offset of a log the session no longer lists', async () => {
+  const ctx = setupTest();
+  const files = { main: ctx.line('one') };
+
+  const page = await loadFullTranscriptPage(
+    ctx.request(files, 50, 262_144, { [toLogKey('gone')]: 5 }),
+  );
+
+  expect(page.offsets).toStrictEqual({ [toLogKey('main')]: Buffer.byteLength(ctx.line('one')) });
+});
+
+test('it stops at the limit after the row that says how many bytes of logs it left out', async () => {
+  const ctx = setupTest();
+
+  const files = Object.fromEntries(
+    Array.from({ length: 10_001 }, (_, index) => [`agent-${index}`, ctx.line('x')]),
+  );
+
+  const page = await loadFullTranscriptPage(ctx.request(files, 1, 100_000_000, {}));
+
+  expect(page.rows.map((row) => row.blocks)).toStrictEqual([
+    [{ type: 'omitted', bytes: Buffer.byteLength(ctx.line('x')) }],
+  ]);
+});
+
+test('it starts a log again from its beginning when the log shrank after the listing', async () => {
+  const ctx = setupTest();
+  const files = { main: ctx.line('one') };
+  const request = ctx.request(files, 50, 262_144, { [toLogKey('main')]: 30 });
+
+  const page = await loadFullTranscriptPage({
+    ...request,
+    logs: [{ name: 'main', size: 40, thread: 'main' }],
+  });
+
+  expect(page.rows.map((row) => row.blocks)).toStrictEqual([[{ type: 'text', text: 'one' }]]);
+});

@@ -47,7 +47,15 @@ export function toLogKey(name: string): string {
 }
 
 export async function loadFullTranscriptPage(req: FullPageRequest): Promise<FullPage> {
-  const offsets: Record<string, number> = { ...req.offsets };
+  const logs = req.logs.slice(0, MAX_TRACKED_LOGS);
+
+  const tracked = new Set(logs.map((log) => toLogKey(log.name)));
+
+  // A cursor keeps only the offsets of the logs the session lists now, so it never grows past them.
+  const offsets: Record<string, number> = Object.fromEntries(
+    Object.entries(req.offsets).filter(([key]) => tracked.has(key)),
+  );
+
   const sizes: Record<string, number> = {};
 
   const unfinished = new Set<string>();
@@ -58,15 +66,23 @@ export async function loadFullTranscriptPage(req: FullPageRequest): Promise<Full
 
   const decoder = new TextDecoder();
 
-  const logs = req.logs.slice(0, MAX_TRACKED_LOGS);
   const leftOutBytes = req.logs.slice(MAX_TRACKED_LOGS).reduce((sum, log) => sum + log.size, 0);
 
   // The first page says once that the logs past the limit are not read.
   if (leftOutBytes > 0 && Object.keys(req.offsets).length === 0) {
     placeRow(rows, held, buildOmittedRow('main', leftOutBytes), req);
+
+    const [first] = logs;
+
+    isFull = rows.length >= req.limit;
+
+    // The next page must not say it again, so the cursor marks the first log as started.
+    if (isFull && first !== undefined) {
+      offsets[toLogKey(first.name)] = 0;
+    }
   }
 
-  for (const log of logs) {
+  for (const log of isFull ? [] : logs) {
     const key = toLogKey(log.name);
 
     // A compressed log cannot be read in windows. The first page that reaches it says how many
@@ -111,6 +127,12 @@ export async function loadFullTranscriptPage(req: FullPageRequest): Promise<Full
       }
 
       sizes[key] = window.size;
+
+      // A log that shrank after the listing reads again from its start.
+      if (offset > window.size) {
+        offset = 0;
+        continue;
+      }
 
       if (offset >= window.size) {
         break;
