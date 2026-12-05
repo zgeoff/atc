@@ -41,15 +41,16 @@ bun add -d @opentelemetry/api
 
 ## Usage
 
-Work out the daemon's paths, then check that it speaks your version of the contract. A daemon of
-another major version refuses the hello before you get an answer to check:
+Work out where the daemon's socket should be, then check that it speaks your version of the
+contract. A daemon of another major version refuses the hello before you get an answer to check:
 
 ```ts
 import { checkDaemon, resolveAtcPaths } from '@atcx/contract';
 
-const paths = resolveAtcPaths(process.env); // { daemonSocketPath, configFile, ... }
+// the expected paths; the client also tries the socket the daemon recorded
+const paths = resolveAtcPaths(process.env);
 const check = checkDaemon(hello); // hello is the answer to `daemon.hello`
-// { verdict: 'match', missing, added }, or a verdict of 'older', 'newer' or 'unreadable'
+// { verdict: 'match' | 'older' | 'newer' | 'unreadable', ... }; 'match' adds missing and added
 ```
 
 Parse what the daemon writes:
