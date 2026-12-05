@@ -12,7 +12,8 @@
   </p>
 </div>
 
-The schemas and constants a program needs to talk to an atc daemon and read what it writes.
+**contract** holds the schemas and constants your program needs to talk to an atc daemon and read
+what it writes.
 
 atc hosts coding-agent sessions in a daemon, and this package holds the daemon's side of the
 conversation: the oRPC request contract, the event and session record schemas, the hello answer, the
@@ -36,6 +37,28 @@ beside the package:
 
 ```bash
 bun add -d @opentelemetry/api
+```
+
+## Usage
+
+Work out where the daemon's socket should be, then check that it speaks your version of the
+contract. A daemon of another major version refuses the hello before you get an answer to check:
+
+```ts
+import { checkDaemon, resolveAtcPaths } from '@atcx/contract';
+
+// the expected paths; the client also tries the socket the daemon recorded
+const paths = resolveAtcPaths(process.env);
+const check = checkDaemon(hello); // hello is the answer to `daemon.hello`
+// { verdict: 'match' | 'older' | 'newer' | 'unreadable', ... }; 'match' adds missing and added
+```
+
+Parse what the daemon writes:
+
+```ts
+import { DAEMON_EVENT_SCHEMA } from '@atcx/contract';
+
+const event = DAEMON_EVENT_SCHEMA.parse(raw);
 ```
 
 ## Features

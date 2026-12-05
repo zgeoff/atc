@@ -12,27 +12,12 @@
   </p>
 </div>
 
-The client of an atc daemon: `connect()` finds the local daemon, opens its socket, and returns every
-daemon procedure, typed by the request contract.
+**client** connects your program to an atc daemon, with every daemon procedure typed: `connect()`
+finds the local daemon, opens its socket, and returns them, with the event stream as `atc.events()`.
 
 atc hosts coding-agent sessions in a daemon, and atc's own terminal client, MCP server and gateway
 open their daemon connections through this package. A program of your own connects the same way, on
 Node or on Bun.
-
-```ts
-import { connect } from '@atcx/client';
-
-await using atc = await connect({ client: 'build-watcher' });
-
-const { sessions } = await atc.session.list({});
-const session = sessions[0].id;
-
-await atc.session.message({ session, text: 'the build is green', idempotencyKey: 'build-512' });
-
-for await (const event of atc.events()) {
-  console.log(event.ev);
-}
-```
 
 ## Install
 
@@ -45,6 +30,29 @@ npm install @atcx/client
 
 If your project type-checks the declarations of its dependencies, with `skipLibCheck` off, install
 `@types/node` and `@opentelemetry/api` beside it. oRPC lists the second as an optional peer.
+
+## Usage
+
+```ts
+import { connect } from '@atcx/client';
+
+await using atc = await connect({ client: 'build-watcher' });
+
+const list = await atc.session.list({});
+const [first] = list.sessions;
+
+if (first !== undefined) {
+  await atc.session.message({
+    session: first.id,
+    text: 'the build is green',
+    idempotencyKey: 'build-512',
+  });
+}
+
+for await (const event of atc.events()) {
+  console.log(event.ev);
+}
+```
 
 ## Features
 
