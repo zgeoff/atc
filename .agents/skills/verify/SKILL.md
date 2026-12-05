@@ -185,7 +185,15 @@ Map each file your change adds: add a glob that names it to a feature's own path
 or, for a file the running app never reads, to `.ignore()`. The gate fails on a changed file that no
 glob matches. `bun verify features` lists them.
 
+This registry has no `.shared()` list. Where the paragraph below says `.shared()`, add the glob to
+the core paths instead.
+
 <!-- /repo -->
+
+In the registry, map each file your change adds: add a glob that matches it to a feature's `paths`,
+to `.shared()` or to `.ignore()`. The gate fails on a changed file that no glob matches. Add a file
+that the running app never reads, such as a test, to `.ignore()`. `bun verify features` lists the
+globs.
 
 When a change to a feature breaks its journey, fix the journey in the same PR. Before you edit this
 skill or a feature file, read [Edit the skill](references/edit-the-skill.md). After you change this
