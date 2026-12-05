@@ -177,16 +177,9 @@ session-name, `db` and `mcp --server` rules that `--help` leaves out.
 
 <!-- repo: registry -->
 
-Name each package in [`feature-paths.ts`](../../../scripts/verify/feature-paths.ts), in a feature's
-own paths or the ignore list, and what every smoke journey runs in
-[`core-paths.ts`](../../../scripts/verify/core-paths.ts).
-
-Map each file your change adds: add a glob that names it to a feature's own paths, to the core paths
-or, for a file the running app never reads, to `.ignore()`. The gate fails on a changed file that no
-glob matches. `bun verify features` lists them.
-
-This registry has no `.shared()` list. Where the paragraph below says `.shared()`, add the glob to
-the core paths instead.
+Place each package in [`feature-paths.ts`](../../../scripts/verify/feature-paths.ts), as a feature's
+own path or ignore. Put what both smoke journeys run in
+[`core-paths.ts`](../../../scripts/verify/core-paths.ts) (no `.shared()`).
 
 <!-- /repo -->
 
