@@ -58,7 +58,7 @@
       "@zgeoff/oxlint-config": "0.15.5",
       "@zgeoff/rig": "0.3.3",
       "@zgeoff/std": "0.4.5",
-      "@zgeoff/storyboard": "0.2.7",
+      "@zgeoff/storyboard": "0.2.8",
       "@zgeoff/testing": "0.5.4",
       "bun-pty": "0.6.0",
       "elysia": "2.0.0-rc.3",
