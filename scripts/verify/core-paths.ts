@@ -65,5 +65,6 @@ export const corePaths = [
 
   // the harness that shapes the app under test: the test home, its state and the local daemon
   'scripts/test-utils/run-local-daemon.ts',
+  'scripts/verify/{build-local-config,build-gateway-registry,build-service-token-file,build-home-command}.ts',
   'scripts/{with-test-home.sh,create-state-template.ts,remove-stale-test-homes.ts,stop-test-home-processes.ts}',
 ] as const;

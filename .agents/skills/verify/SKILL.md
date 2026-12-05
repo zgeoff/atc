@@ -181,11 +181,11 @@ Name each package in [`feature-paths.ts`](../../../scripts/verify/feature-paths.
 own paths or the ignore list, and what every smoke journey runs in
 [`core-paths.ts`](../../../scripts/verify/core-paths.ts).
 
-<!-- /repo -->
-
 Map each file your change adds: add a glob that names it to a feature's own paths, to the core paths
 or, for a file the running app never reads, to `.ignore()`. The gate fails on a changed file that no
 glob matches. `bun verify features` lists them.
+
+<!-- /repo -->
 
 When a change to a feature breaks its journey, fix the journey in the same PR. Before you edit this
 skill or a feature file, read [Edit the skill](references/edit-the-skill.md). After you change this

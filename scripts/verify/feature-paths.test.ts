@@ -18,13 +18,7 @@ async function setupTest() {
     rootDir,
     smoke,
 
-    // a manifest glob would place a package on its own, so it does not count as a placement
-    placingGlobs: [
-      ...corePaths,
-      ...Object.values(featurePaths).flat(),
-      ...ignoredPaths.filter((glob) => !glob.endsWith('package.json')),
-    ],
-    featureNames: registry.features.map((feature) => feature.name),
+    placingGlobs: [...corePaths, ...Object.values(featurePaths).flat(), ...ignoredPaths],
     trackedPaths: trackedText.trim().split('\n'),
     packageFolders: loadWorkspacePackages(rootDir).map((entry) => entry.directory),
     isIgnored: (path: string) => isGlobMatch(path, registry.ignore),
@@ -44,12 +38,20 @@ test.each([
     features: ['spawn-session', 'mcp-fleet-tools', 'gateway-routing'],
   },
   { path: 'scripts/with-test-home.sh', features: ['spawn-session', 'mcp-fleet-tools'] },
+  { path: 'scripts/verify/build-local-config.ts', features: ['spawn-session', 'mcp-fleet-tools'] },
+  {
+    path: 'scripts/verify/build-gateway-registry.ts',
+    features: ['spawn-session', 'mcp-fleet-tools'],
+  },
+  {
+    path: 'scripts/verify/build-service-token-file.ts',
+    features: ['spawn-session', 'mcp-fleet-tools'],
+  },
+  { path: 'scripts/verify/build-home-command.ts', features: ['spawn-session', 'mcp-fleet-tools'] },
 ])('it flags only $features for a core change to $path', async (row) => {
   const ctx = await setupTest();
 
-  expect(ctx.collectFlagged(row.path)).toStrictEqual(
-    ctx.featureNames.filter((name) => new Set<string>(row.features).has(name)),
-  );
+  expect(ctx.collectFlagged(row.path).toSorted()).toStrictEqual([...row.features].toSorted());
 });
 
 test.each([
@@ -59,7 +61,7 @@ test.each([
 ])('it flags only the first smoke journey for a change to %s', async (path) => {
   const ctx = await setupTest();
 
-  expect(ctx.smoke[0]).toBe('spawn-session');
+  expect(ctx.smoke).toStrictEqual(['spawn-session', 'mcp-fleet-tools']);
   expect(ctx.collectFlagged(path)).toStrictEqual(['spawn-session']);
 });
 
@@ -95,9 +97,7 @@ test.each([
 ])('it flags only $features for a change to $path', async (row) => {
   const ctx = await setupTest();
 
-  expect(ctx.collectFlagged(row.path)).toStrictEqual(
-    ctx.featureNames.filter((name) => new Set<string>(row.features).has(name)),
-  );
+  expect(ctx.collectFlagged(row.path).toSorted()).toStrictEqual([...row.features].toSorted());
 });
 
 test.each([
@@ -186,6 +186,11 @@ test('it accepts a package that a glob names and refuses one that a wildcard nam
     ),
     wildcardInGroup: getUnplacedPackages(nested, ['packages/group/fir'], ['packages/group/*/**']),
     unnamed: getUnplacedPackages(files, ['packages/fir'], ['**/package.json']),
+    manifestOnly: getUnplacedPackages(
+      ['packages/fir/package.json'],
+      ['packages/fir'],
+      ['packages/{fir,spruce}/package.json'],
+    ),
   }).toStrictEqual({
     named: [],
     inBraceGroup: [],
@@ -193,6 +198,7 @@ test('it accepts a package that a glob names and refuses one that a wildcard nam
     longerName: ['packages/fir'],
     wildcardInGroup: ['packages/group/fir'],
     unnamed: ['packages/fir'],
+    manifestOnly: [],
   });
 });
 
