@@ -1,9 +1,9 @@
 ---
 name: project-ci-design
 description:
-  "atc's test budget and required checks, and the one ci-design rule it replaces: atc runs its own
-  checks workflow in place of bun-checks.yml. Also how a new job becomes part of the required
-  checks. Load it beside ci-design before you add or change a workflow, a job or a step in atc."
+  "atc's test budget and required checks, where each of its CI scripts and slow tests lives, and
+  when a pull request runs the binaries job on its branch. Load it beside ci-design before you add
+  or change a workflow, a job or a step in atc."
 metadata:
   kind: rule-set
 ---
@@ -17,23 +17,44 @@ metadata:
 | Test budget     | 3 min                                                                            |
 | Required checks | `gh api repos/zgeoff/atc/rules/branches/main`, the `required_status_checks` rule |
 
-## Departures
+## Where CI work goes
 
-- Add each CI step to [`checks.yml`](../../../.github/workflows/checks.yml), atc's own workflow. The
-  Jobs section of the `ci-design` skill puts each package script in `bun-checks.yml`, but that
-  workflow has no input for what atc's jobs need: test temp files on tmpfs, an 8 GB memory cap, and
-  pinned builds of the Claude Code and Codex CLIs for the bridge tests.
+atc follows the `ci-design` skill: `pr.yml` is the shared small-repo file, and `main.yml` holds the
+slow test and the release jobs.
+
+- Add a check as a package script, and list it under `scripts` in
+  [`.github/ci.yml`](../../../.github/ci.yml). The shared `checks.yml` runs the list in order and
+  stops at the first failure. The list holds the static checks, `ci:test` (the unit suite, once, in
+  the home that [`with-test-home.sh`](../../../scripts/with-test-home.sh) gives it, with its temp
+  files on tmpfs under the 8 GB memory cap; `test:isolation` fails the run when the suite reads or
+  changes a file in its canary home) and `ci:bridges` (the Claude Code mod and the Codex bridge,
+  against the pinned builds of both CLIs, which `scripts/run-bridge-checks.sh` installs).
+- Leave the shared checks out of the list: the docs checks, the audit, the shell lint and the secret
+  scan run in `checks.yml` itself.
+- Add a job that builds or runs on macOS or on arm64 to
+  [`binaries.yml`](../../../.github/workflows/binaries.yml), which the `binaries` job of `main.yml`
+  calls. It builds the 4 binaries and the npm tarballs, stores both under the commit's SHA, and
+  smoke-tests each binary on its platform. Its `slow-tests` entry is `always`, because it builds
+  what ships.
+- Keep each release job in `main.yml` push-only, and make `release` need every test job.
+  `bun x chex workflows` fails a release job without the push condition, and a `release` job that
+  lacks a test job in its needs.
+
+## Running the binaries on a branch
+
+A pull request that changes how the daemon starts or how the binaries are packaged runs the
+`binaries` job on its head before the merge, because no pull request run builds them:
+
+```bash
+gh workflow run main.yml --ref <branch> -f tests=binaries
+```
+
+Read the run's conclusion, and put the run's link in the pull request. The run never counts as a
+passed commit, and its release jobs never run. The changes that need it: `packages/daemon/`,
+`packages/lifecycle/`, `packages/app/src/` start-up files, `scripts/build-binaries.sh`,
+`scripts/smoke/`, and `.github/workflows/binaries.yml`.
 
 ## The required checks
 
-In `pr.yml`, the `checks` job needs the `ci` job, which calls `checks.yml`, and the `binaries` job,
-which calls `binaries.yml`. It fails when any job in those two workflows fails, so a step or a job
-you add there needs no required check of its own.
-
-- Add a step that runs no tests, such as a lint, to the `static` job in `checks.yml`.
-- Add a step that runs tests to the `test` job in `checks.yml`. That job sets up the temp folder and
-  the memory cap the suite needs.
-- Add a job to `checks.yml` only when it can't be a step, such as one that needs its own runner.
-- Add a job that builds or runs on macOS or on arm64 to `binaries.yml`.
-- Keep `gitleaks` as its own required check. Its action comments on the pull request, so it needs
-  write access to pull requests and the full git history, which no other job takes.
+Require `pr / checks` and `verify / gate`, and no job of `main.yml`. A step you add to
+`.github/ci.yml` needs no required check of its own.

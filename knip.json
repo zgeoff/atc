@@ -5,6 +5,7 @@
       "entry": [
         "bin/atc",
         "scripts/**/*.test.ts",
+        "ci-settings.test.ts",
         "scripts/storyboard/*/scene.tsx",
         "scripts/create-state-template.ts",
         "scripts/pack-contract.ts",

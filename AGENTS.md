@@ -112,8 +112,9 @@ docs/
 - `bun run build:atc-bridge` regenerates the mod's embedded copy after a change to
   `mods/atc-bridge/`.
 - lefthook runs the light checks: formatting and lint before a commit, and most `check:*` scripts
-  and the related unit tests before a push. Leave `test:e2e` and the lane suites to CI, because the
-  host may have little memory.
+  and the related unit tests before a push. Run `test:e2e` and the lane suites yourself when a
+  change touches them: the host may have little memory, and CI runs only the compiled-binary suites
+  and the codex lane.
 
 ## Checks
 

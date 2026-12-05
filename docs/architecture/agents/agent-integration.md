@@ -175,7 +175,7 @@ the system prompt section that a notice needs no reply, and the mod never report
 The `note` tool sends progress mid-turn, labelled `progress`, `blocked` or `decision`, and never
 answers a message. The `answer` tool takes the id of a message the running turn carries and the text
 of its answer, and refuses a message that already has one. CI validates and tests the mod against
-the one Claude Code version that `.github/workflows/checks.yml` pins, because the mods API can
+the one Claude Code version that `scripts/run-bridge-checks.sh` pins, because the mods API can
 change between versions.
 
 ### When the mod is left off

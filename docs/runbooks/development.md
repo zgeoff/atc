@@ -28,15 +28,16 @@ commitlint on the message. Before a push it runs atc's own checks, such as the g
 and the import check, and then the
 [pre-push baseline](https://github.com/zgeoff/tools/blob/main/docs/architecture/pre-push-baseline.md)
 that `@zgeoff/chex` ships, which `lefthook.yml` extends from `node_modules`: the format check, the
-type check, the docs checks that the `check:docs` script runs, and the lint and shell lint for what
-the branch changes. atc runs the unit tests for what the branch changes itself, through
+type check, the docs checks that the `check:docs` script runs, and the lint and shell lint of the
+files the branch changes. atc runs the unit tests for what the branch changes itself, through
 `test:related`, in the test home, in place of the baseline's test job. The hook runs one job at a
 time, each under a memory cap set to the host's memory, and prints each job's peak memory. A push
 that only deletes remote branches, such as `git push origin --delete <branch>`, carries no content,
-so the hook skips atc's own checks and the tests. CI runs the shell lint (`bun run lint:shell`) over
-every tracked shell script, with shfmt's settings in `.editorconfig`, and leaves out the skill
-scripts that are synced from another repo. The guest script check (`bun run check:guest-scripts`)
-runs shellcheck over the shell scripts that atc holds as strings, which the shell lint cannot see.
+so the hook skips atc's own checks and the tests. In CI, the shared checks run the shell lint over
+every tracked shell script. `bun run lint:shell` runs the same lint by hand, with shfmt's settings
+in `.editorconfig`, and leaves out the skill scripts that are synced from another repo. The guest
+script check (`bun run check:guest-scripts`) runs shellcheck over the shell scripts that atc holds
+as strings, which the shell lint cannot see.
 
 `.github/workflows/pr-title.yml`, a workflow that the tools repo's sync writes, runs commitlint on
 the PR title each time a PR opens, changes its title, or takes a push, because a squash merge makes
@@ -86,7 +87,8 @@ The unit run and the e2e run take their worker count from the
 a small host runs 1 worker, and a `TEST_WORKERS` that you set wins. The Codex and toolchain lanes
 always run one file at a time. rig runs only the files git tracks, so `git add` a new test file
 before you pass its path to `bun run test`. The pre-push hook runs `bun run test:related` over the
-files the branch changes, and leaves `packages/app/e2e/` and the codex lane to CI.
+files the branch changes, and leaves `packages/app/e2e/` and the codex lane to you: CI runs the
+codex lane, and runs the e2e suites only through the binaries job.
 
 `bun run build:binaries` compiles the release binaries into `dist/`, and `bun run build:atc-bridge`
 regenerates the mod's embedded copy after a change to `mods/atc-bridge/`. `bun run demo:record`
@@ -101,6 +103,7 @@ with the scene: the unit run fails when they differ from what the build writes, 
 
 ## Checking a change to the agent integration
 
-The tests never run a real agent, so a change to how atc launches or instruments an agent gets a
-manual check against the real CLI before it merges: spawn a session of that agent from a source
-build in its own home, and check that its state, name, messages and notes reach the session list.
+The tests never start a real agent session, so a change to how atc launches or instruments an agent
+gets a manual check against the real CLI before it merges: spawn a session of that agent from a
+source build in its own home, and check that its state, name, messages and notes reach the session
+list.

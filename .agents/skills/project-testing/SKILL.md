@@ -40,11 +40,11 @@ None.
   system tests reference. `chex test-layout` refuses any other start.
 - Put `-daemon-`, `-docker-` or `-gateway-` in the name of a suite that checks the compiled binary,
   such as `start-daemon-boot`, and in the name of no other suite. CI runs those suites only in the
-  smoke jobs of [`binaries.yml`](../../../.github/workflows/binaries.yml), with `ATC_BIN` and
-  `ATC_GATEWAY_BIN` set to the compiled binaries, and never from source. To run the daemon and
-  gateway suites the same way, run `test:e2e` with no file and both variables set. End a daemon
-  suite's name in `-linux` or `-macos` when only that OS can run it, and `ci:daemon-suites` runs it
-  only there.
+  smoke jobs of [`binaries.yml`](../../../.github/workflows/binaries.yml), which the `binaries` job
+  of `main.yml` calls, with `ATC_BIN` and `ATC_GATEWAY_BIN` set to the compiled binaries, and never
+  from source. To run the daemon and gateway suites the same way, run `test:e2e` with no file and
+  both variables set. End a daemon suite's name in `-linux` or `-macos` when only that OS can run
+  it, and `ci:daemon-suites` runs it only there.
 
 ## The test home
 
@@ -85,28 +85,32 @@ leaves out every lane's files.
 The unit run and the Codex and toolchain lanes run through
 [`@zgeoff/rig`](https://github.com/zgeoff/tools/tree/main/packages/rig), the shared test runner,
 inside the test home. [`rig.config.ts`](../../../rig.config.ts) declares those two lanes and their
-limits. The e2e lane runs through `bun test` in its own `test:e2e` script, which sets its 15 s limit
-with `--timeout`; the `ignore` list in `rig.config.ts` keeps `e2e/` out of the unit run. rig runs
-only the files git tracks, so `git add` a new test file before you pass its path to `bun run test`
-or a lane's script. Otherwise rig finds no match and exits 1.
+limits, and rig's built-in browser lane runs `bun run test:browser`. The e2e lane runs through
+`bun test` in its own `test:e2e` script, which sets its 15 s limit with `--timeout`; the `ignore`
+list in `rig.config.ts` keeps `e2e/` out of the unit run. rig runs only the files git tracks, so
+`git add` a new test file before you pass its path to `bun run test` or a lane's script. Otherwise
+rig finds no match and exits 1.
 
 | Lane      | Suite                                       | Script                   | Needs                                                                         | Limit per test |
 | --------- | ------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------- | -------------- |
 | e2e       | a file in `packages/app/e2e/`               | `bun run test:e2e`       | the `atc` CLI, the daemon or `atc-gateway`, started as a process              | 15 s           |
 | codex     | `<module>.codex.test.ts`, beside the module | `bun run test:codex`     | the Codex CLI on the machine                                                  | 5 s            |
 | toolchain | `<module>.toolchain.test.ts`, beside it     | `bun run test:toolchain` | a real `bun install`, type check and test run of a workspace in a temp folder | 15 s           |
+| browser   | `<module>.browser.test.ts`, beside it       | `bun run test:browser`   | a browser that rig drives                                                     | rig's default  |
 
 - Never add a skip guard to a lane suite. It runs only in its lane, and fails when what the lane
   needs is missing.
-- CI installs the Codex CLI at the version that `CODEX_VERSION` in
-  [`checks.yml`](../../../.github/workflows/checks.yml) pins.
+- CI installs the Codex CLI at the version that
+  [`run-bridge-checks.sh`](../../../scripts/run-bridge-checks.sh) pins, and runs the codex lane
+  there. The e2e source suites, the toolchain lane and the browser lane no longer run in CI: run
+  them yourself before you merge a change they cover.
 - Never give a lane test a timeout of its own. Each lane's runner sets the limit in the table.
 - Run one e2e suite with `bun run test:e2e packages/app/e2e/<file>.test.ts`. Pass only e2e files and
   the options that [`with-e2e-paths.sh`](../../../scripts/with-e2e-paths.sh) accepts. The script
   refuses any other file and any suite named for another OS. A unit test run there would get the e2e
   lane's 15 s limit in place of the unit run's 5 s.
-- Write each `e2e/` suite to pass in any order. CI's test job runs every suite whose name has no
-  `-daemon-`, `-docker-` or `-gateway-` from source, in random order.
+- Write each `e2e/` suite to pass in any order. Run every suite whose name has no `-daemon-`,
+  `-docker-` or `-gateway-` from source with `bun run test:e2e --source-suites --randomize`.
 
 To add a lane named `<lane>`, for files that end in `.<lane>.test.ts`:
 
@@ -114,8 +118,8 @@ To add a lane named `<lane>`, for files that end in `.<lane>.test.ts`:
    `zgeoff/test-beside-module` lint rules read the lanes there, and the unit run and the pre-push
    hook leave the lane's files out. Expect: `bun run test` runs none of them.
 2. Add a `test:<lane>` script to [`package.json`](../../../package.json), modelled on `test:codex`.
-3. Add a step that runs the script to the `test` job in `checks.yml`, after a step that installs and
-   pins what the lane needs, as the Codex lane does.
+3. Add the script to `scripts/run-bridge-checks.sh`, after the install of what the lane needs, as
+   the Codex lane does, when the lane belongs in CI.
 4. Add the lane's row to the table in this section.
 
 ## Worker count

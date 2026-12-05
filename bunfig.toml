@@ -38,6 +38,8 @@ minimumReleaseAgeExcludes = [
   "@zgeoff/testing",
   # cross-spawn 7.1.1 (published 2026-11-28, patches GHSA-w3gc-668g-rf8f) ages past the gate ~2026-12-05 — remove then
   "cross-spawn",
+  # minimatch 11.0.10 (published 2026-11-30, patches GHSA-3924-r96c-gp9w) ages past the gate ~2026-12-07 — remove then (audit-fix)
+  "minimatch",
 ]
 
 [test]

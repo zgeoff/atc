@@ -1,86 +1,77 @@
-name: Main
+# Runs on each merge to main, each day and on dispatch: pick-tests chooses the slow tests, the
+# shared checks run beside it, and the binaries job builds the 4 binaries and the npm tarballs
+# that ship, then smoke-tests each binary on its own platform. On a push, the release jobs run
+# last, after every test job passed or was skipped, and ship what this run built.
+#
+# An agent can run this workflow on its own branch before the merge, to get the binaries'
+# result on its pull request: `gh workflow run main.yml --ref <branch> -f tests=binaries`.
+# The run never counts as a passed commit, and its release jobs never run.
+name: Main # repo sync and audit-fix find the workflow by this name
 
 on:
   push:
     branches: [main]
-  # Ships the version of the commit it runs on: the recovery path for a release
-  # that tagged but failed to ship, and the run that dispatch-release starts
-  # at a tag. It skips the release job. Each ship step replaces what a failed
-  # run left, so re-running is safe.
+  schedule:
+    - cron: '23 4 * * *'
   workflow_dispatch:
+    inputs:
+      tests:
+        description: Space-separated slow-test job names; empty runs every test but the daily ones
+        type: string
+        default: ''
+
+# Pushes queue in one group and are never cancelled. GitHub keeps one waiting run in the group, so a
+# third push replaces a waiting run, and the next run tests a tree that holds that commit. The
+# schedule and each dispatch get a group of their own, so neither replaces a waiting push run.
+concurrency:
+  group:
+    ${{ github.event_name == 'push' && 'main-run-push' || format('main-run-{0}', github.run_id) }}
+  cancel-in-progress: false
 
 permissions:
-  actions: read
   contents: read
 
-# No run here cancels another. The groups of ci, binaries and checks hold the
-# commit, so every push to main is tested, and a run dispatched at a tag waits
-# for the push run of the same commit. The release jobs queue: a release cut
-# off mid-way can leave a tag without its binaries or formula. Every group is
-# set per job, as each job needs its own key.
 jobs:
-  ci:
-    concurrency:
-      group: main-ci-${{ github.sha }}
-      cancel-in-progress: false
-    uses: ./.github/workflows/checks.yml
+  pick-tests:
+    permissions:
+      contents: read
+      actions: read # reads past runs to find the base
+    uses: zgeoff/tools/.github/workflows/pick-tests.yml@f6f164aca2134034f59951a0dbf8302836d8bb6d # main
+    with:
+      only: ${{ inputs.tests }}
 
-  # the one status the main ruleset requires: it runs even when a job it needs
-  # failed or was skipped, and passes only when every one of them succeeded
-  #
-  # A ci job cancelled by hand skips this job instead of failing it, and the
-  # ship-release job skips with it.
   checks:
-    needs: [ci]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'cancelled') }}
-    concurrency:
-      group: main-checks-${{ github.sha }}
-      cancel-in-progress: false
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
-      - name: Require every check
-        env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: bun run --silent ci:require-every-check
+    uses: zgeoff/tools/.github/workflows/checks.yml@f6f164aca2134034f59951a0dbf8302836d8bb6d # main
 
+  # Builds what ships and stores it under the commit's SHA, so no release builds it again.
   binaries:
-    concurrency:
-      group: main-binaries-${{ github.sha }}
-      cancel-in-progress: false
+    needs: [pick-tests, checks]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['binaries'] }}
     uses: ./.github/workflows/binaries.yml
 
-  # A release takes two runs of the release job, through the shared
-  # release-please job in zgeoff/tools (docs/runbooks/releasing.md):
-  # - after a releasable commit lands on main, release-please opens or updates
-  #   the release PR (version bump and changelog), and the shared job's sync
-  #   command makes that PR pass the checks job. The PR then waits for someone
-  #   to merge it by hand, so merge stays off.
-  # - the run of that merge's push tags the release, and the ship-release job
-  #   attaches the binaries, updates the Homebrew formula and publishes
-  #   @atcx/contract.
+  # A release takes two runs of the release job, through the shared release-please job in
+  # zgeoff/tools (docs/runbooks/releasing.md):
+  # - after a releasable commit lands on main, release-please opens or updates the release PR
+  #   (version bump and changelog), and the shared job's sync command makes that PR pass the checks
+  #   job. The PR then waits for someone to merge it by hand, so merge stays off.
+  # - the run of that merge's push tags the release, and the jobs below attach the binaries,
+  #   update the Homebrew formula and publish @atcx/contract and @atcx/client.
+  # A tag whose ship failed is shipped by the re-run of the failed jobs of the run that tagged it,
+  # which holds the binaries that run built, so the main run never starts another run of itself.
   #
-  # The release job waits for no checks: the release PR passed its own, and
-  # the tag must land while the merge commit is still main's head, as the
-  # release App's token cannot tag a commit behind a workflow change. With no
-  # App configured, the release PR still opens, without checks.
-  #
-  # Its group holds the commit, so no run waits in it behind an earlier one:
-  # a release run that queued could find the merge commit no longer main's
-  # head when it starts, and fail to tag.
+  # Every release job runs on a push only, after every test job passed or was skipped, so a release
+  # ships a commit the tests passed. release-please runs on every such run, so the release PR stays
+  # current. A tag can name an older commit than the one this run tested, when merges land
+  # together; the binaries and tarballs are those of the tested commit.
   release:
-    if: github.event_name == 'push'
-    concurrency:
-      group: main-release-${{ github.sha }}
-      cancel-in-progress: false
+    needs: [pick-tests, checks, binaries]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') }}
     permissions:
       contents: write
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/release-please.yml@70a941042b1627330b66a15337e58ff6dfa4d2c7 # main
+    uses: zgeoff/tools/.github/workflows/release-please.yml@f6f164aca2134034f59951a0dbf8302836d8bb6d # main
     # atc and the gateway release from one release PR, whose branch is the
     # workflow's default, release-please--branches--main
     with:
@@ -89,67 +80,52 @@ jobs:
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
-  # Picks whether this run ships a release, dispatches a run at its tag, or
-  # ships nothing. It runs after a failed or skipped need too, since a tag
-  # whose checks failed or were cancelled still needs its dispatch.
-  pick-release-ship:
-    needs: [checks, binaries, release]
-    if: ${{ !cancelled() }}
-    concurrency:
-      group: main-pick-release-ship
-      cancel-in-progress: false
-      queue: max
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      ship: ${{ steps.pick.outputs.ship }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
-      - name: Pick the release ship
-        id: pick
-        env:
-          RELEASES_CREATED: ${{ needs.release.outputs.releases_created }}
-          RELEASE_OUTPUTS: ${{ needs.release.outputs.release-outputs }}
-          CHECKS_RESULT: ${{ needs.checks.result }}
-          BINARIES_RESULT: ${{ needs.binaries.result }}
-        run: bun run --silent ci:pick-release-ship
-
-  # A newer run's ship waits for this one to end, and queue: max keeps every
-  # waiting run, where the default would replace a waiting one.
+  # Ships the binaries this run built and tested to the release of the checkout's version, and
+  # writes the Homebrew formula. It reads no tag output: it runs after each passed run whose
+  # release job succeeded, and ships nothing when the release holds every binary already. A run
+  # that tagged and then failed in the release job therefore ships on the re-run of that job, which
+  # sees the tag and reports no new release. The binaries carry their version, so no run ships to
+  # another version's release. The gateway's own releases ship nothing: its binary ships with
+  # atc's. A newer run's ship waits for this one to end, and queue: max keeps every waiting run,
+  # where the default would replace a waiting one. The upload attaches only the binaries the
+  # release lacks and replaces none, so a re-run of a failed job is safe.
   ship-release:
-    needs: [pick-release-ship]
-    if: ${{ !cancelled() && needs.pick-release-ship.outputs.ship == 'here' }}
+    needs: [pick-tests, checks, binaries, release]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') && needs.release.result == 'success' }}
+    environment: release
     concurrency:
       group: main-release
       cancel-in-progress: false
       queue: max
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     permissions:
       contents: write
-      # npm's trusted publishing of @atcx/contract and @atcx/client takes the
-      # job's OIDC token, so no npm token exists anywhere in this repository
-      id-token: write
     steps:
       - name: Check out the release
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Download binaries
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: binaries
+          name: binaries-${{ github.sha }}
           path: dist
       - name: Set up bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+          no-cache: true
       - name: Install
         run: bun install --frozen-lockfile
+      # the script checks the checksum file against the digest the build job output, and each
+      # binary against its line in that file, before it uploads anything
       - name: Attach binaries to the release
         env:
           GH_TOKEN: ${{ github.token }}
+          BINARIES_SHA256SUMS: ${{ needs.binaries.outputs.sha256sums }}
         run: bun run --silent ci:release-upload
 
       # The tap is a second repository, so the release App has to be
@@ -171,59 +147,52 @@ jobs:
           TAP: ${{ github.repository_owner }}/${{ vars.HOMEBREW_TAP }}
         run: bun run --silent ci:formula-update
 
-      # npm publishes, because bun publish has no trusted publishing, and
-      # trusted publishing needs npm 11.5.1 or later, which Node 24 bundles
-      - name: Set up node for publish
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 26
-
-      # a version npm holds already is skipped, so a re-run after a failed
-      # step publishes nothing twice
-      - name: Publish @atcx/contract and @atcx/client
-        run: bash scripts/publish-contract.sh
-
-  # The run at the tag checks and ships it. A dispatch is the one GITHUB_TOKEN
-  # event that starts a workflow.
-  dispatch-release:
-    needs: [release, pick-release-ship]
-    if: ${{ !cancelled() && needs.pick-release-ship.outputs.ship == 'dispatch' }}
+  # Sends each package version that npm lacks, from the tarballs the binaries job packed with no
+  # credential. The shared workflow checks each tarball's SHA-256 and runs `npm publish
+  # --ignore-scripts` in a job that installs nothing, through npm's trusted publishing, so no npm
+  # token exists anywhere in this repository. A failed publish fails the run, and the next passed
+  # push run tries again.
+  publish:
+    needs: [pick-tests, checks, binaries, release]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') && needs.release.result == 'success' }}
     concurrency:
-      group: main-dispatch-release
+      group: main-publish
       cancel-in-progress: false
       queue: max
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
     permissions:
-      actions: write
-    steps:
-      - name: Dispatch the ship run at the tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.release.outputs.tag }}
-        run: gh workflow run main.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+      contents: read
+      id-token: write
+    uses: zgeoff/tools/.github/workflows/npm-publish.yml@f6f164aca2134034f59951a0dbf8302836d8bb6d # main
+    with:
+      artifact: npm-tarballs-${{ github.sha }}
+      packed: ${{ needs.binaries.outputs.packed }}
 
-  # GitHub marks each new release as latest, and install.sh downloads the
-  # latest one. A release branch's release takes the mark too, and its
-  # workflow runs this job in the same group, so the last run reads the final
-  # state. GitHub keeps one pending run per group, and a run that replaces a
-  # pending one reads the same state later, so one group serves every branch.
-  # A gateway release takes the mark as well and ships nothing, so a run that
-  # tagged any release runs this job.
+  # GitHub marks each new release as latest, and install.sh downloads the latest one. A release
+  # branch's release takes the mark too, and its workflow runs this job in the same group, so the
+  # last run reads the final state. queue: max keeps every waiting run, so none is replaced before
+  # it reads. A gateway release takes the mark as well and ships nothing, so a run that tagged any
+  # release runs this job. It needs ship-release, so the mark moves only after the binaries are up.
   latest-release:
-    needs: [release, ship-release]
+    needs: [pick-tests, checks, binaries, release, ship-release]
     if: >-
-      ${{ !cancelled() && (needs.ship-release.result != 'skipped' ||
-      needs.release.outputs.releases_created == 'true') }}
+      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') && needs.release.result == 'success' &&
+      needs.release.outputs.releases_created == 'true' }}
+    environment: release
     concurrency:
-      group: atc-latest-release
+      group: main-latest-release
       cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Keep the newest release as latest
         env:
           GH_TOKEN: ${{ github.token }}

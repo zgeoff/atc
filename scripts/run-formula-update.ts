@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { $ } from 'bun';
 import { z } from 'zod';
@@ -24,6 +24,20 @@ export async function runFormulaUpdate(update: FormulaUpdate): Promise<void> {
 
   await $`git clone --quiet ${update.tapURL} ${tap}`.env(env).quiet();
 
+  const formulaPath = join(tap, 'Formula', 'atc.rb');
+
+  const tapVersion = existsSync(formulaPath)
+    ? /^\s*version "(?<version>[^"]+)"$/mu.exec(readFileSync(formulaPath, 'utf8'))?.groups?.[
+        'version'
+      ]
+    : undefined;
+
+  if (tapVersion !== undefined && Bun.semver.order(tapVersion, manifest.version) === 1) {
+    process.stdout.write(`formula already at ${tapVersion}, newer than ${manifest.version}\n`);
+
+    return;
+  }
+
   mkdirSync(join(tap, 'Formula'), { recursive: true });
 
   const formula =
@@ -31,7 +45,7 @@ export async function runFormulaUpdate(update: FormulaUpdate): Promise<void> {
       .env(env)
       .text();
 
-  await Bun.write(join(tap, 'Formula', 'atc.rb'), formula);
+  await Bun.write(formulaPath, formula);
   await $`git config user.name ${'github-actions[bot]'}`.cwd(tap).env(env);
 
   await $`git config user.email ${'41898282+github-actions[bot]@users.noreply.github.com'}`
