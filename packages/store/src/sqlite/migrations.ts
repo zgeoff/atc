@@ -2,6 +2,7 @@ import { sql } from 'kysely';
 import type { Kysely } from 'kysely';
 import type { Migration } from 'kysely/migration';
 import { addFleetLogAgentSessionID } from './add-fleet-log-agent-session-id';
+import { addFleetLogReportTaken } from './add-fleet-log-report-taken';
 import { createSessionOwners } from './create-session-owners';
 import { readTableColumns } from './read-table-columns';
 import type { StateStoreSchema } from './state-store-schema';
@@ -524,4 +525,5 @@ export const MIGRATIONS: Record<string, Migration> = {
     },
   },
   '046_add_fleet_log_agent_session_id': addFleetLogAgentSessionID,
+  '047_add_fleet_log_report_taken': addFleetLogReportTaken,
 };

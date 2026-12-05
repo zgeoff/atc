@@ -356,6 +356,34 @@ test('it keeps the log session a restored session held when a later hook reports
   ]);
 });
 
+test('it takes no log session from a report to a restored session whose first report atc refused', async () => {
+  const ctx = await setupTest({
+    hooks: { UserPromptSubmit: [{ kind: 'working', agentSessionID: toAgentSessionID('a-later') }] },
+  });
+
+  const sessionID = toSessionID('restored-codex');
+
+  const session = ctx.manager.restore(
+    buildMockFleetEntry({
+      sessionID,
+      cwd: ctx.directory,
+      agent: 'claude',
+      agentSessionID: toAgentSessionID('a-first'),
+      logReportTaken: true,
+    }),
+  );
+
+  await ctx.hooks.applyHookEvent({ atcId: sessionID, event: 'UserPromptSubmit', payload: {} });
+
+  // The store answers in order, so this read ends after any check a report started.
+  await ctx.store.readAgentSessionHolders(toAgentSessionID('a-later'));
+
+  expect([session.agentSessionID, session.logAgentSessionID]).toStrictEqual([
+    toAgentSessionID('a-later'),
+    undefined,
+  ]);
+});
+
 test('it keeps the last-used agent a hello reports when a restored grok session reports its start', async () => {
   const ctx = await setupTest({ hooks: { SessionStart: [{ kind: 'started' }] } });
 

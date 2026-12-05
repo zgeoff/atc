@@ -135,6 +135,7 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
         ...(entry.logAgentSessionID === undefined
           ? {}
           : { logAgentSessionID: entry.logAgentSessionID }),
+        ...(entry.logReportTaken === true ? { logReportTaken: true as const } : {}),
         agent: entry.agent,
         pinned: entry.pinned ?? false,
         lastAttachedAt: entry.lastAttachedAt ?? callbacks.getClock().now(),

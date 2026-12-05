@@ -73,12 +73,11 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
   };
 
   // An agent whose session id atc does not choose reports it in a hook. Its first report alone may
-  // fix the session whose logs atc reads, and only when no other session holds that id.
-  const takenLogReports = new Set<Session['id']>();
-
+  // fix the session whose logs atc reads, and only when no other session holds that id. The session
+  // keeps the mark that its first report was taken, and its row keeps it across a restart.
   const isLogSessionOpen = (session: Session): boolean =>
     session.logAgentSessionID === undefined &&
-    !takenLogReports.has(session.id) &&
+    session.logReportTaken !== true &&
     registry.findSessionAdapter(session)?.takesSessionID !== true;
 
   const probeHeldByAnother = async (
@@ -101,7 +100,7 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
   };
 
   const takeLogSession = async (session: Session, agentSessionID: AgentSessionID) => {
-    takenLogReports.add(session.id);
+    session.logReportTaken = true;
 
     let isHeld = true;
 
@@ -124,12 +123,17 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
         `session ${session.id} first reported agent session ${agentSessionID}, which another session holds; atc reads no log for it`,
       );
 
+      await fleet.tryUpdateFleetEntry(session.id, { logReportTaken: true });
+
       return;
     }
 
     session.logAgentSessionID = agentSessionID;
 
-    await fleet.tryUpdateFleetEntry(session.id, { logAgentSessionID: agentSessionID });
+    await fleet.tryUpdateFleetEntry(session.id, {
+      logAgentSessionID: agentSessionID,
+      logReportTaken: true,
+    });
   };
 
   // A conversation on another host never resumes on this one, so sessions on different hosts

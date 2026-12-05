@@ -795,6 +795,32 @@ test('it round-trips a fleet row with the agent session whose logs atc reads', a
   expect(fleet).toStrictEqual([logged, unlogged]);
 });
 
+test('it round-trips a fleet row whose first log report atc already took', async () => {
+  const ctx = await setupTest();
+
+  const taken = buildMockFleetEntry({ logReportTaken: true });
+  const open = buildMockFleetEntry();
+
+  await ctx.store.writeFleet([taken, open]);
+
+  const fleet = await ctx.store.loadFleet();
+
+  expect(fleet).toStrictEqual([taken, open]);
+});
+
+test('it marks a fleet row whose first log report atc took through a row update', async () => {
+  const ctx = await setupTest();
+
+  const entry = buildMockFleetEntry();
+
+  await ctx.store.writeFleet([entry]);
+  await ctx.store.updateFleetEntry(entry.sessionID, { logReportTaken: true });
+
+  const fleet = await ctx.store.loadFleet();
+
+  expect(fleet).toStrictEqual([{ ...entry, logReportTaken: true }]);
+});
+
 test('it round-trips a fleet row with the clone root its guest config trusts', async () => {
   const ctx = await setupTest();
 
@@ -1277,6 +1303,7 @@ test('it runs every migration once on the first open of a fresh database', async
     '044_rename_event_state_kinds',
     '045_add_fleet_spawner_principal',
     '046_add_fleet_log_agent_session_id',
+    '047_add_fleet_log_report_taken',
   ]);
 });
 

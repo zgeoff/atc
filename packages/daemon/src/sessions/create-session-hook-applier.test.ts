@@ -195,7 +195,7 @@ test('it saves the log session of a first report that repeats the id the session
   await waitFor(() => {
     expect(ctx.rowUpdates).toContainEqual({
       id: session.id,
-      update: { logAgentSessionID: toAgentSessionID('a-held') },
+      update: { logAgentSessionID: toAgentSessionID('a-held'), logReportTaken: true },
     });
   });
 
@@ -220,4 +220,26 @@ test('it gives the log session to at most one of two remote sessions that first 
   });
 
   expect([first.logAgentSessionID, second.logAgentSessionID]).toIncludeAnyMembers([undefined]);
+});
+
+test("it saves a refused first report in the session's row", async () => {
+  const session = buildMockSession({ id: toSessionID('local-codex'), agent: 'codex' });
+
+  const other = buildMockSession({
+    id: toSessionID('other-codex'),
+    agent: 'codex',
+    agentSessionID: toAgentSessionID('a-other'),
+  });
+
+  const ctx = await setupTest({
+    sessions: [session, other],
+    remote: false,
+    hooks: { SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('a-other') }] },
+  });
+
+  ctx.applier.applyHook({ atcId: session.id, event: 'SessionStart', payload: {} });
+
+  await waitFor(() => {
+    expect(ctx.rowUpdates).toContainEqual({ id: session.id, update: { logReportTaken: true } });
+  });
 });

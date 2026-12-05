@@ -65,6 +65,7 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
           'fleet.spawner_session_id',
           'fleet.spawner_principal',
           'fleet.log_agent_session_id',
+          'fleet.log_report_taken',
           'fleet.trusted_root',
         ])
         .execute();
@@ -116,6 +117,7 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
           ...(row.log_agent_session_id === null
             ? {}
             : { logAgentSessionID: toAgentSessionID(row.log_agent_session_id) }),
+          ...(row.log_report_taken === 1 ? { logReportTaken: true as const } : {}),
           ...(row.trusted_root === null ? {} : { trustedRoot: row.trusted_root }),
         });
       }
@@ -234,6 +236,7 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
               spawner_session_id: entry.spawner ?? null,
               spawner_principal: entry.spawnerPrincipal ?? null,
               log_agent_session_id: entry.logAgentSessionID ?? null,
+              log_report_taken: entry.logReportTaken === true ? 1 : null,
               trusted_root: entry.trustedRoot ?? null,
             })
             .execute();
@@ -269,6 +272,7 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
         ...(fields.logAgentSessionID === undefined
           ? {}
           : { log_agent_session_id: fields.logAgentSessionID }),
+        ...(fields.logReportTaken === true ? { log_report_taken: 1 } : {}),
       };
 
       if (Object.keys(values).length === 0) {

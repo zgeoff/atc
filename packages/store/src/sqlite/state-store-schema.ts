@@ -45,6 +45,8 @@ interface FleetTable {
 
   log_agent_session_id: string | null;
 
+  log_report_taken: number | null;
+
   trusted_root: string | null;
 }
 

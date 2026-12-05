@@ -61,6 +61,9 @@ export interface FleetEntry {
   // the session; absent when atc knows none.
   readonly logAgentSessionID?: AgentSessionID;
 
+  // Set once atc took the session's first log report, whether it took the id or refused it.
+  readonly logReportTaken?: true;
+
   readonly trustedRoot?: string;
 }
 
@@ -87,4 +90,5 @@ export interface FleetEntryUpdate {
   readonly result?: string;
   readonly transcriptPath?: string;
   readonly logAgentSessionID?: AgentSessionID;
+  readonly logReportTaken?: true;
 }
