@@ -24,10 +24,11 @@ slow test and the release jobs.
 
 - Add a check as a package script, and list it under `scripts` in
   [`.github/ci.yml`](../../../.github/ci.yml). The shared `checks.yml` runs the list in order and
-  stops at the first failure. The list holds the static checks, `ci:test` (the unit suite, once,
-  inside the canary home that `test:isolation` builds, with its temp files on tmpfs under the 8 GB
-  memory cap) and `ci:bridges` (the Claude Code mod and the Codex bridge, against the pinned builds
-  of both CLIs, which `scripts/run-bridge-checks.sh` installs).
+  stops at the first failure. The list holds the static checks, `ci:test` (the unit suite, once, in
+  the home that [`with-test-home.sh`](../../../scripts/with-test-home.sh) gives it, with its temp
+  files on tmpfs under the 8 GB memory cap; `test:isolation` fails the run when the suite reads or
+  changes a file in its canary home) and `ci:bridges` (the Claude Code mod and the Codex bridge,
+  against the pinned builds of both CLIs, which `scripts/run-bridge-checks.sh` installs).
 - Leave the shared checks out of the list: the docs checks, the audit, the shell lint and the secret
   scan run in `checks.yml` itself.
 - Add a job that builds or runs on macOS or on arm64 to
