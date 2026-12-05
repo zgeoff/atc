@@ -1,9 +1,6 @@
 {
   "extends": "github:zgeoff/noslop-config",
-  "rules": [
-    ".agents/skills/project-code-style/SKILL.md",
-    ".agents/skills/project-testing/SKILL.md"
-  ],
+  "rules": [".agents/skills/project-code-style/SKILL.md"],
   "synced": [
     ".github/PULL_REQUEST_TEMPLATE.md",
     ".editorconfig",
