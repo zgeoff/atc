@@ -57,7 +57,7 @@
       "@zgeoff/mcp-auth": "0.3.0",
       "@zgeoff/oxlint-config": "0.15.5",
       "@zgeoff/rig": "0.3.3",
-      "@zgeoff/std": "0.4.5",
+      "@zgeoff/std": "0.8.2",
       "@zgeoff/storyboard": "0.2.7",
       "@zgeoff/testing": "0.5.4",
       "bun-pty": "0.6.0",
