@@ -130,8 +130,9 @@ export function createLogExports(deps: LogExportsDeps): LogExports {
     await sweepExpired();
 
     // The export this caller took of the session before stays readable until its replacement is
-    // stored, and its bytes do not count against the replacement.
+    // stored, unless the two together would pass the cap; then it goes first.
     const previous = snapshots.get(snapshotsByKey.get(key) ?? '');
+    const isTight = countStoredBytes() + archive.length > maxStorageBytes;
 
     if (countStoredBytes() - (previous?.size ?? 0) + archive.length > maxStorageBytes) {
       throw new AtcError(
@@ -139,6 +140,10 @@ export function createLogExports(deps: LogExportsDeps): LogExports {
         `the exports in progress hold too much to keep another ${archive.length} bytes; read or wait out the others first`,
         { problem: 'export_storage_full' },
       );
+    }
+
+    if (isTight && previous !== undefined) {
+      await removeSnapshot(previous);
     }
 
     await prepareDirectory();
@@ -159,12 +164,14 @@ export function createLogExports(deps: LogExportsDeps): LogExports {
       throw error;
     }
 
-    if (previous !== undefined) {
-      await removeSnapshot(previous);
-    }
-
     snapshots.set(snapshot.id, snapshot);
     snapshotsByKey.set(key, snapshot.id);
+
+    // A file that a failed removal leaves goes when the daemon next starts, so the failure never
+    // takes the new snapshot with it.
+    if (!isTight && previous !== undefined) {
+      await removeSnapshot(previous).catch(() => {});
+    }
 
     return snapshot;
   };
