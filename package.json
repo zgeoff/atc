@@ -54,7 +54,7 @@
       "@zgeoff/diet": "0.3.10",
       "@zgeoff/format-codemod": "0.4.0",
       "@zgeoff/kysely-bun-sqlite": "0.5.4",
-      "@zgeoff/mcp-auth": "0.3.0",
+      "@zgeoff/mcp-auth": "0.5.4",
       "@zgeoff/oxlint-config": "0.15.5",
       "@zgeoff/rig": "0.3.3",
       "@zgeoff/std": "0.4.5",
