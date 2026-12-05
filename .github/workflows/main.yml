@@ -80,7 +80,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/release-please.yml@c21a64d41ec9890c01a3d2331b7809fc8a80f906 # main
+    uses: zgeoff/tools/.github/workflows/release-please.yml@70a941042b1627330b66a15337e58ff6dfa4d2c7 # main
     # atc and the gateway release from one release PR, whose branch is the
     # workflow's default, release-please--branches--main
     with:
