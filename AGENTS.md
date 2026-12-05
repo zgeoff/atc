@@ -138,6 +138,9 @@ prints its own reason, and the rules live where each bullet points.
   against the latest `@zgeoff/atc@*` tag, in `scripts/check-contract-compat.ts`. It fails a change
   that is not additive, and a new input field with no entry in `FEATURE_INPUT_FIELDS` or in
   `scripts/harmless-input-fields.ts`.
+- `breaking-change.yml`: fails a pull request that changes `packages/contract/declarations.snap` or
+  `packages/client/declarations.snap` unless its title has a `!` before the colon. Run
+  `bun run check:contract --update` and mark the title when you break the published types.
 - `bun run check:bundle`: the execution providers the atc bundle carries, in
   `scripts/check-bundle.ts`.
 - `bun run check:disable-baseline`: the count of directives that switch off an import rule, against
