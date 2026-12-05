@@ -12,12 +12,26 @@
   </p>
 </div>
 
-The client of an atc daemon: `connect()` finds the local daemon, opens its socket, and returns every
-daemon procedure, typed by the request contract.
+**client** connects your program to an atc daemon, with every daemon procedure typed: `connect()`
+finds the local daemon, opens its socket, and returns them all.
 
 atc hosts coding-agent sessions in a daemon, and atc's own terminal client, MCP server and gateway
 open their daemon connections through this package. A program of your own connects the same way, on
 Node or on Bun.
+
+## Install
+
+The package ships an ES module with its type declarations, for Node 22 or later and Bun 1.3 or
+later. It depends on `@atcx/contract` and two oRPC libraries.
+
+```bash
+npm install @atcx/client
+```
+
+If your project type-checks the declarations of its dependencies, with `skipLibCheck` off, install
+`@types/node` and `@opentelemetry/api` beside it. oRPC lists the second as an optional peer.
+
+## Usage
 
 ```ts
 import { connect } from '@atcx/client';
@@ -33,18 +47,6 @@ for await (const event of atc.events()) {
   console.log(event.ev);
 }
 ```
-
-## Install
-
-The package ships an ES module with its type declarations, for Node 22 or later and Bun 1.3 or
-later. It depends on `@atcx/contract` and two oRPC libraries.
-
-```bash
-npm install @atcx/client
-```
-
-If your project type-checks the declarations of its dependencies, with `skipLibCheck` off, install
-`@types/node` and `@opentelemetry/api` beside it. oRPC lists the second as an optional peer.
 
 ## Features
 
