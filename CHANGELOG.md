@@ -1,5 +1,13 @@
 # Changelog
 
+## [9.3.1](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.3.0...@zgeoff/atc@9.3.1) (2026-12-05)
+
+### Bug Fixes
+
+- **review:** drop the duplicate project-testing rule
+  ([#1553](https://github.com/zgeoff/atc/issues/1553))
+  ([f41e5d2](https://github.com/zgeoff/atc/commit/f41e5d223fa854ab735b544cc3af40eb54f10a35))
+
 ## [9.3.0](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.2.1...@zgeoff/atc@9.3.0) (2026-12-05)
 
 ### Features
