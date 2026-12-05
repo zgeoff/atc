@@ -299,10 +299,11 @@ test('it shows no text of the host when the host refuses a read of the log', () 
 test('it shows no config path in a full read that the config file refuses', () => {
   const ctx = setupTest();
   const read = ctx.misconfigured.loadFullTranscript(ctx.session, 'owner', null, 50);
+  const pathless: unknown = expect.not.stringContaining('/synthetic');
 
   expect(read).rejects.toMatchObject({
     code: 'target_config_invalid',
-    message: expect.not.stringContaining('/synthetic'),
+    message: pathless,
     data: { problem: 'config_malformed' },
   });
 });
@@ -310,10 +311,11 @@ test('it shows no config path in a full read that the config file refuses', () =
 test('it shows no config path in an export that the config file refuses', () => {
   const ctx = setupTest();
   const exported = ctx.misconfigured.exportSessionLog(ctx.session, 'owner', null);
+  const pathless: unknown = expect.not.stringContaining('/synthetic');
 
   expect(exported).rejects.toMatchObject({
     code: 'target_config_invalid',
-    message: expect.not.stringContaining('/synthetic'),
+    message: pathless,
     data: { problem: 'config_malformed' },
   });
 });

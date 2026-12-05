@@ -277,7 +277,10 @@ test('it fails a listing that cannot read a folder below it', () => {
 
   writeFileSync(join(ctx.home, 'projects', 'p1', 's1.jsonl'), 'abc\n');
   chmodSync(closed, 0o000);
-  registerTestCleanup(() => chmodSync(closed, 0o755));
+
+  registerTestCleanup(() => {
+    chmodSync(closed, 0o755);
+  });
 
   const listed = ctx.host.listFiles({ home: ctx.home, folder: 'projects' }, 3, '*.jsonl');
 
