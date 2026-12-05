@@ -60,13 +60,13 @@ function setupTest() {
       startStubAgentDaemon({
         agents: (bins) => ({ claude: { bin: bins.claude }, grok: { bin: bins.grok } }),
       }),
-    startLogDaemon: (logFiles: AgentAdapter['logFiles']) =>
+    startLogDaemon: (agent: Partial<AgentAdapter>) =>
       startTestDaemon({
         prefix: 'atc-export-',
         options: () => ({
           adapter: buildMockAgentAdapter({
             planSpawn: () => ({ bin: 'sleep', args: ['30'] }),
-            ...(logFiles === undefined ? {} : { logFiles }),
+            ...agent,
           }),
         }),
       }),
@@ -3002,7 +3002,10 @@ test("it exports a Claude session's log, subagent logs and tool results, and non
     buildMockHostServices(),
   );
 
-  const daemon = await ctx.startLogDaemon(claude.logFiles);
+  const daemon = await ctx.startLogDaemon({
+    ...(claude.logFiles === undefined ? {} : { logFiles: claude.logFiles }),
+    takesSessionID: true,
+  });
 
   const spawned = await daemon.client.sendRequest('session.spawn', {
     cwd: daemon.directory,
@@ -3040,19 +3043,24 @@ test("it exports a Codex session's rollout log and none of Codex's own files", a
 
   const codex = createCodexAdapter(buildMockAgentEntry({ id: 'codex' }), undefined, home);
 
-  const daemon = await ctx.startLogDaemon(codex.logFiles);
+  const daemon = await ctx.startLogDaemon({
+    ...(codex.logFiles === undefined ? {} : { logFiles: codex.logFiles }),
+    planHookEvents: () => ({
+      events: [{ kind: 'started', agentSessionID: toAgentSessionID(agent) }],
+    }),
+  });
 
   const spawned = await daemon.client.sendRequest('session.spawn', {
     cwd: daemon.directory,
-    resume: agent,
     cols: 80,
     rows: 24,
   });
 
-  const exported = await daemon.client.sendRequest('session.export', {
-    session: getString(getRecord(spawned, 'session'), 'id'),
-  });
+  const session = getString(getRecord(spawned, 'session'), 'id');
 
+  await daemon.sendHookLines({ atcId: session, event: 'SessionStart', payload: {} });
+
+  const exported = await waitFor(() => daemon.client.sendRequest('session.export', { session }));
   const names = await ctx.listArchive(daemon.directory, exported);
 
   expect(names).toStrictEqual([`rollout-2026-12-04T10-00-00-${agent}.jsonl`]);
@@ -3070,19 +3078,24 @@ test("it exports a Codex session's archived and compressed rollout log", async (
 
   const codex = createCodexAdapter(buildMockAgentEntry({ id: 'codex' }), undefined, home);
 
-  const daemon = await ctx.startLogDaemon(codex.logFiles);
+  const daemon = await ctx.startLogDaemon({
+    ...(codex.logFiles === undefined ? {} : { logFiles: codex.logFiles }),
+    planHookEvents: () => ({
+      events: [{ kind: 'started', agentSessionID: toAgentSessionID(agent) }],
+    }),
+  });
 
   const spawned = await daemon.client.sendRequest('session.spawn', {
     cwd: daemon.directory,
-    resume: agent,
     cols: 80,
     rows: 24,
   });
 
-  const exported = await daemon.client.sendRequest('session.export', {
-    session: getString(getRecord(spawned, 'session'), 'id'),
-  });
+  const session = getString(getRecord(spawned, 'session'), 'id');
 
+  await daemon.sendHookLines({ atcId: session, event: 'SessionStart', payload: {} });
+
+  const exported = await waitFor(() => daemon.client.sendRequest('session.export', { session }));
   const names = await ctx.listArchive(daemon.directory, exported);
 
   expect(names).toStrictEqual([`rollout-2026-12-04T10-00-00-${agent}.jsonl.zst`]);
