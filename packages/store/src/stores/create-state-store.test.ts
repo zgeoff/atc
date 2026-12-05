@@ -834,6 +834,21 @@ test('it reads every stored row that holds an agent session id with the host it 
   ]);
 });
 
+test('it reads a stored row whose log session holds the agent session id', async () => {
+  const ctx = await setupTest();
+
+  const logged = buildMockFleetEntry({
+    agentSessionID: toAgentSessionID('conversation-later'),
+    logAgentSessionID: toAgentSessionID('conversation-first'),
+  });
+
+  await ctx.store.writeFleet([logged]);
+
+  const holders = await ctx.store.readAgentSessionHolders(toAgentSessionID('conversation-first'));
+
+  expect(holders).toStrictEqual([{ sessionID: logged.sessionID, hostKey: logged.sessionID }]);
+});
+
 test('it loads a fleet row whose stored atc access names an unknown scope as holding no access', async () => {
   const ctx = await setupTest();
 

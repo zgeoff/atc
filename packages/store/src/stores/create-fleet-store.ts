@@ -286,7 +286,12 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
       const rows = await db
         .selectFrom('fleet')
         .select(['session_id', 'host_key'])
-        .where('agent_session_id', '=', agentSessionID)
+        .where((eb) =>
+          eb.or([
+            eb('agent_session_id', '=', agentSessionID),
+            eb('log_agent_session_id', '=', agentSessionID),
+          ]),
+        )
         .execute();
 
       return rows.map((row) => ({

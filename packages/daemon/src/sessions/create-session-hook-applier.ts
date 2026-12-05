@@ -113,7 +113,13 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
       );
     }
 
-    if (isHeld || session.logAgentSessionID !== undefined) {
+    // Another session may have taken the id while the store answered, and nothing between this check
+    // and the assignment below waits.
+    const isTakenMeanwhile = registry.sessions.some(
+      (other) => other.id !== session.id && other.logAgentSessionID === agentSessionID,
+    );
+
+    if (isHeld || isTakenMeanwhile || session.logAgentSessionID !== undefined) {
       callbacks.log(
         `session ${session.id} first reported agent session ${agentSessionID}, which another session holds; atc reads no log for it`,
       );

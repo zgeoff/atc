@@ -201,3 +201,23 @@ test('it saves the log session of a first report that repeats the id the session
 
   expect(ctx.writes).toStrictEqual([]);
 });
+
+test('it gives the log session to at most one of two remote sessions that first report the same id together', async () => {
+  const first = buildMockSession({ id: toSessionID('remote-a'), agent: 'codex' });
+  const second = buildMockSession({ id: toSessionID('remote-b'), agent: 'codex' });
+
+  const ctx = await setupTest({
+    sessions: [first, second],
+    remote: true,
+    hooks: { SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('a-shared') }] },
+  });
+
+  ctx.applier.applyHook({ atcId: first.id, event: 'SessionStart', payload: {} });
+  ctx.applier.applyHook({ atcId: second.id, event: 'SessionStart', payload: {} });
+
+  await waitFor(() => {
+    expect(ctx.logs).toSatisfyAny((line: string) => line.includes('atc reads no log'));
+  });
+
+  expect([first.logAgentSessionID, second.logAgentSessionID]).toIncludeAnyMembers([undefined]);
+});
