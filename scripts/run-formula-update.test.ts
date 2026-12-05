@@ -70,6 +70,43 @@ test('it commits nothing to a tap whose formula is already at the checkout versi
   expect(after).toBe(before);
 });
 
+test('it leaves a tap formula that is newer than the checkout version', async () => {
+  const git = await createGitFixture({ prefix: 'run-formula-update-' });
+
+  const root = join(git.directory, 'release');
+
+  mkdirSync(join(root, 'dist'), { recursive: true });
+  mkdirSync(join(root, 'scripts'), { recursive: true });
+
+  copyFileSync(
+    join(import.meta.dir, 'build-formula.sh'),
+    join(root, 'scripts', 'build-formula.sh'),
+  );
+
+  writeFileSync(join(root, 'dist', 'SHA256SUMS'), 'abc123  atc-darwin-arm64\n');
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '4.3.0' }));
+
+  await runFormulaUpdate({
+    root,
+    tapURL: git.upstream,
+    workDir: join(git.directory, 'newer'),
+    env: git.env,
+  });
+
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '4.2.0' }));
+
+  await runFormulaUpdate({
+    root,
+    tapURL: git.upstream,
+    workDir: join(git.directory, 'older'),
+    env: git.env,
+  });
+
+  const formula = await $`git show HEAD:Formula/atc.rb`.cwd(git.upstream).env(git.env).text();
+
+  expect(formula).toInclude('version "4.3.0"');
+});
+
 test('it exits 1 with the failing command status and stderr, and leaves the tap token out', async () => {
   const temporaryDirectory = createTempDir('run-formula-update-');
   const bin = join(temporaryDirectory.path, 'bin');
