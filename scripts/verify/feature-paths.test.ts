@@ -1,21 +1,32 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { collectFeatureScopes, isGlobMatch } from '@wringer/core';
+import { loadWorkspacePackages } from '../load-workspace-packages.ts';
+import { corePaths } from './core-paths.ts';
 import { createVerifyRegistry } from './create-verify-registry.ts';
-import { readWorkspacePackages } from './read-workspace-packages.ts';
+import { featurePaths, getUnplacedPackages, ignoredPaths, smokeFeatures } from './feature-paths.ts';
 
 async function setupTest() {
   const rootDir = join(import.meta.dir, '..', '..');
   const registry = createVerifyRegistry();
   const scopes = collectFeatureScopes(registry);
+  const smoke: readonly string[] = smokeFeatures;
 
   const trackedText = await Bun.$`git ls-files`.cwd(rootDir).text();
 
   return {
     rootDir,
+    smoke,
+
+    // a manifest glob would place a package on its own, so it does not count as a placement
+    placingGlobs: [
+      ...corePaths,
+      ...Object.values(featurePaths).flat(),
+      ...ignoredPaths.filter((glob) => !glob.endsWith('package.json')),
+    ],
     featureNames: registry.features.map((feature) => feature.name),
     trackedPaths: trackedText.trim().split('\n'),
-    readPackages: () => readWorkspacePackages(rootDir),
+    packageFolders: loadWorkspacePackages(rootDir).map((entry) => entry.directory),
     isIgnored: (path: string) => isGlobMatch(path, registry.ignore),
     collectFlagged: (path: string) =>
       isGlobMatch(path, registry.ignore)
@@ -25,53 +36,94 @@ async function setupTest() {
 }
 
 test.each([
-  { path: 'packages/app/src/send/run-send.ts', features: ['cli-send'] },
-  { path: 'packages/app/src/message-get/run-message-get.ts', features: ['cli-send'] },
-  { path: 'packages/execution/docker/src/index.ts', features: ['docker-target'] },
+  { path: 'packages/daemon/src/index.ts', features: ['spawn-session', 'mcp-fleet-tools'] },
+  { path: 'packages/lifecycle/src/index.ts', features: ['spawn-session', 'mcp-fleet-tools'] },
+  { path: 'packages/app/src/cli.ts', features: ['spawn-session', 'mcp-fleet-tools'] },
+  {
+    path: 'packages/app/src/gateway.ts',
+    features: ['spawn-session', 'mcp-fleet-tools', 'gateway-routing'],
+  },
+  { path: 'scripts/with-test-home.sh', features: ['spawn-session', 'mcp-fleet-tools'] },
+])('it flags only $features for a core change to $path', async (row) => {
+  const ctx = await setupTest();
+
+  expect(ctx.collectFlagged(row.path)).toStrictEqual(
+    ctx.featureNames.filter((name) => new Set<string>(row.features).has(name)),
+  );
+});
+
+test.each([
+  'scripts/verify/create-verify-registry.ts',
+  'scripts/verify/feature-paths.ts',
+  'scripts/verify/run-cli-command.ts',
+])('it flags only the first smoke journey for a change to %s', async (path) => {
+  const ctx = await setupTest();
+
+  expect(ctx.smoke[0]).toBe('spawn-session');
+  expect(ctx.collectFlagged(path)).toStrictEqual(['spawn-session']);
+});
+
+test.each([
+  {
+    path: 'packages/app/src/send/run-send.ts',
+    features: ['spawn-session', 'mcp-fleet-tools', 'cli-send'],
+  },
+  {
+    path: 'packages/app/src/message-get/run-message-get.ts',
+    features: ['spawn-session', 'mcp-fleet-tools', 'cli-send'],
+  },
+  {
+    path: 'packages/execution/docker/src/index.ts',
+    features: ['spawn-session', 'mcp-fleet-tools', 'docker-target'],
+  },
   {
     path: 'packages/execution/docker/src/test-utils/create-stand-in-image.ts',
-    features: ['docker-target'],
+    features: ['spawn-session', 'mcp-fleet-tools', 'docker-target'],
   },
   {
     path: 'packages/tui/src/index.ts',
-    features: ['spawn-session', 'session-list-leader', 'kill-forget'],
+    features: ['spawn-session', 'session-list-leader', 'kill-forget', 'mcp-fleet-tools'],
   },
   {
     path: 'packages/app/src/tui/create-tui-host.ts',
-    features: ['spawn-session', 'session-list-leader', 'kill-forget'],
+    features: ['spawn-session', 'session-list-leader', 'kill-forget', 'mcp-fleet-tools'],
+  },
+  {
+    path: 'packages/app/src/events/run-events.ts',
+    features: ['spawn-session', 'mcp-fleet-tools', 'events-stream'],
   },
 ])('it flags only $features for a change to $path', async (row) => {
   const ctx = await setupTest();
 
-  expect(ctx.collectFlagged(row.path)).toStrictEqual([...row.features]);
+  expect(ctx.collectFlagged(row.path)).toStrictEqual(
+    ctx.featureNames.filter((name) => new Set<string>(row.features).has(name)),
+  );
 });
 
 test.each([
-  'packages/app/src/events/run-events.ts',
-  'packages/app/src/events/open-watch-channel.ts',
-  'packages/app/src/mcp/run-mcp-http-server.ts',
-  'packages/app/src/service-token/load-service-token-file.ts',
-  'packages/app/src/gateway.ts',
-  'packages/app/src/gateway/run-gateway.ts',
-  'packages/app/src/auth/run-clients.ts',
-  'packages/gateway/src/registry/load-gateway-registry.ts',
-])('it flags every local feature for a change to %s, which each local up starts', async (path) => {
+  'package.json',
+  'bun.lock',
+  '.bun-version',
+  'packages/app/package.json',
+  'packages/harnesses/claude/package.json',
+  'packages/execution/docker/package.json',
+])('it flags no feature for a change to %s', async (path) => {
   const ctx = await setupTest();
 
-  expect(ctx.collectFlagged(path)).toStrictEqual([
-    'spawn-session',
-    'session-list-leader',
-    'kill-forget',
-    'events-stream',
-    'mcp-fleet-tools',
-    'session-messages',
-    'cli-send',
-    'remote-mcp-http',
-    'gateway-routing',
-  ]);
+  expect(ctx.collectFlagged(path)).toStrictEqual([]);
+  expect(ctx.isIgnored(path)).toBeTrue();
 });
 
-test('it flags every feature for a change to a package file that the verify CLI loads', async () => {
+test('it leaves the manifest of a new package unmapped', async () => {
+  const ctx = await setupTest();
+
+  expect({
+    ignored: ctx.isIgnored('packages/new-thing/package.json'),
+    flagged: ctx.collectFlagged('packages/new-thing/package.json'),
+  }).toStrictEqual({ ignored: false, flagged: [] });
+});
+
+test('it flags the smoke features for a change to a package file that the verify CLI loads', async () => {
   const ctx = await setupTest();
 
   const built = await Bun.build({
@@ -85,25 +137,63 @@ test('it flags every feature for a change to a package file that the verify CLI 
   );
 
   expect(
-    loaded.filter((path) => ctx.collectFlagged(path).length < ctx.featureNames.length),
+    loaded.filter((path) => {
+      const flagged = ctx.collectFlagged(path);
+
+      return ctx.smoke.some((name) => !flagged.includes(name));
+    }),
   ).toStrictEqual([]);
 });
 
-test('it reaches every workspace package folder from a feature', async () => {
+test('it places every workspace package in a list', async () => {
   const ctx = await setupTest();
-  const packages = await ctx.readPackages();
 
-  const unreached = packages
-    .map((entry) => entry.folder)
-    .filter((folder) => {
-      const runPaths = ctx.trackedPaths.filter(
-        (path) => path.startsWith(`${folder}/`) && !ctx.isIgnored(path),
-      );
+  expect(ctx.packageFolders.length).toBeGreaterThan(0);
 
-      return runPaths.length > 0 && runPaths.every((path) => ctx.collectFlagged(path).length === 0);
-    });
+  expect(getUnplacedPackages(ctx.trackedPaths, ctx.packageFolders, ctx.placingGlobs)).toStrictEqual(
+    [],
+  );
+});
 
-  expect(unreached).toStrictEqual([]);
+test('it finds a new package that holds only a manifest and a test helper', async () => {
+  const ctx = await setupTest();
+
+  expect(
+    getUnplacedPackages(
+      [
+        'packages/new-thing/package.json',
+        'packages/new-thing/test-utils/make-thing.ts',
+        'packages/core/src/run-thing.ts',
+      ],
+      ['packages/new-thing', 'packages/core'],
+      ctx.placingGlobs,
+    ),
+  ).toStrictEqual(['packages/new-thing']);
+});
+
+test('it accepts a package that a glob names and refuses one that a wildcard names', () => {
+  const files = ['packages/fir/package.json', 'packages/fir/src/run-thing.ts'];
+  const nested = ['packages/group/fir/src/run-thing.ts'];
+
+  expect({
+    named: getUnplacedPackages(files, ['packages/fir'], ['packages/fir/**']),
+    inBraceGroup: getUnplacedPackages(files, ['packages/fir'], ['packages/{fir,spruce}/**']),
+    nested: getUnplacedPackages(nested, ['packages/group/fir'], ['packages/group/{fir,elm}/**']),
+    longerName: getUnplacedPackages(
+      files,
+      ['packages/fir'],
+      ['packages/firewood/**', 'packages/fir*/**'],
+    ),
+    wildcardInGroup: getUnplacedPackages(nested, ['packages/group/fir'], ['packages/group/*/**']),
+    unnamed: getUnplacedPackages(files, ['packages/fir'], ['**/package.json']),
+  }).toStrictEqual({
+    named: [],
+    inBraceGroup: [],
+    nested: [],
+    longerName: ['packages/fir'],
+    wildcardInGroup: ['packages/group/fir'],
+    unnamed: ['packages/fir'],
+  });
 });
 
 test('it maps every tracked file to a feature or the ignore list', async () => {
