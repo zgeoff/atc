@@ -177,9 +177,9 @@ session-name, `db` and `mcp --server` rules that `--help` leaves out.
 
 <!-- repo: registry -->
 
-List each feature's packages and files, and ignore globs that override them, in
-[`feature-paths.ts`](../../../scripts/verify/feature-paths.ts). List what every journey runs in
-[`core-paths.ts`](../../../scripts/verify/core-paths.ts).
+Place each package in [`feature-paths.ts`](../../../scripts/verify/feature-paths.ts), as a feature's
+own path or ignore. Put what both smoke journeys run in
+[`core-paths.ts`](../../../scripts/verify/core-paths.ts) (no `.shared()`).
 
 <!-- /repo -->
 

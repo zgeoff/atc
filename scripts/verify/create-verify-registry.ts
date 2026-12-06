@@ -26,7 +26,7 @@ import { createDockerSession } from './create-docker-session.ts';
 import { createLocalMCPClient } from './create-local-mcp-client.ts';
 import { createSession } from './create-session.ts';
 import { parseDockerRunEndpoints } from './docker-run-endpoints.ts';
-import { featurePaths, ignoredPaths, sharedPaths } from './feature-paths.ts';
+import { featurePaths, ignoredPaths } from './feature-paths.ts';
 import { readDockerSession } from './read-docker-session.ts';
 import { readHandshakeRefusals } from './read-handshake-refusals.ts';
 import { readSessionEvents } from './read-session-events.ts';
@@ -330,7 +330,6 @@ export function createVerifyRegistry(): Wringer {
           paths: featurePaths['gateway-routing'],
         },
       )
-      .shared(...sharedPaths)
       .ignore(...ignoredPaths)
       .build()
   );
