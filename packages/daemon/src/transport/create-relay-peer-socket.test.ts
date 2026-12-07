@@ -47,16 +47,16 @@ test('it takes no bytes while a line waits for room in the relay, and drains onc
 
   const encoder = new TextEncoder();
 
-  socket.write(encoder.encode('{"i":"1"}\n'));
+  socket.write(encoder.encode('{"id":"1","kind":"cancel"}\n'));
 
-  const held = socket.write(encoder.encode('{"i":"2"}\n'));
+  const held = socket.write(encoder.encode('{"id":"2","kind":"cancel"}\n'));
 
   room.resolve();
 
   await drained.promise;
 
   expect(held).toBe(0);
-  expect(written).toStrictEqual(['{"i":"1"}']);
+  expect(written).toStrictEqual(['{"id":"1","kind":"cancel"}']);
   expect(onDrain).toHaveBeenCalledOnce();
 });
 

@@ -18,14 +18,14 @@
     "@atcx/contract": "workspace:*",
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",
-    "@orpc/standard-server-peer": "catalog:",
+    "@standard-server/peer": "catalog:",
     "@zgeoff/std": "catalog:",
     "xstate": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@faker-js/faker": "catalog:",
-    "@orpc/standard-server": "catalog:",
+    "@standard-server/core": "catalog:",
     "@zgeoff/testing": "catalog:",
     "tiny-invariant": "catalog:"
   }

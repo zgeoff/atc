@@ -32,7 +32,7 @@ test('it adds an empty scope to the session after a handshake without a session'
       method: 'daemon.hello',
       params: {
         client: 'atc/peer-probe',
-        protocol: 15,
+        protocol: 16,
         major: CONTRACT_MAJOR,
         auth: { scheme: 'none' },
       },
@@ -124,7 +124,7 @@ test('it writes the peer session the handshake answer holds, after a handshake w
       method: 'daemon.hello',
       params: {
         client: 'atc/peer-probe',
-        protocol: 15,
+        protocol: 16,
         major: CONTRACT_MAJOR,
         auth: { scheme: 'none' },
       },
@@ -145,7 +145,7 @@ test('it gives the session in its handshake', async () => {
       method: 'daemon.hello',
       params: {
         client: 'atc/peer-probe',
-        protocol: 15,
+        protocol: 16,
         major: CONTRACT_MAJOR,
         auth: { scheme: 'none' },
         session: 's-7',

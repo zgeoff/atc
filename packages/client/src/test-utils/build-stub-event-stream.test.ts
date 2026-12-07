@@ -7,7 +7,7 @@ test('it sends each message with its id and then ends the stream', async () => {
   const text = await response.text();
 
   expect(text).toBe(
-    'event: message\ndata: {"json":{"seq":1}}\nid: g1.a\nretry: 1\n\nevent: done\ndata: {}\n\n',
+    'event: message\ndata: {"json":{"seq":1}}\nid: g1.a\nretry: 1\n\nevent: close\n\n',
   );
 });
 

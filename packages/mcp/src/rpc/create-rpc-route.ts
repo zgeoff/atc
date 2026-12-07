@@ -9,6 +9,7 @@ import type { VerifiedAccess } from '../auth/types';
 import { buildRPCError } from './build-rpc-error';
 import { buildRPCLogPath } from './build-rpc-log-path';
 import { guardEventStream } from './guard-event-stream';
+import { RPC_ERROR_STATUS_MAP } from './rpc-error-status-map';
 
 interface RPCRouteOptions {
   readonly router: FleetRouter;
@@ -43,12 +44,14 @@ export function createRPCRoute(opts: RPCRouteOptions): (request: Request) => Pro
   const openStreams = new Map<string, number>();
 
   const handler = new RPCHandler<RPCContext>(opts.router, {
-    eventIteratorKeepAliveInterval: opts.keepAliveMs ?? RPC_KEEP_ALIVE_MS,
+    errorStatusMap: { ...RPC_ERROR_STATUS_MAP },
+    toFetchResponse: {
+      eventStream: { keepAlive: { interval: opts.keepAliveMs ?? RPC_KEEP_ALIVE_MS } },
+    },
     clientInterceptors: [
       async (call) => {
         if (!call.context.isMajorMatching) {
           throw new ORPCError('protocol_mismatch', {
-            defined: true,
             message: `this gateway serves contract major ${CONTRACT_MAJOR}; send it as ${GATEWAY_MAJOR_HEADER}`,
             data: { gatewayMajor: CONTRACT_MAJOR },
           });
@@ -60,7 +63,6 @@ export function createRPCRoute(opts: RPCRouteOptions): (request: Request) => Pro
 
         if (isStream && held >= MAX_STREAMS_PER_PRINCIPAL) {
           throw new ORPCError('too_many_streams', {
-            defined: true,
             message: `this token holds ${MAX_STREAMS_PER_PRINCIPAL} open event streams already`,
           });
         }

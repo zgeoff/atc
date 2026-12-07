@@ -3,14 +3,14 @@ import { readEventStream } from './read-event-stream';
 
 test('it reads messages with their event, id and data, and counts the comments before them', async () => {
   const text =
-    ': \n\nevent: message\nid: g1.a\ndata: {"json":1}\n\n: keep\n\nevent: done\ndata: {"json":2}\n\n';
+    ': \n\nevent: message\nid: g1.a\ndata: {"json":1}\n\n: keep\n\nevent: close\ndata: {"json":2}\n\n';
 
   const read = await readEventStream(new Response(text), { messages: 2 });
 
   expect(read).toStrictEqual({
     messages: [
       { event: 'message', id: 'g1.a', data: { json: 1 } },
-      { event: 'done', id: null, data: { json: 2 } },
+      { event: 'close', id: null, data: { json: 2 } },
     ],
     comments: 2,
   });

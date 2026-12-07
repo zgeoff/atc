@@ -4,14 +4,25 @@ import { buildStubPeerSocket } from './build-stub-peer-socket';
 test('it takes every byte it is given at once', () => {
   const stub = buildStubPeerSocket();
 
-  expect(stub.socket.write(new TextEncoder().encode('{"i":"1","p":{}}\n'))).toBe(17);
+  expect(
+    stub.socket.write(new TextEncoder().encode('{"id":"1","kind":"response","json":{}}\n')),
+  ).toBe(39);
 });
 
 test('it collects each complete line written as one decoded frame, in order', () => {
   const stub = buildStubPeerSocket();
 
-  stub.socket.write(new TextEncoder().encode('{"i":"1","p":{"b":{"json":{}}}}\n{"i":"2",'));
-  stub.socket.write(new TextEncoder().encode('"p":{"s":400,"b":{"json":{"code":"bad_args"}}}}\n'));
+  stub.socket.write(
+    new TextEncoder().encode(
+      '{"id":"1","kind":"response","json":{"body":{"json":{}}}}\n{"id":"2",',
+    ),
+  );
+
+  stub.socket.write(
+    new TextEncoder().encode(
+      '"kind":"response","json":{"status":400,"body":{"json":{"code":"bad_args"}}}}\n',
+    ),
+  );
 
   expect(stub.collectFrames()).toStrictEqual([
     { kind: 'response', id: '1', status: 200, headers: {}, body: {} },
@@ -22,7 +33,11 @@ test('it collects each complete line written as one decoded frame, in order', ()
 test('it leaves out a line the daemon has not finished writing', () => {
   const stub = buildStubPeerSocket();
 
-  stub.socket.write(new TextEncoder().encode('{"i":"1","p":{"b":{"json":{}}}}\n{"i":"2",'));
+  stub.socket.write(
+    new TextEncoder().encode(
+      '{"id":"1","kind":"response","json":{"body":{"json":{}}}}\n{"id":"2",',
+    ),
+  );
 
   expect(stub.collectFrames()).toStrictEqual([
     { kind: 'response', id: '1', status: 200, headers: {}, body: {} },
@@ -36,7 +51,7 @@ test('it refuses a line that is not a peer frame', () => {
 
   expect(() => stub.collectFrames()).toThrowWithMessage(
     TypeError,
-    'a peer frame is a JSON object with a string id, not [1]',
+    'a peer frame is a JSON object with a string id and kind, not [1]',
   );
 });
 
@@ -45,7 +60,7 @@ test('it answers a wait for a message already written with its decoded frame', a
 
   stub.socket.write(
     new TextEncoder().encode(
-      '{"i":"1","p":{"b":{"json":{}}}}\n{"i":"2","p":{"b":{"json":{"count":2}}}}\n',
+      '{"id":"1","kind":"response","json":{"body":{"json":{}}}}\n{"id":"2","kind":"response","json":{"body":{"json":{"count":2}}}}\n',
     ),
   );
 
@@ -58,8 +73,13 @@ test('it answers a wait for a message once a later write completes it', async ()
   const stub = buildStubPeerSocket();
   const answer = stub.waitForAnswer('1');
 
-  stub.socket.write(new TextEncoder().encode('{"i":"1",'));
-  stub.socket.write(new TextEncoder().encode('"p":{"s":400,"b":{"json":{"code":"bad_args"}}}}\n'));
+  stub.socket.write(new TextEncoder().encode('{"id":"1",'));
+
+  stub.socket.write(
+    new TextEncoder().encode(
+      '"kind":"response","json":{"status":400,"body":{"json":{"code":"bad_args"}}}}\n',
+    ),
+  );
 
   const answered = await answer;
 
@@ -70,7 +90,7 @@ test('it fails a wait whose message ends a stream, not a response', () => {
   const stub = buildStubPeerSocket();
   const answer = stub.waitForAnswer('1');
 
-  stub.socket.write(new TextEncoder().encode('{"i":"1","t":4}\n'));
+  stub.socket.write(new TextEncoder().encode('{"id":"1","kind":"cancel"}\n'));
 
   expect(answer).rejects.toThrowWithMessage(TypeError, 'message 1 is an abort, not a response');
 });
@@ -79,7 +99,9 @@ test('it leaves a wait pending while only other messages are written', async () 
   const stub = buildStubPeerSocket();
   const answer = stub.waitForAnswer('2');
 
-  stub.socket.write(new TextEncoder().encode('{"i":"1","p":{"b":{"json":{}}}}\n'));
+  stub.socket.write(
+    new TextEncoder().encode('{"id":"1","kind":"response","json":{"body":{"json":{}}}}\n'),
+  );
 
   const raced = await Promise.race([answer, Promise.resolve('pending')]);
 
@@ -105,7 +127,9 @@ test('it takes no byte of a write while not accepting', () => {
 
   stub.setAccepting(false);
 
-  expect(stub.socket.write(new TextEncoder().encode('{"i":"1","p":{}}\n'))).toBe(0);
+  expect(
+    stub.socket.write(new TextEncoder().encode('{"id":"1","kind":"response","json":{}}\n')),
+  ).toBe(0);
 });
 
 test('it collects no frame from a write it refused, and every frame once it accepts again', () => {
@@ -113,11 +137,11 @@ test('it collects no frame from a write it refused, and every frame once it acce
 
   const encoder = new TextEncoder();
 
-  stub.socket.write(encoder.encode('{"i":"1","t":4}\n'));
+  stub.socket.write(encoder.encode('{"id":"1","kind":"cancel"}\n'));
   stub.setAccepting(false);
-  stub.socket.write(encoder.encode('{"i":"2","t":4}\n'));
+  stub.socket.write(encoder.encode('{"id":"2","kind":"cancel"}\n'));
   stub.setAccepting(true);
-  stub.socket.write(encoder.encode('{"i":"3","t":4}\n'));
+  stub.socket.write(encoder.encode('{"id":"3","kind":"cancel"}\n'));
 
   expect(stub.collectFrames()).toStrictEqual([
     { kind: 'abort', id: '1' },
@@ -130,10 +154,10 @@ test('it counts each write it refused, and none it took', () => {
 
   const encoder = new TextEncoder();
 
-  stub.socket.write(encoder.encode('{"i":"1","t":4}\n'));
+  stub.socket.write(encoder.encode('{"id":"1","kind":"cancel"}\n'));
   stub.setAccepting(false);
-  stub.socket.write(encoder.encode('{"i":"2","t":4}\n'));
-  stub.socket.write(encoder.encode('{"i":"3","t":4}\n'));
+  stub.socket.write(encoder.encode('{"id":"2","kind":"cancel"}\n'));
+  stub.socket.write(encoder.encode('{"id":"3","kind":"cancel"}\n'));
 
   expect(stub.countRefusedWrites()).toBe(2);
 });

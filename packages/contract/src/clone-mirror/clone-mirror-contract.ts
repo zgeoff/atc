@@ -1,4 +1,4 @@
-import type { ContractRouterClient, InferContractRouterInputs } from '@orpc/contract';
+import type { InferRouterContractInputs, RouterContractClient } from '@orpc/contract';
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 
@@ -26,8 +26,8 @@ export const cloneMirrorContract = {
   fetch: oc.input(FETCH_INPUT_SCHEMA).output(FETCH_OUTPUT_SCHEMA),
 };
 
-export type CloneMirrorClient = ContractRouterClient<typeof cloneMirrorContract>;
+export type CloneMirrorClient = RouterContractClient<typeof cloneMirrorContract>;
 
-export type CloneMirrorFetchInput = InferContractRouterInputs<typeof cloneMirrorContract>['fetch'];
+export type CloneMirrorFetchInput = InferRouterContractInputs<typeof cloneMirrorContract>['fetch'];
 
 export type CloneMirrorFetchOutput = Awaited<ReturnType<CloneMirrorClient['fetch']>>;

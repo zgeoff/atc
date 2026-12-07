@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { linkSync } from 'node:fs';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
@@ -96,6 +96,40 @@ test('it returns no source when a socket file exists and nothing listens on it',
   await stub.stop();
 
   const answer = await makeCloneSource({ socket: stale })(ctx.request);
+
+  expect(answer).toMatchObject({
+    ok: false,
+    reason: expect.stringContaining('the mirror service failed'),
+  });
+});
+
+test.each([
+  [
+    'an error body of oRPC 1',
+    500,
+    '{"json":{"defined":false,"code":"INTERNAL_SERVER_ERROR","status":500,"message":"Internal server error"}}',
+  ],
+  [
+    'an answer that is no clone source',
+    200,
+    '{"json":{"clone":"git://169.254.77.1:9418/widgets"}}',
+  ],
+  ['a body that is no oRPC answer', 200, '{"mirror":"ready"}'],
+  ['a body that is no JSON', 200, 'ready'],
+])('it returns no source when the mirror service answers with %s', async (_label, status, body) => {
+  const ctx = setupTest();
+  const socket = join(ctx.directory, 'rpc.sock');
+
+  const server = Bun.serve({
+    unix: socket,
+    fetch: () => new Response(body, { status, headers: { 'content-type': 'application/json' } }),
+  });
+
+  onTestFinished(async () => {
+    await server.stop(true);
+  });
+
+  const answer = await makeCloneSource({ socket })(ctx.request);
 
   expect(answer).toMatchObject({
     ok: false,

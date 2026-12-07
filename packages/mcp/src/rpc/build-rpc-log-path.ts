@@ -1,5 +1,5 @@
 import { FLEET_CONTRACT, GATEWAY_PATHS } from '@atcx/contract';
-import { traverseContractProcedures } from '@orpc/server';
+import { walkProcedureContractsSync } from '@orpc/server';
 
 // The path a request line or a security event records: `/rpc` and, when the request names a fleet
 // procedure, that procedure's path. Any other path under `/rpc` is recorded as `/rpc`, so a
@@ -25,8 +25,8 @@ function findProcedurePaths(): ReadonlySet<string> {
   if (procedurePaths === null) {
     const paths = new Set<string>();
 
-    traverseContractProcedures({ router: FLEET_CONTRACT, path: [] }, (entry) => {
-      paths.add(`${GATEWAY_PATHS.machine.rpc}/${entry.path.join('/')}`);
+    walkProcedureContractsSync(FLEET_CONTRACT, (_procedure, path) => {
+      paths.add(`${GATEWAY_PATHS.machine.rpc}/${path.join('/')}`);
     });
 
     procedurePaths = paths;

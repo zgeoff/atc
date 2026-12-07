@@ -123,7 +123,7 @@ test('it starts a daemon on the state directory of one killed with SIGKILL', asy
     reporterSocketPath: daemon.reporterSocketPath,
     eventsSocketPath: daemon.paths.eventsSocketPath,
     listenPort: null,
-    protocol: 15,
+    protocol: 16,
     major: CONTRACT_MAJOR,
   });
 });

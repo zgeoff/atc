@@ -122,7 +122,7 @@ test('it counts each read and each connection', async () => {
     raw.end();
   });
 
-  raw.write('{"i":"1",');
+  raw.write('{"id":"1",');
 
   await waitFor(() => {
     expect(daemon.reads).toBe(1);

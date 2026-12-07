@@ -1,5 +1,5 @@
 import { expect, expectTypeOf, test } from 'bun:test';
-import type { ContractRouterClient } from '@orpc/contract';
+import type { RouterContractClient } from '@orpc/contract';
 import { z } from 'zod';
 import { DAEMON_CONTRACT } from '../daemon-contract/daemon-contract';
 import { DAEMON_ERROR_MAP } from '../daemon-contract/daemon-error-map';
@@ -308,9 +308,9 @@ test('it drops a key outside the allowlist from the input of every procedure in 
   );
 });
 
-type GatewayClient = ContractRouterClient<typeof FLEET_CONTRACT>;
+type GatewayClient = RouterContractClient<typeof FLEET_CONTRACT>;
 
-type LocalClient = ContractRouterClient<typeof LOCAL_FLEET_CONTRACT>;
+type LocalClient = RouterContractClient<typeof LOCAL_FLEET_CONTRACT>;
 
 type InputOf<TProcedure extends (...args: never[]) => unknown> = NonNullable<
   Parameters<TProcedure>[0]

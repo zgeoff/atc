@@ -13,11 +13,10 @@ test('it keeps the code and message and the allowed data of an error', () => {
     }),
   );
 
-  expect([error.code, error.message, error.data, error.defined]).toStrictEqual([
+  expect([error.code, error.message, error.data]).toStrictEqual([
     'no_such_session',
     'no session',
     { problem: 'gone', required: ['read'], effectRef: 'a.b.c' },
-    true,
   ]);
 });
 

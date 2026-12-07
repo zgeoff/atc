@@ -1,9 +1,13 @@
 import { isRecord } from '@atc/core';
-import type { StandardRequest } from '@orpc/standard-server';
+import type { StandardLazyRequest } from '@standard-server/core';
 import { PEER_SERIALIZER } from './peer-serializer';
 
-export function decodePeerInput(request: StandardRequest): Readonly<Record<string, unknown>> {
-  const input: unknown = PEER_SERIALIZER.deserialize(request.body);
+export async function decodePeerInput(
+  request: StandardLazyRequest,
+): Promise<Readonly<Record<string, unknown>>> {
+  const body = await request.resolveBody();
+
+  const input: unknown = PEER_SERIALIZER.deserialize(body);
 
   return isRecord(input) ? input : {};
 }

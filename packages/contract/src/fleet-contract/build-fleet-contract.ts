@@ -1,5 +1,6 @@
-import { eventIterator } from '@orpc/contract';
+import { asyncIteratorObject } from '@orpc/contract';
 import { z } from 'zod';
+import { buildMetaPlugin } from '../daemon-contract/build-meta-plugin';
 import { DAEMON_CONTRACT } from '../daemon-contract/daemon-contract';
 import { REQUEST_PARAM_SCHEMAS } from '../daemon-contract/request-param-schemas';
 import { EXPORT_CHUNK_SCHEMA } from '../daemon-events/export-chunk-schema';
@@ -282,14 +283,16 @@ export function buildFleetContract<
           }),
         )
         .output(shapes.eventsPage),
-      stream: FLEET_BASE.meta({
-        access: 'principal',
-        readOnly: true,
-        keyed: false,
-        scope: FLEET_PROCEDURE_SCOPES['events.stream'],
-      })
+      stream: FLEET_BASE.meta(
+        buildMetaPlugin({
+          access: 'principal',
+          readOnly: true,
+          keyed: false,
+          scope: FLEET_PROCEDURE_SCOPES['events.stream'],
+        }),
+      )
         .input(z.object({ cursor: shapes.eventsCursor }))
-        .output(eventIterator(streamItem)),
+        .output(asyncIteratorObject(streamItem)),
     },
     message: {
       get: FLEET_BASE.meta(buildFleetMeta(DAEMON.message.get, 'message.get'))

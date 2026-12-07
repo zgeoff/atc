@@ -1,7 +1,11 @@
-import { isRecord } from '@atc/core';
-import { StandardRPCJsonSerializer, StandardRPCSerializer } from '@orpc/client/standard';
-import { MessageType, deserializeResponseMessage } from '@orpc/standard-server-peer';
-import type { BaseMessageFormat, DecodedResponseMessage } from '@orpc/standard-server-peer';
+import { RPCSerializer } from '@orpc/client';
+import {
+  decodePeerMessage,
+  isPeerCancelMessage,
+  isPeerEventStreamMessage,
+  isPeerResponseMessage,
+} from '@standard-server/peer';
+import type { PeerMessage } from '@standard-server/peer';
 
 export type PeerFrame =
   | {
@@ -14,50 +18,45 @@ export type PeerFrame =
   | { readonly kind: 'event'; readonly id: string; readonly event: string; readonly data: unknown }
   | { readonly kind: 'abort'; readonly id: string };
 
-const SERIALIZER = new StandardRPCSerializer(new StandardRPCJsonSerializer());
-
-type AbortMessage = Extract<
-  DecodedResponseMessage,
-  readonly [string, MessageType.ABORT_SIGNAL, unknown]
->;
-
 export function parsePeerFrame(line: string): PeerFrame {
-  const parsed: unknown = JSON.parse(line);
+  const decoded = decodePeerMessage(line);
 
-  if (!isPeerMessage(parsed)) {
-    throw new TypeError(`a peer frame is a JSON object with a string id, not ${line}`);
+  if (!decoded.matched) {
+    throw new TypeError(`a peer frame is a JSON object with a string id and kind, not ${line}`);
   }
 
-  const message = deserializeResponseMessage(parsed);
+  return toPeerFrame(decoded.message, line);
+}
 
-  if (message[1] === MessageType.RESPONSE) {
-    const [id, , payload] = message;
+const SERIALIZER = new RPCSerializer();
+
+function toPeerFrame(message: PeerMessage, line: string): PeerFrame {
+  if (isPeerResponseMessage(message)) {
+    const body = message.json.body;
 
     return {
       kind: 'response',
-      id,
-      status: payload.status,
-      headers: payload.headers,
-      body: payload.body === undefined ? undefined : SERIALIZER.deserialize(payload.body),
+      id: message.id,
+      status: message.json.status ?? 200,
+      headers: message.json.headers ?? {},
+      body: body === undefined ? undefined : SERIALIZER.deserialize(body),
     };
   }
 
-  if (message[1] === MessageType.EVENT_ITERATOR) {
-    const [id, , payload] = message;
+  if (isPeerEventStreamMessage(message)) {
+    const data = message.json.data;
 
     return {
       kind: 'event',
-      id,
-      event: payload.event,
-      data: payload.data === undefined ? undefined : SERIALIZER.deserialize(payload.data),
+      id: message.id,
+      event: message.json.event ?? 'message',
+      data: data === undefined ? undefined : SERIALIZER.deserialize(data),
     };
   }
 
-  const abort: AbortMessage = message;
+  if (isPeerCancelMessage(message)) {
+    return { kind: 'abort', id: message.id };
+  }
 
-  return { kind: 'abort', id: abort[0] };
-}
-
-function isPeerMessage(value: unknown): value is BaseMessageFormat {
-  return isRecord(value) && typeof value['i'] === 'string';
+  throw new TypeError(`a daemon sends a response, a stream event or a cancel, not ${line}`);
 }

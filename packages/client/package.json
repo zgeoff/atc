@@ -23,9 +23,9 @@
   "dependencies": {
     "@atcx/contract": "workspace:*",
     "@orpc/client": "catalog:",
-    "@orpc/standard-server-peer": "catalog:"
+    "@standard-server/peer": "catalog:"
   },
   "devDependencies": {
-    "@orpc/standard-server": "catalog:"
+    "@standard-server/core": "catalog:"
   }
 }

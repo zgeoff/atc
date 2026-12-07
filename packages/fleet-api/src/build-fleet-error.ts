@@ -1,4 +1,3 @@
-import { FLEET_ERROR_MAP } from '@atcx/contract';
 import { ORPCError } from '@orpc/server';
 
 interface FleetErrorOptions {
@@ -7,14 +6,13 @@ interface FleetErrorOptions {
   readonly cause?: unknown;
 }
 
-// An oRPC error of a code. A code in the fleet error map is a defined error, so an oRPC client
-// reads it as one the procedure declares; any other code keeps itself as an undefined error.
+// An oRPC error of a code. The procedure that throws it marks a code in its error map as a
+// defined error, so an oRPC client reads it as one the procedure declares.
 export function buildFleetError(
   code: string,
   options: FleetErrorOptions,
 ): ORPCError<string, unknown> {
   return new ORPCError(code, {
-    defined: Object.hasOwn(FLEET_ERROR_MAP, code),
     message: options.message,
     data: options.data,
     cause: options.cause,

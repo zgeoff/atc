@@ -1,8 +1,8 @@
 // The answer of a gateway to a call that failed with an error code: the oRPC error body, with the
-// status oRPC gives a code its error map names no status for.
+// status the gateway gives a fleet code.
 export function buildStubGatewayError(code: string): Response {
   return Response.json(
-    { json: { defined: true, code, status: 500, message: `${code} happened` } },
+    { json: { defined: true, code, message: `${code} happened` } },
     { status: 500 },
   );
 }

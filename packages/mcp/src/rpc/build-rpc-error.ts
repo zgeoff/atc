@@ -1,5 +1,4 @@
 import { CACHED_EFFECT_REF_MARK } from '@atc/core';
-import { FLEET_ERROR_MAP } from '@atcx/contract';
 import { ORPCError } from '@orpc/server';
 import { findCodedError } from '../errors/find-coded-error';
 import { unwrapUncodedError } from '../errors/unwrap-uncoded-error';
@@ -22,7 +21,6 @@ export function buildRPCError(
   const data = findCodedError(error)?.data ?? {};
 
   return new ORPCError(code, {
-    defined: Object.hasOwn(FLEET_ERROR_MAP, code),
     message,
     data: pickRPCErrorData(code, data, options),
   });

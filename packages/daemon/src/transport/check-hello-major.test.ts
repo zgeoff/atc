@@ -19,10 +19,10 @@ test.each<[string, Record<string, unknown>, string]>([
   expect(checkHelloMajor(params, 'atc/9.9.9')).toStrictEqual({
     code: 'protocol_mismatch',
     message: expect.stringContaining(remedy),
-    data: { daemonProtocol: 15, daemonMajor: CONTRACT_MAJOR },
+    data: { daemonProtocol: 16, daemonMajor: CONTRACT_MAJOR },
   });
 });
 
 test('it names the daemon build and its protocol in the refusal', () => {
-  expect(checkHelloMajor({}, 'atc/9.9.9')?.message).toContain('daemon atc/9.9.9 speaks v15');
+  expect(checkHelloMajor({}, 'atc/9.9.9')?.message).toContain('daemon atc/9.9.9 speaks v16');
 });

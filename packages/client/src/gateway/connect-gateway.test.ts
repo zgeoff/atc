@@ -116,6 +116,38 @@ test('it reconnects a dropped stream after its last event id with a fresh token 
   ]);
 });
 
+test.each(['daemon_unavailable', 'connection_lost', 'timeout'])(
+  'it opens a dropped stream again after the gateway answered %s',
+  async (code) => {
+    const stub = startStubGatewayServer([
+      () => buildStubEventStream([{ id: 'g1.a', data: { kind: 'event', seq: 1 } }], 'drop'),
+      () => buildStubGatewayError(code),
+      () => buildStubEventStream([{ id: 'g1.b', data: { kind: 'event', seq: 2 } }], 'end'),
+    ]);
+
+    onTestFinished(async () => {
+      await stub.stop();
+    });
+
+    const atc = connectGateway({ url: stub.url, token: 't' });
+    const seen: string[] = [];
+
+    const stream = await atc.events.stream({ cursor: 'g1.0' });
+
+    for await (const item of stream) {
+      seen.push(JSON.stringify(item));
+    }
+
+    expect([
+      seen,
+      stub.requests.map((request) => request.headers['last-event-id'] ?? null),
+    ]).toStrictEqual([
+      ['{"kind":"event","seq":1}', '{"kind":"event","seq":2}'],
+      [null, 'g1.a', 'g1.a'],
+    ]);
+  },
+);
+
 test.each(['bad_args', 'protocol_mismatch', 'too_many_streams'])(
   'it never retries a stream the gateway ended with %s',
   async (code) => {
@@ -148,7 +180,7 @@ test('it never retries a stream the gateway refused with HTTP 401', async () => 
   const atc = connectGateway({ url: stub.url, token: 't' });
   const opened = atc.events.stream({});
 
-  expect(opened).rejects.toMatchObject({ code: 'UNAUTHORIZED', status: 401 });
+  expect(opened).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 
   await opened.catch(() => {});
 
@@ -158,6 +190,7 @@ test('it never retries a stream the gateway refused with HTTP 401', async () => 
 test.each([
   { status: 403, code: 'FORBIDDEN' },
   { status: 404, code: 'NOT_FOUND' },
+  { status: 502, code: 'BAD_GATEWAY' },
 ])('it never retries a stream the gateway refused with an empty HTTP $status', async (row) => {
   const stub = startStubGatewayServer([() => new Response(null, { status: row.status })]);
 
@@ -168,7 +201,10 @@ test.each([
   const atc = connectGateway({ url: stub.url, token: 't' });
   const opened = atc.events.stream({});
 
-  expect(opened).rejects.toMatchObject({ code: row.code, status: row.status });
+  expect(opened).rejects.toMatchObject({
+    code: row.code,
+    cause: { response: { status: row.status } },
+  });
 
   await opened.catch(() => {});
 

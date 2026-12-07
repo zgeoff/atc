@@ -226,6 +226,22 @@ test('it refuses a second subscription while the first runs', () => {
   );
 });
 
+test('it takes a subscription after one whose signal aborted before its first read', () => {
+  const feed = createEventFeed({
+    capacity: 1024,
+    canSeeOutput: () => true,
+    resync: () => {},
+    onOverflow: () => {},
+  });
+
+  const controller = new AbortController();
+
+  feed.subscribe(controller.signal);
+  controller.abort();
+
+  expect(() => feed.subscribe(new AbortController().signal)).not.toThrow();
+});
+
 test('it ends the subscription when its signal aborts', async () => {
   const feed = createEventFeed({
     capacity: 1024,

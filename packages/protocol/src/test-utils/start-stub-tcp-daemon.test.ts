@@ -52,17 +52,19 @@ test('it answers a request split across two writes once its line ends', async ()
     socket.end();
   });
 
-  socket.write('{"i":"7","p":{"u":"/daemon/ping",');
+  socket.write('{"id":"7","kind":"request","json":{"url":"/daemon/ping",');
 
   await waitFor(() => {
     expect(daemon.reads).toBe(1);
   });
 
-  socket.write('"b":{"json":{}}}}\n');
+  socket.write('"body":{"json":{}}}}\n');
 
   await answered.promise;
 
-  expect(answers).toStrictEqual(['{"i":"7","p":{"b":{"json":{"method":"daemon.ping"}}}}\n']);
+  expect(answers).toStrictEqual([
+    '{"id":"7","kind":"response","json":{"body":{"json":{"method":"daemon.ping"}}}}\n',
+  ]);
 });
 
 test('it counts each read it takes from a connection', async () => {
@@ -78,7 +80,7 @@ test('it counts each read it takes from a connection', async () => {
     socket.end();
   });
 
-  socket.write('{"i":"1",');
+  socket.write('{"id":"1",');
 
   await waitFor(() => {
     expect(daemon.reads).toBe(1);

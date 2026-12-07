@@ -355,7 +355,6 @@ test('it drops an effectRef the key binding restored from its cache', async () =
   expect(body['json']).toStrictEqual({
     defined: true,
     code: 'outcome_unknown',
-    status: 500,
     message: expect.toBeString(),
   });
 
@@ -521,7 +520,6 @@ test.each([
     expect(body['json']).toStrictEqual({
       defined: true,
       code: 'protocol_mismatch',
-      status: 500,
       message: expect.toBeString(),
       data: { gatewayMajor: CONTRACT_MAJOR },
     });
@@ -542,7 +540,6 @@ test('it answers an error with its code, message and only the data a program may
   expect(body['json']).toStrictEqual({
     defined: true,
     code: 'insufficient_scope',
-    status: 500,
     message: expect.toBeString(),
     data: { required: ['spawn'] },
   });
@@ -568,7 +565,6 @@ test('it trims error data over HTTP to problem, effectRef and required', async (
   expect(body['json']).toStrictEqual({
     defined: true,
     code: 'outcome_unknown',
-    status: 500,
     message: 'the daemon never answered',
     data: { problem: 'host_asleep', effectRef: 'cloud.k3f9.s7-m4x2p', required: ['read'] },
   });
@@ -592,7 +588,6 @@ test('it drops an effectRef marked as restored from the key binding over HTTP', 
   expect(body['json']).toStrictEqual({
     defined: true,
     code: 'outcome_unknown',
-    status: 500,
     message: 'the daemon never answered',
   });
 });

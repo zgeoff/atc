@@ -2,7 +2,8 @@ import type { FleetProcedures } from '@atcx/contract';
 import { CONTRACT_MAJOR, GATEWAY_MAJOR_HEADER, GATEWAY_RPC_PATH } from '@atcx/contract/light';
 import { ORPCError, createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
-import { ClientRetryPlugin } from '@orpc/client/plugins';
+import { RetryLinkPlugin } from '@orpc/client/plugins';
+import { toGatewayError } from './to-gateway-error';
 
 export interface GatewayOptions {
   // the gateway's origin; the client calls `${url}/rpc`
@@ -31,15 +32,13 @@ export function connectGateway(options: GatewayOptions): FleetProcedures {
   const send = options.fetch ?? globalThis.fetch;
 
   const link = new RPCLink({
-    url: `${options.url.replace(/\/+$/u, '')}${GATEWAY_RPC_PATH}`,
-    fetch: async (request) => {
-      const response = await send(request);
+    origin: options.url.replace(/\/+$/u, ''),
+    url: GATEWAY_RPC_PATH,
+    fetch: async (url, init) => {
+      const response = await send(new Request(url, init));
 
       if (response.status === 401) {
-        throw new ORPCError('UNAUTHORIZED', {
-          status: 401,
-          message: 'the gateway refused the bearer token',
-        });
+        throw new ORPCError('UNAUTHORIZED', { message: 'the gateway refused the bearer token' });
       }
 
       return response;
@@ -49,8 +48,17 @@ export function connectGateway(options: GatewayOptions): FleetProcedures {
 
       return { authorization: `Bearer ${token}`, [GATEWAY_MAJOR_HEADER]: String(CONTRACT_MAJOR) };
     },
+    interceptors: [
+      async (call) => {
+        try {
+          return await call.next();
+        } catch (error) {
+          throw toGatewayError(error);
+        }
+      },
+    ],
     plugins: [
-      new ClientRetryPlugin({
+      new RetryLinkPlugin({
         default: {
           retry: (call) => (call.path.join('.') === STREAM_PATH ? Number.POSITIVE_INFINITY : 0),
           shouldRetry: (attempt) => {

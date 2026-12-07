@@ -35,7 +35,7 @@ test('it resolves with the hello answer once the daemon accepts the hello', asyn
 
   expect(ctx.daemon.requests[0]?.params).toMatchObject({
     client: 'stu-watcher',
-    protocol: 15,
+    protocol: 16,
     auth: { scheme: 'none' },
   });
 });
@@ -268,6 +268,101 @@ test('it ends every events iterator and settles closed when the socket drops', a
   ]);
 
   expect(connection.closed).resolves.toBeUndefined();
+});
+
+test('it ends every events iterator and rejects a pending call with connection_lost when the daemon ends the event stream', async () => {
+  const ctx = await setupTest({ answer: () => 'silent' });
+  const connection = await ctx.open();
+
+  const events = connection.events()[Symbol.asyncIterator]();
+
+  await waitUntil(() => {
+    expect(ctx.daemon.subscriptions).toBe(1);
+  });
+
+  ctx.daemon.emit({ ev: 'SessionRemoved', sessionID: 's_1' });
+
+  const first = await events.next();
+
+  const pending = connection.request('session.list', {});
+  const settled = Promise.allSettled([pending]);
+
+  await waitUntil(() => {
+    expect(ctx.daemon.requests.map((request) => request.method)).toContain('session.list');
+  });
+
+  ctx.daemon.endSubscriptions();
+
+  const ended = await events.next();
+
+  await settled;
+
+  expect([first, ended]).toStrictEqual([
+    { done: false, value: { ev: 'SessionRemoved', sessionID: 's_1' } },
+    { done: true, value: undefined },
+  ]);
+
+  expect(pending).rejects.toMatchObject({
+    code: 'connection_lost',
+    message: 'the daemon ended the event subscription',
+  });
+});
+
+test('it delivers the events before an error in the event stream, then rejects a pending call with the error', async () => {
+  const ctx = await setupTest({ answer: () => 'silent' });
+  const connection = await ctx.open();
+
+  const events = connection.events()[Symbol.asyncIterator]();
+
+  await waitUntil(() => {
+    expect(ctx.daemon.subscriptions).toBe(1);
+  });
+
+  ctx.daemon.emit({ ev: 'SessionRemoved', sessionID: 's_1' });
+
+  const first = await events.next();
+
+  const pending = connection.request('session.list', {});
+  const settled = Promise.allSettled([pending]);
+
+  await waitUntil(() => {
+    expect(ctx.daemon.requests.map((request) => request.method)).toContain('session.list');
+  });
+
+  ctx.daemon.failSubscriptions('internal', 'the event trail broke');
+
+  const ended = await events.next();
+
+  await settled;
+
+  expect([first, ended]).toStrictEqual([
+    { done: false, value: { ev: 'SessionRemoved', sessionID: 's_1' } },
+    { done: true, value: undefined },
+  ]);
+
+  expect(pending).rejects.toMatchObject({
+    code: 'connection_lost',
+    message: 'the event subscription failed: the event trail broke',
+  });
+});
+
+test('it tells the daemon to stop the event stream when the connection closes', async () => {
+  const ctx = await setupTest();
+  const connection = await ctx.open();
+
+  connection.events()[Symbol.asyncIterator]();
+
+  await waitUntil(() => {
+    expect(ctx.daemon.subscriptions).toBe(1);
+  });
+
+  await connection.close();
+
+  await waitUntil(() => {
+    expect(ctx.daemon.openSubscriptions).toBe(0);
+  });
+
+  expect(ctx.daemon.openConnections).toBe(0);
 });
 
 test('it rejects a call on a closed connection with connection_lost and sends nothing', async () => {

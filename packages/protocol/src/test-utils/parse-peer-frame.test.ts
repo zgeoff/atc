@@ -2,7 +2,9 @@ import { expect, test } from 'bun:test';
 import { parsePeerFrame } from './parse-peer-frame';
 
 test('it decodes a response with the body its procedure returned', () => {
-  expect(parsePeerFrame('{"i":"2","p":{"b":{"json":{"session":"s7"}}}}')).toStrictEqual({
+  expect(
+    parsePeerFrame('{"id":"2","kind":"response","json":{"body":{"json":{"session":"s7"}}}}'),
+  ).toStrictEqual({
     kind: 'response',
     id: '2',
     status: 200,
@@ -13,7 +15,9 @@ test('it decodes a response with the body its procedure returned', () => {
 
 test('it decodes a refusal with its status and error body', () => {
   expect(
-    parsePeerFrame('{"i":"3","p":{"s":400,"b":{"json":{"code":"bad_args","message":"no"}}}}'),
+    parsePeerFrame(
+      '{"id":"3","kind":"response","json":{"status":400,"body":{"json":{"code":"bad_args","message":"no"}}}}',
+    ),
   ).toStrictEqual({
     kind: 'response',
     id: '3',
@@ -24,7 +28,11 @@ test('it decodes a refusal with its status and error body', () => {
 });
 
 test('it decodes a response that opens a stream as one with no body', () => {
-  expect(parsePeerFrame('{"i":"2","p":{"h":{"content-type":"text/event-stream"}}}')).toStrictEqual({
+  expect(
+    parsePeerFrame(
+      '{"id":"2","kind":"response","json":{"headers":{"content-type":"text/event-stream"}}}',
+    ),
+  ).toStrictEqual({
     kind: 'response',
     id: '2',
     status: 200,
@@ -35,20 +43,22 @@ test('it decodes a response that opens a stream as one with no body', () => {
 
 test('it decodes one event of a stream with its data', () => {
   expect(
-    parsePeerFrame('{"i":"2","t":3,"p":{"e":"message","d":{"json":{"ev":"SessionAdded"}}}}'),
+    parsePeerFrame(
+      '{"id":"2","kind":"event-stream","json":{"event":"message","data":{"json":{"ev":"SessionAdded"}}}}',
+    ),
   ).toStrictEqual({ kind: 'event', id: '2', event: 'message', data: { ev: 'SessionAdded' } });
 });
 
 test('it decodes the abort of a stream', () => {
-  expect(parsePeerFrame('{"i":"2","t":4}')).toStrictEqual({ kind: 'abort', id: '2' });
+  expect(parsePeerFrame('{"id":"2","kind":"cancel"}')).toStrictEqual({ kind: 'abort', id: '2' });
 });
 
-test.each(['[1]', '{"p":{}}', '{"i":2,"p":{}}'])(
+test.each(['[1]', '{"kind":"response","json":{}}', '{"id":2,"kind":"response","json":{}}'])(
   'it refuses the line %s as a peer frame',
   (line) => {
     expect(() => parsePeerFrame(line)).toThrowWithMessage(
       TypeError,
-      `a peer frame is a JSON object with a string id, not ${line}`,
+      `a peer frame is a JSON object with a string id and kind, not ${line}`,
     );
   },
 );

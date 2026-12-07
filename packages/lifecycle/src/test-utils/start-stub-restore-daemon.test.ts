@@ -132,7 +132,7 @@ test('it answers a client whose line another client left half written', async ()
   });
 
   raw.write(
-    '{"i":"1","p":{"u":"/fleet/restore","b":{"json":{"cols":80,"rows":24}}}}\n{"i":"2","p":',
+    '{"id":"1","kind":"request","json":{"url":"/fleet/restore","body":{"json":{"cols":80,"rows":24}}}}\n{"id":"2","kind":"request","json":',
   );
 
   await answered.promise;

@@ -9,7 +9,7 @@ test.each([
   ],
 ])('#cloneMirrorContract.fetch input: %s', async (_label, input) => {
   const result =
-    await cloneMirrorContract.fetch['~orpc'].inputSchema?.['~standard'].validate(input);
+    await cloneMirrorContract.fetch['~orpc'].inputSchemas?.[0]?.['~standard'].validate(input);
 
   expect(result).toStrictEqual({ value: input });
 });
@@ -24,7 +24,7 @@ test.each([
   ],
 ])('#cloneMirrorContract.fetch input rejects: %s', async (_label, input, field) => {
   const result =
-    await cloneMirrorContract.fetch['~orpc'].inputSchema?.['~standard'].validate(input);
+    await cloneMirrorContract.fetch['~orpc'].inputSchemas?.[0]?.['~standard'].validate(input);
 
   expect(result).toMatchObject({ issues: [{ path: [field] }] });
 });
@@ -51,7 +51,7 @@ test.each([
   ['a refusal', { ok: false, reason: 'the mirror holds no copy of that repo' }],
 ])('#cloneMirrorContract.fetch output: %s', async (_label, output) => {
   const result: unknown =
-    await cloneMirrorContract.fetch['~orpc'].outputSchema?.['~standard'].validate(output);
+    await cloneMirrorContract.fetch['~orpc'].outputSchemas?.[0]?.['~standard'].validate(output);
 
   expect(result).toStrictEqual({ value: output });
 });
@@ -84,7 +84,7 @@ test.each<[string, unknown, string[][]]>([
   ],
 ])('#cloneMirrorContract.fetch output rejects: %s', async (_label, output, paths) => {
   const result =
-    await cloneMirrorContract.fetch['~orpc'].outputSchema?.['~standard'].validate(output);
+    await cloneMirrorContract.fetch['~orpc'].outputSchemas?.[0]?.['~standard'].validate(output);
 
   expect(result).toMatchObject({ issues: paths.map((path) => ({ path })) });
 });

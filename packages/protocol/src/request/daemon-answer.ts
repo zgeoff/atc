@@ -4,7 +4,7 @@ import type { RequestMethod } from './parse-request-params';
 
 export type DaemonAnswer<M extends RequestMethod> =
   FindProcedure<typeof DAEMON_CONTRACT, M> extends {
-    readonly '~orpc': { readonly outputSchema?: infer Output };
+    readonly '~orpc': { readonly __TOutputSchema?: { readonly type: infer Output } };
   }
     ? Output extends z.ZodType
       ? z.input<Output>
