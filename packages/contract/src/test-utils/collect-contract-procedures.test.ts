@@ -19,3 +19,19 @@ test('#collectContractProcedures names a nested procedure by its dotted path', (
     ['session'],
   ]);
 });
+
+test('#collectContractProcedures throws on a procedure that stacks input schemas, naming it', () => {
+  const contract = {
+    session: {
+      spawn: oc
+        .input(z.object({ cwd: z.string() }))
+        .input(z.object({ name: z.string() }))
+        .output(z.object({})),
+    },
+  };
+
+  expect(() => collectContractProcedures(contract)).toThrowWithMessage(
+    Error,
+    /^session\.spawn stacks 2 schemas/u,
+  );
+});
