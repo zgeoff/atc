@@ -3,6 +3,7 @@ import { symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
+import { z } from 'zod';
 
 async function setupTest() {
   const temporaryDirectory = createTempDir('check-contract-compat-');
@@ -30,6 +31,31 @@ async function setupTest() {
     );
 
   symlinkSync(join(import.meta.dir, '../node_modules'), join(directory, 'node_modules'));
+
+  // The release pins the versions the workspace has installed, so its install reads the cache.
+  const workspace: unknown = await Bun.file(join(import.meta.dir, '../package.json')).json();
+
+  const pins = z.object({ '@orpc/contract': z.string(), zod: z.string() });
+  const manifest = z.object({ workspaces: z.object({ catalog: pins }) }).parse(workspace);
+  const installed = manifest.workspaces.catalog;
+
+  await Bun.write(
+    join(directory, 'package.json'),
+    JSON.stringify({
+      workspaces: {
+        catalog: { '@orpc/contract': installed['@orpc/contract'], zod: installed.zod },
+      },
+    }),
+  );
+
+  await Bun.write(
+    join(directory, 'packages/contract/package.json'),
+    JSON.stringify({
+      version: '1.0.0',
+      exports: { '.': './src/index.ts' },
+      dependencies: { '@orpc/contract': 'catalog:', zod: 'catalog:' },
+    }),
+  );
 
   await git('init', '--quiet');
   await writeContract('cwd: z.string(), name: z.string().optional()');

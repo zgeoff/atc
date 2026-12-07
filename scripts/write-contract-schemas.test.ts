@@ -6,6 +6,7 @@ import {
   LOCAL_FLEET_CONTRACT,
 } from '@atcx/contract';
 import { cloneMirrorContract } from '@atcx/contract/clone-mirror';
+import { z } from 'zod';
 import { collectContractSchemas } from './write-contract-schemas';
 
 test('#collectContractSchemas records both fleet contracts under their own prefixes', () => {
@@ -104,4 +105,25 @@ test('#collectContractSchemas records no clone mirror procedure when no entry is
   );
 
   expect(methods.filter((method) => method.startsWith('clone-mirror:'))).toStrictEqual([]);
+});
+
+test.each([
+  [
+    'a release built on oRPC 1',
+    { inputSchema: z.object({ cwd: z.string() }), outputSchema: z.object({}) },
+  ],
+  [
+    'a release built on oRPC 2',
+    { inputSchemas: [z.object({ cwd: z.string() })], outputSchemas: [z.object({})] },
+  ],
+])('#collectContractSchemas records the input schema of %s', (_label, definition) => {
+  const procedures = collectContractSchemas({
+    DAEMON_CONTRACT: { session: { spawn: { '~orpc': definition } } },
+    DAEMON_EVENT_SCHEMA,
+  }).procedures;
+
+  expect(procedures['session.spawn']?.input).toMatchObject({
+    properties: { cwd: { type: 'string' } },
+    required: ['cwd'],
+  });
 });

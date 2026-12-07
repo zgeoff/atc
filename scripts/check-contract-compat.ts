@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { FEATURE_INPUT_FIELDS } from '@atcx/contract/light';
 import { z } from 'zod';
+import { buildPublishedManifest } from './build-published-manifest';
 import { collectContractChanges } from './collect-contract-changes';
 import type { ContractSchemas } from './collect-contract-changes';
 import { HARMLESS_INPUT_FIELDS } from './harmless-input-fields';
@@ -10,7 +11,17 @@ import { isBreakingMarked } from './is-breaking-marked';
 import { pickContractCompatFailures } from './pick-contract-compat-failures';
 
 const TAG_PATTERN = '@zgeoff/atc@*';
-const SOURCE = 'packages/contract/src';
+const CONTRACT_PACKAGE = 'packages/contract';
+const SOURCE = `${CONTRACT_PACKAGE}/src`;
+
+const CONTRACT_MANIFEST = z.looseObject({
+  version: z.string(),
+  exports: z.record(z.string(), z.string()),
+  dependencies: z.record(z.string(), z.string()),
+});
+
+const CATALOG = z.record(z.string(), z.string());
+const ROOT_MANIFEST = z.looseObject({ workspaces: z.looseObject({ catalog: CATALOG }) });
 const PROCEDURE_SCHEMAS = z.object({ input: z.unknown(), output: z.unknown() });
 
 const EVENT_SCHEMA = z.looseObject({
@@ -104,8 +115,8 @@ async function readCommitMessages(root: string, tag: string): Promise<string[]> 
   return log.split('\0').filter((message) => message.trim() !== '');
 }
 
-// The old source runs from a folder of its own with the root's dependencies linked in, so it
-// resolves the same zod and oRPC as the current source.
+// The release's source runs from a folder of its own with the dependencies that the release
+// pinned, so its schemas come from the zod and the oRPC it shipped with.
 async function extractContractSource(root: string, tag: string, folder: string): Promise<void> {
   mkdirSync(folder, { recursive: true });
 
@@ -124,29 +135,57 @@ async function extractContractSource(root: string, tag: string, folder: string):
     throw new Error(`could not extract ${SOURCE} at ${tag}`);
   }
 
-  linkDependencies(root, folder);
+  await installTagDependencies(root, tag, folder);
 }
 
-function linkContractSource(root: string, folder: string): void {
-  mkdirSync(join(folder, 'packages/contract'), { recursive: true });
-  symlinkSync(join(root, SOURCE), join(folder, SOURCE));
-  linkDependencies(root, folder);
-}
+async function installTagDependencies(root: string, tag: string, folder: string): Promise<void> {
+  const contractText = await runGit(root, ['show', `${tag}:${CONTRACT_PACKAGE}/package.json`]);
+  const workspaceText = await runGit(root, ['show', `${tag}:package.json`]);
 
-function linkDependencies(root: string, folder: string): void {
-  symlinkSync(join(root, 'node_modules'), join(folder, 'node_modules'));
+  const contract = CONTRACT_MANIFEST.parse(JSON.parse(contractText));
+  const workspace = ROOT_MANIFEST.parse(JSON.parse(workspaceText));
+  const published = buildPublishedManifest(contract, workspace.workspaces.catalog);
 
-  const contractModules = join(root, 'packages/contract/node_modules');
+  await Bun.write(
+    join(folder, 'package.json'),
+    JSON.stringify({ private: true, dependencies: published['dependencies'] }),
+  );
 
-  if (existsSync(contractModules)) {
-    mkdirSync(join(folder, 'packages/contract'), { recursive: true });
-    symlinkSync(contractModules, join(folder, 'packages/contract/node_modules'));
+  const installing = Bun.spawn([process.execPath, 'install', '--ignore-scripts'], {
+    cwd: folder,
+    stdout: 'ignore',
+    stderr: 'pipe',
+  });
+
+  const problem = await new Response(installing.stderr).text();
+
+  if ((await installing.exited) !== 0) {
+    throw new Error(`could not install the dependencies of the contract at ${tag}: ${problem}`);
   }
 }
 
-// The entry holds a static import of the contract, so the folder's own module resolution applies.
+// The current source runs with the dependencies the workspace has installed.
+function linkContractSource(root: string, folder: string): void {
+  mkdirSync(join(folder, CONTRACT_PACKAGE), { recursive: true });
+  symlinkSync(join(root, SOURCE), join(folder, SOURCE));
+  symlinkSync(join(root, 'node_modules'), join(folder, 'node_modules'));
+
+  const contractModules = join(root, CONTRACT_PACKAGE, 'node_modules');
+
+  if (existsSync(contractModules)) {
+    symlinkSync(contractModules, join(folder, CONTRACT_PACKAGE, 'node_modules'));
+  }
+}
+
+// The entry and the schema writer sit in the folder and hold static imports, so both resolve the
+// contract and zod through the folder's own dependencies.
 async function readSchemas(root: string, folder: string): Promise<ContractSchemas> {
   const entry = join(folder, 'write-schemas.ts');
+
+  await Bun.write(
+    join(folder, 'write-contract-schemas.ts'),
+    Bun.file(join(import.meta.dir, 'write-contract-schemas.ts')),
+  );
 
   // A release that predates the clone mirror entry has no such file, so it records no mirror
   // procedure.
@@ -159,7 +198,7 @@ async function readSchemas(root: string, folder: string): Promise<ContractSchema
       ...(hasCloneMirror
         ? [`import * as cloneMirror from './${SOURCE}/clone-mirror/index.ts';`]
         : []),
-      `import { writeContractSchemas } from '${join(import.meta.dir, 'write-contract-schemas.ts')}';`,
+      "import { writeContractSchemas } from './write-contract-schemas.ts';",
       `writeContractSchemas(contract${hasCloneMirror ? ', cloneMirror' : ''});`,
       '',
     ].join('\n'),

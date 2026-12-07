@@ -72,14 +72,28 @@ function collectProcedures(node: unknown, path: readonly string[]): [string, Pro
       [
         path.join('.'),
         {
-          inputSchema: Reflect.get(procedure, 'inputSchema'),
-          outputSchema: Reflect.get(procedure, 'outputSchema'),
+          inputSchema: findSchema(procedure, 'inputSchema'),
+          outputSchema: findSchema(procedure, 'outputSchema'),
         },
       ],
     ];
   }
 
   return Object.entries(node).flatMap(([key, child]) => collectProcedures(child, [...path, key]));
+}
+
+// oRPC 2 lists every schema a builder was given under a plural key, and atc gives each side one.
+// oRPC 1, which a release may still be built on, holds the one schema under the singular key.
+function findSchema(definition: object, key: 'inputSchema' | 'outputSchema'): unknown {
+  const listed: unknown = Reflect.get(definition, `${key}s`);
+
+  if (Array.isArray(listed)) {
+    const schemas: unknown[] = listed;
+
+    return schemas.length === 1 ? schemas[0] : undefined;
+  }
+
+  return Reflect.get(definition, key);
 }
 
 function getExport(module: unknown, name: string): unknown {
