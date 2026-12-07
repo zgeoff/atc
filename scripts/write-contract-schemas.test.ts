@@ -127,3 +127,16 @@ test.each([
     required: ['cwd'],
   });
 });
+
+test.each([
+  ['inputSchemas', { inputSchemas: [z.object({}), z.object({})], outputSchemas: [z.object({})] }],
+  ['outputSchemas', { inputSchemas: [z.object({})], outputSchemas: [z.object({}), z.object({})] }],
+])('#collectContractSchemas throws on a procedure that stacks %s, naming it', (key, definition) => {
+  const collect = () =>
+    collectContractSchemas({
+      DAEMON_CONTRACT: { session: { spawn: { '~orpc': definition } } },
+      DAEMON_EVENT_SCHEMA,
+    });
+
+  expect(collect).toThrowWithMessage(Error, new RegExp(`^session\\.spawn stacks 2 ${key}`, 'u'));
+});
