@@ -565,6 +565,41 @@ test('it keeps a peer connection open and answering after it refuses an unknown 
   expect(peer.hasEnded()).toBeFalse();
 });
 
+test.each(['GET', 'HEAD', 'OPTIONS'])(
+  'it refuses a %s peer request for a procedure it serves as an unknown method, and keeps the connection',
+  async (method) => {
+    const peer = buildStubPeerSocket();
+    const conn = createDaemonConnection(peer.socket, buildStubDaemonContext());
+
+    conn.applyChunk(
+      buildPeerRequestLine('1', '/daemon/hello', {
+        client: 'atc/test',
+        protocol: PROTOCOL_V,
+        major: CONTRACT_MAJOR,
+      }),
+    );
+
+    await peer.waitForAnswer('1');
+
+    conn.applyChunk(
+      `${JSON.stringify({
+        id: '2',
+        kind: 'request',
+        json: { url: '/daemon/ping?data=%7B%22json%22%3A%7B%7D%7D', method },
+      })}\n`,
+    );
+
+    const refused = await peer.waitForAnswer('2');
+
+    expect(refused).toMatchObject({
+      status: 500,
+      body: { code: 'unknown_method', message: "unknown method 'daemon.ping'" },
+    });
+
+    expect(peer.hasEnded()).toBeFalse();
+  },
+);
+
 test('it refuses a peer request before the handshake and ends the connection', async () => {
   const ctx = setupTest();
 

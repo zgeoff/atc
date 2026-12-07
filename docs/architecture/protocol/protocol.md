@@ -36,8 +36,10 @@ procedure is named `noun.verb`, and a request names it as a path, so `session.sp
 Each message holds its id, its `kind` and its content under `json`. Besides `request` and
 `response`, the kinds are `event-stream`, which carries one item of a stream under the id of the
 request that opened it, and `cancel`, which a client sends to end a request or a stream. The daemon
-matches a request's path to a procedure exactly as written. A response with no `status` succeeded,
-and a response that holds an atc error code carries status 500.
+matches a request's path to a procedure exactly as written. Send a request with no `method`, or with
+`POST`, and put its input in `body`. The daemon answers `unknown_method` to a request whose `method`
+is `GET`, `HEAD` or `OPTIONS`. A response with no `status` succeeded, and a response that holds an
+atc error code carries status 500.
 
 Events are `PascalCase`, and the MCP tools map procedure and event names onto their own
 mechanically. Every code is in the protocol module's error list.
