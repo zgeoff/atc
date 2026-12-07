@@ -231,9 +231,9 @@ clones from it. See [workspaces](../../architecture/execution/workspaces.md) for
 The daemon clones from the repository's own URL, as it does for a target with no `cloneMirror`, when
 the service answers that it has no copy, answers in a form the daemon cannot read, fails to answer
 within 10 seconds, or is not listening on the socket. A service built on another major version of
-oRPC answers in such a form. A target that sets `cloneMirror` to anything but an object with an
-absolute `socket` path, or adds another key to it, is a config error, and each spawn on it fails
-with `target_config_invalid`.
+oRPC answers in a form the daemon cannot read. Set `cloneMirror` to an object that holds only an
+absolute `socket` path. Any other value is a config error, and each spawn on the target fails with
+`target_config_invalid`.
 
 ## Session variables
 
