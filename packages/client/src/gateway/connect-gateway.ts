@@ -1,6 +1,6 @@
 import type { FleetProcedures } from '@atcx/contract';
 import { CONTRACT_MAJOR, GATEWAY_MAJOR_HEADER, GATEWAY_RPC_PATH } from '@atcx/contract/light';
-import { ORPCError, createORPCClient } from '@orpc/client';
+import { ORPCError, ResponseError, createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 import { RetryLinkPlugin } from '@orpc/client/plugins';
 import { toGatewayError } from './to-gateway-error';
@@ -38,7 +38,10 @@ export function connectGateway(options: GatewayOptions): FleetProcedures {
       const response = await send(new Request(url, init));
 
       if (response.status === 401) {
-        throw new ORPCError('UNAUTHORIZED', { message: 'the gateway refused the bearer token' });
+        throw new ORPCError('UNAUTHORIZED', {
+          message: 'the gateway refused the bearer token',
+          cause: new ResponseError({ response: { status: 401, headers: {}, body: undefined } }),
+        });
       }
 
       return response;

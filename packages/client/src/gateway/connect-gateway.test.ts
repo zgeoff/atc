@@ -148,6 +148,28 @@ test.each(['daemon_unavailable', 'connection_lost', 'timeout'])(
   },
 );
 
+test('it opens a stream again after an answer of HTTP 200 that is no oRPC answer', async () => {
+  const stub = startStubGatewayServer([
+    () => Response.json(null),
+    () => buildStubEventStream([{ id: 'g1.a', data: { kind: 'event', seq: 1 } }], 'end'),
+  ]);
+
+  onTestFinished(async () => {
+    await stub.stop();
+  });
+
+  const atc = connectGateway({ url: stub.url, token: 't' });
+  const seen: string[] = [];
+
+  const stream = await atc.events.stream({ cursor: 'g1.0' });
+
+  for await (const item of stream) {
+    seen.push(JSON.stringify(item));
+  }
+
+  expect([seen, stub.requests.length]).toStrictEqual([['{"kind":"event","seq":1}'], 2]);
+});
+
 test.each(['bad_args', 'protocol_mismatch', 'too_many_streams'])(
   'it never retries a stream the gateway ended with %s',
   async (code) => {
@@ -180,7 +202,10 @@ test('it never retries a stream the gateway refused with HTTP 401', async () => 
   const atc = connectGateway({ url: stub.url, token: 't' });
   const opened = atc.events.stream({});
 
-  expect(opened).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  expect(opened).rejects.toMatchObject({
+    code: 'UNAUTHORIZED',
+    cause: { response: { status: 401 } },
+  });
 
   await opened.catch(() => {});
 

@@ -26,3 +26,11 @@ test('it passes a failure of the network through', () => {
 
   expect(toGatewayError(error)).toBe(error);
 });
+
+test('it passes through an answer of HTTP 200 that is no oRPC answer', () => {
+  const malformed = new MalformedResponseError({
+    response: { status: 200, headers: {}, body: null },
+  });
+
+  expect(toGatewayError(malformed)).toBe(malformed);
+});
