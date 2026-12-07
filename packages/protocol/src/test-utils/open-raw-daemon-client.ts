@@ -80,7 +80,9 @@ function createClientConnection(): ClientConnection {
       send: async (request) => {
         requireOpenConnection(conn);
 
-        return await peer.request(request);
+        const response = await peer.request(request);
+
+        return response;
       },
     },
     {

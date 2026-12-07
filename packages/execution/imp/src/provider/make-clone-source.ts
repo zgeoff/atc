@@ -52,7 +52,7 @@ export function makeCloneSource(
         return { ok: false, reason: 'the mirror service failed: its answer names no clone source' };
       }
 
-      return parsed.value;
+      return answer;
     } catch (error) {
       return {
         ok: false,

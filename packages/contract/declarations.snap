@@ -265,7 +265,7 @@ export type ConfigFile = z.output<typeof CONFIG_FILE_SCHEMA>;
 // daemon-contract/build-meta-plugin.d.ts
 import type { AnyMetaPlugin } from '@orpc/contract';
 import type { ProcedureMeta } from './procedure-meta.js';
-export declare function buildMetaPlugin<TMeta extends ProcedureMeta>(value: TMeta): AnyMetaPlugin;
+export declare function buildMetaPlugin(value: ProcedureMeta & Readonly<Record<string, unknown>>): AnyMetaPlugin;
 
 // daemon-contract/daemon-contract.d.ts
 import { z } from 'zod';

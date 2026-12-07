@@ -14,7 +14,9 @@ test.each<[string, string, unknown]>([
   ],
   ['a cancel', '{"id":"1","kind":"cancel"}', { id: '1', kind: 'cancel' }],
 ])('it parses %s', (_label, line, message) => {
-  expect<unknown>(parsePeerLine(line)).toStrictEqual(message);
+  const parsed: unknown = parsePeerLine(line);
+
+  expect(parsed).toStrictEqual(message);
 });
 
 test.each([
