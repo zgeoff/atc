@@ -5,6 +5,15 @@ a daemon (`atc daemon`) hosts stock agent CLIs in PTYs, and thin TUI clients dri
 peer messages, one JSON message per line. `docs/README.md` indexes the docs, and
 `docs/architecture/overview.md` covers how the pieces fit.
 
+## Vision
+
+Aim every design, build and review decision at these goals:
+
+- atc runs your coding agents in a daemon, on as many machines as you like.
+- atc runs any agent, on any target.
+- Anything a person can do from the TUI, an agent or a script can do too.
+- A session keeps running when every client has gone away.
+
 ## Required reading
 
 The rules a task needs are not repeated here. Load the skill for the work before starting it. The
