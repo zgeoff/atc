@@ -129,6 +129,11 @@ export function createEventFeed(options: EventFeedOptions): EventFeed {
       throw new AtcError('bad_args', 'this connection already subscribes to its events');
     }
 
+    // A signal that aborted before the call fires no abort event, so nothing would release it.
+    if (signal.aborted) {
+      return streamNothing();
+    }
+
     state.actor.send({ type: 'SUBSCRIBE' });
 
     let isReleased = false;
@@ -137,6 +142,7 @@ export function createEventFeed(options: EventFeedOptions): EventFeed {
       if (!isReleased) {
         isReleased = true;
 
+        signal.removeEventListener('abort', release);
         state.actor.send({ type: 'UNSUBSCRIBE' });
       }
     };
@@ -228,6 +234,8 @@ function collectUnsupersededBacklog(
     );
   });
 }
+
+async function* streamNothing(): AsyncGenerator<never> {}
 
 async function* drainBacklog(
   state: FeedState,

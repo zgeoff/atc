@@ -1760,6 +1760,24 @@ test('it stops a subscription that its peer cancels, and takes the next one', as
   ]).toStrictEqual([200, []]);
 });
 
+test('it takes a subscription after one that its peer cancelled in the chunk that asked for it', async () => {
+  const peer = buildStubPeerSocket();
+  const conn = createDaemonConnection(peer.socket, buildStubDaemonContext());
+  const hello = { client: 'atc/test', protocol: PROTOCOL_V, major: CONTRACT_MAJOR };
+
+  conn.applyChunk(buildPeerRequestLine('1', '/daemon/hello', hello));
+
+  await peer.waitForAnswer('1');
+
+  conn.applyChunk(
+    `${buildPeerRequestLine('2', '/events/subscribe', {})}{"id":"2","kind":"cancel"}\n${buildPeerRequestLine('3', '/events/subscribe', {})}`,
+  );
+
+  const answered = await peer.waitForAnswer('3');
+
+  expect(answered).toMatchObject({ status: 200 });
+});
+
 test('it closes a peer client whose event handler throws, with the reason', async () => {
   const ctx = setupTest();
   const connections = startConnectionListener(ctx.socketPath, buildStubDaemonContext());
@@ -2309,6 +2327,11 @@ test.each([
     'an error that is no atc error',
     new TypeError('the store is closed'),
     { defined: true, code: 'internal', message: 'the store is closed' },
+  ],
+  [
+    'an error whose code the contract does not declare',
+    Object.assign(new Error('no such file'), { code: 'ENOENT' }),
+    { defined: true, code: 'internal', message: 'no such file' },
   ],
 ])(
   'it answers a peer request whose procedure throws %s with status 500',
