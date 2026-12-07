@@ -20,13 +20,13 @@
     "@orpc/contract": "catalog:",
     "@standard-server/peer": "catalog:",
     "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:",
     "xstate": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@faker-js/faker": "catalog:",
     "@standard-server/core": "catalog:",
-    "@zgeoff/testing": "catalog:",
-    "tiny-invariant": "catalog:"
+    "@zgeoff/testing": "catalog:"
   }
 }
