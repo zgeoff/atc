@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { getEventListeners } from 'node:events';
 import { PROTOCOL_V } from '@atc/protocol/wire';
 import { toSessionID } from '@atcx/contract';
 import { createEventFeed } from './create-event-feed';
@@ -224,6 +225,70 @@ test('it refuses a second subscription while the first runs', () => {
   expect(() => feed.subscribe(new AbortController().signal)).toThrow(
     expect.objectContaining({ code: 'bad_args' }),
   );
+});
+
+test('it takes a subscription after one whose signal aborted before its first read', () => {
+  const feed = createEventFeed({
+    capacity: 1024,
+    canSeeOutput: () => true,
+    resync: () => {},
+    onOverflow: () => {},
+  });
+
+  const controller = new AbortController();
+
+  feed.subscribe(controller.signal);
+  controller.abort();
+
+  expect(() => feed.subscribe(new AbortController().signal)).not.toThrow();
+});
+
+test('it takes a subscription after one whose signal had aborted before it subscribed', () => {
+  const feed = createEventFeed({
+    capacity: 1024,
+    canSeeOutput: () => true,
+    resync: () => {},
+    onOverflow: () => {},
+  });
+
+  feed.subscribe(AbortSignal.abort());
+
+  expect(() => feed.subscribe(new AbortController().signal)).not.toThrow();
+});
+
+test('it ends at once a subscription whose signal had aborted before it subscribed', async () => {
+  const feed = createEventFeed({
+    capacity: 1024,
+    canSeeOutput: () => true,
+    resync: () => {},
+    onOverflow: () => {},
+  });
+
+  feed.emit({ version: PROTOCOL_V, ev: 'SessionRemoved', sessionID: 's-1' });
+
+  const ended = await feed.subscribe(AbortSignal.abort()).next();
+
+  expect(ended).toStrictEqual({ done: true, value: undefined });
+});
+
+test('it leaves no abort listener on the signal of a subscription its reader ended', async () => {
+  const feed = createEventFeed({
+    capacity: 1024,
+    canSeeOutput: () => true,
+    resync: () => {},
+    onOverflow: () => {},
+  });
+
+  const controller = new AbortController();
+
+  feed.emit({ version: PROTOCOL_V, ev: 'SessionRemoved', sessionID: 's-1' });
+
+  const stream = feed.subscribe(controller.signal);
+
+  await stream.next();
+  await stream.return(undefined);
+
+  expect(getEventListeners(controller.signal, 'abort')).toStrictEqual([]);
 });
 
 test('it ends the subscription when its signal aborts', async () => {

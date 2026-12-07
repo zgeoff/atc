@@ -1,24 +1,7 @@
-import { isRecord } from '@atc/core';
+import { parseStandardUrl } from '@standard-server/core';
+import type { ClientPeerSendMessage } from '@standard-server/peer';
 import { toPeerMethod } from './to-peer-method';
 
-export function findPeerMethod(line: string): string | null {
-  let parsed: unknown;
-
-  try {
-    parsed = JSON.parse(line);
-  } catch {
-    return null;
-  }
-
-  if (!isRecord(parsed) || (parsed['t'] !== undefined && parsed['t'] !== 1)) {
-    return null;
-  }
-
-  const payload = parsed['p'];
-
-  if (!isRecord(payload) || typeof payload['u'] !== 'string') {
-    return null;
-  }
-
-  return toPeerMethod(payload['u']);
+export function findPeerMethod(message: ClientPeerSendMessage): string | null {
+  return message.kind === 'request' ? toPeerMethod(parseStandardUrl(message.json.url)[0]) : null;
 }

@@ -68,8 +68,13 @@ test('it forwards the lines the target sends ahead of the cut answer, and only t
     port: 0,
     socket: {
       data(socket) {
-        socket.write('{"i":"1","t":3,"p":{"e":"message","d":{"ev":"SessionAdded"}}}\n');
-        socket.write('{"i":"7","p":{"b":{"json":{"session":{"id":"s-1"}}}}}\n');
+        socket.write(
+          '{"id":"1","kind":"event-stream","json":{"event":"message","data":{"ev":"SessionAdded"}}}\n',
+        );
+
+        socket.write(
+          '{"id":"7","kind":"response","json":{"body":{"json":{"session":{"id":"s-1"}}}}}\n',
+        );
       },
     },
   });
@@ -105,11 +110,13 @@ test('it forwards the lines the target sends ahead of the cut answer, and only t
     raw.end();
   });
 
-  raw.write('{"i":"7","p":{"u":"/session/spawn","b":{"json":{}}}}\n');
+  raw.write('{"id":"7","kind":"request","json":{"url":"/session/spawn","body":{"json":{}}}}\n');
 
   await closed.promise;
 
-  expect(received.join('')).toBe('{"i":"1","t":3,"p":{"e":"message","d":{"ev":"SessionAdded"}}}\n');
+  expect(received.join('')).toBe(
+    '{"id":"1","kind":"event-stream","json":{"event":"message","data":{"ev":"SessionAdded"}}}\n',
+  );
 });
 
 test('it cuts the answer to a request of the method that its client wrote with spaces between the fields', async () => {
@@ -118,7 +125,9 @@ test('it cuts the answer to a request of the method that its client wrote with s
     port: 0,
     socket: {
       data(socket) {
-        socket.write('{"i":"7","p":{"b":{"json":{"session":{"id":"s-1"}}}}}\n');
+        socket.write(
+          '{"id":"7","kind":"response","json":{"body":{"json":{"session":{"id":"s-1"}}}}}\n',
+        );
       },
     },
   });
@@ -154,7 +163,7 @@ test('it cuts the answer to a request of the method that its client wrote with s
     raw.end();
   });
 
-  raw.write('{"i": "7", "p": {"u": "/session/spawn", "b": {"json": {}}}}\n');
+  raw.write('{"id":"7","kind":"request","json":{"url":"/session/spawn", "body":{"json": {}}}}\n');
 
   await closed.promise;
 

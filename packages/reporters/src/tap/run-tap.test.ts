@@ -117,10 +117,10 @@ test('it sends the build it is given as the client of its handshake', async () =
 
   invariant(isRecord(frame));
 
-  const request = getRecord(frame, 'p');
+  const request = getRecord(frame, 'json');
 
-  expect(request['u']).toBe('/daemon/hello');
-  expect(getRecord(getRecord(request, 'b'), 'json')['client']).toBe('atc/tap-probe-build');
+  expect(request['url']).toBe('/daemon/hello');
+  expect(getRecord(getRecord(request, 'body'), 'json')['client']).toBe('atc/tap-probe-build');
 });
 
 test('it exits 1 with a hint when no daemon listens', async () => {

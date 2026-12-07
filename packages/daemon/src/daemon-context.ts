@@ -170,6 +170,7 @@ export interface WriteSessionMessageParams {
 
 export interface DaemonContext {
   readonly build: string;
+  readonly log: (line: string) => void;
   readonly daemonID: DaemonID;
 
   readonly idempotencyRetentionMs: number;

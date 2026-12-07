@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { startCuttingStreamProxy } from './start-cutting-stream-proxy';
 
 function setupTest() {
-  const messages = 'event: message\ndata: 1\nid: a\n\nevent: message\ndata: 2\nid: b\n\n';
+  const messages = ': \n\nid: a\ndata: 1\n\nid: b\ndata: 2\n\n';
   const upstream = Bun.serve({ port: 0, fetch: () => new Response(messages) });
 
   onTestFinished(async () => {
@@ -49,7 +49,7 @@ test('it cuts the first event stream after its first message and forwards the ne
     bytes instanceof Uint8Array ? new TextDecoder().decode(bytes) : null,
     wholeText,
     ctx.proxy.streamRequests,
-  ]).toStrictEqual(['event: message\ndata: 1\nid: a\n\n', ctx.messages, [null, 'a']]);
+  ]).toStrictEqual([': \n\nid: a\ndata: 1\n\n', ctx.messages, [null, 'a']]);
 
   expect(reader?.read()).rejects.toThrow();
 });

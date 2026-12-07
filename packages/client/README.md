@@ -21,15 +21,16 @@ Node or on Bun.
 
 ## Install
 
-The package ships an ES module with its type declarations, for Node 22 or later and Bun 1.3 or
-later. It depends on `@atcx/contract` and two oRPC libraries.
+The package ships an ES module with its type declarations. Run it on Node 22 or later, or on Bun 1.3
+or later. It depends on `@atcx/contract`, oRPC's client library and the peer message library under
+it.
 
 ```bash
 npm install @atcx/client
 ```
 
 If your project type-checks the declarations of its dependencies, with `skipLibCheck` off, install
-`@types/node` and `@opentelemetry/api` beside it. oRPC lists the second as an optional peer.
+`@types/node` beside it.
 
 ## Usage
 

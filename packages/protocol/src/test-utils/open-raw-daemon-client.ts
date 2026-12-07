@@ -2,8 +2,8 @@ import { isRecord } from '@atc/core';
 import type { CallContext } from '@atcx/client/connection';
 import { AtcError, CONTRACT_MAJOR, PROTOCOL_V } from '@atcx/contract/light';
 import { createORPCClient } from '@orpc/client';
-import { StandardRPCLink } from '@orpc/client/standard';
-import { ClientPeer } from '@orpc/standard-server-peer';
+import { RPCLinkCodec, StandardLink } from '@orpc/client/standard';
+import { ClientPeer, decodePeerMessage, isServerPeerSendMessage } from '@standard-server/peer';
 import type { SocketHandler } from 'bun';
 import { createActor } from 'xstate';
 import type { Actor } from 'xstate';
@@ -46,7 +46,7 @@ interface ClientConnection {
   readonly actor: Actor<typeof CLIENT_MACHINE>;
   readonly lines: LineDecoder;
   readonly peer: ClientPeer;
-  readonly link: StandardRPCLink<CallContext>;
+  readonly link: StandardLink<CallContext>;
   readonly procedures: DaemonProcedures;
   queue: OutboundQueue | null;
   socket: { readonly end: () => void } | null;
@@ -61,29 +61,31 @@ interface ClientConnection {
 }
 
 function createClientConnection(): ClientConnection {
-  const peer = new ClientPeer((message) => {
-    if (typeof message !== 'string' || conn.queue?.send(`${message}\n`) === false) {
-      throw new AtcError('internal', 'outbound queue full');
-    }
-  });
+  const peer = new ClientPeer((message) =>
+    message.binary !== undefined || conn.queue?.send(`${JSON.stringify(message)}\n`) === false
+      ? Promise.reject(new AtcError('internal', 'outbound queue full'))
+      : Promise.resolve(),
+  );
 
-  const link = new StandardRPCLink<CallContext>(
-    {
-      call: async (request) => {
-        requireOpenConnection(conn);
-
-        const response = await peer.request(request);
-
-        return { ...response, body: () => Promise.resolve(response.body) };
-      },
-    },
-    {
-      url: 'http://orpc',
+  const link = new StandardLink<CallContext>(
+    new RPCLinkCodec<CallContext>({
+      url: '/',
       headers: (options) =>
         buildPrincipalHeaders({
           ...options.context,
           as: options.context.as ?? conn.findDefaultPrincipal() ?? undefined,
         }),
+    }),
+    {
+      send: async (request) => {
+        requireOpenConnection(conn);
+
+        const response = await peer.request(request);
+
+        return response;
+      },
+    },
+    {
       interceptors: [
         async (options) => {
           const missing =
@@ -125,14 +127,6 @@ function createClientConnection(): ClientConnection {
   return conn;
 }
 
-function requireOpenConnection(conn: ClientConnection): void {
-  const closedReason = conn.actor.getSnapshot().context.closedReason;
-
-  if (closedReason !== null) {
-    throw new AtcError('internal', closedReason);
-  }
-}
-
 function buildPrincipalHeaders(context: CallContext): Record<string, string> {
   return {
     ...(context.as === undefined ? {} : { [PRINCIPAL_HEADERS.as]: context.as }),
@@ -140,6 +134,14 @@ function buildPrincipalHeaders(context: CallContext): Record<string, string> {
       ? {}
       : { [PRINCIPAL_HEADERS.asName]: context.asName }),
   };
+}
+
+function requireOpenConnection(conn: ClientConnection): void {
+  const closedReason = conn.actor.getSnapshot().context.closedReason;
+
+  if (closedReason !== null) {
+    throw new AtcError('internal', closedReason);
+  }
 }
 
 function buildDaemonClient(conn: ClientConnection): DaemonClient {
@@ -286,7 +288,7 @@ async function readClientEvents(
 function drainPending(conn: ClientConnection, reason: string): void {
   sendClose(conn, reason);
   conn.events?.abort();
-  conn.peer.close({ reason: new AtcError('internal', reason) });
+  void conn.peer.close(new AtcError('internal', reason));
 }
 
 function sendClose(conn: ClientConnection, reason: string): void {
@@ -341,8 +343,16 @@ async function applyLineAfter(
 ): Promise<void> {
   await previous;
 
+  const decoded = decodePeerMessage(line);
+
+  if (!decoded.matched || !isServerPeerSendMessage(decoded.message)) {
+    conn.socket?.end();
+
+    return;
+  }
+
   try {
-    await conn.peer.message(line);
+    await conn.peer.message(decoded.message);
   } catch {
     conn.socket?.end();
   }

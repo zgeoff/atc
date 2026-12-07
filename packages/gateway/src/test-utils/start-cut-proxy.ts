@@ -1,10 +1,8 @@
-import { isRecord } from '@atc/core';
 import {
-  MessageType,
-  deserializeRequestMessage,
-  deserializeResponseMessage,
-} from '@orpc/standard-server-peer';
-import type { BaseMessageFormat } from '@orpc/standard-server-peer';
+  decodePeerMessage,
+  isPeerRequestMessage,
+  isServerPeerSendMessage,
+} from '@standard-server/peer';
 import { registerTestCleanup } from '@zgeoff/testing';
 import type { Socket } from 'bun';
 
@@ -178,46 +176,9 @@ async function openUpstream(client: Socket<ProxyLink>, options: CutProxyOptions)
 }
 
 function findResponseID(line: string): string | null {
-  const message = parsePeerMessage(line);
+  const decoded = decodePeerMessage(line);
 
-  if (message === null) {
-    return null;
-  }
-
-  try {
-    return deserializeResponseMessage(message)[0];
-  } catch {
-    return null;
-  }
-}
-
-function parsePeerMessage(line: string): BaseMessageFormat | null {
-  let parsed: unknown;
-
-  try {
-    parsed = JSON.parse(line);
-  } catch {
-    return null;
-  }
-
-  return isPeerMessage(parsed) ? parsed : null;
-}
-
-const MESSAGE_TYPES: readonly MessageType[] = [
-  MessageType.REQUEST,
-  MessageType.RESPONSE,
-  MessageType.EVENT_ITERATOR,
-  MessageType.ABORT_SIGNAL,
-];
-
-function isPeerMessage(value: unknown): value is BaseMessageFormat {
-  if (!isRecord(value) || typeof value['i'] !== 'string') {
-    return false;
-  }
-
-  const given = value['t'];
-
-  return given === undefined || MESSAGE_TYPES.some((known) => known === given);
+  return decoded.matched && isServerPeerSendMessage(decoded.message) ? decoded.message.id : null;
 }
 
 function applyCut(client: Socket<ProxyLink>, options: CutProxyOptions): void {
@@ -236,19 +197,11 @@ function applyCut(client: Socket<ProxyLink>, options: CutProxyOptions): void {
 }
 
 function findPeerRequest(line: string): { readonly id: string; readonly method: string } | null {
-  const message = parsePeerMessage(line);
+  const decoded = decodePeerMessage(line);
 
-  if (message === null) {
+  if (!decoded.matched || !isPeerRequestMessage(decoded.message)) {
     return null;
   }
 
-  try {
-    const [id, type, payload] = deserializeRequestMessage(message);
-
-    return type === MessageType.REQUEST
-      ? { id, method: payload.url.pathname.slice(1).replaceAll('/', '.') }
-      : null;
-  } catch {
-    return null;
-  }
+  return { id: decoded.message.id, method: decoded.message.json.url.slice(1).replaceAll('/', '.') };
 }

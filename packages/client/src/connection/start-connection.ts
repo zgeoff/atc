@@ -10,8 +10,8 @@ import type {
 } from '@atcx/contract';
 import { AtcError, CONTRACT_MAJOR, PRINCIPAL_HEADERS, PROTOCOL_V } from '@atcx/contract/light';
 import { createORPCClient } from '@orpc/client';
-import { StandardRPCLink } from '@orpc/client/standard';
-import { ClientPeer } from '@orpc/standard-server-peer';
+import { RPCLinkCodec, StandardLink } from '@orpc/client/standard';
+import { ClientPeer, decodePeerMessage, isServerPeerSendMessage } from '@standard-server/peer';
 import { createEventFanOut } from './create-event-fan-out';
 import { createLineDecoder } from './create-line-decoder';
 import type {
@@ -102,8 +102,7 @@ export function startConnection(
     }
 
     state.closed = true;
-
-    peer.close({ reason: new AtcError('connection_lost', message) });
+    void peer.close(new AtcError('connection_lost', message));
     fanOut.end();
   };
 
@@ -114,33 +113,25 @@ export function startConnection(
   };
 
   const peer: ClientPeer = new ClientPeer((message) => {
-    const line = `${typeof message === 'string' ? message : ''}\n`;
+    const line = `${JSON.stringify(message)}\n`;
 
     if (
-      typeof message !== 'string' ||
+      message.binary !== undefined ||
       socket.writableLength + Buffer.byteLength(line) > QUEUE_BYTES
     ) {
       terminate('the outbound queue is full');
-      throw new AtcError('connection_lost', 'the outbound queue is full');
+
+      return Promise.reject(new AtcError('connection_lost', 'the outbound queue is full'));
     }
 
     socket.write(line);
+
+    return Promise.resolve();
   });
 
-  const link = new StandardRPCLink<CallContext>(
-    {
-      call: async (request) => {
-        if (state.closed) {
-          throw new AtcError('connection_lost', 'the connection is closed');
-        }
-
-        const response = await peer.request(request);
-
-        return { ...response, body: () => Promise.resolve(response.body) };
-      },
-    },
-    {
-      url: 'http://orpc',
+  const link = new StandardLink<CallContext>(
+    new RPCLinkCodec<CallContext>({
+      url: '/',
       headers: (linkOptions) => {
         const as = linkOptions.context.as ?? greeting.principal;
 
@@ -151,6 +142,14 @@ export function startConnection(
             : { [PRINCIPAL_HEADERS.asName]: linkOptions.context.asName }),
         };
       },
+    }),
+    {
+      send: (request) =>
+        state.closed
+          ? Promise.reject(new AtcError('connection_lost', 'the connection is closed'))
+          : peer.request(request),
+    },
+    {
       interceptors: [
         async (linkOptions) => {
           const method = linkOptions.path.join('.');
@@ -206,21 +205,39 @@ export function startConnection(
   const applyLine = async (previous: Promise<void>, line: string): Promise<void> => {
     await previous;
 
-    try {
-      await peer.message(line);
-    } catch {
-      // a daemon from before oRPC answers the hello with a line that is no peer message
-      if (!state.accepted) {
-        helloFailure.reject(
-          new AtcError(
-            'protocol_mismatch',
-            'the daemon answered the hello with a message that is not an oRPC peer message; it runs an older atc',
-          ),
-        );
-      }
+    const applied = await tryApplyPeerLine(line);
 
-      socket.destroy();
+    if (applied) {
+      return;
     }
+
+    // a daemon from before oRPC answers the hello with a line that is no peer message
+    if (!state.accepted) {
+      helloFailure.reject(
+        new AtcError(
+          'protocol_mismatch',
+          'the daemon answered the hello with a message that is not an oRPC peer message; it runs an older atc',
+        ),
+      );
+    }
+
+    socket.destroy();
+  };
+
+  const tryApplyPeerLine = async (line: string): Promise<boolean> => {
+    const decoded = decodePeerMessage(line);
+
+    if (!decoded.matched || !isServerPeerSendMessage(decoded.message)) {
+      return false;
+    }
+
+    try {
+      await peer.message(decoded.message);
+    } catch {
+      return false;
+    }
+
+    return true;
   };
 
   socket.on('close', () => {

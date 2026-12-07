@@ -129,6 +129,9 @@ export declare function connectGateway(options: GatewayOptions): FleetProcedures
 export { connectGateway } from './connect-gateway.js';
 export type { GatewayOptions } from './connect-gateway.js';
 
+// gateway/to-gateway-error.d.ts
+export declare function toGatewayError(error: unknown): unknown;
+
 // index.d.ts
 export { AtcError } from '@atcx/contract/light';
 export type { ErrorCode } from '@atcx/contract/light';

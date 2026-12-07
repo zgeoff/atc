@@ -3,6 +3,7 @@ import { symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
+import { z } from 'zod';
 
 async function setupTest() {
   const temporaryDirectory = createTempDir('check-contract-compat-');
@@ -31,6 +32,32 @@ async function setupTest() {
 
   symlinkSync(join(import.meta.dir, '../node_modules'), join(directory, 'node_modules'));
 
+  // The release pins the versions the workspace has installed, so its install reads the cache.
+  const workspace: unknown = await Bun.file(join(import.meta.dir, '../package.json')).json();
+
+  const pins = z.object({ '@orpc/contract': z.string(), zod: z.string() });
+  const manifest = z.object({ workspaces: z.object({ catalog: pins }) }).parse(workspace);
+  const installed = manifest.workspaces.catalog;
+
+  const writeORPCPin = (version: string) =>
+    Bun.write(
+      join(directory, 'package.json'),
+      JSON.stringify({
+        workspaces: { catalog: { '@orpc/contract': version, zod: installed.zod } },
+      }),
+    );
+
+  await writeORPCPin(installed['@orpc/contract']);
+
+  await Bun.write(
+    join(directory, 'packages/contract/package.json'),
+    JSON.stringify({
+      version: '1.0.0',
+      exports: { '.': './src/index.ts' },
+      dependencies: { '@orpc/contract': 'catalog:', zod: 'catalog:' },
+    }),
+  );
+
   await git('init', '--quiet');
   await writeContract('cwd: z.string(), name: z.string().optional()');
   await git('add', '-A');
@@ -53,8 +80,29 @@ async function setupTest() {
       ].join('\n'),
     );
 
+  // `oc.$meta` is a builder method that oRPC 1 has and the workspace's oRPC lacks.
+  const writeORPC1Contract = (inputFields: string) =>
+    Bun.write(
+      join(directory, 'packages/contract/src/index.ts'),
+      [
+        "import { oc } from '@orpc/contract';",
+        "import { z } from 'zod';",
+        'const base = oc.$meta({});',
+        'export const DAEMON_CONTRACT = {',
+        '  session: {',
+        `    spawn: base.input(z.object({ ${inputFields} })).output(z.object({ id: z.string() })),`,
+        '  },',
+        '};',
+        "export const DAEMON_EVENT_SCHEMA = z.discriminatedUnion('ev', [z.object({ ev: z.literal('A') })]);",
+        '',
+      ].join('\n'),
+    );
+
   return {
     writeContract,
+    writeORPC1Contract,
+    pinORPC1: () => writeORPCPin('1.16.1'),
+    pinWorkspaceORPC: () => writeORPCPin(installed['@orpc/contract']),
     writeCloneMirror,
     writeEvent: async (title: string) => {
       const path = join(directory, 'event.json');
@@ -210,5 +258,43 @@ test('it fails a clone mirror input field that became required', async () => {
   expect(checked).toMatchObject({
     exitCode: 1,
     stderr: 'clone-mirror:fetch sha: input: the field is required now\n',
+  });
+});
+
+test('it reads a release built on oRPC 1 with the oRPC that the release pinned', async () => {
+  const ctx = await setupTest();
+
+  await ctx.pinORPC1();
+  await ctx.writeORPC1Contract('cwd: z.string(), name: z.string().optional()');
+  await ctx.commit('build: pin oRPC 1');
+  await ctx.tag('@zgeoff/atc@1.1.0');
+  await ctx.pinWorkspaceORPC();
+  await ctx.writeContract('cwd: z.string(), name: z.string().optional()');
+  await ctx.commit('build: pin the oRPC of the workspace');
+
+  const checked = await ctx.check();
+
+  expect(checked).toMatchObject({
+    exitCode: 0,
+    stdout: 'check-contract-compat: against @zgeoff/atc@1.1.0, 0 failures\n',
+  });
+});
+
+test('it fails a field removed since a release built on oRPC 1', async () => {
+  const ctx = await setupTest();
+
+  await ctx.pinORPC1();
+  await ctx.writeORPC1Contract('cwd: z.string(), name: z.string().optional()');
+  await ctx.commit('build: pin oRPC 1');
+  await ctx.tag('@zgeoff/atc@1.1.0');
+  await ctx.pinWorkspaceORPC();
+  await ctx.writeContract('cwd: z.string()');
+  await ctx.commit('build: pin the oRPC of the workspace');
+
+  const checked = await ctx.check();
+
+  expect(checked).toMatchObject({
+    exitCode: 1,
+    stderr: 'session.spawn name: input: the field is removed or renamed\n',
   });
 });

@@ -127,7 +127,7 @@ test('it waits for a daemon started after it, starting none of its own, and serv
     reporterSocketPath: ctx.paths.socketPath,
     eventsSocketPath: ctx.paths.eventsSocketPath,
     listenPort: null,
-    protocol: 15,
+    protocol: 16,
     major: CONTRACT_MAJOR,
   });
 

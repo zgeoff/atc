@@ -8,6 +8,6 @@ test('it answers with status 500 and the oRPC error body of the code', async () 
 
   expect([response.status, body]).toStrictEqual([
     500,
-    { json: { defined: true, code: 'bad_args', status: 500, message: 'bad_args happened' } },
+    { json: { defined: true, code: 'bad_args', message: 'bad_args happened' } },
   ]);
 });

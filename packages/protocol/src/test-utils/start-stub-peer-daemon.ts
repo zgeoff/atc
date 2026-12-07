@@ -1,8 +1,8 @@
 import { isRecord } from '@atc/core';
-import { ORPCError } from '@orpc/client';
-import { StandardRPCJsonSerializer, StandardRPCSerializer } from '@orpc/client/standard';
-import type { StandardRequest, StandardResponse } from '@orpc/standard-server';
-import { ServerPeer } from '@orpc/standard-server-peer';
+import { ORPCError, RPCSerializer } from '@orpc/client';
+import type { StandardLazyRequest, StandardResponse } from '@standard-server/core';
+import { parseStandardUrl } from '@standard-server/core';
+import { ServerPeer, decodePeerMessage, isClientPeerSendMessage } from '@standard-server/peer';
 import { registerTestCleanup } from '@zgeoff/testing';
 import type { SocketHandler } from 'bun';
 import { PRINCIPAL_HEADERS, createLineDecoder } from '../wire/index';
@@ -56,11 +56,10 @@ export function startStubPeerDaemon(
       socket.data = {
         lines: createLineDecoder(),
 
-        // oRPC peers encode every message as a JSON string.
         peer: new ServerPeer((message) => {
-          if (typeof message === 'string') {
-            socket.write(`${message}\n`);
-          }
+          socket.write(`${JSON.stringify(message)}\n`);
+
+          return Promise.resolve();
         }),
       };
 
@@ -69,17 +68,28 @@ export function startStubPeerDaemon(
     },
     close(socket) {
       connections.open -= 1;
-
-      socket.data.peer.close();
+      void socket.data.peer.close();
     },
     data(socket, chunk) {
       reads += 1;
 
       for (const line of socket.data.lines.splitChunk(chunk)) {
+        const decoded = decodePeerMessage(line);
+
+        if (!decoded.matched || !isClientPeerSendMessage(decoded.message)) {
+          socket.end();
+
+          return;
+        }
+
+        const message = decoded.message;
+
         void (async () => {
           try {
-            await socket.data.peer.message(line, (request) => {
-              const answer = options.answer(readStubPeerRequest(request));
+            await socket.data.peer.message(message, async (request) => {
+              const stubRequest = await readStubPeerRequest(request);
+
+              const answer = options.answer(stubRequest);
 
               if (answer === 'close') {
                 socket.end();
@@ -109,15 +119,17 @@ export function startStubPeerDaemon(
   };
 }
 
-const SERIALIZER = new StandardRPCSerializer(new StandardRPCJsonSerializer());
+const SERIALIZER = new RPCSerializer();
 
-function readStubPeerRequest(request: StandardRequest): StubPeerRequest {
-  const params: unknown = SERIALIZER.deserialize(request.body);
+async function readStubPeerRequest(request: StandardLazyRequest): Promise<StubPeerRequest> {
+  const body = await request.resolveBody();
+
+  const params: unknown = SERIALIZER.deserialize(body);
   const as = request.headers[PRINCIPAL_HEADERS.as];
   const asName = request.headers[PRINCIPAL_HEADERS.asName];
 
   return {
-    method: request.url.pathname.split('/').filter(Boolean).join('.'),
+    method: parseStandardUrl(request.url)[0].split('/').filter(Boolean).join('.'),
     params: isRecord(params) ? params : undefined,
     as: typeof as === 'string' ? as : undefined,
     asName: typeof asName === 'string' ? asName : undefined,
@@ -139,7 +151,7 @@ function buildStubPeerResponse(answer: StubPeerAnswer): Promise<StandardResponse
   });
 
   return Promise.resolve({
-    status: error.status,
+    status: 500,
     headers: {},
     body: SERIALIZER.serialize(error.toJSON()),
   });

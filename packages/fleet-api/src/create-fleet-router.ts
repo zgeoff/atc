@@ -1,10 +1,10 @@
 import { isRecord } from '@atc/core';
 import { FLEET_ERROR_MAP, FLEET_PROCEDURE_META_SCHEMA } from '@atcx/contract';
 import type { FleetProcedureMeta, GrantScope } from '@atcx/contract';
-import { getEventIteratorSchemaDetails } from '@orpc/contract';
-import type { AnySchema } from '@orpc/contract';
-import { os, traverseContractProcedures } from '@orpc/server';
-import type { ContractRouter, Meta, Router } from '@orpc/server';
+import { getAsyncIteratorObjectSchemasDetails } from '@orpc/contract';
+import type { AnySchema, RouterContract } from '@orpc/contract';
+import { os, walkProcedureContractsSync } from '@orpc/server';
+import type { ContractedRouter } from '@orpc/server';
 import { systemClock } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -17,7 +17,7 @@ import { streamFleetEvents } from './stream-fleet-events';
 import { toFleetError } from './to-fleet-error';
 import type { FleetCaller, FleetContext } from './types';
 
-interface FleetRouterOptions<TContract extends ContractRouter<Meta>> {
+interface FleetRouterOptions<TContract extends RouterContract> {
   readonly caller: FleetCaller;
   readonly contract: TContract;
 
@@ -28,26 +28,24 @@ interface FleetRouterOptions<TContract extends ContractRouter<Meta>> {
 // One router for the gateway and for one daemon. It runs the operation rules for every front door
 // and reaches the daemons only through the caller it is given. Each procedure keeps the contract's
 // meta and error map, so a refusal reads as an error the procedure declares.
-export function createFleetRouter<TContract extends ContractRouter<Meta>>(
+export function createFleetRouter<TContract extends RouterContract>(
   opts: FleetRouterOptions<TContract>,
-): Router<TContract, FleetContext> {
+): ContractedRouter<TContract, FleetContext> {
   const tree: Record<string, unknown> = {};
 
-  traverseContractProcedures({ router: opts.contract, path: [] }, (entry) => {
-    const method = entry.path.join('.');
-    const def = entry.contract['~orpc'];
+  walkProcedureContractsSync(opts.contract, (contract, path) => {
+    const method = path.join('.');
+    const def = contract['~orpc'];
     const meta = FLEET_PROCEDURE_META_SCHEMA.parse(def.meta);
-    const inputSchema: unknown = def.inputSchema;
-    const outputSchema: unknown = def.outputSchema;
-
-    const streamed = isStandardSchema(outputSchema)
-      ? getEventIteratorSchemaDetails(outputSchema)
-      : undefined;
+    const metaPlugins = def.metaPlugins ?? [];
+    const inputSchema = findOnlySchema(def.inputSchemas);
+    const outputSchema = findOnlySchema(def.outputSchemas);
+    const streamed = getAsyncIteratorObjectSchemasDetails(def.outputSchemas);
 
     invariant(inputSchema instanceof z.ZodType, `${method} declares no zod input`);
 
     if (streamed !== undefined) {
-      const yields: unknown = streamed.yields;
+      const yields = findOnlySchema(streamed.yieldSchemas);
 
       invariant(yields instanceof z.ZodType, `${method} declares no zod item`);
 
@@ -55,7 +53,7 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
 
       const stream = os
         .$context<FleetContext>()
-        .$meta<FleetProcedureMeta>(meta)
+        .meta(...metaPlugins)
         .errors({ ...FLEET_ERROR_MAP, ...def.errorMap })
         .use(async (options) => {
           refuseCaller(method, meta, options.context);
@@ -96,7 +94,7 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
           }
         });
 
-      putProcedure(tree, entry.path, stream);
+      putProcedure(tree, path, stream);
 
       return;
     }
@@ -107,7 +105,7 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
 
     const procedure = os
       .$context<FleetContext>()
-      .$meta<FleetProcedureMeta>(meta)
+      .meta(...metaPlugins)
       .errors({ ...FLEET_ERROR_MAP, ...def.errorMap })
       .use(async (options) => {
         refuseCaller(method, meta, options.context);
@@ -161,7 +159,7 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
         return answer;
       });
 
-    putProcedure(tree, entry.path, procedure);
+    putProcedure(tree, path, procedure);
   });
 
   invariant(isRouterOfContract(opts.contract, tree), 'the router holds every contract procedure');
@@ -169,8 +167,9 @@ export function createFleetRouter<TContract extends ContractRouter<Meta>>(
   return tree;
 }
 
-function isStandardSchema(value: unknown): value is AnySchema {
-  return typeof value === 'object' && value !== null && '~standard' in value;
+// A definition lists every schema that its builder was given, and atc gives each side one.
+function findOnlySchema(schemas: readonly AnySchema[] | undefined): AnySchema | undefined {
+  return schemas?.length === 1 ? schemas[0] : undefined;
 }
 
 function refuseCaller(method: string, meta: FleetProcedureMeta, context: FleetContext): void {

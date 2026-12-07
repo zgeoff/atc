@@ -7,7 +7,7 @@ import {
   ORPCError,
   ValidationError,
   createRouterClient,
-  traverseContractProcedures,
+  walkProcedureContractsSync,
 } from '@orpc/server';
 import { z } from 'zod';
 import { createFleetRouter } from './create-fleet-router';
@@ -517,7 +517,11 @@ test('it keeps a BAD_REQUEST error that the caller throws with its message and d
       throw new ORPCError('BAD_REQUEST', {
         message: 'the daemon refused the params',
         data: { field: 'cwd' },
-        cause: new ValidationError({ message: 'invalid', issues: [{ message: 'invalid' }] }),
+        cause: new ValidationError({
+          message: 'invalid',
+          issues: [{ message: 'invalid' }],
+          invalidData: {},
+        }),
       });
     },
   });
@@ -585,11 +589,11 @@ test('it gives each procedure the meta and the error map of its contract', () =>
   const router = ctx.createGatewayRouter(buildStubFleetCaller());
   const kill: { meta?: unknown; errorCodes?: string[] } = {};
 
-  traverseContractProcedures({ router, path: [] }, (entry) => {
-    if (entry.path.join('.') === 'session.kill') {
-      const errorMap: unknown = entry.contract['~orpc'].errorMap;
+  walkProcedureContractsSync(router, (procedure, path) => {
+    if (path.join('.') === 'session.kill') {
+      const errorMap: unknown = procedure['~orpc'].errorMap;
 
-      kill.meta = entry.contract['~orpc'].meta;
+      kill.meta = procedure['~orpc'].meta;
       kill.errorCodes = Object.keys(z.record(z.string(), z.unknown()).parse(errorMap));
     }
   });
@@ -629,13 +633,41 @@ test('it keeps an error that the contract procedure declares beside the fleet er
   const router = createFleetRouter({ caller: buildStubFleetCaller(), contract });
   const kill: { errorCodes?: string[] } = {};
 
-  traverseContractProcedures({ router, path: [] }, (entry) => {
-    const errorMap: unknown = entry.contract['~orpc'].errorMap;
+  walkProcedureContractsSync(router, (procedure) => {
+    const errorMap: unknown = procedure['~orpc'].errorMap;
 
     kill.errorCodes = Object.keys(z.record(z.string(), z.unknown()).parse(errorMap));
   });
 
   expect(kill.errorCodes).toIncludeAllMembers(['example_failure', 'insufficient_scope']);
+});
+
+test('it reads the current scopes of a caller once before it reaches the daemon and once after', async () => {
+  const steps: string[] = [];
+
+  const caller = buildStubFleetCaller({
+    answer: () => {
+      steps.push('call');
+
+      return { rows: [], cursor: 'c-1', more: false };
+    },
+  });
+
+  const client = createRouterClient(createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }), {
+    context: {
+      principal: null,
+      scopes: ['transcript'],
+      readCurrentScopes: () => {
+        steps.push('scopes');
+
+        return Promise.resolve(['transcript']);
+      },
+    },
+  });
+
+  await client.session.readFull({ session: 's-1' });
+
+  expect(steps).toStrictEqual(['scopes', 'call', 'scopes']);
 });
 
 test('it returns a full read to a caller whose transcript scope still holds after the call', () => {

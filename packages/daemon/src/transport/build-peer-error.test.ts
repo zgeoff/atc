@@ -22,6 +22,7 @@ test('it refuses params the schema refuses as bad_args with the first issue', ()
       cause: new ValidationError({
         message: 'Input validation failed',
         issues: [{ message: 'cols must be a number' }, { message: 'rows must be a number' }],
+        invalidData: { cols: 'wide' },
       }),
     }),
   );
@@ -39,6 +40,7 @@ test('it reports an answer the schema refuses as internal', () => {
       cause: new ValidationError({
         message: 'Output validation failed',
         issues: [{ message: 'expected a string' }],
+        invalidData: { command: 7 },
       }),
     }),
   );

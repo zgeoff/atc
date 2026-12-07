@@ -31,6 +31,7 @@ import { buildMockTargetEntry } from '../test-utils/build-mock-target-entry';
 import { buildStubBinderBroker } from '../test-utils/build-stub-binder-broker';
 import { buildStubDaemonContext } from '../test-utils/build-stub-daemon-context';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
+import { buildStubLog } from '../test-utils/build-stub-log';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { startConnectionListener } from '../test-utils/start-connection-listener';
 import type { DaemonContext } from '../types';
@@ -563,6 +564,41 @@ test('it keeps a peer connection open and answering after it refuses an unknown 
   expect(pong).toMatchObject({ body: {} });
   expect(peer.hasEnded()).toBeFalse();
 });
+
+test.each(['GET', 'HEAD', 'OPTIONS'])(
+  'it refuses a %s peer request for a procedure it serves as an unknown method, and keeps the connection',
+  async (method) => {
+    const peer = buildStubPeerSocket();
+    const conn = createDaemonConnection(peer.socket, buildStubDaemonContext());
+
+    conn.applyChunk(
+      buildPeerRequestLine('1', '/daemon/hello', {
+        client: 'atc/test',
+        protocol: PROTOCOL_V,
+        major: CONTRACT_MAJOR,
+      }),
+    );
+
+    await peer.waitForAnswer('1');
+
+    conn.applyChunk(
+      `${JSON.stringify({
+        id: '2',
+        kind: 'request',
+        json: { url: '/daemon/ping?data=%7B%22json%22%3A%7B%7D%7D', method },
+      })}\n`,
+    );
+
+    const refused = await peer.waitForAnswer('2');
+
+    expect(refused).toMatchObject({
+      status: 500,
+      body: { code: 'unknown_method', message: "unknown method 'daemon.ping'" },
+    });
+
+    expect(peer.hasEnded()).toBeFalse();
+  },
+);
 
 test('it refuses a peer request before the handshake and ends the connection', async () => {
   const ctx = setupTest();
@@ -1306,15 +1342,14 @@ test('it sends a daemon restart to an owner connection and never to a principal 
   expect(principalEvents.map((event) => event.ev)).toStrictEqual(['SessionRemoved']);
 });
 
-// The URL a peer request carries resolves dot segments before the daemon
-// reads its path, so those reach the owner-only check by their canonical
-// name; every other form names no procedure.
+// The daemon reads the path a peer request carries as written, so only the canonical path of a
+// procedure names it.
 test.each([
   ['a trailing slash', '/daemon/quit/', 'unknown_method'],
   ['a doubled leading slash', '//daemon/quit', 'unknown_method'],
   ['a doubled inner slash', '/daemon//quit', 'unknown_method'],
-  ['a dot segment', '/daemon/./quit', 'unauthorized'],
-  ['a parent segment', '/session/../daemon/quit', 'unauthorized'],
+  ['a dot segment', '/daemon/./quit', 'unknown_method'],
+  ['a parent segment', '/session/../daemon/quit', 'unknown_method'],
 ])(
   'it refuses a principal a path to an owner-only procedure written with %s',
   async (_label, path, code) => {
@@ -1724,6 +1759,59 @@ test.each([
     expect(client.sendRequest(method, {}, 'ci')).rejects.toMatchObject({ code });
   },
 );
+
+test('it stops a subscription that its peer cancels, and takes the next one', async () => {
+  const peer = buildStubPeerSocket();
+  const conn = createDaemonConnection(peer.socket, buildStubDaemonContext());
+  const hello = { client: 'atc/test', protocol: PROTOCOL_V, major: CONTRACT_MAJOR };
+
+  conn.applyChunk(
+    buildPeerRequestLine('1', '/daemon/hello', hello) +
+      buildPeerRequestLine('2', '/events/subscribe', {}),
+  );
+
+  await peer.waitForAnswer('2');
+
+  conn.applyChunk(
+    `{"id":"2","kind":"cancel"}\n${buildPeerRequestLine('3', '/events/subscribe', {})}`,
+  );
+
+  const answered = await peer.waitForAnswer('3');
+
+  conn.sendEvent({ version: PROTOCOL_V, ev: 'SessionRemoved', sessionID: toSessionID('s-1') });
+
+  await waitFor(() => {
+    expect(peer.collectFrames()).toContainEqual({
+      kind: 'event',
+      id: '3',
+      event: 'message',
+      data: { ev: 'SessionRemoved', sessionID: 's-1' },
+    });
+  });
+
+  expect([
+    answered.status,
+    peer.collectFrames().filter((frame) => frame.kind === 'event' && frame.id === '2'),
+  ]).toStrictEqual([200, []]);
+});
+
+test('it takes a subscription after one that its peer cancelled in the chunk that asked for it', async () => {
+  const peer = buildStubPeerSocket();
+  const conn = createDaemonConnection(peer.socket, buildStubDaemonContext());
+  const hello = { client: 'atc/test', protocol: PROTOCOL_V, major: CONTRACT_MAJOR };
+
+  conn.applyChunk(buildPeerRequestLine('1', '/daemon/hello', hello));
+
+  await peer.waitForAnswer('1');
+
+  conn.applyChunk(
+    `${buildPeerRequestLine('2', '/events/subscribe', {})}{"id":"2","kind":"cancel"}\n${buildPeerRequestLine('3', '/events/subscribe', {})}`,
+  );
+
+  const answered = await peer.waitForAnswer('3');
+
+  expect(answered).toMatchObject({ status: 200 });
+});
 
 test('it closes a peer client whose event handler throws, with the reason', async () => {
   const ctx = setupTest();
@@ -2264,6 +2352,49 @@ test('it refuses a handshake on the local socket that gives a viewer without a p
   });
 });
 
+test.each([
+  [
+    'a code the contract declares',
+    new AtcError('no_such_session', "no session 's-2'"),
+    { defined: true, code: 'no_such_session', message: "no session 's-2'", data: {} },
+  ],
+  [
+    'an error that is no atc error',
+    new TypeError('the store is closed'),
+    { defined: true, code: 'internal', message: 'the store is closed' },
+  ],
+  [
+    'an error whose code the contract does not declare',
+    Object.assign(new Error('no such file'), { code: 'ENOENT' }),
+    { defined: true, code: 'internal', message: 'no such file' },
+  ],
+])(
+  'it answers a peer request whose procedure throws %s with status 500',
+  async (_label, thrown, body) => {
+    const peer = buildStubPeerSocket();
+
+    const conn = createDaemonConnection(
+      peer.socket,
+      buildStubDaemonContext({
+        ackSession: () => {
+          throw thrown;
+        },
+      }),
+    );
+
+    const hello = { client: 'atc/test', protocol: PROTOCOL_V, major: CONTRACT_MAJOR };
+
+    conn.applyChunk(
+      buildPeerRequestLine('1', '/daemon/hello', hello) +
+        buildPeerRequestLine('2', '/session/ack', { session: 's-2' }),
+    );
+
+    const answered = await peer.waitForAnswer('2');
+
+    expect(answered).toStrictEqual({ status: 500, headers: {}, body });
+  },
+);
+
 test('it answers internal when a procedure returns an answer outside its contract', async () => {
   const peer = buildStubPeerSocket();
 
@@ -2321,6 +2452,52 @@ test('it ends a connection that sends a line-protocol request, without an answer
 
   expect(peer.hasEnded()).toBeTrue();
   expect(peer.collectFrames()).toStrictEqual([]);
+});
+
+test('it ends a connection whose first line is an oRPC 1 frame and logs that its client is likely older', () => {
+  const peer = buildStubPeerSocket();
+  const recorder = buildStubLog();
+  const conn = createDaemonConnection(peer.socket, buildStubDaemonContext({ log: recorder.log }));
+
+  conn.applyChunk('{"i":"1","p":{"u":"orpc:/daemon/hello","b":{"json":{"client":"atc/old"}}}}\n');
+
+  expect([peer.hasEnded(), peer.collectFrames(), recorder.lines]).toStrictEqual([
+    true,
+    [],
+    [
+      'atc daemon: closed a connection whose first line is no peer message; its client is likely older than this daemon',
+    ],
+  ]);
+});
+
+test('it logs nothing for a TCP connection whose first line is no peer message', () => {
+  const peer = buildStubPeerSocket();
+  const recorder = buildStubLog();
+
+  const conn = createDaemonConnection(peer.socket, buildStubDaemonContext({ log: recorder.log }), {
+    verifyHandshake: () => Promise.resolve('fp-1'),
+    recordFailure: () => {},
+    recordRefusedPrincipal: () => {},
+  });
+
+  conn.applyChunk('{"i":"1","p":{"u":"orpc:/daemon/hello"}}\n');
+
+  expect([peer.hasEnded(), recorder.lines]).toStrictEqual([true, []]);
+});
+
+test('it logs nothing for a line that is no peer message after the first', async () => {
+  const peer = buildStubPeerSocket();
+  const recorder = buildStubLog();
+  const conn = createDaemonConnection(peer.socket, buildStubDaemonContext({ log: recorder.log }));
+  const hello = { client: 'atc/test', protocol: PROTOCOL_V, major: CONTRACT_MAJOR };
+
+  conn.applyChunk(buildPeerRequestLine('1', '/daemon/hello', hello));
+
+  await peer.waitForAnswer('1');
+
+  conn.applyChunk('not a peer message\n');
+
+  expect([peer.hasEnded(), recorder.lines]).toStrictEqual([true, []]);
 });
 
 test('it records a line-protocol request before a TCP handshake as an unexpected line', () => {
@@ -3712,7 +3889,6 @@ test('it refuses a spawn whose session leaves the view before the answer as a re
     headers: {},
     body: {
       defined: true,
-      status: 500,
       code: 'target_forbidden',
       message:
         "this client may not use execution target 'local'. Grant it to the client under principals in config.json and restart the daemon",

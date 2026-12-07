@@ -9,9 +9,10 @@ import {
 import type { EventMsg, SocketWriter } from '@atc/protocol/wire';
 import type { SessionID } from '@atcx/contract';
 import { AtcError, CONTRACT_MAJOR } from '@atcx/contract/light';
-import type { StandardRequest, StandardResponse } from '@orpc/standard-server';
-import { ServerPeer } from '@orpc/standard-server-peer';
-import type { EncodedMessage } from '@orpc/standard-server-peer';
+import type { StandardLazyRequest, StandardResponse } from '@standard-server/core';
+import { parseStandardUrl } from '@standard-server/core';
+import { ServerPeer } from '@standard-server/peer';
+import type { ServerPeerSendMessage } from '@standard-server/peer';
 import { createActor, waitFor } from 'xstate';
 import type { EventFromLogic } from 'xstate';
 import { buildGrantedEventAccess } from '../auth/build-granted-event-access';
@@ -29,8 +30,8 @@ import { createEventFeed } from './create-event-feed';
 import { decodePeerInput } from './decode-peer-input';
 import { findPeerMethod } from './find-peer-method';
 import { findRequestScope } from './find-request-scope';
-import { isPeerMessage } from './is-peer-message';
 import { loadHelloAnswer } from './load-hello-answer';
+import { parsePeerLine } from './parse-peer-line';
 import { parseRequestPrincipal } from './parse-request-principal';
 import { PEER_CONNECTION_MACHINE } from './peer-connection-machine';
 import type { ProcedureContext } from './procedure-context';
@@ -111,7 +112,7 @@ export function createDaemonConnection(
         peer.end();
       },
       releaseConnection: () => {
-        serverPeer?.close();
+        void serverPeer?.close();
         releaseDrainWaiters();
       },
     },
@@ -174,8 +175,8 @@ export function createDaemonConnection(
     await drained.promise;
   };
 
-  const sendPeerMessage = async (message: EncodedMessage): Promise<void> => {
-    if (typeof message !== 'string' || !queue.send(`${message}\n`)) {
+  const sendPeerMessage = async (message: ServerPeerSendMessage): Promise<void> => {
+    if (message.binary !== undefined || !queue.send(`${JSON.stringify(message)}\n`)) {
       stopConnection();
 
       return;
@@ -246,8 +247,10 @@ export function createDaemonConnection(
     subscribeEvents: (signal) => feed.subscribe(signal),
   });
 
-  const checkPeerHello = async (request: StandardRequest): Promise<ProcedureContext | AtcError> => {
-    const raw = decodePeerInput(request);
+  const checkPeerHello = async (
+    request: StandardLazyRequest,
+  ): Promise<ProcedureContext | AtcError> => {
+    const raw = await decodePeerInput(request);
 
     if (tcp === null) {
       const refusal = checkHelloMajor(raw, ctx.build);
@@ -284,7 +287,7 @@ export function createDaemonConnection(
 
   const checkPeerRequest = async (
     method: string,
-    request: StandardRequest,
+    request: StandardLazyRequest,
   ): Promise<ProcedureContext | AtcError> => {
     if (isIn('awaiting')) {
       sendLifecycleEvent({ type: 'REFUSE' });
@@ -351,7 +354,7 @@ export function createDaemonConnection(
     }
   };
 
-  const answerPeerHandshake = async (request: StandardRequest): Promise<StandardResponse> => {
+  const answerPeerHandshake = async (request: StandardLazyRequest): Promise<StandardResponse> => {
     if (!isIn('awaiting')) {
       return answerPeerRequest(
         request,
@@ -371,8 +374,9 @@ export function createDaemonConnection(
     return response;
   };
 
-  const answerPeer = async (request: StandardRequest): Promise<StandardResponse> => {
-    const method = toPeerMethod(request.url.pathname);
+  const answerPeer = async (request: StandardLazyRequest): Promise<StandardResponse> => {
+    const [pathname] = parseStandardUrl(request.url);
+    const method = toPeerMethod(pathname);
 
     if (method === null) {
       if (isIn('awaiting')) {
@@ -381,7 +385,7 @@ export function createDaemonConnection(
 
       return answerPeerRequest(
         request,
-        new AtcError('unknown_method', `unknown method '${request.url.pathname}'`),
+        new AtcError('unknown_method', `unknown method '${pathname}'`),
       );
     }
 
@@ -395,10 +399,11 @@ export function createDaemonConnection(
   };
 
   const applyLine = (line: string): boolean => {
-    const isPeer = isPeerMessage(line);
+    const message = parsePeerLine(line);
+    const method = message === null ? null : findPeerMethod(message);
 
     if (isUnauthenticatedTCP()) {
-      if (!isPeer || tcpHelloSent || findPeerMethod(line) !== 'daemon.hello') {
+      if (tcpHelloSent || method !== 'daemon.hello') {
         tcp?.recordFailure('unexpected_line');
 
         return false;
@@ -407,14 +412,20 @@ export function createDaemonConnection(
       tcpHelloSent = true;
     }
 
-    if (!isPeer) {
+    if (message === null) {
+      if (tcp === null && serverPeer === null) {
+        ctx.log(
+          'atc daemon: closed a connection whose first line is no peer message; its client is likely older than this daemon',
+        );
+      }
+
       return false;
     }
 
-    serverPeer ??= new ServerPeer((message) => sendPeerMessage(message));
+    serverPeer ??= new ServerPeer((answer) => sendPeerMessage(answer));
 
     const openPeer = serverPeer;
-    const isAwaited = findPeerMethod(line) !== 'events.subscribe';
+    const isAwaited = method !== 'events.subscribe';
 
     if (isAwaited) {
       inFlight += 1;
@@ -422,7 +433,7 @@ export function createDaemonConnection(
 
     void (async () => {
       try {
-        await openPeer.message(line, (request) => answerPeer(request));
+        await openPeer.message(message, (request) => answerPeer(request));
       } catch {
         stopConnection();
       }

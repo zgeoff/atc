@@ -154,7 +154,7 @@ test('it counts each read it takes from a connection', async () => {
     raw.end();
   });
 
-  raw.write('{"i":"1",');
+  raw.write('{"id":"1",');
 
   await waitFor(() => {
     expect(daemon.reads).toBe(1);
@@ -180,13 +180,13 @@ test('it reads a request split across two writes as one request', async () => {
     raw.end();
   });
 
-  raw.write('{"i":"1","p":{"u":"/session/spawn",');
+  raw.write('{"id":"1","kind":"request","json":{"url":"/session/spawn",');
 
   await waitFor(() => {
     expect(daemon.reads).toBe(1);
   });
 
-  raw.write('"b":{"json":{"idempotencyKey":"k-split"}}}}\n');
+  raw.write('"body":{"json":{"idempotencyKey":"k-split"}}}}\n');
 
   await closed.promise;
 

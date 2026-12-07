@@ -1,4 +1,4 @@
-import { eventIterator, oc } from '@orpc/contract';
+import { asyncIteratorObject, oc } from '@orpc/contract';
 import { z } from 'zod';
 import { AGENT_LIST_SCHEMA } from '../config/agent-list';
 import { DAEMON_EVENT_SCHEMA } from '../daemon-events/daemon-event';
@@ -21,8 +21,8 @@ import { SOURCE_INTERPRETATION_SCHEMA } from '../sources/source-interpretation';
 import { GIT_PROBE_RESULT_SCHEMA } from '../workspaces/git-probe-result';
 import { WORKSPACE_CLEANUP_SCHEMA } from '../workspaces/workspace-cleanup';
 import { WORKSPACE_PRUNE_SCHEMA } from '../workspaces/workspace-prune';
+import { buildMetaPlugin } from './build-meta-plugin';
 import { DAEMON_ERROR_MAP } from './daemon-error-map';
-import type { ProcedureMeta } from './procedure-meta';
 import { REQUEST_PARAM_SCHEMAS } from './request-param-schemas';
 
 const EMPTY = z.object({});
@@ -36,11 +36,11 @@ const FORGET_DONE = z.object({
 });
 
 const PENDING_PROMPT = z.object({ message: z.string() });
-const ACT: ProcedureMeta = { access: 'principal', readOnly: false, keyed: false };
-const READ: ProcedureMeta = { access: 'principal', readOnly: true, keyed: false };
-const KEYED: ProcedureMeta = { access: 'principal', readOnly: false, keyed: true };
-const OWNER: ProcedureMeta = { access: 'owner', readOnly: false, keyed: false };
-const base = oc.$meta<ProcedureMeta>(ACT).errors(DAEMON_ERROR_MAP);
+const ACT = buildMetaPlugin({ access: 'principal', readOnly: false, keyed: false });
+const READ = buildMetaPlugin({ access: 'principal', readOnly: true, keyed: false });
+const KEYED = buildMetaPlugin({ access: 'principal', readOnly: false, keyed: true });
+const OWNER = buildMetaPlugin({ access: 'owner', readOnly: false, keyed: false });
+const base = oc.meta(ACT).errors(DAEMON_ERROR_MAP);
 const PARAMS = REQUEST_PARAM_SCHEMAS;
 
 export const DAEMON_CONTRACT = {
@@ -216,7 +216,7 @@ export const DAEMON_CONTRACT = {
   events: {
     read: base.meta(READ).input(PARAMS['events.read']).output(EVENTS_PAGE_SCHEMA),
 
-    subscribe: base.meta(READ).input(EMPTY).output(eventIterator(DAEMON_EVENT_SCHEMA)),
+    subscribe: base.meta(READ).input(EMPTY).output(asyncIteratorObject(DAEMON_EVENT_SCHEMA)),
   },
   message: {
     get: base.meta(READ).input(PARAMS['message.get']).output(MESSAGE_VIEW_SCHEMA),

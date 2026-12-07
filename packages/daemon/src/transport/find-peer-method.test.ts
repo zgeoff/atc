@@ -2,22 +2,27 @@ import { expect, test } from 'bun:test';
 import { findPeerMethod } from './find-peer-method';
 
 test('it finds the method a peer request asks for', () => {
-  expect(findPeerMethod('{"i":"0","p":{"u":"/daemon/hello","b":{"json":{}}}}')).toBe(
-    'daemon.hello',
-  );
-});
-
-test('it finds the method of a request whose type is given', () => {
-  expect(findPeerMethod('{"i":"1","t":1,"p":{"u":"/session/auth/revoke"}}')).toBe(
+  expect(findPeerMethod({ id: '1', kind: 'request', json: { url: '/session/auth/revoke' } })).toBe(
     'session.auth.revoke',
   );
 });
 
-test.each([
-  ['an abort', '{"i":"1","t":4}'],
-  ['a stream event', '{"i":"1","t":3,"p":{"e":"message","d":{}}}'],
-  ['a line-protocol request', '{"v":4,"id":1,"m":"daemon.hello"}'],
-  ['a line that does not parse', 'not json'],
-])('it finds no method in %s', (_label, line) => {
-  expect(findPeerMethod(line)).toBeNull();
+test('it finds the method of a request whose url carries a query', () => {
+  expect(findPeerMethod({ id: '1', kind: 'request', json: { url: '/daemon/hello?x=1' } })).toBe(
+    'daemon.hello',
+  );
+});
+
+test('it finds no method in a request to a path in another form', () => {
+  expect(findPeerMethod({ id: '1', kind: 'request', json: { url: '/daemon/hello/' } })).toBeNull();
+});
+
+test('it finds no method in a cancel', () => {
+  expect(findPeerMethod({ id: '1', kind: 'cancel' })).toBeNull();
+});
+
+test('it finds no method in a stream event', () => {
+  expect(
+    findPeerMethod({ id: '1', kind: 'event-stream', json: { event: 'message', data: {} } }),
+  ).toBeNull();
 });

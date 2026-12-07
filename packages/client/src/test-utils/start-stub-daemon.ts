@@ -3,10 +3,10 @@ import { createServer } from 'node:net';
 import type { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ORPCError } from '@orpc/client';
-import { StandardRPCJsonSerializer, StandardRPCSerializer } from '@orpc/client/standard';
-import type { StandardRequest, StandardResponse } from '@orpc/standard-server';
-import { ServerPeer } from '@orpc/standard-server-peer';
+import { ORPCError, RPCSerializer } from '@orpc/client';
+import type { StandardLazyRequest, StandardResponse } from '@standard-server/core';
+import { parseStandardUrl } from '@standard-server/core';
+import { ServerPeer, decodePeerMessage, isClientPeerSendMessage } from '@standard-server/peer';
 import { createLineDecoder } from '../connection/create-line-decoder';
 
 export interface StubRequest {
@@ -40,7 +40,12 @@ export interface StubDaemonOptions {
   readonly features?: readonly string[];
 }
 
-const SERIALIZER = new StandardRPCSerializer(new StandardRPCJsonSerializer());
+type StubStreamStep =
+  | { readonly kind: 'event'; readonly event: Readonly<Record<string, unknown>> }
+  | { readonly kind: 'end' }
+  | { readonly kind: 'fail'; readonly code: string; readonly message: string };
+
+const SERIALIZER = new RPCSerializer();
 
 // A daemon that speaks the oRPC peer protocol over a unix socket, one JSON message per line.
 // It listens for as long as the test runs, and `stop` ends it.
@@ -54,7 +59,7 @@ export async function startStubDaemon(options: StubDaemonOptions = {}) {
 
   const requests: StubRequest[] = [];
 
-  const subscribers = new Set<(event: Readonly<Record<string, unknown>>) => void>();
+  const subscribers = new Set<(step: StubStreamStep) => void>();
 
   let subscriptions = 0;
 
@@ -93,20 +98,30 @@ export async function startStubDaemon(options: StubDaemonOptions = {}) {
     const lines = createLineDecoder();
 
     const peer = new ServerPeer((message) => {
-      if (typeof message === 'string' && !socket.destroyed) {
-        socket.write(`${message}\n`);
+      if (!socket.destroyed) {
+        socket.write(`${JSON.stringify(message)}\n`);
       }
+
+      return Promise.resolve();
     });
 
     socket.on('close', () => {
-      peer.close();
+      void peer.close();
     });
 
     socket.on('data', (chunk) => {
       const bytes = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
 
       for (const line of lines.splitChunk(bytes)) {
-        void peer.message(line, (request) => answerRequest(readRequest(request), socket));
+        const decoded = decodePeerMessage(line);
+
+        if (decoded.matched && isClientPeerSendMessage(decoded.message)) {
+          void peer.message(decoded.message, async (request) => {
+            const stubRequest = await readRequest(request);
+
+            return answerRequest(stubRequest, socket);
+          });
+        }
       }
     });
   });
@@ -123,12 +138,25 @@ export async function startStubDaemon(options: StubDaemonOptions = {}) {
     get subscriptions() {
       return subscriptions;
     },
+    get openSubscriptions() {
+      return subscribers.size;
+    },
     get openConnections() {
       return sockets.size;
     },
     emit: (event: Readonly<Record<string, unknown>>) => {
       for (const send of subscribers) {
-        send(event);
+        send({ kind: 'event', event });
+      }
+    },
+    endSubscriptions: () => {
+      for (const send of subscribers) {
+        send({ kind: 'end' });
+      }
+    },
+    failSubscriptions: (code: string, message: string) => {
+      for (const send of subscribers) {
+        send({ kind: 'fail', code, message });
       }
     },
     dropConnections: () => {
@@ -153,14 +181,14 @@ export async function startStubDaemon(options: StubDaemonOptions = {}) {
 }
 
 async function* streamEvents(
-  subscribers: Set<(event: Readonly<Record<string, unknown>>) => void>,
+  subscribers: Set<(step: StubStreamStep) => void>,
   socket: Socket,
 ): AsyncGenerator<Readonly<Record<string, unknown>>> {
-  const queue: Readonly<Record<string, unknown>>[] = [];
+  const queue: StubStreamStep[] = [];
   let wake: PromiseWithResolvers<void> | null = null;
 
-  const send = (event: Readonly<Record<string, unknown>>) => {
-    queue.push(event);
+  const send = (step: StubStreamStep) => {
+    queue.push(step);
     wake?.resolve();
   };
 
@@ -178,8 +206,12 @@ async function* streamEvents(
         wake = Promise.withResolvers<void>();
 
         await wake.promise;
+      } else if (next.kind === 'event') {
+        yield next.event;
+      } else if (next.kind === 'end') {
+        return;
       } else {
-        yield next;
+        throw new ORPCError<string, unknown>(next.code, { message: next.message });
       }
     }
   } finally {
@@ -222,19 +254,21 @@ function respond(answer: StubAnswer, socket: Socket): Promise<StandardResponse> 
   });
 
   return Promise.resolve({
-    status: error.status,
+    status: 500,
     headers: {},
     body: SERIALIZER.serialize(error.toJSON()),
   });
 }
 
-function readRequest(request: StandardRequest): StubRequest {
-  const params: unknown = SERIALIZER.deserialize(request.body);
+async function readRequest(request: StandardLazyRequest): Promise<StubRequest> {
+  const body = await request.resolveBody();
+
+  const params: unknown = SERIALIZER.deserialize(body);
   const as = request.headers['x-atc-as'];
   const asName = request.headers['x-atc-as-name'];
 
   return {
-    method: request.url.pathname.split('/').filter(Boolean).join('.'),
+    method: parseStandardUrl(request.url)[0].split('/').filter(Boolean).join('.'),
     params: typeof params === 'object' && params !== null ? { ...params } : {},
     as: typeof as === 'string' ? as : undefined,
     asName: typeof asName === 'string' ? asName : undefined,

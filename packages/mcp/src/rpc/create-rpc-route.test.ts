@@ -290,7 +290,6 @@ test.each([
         json: {
           defined: true,
           code: 'protocol_mismatch',
-          status: 500,
           message: expect.toBeString(),
           data: { gatewayMajor: CONTRACT_MAJOR },
         },
@@ -319,7 +318,6 @@ test('it refuses a procedure the token lacks the scope for, with the required sc
       json: {
         defined: true,
         code: 'insufficient_scope',
-        status: 500,
         message: 'this token lacks the kill scope',
         data: { required: ['kill'] },
       },
@@ -359,11 +357,42 @@ test('it passes the code, message, problem, required and effectRef of an error a
     json: {
       defined: true,
       code: 'outcome_unknown',
-      status: 500,
       message: 'the daemon never answered',
       data: { problem: 'host_asleep', effectRef: 'build-box.k3f9.s7-m4x2p', required: ['spawn'] },
     },
   });
+});
+
+test.each([
+  [
+    'a code the fleet contract declares',
+    new AtcError('no_such_session', "no session 'a.b.c'"),
+    { defined: true, code: 'no_such_session', message: "no session 'a.b.c'" },
+  ],
+  [
+    'an error that is no atc error',
+    new TypeError('the registry is closed'),
+    { defined: true, code: 'internal', message: 'the registry is closed' },
+  ],
+  [
+    'an error whose code the fleet contract does not declare',
+    Object.assign(new Error('no such file'), { code: 'ENOENT' }),
+    { defined: true, code: 'internal', message: 'no such file' },
+  ],
+])('it answers a call whose caller throws %s with status 500', async (_label, thrown, json) => {
+  const ctx = setupTest();
+
+  const caller = buildStubFleetCaller({
+    answer: () => {
+      throw thrown;
+    },
+  });
+
+  const route = ctx.createRoute({ caller });
+
+  const response = await route(buildRPCRequest('session/read', { session: 'a.b.c' }, 'good'));
+
+  expect([response.status, await response.json()]).toStrictEqual([500, { json }]);
 });
 
 test('it drops an effectRef that the key binding restored from its cache', async () => {
@@ -394,7 +423,6 @@ test('it drops an effectRef that the key binding restored from its cache', async
     json: {
       defined: true,
       code: 'outcome_unknown',
-      status: 500,
       message: 'the daemon never answered',
     },
   });
@@ -486,7 +514,6 @@ test('it refuses the ninth open stream of a principal with too_many_streams and 
       json: {
         defined: true,
         code: 'too_many_streams',
-        status: 500,
         message: expect.toBeString(),
       },
     },
@@ -588,7 +615,6 @@ test('it ends a stream with bad_args as an error event when the trail refuses it
         json: {
           defined: true,
           code: 'bad_args',
-          status: 500,
           message: 'atc does not take that cursor',
         },
       },
@@ -622,7 +648,7 @@ test('it ends a stream when its bearer no longer verifies, sending nothing after
 
   const ended = await read;
 
-  expect(ended.messages.map((message) => message.event)).toStrictEqual(['done']);
+  expect(ended.messages.map((message) => message.event)).toStrictEqual(['close']);
 });
 
 test('it answers a full read for a bearer that holds transcript, and sends it to the daemon', async () => {

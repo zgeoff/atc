@@ -1,3 +1,3 @@
-import { StandardRPCJsonSerializer, StandardRPCSerializer } from '@orpc/client/standard';
+import { RPCSerializer } from '@orpc/client';
 
-export const PEER_SERIALIZER = new StandardRPCSerializer(new StandardRPCJsonSerializer());
+export const PEER_SERIALIZER = new RPCSerializer();

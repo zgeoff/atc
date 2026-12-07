@@ -7,6 +7,7 @@ export type ContextMemberScope = 'narrowed' | 'daemon-wide' | 'caller-checked' |
 
 export const CONTEXT_MEMBER_SCOPES = {
   build: 'daemon-wide',
+  log: 'daemon-wide',
   daemonID: 'daemon-wide',
   idempotencyRetentionMs: 'daemon-wide',
   queueBytes: 'daemon-wide',

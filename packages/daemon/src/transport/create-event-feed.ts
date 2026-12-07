@@ -129,9 +129,29 @@ export function createEventFeed(options: EventFeedOptions): EventFeed {
       throw new AtcError('bad_args', 'this connection already subscribes to its events');
     }
 
+    // A signal that aborted before the call fires no abort event, so nothing would release it.
+    if (signal.aborted) {
+      return streamNothing();
+    }
+
     state.actor.send({ type: 'SUBSCRIBE' });
 
-    return drainBacklog(state, signal, () => {
+    let isReleased = false;
+
+    const release = () => {
+      if (!isReleased) {
+        isReleased = true;
+
+        signal.removeEventListener('abort', release);
+        state.actor.send({ type: 'UNSUBSCRIBE' });
+      }
+    };
+
+    // A generator that its reader ends before the first read never runs, so the abort releases
+    // the subscription too.
+    signal.addEventListener('abort', release, { once: true });
+
+    return drainBacklog(state, signal, release, () => {
       emitDesyncs(state, options, emit);
     });
   };
@@ -215,9 +235,12 @@ function collectUnsupersededBacklog(
   });
 }
 
+async function* streamNothing(): AsyncGenerator<never> {}
+
 async function* drainBacklog(
   state: FeedState,
   signal: AbortSignal,
+  release: () => void,
   onDrained: () => void,
 ): AsyncGenerator<DaemonEvent> {
   try {
@@ -240,7 +263,7 @@ async function* drainBacklog(
       await waitForEvent(state, signal);
     }
   } finally {
-    state.actor.send({ type: 'UNSUBSCRIBE' });
+    release();
   }
 }
 

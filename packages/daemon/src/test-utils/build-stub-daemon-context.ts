@@ -5,6 +5,7 @@ import type { DaemonContext } from '../types';
 export function buildStubDaemonContext(overrides: Partial<DaemonContext> = {}): DaemonContext {
   return {
     build: 'atc/test',
+    log: () => {},
     daemonID: toDaemonID('d-1'),
     queueBytes: 65_536,
     idempotencyRetentionMs: 86_400_000,

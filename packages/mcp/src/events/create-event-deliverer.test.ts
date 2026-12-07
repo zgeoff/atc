@@ -1686,7 +1686,7 @@ test('it logs the first failed read of the trail with its cause, and the read th
 
   expect(log.mock.calls).toStrictEqual([
     [
-      'atc events: the watcher of sub_0123456789abcdef0123456789abcdef cannot read the trail: Error: connect ENOENT /run/atc/atc.sock',
+      'atc events: the watcher of sub_0123456789abcdef0123456789abcdef cannot read the trail: ORPCError: connect ENOENT /run/atc/atc.sock',
     ],
     ['atc events: the watcher of sub_0123456789abcdef0123456789abcdef reads the trail again'],
   ]);

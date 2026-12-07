@@ -375,7 +375,7 @@ test.each<[string, Record<string, unknown>]>([
   expect(hello).toStrictEqual({
     ok: false,
     code: 'protocol_mismatch',
-    message: expect.stringContaining('daemon 1.2.3 speaks v15'),
+    message: expect.stringContaining('daemon 1.2.3 speaks v16'),
     data: { daemonProtocol: PROTOCOL_V, daemonMajor: CONTRACT_MAJOR },
   });
 });

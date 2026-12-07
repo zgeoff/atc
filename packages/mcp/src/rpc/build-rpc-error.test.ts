@@ -13,11 +13,10 @@ test('it keeps the code and message and the allowed data of an error', () => {
     }),
   );
 
-  expect([error.code, error.message, error.data, error.defined]).toStrictEqual([
+  expect([error.code, error.message, error.data]).toStrictEqual([
     'no_such_session',
     'no session',
     { problem: 'gone', required: ['read'], effectRef: 'a.b.c' },
-    true,
   ]);
 });
 
@@ -57,4 +56,10 @@ test('it reads an oRPC error from the router as it reads an AtcError', () => {
 
 test('it answers an error with no code as internal', () => {
   expect(buildRPCError(new Error('boom')).code).toBe('internal');
+});
+
+test('it answers an error whose code the fleet contract does not declare as internal, with its message', () => {
+  const error = buildRPCError(Object.assign(new Error('no such file'), { code: 'ENOENT' }));
+
+  expect([error.code, error.message]).toStrictEqual(['internal', 'no such file']);
 });

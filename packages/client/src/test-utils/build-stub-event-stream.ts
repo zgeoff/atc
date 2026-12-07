@@ -23,7 +23,7 @@ export function buildStubEventStream(
       controller.enqueue(encoder.encode(text));
 
       if (ending === 'end') {
-        controller.enqueue(encoder.encode('event: done\ndata: {}\n\n'));
+        controller.enqueue(encoder.encode('event: close\n\n'));
         controller.close();
       }
     },

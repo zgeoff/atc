@@ -35,7 +35,7 @@ test('it drops a connection on the selected request after answering the handshak
       method: 'daemon.hello',
       params: {
         client: 'atc/test-build',
-        protocol: 15,
+        protocol: 16,
         major: CONTRACT_MAJOR,
         auth: { scheme: 'none' },
       },
@@ -91,7 +91,7 @@ test('it answers a method with the reply it was given and records the request', 
       method: 'daemon.hello',
       params: {
         client: 'atc/test-build',
-        protocol: 15,
+        protocol: 16,
         major: CONTRACT_MAJOR,
         auth: { scheme: 'none' },
       },
@@ -150,7 +150,7 @@ test('it refuses a hello on another protocol version with protocol_mismatch', as
   expect(client.sendHello('atc/test-build')).rejects.toMatchObject({
     code: 'protocol_mismatch',
     message:
-      'atc/test-build speaks protocol v15, daemon atc/legacy-build speaks v3; restart the daemon so both run the same build',
+      'atc/test-build speaks protocol v16, daemon atc/legacy-build speaks v3; restart the daemon so both run the same build',
     data: {},
   });
 });

@@ -76,7 +76,8 @@ function cutAfterFirstMessage(
 
       const text = new TextDecoder().decode(bytes);
 
-      const start = text.indexOf('event: message');
+      // a message is the one block of an event stream that holds a data line
+      const start = text.search(/^data: /mu);
       const end = text.indexOf('\n\n', start);
 
       if (start === -1 || end === -1) {

@@ -68,18 +68,44 @@ function collectProcedures(node: unknown, path: readonly string[]): [string, Pro
   const procedure: unknown = Reflect.get(node, '~orpc');
 
   if (typeof procedure === 'object' && procedure !== null) {
+    const method = path.join('.');
+
     return [
       [
-        path.join('.'),
+        method,
         {
-          inputSchema: Reflect.get(procedure, 'inputSchema'),
-          outputSchema: Reflect.get(procedure, 'outputSchema'),
+          inputSchema: findSchema(procedure, 'inputSchema', method),
+          outputSchema: findSchema(procedure, 'outputSchema', method),
         },
       ],
     ];
   }
 
   return Object.entries(node).flatMap(([key, child]) => collectProcedures(child, [...path, key]));
+}
+
+// oRPC 2 lists every schema a builder was given under a plural key, and atc gives each side one.
+// oRPC 1, which a release may still be built on, holds the one schema under the singular key.
+function findSchema(
+  definition: object,
+  key: 'inputSchema' | 'outputSchema',
+  method: string,
+): unknown {
+  const listed: unknown = Reflect.get(definition, `${key}s`);
+
+  if (!Array.isArray(listed)) {
+    return Reflect.get(definition, key);
+  }
+
+  const schemas: unknown[] = listed;
+
+  if (schemas.length > 1) {
+    throw new Error(
+      `${method} stacks ${schemas.length} ${key}s, and the check compares one per side`,
+    );
+  }
+
+  return schemas[0];
 }
 
 function getExport(module: unknown, name: string): unknown {

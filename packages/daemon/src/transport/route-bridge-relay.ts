@@ -1,5 +1,5 @@
 import type { HarnessRelay } from '@atc/plugin-api';
-import { isPeerMessage } from './is-peer-message';
+import { parsePeerLine } from './parse-peer-line';
 
 interface BridgeRoutes {
   readonly openBridge: (relay: HarnessRelay) => void;
@@ -31,10 +31,10 @@ export function routeBridgeRelay(relay: HarnessRelay, routes: BridgeRoutes): voi
     if (!routed) {
       routed = true;
 
-      if (isPeerMessage(line)) {
-        routes.openClient(routedRelay);
-      } else {
+      if (parsePeerLine(line) === null) {
         routes.openBridge(routedRelay);
+      } else {
+        routes.openClient(routedRelay);
       }
     }
 

@@ -57,6 +57,9 @@ export function buildDaemonContext(deps: DaemonContextDeps): DaemonContext {
 
   return {
     build: opts.build,
+    log: (line) => {
+      manager.log(line);
+    },
     daemonID: store.daemonID,
     idempotencyRetentionMs: deps.idempotencyRetentionMs,
     collectSessions: () => manager.collectDescriptors(),

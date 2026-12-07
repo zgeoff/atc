@@ -98,7 +98,7 @@ export const REQUEST_PARAM_SCHEMAS = {
   'daemon.hello': z.strictObject({
     client: buildDefaultedString('unknown client'),
 
-    // The protocol number the client speaks. It stays 15 until the next major release drops it.
+    // The protocol number the client speaks. It stays 16 until the next major release drops it.
     protocol: z.number({ error: 'daemon.hello protocol must be a number' }).optional(),
 
     // The major version of the client's contract, which the daemon accepts when it equals the

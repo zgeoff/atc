@@ -1,44 +1,51 @@
 import { AtcError } from '@atcx/contract/light';
-import { StandardRPCHandler } from '@orpc/server/standard';
-import type { StandardRequest, StandardResponse } from '@orpc/standard-server';
+import { RPCHandlerCodec, StandardHandler } from '@orpc/server/standard';
+import type { StandardLazyRequest, StandardResponse } from '@standard-server/core';
+import { parseStandardUrl } from '@standard-server/core';
 import { buildPeerError } from './build-peer-error';
 import { DAEMON_ROUTER } from './daemon-router';
-import { PEER_CODEC } from './peer-codec';
+import { encodePeerError } from './encode-peer-error';
+import { PEER_ERROR_STATUS_MAP } from './peer-error-status-map';
+import { PEER_SERIALIZER } from './peer-serializer';
 import type { ProcedureContext } from './procedure-context';
 import { toPeerMethod } from './to-peer-method';
 
-const PEER_HANDLER = new StandardRPCHandler(DAEMON_ROUTER, {
-  clientInterceptors: [
-    async (options) => {
-      try {
-        return await options.next();
-      } catch (error) {
-        throw buildPeerError(error);
-      }
-    },
-  ],
-});
+const PEER_HANDLER = new StandardHandler<ProcedureContext>(
+  new RPCHandlerCodec(DAEMON_ROUTER, {
+    serializer: PEER_SERIALIZER,
+    errorStatusMap: { ...PEER_ERROR_STATUS_MAP },
+  }),
+  {
+    clientInterceptors: [
+      async (options) => {
+        try {
+          return await options.next();
+        } catch (error) {
+          throw buildPeerError(error);
+        }
+      },
+    ],
+  },
+);
 
 export async function answerPeerRequest(
-  request: StandardRequest,
+  request: StandardLazyRequest,
   admitted: ProcedureContext | AtcError,
 ): Promise<StandardResponse> {
   if (admitted instanceof AtcError) {
-    return PEER_CODEC.encodeError(buildPeerError(admitted));
+    return encodePeerError(buildPeerError(admitted));
   }
 
-  const handled = await PEER_HANDLER.handle(
-    { ...request, body: () => Promise.resolve(request.body) },
-    { context: admitted },
-  );
+  const handled = await PEER_HANDLER.handle(request, { context: admitted });
 
   if (handled.response !== undefined) {
     return handled.response;
   }
 
-  const method = toPeerMethod(request.url.pathname) ?? request.url.pathname;
+  const [pathname] = parseStandardUrl(request.url);
+  const method = toPeerMethod(pathname) ?? pathname;
 
-  return PEER_CODEC.encodeError(
+  return encodePeerError(
     buildPeerError(new AtcError('unknown_method', `unknown method '${method}'`)),
   );
 }

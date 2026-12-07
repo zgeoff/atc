@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { buildMetaPlugin } from '../daemon-contract/build-meta-plugin';
 import { DAEMON_STATE_SCHEMA } from './daemon-state-schema';
 import { FLEET_BASE } from './fleet-base';
 import { FLEET_PROCEDURE_SCOPES } from './fleet-procedure-scopes';
@@ -21,12 +22,14 @@ const DAEMONS_LIST_OUTPUT = z.object({
 });
 
 export function buildDaemonsListProcedure() {
-  return FLEET_BASE.meta({
-    access: 'principal',
-    readOnly: true,
-    keyed: false,
-    scope: FLEET_PROCEDURE_SCOPES['daemons.list'],
-  })
+  return FLEET_BASE.meta(
+    buildMetaPlugin({
+      access: 'principal',
+      readOnly: true,
+      keyed: false,
+      scope: FLEET_PROCEDURE_SCOPES['daemons.list'],
+    }),
+  )
     .input(z.object({}))
     .output(DAEMONS_LIST_OUTPUT);
 }

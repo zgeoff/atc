@@ -1,6 +1,6 @@
 import type { Principal } from '@atc/protocol';
 import type { GrantScope } from '@atcx/contract';
-import type { ContractRouter, Meta, Router } from '@orpc/server';
+import type { Router } from '@orpc/server';
 
 // `fleet.daemons` is announced only by a caller that routes across named daemons.
 export type FleetFeature = 'fleet.daemons';
@@ -64,4 +64,4 @@ export interface FleetClient {
   readonly events: { readonly read: FleetProcedure };
 }
 
-export type FleetRouter = Router<ContractRouter<Meta>, FleetContext>;
+export type FleetRouter = Router<FleetContext>;

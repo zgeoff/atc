@@ -17,14 +17,14 @@ test('it opens the client protocol on a first line that is a peer message, which
     },
   });
 
-  stub.sendRawLine('{"i":"m-1","p":{"u":"orpc:/daemon/hello"}}');
-  stub.sendRawLine('{"i":"m-2","p":{"u":"orpc:/session/list"}}');
+  stub.sendRawLine('{"id":"m-1","kind":"request","json":{"url":"/daemon/hello"}}');
+  stub.sendRawLine('{"id":"m-2","kind":"request","json":{"url":"/session/list"}}');
 
   expect(openBridge).not.toHaveBeenCalled();
 
   expect(lines).toStrictEqual([
-    '{"i":"m-1","p":{"u":"orpc:/daemon/hello"}}',
-    '{"i":"m-2","p":{"u":"orpc:/session/list"}}',
+    '{"id":"m-1","kind":"request","json":{"url":"/daemon/hello"}}',
+    '{"id":"m-2","kind":"request","json":{"url":"/session/list"}}',
   ]);
 });
 
