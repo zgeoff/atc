@@ -8,7 +8,8 @@ package, so the published client and atc's clients behave alike.
 
 The package runs on Node 22 or later and on Bun 1.3 or later. It uses `node:net` and no Bun global.
 It depends on `@atcx/contract` at `^` its own version, so a caller that also imports the contract
-gets one copy of it, and on two oRPC libraries at exact versions.
+gets one copy of it, and on oRPC's client library and the peer message library under it, both at
+exact versions.
 
 ## Three entries
 
@@ -25,7 +26,8 @@ each call and each stream reconnect, so a short-lived token can renew. A dropped
 opens again after its last event id. The client retries only the stream, and only after a network
 error, `daemon_unavailable`, `connection_lost` or `timeout`, because every other answer, such as
 `bad_args`, a 401 or `too_many_streams`, stays the same on a second try. The entry uses only the
-oRPC libraries the package already depends on.
+oRPC library the package already depends on. An answer that is no oRPC answer, such as one a proxy
+wrote, fails the call with the oRPC error code of its HTTP status.
 
 `connect()` tries the computed socket path and then the path the daemon record holds. It never
 starts a daemon: it throws `no_daemon` with every path it tried when none answers. A connection to a

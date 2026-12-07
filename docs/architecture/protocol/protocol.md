@@ -26,12 +26,18 @@ procedure is named `noun.verb`, and a request names it as a path, so `session.sp
 
 ```jsonc
 // request (client to daemon): the client picks a message id
-{ "i": "7", "p": { "u": "/session/spawn", "b": { "json": { "cwd": "/x", "name": "auth-bug" } } } }
+{ "id": "7", "kind": "request", "json": { "url": "/session/spawn", "body": { "json": { "cwd": "/x", "name": "auth-bug" } } } }
 
 // response (daemon to client): exactly one per request, under the request's id
-{ "i": "7", "p": { "b": { "json": { "session": { "id": "s7-m4x2p" } } } } }
-{ "i": "7", "p": { "s": 500, "b": { "json": { "code": "no_such_session", "message": "…" } } } }
+{ "id": "7", "kind": "response", "json": { "body": { "json": { "session": { "id": "s7-m4x2p" } } } } }
+{ "id": "7", "kind": "response", "json": { "status": 500, "body": { "json": { "defined": true, "code": "no_such_session", "message": "…" } } } }
 ```
+
+Each message holds its id, its `kind` and its content under `json`. The other kinds are
+`event-stream`, which carries one item of a stream under the id of the request that opened it, and
+`cancel`, which a client sends to end a request or a stream. The daemon reads a request's path as
+written, so only the path of a procedure names it. A response with no `status` succeeded, and every
+atc error code answers with status 500.
 
 Events are `PascalCase`, and the MCP tools map procedure and event names onto their own
 mechanically. Every code is in the protocol module's error list.
@@ -58,7 +64,9 @@ An error holds a code from a closed list that grows by addition, a human message
 A line that is no peer message, or one longer than the line cap, means a buggy or hostile peer,
 since the transport guarantees byte integrity. The daemon closes the connection without an answer
 rather than scan for the next good line, and it enforces the cap before it buffers a line. A client
-built for an older daemon writes such a line first, so it meets a closed connection.
+of another major version can write messages of another shape, so it meets a closed connection. When
+the first line on the unix socket is no peer message, the daemon's log says that the client is
+likely older than the daemon.
 
 ## The handshake
 
@@ -159,10 +167,10 @@ features before it sends the field ([the published contract](./contract.md#check
 MCP server offers every tool and input whatever the daemon serves. When a call needs a feature the
 daemon lacks, the client library fails it with `feature_missing` and sends nothing.
 
-The hello also carries a protocol number, `PROTOCOL_V`. It stays 15 until the next major release
+The hello also carries a protocol number, `PROTOCOL_V`. It stays 16 until the next major release
 drops it, and the daemon refuses a hello that holds another number. Each event holds it as
 `version`. A daemon from before the major check speaks protocol 14 and refuses every hello that
-holds 15, so a current client never reaches one.
+holds 16, so a current client never reaches one.
 
 ## Events
 

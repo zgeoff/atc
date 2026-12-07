@@ -22,7 +22,7 @@ Node or on Bun.
 ## Install
 
 The package ships an ES module with its type declarations, for Node 22 or later and Bun 1.3 or
-later. It depends on `@atcx/contract` and two oRPC libraries.
+later. It depends on `@atcx/contract`, oRPC's client library and the peer message library under it.
 
 ```bash
 npm install @atcx/client

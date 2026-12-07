@@ -92,7 +92,8 @@ gateway's concern: a call that needs a feature the daemon lacks fails with `feat
 to a program that needs them; the MCP tool for it leaves those fields out.
 
 An error over `/rpc` keeps its `code` and message, and from `data` only `problem`, `effectRef` and
-`required`, plus `gatewayMajor` on `protocol_mismatch`. `effectRef` names the effect an
+`required`, plus `gatewayMajor` on `protocol_mismatch`. The answer has HTTP status 500 for every
+fleet error code, and a program reads the code from the body. `effectRef` names the effect an
 `outcome_unknown` left, which a program checks before it retries under a new key. The route passes
 it only when the daemon's own error holds it. When the gateway's key binding restores one from its
 cache, it marks the error, and the route drops that ref, because the daemon checked the effect's
