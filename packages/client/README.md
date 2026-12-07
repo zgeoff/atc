@@ -30,7 +30,7 @@ npm install @atcx/client
 ```
 
 If your project type-checks the declarations of its dependencies, with `skipLibCheck` off, install
-`@types/node` and `@opentelemetry/api` beside it. oRPC lists the second as an optional peer.
+`@types/node` beside it.
 
 ## Usage
 

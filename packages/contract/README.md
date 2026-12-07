@@ -31,14 +31,6 @@ oRPC's contract library.
 bun add @atcx/contract
 ```
 
-oRPC's declarations import `@opentelemetry/api`, which oRPC lists only as an optional peer. A
-project that type-checks the declarations of its dependencies, with `skipLibCheck` off, installs it
-beside the package:
-
-```bash
-bun add -d @opentelemetry/api
-```
-
 ## Usage
 
 Work out where the daemon's socket should be, then check that it speaks your version of the

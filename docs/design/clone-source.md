@@ -109,8 +109,8 @@ export const cloneMirrorContract = {
 ```
 
 - `socket` is the path of the Unix socket a mirror service listens on. The client speaks oRPC's RPC
-  protocol over it, through `RPCLink`. The client treats an answer it cannot read, such as one from
-  a service on another major version of oRPC, as an answer with no clone source.
+  protocol over it, through `RPCLink`. The client treats an answer it cannot read as an answer with
+  no clone source.
 
 ## Constraints
 

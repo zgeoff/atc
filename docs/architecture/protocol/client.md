@@ -22,13 +22,16 @@ both at exact versions.
 `connectGateway({ url, token })` calls `<url>/rpc` and returns every procedure of the gateway's
 fleet contract ([the typed fleet API](../remote/fleet-api.md)). Each call sends the bearer token,
 and sends the contract's major version in the `x-atc-major` header. When `token` is a function, the
-client calls it before each call and each stream reconnect, so a short-lived token can renew. A
-dropped `events.stream` opens again after its last event id. The client retries only the stream, and
-only after a network error, `daemon_unavailable`, `connection_lost` or `timeout`. A second try gets
-the same answer to anything else, such as `bad_args`, `too_many_streams`, or a 401, which refused a
-token the client fetched just before the call. The entry uses only the oRPC library the package
-already depends on. An answer that oRPC did not write, such as one from a proxy, fails the call with
-the oRPC error code of its HTTP status.
+client calls it before each call and each stream reconnect, so a short-lived token can renew.
+
+A dropped `events.stream` opens again after its last event id. The client retries only the stream,
+and only after a network error, `daemon_unavailable`, `connection_lost` or `timeout`. A second try
+gets the same answer to anything else, such as `bad_args`, `too_many_streams`, or a 401, which
+refused a token the client fetched just before the call. The entry uses only the oRPC library the
+package already depends on. A refusal that oRPC did not write, such as one from a proxy, fails the
+call with the oRPC error code of its HTTP status. That error's `cause.response.status` holds the
+status, as it does for a 401. The client treats an answer with a successful status that oRPC did not
+write as a network error.
 
 `connect()` tries the computed socket path and then the path the daemon record holds. It never
 starts a daemon: it throws `no_daemon` with every path it tried when none answers. A connection to a
