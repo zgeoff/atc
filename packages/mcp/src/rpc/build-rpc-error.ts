@@ -1,4 +1,5 @@
 import { CACHED_EFFECT_REF_MARK } from '@atc/core';
+import { FLEET_ERROR_MAP } from '@atcx/contract';
 import { ORPCError } from '@orpc/server';
 import { findCodedError } from '../errors/find-coded-error';
 import { unwrapUncodedError } from '../errors/unwrap-uncoded-error';
@@ -16,7 +17,13 @@ export function buildRPCError(
   options: RPCErrorOptions = {},
 ): ORPCError<string, unknown> {
   const shown = unwrapUncodedError(error);
-  const code = findCodedError(error)?.code ?? 'internal';
+  const thrownCode = findCodedError(error)?.code;
+
+  const code =
+    thrownCode !== undefined && Object.hasOwn(FLEET_ERROR_MAP, thrownCode)
+      ? thrownCode
+      : 'internal';
+
   const message = shown instanceof Error ? shown.message : String(shown);
   const data = findCodedError(error)?.data ?? {};
 

@@ -374,6 +374,11 @@ test.each([
     new TypeError('the registry is closed'),
     { defined: true, code: 'internal', message: 'the registry is closed' },
   ],
+  [
+    'an error whose code the fleet contract does not declare',
+    Object.assign(new Error('no such file'), { code: 'ENOENT' }),
+    { defined: true, code: 'internal', message: 'no such file' },
+  ],
 ])('it answers a call whose caller throws %s with status 500', async (_label, thrown, json) => {
   const ctx = setupTest();
 
