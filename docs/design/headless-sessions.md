@@ -82,8 +82,8 @@ readonly turn?: number;
 
 A turn is one prompt run to its end. `session.submit` on a headless session starts the next turn,
 resuming the same agent session, and answers with that turn's number. A submit during a turn queues
-the text as the next turn's prompt; the daemon keeps one queued prompt per session and appends a
-later submit to it.
+its own turn: the daemon runs queued turns in order, one at a time, and each has its own number, end
+and usage. The daemon never merges two prompts into one turn.
 
 ```ts
 // `turn` defaults to the latest
@@ -208,8 +208,9 @@ a filter narrowed to the session's repo, and removes the grant when the imp goes
 - A session whose workspace has no GitHub repo gets no grant.
 - The provider never grants the secret without the repo filter.
 - With `skipPermissions` set, the target allows `permissionMode: 'skip'` for headless turns and the
-  skip flag for terminal spawns. With it unset, the daemon refuses both with
-  `unsupported_operation`.
+  skip flag for terminal spawns, only for a session that holds its repo-scoped grant. The daemon
+  refuses both with `unsupported_operation` when `skipPermissions` is unset or the session holds no
+  grant, a session with no GitHub repo among them.
 
 ### What a job queue calls
 
