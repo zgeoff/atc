@@ -10,21 +10,26 @@ releases two packages, each with its own version, changelog and tag:
 | the gateway federation | `@atc/gateway@<version>` | `packages/gateway/CHANGELOG.md` | each commit to `packages/gateway/` |
 
 Only the atc release ships files. The gateway binary ships with it, since it builds from the same
-commit, and reports the gateway's version. The `release` job in `main.yml` calls the shared
-release-please workflow of `zgeoff/tools` at the repo's sync tag, with its merge input off, so no
-workflow merges that PR. The run of the merge tags the release. Once the checks and the binaries job
-pass, its `release-assets` job calls the shared release-assets workflow of `zgeoff/tools`, which
-attaches the compiled binaries that this run built and tested, with their `SHA256SUMS`, to the
-release whose `@zgeoff/atc@` tag points at the run's commit. Its `homebrew-formula` job then pushes
-the Homebrew formula of that release's version, and its `publish` job sends `@atcx/contract` and
-`@atcx/client` to npm, from tarballs that the binaries job packed with no credential. No job builds
-either again, so a release ships the bytes the tests passed. When merges land together, one run can
-test a newer commit than the one the release tags. That run publishes the npm packages but attaches
-no binaries, so you recover the binaries as [Recovering a release](#recovering-a-release) says. The
+commit, and reports the gateway's version.
+
+The `release` job in `main.yml` calls the shared release-please workflow of `zgeoff/tools`, with its
+merge input off, so no workflow merges the release PR. The main run that follows the merge tags the
+release. Once the checks and the binaries job pass, that run's `release-assets` job calls the shared
+release-assets workflow of `zgeoff/tools`. The shared workflow attaches the binaries that this run
+built and tested, with their `SHA256SUMS`, to the release whose `@zgeoff/atc@` tag points at the
+run's commit. The
 [release-assets doc](https://github.com/zgeoff/tools/blob/main/docs/architecture/release-assets.md)
-in zgeoff/tools says how the shared workflow checks the files and which release gets them. The rest
-of this page covers what the automation does not: the one-time setup, how to cut a release, and how
-to recover a failed one.
+in zgeoff/tools says how it checks the files. The `homebrew-formula` job then pushes the Homebrew
+formula of that release's version. The `publish` job sends `@atcx/contract` and `@atcx/client` to
+npm, from tarballs that the binaries job packed with no credential. No job builds the binaries or
+the tarballs again, so a release ships the bytes the tests passed.
+
+When merges land together, a later push's run can replace the waiting run of the release merge. The
+later run then tags the merge commit, which is older than the commit it tested, and attaches no
+binaries. [Recovering a release](#recovering-a-release) says how to attach them.
+
+The rest of this page covers what the automation does not: the one-time setup, how to cut a release,
+and how to recover a failed one.
 
 ## One-time setup
 
