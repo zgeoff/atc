@@ -115,7 +115,7 @@ test('it writes no formula from a SHA256SUMS that differs from the digest the bu
 
   setupTest(root);
 
-  await expect(
+  expect(
     runFormulaUpdate({
       root,
       tapURL: git.upstream,
