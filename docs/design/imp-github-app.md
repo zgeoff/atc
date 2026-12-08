@@ -22,8 +22,9 @@ flowchart LR
 
 An auth profile gains the kind `github-app`, beside `custom`, `oauth` and `github`. When a session's
 agent entry selects a `github-app` profile, the imp provider grants its secret to the session's imp
-with a filter narrowed to the session's repo, and removes the grant when the imp goes. Today's
-`createGrant` in the imp client sends no filter, so add the filter to that call.
+with a filter narrowed to the session's repo, and removes the grant when the imp goes. A grant is
+the imp's, and every session on one imp shares it. Today's `createGrant` in the imp client sends no
+filter, so add the filter to that call.
 
 ```jsonc
 // atc config. …existing fields
@@ -46,6 +47,11 @@ with a filter narrowed to the session's repo, and removes the grant when the imp
 
 ## Constraints
 
+- A grant belongs to the imp, so its repo is the repo of the session that readied the imp. A child
+  session shares its parent's imp only when its repo is the same, and gets an imp of its own
+  otherwise.
+- A rebind always grants a `github-app` secret again with the imp's repo filter, even when the imp
+  holds it: the broker's `readGrants` gives grant names, not their filters.
 - The grant refuses `/graphql`, so `gh pr` and `gh issue` fail with 403 in a session; `gh api` on
   REST paths and git work.
 - A session whose workspace has no GitHub repo gets no grant.

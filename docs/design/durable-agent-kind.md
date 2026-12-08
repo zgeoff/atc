@@ -60,10 +60,8 @@ Part 3 can ship after part 1, in either order with part 2.
   "pi": {
     "kind": "pi",
     "model": "anthropic/claude-opus-5-5",
-    "auth": {
-      "profiles": ["claude"],
-      "placeholderEnv": { "ANTHROPIC_OAUTH_TOKEN": "<a value with the subscription token prefix>" }
-    }
+    "auth": { "profiles": ["claude"] }, // on a target with a broker
+    "apiKeyHelper": "~/.local/bin/claude-token" // on any other target, the local one included
   }
 }
 ```
@@ -75,17 +73,27 @@ Part 3 can ship after part 1, in either order with part 2.
   model, so the `pi` adapter refuses a spawn when neither sets one, with `invalid_params`. `effort`
   sets pi's thinking level: `off`, `low`, `medium`, `high` or `xhigh`. The agent list's
   `spawnOptions` reports both as supported for `pi`.
-- The host takes three providers, each with its key as a broker placeholder:
+- The host takes three providers. The `pi` adapter picks the variable from the selected profile's
+  host and header, and sets its value itself, as atc does for every placeholder; an entry sets no
+  `placeholderEnv`:
 
-  | Provider                | Placeholder variable    | Header the broker sets                       |
-  | ----------------------- | ----------------------- | -------------------------------------------- |
-  | Anthropic, subscription | `ANTHROPIC_OAUTH_TOKEN` | `authorization`, bearer                      |
-  | Anthropic, API key      | `ANTHROPIC_API_KEY`     | `x-api-key`, raw                             |
-  | OpenAI, API key         | `OPENAI_API_KEY`        | `authorization`, bearer, on `api.openai.com` |
+  | Provider                | Profile's host and header                    | Variable                |
+  | ----------------------- | -------------------------------------------- | ----------------------- |
+  | Anthropic, subscription | `api.anthropic.com`, `authorization`, bearer | `ANTHROPIC_OAUTH_TOKEN` |
+  | Anthropic, API key      | `api.anthropic.com`, `x-api-key`, raw        | `ANTHROPIC_API_KEY`     |
+  | OpenAI, API key         | `api.openai.com`, `authorization`, bearer    | `OPENAI_API_KEY`        |
 
-- The `pi` adapter refuses an `ANTHROPIC_OAUTH_TOKEN` placeholder without the subscription token
-  prefix, when the daemon loads the config. pi-ai sends any other value as an API key, and only a
-  value with that prefix takes pi-ai's OAuth path, whose bearer header the broker overwrites.
+- The adapter's placeholder for `ANTHROPIC_OAUTH_TOKEN` starts with the subscription token prefix:
+  pi-ai sends any other value as an API key, and only a value with that prefix takes pi-ai's OAuth
+  path, whose bearer header the broker overwrites.
+- Auth follows the gateway rule in the
+  [brokered gateways guide](../guides/configuration/brokered-gateways.md): on a target with a
+  broker, the session takes the broker's credential; on any other target, `apiKeyHelper` runs on the
+  daemon's machine, and the daemon passes its output to the turn's process alone, in the model's
+  provider's variable: `ANTHROPIC_OAUTH_TOKEN` for a value with the subscription token prefix,
+  `ANTHROPIC_API_KEY` for another Anthropic value, and `OPENAI_API_KEY` for an OpenAI model. An
+  entry with `auth` and no `apiKeyHelper` runs only on a broker target, and is refused elsewhere
+  with `auth_target_unsupported`.
 - The `pi` adapter refuses a model from pi-ai's `openai-codex` provider with
   `unsupported_operation`. That provider signs in to a ChatGPT plan from an OAuth store, sends no
   request with a plain key, and sends the account ID it decodes from its token in a header. Behind a
@@ -327,10 +335,11 @@ readonly readTranscript?: (session: SessionID) => Promise<readonly FullTranscrip
   a shared file left in its free pages until a `VACUUM`. A session's file holds only its own
   conversations, so the storage server limits a guest by the file it opens. One file per daemon
   would save open handles and give one place to back up; the idle close keeps the handles few.
-- **The host runs as `atc pi-host`, from code in the `pi` adapter's package.** The guest already has
-  atc at the daemon's version, readied for every remote session, so the host and the storage server
-  always share one pi-durable version. A separate host binary would need its own readying and its
-  own version check.
+- **The host runs as `atc pi-host`, from code in the `pi` adapter's package.** The daemon installs
+  atc in the guest for a `pi` turn, as the
+  [headless capability](./headless-sessions.md#the-headless-capability) says, at the daemon's own
+  version, so the host and the storage server always share one pi-durable version. A separate host
+  binary would need its own readying and its own version check.
 - **A per-turn token, not only the newest connection.** nixie's spike stopped a stale guest by
   answering only the newest connection. The token also refuses a host that outlived a turn the
   daemon has already ended, even when it reconnects first.

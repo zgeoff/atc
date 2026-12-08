@@ -41,8 +41,8 @@ flowchart LR
 | 4     | `startProcess` on the imp provider, which turns on `headless` for imp targets          |
 | 5     | `skills` and a typed `permissionMode` on the agent entry and the spawn, in either mode |
 
-Each part ships alone. Parts 1 and 2 work on the local target with today's in-process runner. Part 3
-replaces that runner on every target.
+Each part merges alone, and the five release together in one atc major. Parts 1 and 2 work on the
+local target with today's in-process runner. Part 3 replaces that runner on every target.
 
 ## Contracts
 
@@ -90,9 +90,8 @@ readonly turn?: number; // the turn the call started, when the adapter reports t
   agent list's `spawnOptions` lists each agent's names as the option's `values`.
 - Turns come from the adapter, not the mode. An adapter that reports where a turn starts and ends,
   such as Claude through its hooks, numbers the turns of its sessions in either mode, and spawn and
-  submit answer with `turn`. A terminal turn has a number and a state; only a headless turn has an
-  `end` with a result, output and usage. Someone typing into a terminal session starts a turn atc
-  didn't submit, so a submit's turn can queue behind it.
+  submit answer with `turn`. Someone typing into a terminal session starts a turn atc didn't submit,
+  and that turn takes the next number, so a submit's turn can queue behind it.
 - A headless spawn needs a non-empty `prompt`.
 - An idempotency key works for a headless spawn as for any spawn: a resend returns the same session
   and starts no second turn.
@@ -116,11 +115,12 @@ const answer = await fleet.session.get({ session: 's_7f2c', turn: 1 });
 // @atcx/contract, sessions. Shared by the get answer and the turn.ended event.
 type TurnState = 'running' | 'queued' | 'ended';
 interface Turn {
-  readonly number: number; // 1 for the spawn's prompt, then +1 per submit
+  readonly number: number; // 1 for the spawn's prompt, then +1 per turn, submitted or typed
   readonly state: TurnState;
   readonly end: TurnEnd | null; // null until state is 'ended'
 }
 type TurnEnd =
+  | { readonly kind: 'done' } // a terminal turn: the agent stopped and waits; no result or usage
   | {
       readonly kind: 'result';
       readonly result: string;
@@ -143,7 +143,8 @@ interface TurnUsage {
   readonly outputTokens: number;
   readonly cacheReadTokens: number;
   readonly cacheWriteTokens: number;
-  readonly costUsd: number | null; // null when the harness reports none, as Codex never does
+  readonly costUsd: number | null; // the harness's list price for the tokens, never a charge; null
+  // when the harness reports none, as Codex never does
   readonly turns: number | null; // the agent's model rounds in this turn; null for Codex
   readonly durationMs: number; // the turn's process, start to exit, timed by the daemon
   readonly models: Readonly<Record<string, TurnUsage>>; // per model; empty for Codex, which gives none
@@ -151,7 +152,9 @@ interface TurnUsage {
 ```
 
 The `get` params gain an optional `turn`, and the answer gains `turn: Turn | null`: the turn asked
-for, or the latest, and null on a `pty` session. The event trail gains one event:
+for, or the latest, and null on a session whose adapter reports no turns. A headless turn ends
+`result` or `failed`; a terminal turn ends `done` or `failed`. The event trail gains one event, for
+turns in either mode:
 
 ```ts
 // @atcx/contract, daemon events. …existing kinds
@@ -210,6 +213,8 @@ interface TurnPlan {
   readonly args: readonly string[];
   readonly env: Readonly<Record<string, string>>; // laid over the harness environment
   readonly stdin: string; // written whole, then closed
+  readonly files: GuestSpawnPlan['files']; // such as the skills plugin folder or a schema file
+  readonly admission: SpawnPlan['admission']; // the broker admission, as a terminal spawn's
 }
 interface TurnReader {
   // Pure over the lines so far. Returns nothing for a line that changes nothing.
@@ -229,7 +234,9 @@ interface ProcessSpec {
   readonly args: readonly string[];
   readonly cwd: string;
   readonly env: Readonly<Record<string, string>>;
+  readonly withheldEnv: readonly string[]; // as spawnHarness takes it
   readonly stdin: string;
+  // …and the broker fields `buildBrokerSpec` gives a terminal spawn, from the plan's admission
 }
 interface ProcessHandle {
   readonly onLine: (listener: (line: string) => void) => void; // stdout, split on newlines
@@ -264,13 +271,19 @@ for all four.
 - Claude's `--plugin-dir` also carries the entry's and the spawn's `pluginDirs`.
 - Codex resumes through its `exec resume` subcommand, which takes no `--sandbox`, so the Codex
   adapter sets the sandbox on a resumed turn with `-c sandbox_mode=…`.
-- The Codex adapter writes `outputSchema` to a file in the session's scratch for `--output-schema`.
+- The Codex adapter puts `outputSchema` in `plan.files`, and passes that file's path to
+  `--output-schema`.
 - The Grok reader reads a `total_cost_usd` of 0 as no cost, `null`, because Grok writes 0 for an
   unknown cost.
 - An agent error ends the turn `failed` with `agent_error`, and `detail` carries the harness's
   subtype or message.
+- The daemon readies the target for a turn through the guest setup a terminal spawn uses: it
+  prepares the host, runs the adapter's auth check, and writes `plan.files` into the session's guest
+  folder. It installs atc in the guest when the adapter has `planGuestSpawn` or its turn command is
+  atc's own, as pi's is.
 - The daemon builds the harness environment for a turn as it does for a terminal spawn, the auth and
-  the withheld variables included, and lays `plan.env` over it.
+  the withheld variables included, lays `plan.env` over it, and passes the broker admission, so impd
+  requires the broker for the turn's process as it does for a terminal harness.
 - The local provider implements `startProcess` with a child process, and the imp provider through
   its exec channel to the guest.
 - The daemon runs no agent loop: each turn's process runs it. When a harness's own command has no
@@ -291,15 +304,16 @@ as it does now.
 ```
 
 - A session gets the agent entry's skills and the spawn's, in that order.
-- The Claude adapter builds one plugin folder in the session's scratch whose `skills` folder links
-  each skill folder, and passes it with `--plugin-dir`, in either mode. Claude has no flag that
-  loads a skill folder, and a plugin folder with only a `skills` folder needs no manifest.
+- The Claude adapter builds one plugin folder in the session's guest folder, through `plan.files` in
+  headless mode and the guest spawn plan in a terminal, whose `skills` folder holds each skill
+  folder, and passes it with `--plugin-dir`, in either mode. Claude has no flag that loads a skill
+  folder, and a plugin folder with only a `skills` folder needs no manifest.
 - The pi host loads each skill folder with pi's coding agent's skill loader, and puts them in the
   run's system prompt, as the [durable agent kind](./durable-agent-kind.md#the-tools) says.
 - The Codex adapter gives each session that sets `skills` its own `CODEX_HOME`, in the session's
-  scratch. Its `skills` folder links the owner's skills and the session's, and its `auth.json` and
-  `config.toml` link the owner's. The session keeps that home for life, so `codex exec resume` finds
-  its thread there.
+  guest folder. Its `skills` folder links the owner's skills and the session's, and its `auth.json`
+  and `config.toml` link the owner's. The session keeps that home for life, so `codex exec resume`
+  finds its thread there.
 - The Grok adapter does the same with `GROK_HOME`, linking the owner's `auth.json` and
   `config.toml`. Grok's `--plugin-dir` exists only on `grok agent stdio`, not on `grok -p`.
 - An adapter whose harness reads no skills refuses `skills` with `unsupported_operation`.
@@ -366,8 +380,10 @@ boxxy's worker port is the case this design is built for:
 - A `turn.ended` with `kind: 'result'` is the attempt's outcome: `output` parsed by the step's
   schema, and `usage` as the attempt's own totals, since one turn is one attempt.
 - A session the daemon no longer lists reads as gone.
-- `session.submit` takes an `idempotencyKey`, so a resent continue starts one turn. This is a new
-  optional input field.
+- `session.submit` takes an `idempotencyKey`, so a resent continue starts one turn. Its procedure
+  meta sets `keyed: true`, so the gateway binds the key as it does a spawn's, and the daemon writes
+  the turn's number, prompt and key in one store write before it answers; a resend with the same key
+  answers that turn.
 
 ## Constraints
 
@@ -387,11 +403,17 @@ boxxy's worker port is the case this design is built for:
 - A Claude result with subtype `success` and `is_error: true` ends the turn `failed` with
   `agent_error`.
 - The daemon refuses an `outputSchema` that is not a JSON Schema draft-07 object, with
-  `invalid_params`. The CLI exits before any result on draft 2020-12 or a top-level union.
-- A daemon restart ends a running turn `process_lost`. Restore brings a headless session back as
-  headless, with no terminal, and starts no turn; the next submit resumes the agent session.
-- The fleet row records the session's `mode` and its `permissionMode`, so restore brings the session
-  back as it was.
+  `invalid_params`. The CLI exits before any result on draft 2020-12 or a top-level union, so a
+  program with a union of outcomes wraps it in one property of an object, and reads `output` back
+  through that property.
+- A daemon restart ends every unfinished turn, running or queued, `process_lost`. Restore brings a
+  headless session back as headless, with no terminal, and starts no turn; the next submit resumes
+  the agent session.
+- A stop or a kill ends the running turn and every queued turn `failed` with `stopped`. A forget
+  drops the session's turns with it.
+- The fleet row records the session's `mode` and its effective options (`model`, `effort`, `tools`,
+  `skills`, `permissionMode` and `outputSchema`), so a restore brings the session back as it was and
+  each turn runs under the options the spawn set.
 - Every option applies the same on every target. The daemon never drops a flag from an entry's
   `args` because of the target, and refuses a headless turn only when the target's provider lacks
   what the adapter's headless capability needs: `startProcess` for every adapter, and `relay` too
@@ -399,13 +421,17 @@ boxxy's worker port is the case this design is built for:
   [Claude subscription guide](../guides/configuration/claude-subscription.md) that say atc drops
   `--permission-mode` from an imp session's `args` and refuses a headless turn on every imp.
 - An adapter with a headless capability and no `planSpawn` is valid; the daemon refuses `adopt` and
-  a `pty` spawn for it.
+  a `pty` spawn for it. The agent list's `capabilities` gain `headless`, and `spawn` means a
+  terminal spawn, so an adapter with no `planSpawn` reports `spawn: false` and the TUI's picker,
+  which offers only agents with `spawn`, never offers it.
 - The daemon allows eject on a session whose adapter has a headless capability, and the first
   headless turn resumes the terminal's agent session.
 - The daemon keeps each turn's end with the session, and `session.get` answers the turn it names, or
   the latest.
-- `bun run check:contract-compat` passes: every new input field is optional, and every new answer
-  field is added.
+- This design ships as one atc major version. The contract major goes up, so the build PR's title
+  marks the change breaking for `check:contract-compat`. The daemon refuses a client on the old
+  major, as it does today, so the daemon, the gateway, the TUI, the MCP server and every
+  `@atcx/client` user, boxxy's worker among them, move to the new major together.
 
 ## Builder decides
 
