@@ -5,11 +5,14 @@
 A program that hands work to an agent, such as a job queue, needs a session it can start with a
 prompt, follow to a typed result, and stop. Today a headless session exists only by ejecting a live
 terminal session, and only on the daemon's own host. The fleet contract can't start one. Its turn
-can stay `working` forever, and its result is a string with no usage. This design makes headless a
-spawn mode of the fleet contract. Each turn runs in a runner process that any execution target can
-start, imps included, and ends with a typed outcome and its usage. The design also gives a session
-on an imp a GitHub App token for one repo, through the imp broker, which is what lets imp sessions
-skip permission prompts.
+can stay `working` forever, and its result is a string with no usage.
+
+This design makes headless a capability of a harness adapter, beside the terminal one it has today.
+The headless capability returns the command that runs one turn, and a reader for that harness's own
+output stream. The daemon starts the command through the execution provider, on any target, imps
+included, and keeps each turn and its typed end. Each session's agent also gets its skills and a
+typed permission mode, in either mode. A session on an imp gets a token for its own repo from
+[a GitHub App token per imp session](./imp-github-app.md).
 
 [A durable agent kind](./durable-agent-kind.md) builds on this design. Once the owner approves it,
 build each part below from it. Read [sessions](../architecture/daemon/sessions.md#headless-handoff)
@@ -21,24 +24,25 @@ program calls the fleet contract and not the MCP tools.
 flowchart LR
   program[program] -->|"session.spawn mode headless"| gateway[gateway]
   gateway --> daemon[daemon]
+  daemon -->|"planTurn"| adapter[harness adapter]
   daemon -->|"startProcess"| provider[execution provider]
-  provider --> runner["runner: atc headless-run"]
-  runner -->|"one JSON event per line"| daemon
+  provider --> harness["the harness's own command, such as claude -p"]
+  harness -->|"its own JSON lines, read by the adapter"| daemon
   daemon -->|"turn.ended event, session.get"| program
 ```
 
 ## Parts
 
-| Order | Part                                                                                  |
-| ----- | ------------------------------------------------------------------------------------- |
-| 1     | the turn rules: one end per turn, an end on a stream with no result, usage in the end |
-| 2     | headless spawn, the turn answer and the `turn.ended` event in the fleet contract      |
-| 3     | the runner process, `atc headless-run`, started through the provider's `startProcess` |
-| 4     | `startProcess` on the imp provider, which turns on `headless` for imp targets         |
-| 5     | a GitHub App grant per imp session, and skip-permissions on imp targets that hold one |
+| Order | Part                                                                                   |
+| ----- | -------------------------------------------------------------------------------------- |
+| 1     | the turn rules: one end per turn, an end on a stream with no result, usage in the end  |
+| 2     | headless spawn, the turn answer and the `turn.ended` event in the fleet contract       |
+| 3     | the headless capability on the adapter, Claude's on `claude -p`, run by `startProcess` |
+| 4     | `startProcess` on the imp provider, which turns on `headless` for imp targets          |
+| 5     | `skills` and a typed `permissionMode` on the agent entry and the spawn, in either mode |
 
 Each part ships alone. Parts 1 and 2 work on the local target with today's in-process runner. Part 3
-moves the runner out of the daemon process on every target.
+replaces that runner on every target.
 
 ## Contracts
 
@@ -57,23 +61,26 @@ const { session } = await fleet.session.spawn({
   prompt: 'Fix the failing parser test, then reply with the outcome.',
   outputSchema: { type: 'object', properties: { fixed: { type: 'boolean' } }, required: ['fixed'] },
   tools: ['Read', 'Edit', 'Bash'],
-  pluginDirs: ['/work/skills/verify'],
+  skills: ['/work/skills/verify'],
+  permissionMode: 'bypassPermissions',
   idempotencyKey: 'attempt-01HZX4',
 });
 // → { session: { id: 's_7f2c', mode: 'headless', state: 'working', … }, turn: 1 }
 
-// @atcx/contract, the daemon's and the fleet's session.spawn params. …existing fields, among
-// them `pluginDirs`, which a headless spawn honours as a terminal spawn does
+// @atcx/contract, the daemon's and the fleet's session.spawn params. …existing fields
 readonly mode?: 'pty' | 'headless'; // default 'pty'; a FEATURE_INPUT_FIELDS entry
 readonly outputSchema?: JsonSchema; // headless only; the turn's outcome must match it
 readonly tools?: readonly string[]; // any mode; the agent's whole built-in tool inventory
+readonly skills?: readonly string[]; // any mode; skill folders, each holding a SKILL.md
+readonly permissionMode?: PermissionMode; // any mode; wins over the agent entry's
 
 // @atcx/contract, the session.spawn and session.submit answers. …existing fields
 readonly turn?: number; // the turn the call started, when the adapter reports turns
 ```
 
 - The daemon refuses `mode: 'headless'` with `unsupported_operation` when the agent's adapter has no
-  headless runner or the target lacks the `headless` capability. The error's `problem` names which.
+  headless capability or the target lacks the `headless` capability. The error's `problem` names
+  which.
 - The daemon refuses `outputSchema` on a `pty` spawn with `invalid_params`. Only a headless turn
   ends in a result a schema can check: Claude's `--json-schema` works only with `--print`, and
   Codex's `--output-schema` only on `exec`.
@@ -126,15 +133,15 @@ type TurnEnd =
     };
 type TurnFailure =
   | 'agent_error' // the agent's own error result, such as max turns or a structured-output retry
-  | 'no_result' // the stream ended with no result message
+  | 'no_result' // the stream ended with no result
   | 'stopped' // a kill or a stop ended the turn
-  | 'runner_lost'; // the runner process died, or the daemon restarted under it
+  | 'process_lost'; // the turn's process died, or the daemon restarted under it
 interface TurnUsage {
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly cacheReadTokens: number;
   readonly cacheWriteTokens: number;
-  readonly costUsd: number | null; // null when the agent reports none
+  readonly costUsd: number | null; // null when the agent reports none, as Codex doesn't
   readonly turns: number; // the agent's own model turns inside this turn
   readonly durationMs: number;
   readonly models: Readonly<Record<string, TurnUsage>>; // per model, as the agent reports it
@@ -149,30 +156,64 @@ for, or the latest, and null on a `pty` session. The event trail gains one event
 { kind: 'turn.ended', session: SessionID, turn: number, end: TurnEnd }
 ```
 
-### The runner
+### The headless capability
 
-`atc headless-run` is a subcommand of the atc binary, which the guest atc already carries on an imp.
-It reads one request as JSON on stdin, runs one turn through the agent's harness, and writes one
-JSON event per line on stdout. It exits 0 after it writes `end`, and non-zero only on a crash.
+An adapter has a terminal capability, `planSpawn`, which gives the command a PTY runs, and may have
+a headless capability, which gives the command for one turn and reads that command's output. Both
+work from the same agent entry, so a session's config, plugins, auth and transcript are the same in
+either mode, and eject moves one agent session from a terminal to headless turns.
 
 ```ts
-// plugin-api. The request the daemon writes, and the events the runner prints.
-interface RunnerRequest {
-  readonly harness: string; // 'claude'; the durable kind adds 'pi'
+// The daemon, for each turn. The same on every target.
+const request = { cwd, prompt, resume, outputSchema, tools, skills, permissionMode, priorTotals };
+const plan = adapter.headless.planTurn(request);
+// → { bin: 'claude', args: ['-p', '--output-format', 'stream-json', '--verbose',
+//      '--resume', '0d6f…', '--json-schema', '{…}', '--tools', 'Read,Edit,Bash',
+//      '--plugin-dir', '<scratch>/skills-plugin', '--permission-mode', 'bypassPermissions'],
+//    env: { … }, stdin: 'Fix the failing…' }
+const reader = adapter.headless.createTurnReader(request);
+const process = provider.startProcess({ host, cwd, ...plan, env: { ...harnessEnv, ...plan.env } });
+process.onLine((line) => {
+  for (const reading of reader.readLine(line)) {
+    // { kind: 'started', agentSessionID } → kept with the session for the next resume
+    // { kind: 'output', text } → the screen and the trail
+    // { kind: 'end', end } → the turn's end
+  }
+});
+
+// plugin-api, AgentAdapter. …existing fields; `headlessRunner` and its request, events and
+// handle types go
+readonly planSpawn: ((opts: SpawnOptions, session?: SessionID) => SpawnPlan) | null; // null: no terminal
+readonly headless: HeadlessCapability | null; // null: no headless turns
+
+interface HeadlessCapability {
+  readonly planTurn: (request: TurnRequest) => TurnPlan; // pure
+  readonly createTurnReader: (request: TurnRequest) => TurnReader;
+}
+interface TurnRequest {
   readonly cwd: string;
   readonly prompt: string;
   readonly resume?: AgentSessionID;
-  readonly priorTotals?: TurnUsage; // the session's previous result's totals, subtracted on resume
   readonly outputSchema?: JsonSchema;
   readonly tools?: readonly string[];
-  readonly pluginDirs: readonly string[]; // the agent entry's and the spawn's
-  readonly model?: string;
-  readonly effort?: string;
-  readonly permissionMode: 'default' | 'skip'; // 'skip' only on a target that allows it, part 5
+  readonly skills: readonly string[]; // the agent entry's and the spawn's
+  readonly permissionMode?: PermissionMode; // the spawn's, else the agent entry's
+  readonly priorTotals?: TurnUsage; // the session's previous result's totals, for the subtraction
+  // …the adapter's own spawn options, such as Claude's `pluginDirs`
 }
-type RunnerEvent =
+interface TurnPlan {
+  readonly bin: string;
+  readonly args: readonly string[];
+  readonly env: Readonly<Record<string, string>>; // laid over the harness environment
+  readonly stdin: string; // written whole, then closed
+}
+interface TurnReader {
+  // Pure over the lines so far. Returns nothing for a line that changes nothing.
+  readonly readLine: (line: string) => readonly TurnReading[];
+}
+type TurnReading =
   | { readonly kind: 'started'; readonly agentSessionID: AgentSessionID }
-  | { readonly kind: 'output'; readonly text: string } // rendered for the screen and the trail
+  | { readonly kind: 'output'; readonly text: string }
   | { readonly kind: 'end'; readonly end: TurnEnd };
 
 // plugin-api, ExecutionProvider. …existing fields
@@ -180,10 +221,11 @@ type RunnerEvent =
 readonly startProcess?: (spec: ProcessSpec) => ProcessHandle;
 interface ProcessSpec {
   readonly host: string;
-  readonly argv: readonly string[];
+  readonly bin: string;
+  readonly args: readonly string[];
   readonly cwd: string;
-  readonly env: Readonly<Record<string, string>>; // built as a harness's environment is
-  readonly stdin: string; // written whole, then closed
+  readonly env: Readonly<Record<string, string>>;
+  readonly stdin: string;
 }
 interface ProcessHandle {
   readonly onLine: (listener: (line: string) => void) => void; // stdout, split on newlines
@@ -192,42 +234,69 @@ interface ProcessHandle {
 }
 ```
 
-The local provider implements `startProcess` with a child process, and the imp provider through its
-exec channel to the guest. The adapter's `headlessRunner` becomes a function that builds the
-`RunnerRequest`; the daemon starts the process and reads the events, the same way on every target.
+- The Claude adapter's turn is `claude -p --output-format stream-json --verbose`, with the prompt on
+  stdin, and `--resume`, `--json-schema`, `--tools`, `--plugin-dir`, `--permission-mode`, `--model`
+  and `--effort` as the request and the agent entry give them. `--plugin-dir` carries the entry's
+  and the spawn's `pluginDirs`, and the skills folder below. Its reader takes `agentSessionID` from
+  the first line's `session_id`, and the end from the one `result` line: `result`,
+  `structured_output`, `modelUsage`, `total_cost_usd`, `num_turns`, `duration_ms`, `is_error` and
+  the error subtypes.
+- The Claude adapter always passes `--tools`, since the default inventory is wide.
+- The daemon builds the harness environment for a turn as it does for a terminal spawn, the auth and
+  the withheld variables included, and lays `plan.env` over it.
+- The local provider implements `startProcess` with a child process, and the imp provider through
+  its exec channel to the guest.
+- The daemon carries no agent SDK. When a harness's own command has no stream that carries a turn's
+  end, ship a small host command inside its adapter's package, as the
+  [durable agent kind](./durable-agent-kind.md#the-pi-host) does for pi.
 
-### A GitHub App token per imp session
+### Skills and plugins
 
-The imp broker holds a GitHub App's private key as a `github-app` secret and mints installation
-tokens itself. A guest never holds the token: the broker sets it on requests to the hosts of the
-`github` preset. A grant can be narrowed to methods and paths.
-
-When an imp target names a GitHub App secret, the imp provider grants it to each session's imp with
-a filter narrowed to the session's repo, and removes the grant when the imp goes. Today's
-`createGrant` in the imp client sends no filter, so part 5 adds the filter to that call:
+A skill is a folder holding a `SKILL.md`, in one format that Claude, Codex and pi all read. A plugin
+is one harness's own extension bundle, such as a Claude plugin or a Codex plugin from a marketplace.
+`skills` is a spawn option and an agent-entry field for every adapter; `pluginDirs` stays the Claude
+adapter's own option, which the agent list marks unsupported for every other agent, as it does now.
 
 ```jsonc
-// atc config, an imp target. …existing fields
-"githubApp": {
-  "secret": "fleet-app", // the github-app secret's name in impd
-  "skipPermissions": true // allow permissionMode 'skip' on this target
-}
+// atc config, an agent entry. …existing fields
+"skills": ["~/skills/verify", "~/skills/code-style"]
 ```
 
-- The provider grants the secret only for the session's own repo, with these paths and no `methods`,
-  since git needs GET and POST and the REST API needs PATCH and DELETE too:
-  `/repos/<owner>/<repo>/**`, `/<owner>/<repo>.git/**`, `/<owner>/<repo>/info/refs`,
-  `/<owner>/<repo>/git-upload-pack` and `/<owner>/<repo>/git-receive-pack`. The owner and repo are
-  written exactly as the session's remote URL writes them. One filter covers every host of the
-  `github` preset.
-- The grant refuses `/graphql`, so `gh pr` and `gh issue` fail with 403 in a session; `gh api` on
-  REST paths and git work.
-- A session whose workspace has no GitHub repo gets no grant.
-- The provider never grants the secret without the repo filter.
-- With `skipPermissions` set, the target allows `permissionMode: 'skip'` for headless turns and the
-  skip flag for terminal spawns, only for a session that holds its repo-scoped grant. The daemon
-  refuses both with `unsupported_operation` when `skipPermissions` is unset or the session holds no
-  grant, a session with no GitHub repo among them.
+- A session gets the agent entry's skills and the spawn's, in that order.
+- The Claude adapter builds one plugin folder in the session's scratch whose `skills` folder links
+  each skill folder, and passes it with `--plugin-dir`, in either mode. Claude has no flag that
+  loads a skill folder, and a plugin folder with only a `skills` folder needs no manifest.
+- The pi host loads each skill folder with pi's coding agent's skill loader, and puts them in the
+  run's system prompt, as the [durable agent kind](./durable-agent-kind.md#the-pi-host) says.
+- The Codex adapter refuses `skills` with `unsupported_operation`. Codex reads skills only from
+  `$CODEX_HOME/skills` and a repo's `.agents/skills`, which other sessions share.
+- An adapter whose harness reads no skills refuses `skills` with `unsupported_operation`.
+- The agent list's `spawnOptions` reports, for each agent, whether it takes `skills`, `tools`,
+  `permissionMode` and `outputSchema`, as it does now for `pluginDirs`.
+
+### The permission mode
+
+```jsonc
+// atc config, an agent entry. …existing fields
+"permissionMode": "bypassPermissions"
+```
+
+```ts
+// @atcx/contract. The spawn option above and the agent entry's field share it.
+type PermissionMode = 'default' | 'acceptEdits' | 'plan' | 'auto' | 'dontAsk' | 'bypassPermissions';
+```
+
+- The spawn's `permissionMode` wins over the agent entry's. When neither sets one, the adapter reads
+  the harness's own config as today, such as `--permission-mode` in the entry's args or Claude's
+  settings `defaultMode`.
+- Each adapter maps the mode to its harness, in either mode: Claude to `--permission-mode`, which
+  replaces any `--permission-mode` in the entry's args; Codex `default` to no flag and
+  `bypassPermissions` to `--dangerously-bypass-approvals-and-sandbox`.
+- An adapter refuses a mode its harness can't honour, such as `plan` on Codex, with
+  `unsupported_operation`. The error's `problem` names the mode and the harness. The daemon checks
+  an agent entry's mode when it loads the config, and a spawn's when it spawns.
+- The session's descriptor shows the mode the session runs under, as the screen's permission mode
+  does today.
 
 ### What a job queue calls
 
@@ -252,30 +321,30 @@ boxxy's worker port is the case this design is built for:
 
 ## Constraints
 
-- A turn ends once. The first `end` event, or the runner's exit without one, ends it; the daemon
-  records any later event in its log and changes nothing.
-- A turn the daemon killed, for a stop or a kill, ends `failed` with `stopped`. Any other runner
-  exit without an `end` ends the turn `failed` with `no_result` when it exited 0, and `runner_lost`
-  otherwise.
+- A turn ends once. The reader's first `end`, or the process's exit without one, ends it; the daemon
+  records any later reading in its log and changes nothing.
+- A turn the daemon killed, for a stop or a kill, ends `failed` with `stopped`. Any other exit
+  without an `end` ends the turn `failed` with `no_result` when the process exited 0, and
+  `process_lost` otherwise.
 - A turn's `result` string keeps today's 16,384-byte cap for display. Its `output` is stored whole
   up to 1 MiB; a larger output ends the turn `failed` with `agent_error`.
-- `usage` comes from the agent's own result message, and never from an estimate. The runner takes
-  tokens from `modelUsage`, which counts subagents. On a resumed session, the SDK's `modelUsage` and
-  `total_cost_usd` cover every earlier query, an aborted one included, so the turn's `usage` is the
-  result's totals less the totals of the session's previous result, which the daemon keeps with the
-  session and passes in the runner request.
-- A result with subtype `success` and `is_error: true` ends the turn `failed` with `agent_error`.
-- The runner always passes `tools` to the SDK; the SDK's default inventory is wide.
+- `usage` comes from the agent's own result, and never from an estimate. The Claude reader takes
+  tokens from `modelUsage`, which counts subagents. On a resumed session, Claude's `modelUsage` and
+  `total_cost_usd` cover every earlier turn, an aborted one included, so the turn's `usage` is the
+  result's totals less `priorTotals`, the totals of the session's previous result, which the daemon
+  keeps with the session.
+- A Claude result with subtype `success` and `is_error: true` ends the turn `failed` with
+  `agent_error`.
 - The daemon refuses an `outputSchema` that is not a JSON Schema draft-07 object, with
   `invalid_params`. The CLI exits before any result on draft 2020-12 or a top-level union.
-- A daemon restart ends a running turn `runner_lost`. Restore brings a headless session back as
+- A daemon restart ends a running turn `process_lost`. Restore brings a headless session back as
   headless, with no terminal, and starts no turn; the next submit resumes the agent session.
-- The fleet row records the session's `mode`, so restore can tell a headless session from a terminal
-  one.
-- A headless session never needs `planSpawn`. An adapter with a headless runner and no terminal form
-  is valid; the daemon refuses `adopt` and a `pty` spawn for it.
-- A grant the provider makes for a session is removed when the session's imp is destroyed, and a
-  grant left by a crash is removed at the next start of that imp.
+- The fleet row records the session's `mode` and its `permissionMode`, so restore brings the session
+  back as it was.
+- An adapter with a headless capability and no `planSpawn` is valid; the daemon refuses `adopt` and
+  a `pty` spawn for it.
+- The daemon allows eject on a session whose adapter has a headless capability, and the first
+  headless turn resumes the terminal's agent session.
 - The daemon keeps each turn's end with the session, and `session.get` answers the turn it names, or
   the latest.
 - `bun run check:contract-compat` passes: every new input field is optional, and every new answer
@@ -283,51 +352,63 @@ boxxy's worker port is the case this design is built for:
 
 ## Builder decides
 
-- How the runner renders SDK messages into `output` lines.
-- The names of internal helpers, and how the daemon parses runner lines.
+- How each reader renders its harness's lines into `output` text.
+- The names of internal helpers, and where in the daemon the turn loop lives.
 - The `JsonSchema` type's source, as long as the contract package keeps no new dependency.
-- Test layout, and whether the stub headless runner becomes a stub runner process.
+- Test layout, and whether the stub adapter's headless capability runs a stub command.
 
 ## Decisions
 
 - Programs reach headless sessions through the fleet contract, which `@atcx/client/gateway` serves
   ([decision 0004](../decisions/0004-programs-reach-the-gateway-through-a-typed-api.md)).
-- The order is the typed contract first, then headless, then headless on imps, then the
+- Build the typed contract first, then headless, then headless on imps, then the
   [durable agent kind](./durable-agent-kind.md).
-- An imp session gets its GitHub access from a GitHub App through the imp broker. An imp target may
-  skip permission prompts only when each session's grant is scoped to its own repo.
+- Headless is a capability of a harness adapter, beside its terminal capability. A harness with only
+  headless turns, such as pi, is one more adapter.
+- A harness's permission mode is set on the agent entry or the spawn, never on the target, and has
+  no tie to GitHub access.
 
 ## Designer's calls and assumptions
 
-- **The runner is a process, on every target.** One path for local and remote keeps the daemon free
-  of agent SDKs, and an imp can run a turn only in the guest. The in-process runner goes once part 3
-  ships.
-- **The runner reuses the guest atc binary.** The imp provider already installs it, so no new
-  artefact ships to the guest.
+- **One adapter per harness, with both capabilities; no `claude-headless` adapter.** Eject moves one
+  agent session between the modes, and the two modes share the entry's config, plugins, auth and
+  transcripts. A second adapter per harness would copy all four and make eject cross adapters.
+- **The turn runs the harness's own command, and atc ships no runner of its own.** With one path for
+  local and remote, the daemon carries no agent SDK, and the adapter that knows a harness reads its
+  stream. The in-process SDK runner goes once part 3 ships.
+- **Claude's turn runs on the CLI, not the Agent SDK.** The SDK spawns the same CLI with
+  `--output-format stream-json`, passes `--json-schema`, `--resume`, `--tools` and `--plugin-dir`
+  through as flags, and its result type is the CLI's `result` line, which the CLI writes once per
+  turn: checked in Agent SDK 0.3.296 against Claude Code 2.1.339, with no model call. Before part 3,
+  run one live turn with one resume, and check the result line's fields and the usage subtraction.
+  When a field is missing, ship a small SDK host command in the Claude adapter's own package, as
+  pi's does.
+- **Codex fits the same shape, and this design ships no Codex headless capability.**
+  `codex exec --json` writes `thread.started` with the thread id, `item.completed` with the agent's
+  message, and `turn.completed` with token counts and no cost, or `turn.failed`; `codex exec resume`
+  takes `--json` and `--output-schema`: checked in codex-cli 0.172.0's help and binary, with no
+  model call. A Codex capability waits for a program that needs it.
+- **Codex refuses `skills` until a session can have its own skill folder.** Linking a skill into
+  `$CODEX_HOME/skills` or the repo's `.agents/skills` would show it to every session that shares the
+  folder: checked in codex-cli 0.172.0's binary, which names those two folders.
+- **`PermissionMode` uses Claude's names.** Claude has the most modes, and the other harnesses map a
+  subset or refuse.
 - **A submit during a turn queues; it no longer answers `busy`.** A program can't tell when an
   unattended turn will end, so a refusal would make every caller poll.
-- **The SDK and broker facts here come from the
+- **The SDK facts here come from the
   [agent session facts spike](https://github.com/zgeoff/atc/tree/spike/agent-session-facts/docs/design/headless-sessions/spikes/agent-session-facts),**
-  run against the installed SDK and broker code and a fake provider, with no live model or GitHub
-  App. The result carries every field the turn end names; an aborted query yields no result and
-  resumes; an error result is followed by a throw. Before part 1, the builder runs one live session
-  with one resume and checks the usage subtraction. Before part 5, the builder clones and pushes
-  from an imp through the filtered grant. When git paths can't be narrowed, the target gets no grant
-  and the daemon refuses `skipPermissions` until they can.
+  run against the installed SDK and a fake provider, with no live model. The result carries every
+  field of the turn end; an aborted query yields no result and resumes; an error result is followed
+  by a throw.
 
 ## Open questions
 
-- **For the owner: how a session's agent reaches pull requests and issues.** `gh pr` and `gh issue`
-  call `/graphql`, which names the repo in the request body, so no path filter can scope it. The
-  options are agents on git and `gh api` REST paths only; a grant that adds `/graphql`, which then
-  reaches every repo the installation covers and weakens the case for `skipPermissions`; or one App
-  installation per repo, so the token itself covers one repo. Until it is settled, the grant refuses
-  `/graphql`.
+None.
 
 ## Accepted risks
 
 - **A daemon restart loses the turn that was running.** It reaches the program that spawned the
-  session, which sees `runner_lost` in the `turn.ended` event and submits again or starts a new
+  session, which sees `process_lost` in the `turn.ended` event and submits again or starts a new
   session. The agent session resumes, so the work done so far is kept.
 - **A stopped turn's tokens count on the session's next turn.** An aborted query yields no result,
   so its usage first shows in the next result's totals. It reaches the program as one turn that

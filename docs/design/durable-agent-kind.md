@@ -4,22 +4,24 @@
 
 pi-durable is an agent harness that commits each step of a run to SQLite as it goes: each model
 request, each tool call's intent and its result. A process that dies mid-run reopens the store and
-carries on from the last commit. This design adds it to atc as a second headless harness, `pi`,
-beside Claude Code. Its turns run inside an imp, on a SQLite file local to the imp. After each turn,
-the daemon copies a snapshot of that file to its own machine. When the imp's machine is lost, the
-daemon puts the last snapshot into a new imp, and the next turn carries on from it.
+carries on from the last commit. Add it to atc as the `pi` adapter, which has a headless capability
+and no terminal one. pi-durable has no command line of its own, so ship a small host command in the
+adapter's package that runs one turn and prints pi's events as JSON lines. Its turns run inside an
+imp, on a SQLite file local to the imp. After each turn, the daemon copies a snapshot of that file
+to its own machine. When the imp's machine is lost, the daemon puts the last snapshot into a new
+imp, and the next turn carries on from it.
 
-This design builds on [headless sessions](./headless-sessions.md), which it needs in full: the `pi`
-harness is headless only, and it runs only through the runner process. Once the owner approves it,
-build each part below from it. The first trial runs a triage step on `pi` beside the same step on
-Claude Code, and compares their outcomes, usage and failures.
+This design builds on [headless sessions](./headless-sessions.md), which it needs in full: the
+headless capability, `startProcess` on the imp provider, and the turn rules. Once the owner approves
+it, build each part below from it. For the first trial, run a triage step on `pi` beside the same
+step on Claude Code, and compare their outcomes, usage and failures.
 
 ```mermaid
 flowchart LR
-  daemon[daemon] -->|"startProcess: atc headless-run, harness pi"| runner[runner in the imp]
-  runner -->|"Harness on SQLite"| store[(store in the imp)]
-  runner -->|"end"| daemon
-  daemon -->|"startProcess: atc durable-snapshot"| store
+  daemon[daemon] -->|"startProcess: pi-turn run"| host[pi host in the imp]
+  host -->|"Harness on SQLite"| store[(store in the imp)]
+  host -->|"JSON lines"| daemon
+  daemon -->|"startProcess: pi-turn snapshot"| store
   daemon -->|"snapshot"| copy[(copy on the daemon's machine)]
   copy -->|"transferArchive on a new imp"| store
 ```
@@ -28,7 +30,7 @@ flowchart LR
 
 | Order | Part                                                                       |
 | ----- | -------------------------------------------------------------------------- |
-| 1     | the `pi` harness: an adapter with a headless runner and no terminal form   |
+| 1     | the `pi` adapter and its host command, `pi-turn run`                       |
 | 2     | the snapshot after each turn, and its copy in the daemon's state directory |
 | 3     | restore onto a new imp from the copy                                       |
 
@@ -47,46 +49,53 @@ Part 1 ships alone, with the store lost when its imp goes. Parts 2 and 3 ship to
 }
 ```
 
-- An agent entry with `harness: "pi"` takes only `mode: 'headless'` spawns, on a target whose
-  provider has `startProcess`.
+- The `pi` adapter's `planSpawn` is null, so an entry with `harness: "pi"` takes only
+  `mode: 'headless'` spawns, on a target whose provider has `startProcess`.
 - The model credential reaches the guest only as an impz placeholder variable, which the broker
   swaps for the real value on the provider's host. The guest never holds it.
-- For a subscription credential, the runner sets `ANTHROPIC_OAUTH_TOKEN` to a dummy value shaped as
-  a subscription OAuth token, with its `oat` prefix, so pi-ai sends it on its OAuth path, and the
+- For a subscription credential, the host sets `ANTHROPIC_OAUTH_TOKEN` to a dummy value shaped as a
+  subscription OAuth token, with its `oat` prefix, so pi-ai sends it on its OAuth path, and the
   broker overwrites the bearer header. pi-ai sends any other token as an API key.
 
-### The runner, for `pi`
+### The pi host
 
-`atc headless-run` with `harness: 'pi'` opens one pi-durable Harness per session on a SQLite file in
-the session's guest folder, then runs the prompt as one run. It reads the same `RunnerRequest` and
-prints the same `RunnerEvent` lines as for Claude Code.
+The `pi` adapter's `planTurn` gives `pi-turn run`, with the turn request as JSON on stdin. The host
+opens one pi-durable Harness per session on a SQLite file in the session's guest folder, runs the
+prompt as one run, and prints one JSON line per event. The adapter's turn reader reads those lines.
 
 ```ts
-// The runner, harness 'pi'. The guest path is fixed per session.
-const store = `${sessionFolder}/pi/store.sqlite`;
-// started: agentSessionID is the pi conversation's id
-// end: result is the run's final text; output is the run's structured result when outputSchema
-// is set; usage is pi.usage for this run, converted to TurnUsage
+// @atc/harness-pi. The host's stdin, and the lines it prints.
+const store = `${sessionFolder}/pi/store.sqlite`; // fixed per session
+type PiTurnLine =
+  | { readonly kind: 'started'; readonly conversation: string } // the agentSessionID
+  | { readonly kind: 'output'; readonly text: string }
+  | { readonly kind: 'end'; readonly end: TurnEnd }; // usage is pi.usage for this run
 ```
 
-- `resume` names the pi conversation, and the next turn continues it.
+- The host exits 0 after it prints `end`, and non-zero only on a crash.
+- `resume` is the pi conversation's id, and the next turn continues that conversation.
 - An interrupted run reopens on the next turn: pi-durable reruns a tool call declared
   `replay: "safe"` and gives the model an `interrupted` error for any other.
-- `outputSchema` is passed to the run as a terminating tool whose input the schema types; the runner
+- The host passes `outputSchema` to the run as a terminating tool whose input the schema types, and
   takes that tool's input as `output`.
+- `skills` lists skill folders. The host loads each with `loadSkillsFromDir` from pi's coding agent
+  package, and adds them to the run's system prompt with `formatSkillsForPrompt`.
+- `tools` lists the pi tools the host registers; the host refuses a name it doesn't have with an
+  `end` of `failed` and `agent_error`.
 
 ### The snapshot
 
 ```ts
-// After a pi turn's end event, the daemon pulls a snapshot.
+// After a pi turn ends, the daemon pulls a snapshot.
 const process = provider.startProcess({
   host,
-  argv: ['atc', 'durable-snapshot', store],
+  bin: 'pi-turn',
+  args: ['snapshot', store],
   cwd: sessionFolder,
   env: {},
   stdin: '',
 });
-// The subcommand runs VACUUM INTO a temporary file, then prints it, and exits 0.
+// The host runs VACUUM INTO a temporary file, then prints it, and exits 0.
 // The daemon writes it to <state>/durable/<session>/store.sqlite, replacing the last copy
 // only after the new one is complete.
 ```
@@ -98,10 +107,10 @@ writes the copy into the session's guest folder with `transferArchive`, and then
 
 ## Constraints
 
-- One process writes a session's store at a time: the runner. pi-durable takes no lock, and a second
-  process that opens a live store takes over the first one's running tool as interrupted. The runner
-  holds a lock file beside the store for the whole turn, and the daemon starts a turn only after the
-  session's last runner has exited. A runner that can't take the lock ends the turn `failed` with
+- One process writes a session's store at a time. pi-durable takes no lock, and a second process
+  that opens a live store takes over the first one's running tool as interrupted. `pi-turn` holds a
+  lock file beside the store for the whole turn, and the daemon starts a turn only after the
+  session's last process has exited. A host that can't take the lock ends the turn `failed` with
   `agent_error`.
 - A snapshot runs only between turns, never during one, and takes the same lock.
 - The daemon keeps one copy per session, and replaces it only with a complete snapshot.
@@ -111,15 +120,13 @@ writes the copy into the session's guest folder with `transferArchive`, and then
 - A restore uses the copy as it stands, which is the store as of the end of the last turn that
   snapshotted. The turn numbers and each turn's end stay with the daemon's session, so a restore
   changes neither, and a program reads each turn it started by its number.
-- A `pi` session never needs a terminal: the daemon refuses `adopt` and a `pty` spawn for it, as
-  [headless sessions](./headless-sessions.md#constraints) says for any adapter with no terminal
-  form.
 
 ## Builder decides
 
 - How the snapshot crosses the process's stdout, such as base64 lines, and its integrity check.
-- The pi tools the runner registers, and which of them are `replay: "safe"`.
+- The pi tools the host registers, and which of them are `replay: "safe"`.
 - The conversion from `pi.usage` to `TurnUsage`.
+- How the `pi` adapter maps `permissionMode`, and which modes it refuses.
 - Test layout.
 
 ## Decisions
@@ -132,12 +139,20 @@ writes the copy into the session's guest folder with `transferArchive`, and then
 
 ## Designer's calls and assumptions
 
-- **A snapshot after each turn, not a live replica.** A turn is the unit a program retries, so a
-  copy as of the last turn's end loses the turn that was running, which a program sees as
-  `runner_lost` and runs again. A copy older than that, after a failed snapshot, is an accepted risk
-  below. A live replica such as Litestream would cut that loss to about a second, but it needs a
-  writable target the guest can reach and a credential for it. Litestream stays the next step when
-  the trial shows turns long enough for the loss to matter.
+- **The host ships in the `pi` adapter's package, and the guest atc's install carries it.** The host
+  is pi's own command line, so it lives with the adapter that reads its lines, and the imp
+  provider's install puts it in the guest with no new artefact. Before part 1, check that the guest
+  install can carry an adapter's command; when it can't, have the imp provider install the host
+  beside the guest atc.
+- **The host loads skills with pi's coding agent's loader.** pi-durable 1.8.0 loads no skills, and
+  `@earendil-works/pi-coding-agent` 1.8.0 exports `loadSkillsFromDir` and `formatSkillsForPrompt`
+  for the same `SKILL.md` folders: checked in both published packages.
+- **A snapshot after each turn, not a live replica.** A copy as of the last turn's end loses the
+  turn that was running. A program sees that turn end `process_lost`, and runs it again, since a
+  turn is the unit a program retries. A copy older than that, after a failed snapshot, is an
+  accepted risk below. A live replica such as Litestream would cut that loss to about a second, but
+  it needs a writable target the guest can reach and a credential for it. Litestream stays the next
+  step when the trial shows turns long enough for the loss to matter.
 - **The daemon pulls; the guest pushes nothing.** The pull needs no credential in the guest and no
   listener on the daemon's machine.
 - **`VACUUM INTO` for the snapshot.** It gives a consistent copy of a WAL database in one statement,
@@ -160,8 +175,8 @@ None.
 - **A restore can repeat a tool call's outside effect.** The copy is as of the last turn's end, so a
   turn that was running when the machine was lost runs again from its start. A tool that pushed or
   posted during that turn can do it again. It reaches the owner of the outside system, who sees the
-  repeat. The first trial runs triage, which has no outside effect, and a later step with effects
-  must make its tools idempotent, as pi-durable's own docs ask of a replay-safe tool.
+  repeat. The first trial runs triage, which has no outside effect. Make the tools of any later step
+  with effects idempotent, as pi-durable's own docs ask of a replay-safe tool.
 - **A failed snapshot leaves an older copy.** A restore after it loses more than one turn. It
   reaches the program, which sees the session's conversation miss the later turns and starts a new
   session. The daemon's log names each failed snapshot.
