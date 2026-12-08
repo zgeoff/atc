@@ -1,0 +1,20 @@
+{"at":"query-1","type":"system/init","session_id":"addd0139-7311-40f6-8030-a392b595e462","tools":["Bash","Read"],"permissionMode":"dontAsk","claude_code_version":"2.1.316"}
+{"at":"fake","method":"POST","path":"/v1/messages","auth":"x-api-key","model":"claude-sonnet-4-6","stream":true,"messages":1,"tools":["Bash","Read"],"toolResults":[]}
+{"at":"query-1","type":"assistant"}
+{"at":"query-1","type":"user"}
+{"at":"fake","method":"POST","path":"/v1/messages","auth":"x-api-key","model":"claude-sonnet-4-6","stream":true,"messages":3,"tools":["Bash","Read"],"toolResults":[{"isError":false,"text":"\"note.txt\\n\\n<system-reminder>\\n<total_tokens>14998950 tokens left</total_tokens>\\n</system-reminder>\""}]}
+{"at":"query-1","type":"assistant"}
+{"at":"query-1","type":"system","subtype":"permission_denied"}
+{"at":"query-1","type":"user"}
+{"at":"fake","method":"POST","path":"/v1/messages","auth":"x-api-key","model":"claude-sonnet-4-6","stream":true,"messages":5,"tools":["Bash","Read"],"toolResults":[{"isError":true,"text":"\"Permission to use Bash has been denied because Claude Code is running in don't ask mode. IMPORTANT: You *may* attempt to accomplish this action using other tools that might naturally be used to accom"}]}
+{"at":"query-1","type":"assistant"}
+{"at":"query-1","type":"user"}
+{"at":"fake","method":"POST","path":"/v1/messages","auth":"x-api-key","model":"claude-sonnet-4-6","stream":true,"messages":7,"tools":["Bash","Read"],"toolResults":[{"isError":false,"text":"\"1\\ta note\\n2\\n\\n<system-reminder>\\n<total_tokens>14998950 tokens left</total_tokens>\\n</system-reminder>\""}]}
+{"at":"query-1","type":"assistant"}
+{"at":"query-1","type":"user"}
+{"at":"fake","method":"POST","path":"/v1/messages","auth":"x-api-key","model":"claude-sonnet-4-6","stream":true,"messages":9,"tools":["Bash","Read"],"toolResults":[{"isError":true,"text":"\"<tool_use_error>Error: No such tool available: Write. Write is disabled for this session, in subagents as well as here.</tool_use_error>\\n\\n<system-reminder>\\n<total_tokens>14998950 tokens left</tota"}]}
+{"at":"query-1","type":"assistant"}
+{"at":"query-1","type":"result","subtype":"success","is_error":false,"num_turns":5,"duration_ms":190,"total_cost_usd":0.01875,"usage":{"input_tokens":5000,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":250,"output_tokens_details":{"thinking_tokens":0},"server_tool_use":{"web_search_requests":0,"web_fetch_requests":0},"service_tier":"standard","cache_creation":{"ephemeral_1h_input_tokens":0,"ephemeral_5m_input_tokens":0},"inference_geo":"","iterations":[],"speed":"standard","fallback_credit":null},"modelUsage":{"claude-sonnet-4-6":{"inputTokens":5000,"outputTokens":250,"cacheReadInputTokens":0,"cacheCreationInputTokens":0,"webSearchRequests":0,"costUSD":0.01875,"contextWindow":200000,"maxOutputTokens":32000,"thinkingTokens":0,"cacheCreationEphemeral5mInputTokens":0,"cacheCreationEphemeral1hInputTokens":0,"canonicalModel":"claude-sonnet-4-6","provider":"firstParty","costBasis":"list"}},"result":"perms done","permission_denials":[{"tool_name":"Bash","tool_use_id":"toolu_fake_2","tool_input":{"command":"touch made-by-agent","description":"make a file"}}],"terminal_reason":"completed","session_id":"addd0139-7311-40f6-8030-a392b595e462","stop_reason":"end_turn"}
+{"at":"query-1","stream":"ended"}
+{"at":"after","madeByAgent":false,"written":false}
+{"at":"end","transcripts":["<scratch>/claude-home/.claude/projects/-tmp-agent-session-facts-sdk-perms-work/addd0139-7311-40f6-8030-a392b595e462.jsonl"]}

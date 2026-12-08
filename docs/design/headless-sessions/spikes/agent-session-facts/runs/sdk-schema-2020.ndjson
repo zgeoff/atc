@@ -1,0 +1,2 @@
+{"at":"query-1","stream":"threw","aborted":false,"error":"Error: Claude Code process exited with code 1. stderr: Error: --json-schema is not a valid JSON Schema: no schema with key or ref \"https://json-schema.org/draft/2020-12/schema\""}
+{"at":"end","transcripts":[]}

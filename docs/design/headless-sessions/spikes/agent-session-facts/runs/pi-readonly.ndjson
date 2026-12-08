@@ -1,0 +1,13 @@
+{"mode":"ask","settled":"done","fauxCalls":1}
+{"mode":"ask","reports":[],"usage":"{\"models\":{\"faux/faux-1\":{\"input\":0,\"output\":4,\"cacheRead\":0,\"cacheWrite\":105,\"totalTokens\":109,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}}},\"tools\":{}}"}
+{"mode":"readonly-file","storageOpenThrew":"Error [ERR_SQLITE_ERROR]: attempt to write a readonly database"}
+{"mode":"readonly","readonlyRoot":1}
+{"mode":"readonly","readonlySubmit":"rejected","error":"ReadOnlySession: Read-only Harness: running tasks refused"}
+{"mode":"readonly","reports":[],"usage":"{\"models\":{\"faux/faux-1\":{\"input\":0,\"output\":4,\"cacheRead\":0,\"cacheWrite\":105,\"totalTokens\":109,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}}},\"tools\":{}}"}
+{"step":"idle store bytes unchanged by the read-only opens","unchanged":true}
+{"mode":"hold","holding":13,"pid":1225898}
+{"mode":"hold","tool":"slow","started":1225898}
+{"mode":"readonly","readonlyRoot":1}
+{"mode":"readonly","readonlySubmit":"rejected","error":"ReadOnlySession: Read-only Harness: running tasks refused"}
+{"mode":"readonly","reports":[],"usage":"{\"models\":{\"faux/faux-1\":{\"input\":0,\"output\":9,\"cacheRead\":0,\"cacheWrite\":220,\"totalTokens\":229,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}}},\"tools\":{}}"}
+{"step":"read-only open beside a live writer done; the writer is still running"}

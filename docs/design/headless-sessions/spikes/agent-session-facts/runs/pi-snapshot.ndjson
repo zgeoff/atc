@@ -1,0 +1,32 @@
+{"mode":"ask","settled":"done","fauxCalls":1}
+{"mode":"ask","reports":[],"usage":"{\"models\":{\"faux/faux-1\":{\"input\":0,\"output\":8,\"cacheRead\":0,\"cacheWrite\":109,\"totalTokens\":117,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}}},\"tools\":{}}"}
+{"mode":"snapshot","snapshot":"written","journalMode":{"journal_mode":"delete"},"integrity":{"integrity_check":"ok"}}
+{"mode":"ask","settled":"done","fauxCalls":1}
+{"mode":"ask","reports":[],"usage":"{\"models\":{\"faux/faux-1\":{\"input\":0,\"output\":14,\"cacheRead\":0,\"cacheWrite\":233,\"totalTokens\":247,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}}},\"tools\":{}}"}
+{"mode":"dump","entry":"pi.user","content":"{\"model\":[{\"role\":\"user\",\"content\":\"before the snapshot\",\"timestamp\":1796730665051}],\"kind\":\"pi.user\",\"id\":7,\"conversationId\":1}"}
+{"mode":"dump","entry":"pi.system","content":"{\"model\":[{\"role\":\"system\",\"content\":\"\",\"toolsAdded\":[{\"name\":\"slow\",\"description\":\"Writes a marker, then sleeps a long time\",\"parameters\":{\"type\":\"object\",\"properties\":{\"note\":{\"type\":\"string\"}},\"required\":[\"note\"],\"additionalProperties\":f"}
+{"mode":"dump","entry":"pi.assistant","content":"{\"model\":[{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"answer to before the snapshot\"}],\"api\":\"faux:1796730665034:dakdfh0yk5b\",\"provider\":\"faux\",\"model\":\"faux-1\",\"usage\":{\"input\":0,\"output\":8,\"cacheRead\":0,\"cacheWrite\":109,\"totalTo"}
+{"mode":"dump","entry":"pi.user","content":"{\"model\":[{\"role\":\"user\",\"content\":\"on the copy\",\"timestamp\":1796730665135}],\"kind\":\"pi.user\",\"id\":12,\"conversationId\":1}"}
+{"mode":"dump","entry":"pi.assistant","content":"{\"model\":[{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"answer to on the copy\"}],\"api\":\"faux:1796730665122:aheeejmwyua\",\"provider\":\"faux\",\"model\":\"faux-1\",\"usage\":{\"input\":0,\"output\":6,\"cacheRead\":0,\"cacheWrite\":124,\"totalTokens\":13"}
+{"mode":"dump","task":"pi.generation","status":"terminal"}
+{"mode":"dump","task":"pi.generation","status":"terminal"}
+{"mode":"hold","holding":13,"pid":1230393}
+{"mode":"hold","tool":"slow","started":1230393}
+{"mode":"snapshot","snapshot":"written","journalMode":{"journal_mode":"delete"},"integrity":{"integrity_check":"ok"}}
+{"step":"copy taken while a run held a tool open; reopening the copy"}
+{"mode":"reopen","settled":"done","answer":"23","fauxCalls":2}
+{"mode":"reopen","reports":[],"usage":"{\"models\":{\"faux/faux-1\":{\"input\":0,\"output\":20,\"cacheRead\":155,\"cacheWrite\":398,\"totalTokens\":573,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}}},\"tools\":{}}"}
+{"mode":"dump","entry":"pi.user","content":"{\"model\":[{\"role\":\"user\",\"content\":\"before the snapshot\",\"timestamp\":1796730665051}],\"kind\":\"pi.user\",\"id\":7,\"conversationId\":1}"}
+{"mode":"dump","entry":"pi.system","content":"{\"model\":[{\"role\":\"system\",\"content\":\"\",\"toolsAdded\":[{\"name\":\"slow\",\"description\":\"Writes a marker, then sleeps a long time\",\"parameters\":{\"type\":\"object\",\"properties\":{\"note\":{\"type\":\"string\"}},\"required\":[\"note\"],\"additionalProperties\":f"}
+{"mode":"dump","entry":"pi.assistant","content":"{\"model\":[{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"answer to before the snapshot\"}],\"api\":\"faux:1796730665034:dakdfh0yk5b\",\"provider\":\"faux\",\"model\":\"faux-1\",\"usage\":{\"input\":0,\"output\":8,\"cacheRead\":0,\"cacheWrite\":109,\"totalTo"}
+{"mode":"dump","entry":"pi.user","content":"{\"model\":[{\"role\":\"user\",\"content\":\"Hold.\",\"timestamp\":1796730665235}],\"kind\":\"pi.user\",\"id\":12,\"conversationId\":1}"}
+{"mode":"dump","entry":"pi.assistant","content":"{\"model\":[{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"tool:1796730665234:igpawrlo98\",\"name\":\"slow\",\"arguments\":{\"note\":\"held\"}}],\"api\":\"faux:1796730665228:2zuszomc3i2\",\"provider\":\"faux\",\"model\":\"faux-1\",\"usage\":{\"input\":0,\"outpu"}
+{"mode":"dump","entry":"pi.tool-result","content":"{\"diagnostics\":[{\"severity\":\"error\",\"code\":\"interrupted\",\"message\":\"Tool slow was interrupted and may have partially run\"}]}"}
+{"mode":"dump","entry":"pi.assistant","content":"{\"model\":[{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"recovered answer\"}],\"api\":\"faux:1796730668246:oj5j3fkgir\",\"provider\":\"faux\",\"model\":\"faux-1\",\"usage\":{\"input\":0,\"output\":4,\"cacheRead\":0,\"cacheWrite\":155,\"totalTokens\":159,\"cos"}
+{"mode":"dump","entry":"pi.user","content":"{\"model\":[{\"role\":\"user\",\"content\":\"Run the tool.\",\"timestamp\":1796730668292}],\"kind\":\"pi.user\",\"id\":21,\"conversationId\":1,\"byTaskId\":19}"}
+{"mode":"dump","entry":"pi.assistant","content":"{\"model\":[{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"spare answer\"}],\"api\":\"faux:1796730668246:oj5j3fkgir\",\"provider\":\"faux\",\"model\":\"faux-1\",\"usage\":{\"input\":0,\"output\":3,\"cacheRead\":155,\"cacheWrite\":12,\"totalTokens\":170,\"cost\":"}
+{"mode":"dump","task":"pi.generation","status":"terminal"}
+{"mode":"dump","task":"pi.generation","status":"terminal"}
+{"mode":"dump","task":"pi.tool","status":"terminal"}
+{"mode":"dump","task":"pi.generation","status":"terminal"}
+{"mode":"dump","task":"pi.generation","status":"terminal"}

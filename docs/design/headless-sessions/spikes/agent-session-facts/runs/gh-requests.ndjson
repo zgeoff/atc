@@ -1,0 +1,5 @@
+{"gh":"pr view 1 -R acme/widgets","first_request":"https://api.github.com/graphql"}
+{"gh":"pr create -R acme/widgets --head feature --base main --title t --body b","first_request":"https://api.github.com/graphql"}
+{"gh":"pr checks 1 -R acme/widgets","first_request":"https://api.github.com/graphql"}
+{"gh":"issue view 1 -R acme/widgets","first_request":"https://api.github.com/graphql"}
+{"gh":"api repos/acme/widgets/pulls -X POST -f head=feature -f base=main -f title=t","first_request":"https://api.github.com/repos/acme/widgets/pulls"}

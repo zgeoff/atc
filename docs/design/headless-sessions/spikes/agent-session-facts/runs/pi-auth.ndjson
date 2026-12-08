@@ -1,0 +1,6 @@
+{"label":"oauth-var-impz-placeholder","url":"https://api.anthropic.com/v1/messages?beta=true","headers":{"authorization":null,"x-api-key":"imp-broker-placeholder","anthropic-beta":"message-threads-2026-08-12","user-agent":"pi/1.8.0 (linux; bun/1.4.3; x64)","x-app":null},"system":"null"}
+{"label":"oauth-var-impz-placeholder","settled":"unanswered","reason":"model_error"}
+{"label":"oauth-var-oat-shaped-placeholder","url":"https://api.anthropic.com/v1/messages?beta=true","headers":{"authorization":"Bearer sk-ant-oat01-placeholder","x-api-key":null,"anthropic-beta":"claude-code-20250219,oauth-2025-04-20,message-threads-2026-08-12","user-agent":"claude-cli/2.1.322","x-app":"cli"},"system":"[{\"type\":\"text\",\"text\":\"You are Claude Code, Anthropic's official CLI for Claude.\",\"cache_control\":{\"type\":\"ephemeral\"}}"}
+{"label":"oauth-var-oat-shaped-placeholder","settled":"unanswered","reason":"model_error"}
+{"label":"auth-token-var-impz-placeholder","url":"https://api.anthropic.com/v1/messages?beta=true","headers":{"authorization":"Bearer imp-broker-placeholder","x-api-key":null,"anthropic-beta":"message-threads-2026-08-12","user-agent":"pi/1.8.0 (linux; bun/1.4.3; x64)","x-app":null},"system":"null"}
+{"label":"auth-token-var-impz-placeholder","settled":"unanswered","reason":"model_error"}

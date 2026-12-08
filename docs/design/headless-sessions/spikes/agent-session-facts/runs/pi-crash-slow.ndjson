@@ -1,0 +1,14 @@
+{"mode":"start","submitted":8,"pid":1208981}
+{"mode":"start","tool":"slow","started":1208981}
+{"step":"killed the writer with SIGKILL during slow"}
+{"mode":"reopen","settled":"done","answer":"15","fauxCalls":1}
+{"mode":"reopen","reports":[],"usage":"{\"models\":{\"faux/faux-1\":{\"input\":0,\"output\":10,\"cacheRead\":0,\"cacheWrite\":249,\"totalTokens\":259,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}}},\"tools\":{}}"}
+{"step":"tool runs","runs":1}
+{"mode":"dump","entry":"pi.user","content":"{\"model\":[{\"role\":\"user\",\"content\":\"Run the tool.\",\"timestamp\":1796730650466}],\"kind\":\"pi.user\",\"id\":7,\"conversationId\":1}"}
+{"mode":"dump","entry":"pi.system","content":"{\"model\":[{\"role\":\"system\",\"content\":\"\",\"toolsAdded\":[{\"name\":\"slow\",\"description\":\"Writes a marker, then sleeps a long time\",\"parameters\":{\"type\":\"object\",\"properties\":{\"note\":{\"type\":\"string\"}},\"required\":[\"note\"],\"additionalProperties\":f"}
+{"mode":"dump","entry":"pi.assistant","content":"{\"model\":[{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"tool:1796730650457:8zywy3pxkut\",\"name\":\"slow\",\"arguments\":{\"note\":\"first\"}}],\"api\":\"faux:1796730650448:u1kkgj5y6aa\",\"provider\":\"faux\",\"model\":\"faux-1\",\"usage\":{\"input\":0,\"out"}
+{"mode":"dump","entry":"pi.tool-result","content":"{\"diagnostics\":[{\"severity\":\"error\",\"code\":\"interrupted\",\"message\":\"Tool slow was interrupted and may have partially run\"}]}"}
+{"mode":"dump","entry":"pi.assistant","content":"{\"model\":[{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"recovered answer\"}],\"api\":\"faux:1796730654446:tw1raqww5h\",\"provider\":\"faux\",\"model\":\"faux-1\",\"usage\":{\"input\":0,\"output\":4,\"cacheRead\":0,\"cacheWrite\":141,\"totalTokens\":145,\"cos"}
+{"mode":"dump","task":"pi.generation","status":"terminal"}
+{"mode":"dump","task":"pi.tool","status":"terminal"}
+{"mode":"dump","task":"pi.generation","status":"terminal"}

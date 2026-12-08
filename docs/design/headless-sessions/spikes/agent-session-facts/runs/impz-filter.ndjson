@@ -1,0 +1,34 @@
+{"filter":"api-only","what":"git clone, .git remote","host":"github.com","method":"GET","path":"/acme/widgets.git/info/refs","sent":false}
+{"filter":"api-only","what":"git clone, .git remote","host":"github.com","method":"POST","path":"/acme/widgets.git/git-upload-pack","sent":false}
+{"filter":"api-only","what":"git push, .git remote","host":"github.com","method":"POST","path":"/acme/widgets.git/git-receive-pack","sent":false}
+{"filter":"api-only","what":"git clone, remote without .git","host":"github.com","method":"GET","path":"/acme/widgets/info/refs","sent":false}
+{"filter":"api-only","what":"git push, remote without .git","host":"github.com","method":"POST","path":"/acme/widgets/git-receive-pack","sent":false}
+{"filter":"api-only","what":"git LFS batch","host":"github.com","method":"POST","path":"/acme/widgets.git/info/lfs/objects/batch","sent":false}
+{"filter":"api-only","what":"git clone, owner in another case","host":"github.com","method":"GET","path":"/Acme/widgets.git/info/refs","sent":false}
+{"filter":"api-only","what":"git clone of another repo","host":"github.com","method":"GET","path":"/acme/gadgets.git/info/refs","sent":false}
+{"filter":"api-only","what":"REST: read an issue","host":"api.github.com","method":"GET","path":"/repos/acme/widgets/issues/1","sent":true}
+{"filter":"api-only","what":"REST: open a pull request","host":"api.github.com","method":"POST","path":"/repos/acme/widgets/pulls","sent":true}
+{"filter":"api-only","what":"REST: the repo itself","host":"api.github.com","method":"GET","path":"/repos/acme/widgets","sent":true}
+{"filter":"api-only","what":"REST: another repo","host":"api.github.com","method":"GET","path":"/repos/acme/gadgets","sent":false}
+{"filter":"api-only","what":"GraphQL: gh pr create, gh pr view, gh repo view","host":"api.github.com","method":"POST","path":"/graphql","sent":false}
+{"filter":"api-only","what":"REST: the token user (gh auth status)","host":"api.github.com","method":"GET","path":"/user","sent":false}
+{"filter":"api-only","what":"REST: search issues (gh search)","host":"api.github.com","method":"GET","path":"/search/issues","sent":false}
+{"filter":"api-only","what":"REST: an encoded slash in the repo segment","host":"api.github.com","method":"GET","path":"/repos/acme/widgets%2F..%2Fgadgets","sent":false}
+{"filter":"api-only","what":"release asset upload","host":"uploads.github.com","method":"POST","path":"/repos/acme/widgets/releases/1/assets","sent":true}
+{"filter":"api-and-git","what":"git clone, .git remote","host":"github.com","method":"GET","path":"/acme/widgets.git/info/refs","sent":true}
+{"filter":"api-and-git","what":"git clone, .git remote","host":"github.com","method":"POST","path":"/acme/widgets.git/git-upload-pack","sent":true}
+{"filter":"api-and-git","what":"git push, .git remote","host":"github.com","method":"POST","path":"/acme/widgets.git/git-receive-pack","sent":true}
+{"filter":"api-and-git","what":"git clone, remote without .git","host":"github.com","method":"GET","path":"/acme/widgets/info/refs","sent":true}
+{"filter":"api-and-git","what":"git push, remote without .git","host":"github.com","method":"POST","path":"/acme/widgets/git-receive-pack","sent":true}
+{"filter":"api-and-git","what":"git LFS batch","host":"github.com","method":"POST","path":"/acme/widgets.git/info/lfs/objects/batch","sent":true}
+{"filter":"api-and-git","what":"git clone, owner in another case","host":"github.com","method":"GET","path":"/Acme/widgets.git/info/refs","sent":false}
+{"filter":"api-and-git","what":"git clone of another repo","host":"github.com","method":"GET","path":"/acme/gadgets.git/info/refs","sent":false}
+{"filter":"api-and-git","what":"REST: read an issue","host":"api.github.com","method":"GET","path":"/repos/acme/widgets/issues/1","sent":true}
+{"filter":"api-and-git","what":"REST: open a pull request","host":"api.github.com","method":"POST","path":"/repos/acme/widgets/pulls","sent":true}
+{"filter":"api-and-git","what":"REST: the repo itself","host":"api.github.com","method":"GET","path":"/repos/acme/widgets","sent":true}
+{"filter":"api-and-git","what":"REST: another repo","host":"api.github.com","method":"GET","path":"/repos/acme/gadgets","sent":false}
+{"filter":"api-and-git","what":"GraphQL: gh pr create, gh pr view, gh repo view","host":"api.github.com","method":"POST","path":"/graphql","sent":false}
+{"filter":"api-and-git","what":"REST: the token user (gh auth status)","host":"api.github.com","method":"GET","path":"/user","sent":false}
+{"filter":"api-and-git","what":"REST: search issues (gh search)","host":"api.github.com","method":"GET","path":"/search/issues","sent":false}
+{"filter":"api-and-git","what":"REST: an encoded slash in the repo segment","host":"api.github.com","method":"GET","path":"/repos/acme/widgets%2F..%2Fgadgets","sent":false}
+{"filter":"api-and-git","what":"release asset upload","host":"uploads.github.com","method":"POST","path":"/repos/acme/widgets/releases/1/assets","sent":true}

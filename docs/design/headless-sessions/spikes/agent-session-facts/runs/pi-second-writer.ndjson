@@ -1,0 +1,22 @@
+{"mode":"hold","holding":8,"pid":1221409}
+{"mode":"hold","tool":"slow","started":1221409}
+{"mode":"ask","settled":"unanswered","reason":"model_error","fauxCalls":2}
+{"mode":"ask","reports":[],"usage":"{\"models\":{\"faux/faux-1\":{\"input\":0,\"output\":13,\"cacheRead\":138,\"cacheWrite\":263,\"totalTokens\":414,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}}},\"tools\":{}}"}
+{"step":"second writer exited 0"}
+{"step":"killed the first writer"}
+{"mode":"reopen","settled":"done","answer":"23","fauxCalls":1}
+{"mode":"reopen","reports":[],"usage":"{\"models\":{\"faux/faux-1\":{\"input\":0,\"output\":17,\"cacheRead\":138,\"cacheWrite\":425,\"totalTokens\":580,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}}},\"tools\":{}}"}
+{"mode":"dump","entry":"pi.user","content":"{\"model\":[{\"role\":\"user\",\"content\":\"Hold.\",\"timestamp\":1796730658659}],\"kind\":\"pi.user\",\"id\":7,\"conversationId\":1}"}
+{"mode":"dump","entry":"pi.system","content":"{\"model\":[{\"role\":\"system\",\"content\":\"\",\"toolsAdded\":[{\"name\":\"slow\",\"description\":\"Writes a marker, then sleeps a long time\",\"parameters\":{\"type\":\"object\",\"properties\":{\"note\":{\"type\":\"string\"}},\"required\":[\"note\"],\"additionalProperties\":f"}
+{"mode":"dump","entry":"pi.assistant","content":"{\"model\":[{\"role\":\"assistant\",\"content\":[{\"type\":\"toolCall\",\"id\":\"tool:1796730658650:4qucfswhb68\",\"name\":\"slow\",\"arguments\":{\"note\":\"held\"}}],\"api\":\"faux:1796730658643:i7w4eipywxn\",\"provider\":\"faux\",\"model\":\"faux-1\",\"usage\":{\"input\":0,\"outp"}
+{"mode":"dump","entry":"pi.tool-result","content":"{\"diagnostics\":[{\"severity\":\"error\",\"code\":\"interrupted\",\"message\":\"Tool slow was interrupted and may have partially run\"}]}"}
+{"mode":"dump","entry":"pi.assistant","content":"{\"model\":[{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"answer to from the second writer\"}],\"api\":\"faux:1796730661647:pkok3tvmrd\",\"provider\":\"faux\",\"model\":\"faux-1\",\"usage\":{\"input\":0,\"output\":8,\"cacheRead\":0,\"cacheWrite\":138,\"total"}
+{"mode":"dump","entry":"pi.user","content":"{\"model\":[{\"role\":\"user\",\"content\":\"from the second writer\",\"timestamp\":1796730661686}],\"kind\":\"pi.user\",\"id\":17,\"conversationId\":1,\"byTaskId\":15}"}
+{"mode":"dump","entry":"pi.assistant","content":"{\"model\":[{\"role\":\"assistant\",\"content\":[],\"api\":\"faux:1796730661647:pkok3tvmrd\",\"provider\":\"faux\",\"model\":\"faux-1\",\"usage\":{\"input\":0,\"output\":0,\"cacheRead\":138,\"cacheWrite\":19,\"totalTokens\":157,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\""}
+{"mode":"dump","entry":"pi.user","content":"{\"model\":[{\"role\":\"user\",\"content\":\"Run the tool.\",\"timestamp\":1796730661742}],\"kind\":\"pi.user\",\"id\":20,\"conversationId\":1}"}
+{"mode":"dump","entry":"pi.assistant","content":"{\"model\":[{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"recovered answer\"}],\"api\":\"faux:1796730661735:oclps6ezpvn\",\"provider\":\"faux\",\"model\":\"faux-1\",\"usage\":{\"input\":0,\"output\":4,\"cacheRead\":0,\"cacheWrite\":162,\"totalTokens\":166,\"co"}
+{"mode":"dump","task":"pi.generation","status":"terminal"}
+{"mode":"dump","task":"pi.tool","status":"terminal"}
+{"mode":"dump","task":"pi.generation","status":"terminal"}
+{"mode":"dump","task":"pi.generation","status":"terminal"}
+{"mode":"dump","task":"pi.generation","status":"terminal"}

@@ -107,6 +107,9 @@ How atc is built: the parts, what each one owns, and what holds whatever a calle
 Designs and the spikes run for them. Read a design for its status, built or not, and a spike for its
 runs and a recommendation.
 
+- [Agent session facts spike](design/headless-sessions/spikes/agent-session-facts/README.md) —
+  whether the Claude Agent SDK, pi-durable and impz's GitHub App grants behave as the headless
+  sessions and durable agent kind designs assume, with the runs and a change for each design
 - [Codex App Server queue spike](design/codex-app-server-bridge/spikes/server-queue/README.md) —
   whether the App Server's own queue can hold atc messages for Codex sessions, with the runs and a
   recommendation
