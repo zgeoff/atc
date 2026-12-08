@@ -160,9 +160,9 @@ for, or the latest, and null on a `pty` session. The event trail gains one event
 
 ### The headless capability
 
-An adapter has a terminal capability, `planSpawn`, which gives the command a PTY runs, and may have
-a headless capability, which gives the command for one turn and reads that command's output. Both
-work from the same agent entry, so a session's config, plugins, auth and transcript are the same in
+An adapter may have a terminal capability, `planSpawn`, which gives the command a PTY runs, and a
+headless capability, which gives the command for one turn and reads that command's output. Both work
+from the same agent entry, so a session's config, plugins, auth and transcript are the same in
 either mode, and eject moves one agent session from a terminal to headless turns.
 
 ```ts
@@ -244,7 +244,7 @@ for all four.
 | one turn's command      | `claude -p --output-format stream-json`   | `codex exec --json -`                       | `grok -p --output-format streaming-messages-json` | the pi host                     |
 | `resume`                | `--resume <id>`                           | `codex exec resume <id>`                    | `-r <id>`                                         | the conversation id             |
 | `outputSchema`          | `--json-schema`                           | `--output-schema <file>`                    | `--json-schema`                                   | a terminating tool              |
-| `tools`                 | `--tools`                                 | refused: no inventory flag                  | `--tools`                                         | the tools the host registers    |
+| `tools`                 | `--tools`                                 | refused: no inventory flag                  | `--tools`                                         | the tools the host enables      |
 | `skills`                | a generated plugin folder, `--plugin-dir` | a session `CODEX_HOME`                      | a session `GROK_HOME`                             | pi's skill loader               |
 | `permissionMode`        | `--permission-mode`                       | `default` and `bypassPermissions` only      | `--permission-mode`, the same names               | the tools the host enables      |
 | model                   | `--model`                                 | `-m`                                        | `-m`                                              | `--model provider/id`           |
@@ -375,7 +375,8 @@ boxxy's worker port is the case this design is built for:
   back as it was.
 - Every option applies the same on every target. The daemon never drops a flag from an entry's
   `args` because of the target, and refuses a headless turn only when the target's provider lacks
-  `startProcess`. The build rewrites the two sentences of the
+  what the adapter's headless capability needs: `startProcess` for every adapter, and `relay` too
+  for `pi`. The build rewrites the two sentences of the
   [Claude subscription guide](../guides/configuration/claude-subscription.md) that say atc drops
   `--permission-mode` from an imp session's `args` and refuses a headless turn on every imp.
 - An adapter with a headless capability and no `planSpawn` is valid; the daemon refuses `adopt` and
