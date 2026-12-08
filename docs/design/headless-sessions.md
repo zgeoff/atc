@@ -268,8 +268,10 @@ adapter's own option, which the agent list marks unsupported for every other age
   loads a skill folder, and a plugin folder with only a `skills` folder needs no manifest.
 - The pi host loads each skill folder with pi's coding agent's skill loader, and puts them in the
   run's system prompt, as the [durable agent kind](./durable-agent-kind.md#the-pi-host) says.
-- The Codex adapter refuses `skills` with `unsupported_operation`. Codex reads skills only from
-  `$CODEX_HOME/skills` and a repo's `.agents/skills`, which other sessions share.
+- The Codex adapter gives each session that sets `skills` its own `CODEX_HOME`, in the session's
+  scratch. Its `skills` folder links the owner's skills and the session's, and its `auth.json` and
+  `config.toml` link the owner's. The session keeps that home for life, so `codex exec resume` finds
+  its thread there.
 - An adapter whose harness reads no skills refuses `skills` with `unsupported_operation`.
 - The agent list's `spawnOptions` reports, for each agent, whether it takes `skills`, `tools`,
   `permissionMode` and `outputSchema`, as it does now for `pluginDirs`.
@@ -388,9 +390,11 @@ boxxy's worker port is the case this design is built for:
   message, and `turn.completed` with token counts and no cost, or `turn.failed`; `codex exec resume`
   takes `--json` and `--output-schema`: checked in codex-cli 0.172.0's help and binary, with no
   model call. A Codex capability waits for a program that needs it.
-- **Codex refuses `skills` until a session can have its own skill folder.** Linking a skill into
-  `$CODEX_HOME/skills` or the repo's `.agents/skills` would show it to every session that shares the
-  folder: checked in codex-cli 0.172.0's binary, which names those two folders.
+- **A Codex session with skills gets its own `CODEX_HOME`.** Codex reads skills from
+  `$CODEX_HOME/skills` and a repo's `.agents/skills` (codex-cli 0.172.0's binary names both).
+  `CODEX_HOME` is set per process, so a home per session scopes skills without touching the shared
+  folder or the repo. Check before building: a session home that links `auth.json` keeps the owner's
+  login working, including a token refresh.
 - **`PermissionMode` uses Claude's names.** Claude has the most modes, and the other harnesses map a
   subset or refuse.
 - **A submit during a turn queues; it no longer answers `busy`.** A program can't tell when an
