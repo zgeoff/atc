@@ -55,7 +55,9 @@ trap 'rm -rf "$tmp"' EXIT
 curl -fsSL "$releases/download/$tag/SHA256SUMS" -o "$tmp/SHA256SUMS" ||
   fail "release $tag has no SHA256SUMS yet; install a named version with ATC_INSTALL_VERSION, or try again after the next release"
 
-asset=atc-$os-$arch
+name=atc
+repo=zgeoff/atc
+asset=$name-$os-$arch
 want=$(awk -v name="$asset" '$2 == name { print $1 }' "$tmp/SHA256SUMS")
 [ -n "$want" ] || fail "SHA256SUMS for $tag lists no $asset"
 
@@ -70,9 +72,9 @@ fi
 [ "$got" = "$want" ] || fail "$asset does not match SHA256SUMS for $tag; nothing installed"
 
 # gh asks the GitHub API for the attestation, which needs a login
-if command -v gh > /dev/null 2>&1 && gh auth status > /dev/null 2>&1; then
-  gh attestation verify "$tmp/$asset" -R zgeoff/atc > /dev/null ||
-    fail "could not verify provenance of $asset from zgeoff/atc; nothing installed"
+if command -v gh > /dev/null 2>&1 && gh auth status --active --hostname github.com > /dev/null 2>&1; then
+  gh attestation verify "$tmp/$asset" -R "$repo" --signer-workflow zgeoff/tools/.github/workflows/release-assets.yml > /dev/null ||
+    fail "could not verify provenance of $asset from $repo; nothing installed"
   echo "atc: provenance verified"
 elif command -v gh > /dev/null 2>&1; then
   echo "atc: gh is not logged in; skipped the provenance check"
@@ -81,13 +83,13 @@ fi
 # copied next to the target first, so the rename replaces an old binary in
 # one step even when the temp directory is on another filesystem
 mkdir -p "$dir"
-cp "$tmp/$asset" "$dir/.atc.tmp"
-chmod +x "$dir/.atc.tmp"
-mv "$dir/.atc.tmp" "$dir/atc"
+cp "$tmp/$asset" "$dir/.$name.tmp"
+chmod +x "$dir/.$name.tmp"
+mv "$dir/.$name.tmp" "$dir/$name"
 
 # on its own line, so set -e stops here when the binary does not run
-version=$("$dir/atc" --version)
-echo "atc: installed $version to $dir/atc"
+version=$("$dir/$name" --version)
+echo "atc: installed $version to $dir/$name"
 
 case ":$PATH:" in
   *":$dir:"*) ;;

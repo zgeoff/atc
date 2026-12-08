@@ -97,17 +97,14 @@ publisher only on a package that exists.
   2. Merge a commit with the footer `Release-As: <next patch version>`.
   3. Merge no pull request that changes `.github/workflows/` until the new release PR has merged and
      its run has tagged it.
-- **The release is tagged, but its binaries, formula or npm package are missing.** Re-run the failed
-  jobs of the run that tagged it: that run holds the binaries and tarballs it built, so the release
-  ships the bytes its tests passed. A re-run of the `release` job itself sees the tag and tags
-  nothing, and the jobs after it then ship. The re-run attaches only the binaries the release lacks
-  and replaces none, so you can re-run safely. A re-run of a failed job uses the workflow file of
-  the original commit, so it cannot help when the failure is deterministic. Fix the failure, then
-  ship the next release.
-- **The main run is red because the newest release has no `SHA256SUMS`.** A release either gets all
-  its files or the main run goes red. Merge the next release: the run that tags it attaches its
-  files, and the red clears. The install script fails on the stranded release until then, so name a
-  version with `ATC_INSTALL_VERSION`.
+- **The release is tagged, but its formula or npm package is missing.** Re-run the failed jobs of
+  the run that tagged it: that run holds the tarballs it built, so the release ships the bytes its
+  tests passed. A re-run of a failed job uses the workflow file of the original commit, so it cannot
+  help when the failure is deterministic. Fix the failure, then ship the next release.
+- **The main run is red because the newest release lacks its binaries or `SHA256SUMS`.** A release
+  either gets all its files or the main run goes red. Merge the next release: the run that tags it
+  attaches its files, and the red clears. The install script fails on the stranded release until
+  then, so name a version with `ATC_INSTALL_VERSION`.
 - **A release needs a specific version.** Put `Release-As: <version>` in the footer of a commit that
   lands on `main`. A squash merge takes the footer from the squash body, so pass it there:
 
