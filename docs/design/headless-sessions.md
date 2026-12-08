@@ -239,23 +239,23 @@ interface ProcessHandle {
 Each of the four harnesses fills the same request and the same turn end. The prompt goes on stdin
 for all four.
 
-| Request or stream field | Claude                                    | Codex                                       | Grok                                              | pi                             |
-| ----------------------- | ----------------------------------------- | ------------------------------------------- | ------------------------------------------------- | ------------------------------ |
-| one turn's command      | `claude -p --output-format stream-json`   | `codex exec --json -`                       | `grok -p --output-format streaming-messages-json` | the pi host                    |
-| `resume`                | `--resume <id>`                           | `codex exec resume <id>`                    | `-r <id>`                                         | the conversation id            |
-| `outputSchema`          | `--json-schema`                           | `--output-schema <file>`                    | `--json-schema`                                   | a terminating tool             |
-| `tools`                 | `--tools`                                 | refused: no inventory flag                  | `--tools`                                         | the tools the host registers   |
-| `skills`                | a generated plugin folder, `--plugin-dir` | a session `CODEX_HOME`                      | a session `GROK_HOME`                             | pi's skill loader              |
-| `permissionMode`        | `--permission-mode`                       | `default` and `bypassPermissions` only      | `--permission-mode`, the same names               | the builder maps it            |
-| model                   | `--model`                                 | `-m`                                        | `-m`                                              | `--model` to the pi host       |
-| agent session id        | the first line's `session_id`             | `thread.started`'s `thread_id`              | the `init` line's `session_id`                    | the host's `started`           |
-| the turn's one end      | the `result` line                         | `turn.completed` or `turn.failed`           | the `result` line                                 | the host's `end`               |
-| result text             | `result`                                  | the last `agent_message` item               | `result`                                          | the run's last message         |
-| structured output       | `structured_output`                       | the last agent message, parsed as JSON      | `structured_output`                               | the terminating tool's input   |
-| tokens                  | `modelUsage`, summed over the session     | `turn.completed`'s `usage`, no cache writes | `modelUsage`, for this run                        | `pi.usage`, for this run       |
-| cost                    | `total_cost_usd`, summed over the session | none                                        | `total_cost_usd`, 0 when unknown                  | `pi.usage`, if it prices calls |
-| model rounds            | `num_turns`                               | none                                        | `num_turns`                                       | the run's model calls          |
-| error kinds             | the result's subtype, and `is_error`      | `turn.failed`'s message                     | the result's subtype                              | the host's failed end          |
+| Request or stream field | Claude                                    | Codex                                       | Grok                                              | pi                              |
+| ----------------------- | ----------------------------------------- | ------------------------------------------- | ------------------------------------------------- | ------------------------------- |
+| one turn's command      | `claude -p --output-format stream-json`   | `codex exec --json -`                       | `grok -p --output-format streaming-messages-json` | the pi host                     |
+| `resume`                | `--resume <id>`                           | `codex exec resume <id>`                    | `-r <id>`                                         | the conversation id             |
+| `outputSchema`          | `--json-schema`                           | `--output-schema <file>`                    | `--json-schema`                                   | a terminating tool              |
+| `tools`                 | `--tools`                                 | refused: no inventory flag                  | `--tools`                                         | the tools the host registers    |
+| `skills`                | a generated plugin folder, `--plugin-dir` | a session `CODEX_HOME`                      | a session `GROK_HOME`                             | pi's skill loader               |
+| `permissionMode`        | `--permission-mode`                       | `default` and `bypassPermissions` only      | `--permission-mode`, the same names               | the tools the host enables      |
+| model                   | `--model`                                 | `-m`                                        | `-m`                                              | `--model provider/id`           |
+| agent session id        | the first line's `session_id`             | `thread.started`'s `thread_id`              | the `init` line's `session_id`                    | the host's `started`            |
+| the turn's one end      | the `result` line                         | `turn.completed` or `turn.failed`           | the `result` line                                 | the host's `end`                |
+| result text             | `result`                                  | the last `agent_message` item               | `result`                                          | the run's last message          |
+| structured output       | `structured_output`                       | the last agent message, parsed as JSON      | `structured_output`                               | the terminating tool's input    |
+| tokens                  | `modelUsage`, summed over the session     | `turn.completed`'s `usage`, no cache writes | `modelUsage`, for this run                        | `pi.usage`'s change in the turn |
+| cost                    | `total_cost_usd`, summed over the session | none                                        | `total_cost_usd`, 0 when unknown                  | pi-ai's catalog price           |
+| model rounds            | `num_turns`                               | none                                        | `num_turns`                                       | the turn's assistant entries    |
+| error kinds             | the result's subtype, and `is_error`      | `turn.failed`'s message                     | the result's subtype                              | the host's failed end           |
 
 - Each adapter whose harness has a tool inventory always passes it, since every default inventory is
   wide.
@@ -271,8 +271,8 @@ for all four.
   the withheld variables included, and lays `plan.env` over it.
 - The local provider implements `startProcess` with a child process, and the imp provider through
   its exec channel to the guest.
-- The daemon carries no agent SDK. When a harness's own command has no stream that carries a turn's
-  end, ship a small host command inside its adapter's package, as the
+- The daemon runs no agent loop: each turn's process runs it. When a harness's own command has no
+  stream that carries a turn's end, its adapter's package ships a small host command, as the
   [durable agent kind](./durable-agent-kind.md#the-pi-host) does for pi.
 
 ### Skills and plugins
@@ -293,7 +293,7 @@ as it does now.
   each skill folder, and passes it with `--plugin-dir`, in either mode. Claude has no flag that
   loads a skill folder, and a plugin folder with only a `skills` folder needs no manifest.
 - The pi host loads each skill folder with pi's coding agent's skill loader, and puts them in the
-  run's system prompt, as the [durable agent kind](./durable-agent-kind.md#the-pi-host) says.
+  run's system prompt, as the [durable agent kind](./durable-agent-kind.md#the-tools) says.
 - The Codex adapter gives each session that sets `skills` its own `CODEX_HOME`, in the session's
   scratch. Its `skills` folder links the owner's skills and the session's, and its `auth.json` and
   `config.toml` link the owner's. The session keeps that home for life, so `codex exec resume` finds
@@ -363,7 +363,8 @@ boxxy's worker port is the case this design is built for:
   The Claude and Grok readers take tokens from `modelUsage`, which counts subagents. On a resumed
   session, Claude's `modelUsage` and `total_cost_usd` cover every earlier turn, an aborted one
   included, so the Claude reader subtracts `priorTotals`, the totals of the session's previous
-  result, which the daemon keeps with the session. Grok's and pi's cover one run, which is one turn.
+  result, which the daemon keeps with the session. Grok's covers one run, which is one turn, and the
+  pi host takes the change in `pi.usage` across the turn.
 - A Claude result with subtype `success` and `is_error: true` ends the turn `failed` with
   `agent_error`.
 - The daemon refuses an `outputSchema` that is not a JSON Schema draft-07 object, with
@@ -372,6 +373,11 @@ boxxy's worker port is the case this design is built for:
   headless, with no terminal, and starts no turn; the next submit resumes the agent session.
 - The fleet row records the session's `mode` and its `permissionMode`, so restore brings the session
   back as it was.
+- Every option applies the same on every target. The daemon never drops a flag from an entry's
+  `args` because of the target, and refuses a headless turn only when the target's provider lacks
+  `startProcess`. The build rewrites the two sentences of the
+  [Claude subscription guide](../guides/configuration/claude-subscription.md) that say atc drops
+  `--permission-mode` from an imp session's `args` and refuses a headless turn on every imp.
 - An adapter with a headless capability and no `planSpawn` is valid; the daemon refuses `adopt` and
   a `pty` spawn for it.
 - The daemon allows eject on a session whose adapter has a headless capability, and the first
