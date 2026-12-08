@@ -102,14 +102,16 @@ publisher only on a package that exists.
   nothing, and the jobs after it then ship. The re-run attaches only the binaries the release lacks
   and replaces none, so you can re-run safely. A re-run of a failed job uses the workflow file of
   the original commit, so it cannot help when the failure is deterministic. Fix the failure and
-  merge the fix, then attach the binaries by hand as the next bullet says, because the fix's run
-  builds a commit that the tag does not point at.
+  merge the fix, then attach the binaries of the run that tagged the release by hand, with the steps
+  in the next bullet. The fix's run builds a commit that the tag does not point at, so it attaches
+  nothing to this release.
 - **The release is tagged, but its `release-assets` job warned that no release tag points at its
   run's commit, and attached nothing.** Merges that land together cause this: a later push's run
   replaces the waiting run of the release merge, then tags the release at the merge commit, which is
-  older than the commit it built. No workflow recovers this release. Attach the files by hand from a
-  run on `main` that built a later commit, such as the run that warned:
-  1. Check that no commit between the tag and that run's commit changed the binaries.
+  older than the commit it built. No workflow recovers this release. Attach the files by hand, from
+  the run on `main` that built the tag's commit when one exists, or else from the run that warned:
+  1. When the run built a later commit than the tag, check that no commit between the tag and that
+     run's commit changed the binaries.
   2. Download the run's binaries:
 
      ```bash
