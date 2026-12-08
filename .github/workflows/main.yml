@@ -19,6 +19,12 @@ on:
         description: Space-separated slow-test job names; empty runs every test but the daily ones
         type: string
         default: ''
+      tag:
+        description:
+          The atc release, such as @zgeoff/atc@9.3.0, to attach this run's binaries to, for recovery
+          on main; empty attaches nothing
+        type: string
+        default: ''
 
 # Pushes queue in one group and are never cancelled. GitHub keeps one waiting run in the group, so a
 # third push replaces a waiting run, and the next run tests a tree that holds that commit. The
@@ -62,7 +68,9 @@ jobs:
   # Every release job runs on a push only, after every test job passed or was skipped, so a release
   # ships a commit the tests passed. release-please runs on every such run, so the release PR stays
   # current. A tag can name an older commit than the one this run tested, when merges land
-  # together; the binaries and tarballs are those of the tested commit.
+  # together; the tarballs are those of the tested commit, and the binaries wait for a recovery
+  # dispatch. That dispatch, on main with tag set, is the one run that attaches binaries without
+  # a push.
   release:
     needs: [pick-tests, checks, binaries]
     if: >-
@@ -80,20 +88,43 @@ jobs:
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
-  # Ships the binaries this run built and tested to the release of the checkout's version, and
-  # writes the Homebrew formula. It reads no tag output: it runs after each passed run whose
-  # release job succeeded, and ships nothing when the release holds every binary already. A run
-  # that tagged and then failed in the release job therefore ships on the re-run of that job, which
-  # sees the tag and reports no new release. The binaries carry their version, so no run ships to
-  # another version's release. The gateway's own releases ship nothing: its binary ships with
-  # atc's. A newer run's ship waits for this one to end, and queue: max keeps every waiting run,
-  # where the default would replace a waiting one. The upload attaches only the binaries the
-  # release lacks and replaces none, so a re-run of a failed job is safe.
-  ship-release:
+  # Attaches the binaries this run built and tested, with their SHA256SUMS, to the atc release whose
+  # tag points at this run's commit, through the shared release-assets workflow, which checks
+  # SHA256SUMS against the digest the binaries job output and every binary against SHA256SUMS. A run
+  # whose commit no atc tag names attaches nothing and warns: when merges land together, the tag can
+  # name an older commit than this run built. The gateway's own releases ship nothing, since its
+  # binary ships with atc's, so the tag must match @zgeoff/atc@*. The upload attaches only the
+  # binaries the release lacks and replaces none, so a re-run of a failed job is safe. A person
+  # recovers a release with a dispatch on main that sets tag (docs/runbooks/releasing.md).
+  release-assets:
     needs: [pick-tests, checks, binaries, release]
     if: >-
+      ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result,
+      'cancelled') && needs.binaries.result == 'success' && ((github.event_name == 'push' &&
+      needs.release.result == 'success') || (github.event_name == 'workflow_dispatch' && github.ref
+      == 'refs/heads/main' && inputs.tag != '')) }}
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: zgeoff/tools/.github/workflows/release-assets.yml@224a6e0fc70d68bc0c9e1a95704fb4eb5ef101c8 # main
+    with:
+      artifact: binaries-${{ github.sha }}
+      sums-sha256: ${{ needs.binaries.outputs.sha256sums }}
+      tag-match: '@zgeoff/atc@*'
+      tag: ${{ inputs.tag }}
+
+  # Writes the Homebrew formula of the version the release-assets job attached to, from the
+  # SHA256SUMS that job attached. It runs only when that job found a release, so a gateway-only
+  # release or a run whose commit no atc tag names leaves the formula alone. A newer run's formula
+  # waits for this one to end, and queue: max keeps every waiting run, where the default would
+  # replace a waiting one.
+  homebrew-formula:
+    needs: [pick-tests, checks, binaries, release, release-assets]
+    if: >-
       ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled') && needs.release.result == 'success' }}
+      !contains(needs.*.result, 'cancelled') && needs.release-assets.result == 'success' &&
+      needs.release-assets.outputs.version != '' }}
     environment: release
     concurrency:
       group: main-release
@@ -102,7 +133,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write
+      contents: read
     steps:
       - name: Check out the release
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -120,13 +151,6 @@ jobs:
           no-cache: true
       - name: Install
         run: bun install --frozen-lockfile
-      # the script checks the checksum file against the digest the build job output, and each
-      # binary against its line in that file, before it uploads anything
-      - name: Attach binaries to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BINARIES_SHA256SUMS: ${{ needs.binaries.outputs.sha256sums }}
-        run: bun run --silent ci:release-upload
 
       # The tap is a second repository, so the release App has to be
       # installed on it as well and HOMEBREW_TAP set to its name (see
@@ -140,11 +164,15 @@ jobs:
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ vars.HOMEBREW_TAP }}
+      # the script checks SHA256SUMS against the digest the binaries job output before it writes
+      # the formula from it
       - name: Update the Homebrew formula
         if: steps.tap-token.outputs.token != ''
         env:
           GH_TOKEN: ${{ steps.tap-token.outputs.token }}
           TAP: ${{ github.repository_owner }}/${{ vars.HOMEBREW_TAP }}
+          VERSION: ${{ needs.release-assets.outputs.version }}
+          BINARIES_SHA256SUMS: ${{ needs.binaries.outputs.sha256sums }}
         run: bun run --silent ci:formula-update
 
   # Sends each package version that npm lacks, from the tarballs the binaries job packed with no
@@ -173,9 +201,9 @@ jobs:
   # branch's release takes the mark too, and its workflow runs this job in the same group, so the
   # last run reads the final state. queue: max keeps every waiting run, so none is replaced before
   # it reads. A gateway release takes the mark as well and ships nothing, so a run that tagged any
-  # release runs this job. It needs ship-release, so the mark moves only after the binaries are up.
+  # release runs this job. It needs release-assets, so the mark moves only after the binaries are up.
   latest-release:
-    needs: [pick-tests, checks, binaries, release, ship-release]
+    needs: [pick-tests, checks, binaries, release, release-assets]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
       !contains(needs.*.result, 'cancelled') && needs.release.result == 'success' &&

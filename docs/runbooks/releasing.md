@@ -12,13 +12,19 @@ releases two packages, each with its own version, changelog and tag:
 Only the atc release ships files. The gateway binary ships with it, since it builds from the same
 commit, and reports the gateway's version. The `release` job in `main.yml` calls the shared
 release-please workflow of `zgeoff/tools` at the repo's sync tag, with its merge input off, so no
-workflow merges that PR. The run of the merge tags the release, and once the checks and the binaries
-job pass, its `ship-release` job attaches the compiled binaries that this run built and tested, and
-pushes the Homebrew formula. Its `publish` job sends `@atcx/contract` and `@atcx/client` to npm,
-from tarballs that the binaries job packed with no credential. No job builds either again, so a
-release ships the bytes the tests passed, of the commit the run tested: when merges land together,
-the tag can name an older commit than the binaries hold. The rest of this page covers what the
-automation does not: the one-time setup, how to cut a release, and how to recover a failed one.
+workflow merges that PR. The run of the merge tags the release. Once the checks and the binaries job
+pass, its `release-assets` job calls the shared release-assets workflow of `zgeoff/tools`, which
+attaches the compiled binaries that this run built and tested, with their `SHA256SUMS`, to the
+release whose `@zgeoff/atc@` tag points at the run's commit. Its `homebrew-formula` job then pushes
+the Homebrew formula of that release's version, and its `publish` job sends `@atcx/contract` and
+`@atcx/client` to npm, from tarballs that the binaries job packed with no credential. No job builds
+either again, so a release ships the bytes the tests passed. When merges land together, one run can
+test a newer commit than the one the release tags. That run publishes the npm packages but attaches
+no binaries, so you recover the binaries as [Recovering a release](#recovering-a-release) says. The
+[release-assets doc](https://github.com/zgeoff/tools/blob/main/docs/architecture/release-assets.md)
+in zgeoff/tools says how the shared workflow checks the files and which release gets them. The rest
+of this page covers what the automation does not: the one-time setup, how to cut a release, and how
+to recover a failed one.
 
 ## One-time setup
 
@@ -45,8 +51,8 @@ The formula lives in a second repository, `<owner>/homebrew-tap`, under `Formula
 2. Add the Actions variable `HOMEBREW_TAP`, set to `homebrew-tap`, the repository name alone.
 
 Install the App on the tap before you set the variable: with the variable set and the App missing
-there, the `ship-release` job fails when it mints the tap token. With the variable unset, that job
-leaves the formula alone and runs every other step.
+there, the `homebrew-formula` job fails when it mints the tap token. With the variable unset, that
+job leaves the formula alone and runs every other step.
 
 ### The npm trusted publisher
 
@@ -92,6 +98,26 @@ publisher only on a package that exists.
   and replaces none, so you can re-run safely. A re-run of a failed job uses the workflow file of
   the original commit, so it cannot help when the failure is deterministic: fix it, then merge a
   commit.
+- **The release is tagged, but the run that tested its commit attached no binaries.** This happens
+  when merges land together and a later run tags the release, since the `release-assets` job
+  attaches only to the release whose tag points at its run's commit, and warns. Recover with a
+  dispatch on `main`:
+  1. Check that no commit on `main` since the tag changed the binaries, because the dispatch
+     attaches the binaries that `main`'s head builds.
+  2. Start the run, with the release's tag:
+
+     ```bash
+     gh workflow run main.yml --ref main -f tag=@zgeoff/atc@<version>
+     ```
+
+     Expect: the run's `release-assets` job attaches each binary the release lacks, then
+     `SHA256SUMS`.
+
+  The dispatch runs no other release job, so it leaves the Homebrew formula and the latest mark
+  alone. The next release's run updates the formula. When a release upload fails half way, follow
+  the recovery in the
+  [release-assets doc](https://github.com/zgeoff/tools/blob/main/docs/architecture/release-assets.md#when-an-upload-fails-half-way).
+
 - **A release needs a specific version.** Put `Release-As: <version>` in the footer of a commit that
   lands on `main`. A squash merge takes the footer from the squash body, so pass it there:
 
