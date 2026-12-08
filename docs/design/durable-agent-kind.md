@@ -102,7 +102,8 @@ writes the copy into the session's guest folder with `transferArchive`, and then
   on.
 - A forget removes the session's copy.
 - A restore uses the copy as it stands, which is the store as of the end of the last turn that
-  snapshotted.
+  snapshotted. The turn numbers and each turn's end stay with the daemon's session, so a restore
+  changes neither, and a program reads each turn it started by its number.
 - A `pi` session never needs a terminal: the daemon refuses `adopt` and a `pty` spawn for it, as
   [headless sessions](./headless-sessions.md#constraints) says for any adapter with no terminal
   form.
@@ -125,10 +126,11 @@ writes the copy into the session's guest folder with `transferArchive`, and then
 ## Designer's calls and assumptions
 
 - **A snapshot after each turn, not a live replica.** A turn is the unit a program retries, so a
-  copy as of the last turn's end loses at most the turn that was running, which a program sees as
-  `runner_lost` and runs again. A live replica such as Litestream would cut that loss to about a
-  second, but it needs a writable target the guest can reach and a credential for it. Litestream
-  stays the next step when the trial shows turns long enough for the loss to matter.
+  copy as of the last turn's end loses the turn that was running, which a program sees as
+  `runner_lost` and runs again. A copy older than that, after a failed snapshot, is an accepted risk
+  below. A live replica such as Litestream would cut that loss to about a second, but it needs a
+  writable target the guest can reach and a credential for it. Litestream stays the next step when
+  the trial shows turns long enough for the loss to matter.
 - **The daemon pulls; the guest pushes nothing.** The pull needs no credential in the guest and no
   listener on the daemon's machine.
 - **`VACUUM INTO` for the snapshot.** It gives a consistent copy of a WAL database in one statement,
