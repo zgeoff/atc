@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { KEYS } from '@atc/core/test-utils/keys';
-import { KEY, planTextEdit, readTextField } from './key';
+import { KEY, isShiftTab, planTextEdit, readTextField } from './key';
 import type { TextEdit } from './key';
 
 test.each<[string, string, number]>([
@@ -344,4 +344,12 @@ test('#readTextField keeps the caret set for the same text', () => {
 
 test('#readTextField puts the caret at the end when no caret is set', () => {
   expect(readTextField('typed', null)).toStrictEqual({ value: 'typed', caret: 5 });
+});
+
+test('it reads shift+tab from the back-tab sequence and its kitty and modifyOtherKeys forms', () => {
+  expect(isShiftTab(Buffer.from(KEYS.shiftTab))).toBe(true);
+  expect(isShiftTab(Buffer.from(`${KEYS.esc}[9;2u`))).toBe(true);
+  expect(isShiftTab(Buffer.from(`${KEYS.esc}[27;2;9~`))).toBe(true);
+  expect(isShiftTab(Buffer.from(KEYS.tab))).toBe(false);
+  expect(isShiftTab(Buffer.from(KEYS.left))).toBe(false);
 });

@@ -1,5 +1,5 @@
 import { match } from 'ts-pattern';
-import { KEY, planTextEdit, readTextField } from '../terminal/key';
+import { KEY, isShiftTab, planTextEdit, readTextField } from '../terminal/key';
 import type { TextEdit } from '../terminal/key';
 import { applyConfirmCancel, applyConfirmSubmit } from './apply-confirm-submit';
 import { applyAgentCancel, applyDaemonCancel, applyDaemonSubmit } from './apply-daemon-submit';
@@ -8,6 +8,7 @@ import {
   applyListInput,
   applyListSubmit,
   applyListTab,
+  applyNextSource,
 } from './apply-list-submit';
 import { applyNameCancel, applyNameSubmit } from './apply-name-submit';
 import { applyPromptCancel, applyPromptSubmit } from './apply-prompt-submit';
@@ -60,8 +61,16 @@ export function applyPickerKey(flow: PickerFlow, buf: Buffer) {
   }
 
   if (buf.length === 1 && buf[0] === KEY.tab) {
-    if (!ctx.resume && ctx.step === 'list') {
+    if (ctx.step === 'list') {
       applyListTab(flow);
+    }
+
+    return;
+  }
+
+  if (isShiftTab(buf)) {
+    if (!ctx.resume && ctx.step === 'list') {
+      applyNextSource(flow);
     }
 
     return;

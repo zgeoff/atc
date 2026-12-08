@@ -69,6 +69,25 @@ export function collectListItems(ctx: PickerContext): ListItem[] {
   });
 }
 
+// A completion inside a folder lists the folder itself first, so tab on that row fills the first
+// folder inside it.
+export function findTabDirectory(
+  input: string,
+  selected: number,
+  items: readonly ListItem[],
+): ListedCandidate | null {
+  const index = selected === 0 && isFolderListing(input) ? 1 : selected;
+  const item = items[index];
+
+  return item?.kind === 'row' && item.candidate.pick.kind === 'path' ? item.candidate : null;
+}
+
+function isFolderListing(input: string): boolean {
+  return (
+    isPathInput(input) && (input.endsWith('/') || input === '~' || input === '.' || input === '..')
+  );
+}
+
 function findSource(ctx: PickerContext): SourceEntry | null {
   return ctx.sources[ctx.sourceIndex] ?? null;
 }

@@ -2,7 +2,12 @@ import { isPathInput } from '@atc/core';
 import { match } from 'ts-pattern';
 import { openAgentStep } from './apply-daemon-submit';
 import { buildClientCwdParam, buildPathTargetParam } from './build-target-param';
-import { buildItemMark, collectListItems, getListItemIndex } from './collect-list-items';
+import {
+  buildItemMark,
+  collectListItems,
+  findTabDirectory,
+  getListItemIndex,
+} from './collect-list-items';
 import type { ListItem } from './collect-list-items';
 import type { CompletionOutcome, ListingOutcome, RequestOutcome } from './create-picker-actors';
 import { findAlternateURL, formatListFailure, formatPickerError } from './format-picker-error';
@@ -154,6 +159,34 @@ function scheduleCompletion(flow: PickerFlow, input: string) {
 }
 
 export function applyListTab(flow: PickerFlow) {
+  const ctx = flow.ctx;
+  const directory = findTabDirectory(ctx.input, ctx.selected, collectListItems(ctx));
+
+  if (directory !== null) {
+    fillDirectory(flow, directory.label);
+
+    return;
+  }
+
+  if (ctx.resume) {
+    flow.effects.push({ kind: 'log', line: 'ignored tab on a row that is not a directory' });
+
+    return;
+  }
+
+  applyNextSource(flow);
+}
+
+function fillDirectory(flow: PickerFlow, label: string) {
+  const value = label.endsWith('/') ? label : `${label}/`;
+
+  flow.ctx.input = value;
+  flow.ctx.caret = { input: value, at: value.length };
+
+  applyListInput(flow, value);
+}
+
+export function applyNextSource(flow: PickerFlow) {
   const ctx = flow.ctx;
   const items = collectListItems(ctx);
 

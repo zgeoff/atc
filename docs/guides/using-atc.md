@@ -49,12 +49,17 @@ source lists, the list shows the grey row `<source id>: listing…` in place of 
 daemon that offers no source gets a refusal in place of a list, as the
 [sources guide](./configuration/workspaces.md#sources) describes.
 
-Typed text filters every row of the list. `Tab` moves the selection to the next source's first row,
-or, while you type, to that source's best match, and wraps from the last source to the first. A
-typed path, one that starts with `/`, `~` or `.`, lists only the directories it completes to, as a
-shell does. Enter on a directory opens the name step. Enter on a repository opens the target step
-when more than one target takes a workspace, and then the ref step. Esc on the target step returns
-to the list with the repository still selected.
+Typed text filters every row of the list. A typed path, one that starts with `/`, `~` or `.`, lists
+only the directories it completes to, as a shell does. A listing inside a folder also shows its
+`.worktree` and `.worktrees` folders; any other folder whose name starts with a dot shows once you
+type the dot.
+
+`Tab` on a directory row puts that directory in the input, with a `/` at the end, so the list shows
+what is inside it. `Tab` on any other row, and `Shift+Tab` on any row, moves the selection to the
+next source's first row, or, while you type, to that source's best match, and wraps from the last
+source to the first. Enter on a directory opens the name step. Enter on a repository opens the
+target step when more than one target takes a workspace, and then the ref step. Esc on the target
+step returns to the list with the repository still selected.
 
 The GitHub rows hold up to 500 repositories that your `gh` account can access, the most recently
 pushed first: your own repositories, and the ones you reach as a collaborator or an organization

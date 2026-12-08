@@ -13,8 +13,10 @@ import {
   collectListItems,
   collectRefItems,
   findEffectiveTarget,
+  findTabDirectory,
   isGitFlow,
 } from './collect-list-items';
+import type { ListItem } from './collect-list-items';
 import type { PickerContext, PickerDeps, SourceListing } from './picker-flow';
 
 export function buildPickerView(ctx: PickerContext, deps: PickerDeps): PickerView {
@@ -103,12 +105,19 @@ function buildListView(ctx: PickerContext, deps: PickerDeps, verb: string): Pick
     ([, listing]) => listing.status === 'failed' && listing.listedFrom !== null,
   );
 
-  // An 80-column terminal leaves the hint row 72 characters.
+  // An 80-column terminal leaves the hint row 72 characters, so a tab entry takes the place of
+  // the arrows.
+  const tabKey = formatTabKey(ctx, items);
+
   const keys = [
     ...(git.length > 0
       ? ['type to filter', '⏎ select', '^r refresh']
-      : ['type to filter, or a path (/ ~ .)', '↑↓ move', '⏎ select']),
-    ...(!ctx.resume && ctx.listings.size > 1 ? ['tab next source'] : []),
+      : [
+          'type to filter, or a path (/ ~ .)',
+          ...(tabKey.length > 0 ? [] : ['↑↓ move']),
+          '⏎ select',
+        ]),
+    ...tabKey,
     'esc back',
   ];
 
@@ -154,6 +163,14 @@ function formatAge(ageMs: number): string {
   }
 
   return `${Math.floor(minutes / 60)}h`;
+}
+
+function formatTabKey(ctx: PickerContext, items: readonly ListItem[]): string[] {
+  if (findTabDirectory(ctx.input, ctx.selected, items) !== null) {
+    return ['tab into dir'];
+  }
+
+  return !ctx.resume && ctx.listings.size > 1 ? ['tab next source'] : [];
 }
 
 function buildRefView(ctx: PickerContext): PickerView {
