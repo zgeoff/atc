@@ -40,7 +40,7 @@ if [ -n "${ATC_INSTALL_VERSION:-}" ]; then
 else
   latest=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$releases/latest") ||
     fail "cannot reach $releases/latest"
-  tag=${latest#*/tag/}
+  tag=${latest##*/tag/}
   tag=$(printf '%s' "$tag" | sed -e 's/%40/@/g' -e 's/%2[Ff]/\//g')
 fi
 
