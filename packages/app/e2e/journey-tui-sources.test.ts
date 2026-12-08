@@ -50,7 +50,7 @@ test('it keeps paths and slash filters in the one list', async () => {
   expect(ctx.read()).toInclude('spawn: workspace');
 });
 
-test('it moves tab to the next source with rows and wraps to the directories', async () => {
+test('it moves shift+tab to the next source with rows and wraps to the directories', async () => {
   const ctx = setupTest();
 
   createStubBin(join(ctx.home, 'bin'), 'gh', { script: buildStubSignedOutGH() });
@@ -66,15 +66,15 @@ test('it moves tab to the next source with rows and wraps to the directories', a
 
   await ctx.waitFor('spawn: workspace');
 
-  expect(ctx.read()).toInclude(' · tab next source');
+  expect(ctx.read()).toInclude(' · tab into dir');
 
   ctx.reset();
-  ctx.write(KEYS.tab);
+  ctx.write(KEYS.shiftTab);
 
   await ctx.waitFor('\u001B[7mgithub:');
 
   ctx.reset();
-  ctx.write(KEYS.tab);
+  ctx.write(KEYS.shiftTab);
 
   await ctx.waitFor('\u001B[7m~  ');
 });
@@ -132,7 +132,7 @@ test('it drives a source from its candidates to the confirm screen', async () =>
   await ctx.waitFor('spawn: workspace');
 
   ctx.reset();
-  ctx.write(KEYS.tab);
+  ctx.write(KEYS.shiftTab);
 
   await ctx.waitFor('\u001B[7mgithub:me/dots  dotfiles');
 

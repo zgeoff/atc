@@ -10,7 +10,7 @@ export async function tabToRepoRows(tui: TUIHarness): Promise<void> {
   await tui.waitFor('spawn: workspace');
 
   tui.reset();
-  tui.write(KEYS.tab);
+  tui.write(KEYS.shiftTab);
 
   await tui.waitFor('\u001B[7mgithub:');
 }
