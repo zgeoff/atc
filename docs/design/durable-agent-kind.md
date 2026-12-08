@@ -41,21 +41,35 @@ Part 1 ships alone, with the store lost when its imp goes. Parts 2 and 3 ship to
 ### The agent entry
 
 ```jsonc
-// atc config, agents. …existing entries
-"pi": {
-  "harness": "pi",
-  "model": "claude-opus-5-5",
-  "credential": "anthropic-subscription" // an impz secret, reached through a placeholder variable
+// atc config. …existing fields
+"authProfiles": {
+  "claude": {
+    "secret": "claude-setup-token",
+    "host": "api.anthropic.com",
+    "header": "authorization",
+    "scheme": "bearer"
+  }
+},
+"agents": {
+  "pi": {
+    "kind": "pi",
+    "args": ["--model", "claude-opus-5-5"], // passed to the pi host
+    "auth": {
+      "profiles": ["claude"],
+      "placeholderEnv": { "ANTHROPIC_OAUTH_TOKEN": "<a value with the subscription token prefix>" }
+    }
+  }
 }
 ```
 
-- The `pi` adapter's `planSpawn` is null, so an entry with `harness: "pi"` takes only
+- `AgentKind` gains `'pi'`, and the `pi` adapter's default `bin` is the pi host.
+- The `pi` adapter's `planSpawn` is null, so an entry with `kind: "pi"` takes only
   `mode: 'headless'` spawns, on a target whose provider has `startProcess`.
-- The model credential reaches the guest only as an impz placeholder variable, which the broker
-  swaps for the real value on the provider's host. The guest never holds it.
-- For a subscription credential, the host sets `ANTHROPIC_OAUTH_TOKEN` to a dummy value shaped as a
-  subscription OAuth token, with its `oat` prefix, so pi-ai sends it on its OAuth path, and the
-  broker overwrites the bearer header. pi-ai sends any other token as an API key.
+- The model credential reaches the guest only as the placeholder in `auth.placeholderEnv`, which the
+  broker swaps for the real value on the profile's host. The guest never holds it.
+- The `pi` adapter refuses an `ANTHROPIC_OAUTH_TOKEN` placeholder without the subscription token
+  prefix, since pi-ai sends any other token as an API key, and only a value with that prefix takes
+  pi-ai's OAuth path, whose bearer header the broker overwrites.
 
 ### The pi host
 

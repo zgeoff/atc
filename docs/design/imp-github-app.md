@@ -20,17 +20,23 @@ flowchart LR
 
 ## Contracts
 
-When an imp target names a GitHub App secret, the imp provider grants it to each session's imp with
-a filter narrowed to the session's repo, and removes the grant when the imp goes. Today's
+An auth profile gains the kind `github-app`, beside `custom`, `oauth` and `github`. When a session's
+agent entry selects a `github-app` profile, the imp provider grants its secret to the session's imp
+with a filter narrowed to the session's repo, and removes the grant when the imp goes. Today's
 `createGrant` in the imp client sends no filter, so add the filter to that call.
 
 ```jsonc
-// atc config, an imp target. …existing fields
-"githubApp": {
-  "secret": "fleet-app" // the github-app secret's name in impd
+// atc config. …existing fields
+"authProfiles": {
+  "github": { "secret": "fleet-app", "kind": "github-app" } // impd's github-app secret
+},
+"agents": {
+  "claude": { "auth": { "profiles": ["claude", "github"] } }
 }
 ```
 
+- A `github-app` profile holds `secret`, `kind` and `dependencies` only, as a `github` profile does,
+  and atc takes its hosts and headers from impd when a session launches.
 - The provider grants the secret only for the session's own repo, with these paths and no `methods`,
   since git needs GET and POST and the REST API needs PATCH and DELETE too:
   `/repos/<owner>/<repo>/**`, `/<owner>/<repo>.git/**`, `/<owner>/<repo>/info/refs`,
@@ -64,8 +70,8 @@ a filter narrowed to the session's repo, and removes the grant when the imp goes
 - **The broker facts here come from the
   [agent session facts spike](https://github.com/zgeoff/atc/tree/spike/agent-session-facts/docs/design/headless-sessions/spikes/agent-session-facts),**
   run against the broker code with no live GitHub App. Before building, clone and push from an imp
-  through the filtered grant. When git paths can't be narrowed, give the target no grant until they
-  can.
+  through the filtered grant. When git paths can't be narrowed, the provider refuses a launch that
+  selects a `github-app` profile until they can.
 
 ## Open questions
 

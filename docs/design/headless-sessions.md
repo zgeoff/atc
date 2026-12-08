@@ -247,7 +247,7 @@ for all four.
 | `tools`                 | `--tools`                                 | refused: no inventory flag                  | `--tools`                                         | the tools the host registers   |
 | `skills`                | a generated plugin folder, `--plugin-dir` | a session `CODEX_HOME`                      | a session `GROK_HOME`                             | pi's skill loader              |
 | `permissionMode`        | `--permission-mode`                       | `default` and `bypassPermissions` only      | `--permission-mode`, the same names               | the builder maps it            |
-| model                   | `--model`                                 | `-m`                                        | `-m`                                              | the entry's `model`            |
+| model                   | `--model`                                 | `-m`                                        | `-m`                                              | `--model` to the pi host       |
 | agent session id        | the first line's `session_id`             | `thread.started`'s `thread_id`              | the `init` line's `session_id`                    | the host's `started`           |
 | the turn's one end      | the `result` line                         | `turn.completed` or `turn.failed`           | the `result` line                                 | the host's `end`               |
 | result text             | `result`                                  | the last `agent_message` item               | `result`                                          | the run's last message         |
