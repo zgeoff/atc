@@ -59,7 +59,7 @@ Part 3 can ship after part 1, in either order with part 2.
 "agents": {
   "pi": {
     "kind": "pi",
-    "args": ["--model", "anthropic/claude-opus-5-5"], // passed to the pi host
+    "model": "anthropic/claude-opus-5-5",
     "auth": {
       "profiles": ["claude"],
       "placeholderEnv": { "ANTHROPIC_OAUTH_TOKEN": "<a value with the subscription token prefix>" }
@@ -70,9 +70,11 @@ Part 3 can ship after part 1, in either order with part 2.
 
 - `AgentKind` gains `'pi'`. The `pi` adapter's `planSpawn` is null, so an entry with `kind: "pi"`
   takes only `mode: 'headless'` spawns, on a target whose provider has `startProcess` and `relay`.
-- The model is `<provider>/<model id>` from pi-ai's catalog. The spawn's `model` option replaces the
-  entry's `--model`, and its `effort` option sets pi's thinking level: `off`, `low`, `medium`,
-  `high` or `xhigh`. The agent list's `spawnOptions` reports both as supported for `pi`.
+- The model is `<provider>/<model id>` from pi-ai's catalog, in the entry's or the spawn's `model`,
+  as [the model and effort](./headless-sessions.md#the-model-and-effort) says. pi has no default
+  model, so the `pi` adapter refuses a spawn when neither sets one, with `invalid_params`. `effort`
+  sets pi's thinking level: `off`, `low`, `medium`, `high` or `xhigh`. The agent list's
+  `spawnOptions` reports both as supported for `pi`.
 - The host takes three providers, each with its key as a broker placeholder:
 
   | Provider                | Placeholder variable    | Header the broker sets                       |
@@ -98,7 +100,7 @@ ready.
 ```ts
 // @atc/harness-pi, the headless capability.
 const plan = adapter.headless.planTurn(request);
-// → { bin: '<the target's atc>', args: ['pi-host', '--model', 'anthropic/claude-opus-5-5'],
+// → { bin: '<the target's atc>', args: ['pi-host'],
 //    env: { ATC_PI_SESSION: 's_7f2c', ATC_PI_TURN: '3', ATC_PI_TOKEN: '<the turn token>',
 //      ATC_PI_BRIDGE: '<the session bridge socket>', … },
 //    stdin: '<a PiTurnInput as one JSON line>' }
@@ -108,8 +110,8 @@ const plan = adapter.headless.planTurn(request);
 interface PiTurnInput {
   readonly prompt: string;
   readonly cwd: string;
-  readonly model: string | null; // the spawn's `model`, over the entry's --model
-  readonly thinking: PiThinkingLevel | null; // the spawn's `effort`
+  readonly model: string; // the spawn's `model`, else the entry's
+  readonly thinking: PiThinkingLevel | null; // the spawn's `effort`, else the entry's
   readonly tools: readonly PiToolName[]; // the tools to enable, after the permission mode
   readonly skills: readonly string[]; // skill folders
   readonly outputSchema: JsonSchema | null;

@@ -200,6 +200,8 @@ interface TurnRequest {
   readonly tools?: readonly string[];
   readonly skills: readonly string[]; // the agent entry's and the spawn's
   readonly permissionMode?: PermissionMode; // the spawn's, else the agent entry's
+  readonly model?: string; // the spawn's, else the agent entry's
+  readonly effort?: string; // the spawn's, else the agent entry's
   readonly priorTotals?: TurnUsage; // the session's previous result's totals, for the subtraction
   // …the adapter's own spawn options, such as Claude's `pluginDirs`
 }
@@ -247,7 +249,7 @@ for all four.
 | `tools`                 | `--tools`                                 | refused: no inventory flag                  | `--tools`                                         | the tools the host enables      |
 | `skills`                | a generated plugin folder, `--plugin-dir` | a session `CODEX_HOME`                      | a session `GROK_HOME`                             | pi's skill loader               |
 | `permissionMode`        | `--permission-mode`                       | `default` and `bypassPermissions` only      | `--permission-mode`, the same names               | the tools the host enables      |
-| model                   | `--model`                                 | `-m`                                        | `-m`                                              | `--model provider/id`           |
+| model                   | `--model`                                 | `-m`                                        | `-m`                                              | the host's model, `provider/id` |
 | agent session id        | the first line's `session_id`             | `thread.started`'s `thread_id`              | the `init` line's `session_id`                    | the host's `started`            |
 | the turn's one end      | the `result` line                         | `turn.completed` or `turn.failed`           | the `result` line                                 | the host's `end`                |
 | result text             | `result`                                  | the last `agent_message` item               | `result`                                          | the run's last message          |
@@ -328,6 +330,23 @@ type PermissionMode = 'default' | 'acceptEdits' | 'plan' | 'auto' | 'dontAsk' | 
   an agent entry's mode when it loads the config, and a spawn's when it spawns.
 - The session's descriptor shows the mode the session runs under, as the screen's permission mode
   does today.
+
+### The model and effort
+
+```jsonc
+// atc config, an agent entry. …existing fields
+"model": "claude-opus-5-5",
+"effort": "high"
+```
+
+- The fleet contract's `session.spawn` already takes `model` and `effort`. The agent entry gains the
+  same two fields, as the defaults a spawn's values replace, so no entry passes a model in `args`.
+- Each adapter maps both to its harness, in either mode: Claude `--model` and `--effort`, Codex `-m`
+  and its reasoning effort, Grok `-m`, pi the host's model and thinking level. The value is the
+  harness's own model name, such as `anthropic/claude-opus-5-5` for pi, which names the provider.
+- An adapter refuses a value its harness can't honour with `unsupported_operation`, and the daemon
+  checks an entry's values when it loads the config, as for `permissionMode`.
+- The session's descriptor shows the model the session runs, as it does today for a spawn's model.
 
 ### What a job queue calls
 
