@@ -214,7 +214,7 @@ interface TurnPlan {
   readonly env: Readonly<Record<string, string>>; // laid over the harness environment
   readonly stdin: string; // written whole, then closed
   readonly files: GuestSpawnPlan['files']; // such as the skills plugin folder or a schema file
-  readonly admission: SpawnPlan['admission']; // the broker admission, as a terminal spawn's
+  // no admission: the daemon makes it after it binds the host, as for a terminal spawn
 }
 interface TurnReader {
   // Pure over the lines so far. Returns nothing for a line that changes nothing.
@@ -236,7 +236,8 @@ interface ProcessSpec {
   readonly env: Readonly<Record<string, string>>;
   readonly withheldEnv: readonly string[]; // as spawnHarness takes it
   readonly stdin: string;
-  // …and the broker fields `buildBrokerSpec` gives a terminal spawn, from the plan's admission
+  // …and the broker fields `buildBrokerSpec` gives a terminal spawn, from the admission the daemon
+  // makes for the turn's host, as `HarnessPlan['admission']`
 }
 interface ProcessHandle {
   readonly onLine: (listener: (line: string) => void) => void; // stdout, split on newlines
@@ -282,8 +283,9 @@ for all four.
   folder. It installs atc in the guest when the adapter has `planGuestSpawn` or its turn command is
   atc's own, as pi's is.
 - The daemon builds the harness environment for a turn as it does for a terminal spawn, the auth and
-  the withheld variables included, lays `plan.env` over it, and passes the broker admission, so impd
-  requires the broker for the turn's process as it does for a terminal harness.
+  the withheld variables included, lays `plan.env` over it, and makes the broker admission once it
+  binds the host, so impd requires the broker for the turn's process as it does for a terminal
+  harness.
 - The local provider implements `startProcess` with a child process, and the imp provider through
   its exec channel to the guest.
 - The daemon runs no agent loop: each turn's process runs it. When a harness's own command has no
@@ -383,7 +385,10 @@ boxxy's worker port is the case this design is built for:
 - `session.submit` takes an `idempotencyKey`, so a resent continue starts one turn. Its procedure
   meta sets `keyed: true`, so the gateway binds the key as it does a spawn's, and the daemon writes
   the turn's number, prompt and key in one store write before it answers; a resend with the same key
-  answers that turn.
+  answers that turn. Submit's params gain `replayOnly`, as spawn's and message's have: the gateway
+  sets it on every send after the first, and a daemon that holds no submit under the key refuses it
+  with `idempotency_key_unknown` and starts no turn, as the idempotency ledger does for the other
+  keyed procedures.
 
 ## Constraints
 
