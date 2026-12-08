@@ -15,7 +15,7 @@ test('it lists the unit suite and the bridge checks in .github/ci.yml', async ()
   ).toStrictEqual([]);
 });
 
-test('it hands the release the digest of the checksum file that the binaries job outputs', async () => {
+test('it hands the release the binaries artifact and the digest of the checksum file that the binaries job outputs', async () => {
   const binariesText = await Bun.file(
     join(import.meta.dir, '.github/workflows/binaries.yml'),
   ).text();
@@ -23,20 +23,40 @@ test('it hands the release the digest of the checksum file that the binaries job
   const mainText = await Bun.file(join(import.meta.dir, '.github/workflows/main.yml')).text();
 
   const digestOutput = { value: `\${{ jobs.build.outputs.sha256sums }}` };
+  const digest = `\${{ needs.binaries.outputs.sha256sums }}`;
 
   const uploadStep = expect.objectContaining({
-    run: 'bun run --silent ci:release-upload',
+    with: expect.objectContaining({ name: `binaries-\${{ github.sha }}` }),
+  });
+
+  const formulaStep = expect.objectContaining({
+    run: 'bun run --silent ci:formula-update',
     env: expect.objectContaining({
-      BINARIES_SHA256SUMS: `\${{ needs.binaries.outputs.sha256sums }}`,
+      BINARIES_SHA256SUMS: digest,
+      VERSION: `\${{ needs.release-assets.outputs.version }}`,
     }),
   });
 
   expect(parse(binariesText)).toMatchObject({
     on: { workflow_call: { outputs: { sha256sums: digestOutput } } },
-    jobs: { build: { outputs: { sha256sums: `\${{ steps.build.outputs.sha256sums }}` } } },
+    jobs: {
+      build: {
+        outputs: { sha256sums: `\${{ steps.build.outputs.sha256sums }}` },
+        steps: expect.arrayContaining([uploadStep]),
+      },
+    },
   });
 
   expect(parse(mainText)).toMatchObject({
-    jobs: { 'ship-release': { steps: expect.arrayContaining([uploadStep]) } },
+    jobs: {
+      'release-assets': {
+        with: {
+          artifact: `binaries-\${{ github.sha }}`,
+          'sums-sha256': digest,
+          'tag-match': '@zgeoff/atc@[0-9]*.[0-9]*.[0-9]*',
+        },
+      },
+      'homebrew-formula': { steps: expect.arrayContaining([formulaStep]) },
+    },
   });
 });

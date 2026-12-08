@@ -16,8 +16,14 @@ brew install zgeoff/tap/atc
 curl -fsSL https://raw.githubusercontent.com/zgeoff/atc/main/install.sh | sh
 ```
 
-The script puts `atc` in `~/.local/bin`. Set `ATC_INSTALL_DIR` to install somewhere else. The
-checksums are on the [releases page](https://github.com/zgeoff/atc/releases).
+The script puts the latest `atc` in `~/.local/bin`. It checks the binary against the release's
+`SHA256SUMS`, and against its build provenance when the `gh` CLI is logged in, and installs nothing
+when a check fails. Three variables change it:
+
+- `ATC_INSTALL_VERSION` installs a release such as `9.3.0` instead of the latest.
+- `ATC_INSTALL_DIR` installs somewhere other than `~/.local/bin`.
+- `ATC_RELEASES_URL` points at another releases page, which defaults to the
+  [atc releases](https://github.com/zgeoff/atc/releases).
 
 ## From npm
 

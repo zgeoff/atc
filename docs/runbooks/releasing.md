@@ -10,15 +10,27 @@ releases two packages, each with its own version, changelog and tag:
 | the gateway federation | `@atc/gateway@<version>` | `packages/gateway/CHANGELOG.md` | each commit to `packages/gateway/` |
 
 Only the atc release ships files. The gateway binary ships with it, since it builds from the same
-commit, and reports the gateway's version. The `release` job in `main.yml` calls the shared
-release-please workflow of `zgeoff/tools` at the repo's sync tag, with its merge input off, so no
-workflow merges that PR. The run of the merge tags the release, and once the checks and the binaries
-job pass, its `ship-release` job attaches the compiled binaries that this run built and tested, and
-pushes the Homebrew formula. Its `publish` job sends `@atcx/contract` and `@atcx/client` to npm,
-from tarballs that the binaries job packed with no credential. No job builds either again, so a
-release ships the bytes the tests passed, of the commit the run tested: when merges land together,
-the tag can name an older commit than the binaries hold. The rest of this page covers what the
-automation does not: the one-time setup, how to cut a release, and how to recover a failed one.
+commit, and reports the gateway's version.
+
+The `release` job in `main.yml` calls the shared release-please workflow of `zgeoff/tools`, with its
+merge input off, so no workflow merges the release PR. The main run that follows the merge tags the
+release. Once the checks and the binaries job pass, that run's `release-assets` job calls the shared
+release-assets workflow of `zgeoff/tools`. The shared workflow attaches the binaries that this run
+built and tested, with their `SHA256SUMS`, to the release whose `@zgeoff/atc@` tag points at the
+run's commit. The
+[release-assets doc](https://github.com/zgeoff/tools/blob/main/docs/architecture/release-assets.md)
+in zgeoff/tools describes how it checks the files. The `homebrew-formula` job then pushes the
+Homebrew formula of that release's version. The `publish` job sends `@atcx/contract` and
+`@atcx/client` to npm, from tarballs that the binaries job packed with no credential. No job builds
+the binaries or the tarballs again, so a release ships the bytes the tests passed.
+
+When merges land together, a later push's run can replace the waiting run of the release merge. The
+later run then tags the merge commit, which is older than the commit it tested, and attaches no
+binaries. A release either gets all its files or the main run goes red, and the fix is to ship the
+next release, as the steps in [Recovering a release](#recovering-a-release) describe.
+
+Read on for what the automation does not do: the one-time setup, cutting a release, and recovering a
+failed one.
 
 ## One-time setup
 
@@ -44,9 +56,9 @@ The formula lives in a second repository, `<owner>/homebrew-tap`, under `Formula
 1. Create the `homebrew-tap` repository, and install the release App on it.
 2. Add the Actions variable `HOMEBREW_TAP`, set to `homebrew-tap`, the repository name alone.
 
-Install the App on the tap before you set the variable: with the variable set and the App missing
-there, the `ship-release` job fails when it mints the tap token. With the variable unset, that job
-leaves the formula alone and runs every other step.
+Install the App on the tap before you set the variable, because with the variable set and the App
+missing there, the `homebrew-formula` job fails when it mints the tap token. With the variable
+unset, that job leaves the formula alone and runs every other step.
 
 ### The npm trusted publisher
 
@@ -85,13 +97,14 @@ publisher only on a package that exists.
   2. Merge a commit with the footer `Release-As: <next patch version>`.
   3. Merge no pull request that changes `.github/workflows/` until the new release PR has merged and
      its run has tagged it.
-- **The release is tagged, but its binaries, formula or npm package are missing.** Re-run the failed
-  jobs of the run that tagged it: that run holds the binaries and tarballs it built, so the release
-  ships the bytes its tests passed. A re-run of the `release` job itself sees the tag and tags
-  nothing, and the jobs after it then ship. The re-run attaches only the binaries the release lacks
-  and replaces none, so you can re-run safely. A re-run of a failed job uses the workflow file of
-  the original commit, so it cannot help when the failure is deterministic: fix it, then merge a
-  commit.
+- **The release is tagged, but its formula or npm package is missing.** Re-run the failed jobs of
+  the run that tagged it: that run holds the tarballs it built, so the release ships the bytes its
+  tests passed. A re-run of a failed job uses the workflow file of the original commit, so it cannot
+  help when the failure is deterministic. Fix the failure, then ship the next release.
+- **The main run is red because the newest release lacks its binaries or `SHA256SUMS`.** A release
+  either gets all its files or the main run goes red. Merge the next release: the run that tags it
+  attaches its files, and the red clears. The install script fails on the stranded release until
+  then, so name a version with `ATC_INSTALL_VERSION`.
 - **A release needs a specific version.** Put `Release-As: <version>` in the footer of a commit that
   lands on `main`. A squash merge takes the footer from the squash body, so pass it there:
 

@@ -1,7 +1,6 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { $ } from 'bun';
-import { z } from 'zod';
 import { pickFormulaCommitMessage } from './pick-formula-commit-message';
 
 interface FormulaUpdate {
@@ -9,16 +8,33 @@ interface FormulaUpdate {
 
   readonly tapURL: string;
 
+  // The version of the release the binaries went to, as the release-assets job output it.
+  readonly version: string;
+
+  // The SHA-256 of dist/SHA256SUMS, as the job that built the binaries output it.
+  readonly checksumsDigest: string;
+
   readonly workDir: string;
   readonly env: Readonly<Record<string, string | undefined>>;
 }
 
-const MANIFEST_SCHEMA = z.object({ version: z.string().min(1) });
-
 export async function runFormulaUpdate(update: FormulaUpdate): Promise<void> {
-  const manifestJSON: unknown = await Bun.file(join(update.root, 'package.json')).json();
+  const sumsPath = join(update.root, 'dist', 'SHA256SUMS');
 
-  const manifest = MANIFEST_SCHEMA.parse(manifestJSON);
+  if (update.version === '') {
+    throw new Error('no version to write the formula for');
+  }
+
+  // The formula pins each binary's SHA-256 from this file, so it must be the file the build job
+  // output and the release holds.
+  if (
+    update.checksumsDigest === '' ||
+    new Bun.CryptoHasher('sha256').update(readFileSync(sumsPath)).digest('hex') !==
+      update.checksumsDigest
+  ) {
+    throw new Error('dist/SHA256SUMS does not match the digest the build job output');
+  }
+
   const tap = join(update.workDir, 'tap');
   const env = { ...update.env };
 
@@ -32,8 +48,8 @@ export async function runFormulaUpdate(update: FormulaUpdate): Promise<void> {
       ]
     : undefined;
 
-  if (tapVersion !== undefined && Bun.semver.order(tapVersion, manifest.version) === 1) {
-    process.stdout.write(`formula already at ${tapVersion}, newer than ${manifest.version}\n`);
+  if (tapVersion !== undefined && Bun.semver.order(tapVersion, update.version) === 1) {
+    process.stdout.write(`formula already at ${tapVersion}, newer than ${update.version}\n`);
 
     return;
   }
@@ -41,7 +57,7 @@ export async function runFormulaUpdate(update: FormulaUpdate): Promise<void> {
   mkdirSync(join(tap, 'Formula'), { recursive: true });
 
   const formula =
-    await $`bash ${join(update.root, 'scripts', 'build-formula.sh')} ${manifest.version} ${join(update.root, 'dist', 'SHA256SUMS')}`
+    await $`bash ${join(update.root, 'scripts', 'build-formula.sh')} ${update.version} ${sumsPath}`
       .env(env)
       .text();
 
@@ -56,10 +72,10 @@ export async function runFormulaUpdate(update: FormulaUpdate): Promise<void> {
 
   const diff = await $`git diff --cached --quiet`.cwd(tap).env(env).nothrow();
 
-  const message = pickFormulaCommitMessage(diff.exitCode, manifest.version);
+  const message = pickFormulaCommitMessage(diff.exitCode, update.version);
 
   if (message === null) {
-    process.stdout.write(`formula already at ${manifest.version}\n`);
+    process.stdout.write(`formula already at ${update.version}\n`);
   } else {
     await $`git commit --quiet -m ${message}`.cwd(tap).env(env);
   }
@@ -72,6 +88,8 @@ if (import.meta.main) {
     await runFormulaUpdate({
       root: process.cwd(),
       tapURL: `https://x-access-token:${process.env['GH_TOKEN'] ?? ''}@github.com/${process.env['TAP'] ?? ''}.git`,
+      version: process.env['VERSION'] ?? '',
+      checksumsDigest: process.env['BINARIES_SHA256SUMS'] ?? '',
       workDir: process.cwd(),
       env: process.env,
     });
