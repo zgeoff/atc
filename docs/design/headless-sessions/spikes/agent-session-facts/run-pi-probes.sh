@@ -9,7 +9,7 @@ root=/tmp/agent-session-facts/pi
 probe() { timeout 60 bun "$here/pi-probe.ts" "$modules" "$@"; }
 # A background writer runs bun directly, so $! is the process that SIGKILL must reach.
 probe_bg() { bun "$here/pi-probe.ts" "$modules" "$@" & }
-hash_store() { cat "$1" "$1-wal" 2>/dev/null | sha256sum | cut -c1-16; }
+hash_store() { cat "$1" "$1-wal" 2> /dev/null | sha256sum | cut -c1-16; }
 
 rm -rf "$root"
 mkdir -p "$root" "$here/runs"
@@ -23,7 +23,7 @@ for tool in slow slow-safe; do
     pid=$!
     sleep 4
     kill -9 "$pid"
-    wait "$pid" 2>/dev/null
+    wait "$pid" 2> /dev/null
     echo "{\"step\":\"killed the writer with SIGKILL during $tool\"}"
     PI_PROBE_FAST=1 probe reopen "$dir/store.sqlite"
     echo "{\"step\":\"tool runs\",\"runs\":$(wc -l < "$dir/store.sqlite.tool-runs")}"
@@ -41,7 +41,7 @@ mkdir -p "$dir"
   probe ask "$dir/store.sqlite" "from the second writer"
   echo "{\"step\":\"second writer exited $?\"}"
   kill -9 "$first"
-  wait "$first" 2>/dev/null
+  wait "$first" 2> /dev/null
   echo '{"step":"killed the first writer"}'
   PI_PROBE_FAST=1 probe reopen "$dir/store.sqlite"
   probe dump "$dir/store.sqlite"
@@ -62,7 +62,7 @@ mkdir -p "$dir"
   probe readonly "$dir/store.sqlite"
   echo '{"step":"read-only open beside a live writer done; the writer is still running"}'
   kill -9 "$writer"
-  wait "$writer" 2>/dev/null
+  wait "$writer" 2> /dev/null
 } > "$here/runs/pi-readonly.ndjson" 2>&1
 
 # 4. VACUUM INTO while idle, then a new turn on the copy; and a copy taken mid-run.
@@ -78,7 +78,7 @@ mkdir -p "$dir"
   sleep 3
   probe snapshot "$dir/store.sqlite" "$dir/mid-run.sqlite"
   kill -9 "$writer"
-  wait "$writer" 2>/dev/null
+  wait "$writer" 2> /dev/null
   echo '{"step":"copy taken while a run held a tool open; reopening the copy"}'
   PI_PROBE_FAST=1 probe reopen "$dir/mid-run.sqlite"
   probe dump "$dir/mid-run.sqlite"

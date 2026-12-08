@@ -3,7 +3,8 @@
 This spike checks the facts that the headless sessions design, the durable agent kind design and
 boxxy's agent worker design take on trust about the Claude Agent SDK, pi-durable and the impz
 broker. It ran each check against the installed package's types and source, the current docs, or a
-local fake provider, with no credential and no call to a model provider.
+local fake provider, with no credential and no call to a model provider. Read it before you build a
+part of one of those designs.
 
 ## Question
 
@@ -26,8 +27,10 @@ narrowed to one repo's git and API paths?
 - A grant's path filter can hold one repo's git and REST paths, but `gh` reaches pull requests and
   issues through `/graphql`, which no repo filter covers.
 
-Each design holds with changes: per-turn usage by difference, a store lock in the runner, an
-OAuth-shaped placeholder for pi, and a decision on `/graphql`.
+Four assumptions break as written, in whole or in part: per-turn usage, one writer per store, the pi
+credential, and a repo-scoped grant for `gh`. Each design still works with four changes: per-turn
+usage by difference, a store lock in the runner, an OAuth-shaped placeholder for pi, and the owner's
+decision on `/graphql`.
 
 ## Run it
 
@@ -37,14 +40,14 @@ OAuth-shaped placeholder for pi, and a decision on `/graphql`.
 bun filter-probe.ts <copy-of-impz-is-request-in-filter.ts>
 ```
 
-The [setup](results.md#setup) gives the versions, the sandbox and the other commands.
+Find the versions, the sandbox and the other commands in the [setup](results.md#setup).
 
 ## Results
 
-The [results](results.md) hold each assumption, its evidence, its verdict and the change each design
-should make.
+Read the [results](results.md) for each assumption, its evidence, its verdict and the change each
+design should make.
 
 ## Untested
 
-Every check that needs a live model or a live GitHub App. The [untested list](results.md#untested)
-names each one.
+Every check that needs a live model or a live GitHub App is untested. Find each one in the
+[untested list](results.md#untested).

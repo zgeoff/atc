@@ -17,7 +17,7 @@ mkdir -p "$here/runs"
 for scenario in "${scenarios[@]}"; do
   scratch="/tmp/agent-session-facts/sdk-$scenario"
   rm -rf "$scratch"
-  timeout 180 unshare -rn sh -c "ip link set lo up && bun '$here/sdk-probe.ts' '$sdk_dir' '$scenario' '$scratch'" \
-    | grep -v '"stderr"' > "$here/runs/sdk-$scenario.ndjson" || true
+  timeout 180 unshare -rn sh -c "ip link set lo up && bun '$here/sdk-probe.ts' '$sdk_dir' '$scenario' '$scratch'" |
+    grep -v '"stderr"' > "$here/runs/sdk-$scenario.ndjson" || true
   echo "$scenario: $(wc -l < "$here/runs/sdk-$scenario.ndjson") lines"
 done

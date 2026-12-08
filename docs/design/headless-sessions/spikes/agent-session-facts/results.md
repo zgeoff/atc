@@ -12,9 +12,10 @@ Three designs rest on facts about packages that no one had checked:
   [plug-ins](https://github.com/zgeoff/boxxy/blob/338b1096c1a43994362238b3fe205969a29abac4/docs/design/boxxy/plugins.md#worker-agent-sdk)
   design, on how its agent worker calls the SDK.
 
-This report takes each assumption in turn: what the design says, what the evidence shows, a verdict,
-and the change each design should make. A verdict is one of three: it holds, it holds with a change,
-or it breaks.
+Read it before you build a part of one of those designs, to learn which of its facts hold and what
+to change first. Each assumption gets what the design says, what the evidence shows, a verdict, and
+the change each design should make. A verdict is that the assumption holds, holds with a change, or
+breaks. An assumption with two parts that differ gets a verdict for each part.
 
 ## Setup
 
@@ -71,7 +72,7 @@ success variant only (`sdk.d.ts:6120`), and `errors: string[]` on the error vari
 `cacheReadInputTokens`, `cacheCreationInputTokens`, `costUSD` and more, per model. Every run in
 `runs/sdk-*.ndjson` that ended with a result shows these fields filled.
 
-**Verdict:** holds, with two changes the types and docs force:
+**Verdict:** holds with a change. The types and docs require two changes:
 
 - `usage` counts only the main loop, and leaves out subagents (`sdk.d.ts:5971`). Take token counts
   from `modelUsage` summed over its models, not from `usage`.
@@ -310,8 +311,8 @@ pi-durable's SQLite adapter imports `node:sqlite`. Every pi probe ran under Bun 
 ### Usage
 
 The README's Usage and Cost section says each conversation keeps running totals in `pi.usage`, per
-`provider/model`, and that failed and aborted attempts count. The runner gets a turn's own usage by
-difference, as with the SDK.
+`provider/model`, and that failed and aborted attempts count. Compute a turn's own usage in the
+runner by difference, as with the SDK.
 
 ## pi-ai's credential lookup
 
@@ -329,8 +330,7 @@ placeholder value on the hosts a secret covers.
   atc's subscription secret is a custom secret on `api.anthropic.com` with a bearer `authorization`
   header.
 - The broker sets the rule's one header to the credential and leaves the guest's other headers
-  (`tls/build-credentialed-headers.ts`), so it doesn't swap a placeholder value: it overwrites one
-  header.
+  (`tls/build-credentialed-headers.ts`), so it overwrites one header and swaps no placeholder value.
 
 `runs/pi-auth.ndjson` shows what pi-ai sent for each environment:
 
@@ -388,9 +388,9 @@ and `/acme/widgets/git-receive-pack`. `runs/gh-requests.ndjson` shows that `gh p
 `gh pr create`, `gh pr checks` and `gh issue view` each start with
 `POST https://api.github.com/graphql`, and `gh api repos/acme/widgets/pulls` with the REST path.
 
-**Verdict:** holds with a change for git and REST, and breaks for `gh`. GraphQL names the repo in
-the request body, which no filter reads, so a repo-scoped grant refuses every `gh pr` and `gh issue`
-command.
+**Verdict:** for git and REST paths, holds with a change. For `gh`, breaks. GraphQL names the repo
+in the request body, which no filter reads, so a repo-scoped grant refuses every `gh pr` and
+`gh issue` command.
 
 **Change**, the first two for atc's design to state, the third for the owner to decide:
 
