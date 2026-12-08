@@ -152,6 +152,7 @@ interface RunnerRequest {
   readonly cwd: string;
   readonly prompt: string;
   readonly resume?: AgentSessionID;
+  readonly priorTotals?: TurnUsage; // the session's previous result's totals, subtracted on resume
   readonly outputSchema?: JsonSchema;
   readonly tools?: readonly string[];
   readonly pluginDirs: readonly string[]; // the agent entry's and the spawn's
@@ -203,8 +204,14 @@ a filter narrowed to the session's repo, and removes the grant when the imp goes
 }
 ```
 
-- The provider grants the secret only for the session's own repo: the API paths
-  `/repos/<owner>/<repo>/**` and the git paths of that repo.
+- The provider grants the secret only for the session's own repo, with these paths and no `methods`,
+  since git needs GET and POST and the REST API needs PATCH and DELETE too:
+  `/repos/<owner>/<repo>/**`, `/<owner>/<repo>.git/**`, `/<owner>/<repo>/info/refs`,
+  `/<owner>/<repo>/git-upload-pack` and `/<owner>/<repo>/git-receive-pack`. The owner and repo are
+  written exactly as the session's remote URL writes them. One filter covers every host of the
+  `github` preset.
+- The grant refuses `/graphql`, so `gh pr` and `gh issue` fail with 403 in a session; `gh api` on
+  REST paths and git work.
 - A session whose workspace has no GitHub repo gets no grant.
 - The provider never grants the secret without the repo filter.
 - With `skipPermissions` set, the target allows `permissionMode: 'skip'` for headless turns and the
@@ -242,7 +249,15 @@ boxxy's worker port is the case this design is built for:
   otherwise.
 - A turn's `result` string keeps today's 16,384-byte cap for display. Its `output` is stored whole
   up to 1 MiB; a larger output ends the turn `failed` with `agent_error`.
-- `usage` comes from the agent's own result message, and never from an estimate.
+- `usage` comes from the agent's own result message, and never from an estimate. The runner takes
+  tokens from `modelUsage`, which counts subagents. On a resumed session, the SDK's `modelUsage` and
+  `total_cost_usd` cover every earlier query, an aborted one included, so the turn's `usage` is the
+  result's totals less the totals of the session's previous result, which the daemon keeps with the
+  session and passes in the runner request.
+- A result with subtype `success` and `is_error: true` ends the turn `failed` with `agent_error`.
+- The runner always passes `tools` to the SDK; the SDK's default inventory is wide.
+- The daemon refuses an `outputSchema` that is not a JSON Schema draft-07 object, with
+  `invalid_params`. The CLI exits before any result on draft 2020-12 or a top-level union.
 - A daemon restart ends a running turn `runner_lost`. Restore brings a headless session back as
   headless, with no terminal, and starts no turn; the next submit resumes the agent session.
 - The fleet row records the session's `mode`, so restore can tell a headless session from a terminal
@@ -281,24 +296,32 @@ boxxy's worker port is the case this design is built for:
   artefact ships to the guest.
 - **A submit during a turn queues; it no longer answers `busy`.** A program can't tell when an
   unattended turn will end, so a refusal would make every caller poll.
-- **Assumed: the Agent SDK's result message carries `usage`, `modelUsage`, `total_cost_usd`,
-  `num_turns` and `duration_ms`, and `structured_output` when `outputFormat` is set.** Check against
-  the installed `@anthropic-ai/claude-agent-sdk` types before part 1. When a field is missing, set
-  the matching usage field to 0, or `costUsd` to null, and note it in the runner's log.
-- **Assumed: a narrowed grant can cover a repo's git paths as well as its API paths.** The broker's
-  docs show grant paths and a git path test for the `github-app` kind. Check with a clone and a push
-  from an imp before part 5. When git paths can't be narrowed, the target gets no grant and the
-  daemon refuses `skipPermissions` until they can.
+- **The SDK and broker facts here come from the
+  [agent session facts spike](https://github.com/zgeoff/atc/tree/spike/agent-session-facts/docs/design/headless-sessions/spikes/agent-session-facts),**
+  run against the installed SDK and broker code and a fake provider, with no live model or GitHub
+  App. The result carries every field the turn end names; an aborted query yields no result and
+  resumes; an error result is followed by a throw. Before part 1, the builder runs one live session
+  with one resume and checks the usage subtraction. Before part 5, the builder clones and pushes
+  from an imp through the filtered grant. When git paths can't be narrowed, the target gets no grant
+  and the daemon refuses `skipPermissions` until they can.
 
 ## Open questions
 
-None.
+- **For the owner: how a session's agent reaches pull requests and issues.** `gh pr` and `gh issue`
+  call `/graphql`, which names the repo in the request body, so no path filter can scope it. The
+  options are agents on git and `gh api` REST paths only; a grant that adds `/graphql`, which then
+  reaches every repo the installation covers and weakens the case for `skipPermissions`; or one App
+  installation per repo, so the token itself covers one repo. Until it is settled, the grant refuses
+  `/graphql`.
 
 ## Accepted risks
 
 - **A daemon restart loses the turn that was running.** It reaches the program that spawned the
   session, which sees `runner_lost` in the `turn.ended` event and submits again or starts a new
   session. The agent session resumes, so the work done so far is kept.
+- **A stopped turn's tokens count on the session's next turn.** An aborted query yields no result,
+  so its usage first shows in the next result's totals. It reaches the program as one turn that
+  looks costlier than it was, right after a `stopped` end it can see.
 - **A turn that pushed before a restart can push again on its retry.** It reaches the repo's owner,
   who sees a second push to the same branch. A push of the same commit changes nothing, and the
   agent works from the pushed branch.

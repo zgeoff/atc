@@ -51,6 +51,9 @@ Part 1 ships alone, with the store lost when its imp goes. Parts 2 and 3 ship to
   provider has `startProcess`.
 - The model credential reaches the guest only as an impz placeholder variable, which the broker
   swaps for the real value on the provider's host. The guest never holds it.
+- For a subscription credential, the runner sets `ANTHROPIC_OAUTH_TOKEN` to a dummy value shaped as
+  a subscription OAuth token, with its `oat` prefix, so pi-ai sends it on its OAuth path, and the
+  broker overwrites the bearer header. pi-ai sends any other token as an API key.
 
 ### The runner, for `pi`
 
@@ -95,8 +98,12 @@ writes the copy into the session's guest folder with `transferArchive`, and then
 
 ## Constraints
 
-- One process writes a session's store at a time: the runner. A snapshot runs only between turns,
-  never during one.
+- One process writes a session's store at a time: the runner. pi-durable takes no lock, and a second
+  process that opens a live store takes over the first one's running tool as interrupted. The runner
+  holds a lock file beside the store for the whole turn, and the daemon starts a turn only after the
+  session's last runner has exited. A runner that can't take the lock ends the turn `failed` with
+  `agent_error`.
+- A snapshot runs only between turns, never during one, and takes the same lock.
 - The daemon keeps one copy per session, and replaces it only with a complete snapshot.
 - A failed snapshot leaves the last copy in place, and the daemon logs the failure; the session goes
   on.
@@ -135,14 +142,14 @@ writes the copy into the session's guest folder with `transferArchive`, and then
   listener on the daemon's machine.
 - **`VACUUM INTO` for the snapshot.** It gives a consistent copy of a WAL database in one statement,
   with no tool beyond SQLite.
-- **Assumed: pi-durable 1.8.0 opens SQLite storage with one writer, and recovers interrupted work on
-  open.** Its README says "one process writes a storage at a time" and describes the restart rules.
-  Check both against the package installed for part 1. When either fails, stop and report it before
-  building part 2.
-- **Assumed: pi-ai can use the Claude subscription credential through an impz placeholder
-  variable.** pi-ai reads `ANTHROPIC_OAUTH_TOKEN`, and the broker swaps placeholder values on the
-  hosts a secret covers. Check with one run from an imp before part 1 ships. When it fails, the `pi`
-  entry takes an API key secret through the same placeholder path.
+- **The pi-durable facts here come from the
+  [agent session facts spike](https://github.com/zgeoff/atc/tree/spike/agent-session-facts/docs/design/headless-sessions/spikes/agent-session-facts),**
+  run against pi-durable 1.8.0 and a fake provider: it recovers a killed run on open, a
+  `VACUUM INTO` copy opens and runs, and it takes no lock on its store.
+- **Assumed: the Anthropic API accepts the subscription token on pi-ai's OAuth path, with the
+  broker's bearer header in place of the dummy.** The spike showed pi-ai's side, with no live call.
+  Check with one run from an imp before part 1 ships. When it fails, the `pi` entry takes an API key
+  secret through the same placeholder path.
 
 ## Open questions
 
