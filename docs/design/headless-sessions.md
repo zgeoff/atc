@@ -37,7 +37,7 @@ flowchart LR
 | ----- | -------------------------------------------------------------------------------------- |
 | 1     | the turn rules: one end per turn, an end on a stream with no result, usage in the end  |
 | 2     | headless spawn, the turn answer and the `turn.ended` event in the fleet contract       |
-| 3     | the headless capability on the adapter, Claude's on `claude -p`, run by `startProcess` |
+| 3     | the headless capability on the Claude, Codex and Grok adapters, run by `startProcess`  |
 | 4     | `startProcess` on the imp provider, which turns on `headless` for imp targets          |
 | 5     | `skills` and a typed `permissionMode` on the agent entry and the spawn, in either mode |
 
@@ -70,7 +70,7 @@ const { session } = await fleet.session.spawn({
 // @atcx/contract, the daemon's and the fleet's session.spawn params. …existing fields
 readonly mode?: 'pty' | 'headless'; // default 'pty'; a FEATURE_INPUT_FIELDS entry
 readonly outputSchema?: JsonSchema; // headless only; the turn's outcome must match it
-readonly tools?: readonly string[]; // any mode; the agent's whole built-in tool inventory
+readonly tools?: readonly string[]; // any mode; the whole built-in tool inventory, in the harness's names
 readonly skills?: readonly string[]; // any mode; skill folders, each holding a SKILL.md
 readonly permissionMode?: PermissionMode; // any mode; wins over the agent entry's
 
@@ -86,6 +86,8 @@ readonly turn?: number; // the turn the call started, when the adapter reports t
   Codex's `--output-schema` only on `exec`.
 - Each adapter maps `tools` to its harness, such as Claude's `--tools`. An adapter whose harness has
   no tool inventory, such as Codex, refuses a spawn that sets `tools`, with `unsupported_operation`.
+  Tool names are the harness's own, such as Claude's `Bash` and Grok's `run_terminal_cmd`, and the
+  agent list's `spawnOptions` lists each agent's names as the option's `values`.
 - Turns come from the adapter, not the mode. An adapter that reports where a turn starts and ends,
   such as Claude through its hooks, numbers the turns of its sessions in either mode, and spawn and
   submit answer with `turn`. A terminal turn has a number and a state; only a headless turn has an
@@ -141,10 +143,10 @@ interface TurnUsage {
   readonly outputTokens: number;
   readonly cacheReadTokens: number;
   readonly cacheWriteTokens: number;
-  readonly costUsd: number | null; // null when the agent reports none, as Codex doesn't
-  readonly turns: number; // the agent's own model turns inside this turn
-  readonly durationMs: number;
-  readonly models: Readonly<Record<string, TurnUsage>>; // per model, as the agent reports it
+  readonly costUsd: number | null; // null when the harness reports none, as Codex never does
+  readonly turns: number | null; // the agent's model rounds in this turn; null for Codex
+  readonly durationMs: number; // the turn's process, start to exit, timed by the daemon
+  readonly models: Readonly<Record<string, TurnUsage>>; // per model; empty for Codex, which gives none
 }
 ```
 
@@ -234,14 +236,37 @@ interface ProcessHandle {
 }
 ```
 
-- The Claude adapter's turn is `claude -p --output-format stream-json --verbose`, with the prompt on
-  stdin, and `--resume`, `--json-schema`, `--tools`, `--plugin-dir`, `--permission-mode`, `--model`
-  and `--effort` as the request and the agent entry give them. `--plugin-dir` carries the entry's
-  and the spawn's `pluginDirs`, and the skills folder below. Its reader takes `agentSessionID` from
-  the first line's `session_id`, and the end from the one `result` line: `result`,
-  `structured_output`, `modelUsage`, `total_cost_usd`, `num_turns`, `duration_ms`, `is_error` and
-  the error subtypes.
-- The Claude adapter always passes `--tools`, since the default inventory is wide.
+Each of the four harnesses fills the same request and the same turn end. The prompt goes on stdin
+for all four.
+
+| Request or stream field | Claude                                    | Codex                                       | Grok                                              | pi                             |
+| ----------------------- | ----------------------------------------- | ------------------------------------------- | ------------------------------------------------- | ------------------------------ |
+| one turn's command      | `claude -p --output-format stream-json`   | `codex exec --json -`                       | `grok -p --output-format streaming-messages-json` | the pi host                    |
+| `resume`                | `--resume <id>`                           | `codex exec resume <id>`                    | `-r <id>`                                         | the conversation id            |
+| `outputSchema`          | `--json-schema`                           | `--output-schema <file>`                    | `--json-schema`                                   | a terminating tool             |
+| `tools`                 | `--tools`                                 | refused: no inventory flag                  | `--tools`                                         | the tools the host registers   |
+| `skills`                | a generated plugin folder, `--plugin-dir` | a session `CODEX_HOME`                      | a session `GROK_HOME`                             | pi's skill loader              |
+| `permissionMode`        | `--permission-mode`                       | `default` and `bypassPermissions` only      | `--permission-mode`, the same names               | the builder maps it            |
+| model                   | `--model`                                 | `-m`                                        | `-m`                                              | the entry's `model`            |
+| agent session id        | the first line's `session_id`             | `thread.started`'s `thread_id`              | the `init` line's `session_id`                    | the host's `started`           |
+| the turn's one end      | the `result` line                         | `turn.completed` or `turn.failed`           | the `result` line                                 | the host's `end`               |
+| result text             | `result`                                  | the last `agent_message` item               | `result`                                          | the run's last message         |
+| structured output       | `structured_output`                       | the last agent message, parsed as JSON      | `structured_output`                               | the terminating tool's input   |
+| tokens                  | `modelUsage`, summed over the session     | `turn.completed`'s `usage`, no cache writes | `modelUsage`, for this run                        | `pi.usage`, for this run       |
+| cost                    | `total_cost_usd`, summed over the session | none                                        | `total_cost_usd`, 0 when unknown                  | `pi.usage`, if it prices calls |
+| model rounds            | `num_turns`                               | none                                        | `num_turns`                                       | the run's model calls          |
+| error kinds             | the result's subtype, and `is_error`      | `turn.failed`'s message                     | the result's subtype                              | the host's failed end          |
+
+- Each adapter whose harness has a tool inventory always passes it, since every default inventory is
+  wide.
+- Claude's `--plugin-dir` also carries the entry's and the spawn's `pluginDirs`.
+- Codex resumes through its `exec resume` subcommand, which takes no `--sandbox`, so the Codex
+  adapter sets the sandbox on a resumed turn with `-c sandbox_mode=…`.
+- The Codex adapter writes `outputSchema` to a file in the session's scratch for `--output-schema`.
+- The Grok reader reads a `total_cost_usd` of 0 as no cost, `null`, because Grok writes 0 for an
+  unknown cost.
+- An agent error ends the turn `failed` with `agent_error`, and `detail` carries the harness's
+  subtype or message.
 - The daemon builds the harness environment for a turn as it does for a terminal spawn, the auth and
   the withheld variables included, and lays `plan.env` over it.
 - The local provider implements `startProcess` with a child process, and the imp provider through
@@ -252,10 +277,11 @@ interface ProcessHandle {
 
 ### Skills and plugins
 
-A skill is a folder holding a `SKILL.md`, in one format that Claude, Codex and pi all read. A plugin
-is one harness's own extension bundle, such as a Claude plugin or a Codex plugin from a marketplace.
-`skills` is a spawn option and an agent-entry field for every adapter; `pluginDirs` stays the Claude
-adapter's own option, which the agent list marks unsupported for every other agent, as it does now.
+A skill is a folder holding a `SKILL.md`, in one format that Claude, Codex, Grok and pi all read. A
+plugin is one harness's own extension bundle, such as a Claude plugin or a Codex plugin from a
+marketplace. `skills` is a spawn option and an agent-entry field for every adapter; `pluginDirs`
+stays the Claude adapter's own option, which the agent list marks unsupported for every other agent,
+as it does now.
 
 ```jsonc
 // atc config, an agent entry. …existing fields
@@ -272,6 +298,8 @@ adapter's own option, which the agent list marks unsupported for every other age
   scratch. Its `skills` folder links the owner's skills and the session's, and its `auth.json` and
   `config.toml` link the owner's. The session keeps that home for life, so `codex exec resume` finds
   its thread there.
+- The Grok adapter does the same with `GROK_HOME`, linking the owner's `auth.json` and
+  `config.toml`. Grok's `--plugin-dir` exists only on `grok agent stdio`, not on `grok -p`.
 - An adapter whose harness reads no skills refuses `skills` with `unsupported_operation`.
 - The agent list's `spawnOptions` reports, for each agent, whether it takes `skills`, `tools`,
   `permissionMode` and `outputSchema`, as it does now for `pluginDirs`.
@@ -292,8 +320,9 @@ type PermissionMode = 'default' | 'acceptEdits' | 'plan' | 'auto' | 'dontAsk' | 
   the harness's own config as today, such as `--permission-mode` in the entry's args or Claude's
   settings `defaultMode`.
 - Each adapter maps the mode to its harness, in either mode: Claude to `--permission-mode`, which
-  replaces any `--permission-mode` in the entry's args; Codex `default` to no flag and
-  `bypassPermissions` to `--dangerously-bypass-approvals-and-sandbox`.
+  replaces any `--permission-mode` in the entry's args; Grok to its `--permission-mode`, which takes
+  the same six names; Codex `default` to no flag and `bypassPermissions` to
+  `--dangerously-bypass-approvals-and-sandbox`.
 - An adapter refuses a mode its harness can't honour, such as `plan` on Codex, with
   `unsupported_operation`. The error's `problem` names the mode and the harness. The daemon checks
   an agent entry's mode when it loads the config, and a spawn's when it spawns.
@@ -330,11 +359,11 @@ boxxy's worker port is the case this design is built for:
   `process_lost` otherwise.
 - A turn's `result` string keeps today's 16,384-byte cap for display. Its `output` is stored whole
   up to 1 MiB; a larger output ends the turn `failed` with `agent_error`.
-- `usage` comes from the agent's own result, and never from an estimate. The Claude reader takes
-  tokens from `modelUsage`, which counts subagents. On a resumed session, Claude's `modelUsage` and
-  `total_cost_usd` cover every earlier turn, an aborted one included, so the turn's `usage` is the
-  result's totals less `priorTotals`, the totals of the session's previous result, which the daemon
-  keeps with the session.
+- `usage` comes from the harness's own end, and never from an estimate, and covers only this turn.
+  The Claude and Grok readers take tokens from `modelUsage`, which counts subagents. On a resumed
+  session, Claude's `modelUsage` and `total_cost_usd` cover every earlier turn, an aborted one
+  included, so the Claude reader subtracts `priorTotals`, the totals of the session's previous
+  result, which the daemon keeps with the session. Grok's and pi's cover one run, which is one turn.
 - A Claude result with subtype `success` and `is_error: true` ends the turn `failed` with
   `agent_error`.
 - The daemon refuses an `outputSchema` that is not a JSON Schema draft-07 object, with
@@ -385,11 +414,21 @@ boxxy's worker port is the case this design is built for:
   run one live turn with one resume, and check the result line's fields and the usage subtraction.
   When a field is missing, ship a small SDK host command in the Claude adapter's own package, as
   pi's does.
-- **Codex fits the same shape, and this design ships no Codex headless capability.**
+- **Claude, Codex and Grok ship a headless capability together, with pi.** Four harnesses test the
+  turn end's shape: a field is nullable or empty only where a harness lacks it, as Codex lacks cost,
+  model rounds and a split by model.
+- **Codex's column comes from codex-cli 0.172.0's help and binary, with no model call.**
   `codex exec --json` writes `thread.started` with the thread id, `item.completed` with the agent's
-  message, and `turn.completed` with token counts and no cost, or `turn.failed`; `codex exec resume`
-  takes `--json` and `--output-schema`: checked in codex-cli 0.172.0's help and binary, with no
-  model call. A Codex capability waits for a program that needs it.
+  message, and `turn.completed` with token counts, or `turn.failed`; `codex exec resume` takes
+  `--json` and `--output-schema`. Before building the Codex reader, run one live turn with one
+  resume: check that the agent message parses against the schema, and whether `turn.completed`'s
+  `usage` covers the turn or the whole thread. When it covers the thread, the Codex reader subtracts
+  `priorTotals` as Claude's does.
+- **Grok's turn uses `streaming-messages-json`, not `streaming-json`.** Only the Messages-shaped
+  stream carries `structured_output`, and its `result` line matches Claude's, so the two readers
+  share their parsing. Grok's column comes from grok 1.0.92's help and its headless mode guide, with
+  no model call. Before building the Grok reader, run one live turn with one resume, and check
+  `structured_output` and that `modelUsage` covers only the run.
 - **A Codex session with skills gets its own `CODEX_HOME`.** Codex reads skills from
   `$CODEX_HOME/skills` and a repo's `.agents/skills` (codex-cli 0.172.0's binary names both).
   `CODEX_HOME` is set per process, so a home per session scopes skills without touching the shared
@@ -417,6 +456,9 @@ None.
 - **A stopped turn's tokens count on the session's next turn.** An aborted query yields no result,
   so its usage first shows in the next result's totals. It reaches the program as one turn that
   looks costlier than it was, right after a `stopped` end it can see.
+- **A Grok turn with an incomplete usage ledger reports zero tokens.** Grok writes 0 for each token
+  count it can't account for. It reaches the program as a turn that cost nothing, which stands out
+  in any spend report, and the session's transcript still holds the calls.
 - **A turn that pushed before a restart can push again on its retry.** It reaches the repo's owner,
   who sees a second push to the same branch. A push of the same commit changes nothing, and the
   agent works from the pushed branch.
