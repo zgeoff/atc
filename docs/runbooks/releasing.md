@@ -27,7 +27,7 @@ the binaries or the tarballs again, so a release ships the bytes the tests passe
 When merges land together, a later push's run can replace the waiting run of the release merge. The
 later run then tags the merge commit, which is older than the commit it tested, and attaches no
 binaries. A release either gets all its files or the main run goes red, and the fix is to ship the
-next release, as [Recovering a release](#recovering-a-release) says.
+next release, as the steps in [Recovering a release](#recovering-a-release) describe.
 
 Read on for what the automation does not do: the one-time setup, cutting a release, and recovering a
 failed one.
