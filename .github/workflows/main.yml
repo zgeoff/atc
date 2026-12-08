@@ -85,7 +85,7 @@ jobs:
   # SHA256SUMS against the digest the binaries job output and every binary against SHA256SUMS. A run
   # whose commit no atc tag names attaches nothing and warns: when merges land together, the tag can
   # name an older commit than this run built. The gateway's own releases ship nothing, since its
-  # binary ships with atc's, so the tag must match @zgeoff/atc@*. The upload attaches only the
+  # binary ships with atc's, so the tag must match @zgeoff/atc@<version>. The upload attaches only the
   # binaries the release lacks and replaces none, so a re-run of a failed job is safe.
   release-assets:
     needs: [pick-tests, checks, binaries, release]
@@ -101,7 +101,7 @@ jobs:
     with:
       artifact: binaries-${{ github.sha }}
       sums-sha256: ${{ needs.binaries.outputs.sha256sums }}
-      tag-match: '@zgeoff/atc@*'
+      tag-match: '@zgeoff/atc@[0-9]*'
 
   # Writes the Homebrew formula of the version the release-assets job attached to, from the
   # SHA256SUMS that job attached. It runs only when that job found a release, so a gateway-only
@@ -138,8 +138,6 @@ jobs:
         with:
           bun-version-file: .bun-version
           no-cache: true
-      - name: Install
-        run: bun install --frozen-lockfile
 
       # The tap is a second repository, so the release App has to be
       # installed on it as well and HOMEBREW_TAP set to its name (see

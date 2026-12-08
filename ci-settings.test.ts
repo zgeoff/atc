@@ -53,7 +53,7 @@ test('it hands the release the binaries artifact and the digest of the checksum 
         with: {
           artifact: `binaries-\${{ github.sha }}`,
           'sums-sha256': digest,
-          'tag-match': '@zgeoff/atc@*',
+          'tag-match': '@zgeoff/atc@[0-9]*',
         },
       },
       'homebrew-formula': { steps: expect.arrayContaining([formulaStep]) },

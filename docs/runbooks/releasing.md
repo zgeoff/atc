@@ -101,13 +101,14 @@ publisher only on a package that exists.
   ships the bytes its tests passed. A re-run of the `release` job itself sees the tag and tags
   nothing, and the jobs after it then ship. The re-run attaches only the binaries the release lacks
   and replaces none, so you can re-run safely. A re-run of a failed job uses the workflow file of
-  the original commit, so it cannot help when the failure is deterministic: fix it, then merge a
-  commit.
-- **The release is tagged, but the run that tested its commit attached no binaries.** Merges that
-  land together cause this: a later run tags the release, and the `release-assets` job of the run
-  that tested the commit warns and attaches nothing, because it attaches only to the release whose
-  tag points at its run's commit. No workflow recovers this release. Attach the files by hand from
-  the run that warned:
+  the original commit, so it cannot help when the failure is deterministic. Fix the failure and
+  merge the fix, then attach the binaries by hand as the next bullet says, because the fix's run
+  builds a commit that the tag does not point at.
+- **The release is tagged, but its `release-assets` job warned that no release tag points at its
+  run's commit, and attached nothing.** Merges that land together cause this: a later push's run
+  replaces the waiting run of the release merge, then tags the release at the merge commit, which is
+  older than the commit it built. No workflow recovers this release. Attach the files by hand from a
+  run on `main` that built a later commit, such as the run that warned:
   1. Check that no commit between the tag and that run's commit changed the binaries.
   2. Download the run's binaries:
 
