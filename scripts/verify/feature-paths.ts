@@ -131,7 +131,6 @@ export const ignoredPaths = [
   '.coderabbit.yaml',
   'commitlint.config.js',
   'lefthook.yml',
-  'audit-ignores.json',
   'bun-test-timings.json',
   'socket.yml',
   'review.json',
