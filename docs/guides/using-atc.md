@@ -25,6 +25,17 @@ Press `n` to spawn a session: pick a daemon when
 repository, give it a name, and type a first prompt if you have one. The session takes the whole
 screen, and you work in it as you would in a plain terminal.
 
+Each text field of the picker, such as the name or the first prompt, takes these keys:
+
+| Key                    | Action                                    |
+| ---------------------- | ----------------------------------------- |
+| `←`, `→`               | move the cursor one character             |
+| `Option-←`, `Option-→` | move the cursor one word (`Alt` on Linux) |
+| `Ctrl-W`               | delete the word before the cursor         |
+| `Ctrl-U`               | clear the field                           |
+
+A word is a run of characters between spaces, so `Ctrl-W` deletes a whole path in one step.
+
 The agent picker lists each agent that some target can start, either because the daemon finds its
 binary or because a remote target runs it. The picker opens only when it lists more than one agent.
 

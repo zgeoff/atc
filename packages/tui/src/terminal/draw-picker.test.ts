@@ -116,3 +116,58 @@ test('#drawPicker draws every item and no count when ten items fit', () => {
     '⏎ pick · esc cancel',
   ]);
 });
+
+test('#drawPicker marks the character under a caret inside the text', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: initial prompt',
+      items: [],
+      selected: -1,
+      input: 'fix bug',
+      caret: { input: 'fix bug', at: 4 },
+      hint: '⏎ spawn · esc back',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toContain(`> fix ${KEYS.esc}[7;93mb${KEYS.esc}[0mug`);
+});
+
+test('#drawPicker draws the caret after the text when the caret was set for other text', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: initial prompt',
+      items: [],
+      selected: -1,
+      input: 'fix bug',
+      caret: { input: 'fix', at: 1 },
+      hint: '⏎ spawn · esc back',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toContain(`> fix bug${KEYS.esc}[93m█`);
+});
+
+test('#drawPicker shows the start of a long text when the caret sits at its start', () => {
+  const terminal = buildStubTerminal();
+  const input = `start ${'x'.repeat(200)} end`;
+
+  drawPicker(
+    {
+      title: 'spawn: initial prompt',
+      items: [],
+      selected: -1,
+      input,
+      caret: { input, at: 0 },
+      hint: '⏎ spawn · esc back',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toContain(`> ${KEYS.esc}[7;93ms${KEYS.esc}[0mtart xxx`);
+});

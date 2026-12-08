@@ -1,5 +1,5 @@
 import { match } from 'ts-pattern';
-import { KEY, planTextEdit } from '../terminal/key';
+import { KEY, planTextEdit, readTextField } from '../terminal/key';
 import type { TextEdit } from '../terminal/key';
 import { applyConfirmCancel, applyConfirmSubmit } from './apply-confirm-submit';
 import { applyAgentCancel, applyDaemonCancel, applyDaemonSubmit } from './apply-daemon-submit';
@@ -30,7 +30,7 @@ export function applyPickerKey(flow: PickerFlow, buf: Buffer) {
     return;
   }
 
-  const edit = planTextEdit(buf, ctx.input, {
+  const edit = planTextEdit(buf, readTextField(ctx.input, ctx.caret), {
     isLeaderKey: deps.isLeaderKey,
     moves:
       ctx.step === 'daemon' ||
@@ -118,7 +118,7 @@ function applyEdit(flow: PickerFlow, edit: TextEdit) {
       renderFlow(flow);
     })
     .with({ kind: 'input' }, (input) => {
-      applyInput(flow, input.value);
+      applyInput(flow, input.value, input.caret);
     })
     .exhaustive();
 }
@@ -189,11 +189,20 @@ function applySubmit(flow: PickerFlow) {
     .exhaustive();
 }
 
-function applyInput(flow: PickerFlow, value: string) {
+function applyInput(flow: PickerFlow, value: string, caret: number) {
   const ctx = flow.ctx;
 
   if (ctx.step === 'target') {
     flow.effects.push({ kind: 'log', line: 'ignored text on the target step' });
+
+    return;
+  }
+
+  ctx.caret = { input: value, at: caret };
+
+  // A caret move keeps the text, so the list keeps its filter and its selection.
+  if (value === ctx.input) {
+    renderFlow(flow);
 
     return;
   }

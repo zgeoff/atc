@@ -18,6 +18,10 @@ import {
 import type { PickerContext, PickerDeps, SourceListing } from './picker-flow';
 
 export function buildPickerView(ctx: PickerContext, deps: PickerDeps): PickerView {
+  return { ...buildStepView(ctx, deps), caret: ctx.caret };
+}
+
+function buildStepView(ctx: PickerContext, deps: PickerDeps): PickerView {
   const verb = ctx.resume ? 'adopt' : 'spawn';
 
   return match(ctx.step)

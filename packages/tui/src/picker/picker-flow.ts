@@ -5,6 +5,7 @@ import type { Clock } from '@zgeoff/std';
 import type { ListingCache } from '../client/listing-cache';
 import type { DaemonName } from '../fleet/session-key';
 import type { TargetPick } from '../overlay/collect-target-picks';
+import type { TextCaret } from '../terminal/key';
 
 type PickerStep =
   | 'daemon'
@@ -131,6 +132,7 @@ export interface PickerContext {
   readonly sources: readonly SourceEntry[];
   readonly sourceIndex: number;
   readonly input: string;
+  readonly caret: TextCaret | null;
   readonly selected: number;
 
   readonly picks: readonly AgentPick[];

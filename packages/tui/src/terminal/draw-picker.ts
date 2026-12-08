@@ -1,5 +1,7 @@
 import { cols } from './cols';
 import { boxBottom, boxDivider, boxRow, boxTop, dimRow, drawBox } from './draw-box';
+import { readTextField } from './key';
+import type { TextCaret } from './key';
 import { truncate } from './truncate';
 import type { Row } from './types';
 import { writeOut } from './write-out';
@@ -15,6 +17,7 @@ export interface PickerView {
   items: readonly string[];
   selected: number;
   input: string;
+  caret?: TextCaret | null;
   placeholder?: string;
   hint: string;
 
@@ -47,21 +50,26 @@ export function drawPicker(view: PickerView, write: (chunk: string) => void = wr
   }
 
   const inputMax = width - 8;
-
-  const inputShown =
-    view.input.length <= inputMax ? view.input : `…${view.input.slice(-(inputMax - 1))}`;
-
+  const field = readTextField(view.input, view.caret ?? null);
+  const shown = planInputWindow(field.value, field.caret, inputMax);
   let inputStyled: string;
   let inputLen: number;
 
-  if (inputShown === '' && view.placeholder !== undefined && view.placeholder !== '') {
+  if (shown.text === '' && view.placeholder !== undefined && view.placeholder !== '') {
     const ph = truncate(view.placeholder, width - 8);
 
     inputStyled = `> ${ESC}[93m█${ESC}[0m${ESC}[90m ${ph}${ESC}[0m`;
     inputLen = 2 + 1 + 1 + ph.length;
+  } else if (shown.caret >= shown.text.length) {
+    inputStyled = `> ${shown.text}${ESC}[93m█${ESC}[0m`;
+    inputLen = 2 + shown.text.length + 1;
   } else {
-    inputStyled = `> ${inputShown}${ESC}[93m█${ESC}[0m`;
-    inputLen = 2 + inputShown.length + 1;
+    const before = shown.text.slice(0, shown.caret);
+    const under = shown.text.slice(shown.caret, shown.caret + 1);
+    const after = shown.text.slice(shown.caret + 1);
+
+    inputStyled = `> ${before}${ESC}[7;93m${under}${ESC}[0m${after}`;
+    inputLen = 2 + shown.text.length;
   }
 
   rowsList.push(
@@ -99,4 +107,30 @@ function planPickerWindow(count: number, selected: number): PickerWindow {
   }
 
   return { start: selected - edgeItems + 2, end: selected + 1 };
+}
+
+interface InputWindow {
+  readonly text: string;
+  readonly caret: number;
+}
+
+// Shows the end of a text too long for the row, as a shell does, and moves the window back only
+// when the caret goes past its start. An ellipsis marks each cut end.
+function planInputWindow(input: string, caret: number, max: number): InputWindow {
+  if (input.length <= max) {
+    return { text: input, caret };
+  }
+
+  const span = max - 1;
+  const start = Math.min(caret, input.length - span);
+
+  if (start === input.length - span) {
+    return { text: `…${input.slice(start)}`, caret: caret - start + 1 };
+  }
+
+  if (start === 0) {
+    return { text: `${input.slice(0, span)}…`, caret };
+  }
+
+  return { text: `…${input.slice(start, start + span - 1)}…`, caret: 1 };
 }

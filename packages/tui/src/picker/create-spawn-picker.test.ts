@@ -10,6 +10,7 @@ import { toSessionID } from '@atcx/contract';
 import { AtcError, resolveHomeDir } from '@atcx/contract/light';
 import type { DaemonName } from '../fleet/session-key';
 import { toMirrorSession } from '../fleet/to-mirror-session';
+import { KEY } from '../terminal/key';
 import { buildStubDaemonRequests } from '../test-utils/build-stub-daemon-requests';
 import {
   buildStubListingCache,
@@ -5597,4 +5598,48 @@ test('it offers the daemons that are up when a link changes while the daemon ste
 
   expect(shown).toInclude('lab');
   expect(shown).not.toInclude('box');
+});
+
+test('it spawns with the initial prompt edited at the caret after a word move', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', { source: 'dirs', scope: null, candidates: [] });
+
+  picker.applyKey(Buffer.from(KEYS.enter));
+  picker.applyKey(Buffer.from(KEYS.enter));
+  picker.applyKey(Buffer.from('fix bug typo'));
+  picker.applyKey(Buffer.from(String.fromCodePoint(KEY.ctrlW)));
+  picker.applyKey(Buffer.from(`${KEYS.esc}[1;3D`));
+  picker.applyKey(Buffer.from('the '));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(ctx.daemon.collectSent('session.spawn')).toStrictEqual([
+    expect.objectContaining({ prompt: 'fix the bug' }),
+  ]);
 });
