@@ -62,18 +62,28 @@ const { session } = await fleet.session.spawn({
 });
 // → { session: { id: 's_7f2c', mode: 'headless', state: 'working', … }, turn: 1 }
 
-// @atcx/contract, the daemon's and the fleet's session.spawn params. …existing fields
+// @atcx/contract, the daemon's and the fleet's session.spawn params. …existing fields, among
+// them `pluginDirs`, which a headless spawn honours as a terminal spawn does
 readonly mode?: 'pty' | 'headless'; // default 'pty'; a FEATURE_INPUT_FIELDS entry
 readonly outputSchema?: JsonSchema; // headless only; the turn's outcome must match it
-readonly tools?: readonly string[]; // headless only; the agent's whole tool inventory
-readonly pluginDirs?: readonly string[]; // headless only; skill folders, beside the agent entry's
-// the spawn answer and the submit answer of a headless session gain the turn they started
-readonly turn?: number;
+readonly tools?: readonly string[]; // any mode; the agent's whole built-in tool inventory
+
+// @atcx/contract, the session.spawn and session.submit answers. …existing fields
+readonly turn?: number; // the turn the call started, when the adapter reports turns
 ```
 
 - The daemon refuses `mode: 'headless'` with `unsupported_operation` when the agent's adapter has no
   headless runner or the target lacks the `headless` capability. The error's `problem` names which.
-- The daemon refuses `outputSchema` on a `pty` spawn with `invalid_params`.
+- The daemon refuses `outputSchema` on a `pty` spawn with `invalid_params`. Only a headless turn
+  ends in a result a schema can check: Claude's `--json-schema` works only with `--print`, and
+  Codex's `--output-schema` only on `exec`.
+- Each adapter maps `tools` to its harness, such as Claude's `--tools`. An adapter whose harness has
+  no tool inventory, such as Codex, refuses a spawn that sets `tools`, with `unsupported_operation`.
+- Turns come from the adapter, not the mode. An adapter that reports where a turn starts and ends,
+  such as Claude through its hooks, numbers the turns of its sessions in either mode, and spawn and
+  submit answer with `turn`. A terminal turn has a number and a state; only a headless turn has an
+  `end` with a result, output and usage. Someone typing into a terminal session starts a turn atc
+  didn't submit, so a submit's turn can queue behind it.
 - A headless spawn needs a non-empty `prompt`.
 - An idempotency key works for a headless spawn as for any spawn: a resend returns the same session
   and starts no second turn.
