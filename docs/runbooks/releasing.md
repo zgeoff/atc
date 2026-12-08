@@ -26,7 +26,8 @@ the binaries or the tarballs again, so a release ships the bytes the tests passe
 
 When merges land together, a later push's run can replace the waiting run of the release merge. The
 later run then tags the merge commit, which is older than the commit it tested, and attaches no
-binaries. To attach them, follow [Recovering a release](#recovering-a-release).
+binaries. A release either gets all its files or the main run goes red, and the fix is to ship the
+next release, as [Recovering a release](#recovering-a-release) says.
 
 Read on for what the automation does not do: the one-time setup, cutting a release, and recovering a
 failed one.
@@ -101,35 +102,12 @@ publisher only on a package that exists.
   ships the bytes its tests passed. A re-run of the `release` job itself sees the tag and tags
   nothing, and the jobs after it then ship. The re-run attaches only the binaries the release lacks
   and replaces none, so you can re-run safely. A re-run of a failed job uses the workflow file of
-  the original commit, so it cannot help when the failure is deterministic. Fix the failure and
-  merge the fix, then attach the binaries of the run that tagged the release by hand, with the steps
-  in the next bullet. The fix's run builds a commit that the tag does not point at, so it attaches
-  nothing to this release.
-- **The release is tagged, but its `release-assets` job warned that no release tag points at its
-  run's commit, and attached nothing.** Merges that land together cause this: a later push's run
-  replaces the waiting run of the release merge, then tags the release at the merge commit, which is
-  older than the commit it built. No workflow recovers this release. Attach the files by hand, from
-  the run on `main` that built the tag's commit when one exists, or else from the run that warned:
-  1. When the run built a later commit than the tag, check that no commit between the tag and that
-     run's commit changed the binaries.
-  2. Download the run's binaries:
-
-     ```bash
-     gh run download <run_id> --repo zgeoff/atc --name binaries-<commit_sha> --dir dist
-     ```
-
-  3. Upload them to the release, `SHA256SUMS` last:
-
-     ```bash
-     gh release upload @zgeoff/atc@<version> dist/atc-* --repo zgeoff/atc
-     gh release upload @zgeoff/atc@<version> dist/SHA256SUMS --repo zgeoff/atc
-     ```
-
-     Expect: the release lists each binary and `SHA256SUMS`.
-
-  A hand upload has no build attestation, and the Homebrew formula stays at the version before until
-  the next release's run updates it.
-
+  the original commit, so it cannot help when the failure is deterministic. Fix the failure, then
+  ship the next release.
+- **The main run is red because the newest release has no `SHA256SUMS`.** A release either gets all
+  its files or the main run goes red. Merge the next release: the run that tags it attaches its
+  files, and the red clears. The install script fails on the stranded release until then, so name a
+  version with `ATC_INSTALL_VERSION`.
 - **A release needs a specific version.** Put `Release-As: <version>` in the footer of a commit that
   lands on `main`. A squash merge takes the footer from the squash body, so pass it there:
 
