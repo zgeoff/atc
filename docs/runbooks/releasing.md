@@ -19,17 +19,17 @@ release-assets workflow of `zgeoff/tools`. The shared workflow attaches the bina
 built and tested, with their `SHA256SUMS`, to the release whose `@zgeoff/atc@` tag points at the
 run's commit. The
 [release-assets doc](https://github.com/zgeoff/tools/blob/main/docs/architecture/release-assets.md)
-in zgeoff/tools says how it checks the files. The `homebrew-formula` job then pushes the Homebrew
-formula of that release's version. The `publish` job sends `@atcx/contract` and `@atcx/client` to
-npm, from tarballs that the binaries job packed with no credential. No job builds the binaries or
-the tarballs again, so a release ships the bytes the tests passed.
+in zgeoff/tools describes how it checks the files. The `homebrew-formula` job then pushes the
+Homebrew formula of that release's version. The `publish` job sends `@atcx/contract` and
+`@atcx/client` to npm, from tarballs that the binaries job packed with no credential. No job builds
+the binaries or the tarballs again, so a release ships the bytes the tests passed.
 
 When merges land together, a later push's run can replace the waiting run of the release merge. The
 later run then tags the merge commit, which is older than the commit it tested, and attaches no
-binaries. [Recovering a release](#recovering-a-release) says how to attach them.
+binaries. To attach them, follow [Recovering a release](#recovering-a-release).
 
-The rest of this page covers what the automation does not: the one-time setup, how to cut a release,
-and how to recover a failed one.
+Read on for what the automation does not do: the one-time setup, cutting a release, and recovering a
+failed one.
 
 ## One-time setup
 
@@ -55,9 +55,9 @@ The formula lives in a second repository, `<owner>/homebrew-tap`, under `Formula
 1. Create the `homebrew-tap` repository, and install the release App on it.
 2. Add the Actions variable `HOMEBREW_TAP`, set to `homebrew-tap`, the repository name alone.
 
-Install the App on the tap before you set the variable: with the variable set and the App missing
-there, the `homebrew-formula` job fails when it mints the tap token. With the variable unset, that
-job leaves the formula alone and runs every other step.
+Install the App on the tap before you set the variable, because with the variable set and the App
+missing there, the `homebrew-formula` job fails when it mints the tap token. With the variable
+unset, that job leaves the formula alone and runs every other step.
 
 ### The npm trusted publisher
 
@@ -103,10 +103,11 @@ publisher only on a package that exists.
   and replaces none, so you can re-run safely. A re-run of a failed job uses the workflow file of
   the original commit, so it cannot help when the failure is deterministic: fix it, then merge a
   commit.
-- **The release is tagged, but the run that tested its commit attached no binaries.** This happens
-  when merges land together and a later run tags the release, since the `release-assets` job
-  attaches only to the release whose tag points at its run's commit, and warns. No workflow recovers
-  this release. Attach the files by hand from the run that warned:
+- **The release is tagged, but the run that tested its commit attached no binaries.** Merges that
+  land together cause this: a later run tags the release, and the `release-assets` job of the run
+  that tested the commit warns and attaches nothing, because it attaches only to the release whose
+  tag points at its run's commit. No workflow recovers this release. Attach the files by hand from
+  the run that warned:
   1. Check that no commit between the tag and that run's commit changed the binaries.
   2. Download the run's binaries:
 
