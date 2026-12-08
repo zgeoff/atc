@@ -19,12 +19,6 @@ on:
         description: Space-separated slow-test job names; empty runs every test but the daily ones
         type: string
         default: ''
-      tag:
-        description:
-          The atc release, such as @zgeoff/atc@9.3.0, to attach this run's binaries to, for recovery
-          on main; empty attaches nothing
-        type: string
-        default: ''
 
 # Pushes queue in one group and are never cancelled. GitHub keeps one waiting run in the group, so a
 # third push replaces a waiting run, and the next run tests a tree that holds that commit. The
@@ -68,9 +62,7 @@ jobs:
   # Every release job runs on a push only, after every test job passed or was skipped, so a release
   # ships a commit the tests passed. release-please runs on every such run, so the release PR stays
   # current. A tag can name an older commit than the one this run tested, when merges land
-  # together; the tarballs are those of the tested commit, and the binaries wait for a recovery
-  # dispatch. That dispatch, on main with tag set, is the one run that attaches binaries without
-  # a push.
+  # together; the tarballs are those of the tested commit, and that run attaches no binaries.
   release:
     needs: [pick-tests, checks, binaries]
     if: >-
@@ -94,15 +86,13 @@ jobs:
   # whose commit no atc tag names attaches nothing and warns: when merges land together, the tag can
   # name an older commit than this run built. The gateway's own releases ship nothing, since its
   # binary ships with atc's, so the tag must match @zgeoff/atc@*. The upload attaches only the
-  # binaries the release lacks and replaces none, so a re-run of a failed job is safe. A person
-  # recovers a release with a dispatch on main that sets tag (docs/runbooks/releasing.md).
+  # binaries the release lacks and replaces none, so a re-run of a failed job is safe.
   release-assets:
     needs: [pick-tests, checks, binaries, release]
     if: >-
-      ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result,
-      'cancelled') && needs.binaries.result == 'success' && ((github.event_name == 'push' &&
-      needs.release.result == 'success') || (github.event_name == 'workflow_dispatch' && github.ref
-      == 'refs/heads/main' && inputs.tag != '')) }}
+      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') && needs.release.result == 'success' &&
+      needs.binaries.result == 'success' }}
     permissions:
       contents: write
       id-token: write
@@ -112,7 +102,6 @@ jobs:
       artifact: binaries-${{ github.sha }}
       sums-sha256: ${{ needs.binaries.outputs.sha256sums }}
       tag-match: '@zgeoff/atc@*'
-      tag: ${{ inputs.tag }}
 
   # Writes the Homebrew formula of the version the release-assets job attached to, from the
   # SHA256SUMS that job attached. It runs only when that job found a release, so a gateway-only

@@ -100,23 +100,26 @@ publisher only on a package that exists.
   commit.
 - **The release is tagged, but the run that tested its commit attached no binaries.** This happens
   when merges land together and a later run tags the release, since the `release-assets` job
-  attaches only to the release whose tag points at its run's commit, and warns. Recover with a
-  dispatch on `main`:
-  1. Check that no commit on `main` since the tag changed the binaries, because the dispatch
-     attaches the binaries that `main`'s head builds.
-  2. Start the run, with the release's tag:
+  attaches only to the release whose tag points at its run's commit, and warns. No workflow recovers
+  this release. Attach the files by hand from the run that warned:
+  1. Check that no commit between the tag and that run's commit changed the binaries.
+  2. Download the run's binaries:
 
      ```bash
-     gh workflow run main.yml --ref main -f tag=@zgeoff/atc@<version>
+     gh run download <run_id> --repo zgeoff/atc --name binaries-<commit_sha> --dir dist
      ```
 
-     Expect: the run's `release-assets` job attaches each binary the release lacks, then
-     `SHA256SUMS`.
+  3. Upload them to the release, `SHA256SUMS` last:
 
-  The dispatch runs no other release job, so it leaves the Homebrew formula and the latest mark
-  alone. The next release's run updates the formula. When a release upload fails half way, follow
-  the recovery in the
-  [release-assets doc](https://github.com/zgeoff/tools/blob/main/docs/architecture/release-assets.md#when-an-upload-fails-half-way).
+     ```bash
+     gh release upload @zgeoff/atc@<version> dist/atc-* --repo zgeoff/atc
+     gh release upload @zgeoff/atc@<version> dist/SHA256SUMS --repo zgeoff/atc
+     ```
+
+     Expect: the release lists each binary and `SHA256SUMS`.
+
+  A hand upload has no build attestation, and the Homebrew formula stays at the version before until
+  the next release's run updates it.
 
 - **A release needs a specific version.** Put `Release-As: <version>` in the footer of a commit that
   lands on `main`. A squash merge takes the footer from the squash body, so pass it there:
