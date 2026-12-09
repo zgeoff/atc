@@ -3,8 +3,8 @@ import { parseDockerRunEndpoints } from './docker-run-endpoints.ts';
 import { openDaemonConnection } from './open-daemon-connection.ts';
 import { waitForDockerHarness } from './wait-for-docker-harness.ts';
 
-// The daemon answers the spawn before the provider starts the harness container, and the
-// journey's next line reads that container.
+// The daemon answers the spawn before the provider starts the harness container, and the next
+// command an agent runs reads that container.
 export async function createDockerSession(
   endpoints: Endpoints,
   name: string,

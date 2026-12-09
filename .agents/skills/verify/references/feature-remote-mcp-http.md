@@ -1,40 +1,48 @@
 # remote-mcp-http
 
-Check that `atc mcp --http` refuses a request with no token, and that the run's service client signs
-in and lists the sessions. `up` starts `atc mcp --http` and creates that client for the run.
+`atc mcp --http` serves the same fleet tools over HTTP, behind OAuth, so an agent on another machine
+can drive the fleet. A service client signs in with its client credentials, and the owner manages
+the clients and their grants with `atc clients` and `atc grants`.
 
-Run the journey on a `local` run where `doctor` has succeeded. Steps 2 and 3 of
-[Check a change](../SKILL.md#check-a-change) start one, and each later journey reuses it. Run the
-lines in order, and check each value in End state when its command returns.
+## Sub-features
 
-- A line fails when its command exits non-zero, or when `mcp call` gives `data.isError: true`.
-  `bun verify mcp call` exits 0 when the tool fails, and puts the tool's reason in `data.content`.
-- `http request` also exits 0 on the 401. It exits non-zero only when the server sends no HTTP
-  answer, such as a refused connection or a timeout. A status other than 401 is a failed line.
-- After a failed line, run the last line, `action forget-session`, as
-  [Journey commands](journey-commands.md#sessions) says, and skip `done` on this pass. Then go on as
-  step 5 of Check a change says.
-- Add no token or secret to any command. `http request` sends none. For how `--server remote` signs
-  in, see [Journey commands](journey-commands.md#mcp-servers).
+- Door: a request with no token gets a 401, with a `WWW-Authenticate` header that names the server's
+  `resource_metadata` URL. That URL answers with the protected resource's metadata.
+- Service client sign-in: a client in the config's `principals`, with its secret, gets a token for
+  the scopes it holds, and then lists and calls the tools those scopes allow.
+- Tools: the same tools as `atc mcp`, such as `atc_sessions_list` and `atc_session_spawn`. The run's
+  client holds the `read`, `message`, `spawn` and `kill` scopes on the `local` target.
+- Clients: `atc clients` lists the OAuth clients, `atc clients add <name> --redirect-uri <uri>` adds
+  one and prints its id, and `atc clients remove <client>` takes the id or the name, and removes the
+  client and its grants.
+- Grants: `atc grants` lists the grants that clients hold, and `--revoke=<id>` revokes one.
+- Owner sign-in in a browser, with a passkey. Can't be driven: no command drives a browser or an
+  authenticator.
 
-## Journey
+## How a user reaches it
 
-```bash
-bun verify use --feature remote-mcp-http
+- An MCP client pointed at `<origin>/mcp`, such as a Claude session on another machine.
+- `atc clients`, `atc grants` and `atc passkeys` in a shell on the daemon's host.
+
+## How to drive it
+
+Knock on the door with no token, then call through the signed-in `remote` server:
+
+```wringer
 bun verify action spawn-session --name wv-remote
 bun verify http request --method POST --path /mcp --body '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+bun verify http request --path /.well-known/oauth-protected-resource/mcp
 bun verify mcp tools --server remote
 bun verify mcp call atc_sessions_list --server remote
-bun verify action forget-session --name wv-remote
+bun verify cli run -- clients add wv-client --redirect-uri http://127.0.0.1:9/cb
+bun verify cli run -- clients
+bun verify cli run -- grants
 ```
 
-## End state
+Remove the client you added with `bun verify cli run -- clients remove wv-client`.
 
-Each bullet starts with a command. Read each value under that command's `data`.
+## Gotchas
 
-- `http request` gives `status` 401, and `headers["www-authenticate"]` holds a `resource_metadata`
-  URL.
-- `mcp tools` gives `server` `remote`, and a `tools` list with an entry whose `name` is
-  `atc_sessions_list`.
-- `mcp call` gives `isError: false`, and `structuredContent.sessions` holds a session whose `name`
-  is `wv-remote`.
+- `http request` sends no token, and gives `ok: true` on a 401: read `data.status`.
+- The service client's sign-in grants no row in `atc grants`, which lists only the grants an owner
+  approved for an OAuth client.

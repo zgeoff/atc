@@ -1,47 +1,59 @@
 # mcp-fleet-tools
 
-Check that you can drive a session with the tools of `atc mcp`: spawn it, see a typed line refused
-while it waits on a permission, read its screen, stop it, and see it listed as exited.
+An agent that runs `atc mcp` as an MCP server drives other agents with its tools: it spawns a
+session, types into it, reads its screen, and stops it. `atc mcp` over stdio speaks for the daemon's
+owner.
 
-Run the journey on a `local` run where `doctor` has succeeded. Steps 2 and 3 of
-[Check a change](../SKILL.md#check-a-change) start one, and each later journey reuses it. Run the
-lines in order, and check each value in End state when its command returns.
+## Sub-features
 
-- Treat a line as failed when its command exits non-zero, or when `mcp call` gives
-  `data.isError: true`, except for the type call. `bun verify mcp call` exits 0 when the tool fails,
-  and puts the tool's reason in `data.content`.
-- After a failed line, run the last line, `action forget-session`, as
-  [Journey commands](journey-commands.md#sessions) says, and skip `done` on this pass. Then go on as
-  step 5 of Check a change says.
-- Replace `<home>` with `data.endpoints.home` from `up`: the folder the session runs in.
-- Replace `<session_id>` with `data.structuredContent.id` from the spawn call.
-- The stand-in claude reports a permission prompt as soon as it starts, so the session is `blocked`
-  with kind `permission`, and the daemon refuses a typed line with `permission_pending`. That
-  refusal is the expected result of the type call, so don't treat it as a failed line. The line
-  never reaches the terminal. The stand-in draws no menu, so `atc_terminal_choose` has nothing to
-  answer.
+- Spawn: `atc_session_spawn` takes a folder, `cwd`, and a name, and returns the new session with its
+  id and its state.
+- List and get: `atc_sessions_list` gives every session, and `atc_session_get` one session by id,
+  each with its state and whether it is alive.
+- Type: `atc_terminal_type` writes a line to the session's terminal. While the session waits on a
+  permission prompt, it refuses with the code `permission_pending`, since typed text would pick a
+  menu option.
+- Read: `atc_terminal_read` gives the text on the session's screen.
+- Stop and forget: `atc_session_stop` stops the agent, and the session stays listed as exited.
+  `atc_session_forget` removes it, and refuses a pinned session with `session_pinned`.
+- Choose: `atc_terminal_choose` answers a permission menu. Can't be driven: the stand-in draws no
+  menu.
+- Rename and pin: `atc_session_update` sets a session's name or pin.
+- Transcript: `atc_transcript_read` gives the rows of the agent's transcript, which the stand-in
+  leaves empty.
+- Export: `atc_session_export` gives the session's log. Can't be driven: a stand-in session has no
+  log, and the tool refuses with `unsupported_operation`.
+- Adopt: `atc_session_adopt` starts a terminal for a session `atc_session_stop` stopped, and the
+  stand-in comes back with `--resume` and its agent session id. A second adopt is refused with
+  `no_such_session` while the terminal runs.
+- Rebind: `atc_session_auth_rebind`. Can't be driven: the tool refuses with `unsupported_operation`,
+  because the stand-in claude takes no credential from the target's broker.
 
-## Journey
+## How a user reaches it
 
-```bash
-bun verify use --feature mcp-fleet-tools
-bun verify mcp call atc_session_spawn --server atc --args '{"cwd":"<home>","name":"wv-mcp"}'
-bun verify mcp call atc_terminal_type --server atc --args '{"session":"<session_id>","text":"hi"}'
-bun verify mcp call atc_terminal_read --server atc --args '{"session":"<session_id>"}'
-bun verify mcp call atc_session_stop --server atc --args '{"session":"<session_id>"}'
+- An agent with `atc mcp` registered as an MCP server, such as through
+  `claude mcp add atc -- atc mcp`.
+
+## How to drive it
+
+Read the run's home with `bun verify status --get endpoints.home`. Spawn a session there with
+`bun verify mcp call atc_session_spawn --server atc --args '{"cwd":"<home>","name":"wv-mcp"}'`, and
+note `structuredContent.id`. With that id as `session`, call `atc_terminal_type` with a `text`, then
+`atc_terminal_read`, then `atc_session_stop`, then list:
+
+```wringer
 bun verify mcp call atc_sessions_list --server atc
-bun verify action forget-session --name wv-mcp
 ```
 
-## End state
+Then call `atc_session_adopt` with the same id, and read the screen with `atc_terminal_read` for the
+stand-in's `--resume` line.
 
-Each bullet starts from one `mcp call`. Read its values under that call's `data`.
+To see a typed line reach the agent, run `bun verify action set-stand-in-start --start turn-done`
+before the spawn: the session then waits at `done`, and the screen shows `GOT:` and the line. Once
+the screen shows `GOT:`, set it back with `--start permission`: the stand-in reads its start as it
+boots, after the spawn has answered.
 
-- Each `mcp call` except the type gives `isError: false`.
-- The spawn gives `structuredContent.name` `wv-mcp` and `structuredContent.state` `working`.
-- The type gives `isError: true` and `structuredContent.code` `permission_pending`. It is the one
-  call that gives an error.
-- The read gives a `content` text item that holds the line `FAKE_CLAUDE_UP`, and no line `GOT:hi`.
-- The stop gives `structuredContent.stopped: true`.
-- In `structuredContent.sessions` of the list, the session whose `id` is `<session_id>` has `state`
-  `exited` and `alive: false`.
+## Gotchas
+
+- A spawn returns `working` at once; the stand-in reports its prompt or its turn's end a moment
+  later.

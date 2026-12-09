@@ -23,7 +23,12 @@ export async function runLocalDaemon(env: Env) {
   const home = readRunHome(env);
   const paths = resolvePaths(env);
   const digest = readDigest(env);
-  const stub = writeStubProgram(home.home, 'fake-claude', buildStubTUIClaude(home.cli));
+
+  const stub = writeStubProgram(
+    home.home,
+    'fake-claude',
+    buildStubTUIClaude(home.cli, 'per-session'),
+  );
 
   mkdirSync(join(home.home, '.config', 'atc'), { recursive: true });
   writeFileSync(paths.configFile, JSON.stringify(buildLocalConfig(home.home, stub)));

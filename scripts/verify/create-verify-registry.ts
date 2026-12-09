@@ -26,7 +26,6 @@ import { createDockerSession } from './create-docker-session.ts';
 import { createLocalMCPClient } from './create-local-mcp-client.ts';
 import { createSession } from './create-session.ts';
 import { parseDockerRunEndpoints } from './docker-run-endpoints.ts';
-import { featurePaths, ignoredPaths } from './feature-paths.ts';
 import { readDockerSession } from './read-docker-session.ts';
 import { readHandshakeRefusals } from './read-handshake-refusals.ts';
 import { readSessionEvents } from './read-session-events.ts';
@@ -36,6 +35,7 @@ import { runCLICommand } from './run-cli-command.ts';
 import { parseRunEndpoints } from './run-endpoints.ts';
 import { stopSession } from './stop-session.ts';
 import { wakeDockerSession } from './wake-docker-session.ts';
+import { writeStandInStart } from './write-stand-in-start.ts';
 
 const sessionName = z.string().regex(/^wv-[a-z0-9-]+$/u, 'Name a verify session wv-<name>.');
 const nameInput = z.strictObject({ name: sessionName });
@@ -45,6 +45,8 @@ const stoppedData = z.strictObject({ id: z.string() });
 const forgottenData = z.strictObject({ forgotten: z.array(z.string()) });
 const sessionEvent = z.strictObject({ ev: z.string(), state: z.string() });
 const sessionEventsData = z.strictObject({ events: z.array(sessionEvent) });
+const standInStart = z.enum(['permission', 'turn-done']);
+const standInStartInput = z.strictObject({ start: standInStart });
 const argvList = z.array(z.string()).min(1);
 const cliRunArgs = z.strictObject({ argv: argvList });
 
@@ -127,7 +129,7 @@ export function createVerifyRegistry(): Wringer {
         // a session's screen or name can hold anything, and a PR description is public
         evidence: 'local',
         refusalHint:
-          'prod is the deployed atc gateway, and it is read-only. Leave the write undone, skip `done` for this feature, and report the write you needed.',
+          'prod is the deployed atc gateway, and it is read-only. Leave the write undone, name it in `--not-reached` of `done`, and report the write you needed.',
         host: local(),
         endpoints: readProdEndpoints,
         drivers: {
@@ -175,6 +177,17 @@ export function createVerifyRegistry(): Wringer {
         run: (input, ctx) => removeSession(ctx.endpoints, input.name),
       })
       .action({
+        name: 'set-stand-in-start',
+        summary:
+          'Choose how each stand-in claude spawned from now on starts: waiting on a permission prompt, the default, or with its turn done',
+        effect: 'write',
+        targets: ['local'],
+        input: standInStartInput,
+        data: standInStartInput,
+        run: (input, ctx) =>
+          Promise.resolve(writeStandInStart(parseRunEndpoints(ctx.endpoints).home, input.start)),
+      })
+      .action({
         name: 'spawn-docker-session',
         summary: 'Spawn a stand-in claude session with the name on the docker target',
         effect: 'write',
@@ -216,7 +229,7 @@ export function createVerifyRegistry(): Wringer {
       .command({
         path: ['session-events'],
         summary:
-          'Check that `atc events` printed, since `use` marked the stream, the session added, a state change and its exit, in order',
+          'Read the events of the named session that `atc events` printed since `use` marked the stream, waiting up to 5 s for its exit',
         effect: 'read',
         args: nameInput,
         data: sessionEventsData,
@@ -235,7 +248,7 @@ export function createVerifyRegistry(): Wringer {
       .command({
         path: ['handshake-refusals'],
         summary:
-          "Read the handshakes that the daemon's TCP listener refused since `use` marked the `daemon` stream; fails when it refused none",
+          "Read the handshakes that the daemon's TCP listener refused since `use` marked the `daemon` stream, waiting up to 5 s for one",
         effect: 'read',
         args: noInput,
         data: refusalsData,
@@ -258,7 +271,7 @@ export function createVerifyRegistry(): Wringer {
         run: (_input, ctx) => checkStubAgent(ctx.endpoints),
       })
 
-      // on `local`, the remote-mcp-http journey checks the door of `atc mcp --http`
+      // on `local`, an agent checks the door of `atc mcp --http` as the remote-mcp-http map says
       .check({
         name: 'mcp-door',
         targets: ['prod'],
@@ -277,60 +290,66 @@ export function createVerifyRegistry(): Wringer {
       })
       .feature(
         {
-          name: 'docker-target',
-          summary: 'Run a session in docker containers, wake it after a kill, and forget it',
-          paths: featurePaths['docker-target'],
-        },
-        {
           name: 'spawn-session',
-          summary: 'Spawn a session from the TUI picker, and see it start',
-          paths: featurePaths['spawn-session'],
-        },
-        {
-          name: 'session-list-leader',
+          area: 'Terminal client',
           summary:
-            'Open the session list with the leader key, group it by repository, and filter it',
-          paths: featurePaths['session-list-leader'],
+            'Spawn a session from the TUI picker with a name and a first prompt, work in it, and go home',
         },
         {
-          name: 'kill-forget',
-          summary: 'Kill a session from the session list, then end it',
-          paths: featurePaths['kill-forget'],
+          name: 'session-list',
+          area: 'Terminal client',
+          summary:
+            'Open the session list with the leader key, read its state marks, group, filter, jump, pin and attach',
+        },
+        {
+          name: 'kill-and-end',
+          area: 'Terminal client',
+          summary: 'Kill a session from the session list, revive it, and end it',
         },
         {
           name: 'events-stream',
-          summary: 'Follow the fleet with `atc events` while a session starts and stops',
-          paths: featurePaths['events-stream'],
-        },
-        {
-          name: 'mcp-fleet-tools',
-          summary: 'Drive a session with the tools of `atc mcp`, and see a typed line refused',
-          paths: featurePaths['mcp-fleet-tools'],
-        },
-        {
-          name: 'session-messages',
-          summary: 'Send a session a message with `atc mcp`, see it reach the session, and read it',
-          paths: featurePaths['session-messages'],
+          area: 'Scripts',
+          summary: 'Follow the fleet with `atc events` while a session starts, changes and stops',
         },
         {
           name: 'cli-send',
+          area: 'Scripts',
           summary:
             'Send a session a message with `atc send`, then read and wait on it with `atc message get`',
-          paths: featurePaths['cli-send'],
+        },
+        {
+          name: 'state-backup',
+          area: 'Scripts',
+          summary: "Write a copy of the running daemon's state database with `atc backup`",
+        },
+        {
+          name: 'mcp-fleet-tools',
+          area: 'Agent tools',
+          summary: 'Spawn, type into, read and stop a session with the tools of `atc mcp`',
+        },
+        {
+          name: 'session-messages',
+          area: 'Agent tools',
+          summary: 'Send a session a message with `atc mcp`, see it reach the session, and read it',
         },
         {
           name: 'remote-mcp-http',
-          summary: 'Sign in to `atc mcp --http` as a service client, and list the sessions',
-          paths: featurePaths['remote-mcp-http'],
+          area: 'Remote access',
+          summary:
+            'Sign in to `atc mcp --http` as a service client, call the fleet tools, and list its clients and grants',
         },
         {
           name: 'gateway-routing',
+          area: 'Remote access',
           summary:
-            'Call a tool through atc-gateway, and see the daemon refuse a gateway with a wrong token',
-          paths: featurePaths['gateway-routing'],
+            'Call a tool through atc-gateway, see the daemon refuse a gateway with a wrong token, and read the deployed gateway',
+        },
+        {
+          name: 'docker-target',
+          area: 'Execution targets',
+          summary: 'Run a session in docker containers, wake it after a kill, and forget it',
         },
       )
-      .ignore(...ignoredPaths)
       .build()
   );
 }
@@ -350,7 +369,7 @@ function createLaunchPlan(): LaunchPlan {
   };
 }
 
-// The spawn picker lists the client's own folder first, so a session that a journey spawns runs in the run's home too.
+// The spawn picker lists the client's own folder first, so a session spawned from the TUI runs in the run's home too.
 function buildTerminalConfig(ctx: DriverConfigContext) {
   const run = parseRunEndpoints(ctx.endpoints);
 
@@ -407,7 +426,7 @@ function readProdEndpoints(): { mcp: string } {
   if (!origin.success) {
     throw new WringerError('environment', {
       message: `prod needs the deployed gateway's origin in ${prodOriginEnv}`,
-      hint: 'Set it on the `attach` line, as the On prod section of the gateway-routing feature file shows.',
+      hint: 'Set it on the `attach` line, as the conventions in the verify skill show.',
     });
   }
 

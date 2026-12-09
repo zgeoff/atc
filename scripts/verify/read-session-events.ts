@@ -1,4 +1,3 @@
-import { WringerError } from '@wringer/core';
 import type { StreamClient } from '@wringer/stream';
 import { collectSessionEvents } from './collect-session-events.ts';
 import type { SessionEvent } from './collect-session-events.ts';
@@ -18,16 +17,9 @@ export async function readSessionEvents(
     const lines = await readStreamLines(client, 'events');
 
     const events = collectSessionEvents(lines, name);
-    const gap = findLifecycleGap(events);
 
-    if (gap === null) {
+    if (findLifecycleGap(events) === null || Date.now() >= deadline) {
       return { events };
-    }
-
-    if (Date.now() >= deadline) {
-      throw new WringerError('check-failed', {
-        message: `the events of ${name} lack ${gap}; they are ${JSON.stringify(events)}`,
-      });
     }
 
     await Bun.sleep(200);

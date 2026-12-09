@@ -35,6 +35,13 @@ export async function writeBackup(
     );
   }
 
+  if (!probeFolder(dirname(path))) {
+    throw new AtcError(
+      'bad_args',
+      `${dirname(path)} is not a folder; create it, or back up to a path in a folder that exists`,
+    );
+  }
+
   // A fresh directory that only this user can enter, so the copy never exists where another user can read it, and SQLite writes it
   // to a path that does not exist yet.
   const stagingDir = mkdtempSync(joinPath(dirname(path), `.${basename(path)}.partial-`));
@@ -78,4 +85,8 @@ function resolveRealFilePath(path: string): string {
   } catch {
     return path;
   }
+}
+
+function probeFolder(path: string): boolean {
+  return statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
 }
