@@ -252,6 +252,33 @@ test('it numbers a typed prompt after the last turn and ends it when the agent i
   ]);
 });
 
+test("it starts a terminal's queued turn when the agent reports its prompt with other line breaks and edge spaces", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  await ctx.turns.addTurn(session.id, 'fix the build\r\nthen run the tests  ', null);
+
+  ctx.turns.applyTerminalEvent(session.id, {
+    kind: 'working',
+    message: 'fix the build\nthen run the tests',
+  });
+
+  expect(ctx.recordTurn.mock.calls).toStrictEqual([
+    [
+      session.id,
+      null,
+      { kind: 'started', number: 1, prompt: 'fix the build\r\nthen run the tests  ' },
+    ],
+  ]);
+});
+
 test("it ends a terminal's turn as failed when the agent reports an error", async () => {
   const ctx = await setupTest();
 

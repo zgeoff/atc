@@ -1,3 +1,4 @@
+import { buildUnmarkedText } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
 import type { StateStore, TurnRecord } from '@atc/store';
 import type { SessionID, TurnEnd } from '@atcx/contract';
@@ -116,7 +117,8 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
 
     // A person can type a prompt before a submitted line reaches the agent, so only the queued
     // turn whose prompt the agent reports starts here.
-    const index = runtime.queuedTurns.findIndex((turn) => turn.prompt.trim() === prompt.trim());
+    const reported = buildPromptKey(prompt);
+    const index = runtime.queuedTurns.findIndex((turn) => buildPromptKey(turn.prompt) === reported);
     const queued = index === -1 ? undefined : runtime.queuedTurns.splice(index, 1)[0];
     const number = queued?.number ?? (session.lastTurn ?? 0) + 1;
 
@@ -261,4 +263,10 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
       }
     },
   };
+}
+
+// A line typed into a terminal reaches the agent's prompt hook without its paste markers, with
+// its line breaks as \n, and with no edge whitespace.
+function buildPromptKey(prompt: string): string {
+  return buildUnmarkedText(prompt).replaceAll(/\r\n?/gu, '\n').trim();
 }
