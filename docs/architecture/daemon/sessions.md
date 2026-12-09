@@ -343,5 +343,5 @@ trail event, and a fleet write keeps the stored flag of an existing row. When th
 that transaction commits, or the transaction fails, the turn stays open, so the next restore ends it
 `failed` with `process_lost`. A resumed agent session reports usage totals that cover its earlier
 turns, so the daemon keeps the totals of the session's last result in its fleet row, and the runner
-subtracts them from the next result. A conversation reset, such as `/clear`, starts the totals again
-from zero, so the next turn's prior totals are zero.
+subtracts them from the next result. After a conversation reset, such as `/clear`, the totals start
+again from zero, so the runner subtracts nothing from the next result.
