@@ -1,6 +1,7 @@
 import { truncateDetail, truncateSummary } from '@atc/core';
 import type { HeadlessRunHandle } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
+import type { TurnRecord } from '@atc/store';
 import type { SessionID, TurnEnd, TurnUsage } from '@atcx/contract';
 import { match } from 'ts-pattern';
 import { buildTurnEndEvent } from './build-turn-end-event';
@@ -12,7 +13,11 @@ interface StartHeadlessTurnOptions {
   readonly findRuntime: (sessionID: SessionID) => SessionRuntime | undefined;
   readonly sessionID: SessionID;
   readonly prompt: string;
-  readonly recordTurnEvent: (sessionID: SessionID, ev: Readonly<AdapterEvent>) => void;
+  readonly recordTurnEvent: (
+    sessionID: SessionID,
+    ev: Readonly<AdapterEvent>,
+    turn: TurnRecord,
+  ) => void;
   readonly reporterSocket: string;
 }
 
@@ -54,10 +59,11 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   options.manager.updateSurfaceState(options.sessionID, 'working', 'headless turn running');
   options.manager.updateTurn(options.sessionID, null);
 
-  options.recordTurnEvent(options.sessionID, {
-    kind: 'working',
-    detail: truncateDetail(options.prompt),
-  });
+  options.recordTurnEvent(
+    options.sessionID,
+    { kind: 'working', detail: truncateDetail(options.prompt) },
+    { turnOpen: true },
+  );
 
   let handle: HeadlessRunHandle | null = null;
   let isClosed = false;
@@ -184,6 +190,13 @@ function recordTurnEnd(
 
   const event = buildTurnEndEvent(end);
 
+  // The end's event and the closed turn reach the store together, ahead of the fleet write that
+  // the state change below starts.
+  options.recordTurnEvent(options.sessionID, event, {
+    turnOpen: false,
+    ...(totals === undefined ? {} : { priorTotals: totals }),
+  });
+
   // A kill ends the session before its turn, and the turn's end leaves the session exited.
   if (session.state !== 'exited') {
     match(end)
@@ -201,8 +214,6 @@ function recordTurnEnd(
       })
       .exhaustive();
   }
-
-  options.recordTurnEvent(options.sessionID, event);
 }
 
 function buildTimedTurnEnd(end: TurnEnd, durationMs: number): TurnEnd {

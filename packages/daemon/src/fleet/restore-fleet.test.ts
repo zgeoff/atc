@@ -7,6 +7,7 @@ import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-age
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import type { AdapterEvent } from '@atc/protocol';
 import { buildTargetIdentity, createStateStore } from '@atc/store';
+import type { TurnRecord } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { seedReadyMaterialization } from '@atc/store/test-utils/seed-ready-materialization';
@@ -141,7 +142,8 @@ test('it ends the open headless turn of a restored session as lost, and records 
     }),
   ]);
 
-  const recordTurnEvent = mock<(sessionID: SessionID, ev: Readonly<AdapterEvent>) => void>();
+  const recordTurnEvent =
+    mock<(sessionID: SessionID, ev: Readonly<AdapterEvent>, turn: TurnRecord) => void>();
 
   await restoreFleet({
     manager: ctx.manager,
@@ -170,14 +172,9 @@ test('it ends the open headless turn of a restored session as lost, and records 
         message: 'headless turn process_lost: the daemon restarted during the turn',
         detail: 'headless turn process_lost: the daemon restarted during the turn',
       },
+      { turnOpen: false },
     ],
   ]);
-
-  await waitFor(async () => {
-    const fleet = await ctx.store.loadFleet();
-
-    expect(fleet.map((entry) => entry.turnOpen)).toStrictEqual([undefined]);
-  });
 });
 
 test.each([

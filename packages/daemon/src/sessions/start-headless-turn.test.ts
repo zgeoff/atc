@@ -6,6 +6,7 @@ import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-u
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import type { AdapterEvent } from '@atc/protocol';
 import { createStateStore } from '@atc/store';
+import type { TurnRecord } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { toAgentSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
@@ -80,7 +81,8 @@ async function setupTest() {
     now: () => 0,
   });
 
-  const recordTurnEvent = mock<(sessionID: SessionID, ev: Readonly<AdapterEvent>) => void>();
+  const recordTurnEvent =
+    mock<(sessionID: SessionID, ev: Readonly<AdapterEvent>, turn: TurnRecord) => void>();
 
   return {
     directory: temporaryDirectory.path,
@@ -205,10 +207,11 @@ test('it marks the session as working and records the prompt in the event trail'
   ctx.manager.yankHeadless(session.id);
   ctx.startTurn(session.id, 'keep going');
 
-  expect(ctx.recordTurnEvent).toHaveBeenCalledExactlyOnceWith(session.id, {
-    kind: 'working',
-    detail: 'keep going',
-  });
+  expect(ctx.recordTurnEvent).toHaveBeenCalledExactlyOnceWith(
+    session.id,
+    { kind: 'working', detail: 'keep going' },
+    { turnOpen: true },
+  );
 
   expect({ state: session.state, lastMsg: session.lastMsg }).toStrictEqual({
     state: 'working',
@@ -306,10 +309,11 @@ test('it records the finish of a turn in the event trail', async () => {
     usage: buildMockTurnUsage(),
   });
 
-  expect(ctx.recordTurnEvent).toHaveBeenLastCalledWith(session.id, {
-    kind: 'done',
-    detail: 'all green',
-  });
+  expect(ctx.recordTurnEvent).toHaveBeenLastCalledWith(
+    session.id,
+    { kind: 'done', detail: 'all green' },
+    { turnOpen: false },
+  );
 });
 
 test('it reports a failed turn as an error with its reason and detail', async () => {
@@ -343,11 +347,15 @@ test('it reports a failed turn as an error with its reason and detail', async ()
     lastMsg: 'headless turn agent_error: error_max_turns',
   });
 
-  expect(ctx.recordTurnEvent).toHaveBeenLastCalledWith(session.id, {
-    kind: 'error',
-    message: 'headless turn agent_error: error_max_turns',
-    detail: 'headless turn agent_error: error_max_turns',
-  });
+  expect(ctx.recordTurnEvent).toHaveBeenLastCalledWith(
+    session.id,
+    {
+      kind: 'error',
+      message: 'headless turn agent_error: error_max_turns',
+      detail: 'headless turn agent_error: error_max_turns',
+    },
+    { turnOpen: false },
+  );
 });
 
 test('it starts the next turn once a turn finishes', async () => {

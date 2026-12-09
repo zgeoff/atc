@@ -3,7 +3,7 @@ import type { HarnessRelay } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
 import type { HookEvent } from '@atc/protocol/session';
 import type { EventMsg } from '@atc/protocol/wire';
-import type { StateStore } from '@atc/store';
+import type { StateStore, TurnRecord } from '@atc/store';
 import type { SessionID } from '@atcx/contract';
 import type { Clock } from '@zgeoff/std';
 import type { BridgeBinding } from '../auth/is-binding-current';
@@ -28,6 +28,7 @@ interface HookIntakeDeps {
   readonly store: Pick<
     StateStore,
     | 'recordEvent'
+    | 'recordTurnEvent'
     | 'updateMessageOwner'
     | 'updateTrailOwner'
     | 'writeLastUsedAgent'
@@ -65,7 +66,11 @@ export interface HookIntake {
 
   readonly applyNote: (hookEvent: HookEvent, noteID?: string) => Promise<void>;
 
-  readonly recordHeadlessTurnEvent: (sessionID: SessionID, ev: Readonly<AdapterEvent>) => void;
+  readonly recordHeadlessTurnEvent: (
+    sessionID: SessionID,
+    ev: Readonly<AdapterEvent>,
+    turn: TurnRecord,
+  ) => void;
   readonly recordScreenNeedsInput: (sessionID: SessionID, message: string) => Promise<boolean>;
 
   readonly startRelay: (binding: BridgeBinding, relay: HarnessRelay) => void;
@@ -91,6 +96,24 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
     ev: Readonly<AdapterEvent> | null,
   ): Promise<void> => {
     await store.recordEvent(hookEvent, ev, clock.now());
+
+    eventSignal.emit();
+  };
+
+  const recordTurnRow = async (
+    hookEvent: HookEvent,
+    ev: Readonly<AdapterEvent>,
+    turn: TurnRecord,
+  ): Promise<void> => {
+    try {
+      await store.recordTurnEvent(hookEvent, ev, clock.now(), turn);
+    } catch (error) {
+      manager.log(
+        `atc headless turn event=unrecorded session=${formatLogField(hookEvent.atcId)} error=${formatLogField(String(error))}`,
+      );
+
+      return;
+    }
 
     eventSignal.emit();
   };
@@ -259,18 +282,19 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
 
     applyNote,
 
-    recordHeadlessTurnEvent: (sessionID, ev) => {
+    recordHeadlessTurnEvent: (sessionID, ev, turn) => {
       const session = manager.sessions.find((x) => x.id === sessionID);
 
-      void recordHookEvent(
-        {
-          atcId: sessionID,
-          event: 'HeadlessTurn',
-          payload:
-            session?.agentSessionID === undefined ? {} : { session_id: session.agentSessionID },
-        },
-        ev,
-      );
+      const hookEvent: HookEvent = {
+        atcId: sessionID,
+        event: 'HeadlessTurn',
+        payload:
+          session?.agentSessionID === undefined ? {} : { session_id: session.agentSessionID },
+      };
+
+      // The store call starts before this returns, so it lands before any fleet write that the
+      // caller starts after it.
+      void recordTurnRow(hookEvent, ev, turn);
     },
 
     recordScreenNeedsInput: async (sessionID, message) => {

@@ -513,7 +513,7 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
     yankHeadless: (id) => yankSessionHeadless({ registry, fleet, callbacks }, id),
 
     updateTurn: (id, turnEnd, totals) => {
-      updateSessionTurn({ registry, fleet }, id, turnEnd, totals);
+      updateSessionTurn({ registry }, id, turnEnd, totals);
     },
 
     updateScope: (id, scope) => updateSessionScope({ registry, records }, id, scope),

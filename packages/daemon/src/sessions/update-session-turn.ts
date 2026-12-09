@@ -1,14 +1,12 @@
 import type { SessionID, TurnEnd, TurnUsage } from '@atcx/contract';
-import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
 import type { SessionRegistry } from './create-session-registry';
 
 interface UpdateSessionTurnDeps {
   readonly registry: Pick<SessionRegistry, 'sessions'>;
-  readonly fleet: Pick<SessionFleetWriter, 'tryUpdateFleetEntry'>;
 }
 
 // A null end opens a turn. An end with the agent session's running totals keeps them as the
-// session's prior totals for the next turn.
+// session's prior totals for the next turn. The turn's trail event writes both to the fleet row.
 export function updateSessionTurn(
   deps: UpdateSessionTurnDeps,
   id: SessionID,
@@ -26,9 +24,4 @@ export function updateSessionTurn(
   if (totals !== undefined) {
     session.priorTotals = totals;
   }
-
-  void deps.fleet.tryUpdateFleetEntry(id, {
-    turnOpen: turnEnd === null,
-    ...(totals === undefined ? {} : { priorTotals: totals }),
-  });
 }

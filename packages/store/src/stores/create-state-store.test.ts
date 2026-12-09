@@ -849,17 +849,99 @@ test('it round-trips a fleet row with an open headless turn and the totals of it
   expect(fleet).toStrictEqual([open, idle]);
 });
 
-test('it closes the open headless turn of a fleet row through a row update', async () => {
+test("it closes a fleet row's open headless turn and keeps its totals with the turn's end event", async () => {
   const ctx = await setupTest();
 
   const { turnOpen: _, ...closed } = buildMockFleetEntry({ turnOpen: true });
 
+  const totals = {
+    inputTokens: 1200,
+    outputTokens: 80,
+    cacheReadTokens: 5000,
+    cacheWriteTokens: 300,
+    costUsd: 0.041,
+    turns: 2,
+    durationMs: 0,
+    models: {},
+  };
+
   await ctx.store.writeFleet([{ ...closed, turnOpen: true }]);
-  await ctx.store.updateFleetEntry(closed.sessionID, { turnOpen: false });
+
+  await ctx.store.recordTurnEvent(
+    { atcId: closed.sessionID, event: 'HeadlessTurn', payload: {} },
+    { kind: 'done', detail: 'all green' },
+    1000,
+    { turnOpen: false, priorTotals: totals },
+  );
 
   const fleet = await ctx.store.loadFleet();
+  const events = await ctx.store.readLatestEvents(10, null);
 
-  expect(fleet).toStrictEqual([closed]);
+  expect({ fleet, events }).toStrictEqual({
+    fleet: [{ ...closed, priorTotals: totals }],
+    events: [
+      expect.objectContaining({ atcID: closed.sessionID, kind: 'done', detail: 'all green' }),
+    ],
+  });
+});
+
+test("it writes a headless turn's event and its fleet row in one transaction", async () => {
+  const ctx = await setupTest();
+
+  const entry = buildMockFleetEntry({ turnOpen: true });
+
+  await ctx.store.writeFleet([entry]);
+
+  const before = ctx.queries.length;
+
+  await ctx.store.recordTurnEvent(
+    { atcId: entry.sessionID, event: 'HeadlessTurn', payload: {} },
+    { kind: 'error', detail: 'headless turn stopped' },
+    1000,
+    { turnOpen: false },
+  );
+
+  expect(ctx.queries.slice(before).map((query) => query.sql.split(' ', 3).join(' '))).toStrictEqual(
+    [
+      'begin',
+      'insert into "events"',
+      'select "session_id", "daemon_id",',
+      'update "fleet" set',
+      'commit',
+    ],
+  );
+});
+
+test("it records a headless turn's event and leaves the fleet row of a session another daemon owns", async () => {
+  const ctx = await setupTest();
+
+  const entry = buildMockFleetEntry({ sessionID: toSessionID('s-1'), turnOpen: true });
+
+  await ctx.store.writeFleet([entry]);
+
+  const other = new Database(ctx.dbPath);
+
+  registerTestCleanup(() => {
+    other.close();
+  });
+
+  other.run("UPDATE session_owner SET owner_epoch = 2 WHERE session_id = 's-1'");
+  other.close();
+
+  await ctx.store.recordTurnEvent(
+    { atcId: entry.sessionID, event: 'HeadlessTurn', payload: {} },
+    { kind: 'done', detail: 'all green' },
+    1000,
+    { turnOpen: false },
+  );
+
+  const fleet = await ctx.store.loadFleet();
+  const events = await ctx.store.readLatestEvents(10, null);
+
+  expect({ fleet, events }).toStrictEqual({
+    fleet: [entry],
+    events: [expect.objectContaining({ atcID: 's-1', kind: 'done' })],
+  });
 });
 
 test('it round-trips a fleet row with the clone root its guest config trusts', async () => {

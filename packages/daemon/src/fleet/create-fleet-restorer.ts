@@ -1,5 +1,5 @@
 import type { AdapterEvent } from '@atc/protocol';
-import type { StateStore } from '@atc/store';
+import type { StateStore, TurnRecord } from '@atc/store';
 import type { SessionID } from '@atcx/contract';
 import type { Clock } from '@zgeoff/std';
 import type { SessionManager } from '../sessions/create-session-manager';
@@ -19,7 +19,11 @@ interface FleetRestorerDeps {
   readonly clock: Pick<Clock, 'now' | 'schedule'>;
   readonly findRuntime: (sessionID: SessionID) => SessionRuntime | undefined;
 
-  readonly recordTurnEvent: (sessionID: SessionID, ev: Readonly<AdapterEvent>) => void;
+  readonly recordTurnEvent: (
+    sessionID: SessionID,
+    ev: Readonly<AdapterEvent>,
+    turn: TurnRecord,
+  ) => void;
 
   readonly capMs: number;
 

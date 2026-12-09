@@ -1,6 +1,6 @@
 import type { HarnessHandle } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
-import type { FleetEntry, StateStore } from '@atc/store';
+import type { FleetEntry, StateStore, TurnRecord } from '@atc/store';
 import type { SessionID } from '@atcx/contract';
 import type { Clock } from '@zgeoff/std';
 import { systemClock } from '@zgeoff/std';
@@ -21,7 +21,11 @@ interface RestoreFleetParams {
   readonly manager: SessionManager;
   readonly store: StateStore;
   readonly findRuntime: (sessionID: SessionID) => SessionRuntime | undefined;
-  readonly recordTurnEvent: (sessionID: SessionID, ev: Readonly<AdapterEvent>) => void;
+  readonly recordTurnEvent: (
+    sessionID: SessionID,
+    ev: Readonly<AdapterEvent>,
+    turn: TurnRecord,
+  ) => void;
   readonly cols: number;
   readonly rows: number;
 
@@ -153,12 +157,16 @@ export async function restoreFleet(params: RestoreFleetParams): Promise<RestoreF
 
         const restored = manager.restore(resolved, attention);
 
+        // The lost turn's end and its closed turn land together, so a second restart finds the
+        // turn closed with its end recorded once.
         if (
           resolved.turnOpen === true &&
           restored.turnEnd !== undefined &&
           restored.turnEnd !== null
         ) {
-          params.recordTurnEvent(restored.id, buildTurnEndEvent(restored.turnEnd));
+          params.recordTurnEvent(restored.id, buildTurnEndEvent(restored.turnEnd), {
+            turnOpen: false,
+          });
         }
 
         registered.push({ session: restored, revive: false });

@@ -1,10 +1,10 @@
-import { isRecord } from '@atc/core';
 import type { AdapterEvent } from '@atc/protocol';
 import type { HookEvent } from '@atc/protocol/session';
 import type { AgentSessionID, RestartResult, SessionID } from '@atcx/contract';
 import { RESTART_RESULT_SCHEMA, toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
 import { sql } from 'kysely';
 import type { Expression, ExpressionBuilder, Kysely, SqlBool } from 'kysely';
+import { buildEventRow } from '../events/build-event-row';
 import type {
   EventScope,
   StoredAnswer,
@@ -87,24 +87,9 @@ export function createEventTrailStore(db: Kysely<StateStoreSchema>): EventTrailS
     },
 
     recordEvent: async (hookEvent, ev, at) => {
-      const payload = isRecord(hookEvent.payload) ? hookEvent.payload : {};
-      const rawMessage = payload['message'];
-      const rawSessionID = payload['session_id'] ?? payload['sessionId'];
-      const message = typeof rawMessage === 'string' ? rawMessage : null;
-      const sessionID = typeof rawSessionID === 'string' ? rawSessionID : null;
-      const atcID: string = hookEvent.atcId;
-
       await db
         .insertInto('events')
-        .values({
-          ts: new Date(at).toISOString(),
-          atc_id: atcID,
-          event: hookEvent.event,
-          message,
-          session_id: sessionID,
-          kind: ev === null ? null : ev.kind,
-          detail: ev?.detail ?? null,
-        })
+        .values(buildEventRow(hookEvent, ev, at))
         .execute();
     },
 

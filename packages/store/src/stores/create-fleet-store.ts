@@ -10,6 +10,7 @@ import {
 import { systemClock } from '@zgeoff/std';
 import { sql } from 'kysely';
 import type { Kysely, Transaction } from 'kysely';
+import { buildEventRow } from '../events/build-event-row';
 import { buildFleetWithoutReplacedRows } from '../fleet/build-fleet-without-replaced-rows';
 import { findReplacement } from '../fleet/find-replacement';
 import type { FleetEntry, FleetStore } from '../fleet/fleet-entry';
@@ -286,10 +287,6 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
           ? {}
           : { log_agent_session_id: fields.logAgentSessionID }),
         ...(fields.logReportTaken === true ? { log_report_taken: 1 } : {}),
-        ...(fields.turnOpen === undefined ? {} : { turn_open: fields.turnOpen ? 1 : null }),
-        ...(fields.priorTotals === undefined
-          ? {}
-          : { prior_totals: JSON.stringify(fields.priorTotals) }),
       };
 
       if (Object.keys(values).length === 0) {
@@ -300,6 +297,32 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
         await requireCurrentOwnership(trx, daemonID, [sessionID]);
 
         await trx.updateTable('fleet').set(values).where('session_id', '=', sessionID).execute();
+      });
+    },
+
+    recordTurnEvent: async (hookEvent, ev, at, turn) => {
+      const sessionID = toSessionID(hookEvent.atcId);
+
+      await db.transaction().execute(async (trx) => {
+        await trx
+          .insertInto('events')
+          .values(buildEventRow(hookEvent, ev, at))
+          .execute();
+
+        if ((await readStaleOwner(trx, daemonID, [sessionID])) !== undefined) {
+          return;
+        }
+
+        await trx
+          .updateTable('fleet')
+          .set({
+            turn_open: turn.turnOpen ? 1 : null,
+            ...(turn.priorTotals === undefined
+              ? {}
+              : { prior_totals: JSON.stringify(turn.priorTotals) }),
+          })
+          .where('session_id', '=', sessionID)
+          .execute();
       });
     },
 
@@ -387,12 +410,7 @@ async function requireCurrentOwnership(
     return;
   }
 
-  const stale = await trx
-    .selectFrom('session_owner')
-    .select(['session_id', 'daemon_id', 'owner_epoch'])
-    .where('session_id', 'in', sessionIDs)
-    .where((eb) => eb.or([eb('daemon_id', '!=', daemonID), eb('owner_epoch', '!=', OWNER_EPOCH)]))
-    .executeTakeFirst();
+  const stale = await readStaleOwner(trx, daemonID, sessionIDs);
 
   if (stale !== undefined) {
     throw new StaleOwnershipError({
@@ -403,4 +421,17 @@ async function requireCurrentOwnership(
       writerEpoch: OWNER_EPOCH,
     });
   }
+}
+
+function readStaleOwner(
+  trx: Transaction<StateStoreSchema>,
+  daemonID: DaemonID,
+  sessionIDs: readonly SessionID[],
+) {
+  return trx
+    .selectFrom('session_owner')
+    .select(['session_id', 'daemon_id', 'owner_epoch'])
+    .where('session_id', 'in', sessionIDs)
+    .where((eb) => eb.or([eb('daemon_id', '!=', daemonID), eb('owner_epoch', '!=', OWNER_EPOCH)]))
+    .executeTakeFirst();
 }

@@ -29,7 +29,12 @@ import type {
   TrailRow,
 } from '../events/stored-event';
 import type { TrailEntry } from '../events/trail-entry';
-import type { AgentSessionHolder, FleetEntry, FleetEntryUpdate } from '../fleet/fleet-entry';
+import type {
+  AgentSessionHolder,
+  FleetEntry,
+  FleetEntryUpdate,
+  FleetStore,
+} from '../fleet/fleet-entry';
 import type {
   EffectTarget,
   IdempotencyClaim,
@@ -77,6 +82,7 @@ export interface StateStore {
     removed?: readonly SessionID[],
   ) => Promise<void>;
   readonly updateFleetEntry: (sessionID: SessionID, fields: FleetEntryUpdate) => Promise<void>;
+  readonly recordTurnEvent: FleetStore['recordTurnEvent'];
   readonly readAgentSessionHolders: (
     agentSessionID: AgentSessionID,
   ) => Promise<AgentSessionHolder[]>;
@@ -289,6 +295,7 @@ export async function createStateStore(
     readFleetRecency: () => trail.readFleetRecency(),
     writeFleet: (entries, removed = []) => fleet.writeFleet(entries, removed),
     updateFleetEntry: (sessionID, fields) => fleet.updateFleetEntry(sessionID, fields),
+    recordTurnEvent: (hookEvent, ev, at, turn) => fleet.recordTurnEvent(hookEvent, ev, at, turn),
     readAgentSessionHolders: (agentSessionID) => fleet.readAgentSessionHolders(agentSessionID),
     recordEvent: (hookEvent, ev = null, at = systemClock.now()) =>
       trail.recordEvent(hookEvent, ev, at),

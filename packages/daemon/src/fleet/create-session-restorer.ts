@@ -44,7 +44,7 @@ interface SessionRestorerDeps {
     | 'findExecutionRefusal'
     | 'hasHostLifecycle'
   >;
-  readonly fleet: Pick<SessionFleetWriter, 'emitChange' | 'writeStatus' | 'tryUpdateFleetEntry'>;
+  readonly fleet: Pick<SessionFleetWriter, 'emitChange' | 'writeStatus'>;
   readonly callbacks: Pick<SessionCallbacks, 'onEvent' | 'getClock'>;
 }
 
@@ -183,11 +183,6 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
       };
 
       registry.sessions.push(session);
-
-      // The restore records the lost turn's end, so a second restart finds the turn closed.
-      if (entry.turnOpen === true) {
-        void fleet.tryUpdateFleetEntry(session.id, { turnOpen: false });
-      }
 
       if (restorableAdapter !== null) {
         registry.pinAdapter(session, restorableAdapter);
