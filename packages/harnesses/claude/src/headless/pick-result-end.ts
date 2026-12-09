@@ -42,12 +42,11 @@ export function pickResultEnd(line: ClaudeResultLine, ctx: ResultEndContext): Tu
     const errors = line.errors.join('; ');
     const detail = errors === '' ? line.subtype : `${line.subtype}: ${errors}`;
 
-    return {
-      kind: 'failed',
-      reason: pickFailureReason(errors, ctx.isUsageLimitSeen, ctx.usageLimitPrefixes),
-      detail,
-      usage,
-    };
+    // An error subtype names a cause of its own, such as max turns, so a rejected rate limit
+    // event earlier in the turn never makes it a usage limit.
+    const reason = pickFailureReason(errors, false, ctx.usageLimitPrefixes);
+
+    return { kind: 'failed', reason, detail, usage };
   }
 
   if (line.is_error) {

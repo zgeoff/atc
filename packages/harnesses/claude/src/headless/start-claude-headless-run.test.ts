@@ -73,8 +73,12 @@ test('it reports one end for a stream that throws after its result', async () =>
   const ctx = setupTest();
 
   ctx.start(async function* script() {
-    yield buildMockClaudeResultLine({ result: 'Fixed it.' });
-    throw new Error('the CLI exited with code 1');
+    try {
+      yield buildMockClaudeResultLine({ result: 'Fixed it.' });
+    } finally {
+      // oxlint-disable-next-line eslint/no-unsafe-finally -- the stream throws as the runner closes it
+      throw new Error('the CLI exited with code 1');
+    }
   });
 
   await ctx.closed;

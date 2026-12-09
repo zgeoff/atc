@@ -109,35 +109,46 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   runtime.headlessRun = run;
   runtime.headlessStarted = true;
 
-  handle = runner(
-    {
-      cwd: session.cwd,
-      prompt: options.prompt,
-      ...(session.agentSessionID === undefined ? {} : { resume: session.agentSessionID }),
-      sessionID: options.sessionID,
-      reporterSocket: options.reporterSocket,
-      ...(session.model === undefined ? {} : { model: session.model }),
-      ...(session.effort === undefined ? {} : { effort: session.effort }),
-      ...(session.pluginDirs === undefined ? {} : { pluginDirs: session.pluginDirs }),
-      ...(session.withheldEnv.length === 0 ? {} : { withheldEnv: session.withheldEnv }),
-      ...(options.manager.records === null ||
-      options.manager.findProvider(session)?.remote !== false
-        ? {}
-        : { recordPath: options.manager.records.getLocalPath(options.sessionID) }),
-      ...(session.agentSessionID === undefined || session.priorTotals === undefined
-        ? {}
-        : { priorTotals: session.priorTotals }),
-    },
-    {
+  const request = {
+    cwd: session.cwd,
+    prompt: options.prompt,
+    ...(session.agentSessionID === undefined ? {} : { resume: session.agentSessionID }),
+    sessionID: options.sessionID,
+    reporterSocket: options.reporterSocket,
+    ...(session.model === undefined ? {} : { model: session.model }),
+    ...(session.effort === undefined ? {} : { effort: session.effort }),
+    ...(session.pluginDirs === undefined ? {} : { pluginDirs: session.pluginDirs }),
+    ...(session.withheldEnv.length === 0 ? {} : { withheldEnv: session.withheldEnv }),
+    ...(options.manager.records === null || options.manager.findProvider(session)?.remote !== false
+      ? {}
+      : { recordPath: options.manager.records.getLocalPath(options.sessionID) }),
+    ...(session.agentSessionID === undefined || session.priorTotals === undefined
+      ? {}
+      : { priorTotals: session.priorTotals }),
+  };
+
+  // A runner that throws before it returns ends the turn, and leaves the unrestored mark, so a
+  // later restore still tries the session again.
+  try {
+    handle = runner(request, {
       onOutput: (text) => {
         options.manager.onOutput(session, text);
       },
       onEnd: endTurn,
-    },
-  );
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
 
-  // A runner that throws before it returns leaves the mark, so a later
-  // restore still tries the session again.
+    endTurn({
+      kind: 'failed',
+      reason: 'agent_error',
+      detail: `headless run failed: ${message}`,
+      usage: null,
+    });
+
+    throw error;
+  }
+
   options.manager.removeUnrestoredMark(options.sessionID);
 
   return true;

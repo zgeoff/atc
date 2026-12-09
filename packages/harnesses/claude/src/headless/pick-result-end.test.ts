@@ -124,18 +124,27 @@ test.each([
     detail: 'error_max_turns: Reached the maximum number of turns (8)',
   },
   { subtype: 'error_during_execution', errors: [], detail: 'error_during_execution' },
-] as const)('it ends an $subtype result as an agent error', (row) => {
-  const { result: _, ...totals } = buildMockClaudeResultLine();
+  {
+    subtype: 'error_max_structured_output_retries',
+    errors: ['Failed to provide valid structured output after 5 attempts'],
+    detail:
+      'error_max_structured_output_retries: Failed to provide valid structured output after 5 attempts',
+  },
+] as const)(
+  'it ends an $subtype result as an agent error, even after a rejected rate limit',
+  (row) => {
+    const { result: _, ...totals } = buildMockClaudeResultLine();
 
-  const end = pickResultEnd(
-    { ...totals, subtype: row.subtype, is_error: true, errors: [...row.errors] },
-    { priorTotals: undefined, durationMs: 900, isUsageLimitSeen: false, usageLimitPrefixes: [] },
-  );
+    const end = pickResultEnd(
+      { ...totals, subtype: row.subtype, is_error: true, errors: [...row.errors] },
+      { priorTotals: undefined, durationMs: 900, isUsageLimitSeen: true, usageLimitPrefixes: [] },
+    );
 
-  expect(end).toStrictEqual({
-    kind: 'failed',
-    reason: 'agent_error',
-    detail: row.detail,
-    usage: expect.any(Object),
-  });
-});
+    expect(end).toStrictEqual({
+      kind: 'failed',
+      reason: 'agent_error',
+      detail: row.detail,
+      usage: expect.any(Object),
+    });
+  },
+);

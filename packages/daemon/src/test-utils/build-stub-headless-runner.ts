@@ -17,12 +17,16 @@ interface StubHeadlessRunner {
 
   // The next run reports this end before the runner returns.
   readonly endNextRunWith: (end: TurnEnd) => void;
+
+  // The next run throws this error before the runner returns.
+  readonly throwOnNextRun: (error: Error) => void;
 }
 
 export function buildStubHeadlessRunner(): StubHeadlessRunner {
   const runs: StubHeadlessRun[] = [];
   const started: PromiseWithResolvers<StubHeadlessRun>[] = [];
   let nextEnd: TurnEnd | null = null;
+  let nextError: Error | null = null;
 
   const getStarted = (index: number) => {
     started[index] ??= Promise.withResolvers<StubHeadlessRun>();
@@ -37,6 +41,13 @@ export function buildStubHeadlessRunner(): StubHeadlessRunner {
       runs.push(run);
 
       getStarted(runs.length - 1).resolve(run);
+
+      if (nextError !== null) {
+        const error = nextError;
+
+        nextError = null;
+        throw error;
+      }
 
       if (nextEnd !== null) {
         const end = nextEnd;
@@ -56,6 +67,9 @@ export function buildStubHeadlessRunner(): StubHeadlessRunner {
     waitForRun: (index) => getStarted(index).promise,
     endNextRunWith: (end) => {
       nextEnd = end;
+    },
+    throwOnNextRun: (error) => {
+      nextError = error;
     },
   };
 }

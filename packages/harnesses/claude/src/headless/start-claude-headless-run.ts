@@ -90,14 +90,12 @@ export function startClaudeHeadlessRun(
           continue;
         }
 
-        const result = message;
-
-        if (result.is_error && stderrTail.trim() !== '') {
+        if (message.is_error && stderrTail.trim() !== '') {
           events.onOutput(`headless stderr: ${stderrTail.trim()}\r\n`);
         }
 
         endTurn(
-          pickResultEnd(result, {
+          pickResultEnd(message, {
             priorTotals: opts.priorTotals,
             durationMs: readDurationMs(),
             isUsageLimitSeen,

@@ -100,3 +100,18 @@ test('it reports the end set for the next run before the runner returns, and onl
 
   expect(ends).toStrictEqual(['failed']);
 });
+
+test('it throws the error set for the next run, and runs the run after it', () => {
+  const stub = buildStubHeadlessRunner();
+  const events = { onOutput: () => {}, onEnd: () => {} };
+
+  stub.throwOnNextRun(new Error('no plugin folder'));
+
+  expect(() =>
+    stub.runner({ cwd: '/work/a', prompt: 'first', reporterSocket: '/run/atc/atc.sock' }, events),
+  ).toThrowWithMessage(Error, 'no plugin folder');
+
+  expect(() =>
+    stub.runner({ cwd: '/work/b', prompt: 'second', reporterSocket: '/run/atc/atc.sock' }, events),
+  ).not.toThrow();
+});

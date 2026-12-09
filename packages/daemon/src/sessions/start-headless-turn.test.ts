@@ -615,3 +615,36 @@ test('it passes the totals of the previous result to a resumed turn', async () =
 
   expect(ctx.headless.runs.map((run) => run.request.priorTotals)).toStrictEqual([undefined, usage]);
 });
+
+test('it ends the turn of a runner that throws before it returns, and starts the next turn', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.headless.throwOnNextRun(new Error('the settings file is gone'));
+
+  expect(() => ctx.startTurn(session.id, 'first')).toThrowWithMessage(
+    Error,
+    'the settings file is gone',
+  );
+
+  expect({ turnEnd: session.turnEnd, state: session.state }).toStrictEqual({
+    turnEnd: {
+      kind: 'failed',
+      reason: 'agent_error',
+      detail: 'headless run failed: the settings file is gone',
+      usage: null,
+    },
+    state: 'error',
+  });
+
+  expect(ctx.startTurn(session.id, 'second')).toBeTrue();
+});
