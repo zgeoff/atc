@@ -2,6 +2,7 @@ import { isRecord } from '@atc/core';
 import type { DaemonAnswer } from '@atc/protocol';
 import type { IdempotencyRecord, StateStore } from '@atc/store';
 import { SPAWN_ANSWER_SCHEMA } from '@atcx/contract';
+import type { SessionDescriptor } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { buildGrantFromFleetEntry } from '../auth/build-grant-from-fleet-entry';
 import type { TargetAccess } from '../auth/build-target-access-from-grants';
@@ -11,7 +12,7 @@ import type { SessionManager } from './create-session-manager';
 
 interface SpawnReplayDeps {
   readonly manager: Pick<SessionManager, 'sessions' | 'collectDescriptors'>;
-  readonly store: Pick<StateStore, 'loadFleet'>;
+  readonly store: Pick<StateStore, 'loadFleet' | 'readTurn'>;
 }
 
 export interface SpawnReplay {
@@ -25,16 +26,29 @@ export function createSpawnReplay(deps: SpawnReplayDeps): SpawnReplay {
   const manager = deps.manager;
   const store = deps.store;
 
+  // A headless spawn's prompt is its session's first turn, stored before the spawn's answer.
+  const readSpawnTurn = async (
+    listed: SessionDescriptor | undefined,
+  ): Promise<number | undefined> => {
+    if (listed?.mode !== 'headless') {
+      return undefined;
+    }
+
+    const first = await store.readTurn(listed.id, 1);
+
+    return first === null ? undefined : first.number;
+  };
+
   // A key that start-up reconciliation completed has no stored answer, and
   // its session lists only once the fleet is restored.
-  const loadAnswer = (record: IdempotencyRecord): DaemonAnswer<'session.spawn'> => {
+  const loadAnswer = async (record: IdempotencyRecord): Promise<DaemonAnswer<'session.spawn'>> => {
     const listed = manager
       .collectDescriptors()
       .find((descriptor) => descriptor.id === record.effectRef);
 
     const result: unknown = record.result === null ? null : JSON.parse(record.result);
     const stored = SPAWN_ANSWER_SCHEMA.safeParse(result);
-    const turn = stored.success ? stored.data.turn : undefined;
+    const turn = stored.success ? stored.data.turn : await readSpawnTurn(listed);
 
     if (listed !== undefined) {
       return turn === undefined ? { session: listed } : { session: listed, turn };

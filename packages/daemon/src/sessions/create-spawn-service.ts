@@ -37,7 +37,7 @@ interface SpawnServiceDeps {
     | 'log'
   >;
   readonly turns: Pick<SessionTurns, 'addTurn'>;
-  readonly store: Pick<StateStore, 'loadFleet' | 'recordSpawnDir'> &
+  readonly store: Pick<StateStore, 'loadFleet' | 'readTurn' | 'recordSpawnDir'> &
     Parameters<typeof materializeWorkspace>[1]['store'];
   readonly clock: Pick<Clock, 'now' | 'schedule'>;
   readonly ledger: Pick<IdempotencyLedger, 'run'>;
