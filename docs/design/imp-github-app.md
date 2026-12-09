@@ -58,7 +58,7 @@ interface GitHubAppAuthProfile {
   `github` profile, and carries no map of GitHub permissions.
 - The provider sends `scope: { kind: 'github-app', repositories: 'all' }` for `repos: 'all'`, and
   `repositories: ['<repo>']` for `repos: 'session'`, with the repo name written as the session's
-  remote URL writes it. It sends no path filter.
+  remote URL writes it. It sends `filter: null`, which clears any filter an earlier grant left.
 
 ## Constraints
 
@@ -67,8 +67,8 @@ interface GitHubAppAuthProfile {
   its own otherwise.
 - A launch that selects a `github-app` profile fails, naming impd's missing `grantScopes` feature,
   when impd's `system.features` lacks it. atc requires impd 9.0.0 for `github-app` profiles.
-- A rebind reads the imp's grants with `grants.list`, and grants the secret again only when the held
-  scope differs from the one the profile gives.
+- A rebind reads the imp's grants with `grants.list`, and grants the secret again when the held
+  scope differs from the one the profile gives, or the grant holds a filter.
 - A session whose workspace has no GitHub repo gets no grant from a `session` profile.
 - atc accepts any pairing of a role and `repos`, a write role with `all` included: the owner writes
   that config.
@@ -95,4 +95,8 @@ interface GitHubAppAuthProfile {
 
 ## Accepted risks
 
-None.
+- **A `session` scope names the repo without its owner,** because the installation fixes the owner.
+  A session whose remote's owner isn't the installation's gets a token for a same-named repo of the
+  installation's owner, or none. It reaches the owner as git or `gh` calls that fail with 403 or 404
+  in that session; he puts it right by selecting a profile whose secret's installation covers that
+  owner.
