@@ -77,6 +77,10 @@ export function startClaudeHeadlessRun(
       });
 
       for await (const message of stream) {
+        if (ended) {
+          break;
+        }
+
         const rendered = renderSDKMessage(message);
 
         if (rendered !== null) {

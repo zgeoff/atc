@@ -8,6 +8,7 @@ type Script = (signal: AbortSignal) => AsyncGenerator<ClaudeStreamMessage>;
 
 function setupTest() {
   const ends: TurnEnd[] = [];
+  const output: string[] = [];
   const closed = Promise.withResolvers<void>();
   const firstEnd = Promise.withResolvers<void>();
 
@@ -36,7 +37,9 @@ function setupTest() {
         ...(priorTotals === undefined ? {} : { priorTotals }),
       },
       {
-        onOutput: () => {},
+        onOutput: (text) => {
+          output.push(text);
+        },
         onEnd: (end) => {
           ends.push(end);
           firstEnd.resolve();
@@ -46,7 +49,7 @@ function setupTest() {
     );
   };
 
-  return { ends, start, closed: closed.promise, firstEnd: firstEnd.promise };
+  return { ends, output, start, closed: closed.promise, firstEnd: firstEnd.promise };
 }
 
 test('it ends a stream that stops with no result as failed with no_result', async () => {
@@ -270,4 +273,32 @@ test('it reports the usage of a resumed turn as the totals of its result minus t
       },
     },
   ]);
+});
+
+test('it forwards no output that the stream yields after a stop', async () => {
+  const ctx = setupTest();
+  const waiting = Promise.withResolvers<void>();
+  const released = Promise.withResolvers<void>();
+
+  const handle = ctx.start(async function* script() {
+    yield { type: 'system' };
+    waiting.resolve();
+
+    await released.promise;
+
+    yield { type: 'assistant', message: { content: [{ type: 'text', text: 'late' }] } };
+    yield buildMockClaudeResultLine();
+  });
+
+  await waiting.promise;
+
+  handle.stop();
+  released.resolve();
+
+  await ctx.closed;
+
+  expect({ ends: ctx.ends.map((end) => end.kind), output: ctx.output }).toStrictEqual({
+    ends: ['failed'],
+    output: [],
+  });
 });

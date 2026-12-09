@@ -36,6 +36,8 @@ async function setupTest() {
 
   const runtimes = new Map<SessionID, SessionRuntime>();
 
+  const output: string[] = [];
+
   const manager = createSessionManager({
     legacyBrokerPlaceholders: [],
     fallback: null,
@@ -54,6 +56,9 @@ async function setupTest() {
         if (kind === 'added') {
           runtimes.set(session.id, createSessionRuntime());
         }
+      },
+      onOutput: (_session, data) => {
+        output.push(data);
       },
     },
   });
@@ -82,6 +87,7 @@ async function setupTest() {
     headless,
     recordTurnEvent,
     runtimes,
+    output,
     logged: recorder.lines,
     startTurn: (sessionID: SessionID, prompt: string) =>
       startHeadlessTurn({
@@ -488,6 +494,34 @@ test('it records one end for a turn whose runner reports a second end, and logs 
   expect(ctx.logged).toStrictEqual([
     `atc ignored a later end (failed) of the headless turn of session ${session.id}`,
   ]);
+});
+
+test('it writes no output that a runner reports after its turn ended, and logs it', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const [run] = ctx.headless.runs;
+
+  invariant(run);
+
+  run.events.onEnd({ kind: 'failed', reason: 'stopped', detail: 'stopped', usage: null });
+  run.events.onOutput('late\r\n');
+
+  expect({ output: ctx.output, logged: ctx.logged }).toStrictEqual({
+    output: [],
+    logged: [`atc ignored output after the headless turn of session ${session.id} ended`],
+  });
 });
 
 test('it ends a stopped turn as failed with stopped, and stops its runner', async () => {

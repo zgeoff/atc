@@ -132,6 +132,16 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   try {
     handle = runner(request, {
       onOutput: (text) => {
+        if (isClosed) {
+          if (!isQuiet) {
+            options.manager.log(
+              `atc ignored output after the headless turn of session ${options.sessionID} ended`,
+            );
+          }
+
+          return;
+        }
+
         options.manager.onOutput(session, text);
       },
       onEnd: endTurn,
