@@ -171,18 +171,44 @@ test('it deletes the word before the caret and the spaces after it on ctrl-w', (
   expect(edit).toStrictEqual({ kind: 'input', value: 'fix the ', caret: 8 });
 });
 
-test('it deletes a whole path as one word on ctrl-w', () => {
+test.each<[string, string]>([
+  ['~/repos/pd4castr-api/', '~/repos/'],
+  ['~/repos/', '~/'],
+  ['~/', ''],
+  ['cd ~/repos/atc', 'cd ~/repos/'],
+])('it deletes back to the last slash of %p on ctrl-w', (value, expected) => {
   const edit = planTextEdit(
     Buffer.from(String.fromCodePoint(KEY.ctrlW)),
-    { value: 'cd ~/repos/atc', caret: 14 },
+    { value, caret: value.length },
     {
       isLeaderKey: () => false,
       moves: false,
     },
   );
 
-  expect(edit).toStrictEqual({ kind: 'input', value: 'cd ', caret: 3 });
+  expect(edit).toStrictEqual({ kind: 'input', value: expected, caret: expected.length });
 });
+
+test.each<[string, string, number, number]>([
+  ['back', `${KEYS.esc}b`, 12, 8],
+  ['back', `${KEYS.esc}b`, 8, 2],
+  ['forward', `${KEYS.esc}f`, 0, 1],
+  ['forward', `${KEYS.esc}f`, 1, 7],
+])(
+  'it moves the caret %s over one path part of ~/repos/atc/ from %p',
+  (_direction, key, from, to) => {
+    const edit = planTextEdit(
+      Buffer.from(key),
+      { value: '~/repos/atc/', caret: from },
+      {
+        isLeaderKey: () => false,
+        moves: true,
+      },
+    );
+
+    expect(edit).toStrictEqual({ kind: 'input', value: '~/repos/atc/', caret: to });
+  },
+);
 
 test('it keeps the text after the caret on ctrl-w', () => {
   const edit = planTextEdit(

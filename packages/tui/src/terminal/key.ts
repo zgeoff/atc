@@ -161,16 +161,16 @@ function isPrintable(text: string): boolean {
   return true;
 }
 
-// A word is a run of characters other than whitespace, as readline's ctrl-w reads it, so a path
-// or a URL goes in one step.
+// A slash ends a word as whitespace does, as fish's ctrl-w reads a path, because most of what the
+// picker takes is a path, and readline's whitespace-only word would make the whole path one word.
 function getWordBefore(value: string, caret: number): number {
   let index = caret;
 
-  while (index > 0 && isSpace(value[index - 1])) {
+  while (index > 0 && isWordBreak(value[index - 1])) {
     index -= 1;
   }
 
-  while (index > 0 && !isSpace(value[index - 1])) {
+  while (index > 0 && !isWordBreak(value[index - 1])) {
     index -= 1;
   }
 
@@ -180,19 +180,19 @@ function getWordBefore(value: string, caret: number): number {
 function getWordAfter(value: string, caret: number): number {
   let index = caret;
 
-  while (index < value.length && isSpace(value[index])) {
+  while (index < value.length && isWordBreak(value[index])) {
     index += 1;
   }
 
-  while (index < value.length && !isSpace(value[index])) {
+  while (index < value.length && !isWordBreak(value[index])) {
     index += 1;
   }
 
   return index;
 }
 
-function isSpace(character: string | undefined): boolean {
-  return character !== undefined && /\s/u.test(character);
+function isWordBreak(character: string | undefined): boolean {
+  return character !== undefined && /[\s/]/u.test(character);
 }
 
 // Steps over a whole character outside the BMP, which takes two UTF-16 units, so the caret never

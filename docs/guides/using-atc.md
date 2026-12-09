@@ -34,7 +34,7 @@ Each text field of the picker, such as the name or the first prompt, takes these
 | `Ctrl-W`               | delete the word before the cursor         |
 | `Ctrl-U`               | clear the field                           |
 
-A word is a run of characters between spaces, so `Ctrl-W` deletes a whole path in one step.
+A word ends at a space or a `/`, so `Ctrl-W` on `~/repos/atc/` leaves `~/repos/`.
 
 The agent picker lists each agent that some target can start, either because the daemon finds its
 binary or because a remote target runs it. The picker opens only when it lists more than one agent.
