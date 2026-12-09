@@ -87,11 +87,10 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       runtime.headlessRun = null;
     }
 
-    recordTurnEnd(
-      options,
-      buildTimedTurnEnd(end, options.manager.clock.now() - startedAtMs),
-      totals,
-    );
+    // A wall clock set back during the turn times it as 0 ms, never as a negative duration.
+    const durationMs = Math.max(0, options.manager.clock.now() - startedAtMs);
+
+    recordTurnEnd(options, buildTimedTurnEnd(end, durationMs), totals);
   };
 
   const run = {

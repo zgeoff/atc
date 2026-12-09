@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
 import type { TurnEnd, TurnUsage } from '@atcx/contract';
 import { buildMockClaudeResultLine } from '../test-utils/build-mock-claude-result-line';
 import { startClaudeHeadlessRun } from './start-claude-headless-run';
@@ -8,6 +9,7 @@ type Script = (signal: AbortSignal) => AsyncGenerator<ClaudeStreamMessage>;
 
 function setupTest() {
   const ends: TurnEnd[] = [];
+  const endTotals: (TurnUsage | undefined)[] = [];
   const output: string[] = [];
   const closed = Promise.withResolvers<void>();
   const firstEnd = Promise.withResolvers<void>();
@@ -40,8 +42,9 @@ function setupTest() {
         onOutput: (text) => {
           output.push(text);
         },
-        onEnd: (end) => {
+        onEnd: (end, totals) => {
           ends.push(end);
+          endTotals.push(totals);
           firstEnd.resolve();
         },
       },
@@ -81,7 +84,15 @@ function setupTest() {
     return ended.promise;
   };
 
-  return { ends, output, start, runTurn, closed: closed.promise, firstEnd: firstEnd.promise };
+  return {
+    ends,
+    endTotals,
+    output,
+    start,
+    runTurn,
+    closed: closed.promise,
+    firstEnd: firstEnd.promise,
+  };
 }
 
 test('it ends a stream that stops with no result as failed with no_result', async () => {
@@ -475,6 +486,43 @@ test('it reports the whole totals as the usage of a turn whose conversation rese
     }),
   ]);
 });
+
+test.each([
+  {
+    title: 'a zeroed result',
+    line: buildMockClaudeResultLine({ total_cost_usd: 0, modelUsage: {} }),
+  },
+  { title: 'no result', line: { type: 'system' } as const },
+])(
+  'it reports zeroed totals for the next turn when the conversation reset and the turn ends with $title',
+  async (row) => {
+    const ctx = setupTest();
+
+    ctx.start(
+      async function* script() {
+        yield { type: 'conversation_reset' };
+        yield row.line;
+      },
+      buildMockTurnUsage({ inputTokens: 100 }),
+    );
+
+    await ctx.closed;
+    await ctx.firstEnd;
+
+    expect(ctx.endTotals).toStrictEqual([
+      {
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        costUsd: 0,
+        turns: expect.any(Number),
+        durationMs: expect.any(Number),
+        models: {},
+      },
+    ]);
+  },
+);
 
 test('it ends an error as usage_limit while another limit stays rejected', async () => {
   const ctx = setupTest();

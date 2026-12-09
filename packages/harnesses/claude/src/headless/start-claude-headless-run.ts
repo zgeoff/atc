@@ -31,6 +31,17 @@ export interface ClaudeSDK {
   readonly USAGE_LIMIT_ERROR_PREFIXES: readonly string[];
 }
 
+const RESET_TOTALS: TurnUsage = {
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+  costUsd: 0,
+  turns: 0,
+  durationMs: 0,
+  models: {},
+};
+
 export function startClaudeHeadlessRun(
   opts: ClaudeHeadlessRunRequest,
   events: HeadlessRunEvents,
@@ -40,6 +51,10 @@ export function startClaudeHeadlessRun(
 
   let ended = false;
 
+  // A /clear or another conversation reset during the turn starts the running totals again, so
+  // zeroed totals become the next turn's prior totals even when no result reports new ones.
+  let isReset = false;
+
   const endTurn = (end: TurnEnd, totals?: TurnUsage): void => {
     if (ended) {
       return;
@@ -47,7 +62,7 @@ export function startClaudeHeadlessRun(
 
     ended = true;
 
-    events.onEnd(end, totals);
+    events.onEnd(end, totals ?? (isReset ? RESET_TOTALS : undefined));
   };
 
   void (async () => {
@@ -57,8 +72,6 @@ export function startClaudeHeadlessRun(
     const rejectedLimits = new Set<string>();
 
     let usageLimitPrefixes: readonly string[] = [];
-
-    // A /clear or another conversation reset during the turn starts the running totals again.
     let priorTotals = opts.priorTotals;
 
     try {
@@ -104,6 +117,7 @@ export function startClaudeHeadlessRun(
 
         if (message.type === 'conversation_reset') {
           priorTotals = undefined;
+          isReset = true;
         }
 
         if (message.type !== 'result') {
@@ -116,8 +130,9 @@ export function startClaudeHeadlessRun(
 
         const totals = buildResultTotals(message);
 
-        // A crashed run reports zeroed totals, which say nothing of the session's running totals.
-        const keptTotals = isEmptyUsage(totals) ? undefined : totals;
+        // A crashed run reports zeroed totals, which say nothing of the session's running totals,
+        // unless a reset zeroed them.
+        const keptTotals = isEmptyUsage(totals) && !isReset ? undefined : totals;
 
         endTurn(
           pickResultEnd(message, {

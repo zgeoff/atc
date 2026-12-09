@@ -826,6 +826,49 @@ test("it reports a turn's duration as the daemon timed it, from the turn's start
   });
 });
 
+test('it times a turn as 0 ms when the wall clock is set back during it', async () => {
+  const ctx = await setupTest();
+
+  const clock = buildStubClock(1_000_000);
+  let setBackMs = 0;
+
+  ctx.manager.clock = { ...clock, now: () => clock.now() - setBackMs };
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const [run] = ctx.headless.runs;
+
+  invariant(run);
+
+  setBackMs = 5000;
+
+  run.events.onEnd({
+    kind: 'result',
+    result: 'all green',
+    output: null,
+    usage: buildMockTurnUsage({ models: { 'model-a': buildMockTurnUsage() } }),
+  });
+
+  expect(session.turnEnd).toStrictEqual({
+    kind: 'result',
+    result: 'all green',
+    output: null,
+    usage: expect.objectContaining({
+      durationMs: 0,
+      models: { 'model-a': expect.objectContaining({ durationMs: 0 }) },
+    }),
+  });
+});
+
 test('it ends the turn of a runner that throws before it returns, and starts the next turn', async () => {
   const ctx = await setupTest();
 

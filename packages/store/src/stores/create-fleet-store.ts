@@ -163,6 +163,23 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
                 .where('agent_session_id', 'in', agentSessionIDs)
                 .execute();
 
+        // Only a turn's own event write opens or closes its turn, so a fleet write keeps the
+        // stored flag of a row that exists and sets it only on a new row.
+        const keptIDs = kept.map((entry) => entry.sessionID);
+
+        const turnRows =
+          keptIDs.length === 0
+            ? []
+            : await trx
+                .selectFrom('fleet')
+                .select(['session_id', 'turn_open'])
+                .where('session_id', 'in', keptIDs)
+                .execute();
+
+        const storedTurnOpen = new Map(
+          turnRows.map((row) => [toSessionID(row.session_id), row.turn_open]),
+        );
+
         const replaced = candidates.flatMap((row) => {
           const index = writtenIndex.get(toSessionID(row.session_id));
           const written = index === undefined ? undefined : entries[index];
@@ -249,7 +266,7 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
               log_agent_session_id: entry.logAgentSessionID ?? null,
               log_report_taken: entry.logReportTaken === true ? 1 : null,
               trusted_root: entry.trustedRoot ?? null,
-              turn_open: entry.turnOpen === true ? 1 : null,
+              turn_open: buildTurnOpenColumn(storedTurnOpen, entry),
               prior_totals:
                 entry.priorTotals === undefined ? null : JSON.stringify(entry.priorTotals),
             })
@@ -303,15 +320,17 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
     recordTurnEvent: async (hookEvent, ev, at, turn) => {
       const sessionID = toSessionID(hookEvent.atcId);
 
+      // A daemon that no longer owns the session writes neither the event nor the flag, so the
+      // owner's own end stays the only one.
       await db.transaction().execute(async (trx) => {
+        if ((await readStaleOwner(trx, daemonID, [sessionID])) !== undefined) {
+          return;
+        }
+
         await trx
           .insertInto('events')
           .values(buildEventRow(hookEvent, ev, at))
           .execute();
-
-        if ((await readStaleOwner(trx, daemonID, [sessionID])) !== undefined) {
-          return;
-        }
 
         await trx
           .updateTable('fleet')
@@ -434,4 +453,15 @@ function readStaleOwner(
     .where('session_id', 'in', sessionIDs)
     .where((eb) => eb.or([eb('daemon_id', '!=', daemonID), eb('owner_epoch', '!=', OWNER_EPOCH)]))
     .executeTakeFirst();
+}
+
+function buildTurnOpenColumn(
+  storedTurnOpen: ReadonlyMap<SessionID, number | null>,
+  entry: FleetEntry,
+): number | null {
+  if (storedTurnOpen.has(entry.sessionID)) {
+    return storedTurnOpen.get(entry.sessionID) ?? null;
+  }
+
+  return entry.turnOpen === true ? 1 : null;
 }

@@ -904,15 +904,15 @@ test("it writes a headless turn's event and its fleet row in one transaction", a
   expect(ctx.queries.slice(before).map((query) => query.sql.split(' ', 3).join(' '))).toStrictEqual(
     [
       'begin',
-      'insert into "events"',
       'select "session_id", "daemon_id",',
+      'insert into "events"',
       'update "fleet" set',
       'commit',
     ],
   );
 });
 
-test("it records a headless turn's event and leaves the fleet row of a session another daemon owns", async () => {
+test("it writes neither a headless turn's event nor its fleet row for a session another daemon owns", async () => {
   const ctx = await setupTest();
 
   const entry = buildMockFleetEntry({ sessionID: toSessionID('s-1'), turnOpen: true });
@@ -938,10 +938,21 @@ test("it records a headless turn's event and leaves the fleet row of a session a
   const fleet = await ctx.store.loadFleet();
   const events = await ctx.store.readLatestEvents(10, null);
 
-  expect({ fleet, events }).toStrictEqual({
-    fleet: [entry],
-    events: [expect.objectContaining({ atcID: 's-1', kind: 'done' })],
-  });
+  expect({ fleet, events }).toStrictEqual({ fleet: [entry], events: [] });
+});
+
+test("it keeps a stored open headless turn when a fleet write carries the turn's end", async () => {
+  const ctx = await setupTest();
+
+  const open = buildMockFleetEntry({ turnOpen: true });
+  const { turnOpen: _, ...closed } = open;
+
+  await ctx.store.writeFleet([open]);
+  await ctx.store.writeFleet([closed]);
+
+  const fleet = await ctx.store.loadFleet();
+
+  expect(fleet).toStrictEqual([open]);
 });
 
 test('it round-trips a fleet row with the clone root its guest config trusts', async () => {
