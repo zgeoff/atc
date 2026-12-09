@@ -1,17 +1,22 @@
-// `shared` gives every stand-in the agent session id `fake-1`, which the tests assert. `per-session`
-// gives each one its own id, as real Claude does, so atc never reads two stand-ins as one conversation.
+// `shared` gives every stand-in the agent session id `fake-1` and a transcript path with no file,
+// which the tests assert. `per-session` gives each one its own id and writes its transcript, as real
+// Claude does, so atc never reads two stand-ins as one conversation, and a revive can resume one.
 export function buildStubTUIClaude(
   cliEntry: string,
   agentSessionIDs: 'shared' | 'per-session' = 'shared',
 ): string {
-  const sessionID = agentSessionIDs === 'shared' ? 'fake-1' : 'fake-$ATC_SESSION_ID';
+  const shared = agentSessionIDs === 'shared';
+  const sessionID = shared ? 'fake-1' : 'fake-$ATC_SESSION_ID';
+  const transcript = shared ? '$HOME/fake-transcript.jsonl' : '$HOME/fake-transcript-$SID.jsonl';
+  const writeTranscript = shared ? '' : ': >> "$TRANSCRIPT"\n';
   const report = `"${process.execPath}" "${cliEntry}" hook-report`;
   const tap = `"${process.execPath}" "${cliEntry}" tap --session "$ATC_SESSION_ID"`;
 
   return `#!/usr/bin/env bash
 ARGS="$*"
 SID="${sessionID}"
-case "$ARGS" in *--resume*)
+TRANSCRIPT="${transcript}"
+${writeTranscript}case "$ARGS" in *--resume*)
   if [ -f "$HOME/fake-claude-hold-resume" ]; then
     touch "$HOME/fake-claude-resume-held"
     while [ -f "$HOME/fake-claude-hold-resume" ]; do sleep 0.05; done
@@ -20,7 +25,7 @@ esac
 paint() { echo "FAKE_CLAUDE_UP args: $ARGS"; }
 trap paint WINCH
 paint
-printf '{"hook_event_name":"SessionStart","session_id":"'"$SID"'","transcript_path":"'"$HOME"'/fake-transcript.jsonl"}' | ${report}
+printf '{"hook_event_name":"SessionStart","session_id":"'"$SID"'","transcript_path":"'"$TRANSCRIPT"'"}' | ${report}
 # The tap prints each message the session gets to the terminal, as one JSON line.
 if [ -f "$HOME/fake-claude-tap" ]; then ${tap} & fi
 if [ -f "$HOME/fake-claude-events.jsonl" ]; then

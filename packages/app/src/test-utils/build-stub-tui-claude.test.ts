@@ -7,7 +7,6 @@ import { writeStubProgram } from '@atc/core/test-utils/write-stub-program';
 import { startStubReporterSocket } from '@atc/protocol/test-utils/start-stub-reporter-socket';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { z } from 'zod';
 import { buildStubTUIClaude } from './build-stub-tui-claude';
 
 function setupTest(agentSessionIDs: 'shared' | 'per-session' = 'shared') {
@@ -111,7 +110,7 @@ test('it reports SessionStart and then a permission notification through the rep
   ]);
 });
 
-test('it reports an agent session id of its own atc session when the ids are per session', async () => {
+test('it reports an agent session id of its own atc session, and writes its transcript, when the ids are per session', async () => {
   const ctx = setupTest('per-session');
 
   const subprocess = Bun.spawn([ctx.bin], {
@@ -134,13 +133,14 @@ test('it reports an agent session id of its own atc session when the ids are per
     expect(ctx.lines).toBeArrayOfSize(2);
   });
 
-  expect(
-    ctx.lines.map(
-      (line) =>
-        z.object({ payload: z.object({ session_id: z.string() }) }).parse(JSON.parse(line)).payload
-          .session_id,
-    ),
-  ).toStrictEqual(['fake-s-1', 'fake-s-1']);
+  const transcript = join(ctx.directory, 'fake-transcript-fake-s-1.jsonl');
+
+  expect(ctx.lines.map((line): unknown => JSON.parse(line))).toMatchObject([
+    { payload: { session_id: 'fake-s-1', transcript_path: transcript } },
+    { payload: { session_id: 'fake-s-1' } },
+  ]);
+
+  expect(existsSync(transcript)).toBe(true);
 });
 
 test('it reports the events file in place of the notification', async () => {
