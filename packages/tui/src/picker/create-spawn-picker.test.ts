@@ -4679,6 +4679,70 @@ test('it keeps a failure message through shift+tab and a tab on a row that is no
   );
 });
 
+test('it clears a failure message when ctrl-r refreshes the list', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'github', label: 'GitHub repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+    ],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    candidates: [
+      {
+        label: 'acme-tools/widgets',
+        pick: { kind: 'git', url: 'git@github.com:acme-tools/widgets.git' },
+      },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('~/a'));
+  ctx.clock.advance(120);
+
+  await ctx.daemon.refuse(
+    'sources.complete',
+    new AtcError('target_forbidden', 'target local is not yours'),
+  );
+
+  picker.applyKey(Buffer.from(KEYS.ctrlR));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.render();
+
+  expect(ctx.terminal.getTextSince(mark)).not.toInclude('cannot complete ~/a');
+});
+
 test('it keeps the typed folder on tab when the selected row is the folder itself', async () => {
   const ctx = setupTest();
 

@@ -49,9 +49,9 @@ source lists, the list shows the grey row `<source id>: listing…` in place of 
 daemon that offers no source gets a refusal in place of a list, as the
 [sources guide](./configuration/workspaces.md#sources) describes.
 
-Typed text filters every row of the list, and it matches a source's name too, so typing `github`
-lists the GitHub rows first, with any local directory whose path also contains `github`. No key
-jumps between sources. A typed path, one that starts with `/`, `~` or `.`, lists only the
+Typed text fuzzy-matches every row of the list, the source name in a repository row included. Type
+`github` to narrow the list to the GitHub rows and any local directory whose path also matches. No
+key jumps between sources. A typed path, one that starts with `/`, `~` or `.`, lists only the
 directories it completes to, as a shell does. `Tab` on a directory row puts that directory in the
 input, with a `/` at the end, so the list shows what is inside it; on the folder you typed, which
 heads that list, it changes nothing. `Tab` on any other row does nothing, and so does `Shift+Tab`,

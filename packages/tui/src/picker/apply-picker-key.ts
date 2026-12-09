@@ -19,24 +19,36 @@ import { applyAgentSubmit } from './open-agent-menu';
 import { quitFlow, refreshListings, renderFlow } from './open-list';
 import type { PickerFlow } from './picker-flow';
 
+// Keys typed fast arrive as one chunk. A tab inside it still completes, after the keys before it
+// and before the keys after it.
 export function applyPickerKey(flow: PickerFlow, buf: Buffer) {
-  const keys = splitKeys(buf);
-  const tabAt = keys.findIndex((key) => isTab(key));
+  let run: Buffer[] = [];
 
-  // Keys typed fast arrive as one chunk. A tab inside it still completes, after the keys before it
-  // and before the keys after it.
-  if (keys.length > 1 && tabAt !== -1) {
-    const pieces = [keys.slice(0, tabAt), keys.slice(tabAt, tabAt + 1), keys.slice(tabAt + 1)];
-
-    for (const piece of pieces) {
-      if (piece.length > 0) {
-        applyPickerKey(flow, Buffer.concat(piece));
-      }
+  for (const key of splitKeys(buf)) {
+    if (!isTab(key)) {
+      run.push(key);
+      continue;
     }
 
-    return;
+    if (run.length > 0) {
+      applyPickerChunk(flow, Buffer.concat(run));
+
+      run = [];
+    }
+
+    applyPickerChunk(flow, key);
   }
 
+  if (run.length > 0) {
+    applyPickerChunk(flow, Buffer.concat(run));
+  }
+}
+
+function isTab(buf: Buffer): boolean {
+  return buf.length === 1 && buf[0] === KEY.tab;
+}
+
+function applyPickerChunk(flow: PickerFlow, buf: Buffer) {
   const ctx = flow.ctx;
   const deps = flow.deps;
   const priorRefusal = ctx.refusal;
@@ -92,16 +104,14 @@ export function applyPickerKey(flow: PickerFlow, buf: Buffer) {
   }
 
   if (ctx.step === 'list' && edit.kind !== 'leader' && buf.length === 1 && buf[0] === KEY.ctrlR) {
+    ctx.refusal = null;
+
     refreshListings(flow);
 
     return;
   }
 
   applyEdit(flow, edit);
-}
-
-function isTab(buf: Buffer): boolean {
-  return buf.length === 1 && buf[0] === KEY.tab;
 }
 
 // A spawn goes on on the daemon, which lists the session once it starts, so
