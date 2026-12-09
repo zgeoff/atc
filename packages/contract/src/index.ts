@@ -39,6 +39,7 @@ export * from './sessions/session-descriptor';
 export type * from './ids/session-id';
 export * from './sessions/session-lifecycle';
 export * from './sessions/session-workspace';
+export * from './sessions/turn-end';
 export * from './sources/source-candidate';
 export * from './sources/source-entry';
 export * from './sources/source-interpretation';

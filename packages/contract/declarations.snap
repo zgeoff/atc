@@ -6908,6 +6908,7 @@ export * from './sessions/session-descriptor.js';
 export type * from './ids/session-id.js';
 export * from './sessions/session-lifecycle.js';
 export * from './sessions/session-workspace.js';
+export * from './sessions/turn-end.js';
 export * from './sources/source-candidate.js';
 export * from './sources/source-entry.js';
 export * from './sources/source-interpretation.js';
@@ -7624,6 +7625,36 @@ export declare const SESSION_WORKSPACE_SCHEMA: z.ZodObject<{
     materializedAt: z.ZodNumber;
 }, z.core.$strip>;
 export type SessionWorkspace = Readonly<z.output<typeof SESSION_WORKSPACE_SCHEMA>>;
+
+// sessions/turn-end.d.ts
+import { z } from 'zod';
+export declare const TURN_FAILURES: readonly ['agent_error', 'usage_limit', 'no_result', 'stopped', 'process_lost'];
+export type TurnFailure = (typeof TURN_FAILURES)[number];
+export interface TurnUsage {
+    readonly inputTokens: number;
+    readonly outputTokens: number;
+    readonly cacheReadTokens: number;
+    readonly cacheWriteTokens: number;
+    readonly costUsd: number | null;
+    readonly turns: number | null;
+    readonly durationMs: number;
+    readonly models: Readonly<Record<string, TurnUsage>>;
+}
+export type TurnEnd = {
+    readonly kind: 'done';
+} | {
+    readonly kind: 'result';
+    readonly result: string;
+    readonly output: unknown;
+    readonly usage: TurnUsage;
+} | {
+    readonly kind: 'failed';
+    readonly reason: TurnFailure;
+    readonly detail: string;
+    readonly usage: TurnUsage | null;
+};
+export declare const TURN_USAGE_SCHEMA: z.ZodType<TurnUsage>;
+export declare const TURN_END_SCHEMA: z.ZodType<TurnEnd>;
 
 // sources/source-candidate.d.ts
 import { z } from 'zod';
