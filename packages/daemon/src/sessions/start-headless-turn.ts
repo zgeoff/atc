@@ -64,7 +64,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   let isQuiet = false;
   const startedAtMs = options.manager.clock.now();
 
-  const endTurn = (end: TurnEnd): void => {
+  const endTurn = (end: TurnEnd, totals?: TurnUsage): void => {
     if (isClosed) {
       if (!isQuiet) {
         options.manager.log(
@@ -81,7 +81,11 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       runtime.headlessRun = null;
     }
 
-    recordTurnEnd(options, buildTimedTurnEnd(end, options.manager.clock.now() - startedAtMs));
+    recordTurnEnd(
+      options,
+      buildTimedTurnEnd(end, options.manager.clock.now() - startedAtMs),
+      totals,
+    );
   };
 
   const run = {
@@ -165,14 +169,18 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   return true;
 }
 
-function recordTurnEnd(options: StartHeadlessTurnOptions, end: TurnEnd): void {
+function recordTurnEnd(
+  options: StartHeadlessTurnOptions,
+  end: TurnEnd,
+  totals: TurnUsage | undefined,
+): void {
   const session = options.manager.sessions.find((x) => x.id === options.sessionID);
 
   if (session === undefined) {
     return;
   }
 
-  options.manager.updateTurn(options.sessionID, end);
+  options.manager.updateTurn(options.sessionID, end, totals);
 
   const event = buildTurnEndEvent(end);
 

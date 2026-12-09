@@ -2,9 +2,11 @@ import type { Options, SDKMessage, SDKRateLimitEvent } from '@anthropic-ai/claud
 import { isCompiledBinary } from '@atc/config/host';
 import { truncateSummary } from '@atc/core';
 import type { HeadlessRunEvents, HeadlessRunHandle } from '@atc/plugin-api';
-import type { TurnEnd } from '@atcx/contract';
+import type { TurnEnd, TurnUsage } from '@atcx/contract';
 import { buildClaudeQueryOptions } from './build-claude-query-options';
 import type { ClaudeHeadlessRunRequest } from './build-claude-query-options';
+import { buildResultTotals } from './build-result-totals';
+import { isEmptyUsage } from './is-empty-usage';
 import { isUsageLimitEvent } from './is-usage-limit-event';
 import { pickFailureReason } from './pick-failure-reason';
 import { pickResultEnd } from './pick-result-end';
@@ -38,14 +40,14 @@ export function startClaudeHeadlessRun(
 
   let ended = false;
 
-  const endTurn = (end: TurnEnd): void => {
+  const endTurn = (end: TurnEnd, totals?: TurnUsage): void => {
     if (ended) {
       return;
     }
 
     ended = true;
 
-    events.onEnd(end);
+    events.onEnd(end, totals);
   };
 
   void (async () => {
@@ -105,12 +107,18 @@ export function startClaudeHeadlessRun(
           events.onOutput(`headless stderr: ${stderrTail.trim()}\r\n`);
         }
 
+        const totals = buildResultTotals(message);
+
+        // A crashed run reports zeroed totals, which say nothing of the session's running totals.
+        const keptTotals = isEmptyUsage(totals) ? undefined : totals;
+
         endTurn(
           pickResultEnd(message, {
             priorTotals: opts.priorTotals,
             isUsageLimitSeen: rejectedLimits.size > 0,
             usageLimitPrefixes,
           }),
+          keptTotals,
         );
 
         break;

@@ -12,7 +12,13 @@ import type {
 import type { DeclaredScope, SessionState } from '@atc/protocol';
 import type { HookEvent } from '@atc/protocol/session';
 import type { FleetEntry, FleetStore } from '@atc/store';
-import type { PublishedRecord, SessionDescriptor, SessionID, TurnEnd } from '@atcx/contract';
+import type {
+  PublishedRecord,
+  SessionDescriptor,
+  SessionID,
+  TurnEnd,
+  TurnUsage,
+} from '@atcx/contract';
 import type { AtcError } from '@atcx/contract/light';
 import type { Clock } from '@zgeoff/std';
 import { systemClock } from '@zgeoff/std';
@@ -171,7 +177,7 @@ export interface SessionManager {
 
   readonly yankHeadless: (id: SessionID) => Session | null;
 
-  readonly updateTurn: (id: SessionID, turnEnd: TurnEnd | null) => void;
+  readonly updateTurn: (id: SessionID, turnEnd: TurnEnd | null, totals?: TurnUsage) => void;
 
   readonly updateScope: (
     id: SessionID,
@@ -506,8 +512,8 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
 
     yankHeadless: (id) => yankSessionHeadless({ registry, fleet, callbacks }, id),
 
-    updateTurn: (id, turnEnd) => {
-      updateSessionTurn({ registry, fleet }, id, turnEnd);
+    updateTurn: (id, turnEnd, totals) => {
+      updateSessionTurn({ registry, fleet }, id, turnEnd, totals);
     },
 
     updateScope: (id, scope) => updateSessionScope({ registry, records }, id, scope),

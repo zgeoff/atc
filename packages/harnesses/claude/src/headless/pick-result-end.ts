@@ -1,6 +1,7 @@
 import type { ModelUsage, SDKResultError, SDKResultSuccess } from '@anthropic-ai/claude-agent-sdk';
 import { truncateToBytes } from '@atc/core';
 import type { TurnEnd, TurnUsage } from '@atcx/contract';
+import { buildResultTotals } from './build-result-totals';
 import { buildTurnUsage } from './build-turn-usage';
 import { pickFailureReason } from './pick-failure-reason';
 
@@ -35,7 +36,7 @@ const RESULT_CAP_BYTES = 16_384;
 const OUTPUT_CAP_BYTES = 1024 * 1024;
 
 export function pickResultEnd(line: ClaudeResultLine, ctx: ResultEndContext): TurnEnd {
-  const usage = buildTurnUsage(line, ctx.priorTotals);
+  const usage = buildTurnUsage(buildResultTotals(line), ctx.priorTotals);
 
   if (line.subtype !== 'success') {
     const errors = line.errors.join('; ');

@@ -214,8 +214,10 @@ export interface HeadlessRunRequest {
 export interface HeadlessRunEvents {
   readonly onOutput: (text: string) => void;
 
-  // Called once per run, with the end of the turn.
-  readonly onEnd: (end: TurnEnd) => void;
+  // Called once per run, with the end of the turn and the agent session's running totals after it,
+  // which the next turn's request carries as its prior totals. A turn whose totals can't be
+  // trusted, such as a crashed run's zeroed ones, reports none, and the prior totals stay.
+  readonly onEnd: (end: TurnEnd, totals?: TurnUsage) => void;
 }
 
 export interface HeadlessRunHandle {

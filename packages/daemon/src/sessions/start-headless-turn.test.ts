@@ -616,7 +616,7 @@ test('it records no end for a turn whose run is abandoned', async () => {
   });
 });
 
-test('it passes the totals of the previous result to a resumed turn', async () => {
+test('it passes the totals the previous turn reported to a resumed turn', async () => {
   const ctx = await setupTest();
 
   const session = await ctx.manager.spawn({
@@ -635,22 +635,66 @@ test('it passes the totals of the previous result to a resumed turn', async () =
 
   invariant(first);
 
-  const usage = buildMockTurnUsage({
-    inputTokens: 1000,
-    outputTokens: 50,
-    cacheReadTokens: 0,
-    cacheWriteTokens: 0,
-    costUsd: 0.25,
-    turns: 2,
-    durationMs: 900,
-  });
+  const totals = buildMockTurnUsage({ inputTokens: 1000 });
 
-  first.events.onEnd({ kind: 'result', result: 'step one done', output: null, usage });
+  first.events.onEnd(
+    { kind: 'result', result: 'step one done', output: null, usage: buildMockTurnUsage() },
+    totals,
+  );
+
   ctx.startTurn(session.id, 'second');
 
   expect(ctx.headless.runs.map((run) => run.request.priorTotals)).toStrictEqual([
     undefined,
-    { ...usage, durationMs: expect.toBeNumber() },
+    totals,
+  ]);
+});
+
+test('it keeps the prior totals for a turn that reported none', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'first');
+
+  const [first] = ctx.headless.runs;
+
+  invariant(first);
+
+  const totals = buildMockTurnUsage({ inputTokens: 1000 });
+
+  first.events.onEnd(
+    { kind: 'result', result: 'step one done', output: null, usage: buildMockTurnUsage() },
+    totals,
+  );
+
+  ctx.startTurn(session.id, 'second');
+
+  const [, second] = ctx.headless.runs;
+
+  invariant(second);
+
+  second.events.onEnd({
+    kind: 'failed',
+    reason: 'agent_error',
+    detail: 'error_during_execution',
+    usage: buildMockTurnUsage({ inputTokens: 0 }),
+  });
+
+  ctx.startTurn(session.id, 'third');
+
+  expect(ctx.headless.runs.map((run) => run.request.priorTotals)).toStrictEqual([
+    undefined,
+    totals,
+    totals,
   ]);
 });
 

@@ -49,7 +49,39 @@ function setupTest() {
     );
   };
 
-  return { ends, output, start, closed: closed.promise, firstEnd: firstEnd.promise };
+  // Runs one turn whose stream is one result line, keeps its end, and answers its reported totals.
+  const runTurn = (line: ClaudeStreamMessage, priorTotals: TurnUsage | undefined) => {
+    const ended = Promise.withResolvers<TurnUsage | undefined>();
+
+    const sdk: ClaudeSDK = {
+      query: async function* query() {
+        yield line;
+      },
+      USAGE_LIMIT_ERROR_PREFIXES: [],
+    };
+
+    startClaudeHeadlessRun(
+      {
+        cwd: '/work/widgets',
+        prompt: 'fix the parser',
+        reporterSocket: '/run/atc/atc.sock',
+        claudeBin: 'claude',
+        ...(priorTotals === undefined ? {} : { priorTotals }),
+      },
+      {
+        onOutput: () => {},
+        onEnd: (end, totals) => {
+          ends.push(end);
+          ended.resolve(totals);
+        },
+      },
+      () => Promise.resolve(sdk),
+    );
+
+    return ended.promise;
+  };
+
+  return { ends, output, start, runTurn, closed: closed.promise, firstEnd: firstEnd.promise };
 }
 
 test('it ends a stream that stops with no result as failed with no_result', async () => {
@@ -353,6 +385,43 @@ test('it ends an error as an agent error once a later rate limit event allows th
     },
   ]);
 });
+
+test.each([
+  { title: 'after the totals reset', inputTotals: [100, 10, 20], inputUsage: [100, 10, 10] },
+  { title: 'after a zeroed crash result', inputTotals: [100, 0, 130], inputUsage: [100, 0, 30] },
+])(
+  'it reports each turn its own input tokens $title, given the totals each turn reported',
+  async (row) => {
+    const ctx = setupTest();
+    let priorTotals: TurnUsage | undefined;
+
+    for (const inputTokens of row.inputTotals) {
+      const totals = await ctx.runTurn(
+        buildMockClaudeResultLine({
+          total_cost_usd: 0,
+          modelUsage: {
+            'model-a': {
+              inputTokens,
+              outputTokens: 0,
+              cacheReadInputTokens: 0,
+              cacheCreationInputTokens: 0,
+              costUSD: 0,
+            },
+          },
+        }),
+        priorTotals,
+      );
+
+      priorTotals = totals ?? priorTotals;
+    }
+
+    expect(ctx.ends).toStrictEqual(
+      row.inputUsage.map((inputTokens) =>
+        expect.objectContaining({ usage: expect.objectContaining({ inputTokens }) }),
+      ),
+    );
+  },
+);
 
 test('it ends an error as usage_limit while another limit stays rejected', async () => {
   const ctx = setupTest();
