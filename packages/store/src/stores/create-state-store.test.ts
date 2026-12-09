@@ -959,6 +959,30 @@ test("it drops a forgotten session's turns with its row", async () => {
   expect(turn).toBeNull();
 });
 
+test("it keeps a session's turns when a daemon that no longer owns it removes it", async () => {
+  const ctx = await setupTest();
+
+  const entry = buildMockFleetEntry({ sessionID: toSessionID('s-1') });
+
+  await ctx.store.writeFleet([entry]);
+  await ctx.store.addTurn(entry.sessionID, { number: 1, prompt: 'first' });
+
+  const other = new Database(ctx.dbPath);
+
+  registerTestCleanup(() => {
+    other.close();
+  });
+
+  other.run("UPDATE session_owner SET owner_epoch = 2 WHERE session_id = 's-1'");
+  other.close();
+
+  await ctx.store.writeFleet([], [entry.sessionID]);
+
+  const turn = await ctx.store.readTurn(entry.sessionID, 1);
+
+  expect(turn).toStrictEqual({ number: 1, state: 'queued', end: null });
+});
+
 test("it ends a turn with its trail event, its turn.ended event and the session's totals", async () => {
   const ctx = await setupTest();
 

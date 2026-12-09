@@ -211,6 +211,21 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
             )
             .execute();
 
+          // A forgotten session's turns go with it, and only from the daemon that owns it.
+          if (removed.length > 0) {
+            await trx
+              .deleteFrom('turns')
+              .where('session_id', 'in', removed)
+              .where('session_id', 'in', (eb) =>
+                eb
+                  .selectFrom('session_owner')
+                  .select('session_id')
+                  .where('daemon_id', '=', daemonID)
+                  .where('owner_epoch', '=', OWNER_EPOCH),
+              )
+              .execute();
+          }
+
           await trx
             .deleteFrom('session_owner')
             .where('daemon_id', '=', daemonID)
@@ -276,11 +291,6 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
               updated_at: updatedAt,
             })
             .execute();
-        }
-
-        // A forgotten session's turns go with it.
-        if (removed.length > 0) {
-          await trx.deleteFrom('turns').where('session_id', 'in', removed).execute();
         }
 
         for (const row of replaced) {
