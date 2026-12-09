@@ -9,7 +9,7 @@ import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { seedReadyMaterialization } from '@atc/store/test-utils/seed-ready-materialization';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
-import type { SessionID } from '@atcx/contract';
+import type { SessionID, TurnEnd } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -66,6 +66,7 @@ async function setupTest(config: SetupTestConfig) {
   });
 
   const queueTurn = mock<(sessionID: SessionID, prompt: string) => void>();
+  const endOpenTurns = mock<(sessionID: SessionID, end: TurnEnd) => void>();
   const scheduleResize = mock<(sessionID: SessionID) => void>();
 
   const handoff = createSessionHandoff({
@@ -74,6 +75,7 @@ async function setupTest(config: SetupTestConfig) {
     ejectSettleMs: 4000,
     scheduleEjectSettle: clock.schedule,
     queueTurn,
+    endOpenTurns,
     scheduleResize,
   });
 
@@ -85,6 +87,7 @@ async function setupTest(config: SetupTestConfig) {
     manager,
     runtimes,
     queueTurn,
+    endOpenTurns,
     scheduleResize,
     handoff,
     startTurn: (sessionID: SessionID, prompt: string) =>
@@ -100,6 +103,30 @@ async function setupTest(config: SetupTestConfig) {
       }),
   };
 }
+
+test("it ends the terminal's running turn as stopped when the session is ejected", async () => {
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headlessRunner: mock<HeadlessRunner>() },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.handoff.yankSession(session.id, 'finish the review');
+
+  expect(ctx.endOpenTurns).toHaveBeenCalledExactlyOnceWith(session.id, {
+    kind: 'failed',
+    reason: 'stopped',
+    detail: 'the turn was stopped',
+    usage: null,
+  });
+});
 
 test('it ends the terminal of an ejected session and queues its turn once the eject settles', async () => {
   const ctx = await setupTest({

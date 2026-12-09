@@ -190,7 +190,10 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
         return { turn: await turns.addTurn(sessionID, text.trimEnd(), effectRef) };
       }
 
-      if (session.pty === null) {
+      // The terminal can exit while the turn is stored, so the line goes only to this one.
+      const pty = session.pty;
+
+      if (pty === null) {
         return 'dead';
       }
 
@@ -224,7 +227,6 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
 
       const adapter = manager.findSessionAdapter(session);
       const steps = adapter?.planLineInput?.(text, { bracketedPaste }) ?? planTypedLineInput(text);
-      const pty = session.pty;
 
       const terminal = {
         write: (data: string) => {

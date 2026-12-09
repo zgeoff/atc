@@ -299,6 +299,9 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     queueTurn: (sessionID, prompt) => {
       turns.queueTurn(sessionID, prompt);
     },
+    endOpenTurns: (sessionID, end) => {
+      turns.endOpenTurns(sessionID, end);
+    },
     scheduleResize: (sessionID) => {
       output.scheduleResize(sessionID);
     },

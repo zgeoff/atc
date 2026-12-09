@@ -19,6 +19,9 @@ interface HeadlessTurnRun {
 interface QueuedTurn {
   readonly number: number;
   readonly prompt: string;
+
+  // A turn runs only once the store holds it, so a resend under its key cannot run it twice.
+  isStored: boolean;
 }
 
 export interface SessionRuntime {

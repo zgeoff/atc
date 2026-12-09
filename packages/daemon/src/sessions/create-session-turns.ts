@@ -42,7 +42,8 @@ export interface SessionTurns {
   readonly endQueuedTurn: (sessionID: SessionID, number: number, end: TurnEnd) => void;
 
   // Reads a terminal's hook event for an agent that reports its turns. A prompt starts a turn: the
-  // oldest queued one, or a typed one with the next number. A done or an error event ends it.
+  // oldest queued one with the same prompt, or a typed one with the next number. A done or an
+  // error event ends it.
   readonly applyTerminalEvent: (sessionID: SessionID, ev: Readonly<AdapterEvent>) => void;
 
   // Ends the terminal's running turn, and every queued one of a terminal session, for a stop, a
@@ -78,11 +79,13 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
     }
 
     while (runtime.headlessRun === null) {
-      const next = runtime.queuedTurns.shift();
+      const [next] = runtime.queuedTurns;
 
-      if (next === undefined) {
+      if (next === undefined || !next.isStored) {
         return;
       }
+
+      runtime.queuedTurns.shift();
 
       const isStarted = startTurn(sessionID, next.number, next.prompt, () => {
         queueMicrotask(() => {
@@ -111,7 +114,10 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
       endTurn(sessionID, runtime.typedTurn, MISSED_STOP_END);
     }
 
-    const queued = runtime.queuedTurns.shift();
+    // A person can type a prompt before a submitted line reaches the agent, so only the queued
+    // turn whose prompt the agent reports starts here.
+    const index = runtime.queuedTurns.findIndex((turn) => turn.prompt.trim() === prompt.trim());
+    const queued = index === -1 ? undefined : runtime.queuedTurns.splice(index, 1)[0];
     const number = queued?.number ?? (session.lastTurn ?? 0) + 1;
 
     session.lastTurn = Math.max(session.lastTurn ?? 0, number);
@@ -159,7 +165,7 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
     // The number and the queue place are taken before the store write, so two submits in flight
     // take two numbers in the order they arrived, and a terminal's prompt finds its turn queued.
     const number = (session.lastTurn ?? 0) + 1;
-    const queued = { number, prompt };
+    const queued = { number, prompt, isStored: false };
 
     session.lastTurn = number;
 
@@ -180,6 +186,8 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
 
       throw error;
     }
+
+    queued.isStored = true;
 
     if (session.mode === 'headless') {
       tryRunNextTurn(sessionID);

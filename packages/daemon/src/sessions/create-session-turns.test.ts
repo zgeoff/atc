@@ -354,6 +354,70 @@ test("it leaves a headless session's queued turns to the stop of its own run", a
 
   expect({ recorded: ctx.recordTurn.mock.calls, queued: runtime.queuedTurns }).toStrictEqual({
     recorded: [],
-    queued: [{ number: 1, prompt: 'first' }],
+    queued: [{ number: 1, prompt: 'first', isStored: true }],
   });
+});
+
+test('it starts no headless turn whose store write is still pending when the turn before it ends', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+
+  const ends: (() => void)[] = [];
+
+  ctx.startTurn.mockImplementation((_sessionID, _number, _prompt, onEnded) => {
+    runtime.headlessRun = { stop: () => {}, abandon: () => {} };
+
+    ends.push(onEnded);
+
+    return true;
+  });
+
+  await ctx.turns.addTurn(session.id, 'first', 'turn-e1');
+
+  const second = ctx.turns.addTurn(session.id, 'second', 'turn-e1');
+
+  runtime.headlessRun = null;
+  ends[0]?.();
+
+  await Promise.allSettled([second]);
+
+  expect(ctx.startTurn.mock.calls.map(([, number]) => number)).toStrictEqual([1]);
+});
+
+test("it gives a person's typed prompt its own number while a submitted line waits for the agent", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  await ctx.turns.addTurn(session.id, 'submitted line', null);
+
+  ctx.turns.applyTerminalEvent(session.id, { kind: 'working', message: 'typed by hand' });
+  ctx.turns.applyTerminalEvent(session.id, { kind: 'done' });
+  ctx.turns.applyTerminalEvent(session.id, { kind: 'working', message: 'submitted line' });
+
+  expect(ctx.recordTurn.mock.calls).toStrictEqual([
+    [session.id, null, { kind: 'started', number: 2, prompt: 'typed by hand' }],
+    [session.id, null, { kind: 'ended', number: 2, end: { kind: 'done' } }],
+    [session.id, null, { kind: 'started', number: 1, prompt: 'submitted line' }],
+  ]);
 });

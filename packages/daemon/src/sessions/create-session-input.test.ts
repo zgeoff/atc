@@ -215,7 +215,11 @@ test('it queues input for a headless session behind its running turn', async () 
   const written = await ctx.input.writeSessionLine(session.id, 'run the linter', null);
 
   expect(written).toStrictEqual({ turn: 1 });
-  expect(runtime.queuedTurns).toStrictEqual([{ number: 1, prompt: 'run the linter' }]);
+
+  expect(runtime.queuedTurns).toStrictEqual([
+    { number: 1, prompt: 'run the linter', isStored: true },
+  ]);
+
   expect(ctx.startTurn).not.toHaveBeenCalled();
 });
 
@@ -740,4 +744,28 @@ test('it refuses a menu choice for a session whose terminal has ended', async ()
   });
 
   expect(chosen).toBe('dead');
+});
+
+test('it refuses a terminal line whose terminal exits while its turn is stored', async () => {
+  const ctx = await setupTest({ adapter: { ...buildStubHarnessAdapter(), reportsTurns: true } });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const [harness] = ctx.provider.harnesses;
+
+  invariant(harness);
+
+  const written = ctx.input.writeSessionLine(session.id, 'fix the build', null);
+
+  harness.emitExit({ exitCode: 1 });
+
+  const result = await written;
+
+  expect(result).toBe('dead');
 });

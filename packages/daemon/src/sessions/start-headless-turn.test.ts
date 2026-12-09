@@ -716,7 +716,7 @@ test('it ends the queued turns of a stopped session as stopped', async () => {
 
   invariant(runtime);
 
-  runtime.queuedTurns.push({ number: 2, prompt: 'then this' });
+  runtime.queuedTurns.push({ number: 2, prompt: 'then this', isStored: true });
   runtime.stopHeadlessRun();
 
   const ends = ctx.recordTurnEvent.mock.calls
