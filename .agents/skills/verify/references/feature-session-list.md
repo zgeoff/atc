@@ -28,21 +28,25 @@ session. A person reads each session's state there, finds a session, and attache
 
 ## How to drive it
 
-Spawn two sessions, with different starts to show two marks, then open the list:
+Open the list:
 
 ```wringer
-bun verify action spawn-session --name wv-list-a
-bun verify action set-stand-in-start --start turn-done
-bun verify action spawn-session --name wv-list-b
 bun verify terminal start atc
 bun verify terminal wait --text 'n  new'
 bun verify terminal press ctrl+space
-bun verify terminal wait --text '2 sessions'
 ```
 
-Once the list shows both rows, set the start back with
-`bun verify action set-stand-in-start --start permission`. A stand-in reads its start as it boots,
-after the spawn has answered, so a reset straight after the spawn can reach `wv-list-b` too.
+Spawn two sessions with different starts to show two marks. A stand-in reads its start as it boots,
+after the spawn has answered, so wait for each session's mark before you change the start:
+
+```wringer
+bun verify action spawn-session --name wv-list-a
+bun verify terminal wait --text 'needs you: needs permission'
+bun verify action set-stand-in-start --start turn-done
+bun verify action spawn-session --name wv-list-b
+bun verify terminal wait --text 'turn done'
+bun verify action set-stand-in-start --start permission
+```
 
 Read the list with `terminal screen` after each key. Use `terminal press down` and `up` to move the
 selection. Read the stored pin before and after `p`:
