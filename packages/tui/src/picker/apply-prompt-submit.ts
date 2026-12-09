@@ -1,6 +1,7 @@
 import { AtcError } from '@atcx/contract/light';
 import { pickRefusalStep } from '../overlay/pick-refusal-step';
 import { cols } from '../terminal/cols';
+import { buildTextField } from '../terminal/key';
 import { buildSourceParams } from './build-target-param';
 import { buildDestination, isGitFlow } from './collect-list-items';
 import type { RequestOutcome } from './create-picker-actors';
@@ -9,11 +10,11 @@ import { openListAgain, quitFlow, refreshRefs, renderFlow, sendPending } from '.
 import type { PickerFlow } from './picker-flow';
 
 export function applyPromptSubmit(flow: PickerFlow) {
-  sendSpawn(flow, flow.ctx.input.trim());
+  sendSpawn(flow, flow.ctx.input.value.trim());
 }
 
 export function applyPromptCancel(flow: PickerFlow) {
-  flow.ctx.input = flow.ctx.name;
+  flow.ctx.input = buildTextField(flow.ctx.name);
   flow.ctx.step = 'name';
 
   renderFlow(flow, true);
@@ -89,12 +90,12 @@ function applySpawnRefusal(flow: PickerFlow, error: unknown, prompt: string) {
   if (step === 'destination' && ctx.autoDestination !== null) {
     // The daemon already tried the numbered directories beside its pick.
     ctx.step = 'confirm';
-    ctx.input = '';
+    ctx.input = buildTextField('');
     ctx.refusal = `${reason} · esc back`;
   } else if (step === 'destination') {
     ctx.destinationAttempt += 1;
     ctx.step = 'confirm';
-    ctx.input = buildDestination(ctx);
+    ctx.input = buildTextField(buildDestination(ctx));
     ctx.refusal = `${reason} · ⏎ use ${buildDestination(ctx)} · esc back`;
   } else if (step === 'list') {
     ctx.repo = null;
@@ -110,11 +111,14 @@ function applySpawnRefusal(flow: PickerFlow, error: unknown, prompt: string) {
         : '';
 
     ctx.step = 'confirm';
-    ctx.input = buildDestination(ctx);
+    ctx.input = buildTextField(buildDestination(ctx));
     ctx.refusal = `${reason}${phase} · esc back`;
   } else {
     ctx.refusal = `${reason} · ⏎ retry · esc back`;
-    ctx.input = ctx.resume ? ctx.name : prompt;
+
+    const retained = ctx.resume ? ctx.name : prompt;
+
+    ctx.input = buildTextField(retained);
   }
 
   renderFlow(flow, true);

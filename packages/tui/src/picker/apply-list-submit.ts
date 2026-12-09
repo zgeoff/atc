@@ -1,9 +1,15 @@
 import { isPathInput } from '@atc/core';
 import { match } from 'ts-pattern';
+import { buildTextField } from '../terminal/key';
 import { openAgentStep } from './apply-daemon-submit';
 import { buildClientCwdParam, buildPathTargetParam } from './build-target-param';
-import { buildItemMark, collectListItems, getListItemIndex } from './collect-list-items';
-import type { ListItem } from './collect-list-items';
+import {
+  buildItemMark,
+  collectListItems,
+  findTabDirectory,
+  getListItemIndex,
+  isTypedFolder,
+} from './collect-list-items';
 import type { CompletionOutcome, ListingOutcome, RequestOutcome } from './create-picker-actors';
 import { findAlternateURL, formatListFailure, formatPickerError } from './format-picker-error';
 import {
@@ -24,10 +30,10 @@ import type { ListedCandidate, ListingRequest, PickerFlow, SourceListing } from 
 
 export function applyListSubmit(flow: PickerFlow) {
   const ctx = flow.ctx;
-  const typed = ctx.input.trim();
+  const typed = ctx.input.value.trim();
   const item = collectListItems(ctx)[ctx.selected];
 
-  ctx.listMark = { input: ctx.input, ...buildItemMark(item) };
+  ctx.listMark = { input: ctx.input.value, ...buildItemMark(item) };
 
   if (item?.kind === 'alternate') {
     checkRepoAccess(flow, item.url, item.url);
@@ -112,7 +118,7 @@ function applyListFallback(flow: PickerFlow, typed: string, candidate: ListedCan
 export function applyListCancel(flow: PickerFlow) {
   stopListings(flow);
 
-  flow.ctx.input = '';
+  flow.ctx.input = buildTextField('');
 
   openAgentStep(flow);
 }
@@ -153,44 +159,37 @@ function scheduleCompletion(flow: PickerFlow, input: string) {
   flow.effects.push({ kind: 'complete' });
 }
 
-export function applyListTab(flow: PickerFlow) {
+// Fills the highlighted directory into the field. It answers whether the key changed anything: a
+// row that is no directory, and the typed folder itself, leave the field as it is.
+export function applyListTab(flow: PickerFlow): boolean {
   const ctx = flow.ctx;
   const items = collectListItems(ctx);
+  const directory = findTabDirectory(ctx.selected, items);
 
-  const next = pickNextSourceItem(
-    items,
-    ctx.sources.map((source) => source.id),
-    items[ctx.selected]?.sourceID ?? null,
-  );
+  if (directory === null) {
+    flow.effects.push({ kind: 'log', line: 'ignored tab on a row that is not a directory' });
 
-  if (next === null) {
-    flow.effects.push({ kind: 'log', line: 'ignored tab with no other source in the list' });
-
-    return;
+    return false;
   }
 
-  ctx.selected = next;
+  if (isTypedFolder(ctx.input.value, ctx.selected)) {
+    flow.effects.push({ kind: 'log', line: 'ignored tab on the folder that is typed' });
 
-  renderFlow(flow);
-}
-
-function pickNextSourceItem(
-  items: readonly ListItem[],
-  order: readonly string[],
-  current: string | null,
-): number | null {
-  const start = current === null ? -1 : order.indexOf(current);
-
-  for (let step = 1; step <= order.length; step += 1) {
-    const sourceID = order[(start + step) % order.length];
-    const index = items.findIndex((item) => item.sourceID === sourceID);
-
-    if (sourceID !== current && index !== -1) {
-      return index;
-    }
+    return false;
   }
 
-  return null;
+  const label = directory.label;
+  const value = label.endsWith('/') ? label : `${label}/`;
+
+  if (value === ctx.input.value) {
+    return false;
+  }
+
+  ctx.input = buildTextField(value);
+
+  applyListInput(flow, value);
+
+  return true;
 }
 
 export function applyListing(flow: PickerFlow, outcome: ListingOutcome) {
@@ -351,7 +350,7 @@ export function applyAccessProbe(
     ctx.alternateURL = findAlternateURL(outcome.error);
     ctx.selected = 0;
     ctx.refusal = `${formatPickerError(outcome.error)} · esc back`;
-    ctx.input = label;
+    ctx.input = buildTextField(label);
 
     renderFlow(flow, true);
 

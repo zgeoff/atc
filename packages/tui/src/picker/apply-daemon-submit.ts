@@ -1,3 +1,4 @@
+import { buildTextField } from '../terminal/key';
 import { openAgentMenu } from './open-agent-menu';
 import { quitFlow, renderFlow } from './open-list';
 import type { PickerFlow } from './picker-flow';
@@ -43,7 +44,7 @@ export function applyDaemonSubmit(flow: PickerFlow) {
 
   ctx.daemon = picked;
   ctx.step = 'agent';
-  ctx.input = '';
+  ctx.input = buildTextField('');
   ctx.agent = flow.deps.getLastUsedAgent(picked);
 
   openAgentMenu(flow);
@@ -61,7 +62,7 @@ function openDaemonStep(flow: PickerFlow) {
   }
 
   ctx.step = 'daemon';
-  ctx.input = '';
+  ctx.input = buildTextField('');
   ctx.agentStepWait = null;
   ctx.pending = null;
   ctx.selected = Math.max(0, ctx.daemons.indexOf(ctx.daemon));

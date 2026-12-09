@@ -36,11 +36,11 @@ export function collectListItems(ctx: PickerContext): ListItem[] {
     ];
   }
 
-  if (isPathInput(ctx.input)) {
+  if (isPathInput(ctx.input.value)) {
     return collectCompletionItems(ctx);
   }
 
-  const filter = ctx.input.trim();
+  const filter = ctx.input.value.trim();
 
   if (filter === '') {
     return ctx.sources.flatMap((source) => {
@@ -69,6 +69,25 @@ export function collectListItems(ctx: PickerContext): ListItem[] {
   });
 }
 
+export function findTabDirectory(
+  selected: number,
+  items: readonly ListItem[],
+): ListedCandidate | null {
+  const item = items[selected];
+
+  return item?.kind === 'row' && item.candidate.pick.kind === 'path' ? item.candidate : null;
+}
+
+// When the typed path lists the contents of a folder, the folder itself is the first row, so a
+// person can pick the folder they typed.
+export function isTypedFolder(input: string, selected: number): boolean {
+  return (
+    selected === 0 &&
+    isPathInput(input) &&
+    (input.endsWith('/') || input === '~' || input === '.' || input === '..')
+  );
+}
+
 function findSource(ctx: PickerContext): SourceEntry | null {
   return ctx.sources[ctx.sourceIndex] ?? null;
 }
@@ -76,7 +95,7 @@ function findSource(ctx: PickerContext): SourceEntry | null {
 function collectCompletionItems(ctx: PickerContext): ListItem[] {
   const completed = ctx.completed;
 
-  if (completed?.input !== ctx.input) {
+  if (completed?.input !== ctx.input.value) {
     return [];
   }
 
@@ -169,7 +188,7 @@ export function collectRefItems(ctx: PickerContext): GitRef[] {
     ...refs.filter((ref) => !(ref.kind === 'branch' && ref.name === head)),
   ];
 
-  const names = pickMatches([...new Set(ordered.map((ref) => ref.name))], ctx.input.trim());
+  const names = pickMatches([...new Set(ordered.map((ref) => ref.name))], ctx.input.value.trim());
 
   return names.flatMap((name) => ordered.filter((ref) => ref.name === name));
 }

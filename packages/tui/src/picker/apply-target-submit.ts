@@ -1,3 +1,4 @@
+import { buildTextField } from '../terminal/key';
 import { findTargetRefusal, isGitFlow } from './collect-list-items';
 import { checkRepoAccess, openListAgain, renderFlow } from './open-list';
 import type { PickerFlow } from './picker-flow';
@@ -25,7 +26,7 @@ export function applyTargetSubmit(flow: PickerFlow) {
   }
 
   ctx.target = pick;
-  ctx.input = '';
+  ctx.input = buildTextField('');
 
   const gitPick = ctx.gitPick;
 

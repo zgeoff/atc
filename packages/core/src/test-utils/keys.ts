@@ -18,6 +18,7 @@ export const KEYS = Object.freeze({
   down: '\u001B[B',
   right: '\u001B[C',
   left: '\u001B[D',
+  shiftTab: '\u001B[Z',
   pasteOpen: '\u001B[200~',
   pasteClose: '\u001B[201~',
 });

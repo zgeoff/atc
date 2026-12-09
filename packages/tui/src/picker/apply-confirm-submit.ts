@@ -1,4 +1,5 @@
 import { expandHome } from '@atc/core';
+import { buildTextField } from '../terminal/key';
 import { buildDestination, findEffectiveTarget } from './collect-list-items';
 import { openRefStep, renderFlow } from './open-list';
 import type { PickerFlow } from './picker-flow';
@@ -6,13 +7,13 @@ import type { PickerFlow } from './picker-flow';
 export function applyConfirmSubmit(flow: PickerFlow) {
   const ctx = flow.ctx;
 
-  if (!applyDestination(flow, ctx.input.trim())) {
+  if (!applyDestination(flow, ctx.input.value.trim())) {
     renderFlow(flow);
 
     return;
   }
 
-  ctx.input = ctx.name;
+  ctx.input = buildTextField(ctx.name);
   ctx.step = 'name';
 
   renderFlow(flow, true);

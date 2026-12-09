@@ -13,8 +13,8 @@ import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createStubBin } from '@zgeoff/testing/bin';
 import { $ } from 'bun';
 import { openAgentStep } from '../src/test-utils/open-agent-step';
+import { openWorkspaceList } from '../src/test-utils/open-workspace-list';
 import { startTUIHarness } from '../src/test-utils/start-tui-harness';
-import { tabToRepoRows } from '../src/test-utils/tab-to-repo-rows';
 
 function setupTest() {
   return startTUIHarness({ createStateDB: createMigratedStateDB });
@@ -32,7 +32,7 @@ test('it stops a repository listing on esc to the agent step and lists again on 
 
   await ctx.waitFor('n  new');
 
-  await tabToRepoRows(ctx);
+  await openWorkspaceList(ctx);
 
   await waitFor(() => {
     expect(existsSync(join(ctx.home, 'gh-held'))).toBe(true);
@@ -85,7 +85,7 @@ test('it cancels a probe in flight on esc and drops its answer', async () => {
 
   await ctx.waitFor('n  new');
 
-  await tabToRepoRows(ctx);
+  await openWorkspaceList(ctx);
 
   ctx.write(`${server.url}silent.git${KEYS.enter}`);
 
@@ -132,7 +132,7 @@ test('it keeps the ref the user moved to when a repository listing answers late'
 
   await ctx.waitFor('n  new');
 
-  await tabToRepoRows(ctx);
+  await openWorkspaceList(ctx);
 
   ctx.reset();
   ctx.write(`file://${fixture.upstream}${KEYS.enter}`);
@@ -180,7 +180,7 @@ test('it leaves the picker when esc stops waiting on a spawn, and the spawn list
 
   await ctx.waitFor('n  new');
 
-  await tabToRepoRows(ctx);
+  await openWorkspaceList(ctx);
 
   ctx.reset();
   ctx.write(`${server.url}upstream.git${KEYS.enter}`);
