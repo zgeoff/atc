@@ -135,6 +135,7 @@ type TurnEnd =
     };
 type TurnFailure =
   | 'agent_error' // the agent's own error result, such as max turns or a structured-output retry
+  | 'usage_limit' // the account behind the model hit its usage limit
   | 'no_result' // the stream ended with no result
   | 'stopped' // a kill or a stop ended the turn
   | 'process_lost'; // the turn's process died, or the daemon restarted under it
@@ -277,7 +278,9 @@ for all four.
 - The Grok reader reads a `total_cost_usd` of 0 as no cost, `null`, because Grok writes 0 for an
   unknown cost.
 - An agent error ends the turn `failed` with `agent_error`, and `detail` carries the harness's
-  subtype or message.
+  subtype or message. An error that says the account hit its usage limit ends it `usage_limit`
+  instead, so a program can tell the account's limit from the work's own failure. Before each reader
+  is built, check how its harness reports a usage limit in its stream, and map only that.
 - The daemon readies the target for a turn through the guest setup a terminal spawn uses: it
   prepares the host, runs the adapter's auth check, and writes `plan.files` into the session's guest
   folder. It installs atc in the guest when the adapter has `planGuestSpawn` or its turn command is
