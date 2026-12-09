@@ -56,5 +56,5 @@ passed commit, and its release jobs never run. The changes that need it: `packag
 
 ## The required checks
 
-Require `pr / checks` and `verify / gate`, and no job of `main.yml`. A step you add to
-`.github/ci.yml` needs no required check of its own.
+Require `pr / checks`, and no job of `main.yml`. A step you add to `.github/ci.yml` needs no
+required check of its own.
