@@ -1,0 +1,269 @@
+import { expect, test } from 'bun:test';
+import type { TurnEnd, TurnUsage } from '@atcx/contract';
+import { buildMockClaudeResultLine } from '../test-utils/build-mock-claude-result-line';
+import { startClaudeHeadlessRun } from './start-claude-headless-run';
+import type { ClaudeSDK, ClaudeStreamMessage } from './start-claude-headless-run';
+
+type Script = (signal: AbortSignal) => AsyncGenerator<ClaudeStreamMessage>;
+
+function setupTest() {
+  const ends: TurnEnd[] = [];
+  const closed = Promise.withResolvers<void>();
+  const firstEnd = Promise.withResolvers<void>();
+
+  const start = (script: Script, priorTotals?: TurnUsage) => {
+    const sdk: ClaudeSDK = {
+      query: (params) => {
+        const signal = params.options.abortController?.signal ?? new AbortController().signal;
+
+        return (async function* scripted() {
+          try {
+            yield* script(signal);
+          } finally {
+            closed.resolve();
+          }
+        })();
+      },
+      USAGE_LIMIT_ERROR_PREFIXES: ["You've hit your"],
+    };
+
+    return startClaudeHeadlessRun(
+      {
+        cwd: '/work/widgets',
+        prompt: 'fix the parser',
+        reporterSocket: '/run/atc/atc.sock',
+        claudeBin: 'claude',
+        ...(priorTotals === undefined ? {} : { priorTotals }),
+      },
+      {
+        onOutput: () => {},
+        onEnd: (end) => {
+          ends.push(end);
+          firstEnd.resolve();
+        },
+      },
+      () => Promise.resolve(sdk),
+    );
+  };
+
+  return { ends, start, closed: closed.promise, firstEnd: firstEnd.promise };
+}
+
+test('it ends a stream that stops with no result as failed with no_result', async () => {
+  const ctx = setupTest();
+
+  ctx.start(async function* script() {
+    yield { type: 'system' };
+  });
+
+  await ctx.closed;
+  await ctx.firstEnd;
+
+  expect(ctx.ends).toStrictEqual([
+    {
+      kind: 'failed',
+      reason: 'no_result',
+      detail: 'the stream ended with no result',
+      usage: null,
+    },
+  ]);
+});
+
+test('it reports one end for a stream that throws after its result', async () => {
+  const ctx = setupTest();
+
+  ctx.start(async function* script() {
+    yield buildMockClaudeResultLine({ result: 'Fixed it.' });
+    throw new Error('the CLI exited with code 1');
+  });
+
+  await ctx.closed;
+  await ctx.firstEnd;
+
+  expect(ctx.ends.map((end) => end.kind)).toStrictEqual(['result']);
+});
+
+test('it ends a success result with is_error true as an agent error', async () => {
+  const ctx = setupTest();
+
+  ctx.start(async function* script() {
+    yield buildMockClaudeResultLine({ is_error: true, result: 'API Error: 500 Internal error' });
+  });
+
+  await ctx.firstEnd;
+
+  expect(ctx.ends).toStrictEqual([
+    {
+      kind: 'failed',
+      reason: 'agent_error',
+      detail: 'API Error: 500 Internal error',
+      usage: expect.any(Object),
+    },
+  ]);
+});
+
+test('it ends a turn that hit the account usage limit as usage_limit', async () => {
+  const ctx = setupTest();
+
+  ctx.start(async function* script() {
+    yield {
+      type: 'rate_limit_event',
+      rate_limit_info: { status: 'rejected', rateLimitType: 'seven_day' },
+    };
+
+    yield buildMockClaudeResultLine({ is_error: true, result: 'API Error: 429' });
+  });
+
+  await ctx.firstEnd;
+
+  expect(ctx.ends).toStrictEqual([
+    {
+      kind: 'failed',
+      reason: 'usage_limit',
+      detail: 'API Error: 429',
+      usage: expect.any(Object),
+    },
+  ]);
+});
+
+test('it ends a throw that carries a usage limit text as usage_limit', async () => {
+  const ctx = setupTest();
+
+  ctx.start(async function* script() {
+    yield { type: 'system' };
+    throw new Error("You've hit your weekly limit · resets 5pm");
+  });
+
+  await ctx.firstEnd;
+
+  expect(ctx.ends).toStrictEqual([
+    {
+      kind: 'failed',
+      reason: 'usage_limit',
+      detail: "headless run failed: You've hit your weekly limit · resets 5pm",
+      usage: null,
+    },
+  ]);
+});
+
+test('it ends a throw before any result as an agent error', async () => {
+  const ctx = setupTest();
+
+  ctx.start(async function* script() {
+    yield { type: 'system' };
+    throw new Error('the CLI exited with code 1');
+  });
+
+  await ctx.firstEnd;
+
+  expect(ctx.ends).toStrictEqual([
+    {
+      kind: 'failed',
+      reason: 'agent_error',
+      detail: 'headless run failed: the CLI exited with code 1',
+      usage: null,
+    },
+  ]);
+});
+
+test('it ends a stopped turn as stopped with no usage, and reports nothing the stream does next', async () => {
+  const ctx = setupTest();
+  const waiting = Promise.withResolvers<void>();
+
+  const handle = ctx.start(async function* script(signal) {
+    yield { type: 'system' };
+    waiting.resolve();
+
+    await new Promise<void>((resolve) => {
+      signal.addEventListener('abort', () => {
+        resolve();
+      });
+    });
+
+    yield buildMockClaudeResultLine();
+  });
+
+  await waiting.promise;
+
+  handle.stop();
+
+  await ctx.closed;
+
+  expect(ctx.ends).toStrictEqual([
+    { kind: 'failed', reason: 'stopped', detail: 'the turn was stopped', usage: null },
+  ]);
+});
+
+test('it reports the usage of a resumed turn as the totals of its result minus the prior totals', async () => {
+  const ctx = setupTest();
+
+  ctx.start(
+    async function* script() {
+      yield buildMockClaudeResultLine({
+        num_turns: 2,
+        total_cost_usd: 0.03,
+        modelUsage: {
+          'model-a': {
+            inputTokens: 1600,
+            outputTokens: 90,
+            cacheReadInputTokens: 9000,
+            cacheCreationInputTokens: 260,
+            costUSD: 0.03,
+          },
+        },
+      });
+    },
+    {
+      inputTokens: 1000,
+      outputTokens: 50,
+      cacheReadTokens: 4000,
+      cacheWriteTokens: 200,
+      costUsd: 0.01,
+      turns: 3,
+      durationMs: 2500,
+      models: {
+        'model-a': {
+          inputTokens: 1000,
+          outputTokens: 50,
+          cacheReadTokens: 4000,
+          cacheWriteTokens: 200,
+          costUsd: 0.01,
+          turns: null,
+          durationMs: 2500,
+          models: {},
+        },
+      },
+    },
+  );
+
+  await ctx.firstEnd;
+
+  expect(ctx.ends).toStrictEqual([
+    {
+      kind: 'result',
+      result: 'Fixed the failing parser test.',
+      output: null,
+      usage: {
+        inputTokens: 600,
+        outputTokens: 40,
+        cacheReadTokens: 5000,
+        cacheWriteTokens: 60,
+        costUsd: 0.02,
+        turns: 2,
+        durationMs: expect.toBeNumber(),
+        models: {
+          'model-a': {
+            inputTokens: 600,
+            outputTokens: 40,
+            cacheReadTokens: 5000,
+            cacheWriteTokens: 60,
+            costUsd: 0.02,
+            turns: null,
+            durationMs: expect.toBeNumber(),
+            models: {},
+          },
+        },
+      },
+    },
+  ]);
+});

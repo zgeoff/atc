@@ -1,21 +1,69 @@
+import type { Options, SDKMessage, SDKRateLimitEvent } from '@anthropic-ai/claude-agent-sdk';
 import { isCompiledBinary } from '@atc/config/host';
 import { truncateSummary } from '@atc/core';
 import type { HeadlessRunEvents, HeadlessRunHandle } from '@atc/plugin-api';
+import type { TurnEnd } from '@atcx/contract';
 import { buildClaudeQueryOptions } from './build-claude-query-options';
 import type { ClaudeHeadlessRunRequest } from './build-claude-query-options';
+import { isUsageLimitEvent } from './is-usage-limit-event';
+import { pickFailureReason } from './pick-failure-reason';
+import { pickResultEnd } from './pick-result-end';
+import type { ClaudeResultLine } from './pick-result-end';
 import { renderSDKMessage } from './render-sdk-message';
+import type { RenderableSDKMessage } from './render-sdk-message';
+
+export type ClaudeStreamMessage =
+  | Extract<RenderableSDKMessage, { type: 'assistant' }>
+  | ClaudeResultLine
+  | Pick<SDKRateLimitEvent, 'type' | 'rate_limit_info'>
+  | Pick<Exclude<SDKMessage, { type: 'assistant' | 'result' | 'rate_limit_event' }>, 'type'>;
+
+interface ClaudeQueryParams {
+  readonly prompt: string;
+  readonly options: Options;
+}
+
+export interface ClaudeSDK {
+  readonly query: (params: ClaudeQueryParams) => AsyncIterable<ClaudeStreamMessage>;
+
+  readonly USAGE_LIMIT_ERROR_PREFIXES: readonly string[];
+}
 
 export function startClaudeHeadlessRun(
   opts: ClaudeHeadlessRunRequest,
   events: HeadlessRunEvents,
+  loadSDK: () => Promise<ClaudeSDK> = loadClaudeSDK,
 ): HeadlessRunHandle {
   const controller = new AbortController();
 
-  void (async () => {
-    try {
-      let stderrTail = '';
+  const startedAtMs = performance.now();
+  let ended = false;
 
-      const sdk = await import('@anthropic-ai/claude-agent-sdk');
+  const endTurn = (end: TurnEnd): void => {
+    if (ended) {
+      return;
+    }
+
+    ended = true;
+
+    events.onEnd(end);
+  };
+
+  const readDurationMs = () => Math.round(performance.now() - startedAtMs);
+
+  void (async () => {
+    let stderrTail = '';
+    let isUsageLimitSeen = false;
+    let usageLimitPrefixes: readonly string[] = [];
+
+    try {
+      const sdk = await loadSDK();
+
+      usageLimitPrefixes = sdk.USAGE_LIMIT_ERROR_PREFIXES;
+
+      if (ended) {
+        return;
+      }
 
       const stream = sdk.query({
         prompt: opts.prompt,
@@ -35,34 +83,74 @@ export function startClaudeHeadlessRun(
           events.onOutput(`${rendered}\r\n`);
         }
 
+        isUsageLimitSeen ||=
+          message.type === 'rate_limit_event' && isUsageLimitEvent(message.rate_limit_info);
+
         if (message.type !== 'result') {
           continue;
         }
 
-        if (message.subtype === 'success') {
-          events.onDone(message.result);
-          continue;
-        }
+        const result = message;
 
-        if (stderrTail.trim() !== '') {
+        if (result.is_error && stderrTail.trim() !== '') {
           events.onOutput(`headless stderr: ${stderrTail.trim()}\r\n`);
         }
 
-        events.onFailed(`headless run stopped: ${message.subtype}`);
-      }
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        const message = error instanceof Error ? error.message : String(error);
+        endTurn(
+          pickResultEnd(result, {
+            priorTotals: opts.priorTotals,
+            durationMs: readDurationMs(),
+            isUsageLimitSeen,
+            usageLimitPrefixes,
+          }),
+        );
 
-        events.onOutput(`headless run failed: ${message}\r\n`);
-        events.onFailed(`headless run failed: ${truncateSummary(message)}`);
+        break;
       }
+
+      const stderr = stderrTail.trim();
+
+      endTurn({
+        kind: 'failed',
+        reason: 'no_result',
+        detail:
+          stderr === ''
+            ? 'the stream ended with no result'
+            : `the stream ended with no result: ${truncateSummary(stderr)}`,
+        usage: null,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+
+      if (ended) {
+        if (!controller.signal.aborted) {
+          events.onOutput(`headless run: ignored an error after the turn ended: ${message}\r\n`);
+        }
+
+        return;
+      }
+
+      events.onOutput(`headless run failed: ${message}\r\n`);
+
+      endTurn({
+        kind: 'failed',
+        reason: pickFailureReason(message, isUsageLimitSeen, usageLimitPrefixes),
+        detail: `headless run failed: ${truncateSummary(message)}`,
+        usage: null,
+      });
     }
   })();
 
   return {
     stop() {
+      endTurn({ kind: 'failed', reason: 'stopped', detail: 'the turn was stopped', usage: null });
+
       controller.abort();
     },
   };
+}
+
+// The SDK loads only when a turn starts, so the daemon's start-up never pays for it.
+function loadClaudeSDK(): Promise<ClaudeSDK> {
+  return import('@anthropic-ai/claude-agent-sdk');
 }

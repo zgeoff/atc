@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
 import { TURN_END_SCHEMA } from './turn-end';
+import type { TurnEnd } from './turn-end';
 
 test('it parses a result end with usage split by model', () => {
-  const end = {
+  const end: TurnEnd = {
     kind: 'result',
     result: 'Fixed the parser.',
     output: { fixed: true },
@@ -33,7 +34,12 @@ test('it parses a result end with usage split by model', () => {
 });
 
 test('it parses a failed end with no usage', () => {
-  const end = { kind: 'failed', reason: 'stopped', detail: 'stopped by the owner', usage: null };
+  const end: TurnEnd = {
+    kind: 'failed',
+    reason: 'stopped',
+    detail: 'stopped by the owner',
+    usage: null,
+  };
 
   expect(TURN_END_SCHEMA.parse(end)).toStrictEqual(end);
 });

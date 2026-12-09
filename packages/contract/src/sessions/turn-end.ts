@@ -29,8 +29,8 @@ export interface TurnUsage {
   readonly models: Readonly<Record<string, TurnUsage>>;
 }
 
+// A terminal turn ends 'done': the agent stopped and waits, with no result or usage.
 export type TurnEnd =
-  // A terminal turn: the agent stopped and waits, with no result or usage.
   | { readonly kind: 'done' }
   | {
       readonly kind: 'result';
