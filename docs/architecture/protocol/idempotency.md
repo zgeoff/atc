@@ -19,10 +19,10 @@ under its client id.
 
 The daemon records a key before it checks any param, together with a hash of the params as it parsed
 them, in a canonical form without the key itself, so a default spelled out or a field the daemon
-ignores leaves the hash unchanged. It also records the id it mints for the effect, the new session's
-or the new message's, before the effect runs. A refused request drops the key again, so a retry runs
-fresh. A key completes only after its effect is stored, so a completed spawn key always has a fleet
-row behind it.
+ignores leaves the hash unchanged. It also records the id it mints for the effect, the new
+session's, the new message's or the new turn's, before the effect runs. A refused request drops the
+key again, so a retry runs fresh. A key completes only after its effect is stored, so a completed
+spawn key always has a fleet row behind it.
 
 A retry of a key the daemon holds is answered from the key and its params hash, without the params
 checked against the schema again:
