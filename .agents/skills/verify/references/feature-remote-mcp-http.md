@@ -13,7 +13,8 @@ the clients and their grants with `atc clients` and `atc grants`.
 - Tools: the same tools as `atc mcp`, such as `atc_sessions_list` and `atc_session_spawn`. The run's
   client holds the `read`, `message`, `spawn` and `kill` scopes on the `local` target.
 - Clients: `atc clients` lists the OAuth clients, `atc clients add <name> --redirect-uri <uri>` adds
-  one and prints its id, and `atc clients remove <client>` removes it and its grants.
+  one and prints its id, and `atc clients remove <client>` takes the id or the name, and removes the
+  client and its grants.
 - Grants: `atc grants` lists the grants that clients hold, and `--revoke=<id>` revokes one.
 - Owner sign-in in a browser, with a passkey. Can't be driven: no command drives a browser or an
   authenticator.
@@ -38,8 +39,7 @@ bun verify cli run -- clients
 bun verify cli run -- grants
 ```
 
-Remove the client you added with `bun verify cli run -- clients remove <client id>`, using the id
-that `clients add` printed.
+Remove the client you added with `bun verify cli run -- clients remove wv-client`.
 
 ## Gotchas
 

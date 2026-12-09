@@ -15,6 +15,8 @@ A script sends a session a message with `atc send`, and reads it back, or waits 
   `delivered`, `answered` or `unanswered`. With `--wait`, it waits as a send does.
 - Unanswered: when a session stops while it holds a delivered message, the message ends unanswered,
   with the reason `session_ended`.
+- Refusals: a send to a session with no live process exits with `session_dead` on stderr, and one to
+  a name no session has with `no_such_session`.
 - Answered: the agent answers through its `answer` tool or its turn's output. Can't be driven: the
   stand-in never answers.
 

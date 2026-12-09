@@ -9,9 +9,10 @@ start the agent again with its conversation, and ends it to stop it and remove i
   marked `○` and `killed`, and its `fleet` row turns `exited` 1.
 - Revive: `P` on an exited session starts its agent again with `--resume` and its agent session id,
   and attaches it.
-- End: `X` asks `end <name>? stops the agent and removes it from the list · y / n`. `y` removes the
-  row from the list and from the `fleet` table. `K` on an exited session ends it too. Any key but
-  `y` keeps the session.
+- End: `X` on a live or an exited session asks
+  `end <name>? stops the agent and removes it from the list · y / n`. `y` removes the row from the
+  list and from the `fleet` table. `K` on an exited session ends it too. Any key but `y` keeps the
+  session, and the list stays open.
 - Copy a resume command: `y` copies a command that resumes the session outside atc, and `Y` copies
   it and kills the session. Can't be driven: no command reads the clipboard.
 - Sleep and wake an imp on a kill. Can't be driven: the run has no imp target.
@@ -47,4 +48,6 @@ bun verify db query "select name, exited from fleet where name = 'wv-kill'"
 
 - `K` and `X` act on the selected row, and the list moves exited rows to the bottom. With more than
   one session listed, check the selection before you answer `y`.
+- After `n` at a question, the list stays open, and `ctrl+space` would close it: send the next key
+  straight away.
 - A `!` can follow the `○`, the mark of a change the TUI user has not looked at, hence the regex.

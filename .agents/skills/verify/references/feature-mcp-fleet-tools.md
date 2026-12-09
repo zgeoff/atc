@@ -14,8 +14,8 @@ owner.
   permission prompt, it refuses with the code `permission_pending`, since typed text would pick a
   menu option.
 - Read: `atc_terminal_read` gives the text on the session's screen.
-- Stop: `atc_session_stop` stops the agent, and the session stays listed as exited.
-  `atc_session_forget` removes it.
+- Stop and forget: `atc_session_stop` stops the agent, and the session stays listed as exited.
+  `atc_session_forget` removes it, and refuses a pinned session with `session_pinned`.
 - Choose: `atc_terminal_choose` answers a permission menu. Can't be driven: the stand-in draws no
   menu.
 - Rename and pin: `atc_session_update` sets a session's name or pin.

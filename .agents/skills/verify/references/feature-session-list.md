@@ -12,8 +12,9 @@ session. A person reads each session's state there, finds a session, and attache
 - Grouping: `g` cycles flat, by repository and by place, and the top border names the grouping.
 - Filter: `/` opens a filter line, and the list keeps the rows whose name or folder holds the typed
   text. Esc clears it.
-- Jump: `f`, then a letter of a name. One match attaches at once; with several, an amber label shows
-  on each, and pressing it attaches that row.
+- Jump: `f`, then a letter of a name. One match attaches at once. With several, the letter after
+  each match turns into a label, such as `wv-l[a]st-b` after `l`, and pressing a label attaches its
+  row. A letter that is no label shows `no match`.
 - Pin: `p` pins or unpins the selected row, and a pinned row stays on top.
 - Attach and leave: Enter attaches the selected row, Tab the one that needs you most, `i` goes home,
   `q` quits the TUI and leaves every session running, and `?` shows every key.

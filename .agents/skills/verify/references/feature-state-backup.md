@@ -21,13 +21,14 @@ consistent while sessions change.
 
 ## How to drive it
 
-Spawn a session so the database holds a row, back it up, then read the copy's rows and mode:
+Spawn a session so the database holds a row, back it up, then read the copy's rows and its file
+mode:
 
 ```wringer
 bun verify action spawn-session --name wv-backup
 bun verify cli run -- backup /tmp/atc-verify-backup.db
 bun verify exec -- sqlite3 -readonly /tmp/atc-verify-backup.db "select name, exited from fleet"
-bun verify exec -- ls -l /tmp/atc-verify-backup.db
+bun verify exec -- stat -c %a /tmp/atc-verify-backup.db
 ```
 
 Compare the copy's rows with the live database's, which `db query` reads. Remove the copy with

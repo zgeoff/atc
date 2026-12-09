@@ -9,6 +9,7 @@ such as a session that starts, changes state or exits, until the script stops it
 - State change: a `SessionState` line each time a session's state changes, such as `working`,
   `blocked` or `done`.
 - Exit: a `SessionState` line with the state `exited` when the agent stops.
+- Removal: a `SessionRemoved` line when the session is forgotten or ended.
 - Readable lines: `atc events --pretty` prints one readable line per event in place of JSON. Can't
   be driven: `cli run` waits for atc to exit, and `atc events` runs until it is stopped.
 
