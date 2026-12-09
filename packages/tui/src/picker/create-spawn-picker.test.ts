@@ -10,6 +10,7 @@ import { toSessionID } from '@atcx/contract';
 import { AtcError, resolveHomeDir } from '@atcx/contract/light';
 import type { DaemonName } from '../fleet/session-key';
 import { toMirrorSession } from '../fleet/to-mirror-session';
+import { KEY } from '../terminal/key';
 import { buildStubDaemonRequests } from '../test-utils/build-stub-daemon-requests';
 import {
   buildStubListingCache,
@@ -4387,235 +4388,7 @@ test('it drops a path completion that arrives after esc leaves the list', async 
   expect(ctx.terminal.getTextSince(mark)).toBe('');
 });
 
-test('it moves tab to the first github row of the list without opening the target step', async () => {
-  const ctx = setupTest();
-
-  const picker = createSpawnPicker({
-    ...ctx.deps,
-    ptyRows: () => 24,
-    getLastUsedAgent: () => 'claude',
-  });
-
-  picker.open();
-
-  await ctx.daemon.answer('agents.list', {
-    agents: [
-      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
-      buildMockListedAgent({ id: 'grok' }),
-      buildMockListedAgent({ id: 'codex' }),
-    ],
-    targets: [
-      {
-        id: 'local',
-        provider: 'local-pty',
-        available: true,
-        default: true,
-        capabilities: { transfer: true, run: true },
-      },
-      {
-        id: 'box',
-        provider: 'remote-vm',
-        available: true,
-        default: false,
-        capabilities: { transfer: true, run: true },
-      },
-    ],
-    sources: [
-      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
-      { id: 'github', label: 'GitHub repository', kind: 'git' },
-    ],
-  });
-
-  await ctx.daemon.answerOldest('sources.list', {
-    candidates: [
-      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
-    ],
-  });
-
-  await ctx.daemon.answer('sources.list', {
-    candidates: [
-      {
-        label: 'acme-tools/widgets',
-        detail: 'private · the widget service',
-        pick: { kind: 'git', url: 'git@github.com:acme-tools/widgets.git' },
-      },
-    ],
-  });
-
-  const mark = ctx.terminal.countChunks();
-
-  picker.applyKey(Buffer.from(KEYS.tab));
-
-  const shown = ctx.terminal.getTextSince(mark);
-
-  expect(shown).not.toInclude('spawn: target');
-  expect(shown).toInclude('\u001B[7mgithub:acme-tools/widgets  private · the widget service');
-});
-
-test('it wraps tab from the last source back to the first', async () => {
-  const ctx = setupTest();
-
-  const picker = createSpawnPicker({
-    ...ctx.deps,
-    ptyRows: () => 24,
-    getLastUsedAgent: () => 'claude',
-  });
-
-  picker.open();
-
-  await ctx.daemon.answer('agents.list', {
-    agents: [
-      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
-      buildMockListedAgent({ id: 'grok' }),
-      buildMockListedAgent({ id: 'codex' }),
-    ],
-    targets: [
-      {
-        id: 'local',
-        provider: 'local-pty',
-        available: true,
-        default: true,
-        capabilities: { transfer: true, run: true },
-      },
-    ],
-    sources: [
-      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
-      { id: 'github', label: 'GitHub repository', kind: 'git' },
-    ],
-  });
-
-  await ctx.daemon.answerOldest('sources.list', { candidates: [] });
-
-  await ctx.daemon.answer('sources.list', {
-    candidates: [
-      {
-        label: 'acme-tools/widgets',
-        pick: { kind: 'git', url: 'git@github.com:acme-tools/widgets.git' },
-      },
-    ],
-  });
-
-  picker.applyKey(Buffer.from(KEYS.tab));
-
-  const mark = ctx.terminal.countChunks();
-
-  picker.applyKey(Buffer.from(KEYS.tab));
-
-  expect(ctx.terminal.getTextSince(mark)).toInclude(`\u001B[7m${ctx.cwd}`);
-});
-
-test('it moves tab to the best match of the next source that matches the typed filter', async () => {
-  const ctx = setupTest();
-
-  const picker = createSpawnPicker({
-    ...ctx.deps,
-    ptyRows: () => 24,
-    getLastUsedAgent: () => 'claude',
-  });
-
-  picker.open();
-
-  await ctx.daemon.answer('agents.list', {
-    agents: [
-      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
-      buildMockListedAgent({ id: 'grok' }),
-      buildMockListedAgent({ id: 'codex' }),
-    ],
-    targets: [
-      {
-        id: 'local',
-        provider: 'local-pty',
-        available: true,
-        default: true,
-        capabilities: { transfer: true, run: true },
-      },
-    ],
-    sources: [
-      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
-      { id: 'gitlab', label: 'GitLab repository', kind: 'git' },
-      { id: 'github', label: 'GitHub repository', kind: 'git' },
-    ],
-  });
-
-  await ctx.daemon.answerOldest('sources.list', {
-    candidates: [
-      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
-    ],
-  });
-
-  await ctx.daemon.answerOldest('sources.list', {
-    candidates: [
-      {
-        label: 'harbor-labs/lamp',
-        pick: { kind: 'git', url: 'git@gitlab.com:harbor-labs/lamp.git' },
-      },
-    ],
-  });
-
-  await ctx.daemon.answer('sources.list', {
-    candidates: [
-      {
-        label: 'acme-tools/windowing',
-        pick: { kind: 'git', url: 'git@github.com:acme-tools/windowing.git' },
-      },
-      {
-        label: 'acme-tools/widgets',
-        pick: { kind: 'git', url: 'git@github.com:acme-tools/widgets.git' },
-      },
-    ],
-  });
-
-  picker.applyKey(Buffer.from('widg'));
-
-  const mark = ctx.terminal.countChunks();
-
-  picker.applyKey(Buffer.from(KEYS.tab));
-
-  expect(ctx.terminal.getTextSince(mark)).toInclude('\u001B[7mgithub:acme-tools/widgets');
-});
-
-test('it moves tab onto the listing row of a source still listing', async () => {
-  const ctx = setupTest();
-
-  const picker = createSpawnPicker({
-    ...ctx.deps,
-    ptyRows: () => 24,
-    getLastUsedAgent: () => 'claude',
-  });
-
-  picker.open();
-
-  await ctx.daemon.answer('agents.list', {
-    agents: [
-      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
-      buildMockListedAgent({ id: 'grok' }),
-      buildMockListedAgent({ id: 'codex' }),
-    ],
-    targets: [
-      {
-        id: 'local',
-        provider: 'local-pty',
-        available: true,
-        default: true,
-        capabilities: { transfer: true, run: true },
-      },
-    ],
-    sources: [
-      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
-      { id: 'github', label: 'GitHub repository', kind: 'git' },
-    ],
-  });
-
-  await ctx.daemon.answerOldest('sources.list', { candidates: [] });
-
-  const mark = ctx.terminal.countChunks();
-
-  picker.applyKey(Buffer.from(KEYS.tab));
-
-  expect(ctx.terminal.getTextSince(mark)).toInclude('\u001B[7mgithub: listing…');
-});
-
-test('it keeps tab from moving off the directories of an adopt', async () => {
+test('it ignores shift+tab in the workspace list of an adopt', async () => {
   const ctx = setupTest();
 
   const picker = createSpawnPicker({
@@ -4651,10 +4424,605 @@ test('it keeps tab from moving off the directories of an adopt', async () => {
 
   const renders = ctx.counts.renders;
 
-  picker.applyKey(Buffer.from(KEYS.tab));
+  picker.applyKey(Buffer.from(KEYS.shiftTab));
 
   expect(ctx.counts.renders).toBe(renders);
   expect(ctx.daemon.collectSent('sources.list')).toStrictEqual([{ source: 'dirs' }]);
+});
+
+test('it fills the selected directory row of a filter on tab and asks the daemon to complete inside it', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'github', label: 'GitHub repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+    ],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    candidates: [
+      {
+        label: 'acme-tools/widgets',
+        pick: { kind: 'git', url: 'git@github.com:acme-tools/widgets.git' },
+      },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('widg'));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(KEYS.tab));
+  ctx.clock.advance(120);
+
+  expect(ctx.terminal.getTextSince(mark)).toInclude('> ~/code/widgets/');
+
+  expect(ctx.daemon.collectSent('sources.complete')).toPartiallyContain({
+    source: 'dirs',
+    input: '~/code/widgets/',
+  });
+});
+
+test('it completes the directory on a tab that arrives in the same chunk as the filter', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'github', label: 'GitHub repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+    ],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    candidates: [
+      {
+        label: 'acme-tools/widgets',
+        pick: { kind: 'git', url: 'git@github.com:acme-tools/widgets.git' },
+      },
+    ],
+  });
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(`widg${KEYS.tab}`));
+  ctx.clock.advance(120);
+
+  expect(ctx.terminal.getTextSince(mark)).toInclude('> ~/code/widgets/');
+});
+
+test('it changes nothing on tab from a relative path whose first row is the folder itself', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'github', label: 'GitHub repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+    ],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    candidates: [
+      {
+        label: 'acme-tools/widgets',
+        pick: { kind: 'git', url: 'git@github.com:acme-tools/widgets.git' },
+      },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('./'));
+  ctx.clock.advance(120);
+
+  await ctx.daemon.answer('sources.complete', {
+    completions: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+    ],
+  });
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(KEYS.tab));
+  ctx.clock.advance(120);
+
+  expect(ctx.terminal.getTextSince(mark)).toBe('');
+  expect(ctx.daemon.collectSent('sources.complete')).toHaveLength(1);
+});
+
+test('it keeps a failure message through shift+tab and a tab on a row that is no directory', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'github', label: 'GitHub repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+    ],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    candidates: [
+      {
+        label: 'acme-tools/widgets',
+        pick: { kind: 'git', url: 'git@github.com:acme-tools/widgets.git' },
+      },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('~/a'));
+  ctx.clock.advance(120);
+
+  await ctx.daemon.refuse(
+    'sources.complete',
+    new AtcError('target_forbidden', 'target local is not yours'),
+  );
+
+  picker.applyKey(Buffer.from(KEYS.shiftTab));
+  picker.applyKey(Buffer.from(KEYS.tab));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.render();
+
+  expect(ctx.terminal.getTextSince(mark)).toInclude(
+    'cannot complete ~/a: target_forbidden: target local is not yours',
+  );
+});
+
+test('it clears a failure message when ctrl-r refreshes the list', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'github', label: 'GitHub repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+    ],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    candidates: [
+      {
+        label: 'acme-tools/widgets',
+        pick: { kind: 'git', url: 'git@github.com:acme-tools/widgets.git' },
+      },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('~/a'));
+  ctx.clock.advance(120);
+
+  await ctx.daemon.refuse(
+    'sources.complete',
+    new AtcError('target_forbidden', 'target local is not yours'),
+  );
+
+  picker.applyKey(Buffer.from(KEYS.ctrlR));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.render();
+
+  expect(ctx.terminal.getTextSince(mark)).not.toInclude('cannot complete ~/a');
+});
+
+test('it keeps the typed folder on tab when the selected row is the folder itself', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'github', label: 'GitHub repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+    ],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    candidates: [
+      {
+        label: 'acme-tools/widgets',
+        pick: { kind: 'git', url: 'git@github.com:acme-tools/widgets.git' },
+      },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('~/code/widgets/'));
+  ctx.clock.advance(120);
+
+  await ctx.daemon.answer('sources.complete', {
+    completions: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+      {
+        label: '~/code/widgets/docs',
+        pick: { kind: 'path', directory: '/home/ada/code/widgets/docs' },
+      },
+    ],
+  });
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(KEYS.tab));
+
+  expect(ctx.terminal.getTextSince(mark)).not.toInclude('> ~/code/widgets/docs');
+});
+
+test('it ignores tab on a typed path whose completion has not answered yet', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'github', label: 'GitHub repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+    ],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    candidates: [
+      {
+        label: 'acme-tools/widgets',
+        pick: { kind: 'git', url: 'git@github.com:acme-tools/widgets.git' },
+      },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('~/code/'));
+
+  const renders = ctx.counts.renders;
+
+  picker.applyKey(Buffer.from(KEYS.tab));
+
+  expect(ctx.counts.renders).toBe(renders);
+});
+
+test('it ignores tab when the selected row is a github row', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'github', label: 'GitHub repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+    ],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    candidates: [
+      {
+        label: 'acme-tools/widgets',
+        pick: { kind: 'git', url: 'git@github.com:acme-tools/widgets.git' },
+      },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('acme'));
+
+  const renders = ctx.counts.renders;
+
+  picker.applyKey(Buffer.from(KEYS.tab));
+
+  expect(ctx.counts.renders).toBe(renders);
+});
+
+test('it shows no tab key in the hint while a github row is selected', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'github', label: 'GitHub repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+    ],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    candidates: [
+      {
+        label: 'acme-tools/widgets',
+        pick: { kind: 'git', url: 'git@github.com:acme-tools/widgets.git' },
+      },
+    ],
+  });
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from('acme'));
+
+  expect(ctx.terminal.getTextSince(mark)).toInclude(
+    'type to filter · ⏎ select · ^r refresh · esc back',
+  );
+});
+
+test('it fills the selected directory on tab in an adopt', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open(true);
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'github', label: 'GitHub repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    candidates: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('widg'));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(KEYS.tab));
+
+  expect(ctx.terminal.getTextSince(mark)).toInclude('> ~/code/widgets/');
 });
 
 test('it shows the directory rows and the github rows together and filters both by typed text', async () => {
@@ -5113,7 +5481,7 @@ test('it keeps the selected row selected when another source listing lands', asy
     ],
   });
 
-  picker.applyKey(Buffer.from(KEYS.tab));
+  picker.applyKey(Buffer.from('acme'));
   picker.applyKey(Buffer.from(KEYS.down));
 
   const mark = ctx.terminal.countChunks();
@@ -5221,6 +5589,90 @@ test('it reads a typed path through the directory source before the git sources'
   expect(ctx.daemon.collectSent('git.probe')).toStrictEqual([]);
 });
 
+test('it drops tab complete to keep ↑↓ move in the hint row of a list of directories in the hint row, esc back included', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  const mark = ctx.terminal.countChunks();
+
+  await ctx.daemon.answer('sources.list', {
+    candidates: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+    ],
+  });
+
+  expect(ctx.terminal.getTextSince(mark)).toInclude(
+    'type to filter, or a path (/ ~ .) · ↑↓ move · ⏎ select · esc back',
+  );
+});
+
+test('it drops tab complete to keep ↑↓ move in the hint row of an adopt list in the hint row, esc back included', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open(true);
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  const mark = ctx.terminal.countChunks();
+
+  await ctx.daemon.answer('sources.list', {
+    candidates: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+    ],
+  });
+
+  expect(ctx.terminal.getTextSince(mark)).toInclude(
+    'type to filter, or a path (/ ~ .) · ↑↓ move · ⏎ select · esc back',
+  );
+});
+
 test('it fits every key of a list with a git source in the hint row, esc back included', async () => {
   const ctx = setupTest();
 
@@ -5256,7 +5708,7 @@ test('it fits every key of a list with a git source in the hint row, esc back in
   });
 
   expect(ctx.terminal.getTextSince(mark)).toInclude(
-    'type to filter · ⏎ select · ^r refresh · tab next source · esc back',
+    'type to filter · ⏎ select · ^r refresh · tab complete · esc back',
   );
 });
 
@@ -5597,4 +6049,48 @@ test('it offers the daemons that are up when a link changes while the daemon ste
 
   expect(shown).toInclude('lab');
   expect(shown).not.toInclude('box');
+});
+
+test('it spawns with the initial prompt edited at the caret after a word move', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', { source: 'dirs', scope: null, candidates: [] });
+
+  picker.applyKey(Buffer.from(KEYS.enter));
+  picker.applyKey(Buffer.from(KEYS.enter));
+  picker.applyKey(Buffer.from('fix bug typo'));
+  picker.applyKey(Buffer.from(String.fromCodePoint(KEY.ctrlW)));
+  picker.applyKey(Buffer.from(`${KEYS.esc}[1;3D`));
+  picker.applyKey(Buffer.from('the '));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(ctx.daemon.collectSent('session.spawn')).toStrictEqual([
+    expect.objectContaining({ prompt: 'fix the bug' }),
+  ]);
 });

@@ -4,7 +4,12 @@ import type { PickerFlow } from './picker-flow';
 export function applySpawnedKey(flow: PickerFlow, buf: Buffer) {
   const ctx = flow.ctx;
   const deps = flow.deps;
-  const edit = planTextEdit(buf, '', { isLeaderKey: deps.isLeaderKey, moves: false });
+
+  const edit = planTextEdit(
+    buf,
+    { value: '', caret: 0 },
+    { isLeaderKey: deps.isLeaderKey, moves: false },
+  );
 
   if (edit.kind !== 'submit' && edit.kind !== 'cancel' && edit.kind !== 'leader') {
     return;

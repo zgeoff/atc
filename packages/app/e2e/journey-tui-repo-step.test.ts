@@ -11,8 +11,8 @@ import { registerTestCleanup } from '@zgeoff/testing';
 import { createStubBin } from '@zgeoff/testing/bin';
 import { $ } from 'bun';
 import { openAgentStep } from '../src/test-utils/open-agent-step';
+import { openWorkspaceList } from '../src/test-utils/open-workspace-list';
 import { startTUIHarness } from '../src/test-utils/start-tui-harness';
-import { tabToRepoRows } from '../src/test-utils/tab-to-repo-rows';
 
 function setupTest() {
   return startTUIHarness({ createStateDB: createMigratedStateDB });
@@ -38,7 +38,7 @@ test('it spawns a session from a git repository at the commit the confirm screen
 
   await ctx.waitFor('n  new');
 
-  await tabToRepoRows(ctx);
+  await openWorkspaceList(ctx);
 
   await ctx.waitFor('gh is not signed in on the daemon host');
 
@@ -133,7 +133,7 @@ test('it filters refs by name on the ref step', async () => {
 
   await ctx.waitFor('n  new');
 
-  await tabToRepoRows(ctx);
+  await openWorkspaceList(ctx);
 
   ctx.write(`file://${fixture.upstream}${KEYS.enter}`);
 
@@ -159,7 +159,7 @@ test('it refuses an abbreviated commit id on the ref step', async () => {
 
   await ctx.waitFor('n  new');
 
-  await tabToRepoRows(ctx);
+  await openWorkspaceList(ctx);
 
   ctx.write(`file://${fixture.upstream}${KEYS.enter}`);
 
@@ -182,7 +182,7 @@ test("it lists the gh account's repositories and an owner's on request, and leav
 
   await ctx.waitFor('n  new');
 
-  await tabToRepoRows(ctx);
+  await openWorkspaceList(ctx);
 
   await ctx.waitFor('me/dots  dotfiles');
 
@@ -212,7 +212,7 @@ test('it shows a repository the daemon cannot read on the list', async () => {
 
   await ctx.waitFor('n  new');
 
-  await tabToRepoRows(ctx);
+  await openWorkspaceList(ctx);
 
   ctx.reset();
   ctx.write(`file://${join(ctx.home, 'missing.git')}${KEYS.enter}`);
@@ -307,7 +307,7 @@ test('it lists github on the one target that takes a workspace without a target 
 
   await ctx.waitFor('n  new');
 
-  await tabToRepoRows(ctx);
+  await openWorkspaceList(ctx);
 
   await ctx.waitFor('gh is not signed in on the daemon host');
 
@@ -471,7 +471,7 @@ test('it offers the other URL form after a failed probe and checks that form on 
 
   await ctx.waitFor('n  new');
 
-  await tabToRepoRows(ctx);
+  await openWorkspaceList(ctx);
 
   ctx.reset();
   ctx.write(`acme/app${KEYS.enter}`);
@@ -510,7 +510,7 @@ test('it drops a typed destination when the repository changes', async () => {
 
   await ctx.waitFor('n  new');
 
-  await tabToRepoRows(ctx);
+  await openWorkspaceList(ctx);
 
   ctx.reset();
   ctx.write(`file://${fixture.upstream}${KEYS.enter}`);

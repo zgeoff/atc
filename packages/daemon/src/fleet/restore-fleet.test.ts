@@ -5,7 +5,9 @@ import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { AgentAdapter } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
+import type { AdapterEvent } from '@atc/protocol';
 import { buildTargetIdentity, createStateStore } from '@atc/store';
+import type { TurnRecord } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { seedReadyMaterialization } from '@atc/store/test-utils/seed-ready-materialization';
@@ -118,6 +120,7 @@ test('it lists every restored session under the session id its row holds', async
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -125,6 +128,53 @@ test('it lists every restored session under the session id its row holds', async
 
   expect(restored.restored).toBe(1);
   expect(ctx.manager.sessions.map((session) => session.id)).toStrictEqual([toSessionID('s-kept')]);
+});
+
+test('it ends the open headless turn of a restored session as lost, and records the end once', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-lost'),
+      cwd: ctx.directory,
+      agentSessionID: toAgentSessionID('c-lost'),
+      turnOpen: true,
+    }),
+  ]);
+
+  const recordTurnEvent =
+    mock<(sessionID: SessionID, ev: Readonly<AdapterEvent>, turn: TurnRecord) => void>();
+
+  await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    recordTurnEvent,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  expect(ctx.manager.sessions.map((session) => session.turnEnd)).toStrictEqual([
+    {
+      kind: 'failed',
+      reason: 'process_lost',
+      detail: 'the daemon restarted during the turn',
+      usage: null,
+    },
+  ]);
+
+  expect(recordTurnEvent.mock.calls).toStrictEqual([
+    [
+      toSessionID('s-lost'),
+      {
+        kind: 'error',
+        message: 'headless turn process_lost: the daemon restarted during the turn',
+        detail: 'headless turn process_lost: the daemon restarted during the turn',
+      },
+      { turnOpen: false },
+    ],
+  ]);
 });
 
 test.each([
@@ -155,6 +205,7 @@ test.each([
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -196,6 +247,7 @@ test('it revives a listed dead session in place instead of listing its id twice'
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -269,6 +321,7 @@ test('it keeps a sub-session under the session that resumed its parent agent ses
     manager: restarted,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -345,6 +398,7 @@ test('it keeps a sub-session under a sub-session that resumed their parent agent
     manager: restarted,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -434,6 +488,7 @@ test('it restores two crossed resumes with the earlier one top-level and the lat
     manager: restarted,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -444,6 +499,154 @@ test('it restores two crossed resumes with the earlier one top-level and the lat
   expect(restored).toIncludeSameMembers([
     [resumedFirst.id, null],
     [resumedSecond.id, resumedFirst.id],
+  ]);
+});
+
+test('it starts no terminal for a session whose headless turn the restore ended as lost, and its next turn runs headless', async () => {
+  const ctx = await setupTest();
+
+  const planSpawn = mock<AgentAdapter['planSpawn']>(() => ({ bin: 'sleep', args: ['30'] }));
+  const headless = buildStubHeadlessRunner();
+
+  const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
+    fallback: buildMockAgentAdapter({ planSpawn, headlessRunner: headless.runner }),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [],
+    targets: ctx.targets,
+  });
+
+  registerTestCleanup(() => {
+    manager.detachAll();
+  });
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-lost'),
+      cwd: ctx.directory,
+      agentSessionID: toAgentSessionID('c-lost'),
+      turnOpen: true,
+    }),
+  ]);
+
+  const first = await restoreFleet({
+    manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+    retryDelaysMs: [],
+  });
+
+  await first.settled;
+
+  const second = await restoreFleet({
+    manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+    retryDelaysMs: [],
+  });
+
+  await second.settled;
+
+  const runtime = createSessionRuntime();
+
+  const started = startHeadlessTurn({
+    manager,
+    findRuntime: () => runtime,
+    sessionID: toSessionID('s-lost'),
+    prompt: 'keep going',
+    recordTurnEvent: () => {},
+    reporterSocket: join(ctx.directory, 'reporter.sock'),
+  });
+
+  expect({
+    started,
+    planSpawn: planSpawn.mock.calls.length,
+    sessions: manager.sessions.map((session) => [session.id, session.mode, session.pty]),
+    runs: headless.runs.length,
+  }).toStrictEqual({
+    started: true,
+    planSpawn: 0,
+    sessions: [[toSessionID('s-lost'), 'headless', null]],
+    runs: 1,
+  });
+});
+
+test('it records the end of a lost headless turn once across two restarts', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-lost'),
+      cwd: ctx.directory,
+      agentSessionID: toAgentSessionID('c-lost'),
+      turnOpen: true,
+    }),
+  ]);
+
+  const recordTurnEvent = (sessionID: SessionID, ev: Readonly<AdapterEvent>, turn: TurnRecord) =>
+    void ctx.store.recordTurnEvent(
+      { atcId: sessionID, event: 'HeadlessTurn', payload: {} },
+      ev,
+      1_700_000_000_000,
+      turn,
+    );
+
+  await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    recordTurnEvent,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  await waitFor(async () => {
+    const fleet = await ctx.store.loadFleet();
+
+    expect(fleet.map((entry) => entry.turnOpen)).toStrictEqual([undefined]);
+  });
+
+  const restarted = createSessionManager({
+    legacyBrokerPlaceholders: [],
+    fallback: buildMockAgentAdapter(),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [],
+    targets: ctx.targets,
+  });
+
+  registerTestCleanup(() => {
+    restarted.detachAll();
+  });
+
+  await restoreFleet({
+    manager: restarted,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    recordTurnEvent,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  const events = await ctx.store.readLatestEvents(10, null);
+
+  expect(events).toStrictEqual([
+    expect.objectContaining({
+      atcID: 's-lost',
+      kind: 'error',
+      detail: 'headless turn process_lost: the daemon restarted during the turn',
+    }),
   ]);
 });
 
@@ -484,6 +687,7 @@ test('it starts no terminal on a later restore for a session an earlier restore 
     manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -509,6 +713,7 @@ test('it starts no terminal on a later restore for a session an earlier restore 
     manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -562,6 +767,7 @@ test('it revives on a later restore a session an earlier restore left without a 
     manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -587,6 +793,7 @@ test('it revives on a later restore a session an earlier restore left without a 
     manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -640,6 +847,7 @@ test('it starts no terminal for a queued session whose headless turn starts whil
     manager,
     store: ctx.store,
     findRuntime: (id) => (id === toSessionID('s-first') ? firstRuntime : undefined),
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -734,6 +942,7 @@ test('it restores sessions stored before the providers moved into packages by ta
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -802,6 +1011,7 @@ test('it refuses a stored session whose target config revision differs from the 
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -854,6 +1064,7 @@ test('it keeps a restored session whose target changed out of the place the targ
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -912,6 +1123,7 @@ test('it restores a stored session on its own target config revision after anoth
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -972,6 +1184,7 @@ test('it restores the fleet with no terminal for each session whose agent is not
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 50,
@@ -1046,6 +1259,7 @@ test('it logs a later session whose revive fails and leaves it without a termina
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 50,
@@ -1126,6 +1340,7 @@ test('it logs a first session whose revive fails with a plain error and still re
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 50,
@@ -1226,6 +1441,7 @@ test("it lists the plugin refusal of a session on a remote target once its agent
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -1324,6 +1540,7 @@ test("it lists the plugin refusal of a local session whose agent's configured pl
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -1405,6 +1622,7 @@ test('it lists a session as headless with the broker refusal once its agent take
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -1477,6 +1695,7 @@ test('it lists and logs the refusal of a session whose remote VM refuses it with
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 50,
@@ -1540,6 +1759,7 @@ test('it revives a session on a later try once its remote VM stops refusing it',
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 50,
@@ -1607,6 +1827,7 @@ test('it waits for the last session a round started to boot before a retry start
     manager,
     store: ctx.store,
     findRuntime: (id) => (id === 's-booting' ? runtime : undefined),
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -1682,6 +1903,7 @@ test('it leaves stopped a refused session a caller stops while its retry readies
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -1755,6 +1977,7 @@ test('it leaves stopped a session a caller stops while a try its remote VM then 
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -1826,6 +2049,7 @@ test('it revives on a later restore a session an earlier restore left without a 
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 50,
@@ -1838,6 +2062,7 @@ test('it revives on a later restore a session an earlier restore left without a 
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 50,
@@ -1887,6 +2112,7 @@ test('it never adopts a terminal for a live headless run a later restore finds l
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 50,
@@ -1907,6 +2133,7 @@ test('it never adopts a terminal for a live headless run a later restore finds l
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 50,
@@ -1962,6 +2189,7 @@ test('it restores and persists a live legacy cloud session after an image change
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -2036,6 +2264,7 @@ test('it keeps a cloud session usable after the image changes under a versioned 
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -2095,6 +2324,7 @@ test('it leaves a missing legacy remote VM refused instead of creating a replace
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -2156,6 +2386,7 @@ test('it restores a listed legacy session when its remote VM becomes reachable o
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -2171,6 +2402,7 @@ test('it restores a listed legacy session when its remote VM becomes reachable o
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -2229,6 +2461,7 @@ test('it lists the adoption refusal in place of a stale binding refusal once the
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -2243,6 +2476,7 @@ test('it lists the adoption refusal in place of a stale binding refusal once the
     manager,
     store: ctx.store,
     findRuntime: () => {},
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -2295,6 +2529,7 @@ test('it starts no harness once the daemon stopped before the restore began', as
     manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -2345,6 +2580,7 @@ test('it starts no harness once the daemon stops while the first one starts', as
     manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -2403,6 +2639,7 @@ test('it starts no harness for a queued session once the daemon stops during its
     manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -2487,6 +2724,7 @@ test('it starts every local session while a remote session queued before them wa
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: (id) => runtimes.get(id),
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 15_000,
@@ -2568,6 +2806,7 @@ test('it starts each of ten local sessions a second after the one before while t
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: (id) => runtimes.get(id),
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 15_000,
@@ -2634,6 +2873,7 @@ test('it starts every local session while the remote host of a session queued be
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 15_000,
@@ -2698,6 +2938,7 @@ test('it retries a refused local session while a remote session queued before it
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 15_000,
@@ -2762,6 +3003,7 @@ test.each([
       manager: ctx.manager,
       store: ctx.store,
       findRuntime: ctx.findRuntime,
+      recordTurnEvent: () => {},
       cols: 80,
       rows: 24,
       capMs: 0,
@@ -2815,6 +3057,7 @@ test('it revives a remote session saved mid-turn as done when its host starts a 
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -2872,6 +3115,7 @@ test('it starts the next remote session once the one before it attaches to an ag
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: (id) => runtimes.get(id),
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 15_000,
@@ -2927,6 +3171,7 @@ test('it starts the next remote session once the harness start of the one before
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: (id) => runtimes.get(id),
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 15_000,
@@ -2967,6 +3212,7 @@ test('it counts in the report a start that arrives after its boot cap passed', a
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: (id) => runtimes.get(id),
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 1000,
@@ -3023,6 +3269,7 @@ test('it reports the start a session had when its boot wait ended, not one from 
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: (id) => runtimes.get(id),
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 15_000,
@@ -3110,6 +3357,7 @@ test('it keeps the start a local session had in the restore when it restarts bef
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: (id) => runtimes.get(id),
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 15_000,
@@ -3189,6 +3437,7 @@ test("it keeps the start of a lane's last session when it restarts before the ot
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: (id) => (id === toSessionID('s-local') ? runtime : undefined),
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 15_000,
@@ -3230,6 +3479,7 @@ test('it logs the report for a restore that starts no terminal', async () => {
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 15_000,
@@ -3288,6 +3538,7 @@ test("it logs each lane's terminals, attaches, and starts, with the time from th
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: (id) => runtimes.get(id),
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 15_000,
@@ -3330,6 +3581,7 @@ test('it settles without waiting for the last session to boot, and logs the repo
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: (id) => (id === toSessionID('s-last') ? runtime : undefined),
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 15_000,
@@ -3408,6 +3660,7 @@ test('it boots a local sub-session of a remote session after its parent, in the 
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 15_000,
@@ -3484,6 +3737,7 @@ test('it lists a session whose host lost its harness as exited with the message 
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -3543,6 +3797,7 @@ test('it changes nothing for a host whose harness fates cannot be read', async (
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -3584,6 +3839,7 @@ test('it restores the rest of the fleet past a row whose repository cannot be re
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -3619,6 +3875,7 @@ test('it forgets an exited session restored on a target the daemon cannot use', 
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -3646,6 +3903,7 @@ test('it lists a restored exited worktree session under the worktree itself', as
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -3672,6 +3930,7 @@ test('it regroups a revived exited worktree session under its repository', async
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -3722,6 +3981,7 @@ test('it lists one local session after a local spawn resumes the agent session o
     manager: restarted,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -3764,6 +4024,7 @@ test('it keeps every stored fleet row restorable when a spawn writes the fleet b
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -3819,6 +4080,7 @@ test('it keeps every stored fleet row when a rename and a deliberate kill write 
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,
@@ -3857,6 +4119,7 @@ test('it queues no message for the sessions it restores', async () => {
     manager: ctx.manager,
     store: ctx.store,
     findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
     cols: 80,
     rows: 24,
     capMs: 0,

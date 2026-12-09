@@ -25,7 +25,7 @@ export function buildDirsSource(services: DirsSourceServices): SourceProvider {
 
       for (const directory of [
         ...(await request.readSpawnDirs()),
-        ...readRootDirs(services.roots),
+        ...(await readRootDirs(services.roots)),
         ...(await services.readZoxideDirs()),
       ]) {
         if (!seen.has(directory) && existsSync(directory)) {

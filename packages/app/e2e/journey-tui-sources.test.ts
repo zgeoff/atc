@@ -50,7 +50,7 @@ test('it keeps paths and slash filters in the one list', async () => {
   expect(ctx.read()).toInclude('spawn: workspace');
 });
 
-test('it moves tab to the next source with rows and wraps to the directories', async () => {
+test('it leaves shift+tab unbound in the workspace list', async () => {
   const ctx = setupTest();
 
   createStubBin(join(ctx.home, 'bin'), 'gh', { script: buildStubSignedOutGH() });
@@ -66,17 +66,23 @@ test('it moves tab to the next source with rows and wraps to the directories', a
 
   await ctx.waitFor('spawn: workspace');
 
-  expect(ctx.read()).toInclude(' · tab next source');
+  expect(ctx.read()).toInclude('\u001B[7m~');
 
   ctx.reset();
-  ctx.write(KEYS.tab);
+  ctx.write(KEYS.down);
 
-  await ctx.waitFor('\u001B[7mgithub:');
+  await ctx.waitFor('\u001B[7m');
 
+  expect(ctx.read()).not.toInclude('\u001B[7m~');
+
+  // Shift+Tab sends no letter into the field and moves no row: Up lands on the first row again.
   ctx.reset();
-  ctx.write(KEYS.tab);
+  ctx.write(KEYS.shiftTab);
+  ctx.write(KEYS.up);
 
-  await ctx.waitFor('\u001B[7m~  ');
+  await ctx.waitFor('\u001B[7m~');
+
+  expect(ctx.read()).not.toInclude('[Z');
 });
 
 test('it keeps a pasted git URL in the one list as typed text', async () => {
@@ -132,12 +138,12 @@ test('it drives a source from its candidates to the confirm screen', async () =>
   await ctx.waitFor('spawn: workspace');
 
   ctx.reset();
-  ctx.write(KEYS.tab);
+  ctx.write('github');
 
   await ctx.waitFor('\u001B[7mgithub:me/dots  dotfiles');
 
   ctx.reset();
-  ctx.write(`acme/${KEYS.enter}`);
+  ctx.write(`${KEYS.ctrlU}acme/${KEYS.enter}`);
 
   await ctx.waitFor('\u001B[7mgithub:acme/app  private');
 

@@ -1,10 +1,13 @@
 import type { AgentID } from '@atc/core';
+import type { AdapterEvent } from '@atc/protocol';
+import type { HookEvent } from '@atc/protocol/session';
 import type {
   AgentSessionID,
   DaemonID,
   GrantScope,
   SessionID,
   SessionWorkspace,
+  TurnUsage,
 } from '@atcx/contract';
 
 export interface FleetEntry {
@@ -65,6 +68,11 @@ export interface FleetEntry {
   readonly logReportTaken?: true;
 
   readonly trustedRoot?: string;
+
+  // Set while the session's headless turn has no end, so a restore ends it as lost.
+  readonly turnOpen?: true;
+
+  readonly priorTotals?: TurnUsage;
 }
 
 export interface FleetStore {
@@ -76,9 +84,23 @@ export interface FleetStore {
   ) => Promise<void>;
   readonly updateFleetEntry: (sessionID: SessionID, fields: FleetEntryUpdate) => Promise<void>;
 
+  // Records a headless turn's start or end event and its turn fields in one transaction, so a
+  // crash keeps both or neither. A row another daemon owns keeps its fields; the event still lands.
+  readonly recordTurnEvent: (
+    hookEvent: HookEvent,
+    ev: Readonly<AdapterEvent>,
+    at: number,
+    turn: TurnRecord,
+  ) => Promise<void>;
+
   readonly readAgentSessionHolders: (
     agentSessionID: AgentSessionID,
   ) => Promise<AgentSessionHolder[]>;
+}
+
+export interface TurnRecord {
+  readonly turnOpen: boolean;
+  readonly priorTotals?: TurnUsage;
 }
 
 export interface AgentSessionHolder {

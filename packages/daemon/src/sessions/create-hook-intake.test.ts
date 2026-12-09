@@ -1910,7 +1910,7 @@ test('it records a headless turn in the trail under a synthetic event', async ()
     rows: 24,
   });
 
-  ctx.hooks.recordHeadlessTurnEvent(session.id, { kind: 'done' });
+  ctx.hooks.recordHeadlessTurnEvent(session.id, { kind: 'done' }, { turnOpen: false });
 
   await waitFor(async () => {
     const rows = await ctx.store.readLatestEvents(10, null);

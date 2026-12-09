@@ -60,6 +60,7 @@ async function setupTest() {
     store,
     clock: buildStubClock(1_000_000),
     findRuntime: (id) => runtimes.get(id),
+    recordTurnEvent: () => {},
     capMs: 30_000,
     isStopped: () => false,
     onRestoreSettled,

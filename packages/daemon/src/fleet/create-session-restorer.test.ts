@@ -19,7 +19,12 @@ interface SetupConfig {
 
 function setupTest(config: SetupConfig) {
   const callbacks = { onEvent: mock<() => void>(), getClock: () => systemClock };
-  const fleet = { emitChange: mock<() => void>(), writeStatus: mock<() => void>() };
+
+  const fleet = {
+    emitChange: mock<() => void>(),
+    writeStatus: mock<() => void>(),
+    tryUpdateFleetEntry: mock(() => Promise.resolve(true)),
+  };
 
   const registry = createSessionRegistry({
     fallback: null,

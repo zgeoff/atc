@@ -22,6 +22,7 @@ import { createCodexAdapter } from '@atc/harness-codex';
 import type { AgentAdapter } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
+import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
 import { openRawDaemonClient as openDaemonClient } from '@atc/protocol/test-utils/open-raw-daemon-client';
 import { spawnNamedSession } from '@atc/protocol/test-utils/spawn-named-session';
 import { subscribeToSocketLines } from '@atc/protocol/test-utils/subscribe-to-socket-lines';
@@ -2965,7 +2966,12 @@ test("it records a headless turn's finish in the event trail", async () => {
 
   const run = await ctx.waitForRun(0);
 
-  run.events.onDone('all green');
+  run.events.onEnd({
+    kind: 'result',
+    result: 'all green',
+    output: null,
+    usage: buildMockTurnUsage(),
+  });
 
   const finished = await ctx.daemon.client.sendRequest('events.read', {
     cursor: started['cursor'],
@@ -2975,6 +2981,90 @@ test("it records a headless turn's finish in the event trail", async () => {
   expect(finished['events']).toStrictEqual([
     expect.objectContaining({ session: sessionID, kind: 'done', detail: 'all green' }),
   ]);
+});
+
+test('it ends the running turn of a killed headless session as stopped, and keeps the session exited', async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+  const empty = await ctx.daemon.client.sendRequest('events.read', {});
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'keep going',
+  });
+
+  ctx.scheduler.runTimer(4000);
+
+  const started = await ctx.daemon.client.sendRequest('events.read', {
+    cursor: empty['cursor'],
+    waitMs: 5000,
+  });
+
+  const run = await ctx.waitForRun(0);
+
+  await ctx.daemon.client.sendRequest('session.kill', { session: sessionID, stopOnly: true });
+
+  const stopped = await ctx.daemon.client.sendRequest('events.read', {
+    cursor: started['cursor'],
+    waitMs: 5000,
+  });
+
+  const listed = await ctx.daemon.client.sendRequest('session.list');
+
+  expect({ events: stopped['events'], runStopped: run.stopped }).toStrictEqual({
+    events: [
+      expect.objectContaining({
+        session: sessionID,
+        kind: 'error',
+        detail: 'headless turn stopped: the turn was stopped',
+      }),
+    ],
+    runStopped: true,
+  });
+
+  expect(listed).toMatchObject({ sessions: [{ id: sessionID, state: 'exited' }] });
+});
+
+test('it ends the running turn of a headless session that a kill removes as stopped', async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+  const empty = await ctx.daemon.client.sendRequest('events.read', {});
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'keep going',
+  });
+
+  ctx.scheduler.runTimer(4000);
+
+  const started = await ctx.daemon.client.sendRequest('events.read', {
+    cursor: empty['cursor'],
+    waitMs: 5000,
+  });
+
+  const run = await ctx.waitForRun(0);
+
+  await ctx.daemon.client.sendRequest('session.kill', { session: sessionID });
+
+  const stopped = await ctx.daemon.client.sendRequest('events.read', {
+    cursor: started['cursor'],
+    waitMs: 5000,
+  });
+
+  const listed = await ctx.daemon.client.sendRequest('session.list');
+
+  expect({ events: stopped['events'], runStopped: run.stopped }).toStrictEqual({
+    events: [
+      expect.objectContaining({
+        session: sessionID,
+        kind: 'error',
+        detail: 'headless turn stopped: the turn was stopped',
+      }),
+    ],
+    runStopped: true,
+  });
+
+  expect(listed).toMatchObject({ sessions: [] });
 });
 
 test("it exports a Claude session's log, subagent logs and tool results, and none of Claude's own files", async () => {

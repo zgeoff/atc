@@ -130,7 +130,7 @@ test("it runs a headless turn through the gateway's binary and settings file und
     },
   );
 
-  const events = { onOutput: () => {}, onDone: () => {}, onFailed: () => {} };
+  const events = { onOutput: () => {}, onEnd: () => {} };
 
   adapter.headlessRunner?.(
     { cwd: '/tmp', prompt: 'go', reporterSocket: '/run/atc/atc.sock' },
@@ -238,7 +238,7 @@ test("it runs a headless turn under the permission mode the gateway's settings d
     },
   );
 
-  const events = { onOutput: () => {}, onDone: () => {}, onFailed: () => {} };
+  const events = { onOutput: () => {}, onEnd: () => {} };
 
   adapter.headlessRunner?.(
     { cwd: '/tmp', prompt: 'go', reporterSocket: '/run/atc/atc.sock' },
@@ -280,7 +280,7 @@ test("it runs a headless turn under a gateway's explicit permission-mode argumen
     },
   );
 
-  const events = { onOutput: () => {}, onDone: () => {}, onFailed: () => {} };
+  const events = { onOutput: () => {}, onEnd: () => {} };
 
   adapter.headlessRunner?.(
     { cwd: '/tmp', prompt: 'go', reporterSocket: '/run/atc/atc.sock' },
@@ -461,7 +461,7 @@ test("it runs a headless turn with a gateway's configured plugin folders before 
     },
   );
 
-  const events = { onOutput: () => {}, onDone: () => {}, onFailed: () => {} };
+  const events = { onOutput: () => {}, onEnd: () => {} };
 
   adapter.headlessRunner?.(
     {
@@ -514,7 +514,7 @@ test("it runs a headless turn with the gateway's settings file, its permission h
     },
   );
 
-  const events = { onOutput: () => {}, onDone: () => {}, onFailed: () => {} };
+  const events = { onOutput: () => {}, onEnd: () => {} };
 
   adapter.headlessRunner?.(
     { cwd: '/tmp', prompt: 'go', reporterSocket: '/run/atc/atc.sock' },
@@ -994,7 +994,7 @@ test("it runs a headless turn of a gateway with auth and a credential helper thr
     },
   );
 
-  const events = { onOutput: () => {}, onDone: () => {}, onFailed: () => {} };
+  const events = { onOutput: () => {}, onEnd: () => {} };
 
   adapter.headlessRunner?.(
     { cwd: '/tmp', prompt: 'go', reporterSocket: '/run/atc/atc.sock' },

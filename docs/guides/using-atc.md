@@ -25,6 +25,17 @@ Press `n` to spawn a session: pick a daemon when
 repository, give it a name, and type a first prompt if you have one. The session takes the whole
 screen, and you work in it as you would in a plain terminal.
 
+Each text field of the picker, such as the name or the first prompt, takes these keys:
+
+| Key                    | Action                                    |
+| ---------------------- | ----------------------------------------- |
+| `←`, `→`               | move the cursor one character             |
+| `Option-←`, `Option-→` | move the cursor one word (`Alt` on Linux) |
+| `Ctrl-W`               | delete the word before the cursor         |
+| `Ctrl-U`               | clear the field                           |
+
+A word ends at a space or a `/`, so `Ctrl-W` on `~/repos/atc/` leaves `~/repos/`.
+
 The agent picker lists each agent that some target can start, either because the daemon finds its
 binary or because a remote target runs it. The picker opens only when it lists more than one agent.
 
@@ -38,12 +49,15 @@ source lists, the list shows the grey row `<source id>: listing…` in place of 
 daemon that offers no source gets a refusal in place of a list, as the
 [sources guide](./configuration/workspaces.md#sources) describes.
 
-Typed text filters every row of the list. `Tab` moves the selection to the next source's first row,
-or, while you type, to that source's best match, and wraps from the last source to the first. A
-typed path, one that starts with `/`, `~` or `.`, lists only the directories it completes to, as a
-shell does. Enter on a directory opens the name step. Enter on a repository opens the target step
-when more than one target takes a workspace, and then the ref step. Esc on the target step returns
-to the list with the repository still selected.
+Typed text fuzzy-matches every row of the list, the source name in a repository row included. Type
+`github` to narrow the list to the GitHub rows and any local directory whose path also matches. No
+key jumps between sources. A typed path, one that starts with `/`, `~` or `.`, lists only the
+directories it completes to, as a shell does. Press `Tab` on a directory row to put that directory
+in the input with a `/` at the end, so the list shows what is inside it. On the folder you typed,
+which heads the list, `Tab` does nothing. It does nothing on any other row either, and neither does
+`Shift+Tab`, which the agents use to change their own mode. Enter on a directory opens the name
+step. Enter on a repository opens the target step when more than one target takes a workspace, and
+then the ref step. Esc on the target step returns to the list with the repository still selected.
 
 The GitHub rows hold up to 500 repositories that your `gh` account can access, the most recently
 pushed first: your own repositories, and the ones you reach as a collaborator or an organization

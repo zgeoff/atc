@@ -7,8 +7,8 @@ import { buildStubSignedOutGH } from '@atc/source-github/test-utils/build-stub-s
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { createStubBin } from '@zgeoff/testing/bin';
 import { $ } from 'bun';
+import { openWorkspaceList } from '../src/test-utils/open-workspace-list';
 import { startTUIHarness } from '../src/test-utils/start-tui-harness';
-import { tabToRepoRows } from '../src/test-utils/tab-to-repo-rows';
 
 async function setupTest() {
   const tui = startTUIHarness({ createStateDB: createMigratedStateDB });
@@ -56,7 +56,7 @@ test('it returns a spawn into an existing destination to the confirm screen with
 
   await ctx.waitFor('n  new');
 
-  await tabToRepoRows(ctx);
+  await openWorkspaceList(ctx);
 
   ctx.write(`file://${ctx.fixture.upstream}${KEYS.enter}`);
 
@@ -106,7 +106,7 @@ test('it returns a spawn whose clone fails to the list', async () => {
 
   await ctx.waitFor('n  new');
 
-  await tabToRepoRows(ctx);
+  await openWorkspaceList(ctx);
 
   ctx.write(`file://${ctx.fixture.upstream}${KEYS.enter}`);
 
@@ -141,7 +141,7 @@ test('it returns a spawn whose commit left the upstream to the ref step with the
 
   await ctx.waitFor('n  new');
 
-  await tabToRepoRows(ctx);
+  await openWorkspaceList(ctx);
 
   ctx.write(`file://${ctx.fixture.upstream}${KEYS.enter}`);
 

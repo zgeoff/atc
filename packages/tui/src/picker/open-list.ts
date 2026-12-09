@@ -3,6 +3,7 @@ import { buildWorkspaceDestination, formatHomePath } from '@atc/core';
 import type { SourceEntry, SourceInterpretation } from '@atcx/contract';
 import { match } from 'ts-pattern';
 import { resolveWorkspaceRoot } from '../client/resolve-workspace-root';
+import { buildTextField } from '../terminal/key';
 import {
   buildClientCwdParam,
   buildListingKey,
@@ -100,7 +101,7 @@ export function openList(flow: PickerFlow) {
   ctx.listMark = null;
   ctx.sourceIndex = -1;
   ctx.alternateURL = null;
-  ctx.input = '';
+  ctx.input = buildTextField('');
   ctx.selected = 0;
   ctx.step = 'list';
 
@@ -275,7 +276,7 @@ export function openListAgain(flow: PickerFlow) {
   const mark = ctx.listMark;
 
   ctx.step = 'list';
-  ctx.input = mark?.input ?? '';
+  ctx.input = buildTextField(mark?.input ?? '');
   ctx.alternateURL = null;
   ctx.selected = getListItemIndex(collectListItems(ctx), mark ?? { sourceID: null, label: null });
 
@@ -318,7 +319,7 @@ export function openTargetStep(flow: PickerFlow): boolean {
     ctx.targets.findIndex((target) => target.id === preferred?.id),
   );
 
-  ctx.input = '';
+  ctx.input = buildTextField('');
   ctx.step = 'target';
 
   return true;
@@ -328,7 +329,10 @@ export function openRefStep(flow: PickerFlow) {
   const ctx = flow.ctx;
 
   ctx.step = 'ref';
-  ctx.input = ctx.ref === null ? '' : (ctx.ref.ref ?? ctx.ref.sha);
+
+  const chosen = ctx.ref === null ? '' : (ctx.ref.ref ?? ctx.ref.sha);
+
+  ctx.input = buildTextField(chosen);
   ctx.selected = 0;
 }
 
@@ -368,7 +372,7 @@ export function openConfirmStep(flow: PickerFlow) {
     }
   }
 
-  ctx.input = buildDestination(ctx);
+  ctx.input = buildTextField(buildDestination(ctx));
 }
 
 export function applyDir(flow: PickerFlow, index: number, directory: string) {
@@ -376,7 +380,7 @@ export function applyDir(flow: PickerFlow, index: number, directory: string) {
 
   ctx.sourceIndex = index;
   ctx.directory = directory;
-  ctx.input = '';
+  ctx.input = buildTextField('');
 
   if (!openTargetStep(flow)) {
     ctx.step = 'name';
@@ -406,7 +410,7 @@ export function applyReading(
 
       listSource(flow, index, browse.scope);
 
-      ctx.input = '';
+      ctx.input = buildTextField('');
       ctx.selected = getListItemIndex(collectListItems(ctx), { sourceID, label: null });
 
       renderFlow(flow, true);

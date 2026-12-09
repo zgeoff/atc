@@ -269,6 +269,23 @@ test('#parseConfig loads exactly the sources a sources map holds, in its order, 
   });
 });
 
+test('#parseConfig expands a leading tilde in a dirs root that holds a glob pattern', () => {
+  const config = parseConfig(
+    buildStubHarnessPlugins(),
+    { sources: { dirs: { roots: ['~/projects/*/.worktrees/*', '~/wt/*/*/'] } } },
+    '/c.json',
+    { home: '/home/someone' },
+  );
+
+  expect(config.sources).toStrictEqual([
+    {
+      id: 'dirs',
+      kind: 'dirs',
+      roots: ['/home/someone/projects/*/.worktrees/*', '/home/someone/wt/*/*'],
+    },
+  ]);
+});
+
 test('#parseConfig offers no source for an empty sources map', () => {
   const config = parseConfig(buildStubHarnessPlugins(), { sources: {} });
 

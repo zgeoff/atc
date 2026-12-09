@@ -1,6 +1,7 @@
 import { match } from 'ts-pattern';
-import { KEY, planTextEdit } from '../terminal/key';
+import { KEY, buildTextField, planTextEdit } from '../terminal/key';
 import type { TextEdit } from '../terminal/key';
+import { splitKeys } from '../terminal/split-keys';
 import { applyConfirmCancel, applyConfirmSubmit } from './apply-confirm-submit';
 import { applyAgentCancel, applyDaemonCancel, applyDaemonSubmit } from './apply-daemon-submit';
 import {
@@ -18,9 +19,39 @@ import { applyAgentSubmit } from './open-agent-menu';
 import { quitFlow, refreshListings, renderFlow } from './open-list';
 import type { PickerFlow } from './picker-flow';
 
+// Keys typed fast arrive as one chunk. A tab inside it still completes, after the keys before it
+// and before the keys after it.
 export function applyPickerKey(flow: PickerFlow, buf: Buffer) {
+  let run: Buffer[] = [];
+
+  for (const key of splitKeys(buf)) {
+    if (!isTab(key)) {
+      run.push(key);
+      continue;
+    }
+
+    if (run.length > 0) {
+      applyPickerChunk(flow, Buffer.concat(run));
+
+      run = [];
+    }
+
+    applyPickerChunk(flow, key);
+  }
+
+  if (run.length > 0) {
+    applyPickerChunk(flow, Buffer.concat(run));
+  }
+}
+
+function isTab(buf: Buffer): boolean {
+  return buf.length === 1 && buf[0] === KEY.tab;
+}
+
+function applyPickerChunk(flow: PickerFlow, buf: Buffer) {
   const ctx = flow.ctx;
   const deps = flow.deps;
+  const priorRefusal = ctx.refusal;
 
   ctx.refusal = null;
 
@@ -39,6 +70,11 @@ export function applyPickerKey(flow: PickerFlow, buf: Buffer) {
       ctx.step === 'ref' ||
       ctx.step === 'target',
   });
+
+  // A key that changes nothing leaves a failure message on screen.
+  if (edit.kind === 'none' && !isTab(buf)) {
+    ctx.refusal = priorRefusal;
+  }
 
   if (ctx.pending !== null) {
     if (edit.kind === 'cancel') {
@@ -59,15 +95,17 @@ export function applyPickerKey(flow: PickerFlow, buf: Buffer) {
     return;
   }
 
-  if (buf.length === 1 && buf[0] === KEY.tab) {
-    if (!ctx.resume && ctx.step === 'list') {
-      applyListTab(flow);
+  if (isTab(buf)) {
+    if (ctx.step !== 'list' || !applyListTab(flow)) {
+      ctx.refusal = priorRefusal;
     }
 
     return;
   }
 
   if (ctx.step === 'list' && edit.kind !== 'leader' && buf.length === 1 && buf[0] === KEY.ctrlR) {
+    ctx.refusal = null;
+
     refreshListings(flow);
 
     return;
@@ -108,7 +146,7 @@ function applyEdit(flow: PickerFlow, edit: TextEdit) {
       quitFlow(flow);
     })
     .with({ kind: 'submit' }, (submit) => {
-      ctx.input = submit.value;
+      ctx.input = buildTextField(submit.value);
 
       applySubmit(flow);
     })
@@ -118,7 +156,7 @@ function applyEdit(flow: PickerFlow, edit: TextEdit) {
       renderFlow(flow);
     })
     .with({ kind: 'input' }, (input) => {
-      applyInput(flow, input.value);
+      applyInput(flow, input.value, input.caret);
     })
     .exhaustive();
 }
@@ -140,17 +178,17 @@ function applyCancel(flow: PickerFlow) {
       applyRefCancel(flow);
     })
     .with('target', () => {
-      ctx.input = '';
+      ctx.input = buildTextField('');
 
       applyTargetCancel(flow);
     })
     .with('confirm', () => {
-      ctx.input = '';
+      ctx.input = buildTextField('');
 
       applyConfirmCancel(flow);
     })
     .with('name', () => {
-      ctx.input = '';
+      ctx.input = buildTextField('');
 
       applyNameCancel(flow);
     })
@@ -189,7 +227,7 @@ function applySubmit(flow: PickerFlow) {
     .exhaustive();
 }
 
-function applyInput(flow: PickerFlow, value: string) {
+function applyInput(flow: PickerFlow, value: string, caret: number) {
   const ctx = flow.ctx;
 
   if (ctx.step === 'target') {
@@ -198,7 +236,16 @@ function applyInput(flow: PickerFlow, value: string) {
     return;
   }
 
-  ctx.input = value;
+  const textChanged = value !== ctx.input.value;
+
+  ctx.input = { value, caret };
+
+  // A caret move keeps the text, so the list keeps its filter and its selection.
+  if (!textChanged) {
+    renderFlow(flow);
+
+    return;
+  }
 
   if (ctx.step === 'list') {
     applyListInput(flow, value);

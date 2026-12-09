@@ -95,7 +95,7 @@
           // the Sprites SDK's client, which only the port's adapter loads
           "sprites-sdk-files": ["packages/execution/sprites/src/port/create-sprites-api-port.ts"],
           "claude-sdk-files": [
-            "packages/harnesses/claude/src/headless/{build-claude-query-options,render-sdk-message,start-claude-headless-run}.ts"
+            "packages/harnesses/claude/src/headless/{build-claude-query-options,pick-result-end,render-sdk-message,start-claude-headless-run}.ts"
           ],
           // the lock library the Claude config lock is checked against
           "config-lock-check": [

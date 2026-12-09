@@ -121,7 +121,10 @@ function pickKind(id: string, kind: unknown): SourceKind | { readonly problem: s
 function buildEntrySchemas(id: string, home: string) {
   return {
     dirs: z
-      .strictObject({ kind: z.unknown().optional(), roots: z.array(z.string().min(1)).default([]) })
+      .strictObject({
+        kind: z.unknown().optional(),
+        roots: z.array(z.string().min(1).superRefine(collectRootProblems)).default([]),
+      })
       .transform((fields): SourceEntry => ({
         id,
         kind: 'dirs',
@@ -145,6 +148,24 @@ function buildEntrySchemas(id: string, home: string) {
   } satisfies Record<SourceKind, z.ZodType<SourceEntry>>;
 }
 
+// Each segment of a roots pattern matches one folder level, so a pattern that spans levels is
+// refused with the roots to write in its place.
+function collectRootProblems(root: string, ctx: z.core.$RefinementCtx<string>) {
+  if (root.split('/').includes('**')) {
+    ctx.addIssue({
+      code: 'custom',
+      message: `roots entry ${root} uses **; name each level as its own root, such as ~/projects/* and ~/projects/*/*`,
+    });
+  }
+
+  if (/\{[^}]*\//u.test(root)) {
+    ctx.addIssue({
+      code: 'custom',
+      message: `roots entry ${root} has a / inside {}; write each path as its own root`,
+    });
+  }
+}
+
 const FIELD_PROBLEMS: Readonly<Record<string, string>> = {
   roots: 'roots must be an array of non-empty strings',
   owner: 'owner is not a GitHub account or organization',
@@ -163,6 +184,8 @@ function collectIssueProblems(kind: SourceKind, issues: readonly z.core.$ZodIssu
 
         problems.add(problem);
       }
+    } else if (issue.code === 'custom') {
+      problems.add(issue.message);
     } else {
       const field = String(issue.path[0]);
 

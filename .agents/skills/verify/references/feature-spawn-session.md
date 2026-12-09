@@ -12,7 +12,11 @@ daemon.
 - Spawn picker: the steps `spawn: workspace`, `spawn: name` and `spawn: initial prompt`. With one
   agent installed, the picker skips the agent step. Esc goes back a step.
 - Workspace list: the TUI's own folder first, shown as `~`, then folders the daemon's sources offer.
-  Typed text filters the list, and a typed path lists the folders it completes to.
+  Typed text filters the list, and a typed path lists the folders it completes to. `Tab` on a row
+  fills its path into the input, such as `~/`, `Shift+Tab` changes nothing, and `Ctrl-U` clears the
+  input.
+- Caret: in the workspace and name fields, the left and right arrows move the caret, so typed text
+  lands where it sits.
 - First prompt: the text reaches the agent as its last argument. Enter on an empty prompt starts the
   agent with none.
 - Attached session: the agent's screen fills the terminal, with the fleet bar on the last row. Typed
@@ -27,20 +31,33 @@ daemon.
 
 ## How to drive it
 
-Start the TUI and open the picker:
+Start the TUI, open the picker, fill the workspace with `Tab`, then clear it:
 
 ```wringer
 bun verify terminal start atc
 bun verify terminal wait --text 'n  new'
 bun verify terminal press n
 bun verify terminal wait --text 'spawn: workspace'
+bun verify terminal press tab
+bun verify terminal wait --text '> ~/'
+bun verify terminal press ctrl+u
 ```
 
-Press Enter to pick `~`, wait for `spawn: name`, type a `wv-` name, and press Enter. At
-`spawn: initial prompt`, type a prompt with `terminal type`, press Enter, and wait for
-`FAKE_CLAUDE_UP`: the stand-in's line, which ends with the prompt. Type a line and press Enter, and
-wait for `GOT:` and the line. Go home with `ctrl+space`, then `i`. Read the session's stored row
-before and after:
+Press Enter to pick `~`, then type a name, move the caret back two places and type inside it:
+
+```wringer
+bun verify terminal press enter
+bun verify terminal wait --text 'spawn: name'
+bun verify terminal type --text wv-spawn
+bun verify terminal press left left
+bun verify terminal type --text X
+bun verify terminal wait --text '> wv-spaXwn'
+```
+
+Clear the name with `ctrl+u`, type `wv-spawn`, and press Enter. At `spawn: initial prompt`, type a
+prompt with `terminal type`, press Enter, and wait for `FAKE_CLAUDE_UP`: the stand-in's line, which
+ends with the prompt. Type a line and press Enter, and wait for `GOT:` and the line. Go home with
+`ctrl+space`, then `i`. Read the session's stored row before and after:
 
 ```wringer
 bun verify db query "select name, agent, exited from fleet where name = 'wv-spawn'"

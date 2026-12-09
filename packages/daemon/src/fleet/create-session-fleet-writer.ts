@@ -96,6 +96,8 @@ export function createSessionFleetWriter(deps: SessionFleetWriterDeps): SessionF
           : { logAgentSessionID: session.logAgentSessionID }),
         ...(session.logReportTaken === true ? { logReportTaken: true as const } : {}),
         ...(session.trustedRoot === undefined ? {} : { trustedRoot: session.trustedRoot }),
+        ...(session.turnEnd === null ? { turnOpen: true as const } : {}),
+        ...(session.priorTotals === undefined ? {} : { priorTotals: session.priorTotals }),
       });
     }
 

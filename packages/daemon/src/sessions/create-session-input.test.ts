@@ -184,7 +184,7 @@ test('it refuses input for a headless session whose turn still runs', async () =
 
   invariant(runtime);
 
-  runtime.headlessRun = { stop: () => {} };
+  runtime.headlessRun = { stop: () => {}, abandon: () => {} };
 
   const written = ctx.input.writeSessionInput(session.id, 'run the linter');
 

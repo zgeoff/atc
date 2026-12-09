@@ -25,7 +25,7 @@ export function buildPickerContext(
     daemons: [],
     sources: [],
     sourceIndex: -1,
-    input: '',
+    input: { value: '', caret: 0 },
     selected: 0,
     picks: [],
     listedAgents: [],

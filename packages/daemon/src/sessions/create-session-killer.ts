@@ -243,6 +243,12 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
           );
         }
 
+        // The kill ends a running headless turn as stopped while the session is still listed, so
+        // its end reaches the trail before the session leaves.
+        if (session.mode === 'headless' && session.turnEnd === null) {
+          killTerminal(session);
+        }
+
         removeWithChildren(session, children);
 
         await fleet.writeFleet();

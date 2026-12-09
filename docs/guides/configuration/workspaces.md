@@ -30,7 +30,7 @@ second GitHub source that lists one organization's repositories:
 | Field   | Kinds    | Default                                | Meaning                                                                                                                                                                                                  |
 | ------- | -------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `kind`  | all      | the id, for `dirs`, `github` and `git` | The source: `dirs`, `github` or `git`. An entry with any other id needs it.                                                                                                                              |
-| `roots` | `dirs`   | `[]`                                   | Directories whose child directories the picker lists. The [directories](#directories) section covers them.                                                                                               |
+| `roots` | `dirs`   | `[]`                                   | Directories and glob patterns the picker lists. A plain path lists its child directories, and a pattern lists its matches. See [Directories](#directories).                                              |
 | `owner` | `github` | `null`                                 | The account or organization whose repositories the source lists. Typing `owner/` in the picker lists another owner. `null` lists the 500 most recently pushed repositories your `gh` account can access. |
 | `bin`   | `github` | `"gh"`                                 | The `gh` executable: a name looked up on `PATH`, or a path.                                                                                                                                              |
 
@@ -43,8 +43,9 @@ atc leaves out an entry it cannot use, and loads the others. The daemon prints o
 problem when it starts. atc leaves out an entry with any of these:
 
 - an id it refuses;
-- an unknown field, a field of another kind, or a value that field does not take, such as
-  `sources.acme: owner is not a GitHub account or organization`;
+- an unknown field, a field of another kind, or a value the field does not take, such as
+  `sources.acme: owner is not a GitHub account or organization`, or a `roots` pattern that atc
+  refuses, as [Directories](#directories) describes;
 - a `kind` that contradicts a built-in id, such as `"github": { "kind": "git" }`;
 - a second `dirs` entry, because adopting an existing agent conversation opens the picker on the one
   directory list.
@@ -88,9 +89,27 @@ order: atc's own spawn history (most recent first), every project under the sour
 zoxide's list when zoxide is installed. The source drops a path that no longer exists, and lists a
 path that appears twice only at its first position.
 
-Each root contributes its immediate child directories and each child's `.worktrees/*` entries, so
-`~/projects/atc` and `~/projects/atc/.worktrees/fix-picker` both list for a root of `~/projects`.
-Hidden directories are skipped. A root that does not exist contributes nothing.
+A root with no glob character (`*`, `?`, `[` or `{`) contributes its immediate child directories. A
+root with a glob character is a pattern, and contributes every directory it matches, the matches
+themselves and not their children. A pattern lists no file. A wildcard segment skips hidden
+directories, and a literal dot segment such as `.worktrees` matches that folder. Both kinds sort
+their results, and `~` expands in both. A root that does not exist, and a pattern that matches
+nothing, contribute nothing.
+
+To list worktrees, name them in a pattern. This config lists each project under `~/projects` and
+each worktree in a project's `.worktrees` folder:
+
+```json
+{ "sources": { "dirs": { "roots": ["~/projects", "~/projects/*/.worktrees/*"] } } }
+```
+
+For worktrees kept outside the repository, such as `~/wt/<project>/<branch>`, add `~/wt/*/*`.
+
+Each segment of a pattern matches one folder level. A brace group such as `{api,web}` works inside
+one segment. atc refuses a pattern with `**` or with a `/` inside a brace group, and leaves the
+`dirs` entry out until you fix it. The daemon prints the roots to write instead when it starts, such
+as
+`sources.dirs: roots entry ~/code/** uses **; name each level as its own root, such as ~/projects/* and ~/projects/*/*`.
 
 Typed input that starts with `/`, `~`, `.`, or `..` completes against the filesystem instead of
 filtering the list: `~/pro` lists the directories under your home that start with `pro`, and a
