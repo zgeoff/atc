@@ -204,6 +204,31 @@ test('it starts an agent that takes a session id under an id it picked, and reco
   expect(session.logAgentSessionID).toBe(launched);
 });
 
+test('it leaves the log session of a fresh headless spawn to the agent, which picks its own id', async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const adapter = {
+    ...buildStubHarnessAdapter({ takesSessionID: true }),
+    headlessRunner: mock<HeadlessRunner>(),
+  };
+
+  const ctx = await setupTest({
+    adapters: [adapter],
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  const session = await ctx.spawner.spawn({
+    cwd: ctx.directory,
+    name: 'work',
+    prompt: 'review the diff',
+    cols: 120,
+    rows: 40,
+    mode: 'headless',
+  });
+
+  expect(session.logAgentSessionID).toBeUndefined();
+});
+
 test('it records the session it resumes as the one whose logs it reads', async () => {
   const provider = buildStubMemoryProvider({ kind: 'local-pty' });
   const adapter = buildStubHarnessAdapter({ takesSessionID: true });

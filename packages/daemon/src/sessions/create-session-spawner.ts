@@ -503,8 +503,12 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
             cols: options.cols,
             rows: options.rows,
             resume: options.resume ?? false,
+
+            // A headless runner starts the agent without a session id, so the agent picks its own.
             launchSessionID:
-              adapter.takesSessionID === true && typeof options.resume !== 'string'
+              adapter.takesSessionID === true &&
+              typeof options.resume !== 'string' &&
+              mode !== 'headless'
                 ? toAgentSessionID(randomUUID())
                 : null,
             namedBy: options.namedBy ?? 'auto',
