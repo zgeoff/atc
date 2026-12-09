@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AgentAdapter, GuestPaths } from '@atc/plugin-api';
+import type { AgentAdapter, GuestPaths, HeadlessRunner } from '@atc/plugin-api';
 import { EffectRemainsError } from '@atc/plugin-api';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import { createStateStore } from '@atc/store';
