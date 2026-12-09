@@ -2,10 +2,6 @@ import { readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { resolvePathInput } from './resolve-path-input';
 
-// The folders that tools such as create-wt put worktrees in. A listing inside a folder shows them
-// without a typed dot, so a worktree is one tab away; every other hidden folder waits for the dot.
-const WORKTREE_DIR_NAMES = new Set(['.worktree', '.worktrees']);
-
 export function readPathCompletions(input: string, cwd: string, home: string): string[] {
   const target = resolvePathInput(input, cwd, home);
 
@@ -22,9 +18,7 @@ export function readPathCompletions(input: string, cwd: string, home: string): s
 
     return (
       name.toLowerCase().startsWith(partial.toLowerCase()) &&
-      (partial.startsWith('.') ||
-        !name.startsWith('.') ||
-        (listsChildren && WORKTREE_DIR_NAMES.has(name)))
+      (partial.startsWith('.') || !name.startsWith('.'))
     );
   });
 

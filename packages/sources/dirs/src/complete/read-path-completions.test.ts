@@ -52,27 +52,11 @@ test('it puts an exact directory match ahead of the longer names it prefixes', (
 test('it leaves hidden directories out when the segment does not start with a dot', () => {
   const ctx = setupTest();
 
-  mkdirSync(join(ctx.directory, '.git'));
-  mkdirSync(join(ctx.directory, 'src'));
-
-  expect(readPathCompletions(`${ctx.directory}/`, '/cwd', '/home/u')).toStrictEqual([
-    ctx.directory,
-    join(ctx.directory, 'src'),
-  ]);
-});
-
-test('it lists the worktree folders inside a folder without a typed dot, before the others', () => {
-  const ctx = setupTest();
-
-  mkdirSync(join(ctx.directory, '.git'));
-  mkdirSync(join(ctx.directory, '.worktree'));
   mkdirSync(join(ctx.directory, '.worktrees'));
   mkdirSync(join(ctx.directory, 'src'));
 
   expect(readPathCompletions(`${ctx.directory}/`, '/cwd', '/home/u')).toStrictEqual([
     ctx.directory,
-    join(ctx.directory, '.worktree'),
-    join(ctx.directory, '.worktrees'),
     join(ctx.directory, 'src'),
   ]);
 });
