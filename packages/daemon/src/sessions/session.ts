@@ -7,6 +7,8 @@ import type {
   SessionID,
   SessionLifecycle,
   SessionWorkspace,
+  TurnEnd,
+  TurnUsage,
 } from '@atcx/contract';
 import type { StatusRecord } from './types';
 
@@ -111,4 +113,10 @@ export interface Session {
   // The state a restored session takes when its revive reattaches to an agent the host kept
   // running. A revive that starts a new agent leaves the session done.
   reattachedState?: 'working' | 'blocked' | 'done' | 'error';
+
+  // The end of the session's latest headless turn; null while that turn has no end.
+  turnEnd?: TurnEnd | null;
+
+  // The usage totals of the session's previous result, which its next resumed turn subtracts.
+  priorTotals?: TurnUsage;
 }

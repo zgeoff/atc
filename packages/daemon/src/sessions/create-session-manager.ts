@@ -12,7 +12,7 @@ import type {
 import type { DeclaredScope, SessionState } from '@atc/protocol';
 import type { HookEvent } from '@atc/protocol/session';
 import type { FleetEntry, FleetStore } from '@atc/store';
-import type { PublishedRecord, SessionDescriptor, SessionID } from '@atcx/contract';
+import type { PublishedRecord, SessionDescriptor, SessionID, TurnEnd } from '@atcx/contract';
 import type { AtcError } from '@atcx/contract/light';
 import type { Clock } from '@zgeoff/std';
 import { systemClock } from '@zgeoff/std';
@@ -53,6 +53,7 @@ import { updateSessionScope } from './update-session-scope';
 import { updateSessionStatus } from './update-session-status';
 import { updateSessionStatusRecords } from './update-session-status-records';
 import { updateSessionSurfaceState } from './update-session-surface-state';
+import { updateSessionTurn } from './update-session-turn';
 import { yankSessionHeadless } from './yank-session-headless';
 
 type SessionManagerEvents = Partial<
@@ -169,6 +170,8 @@ export interface SessionManager {
   readonly writeFleet: () => Promise<void>;
 
   readonly yankHeadless: (id: SessionID) => Session | null;
+
+  readonly updateTurn: (id: SessionID, turnEnd: TurnEnd | null) => void;
 
   readonly updateScope: (
     id: SessionID,
@@ -502,6 +505,10 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
     writeFleet: () => fleet.writeFleet(),
 
     yankHeadless: (id) => yankSessionHeadless({ registry, fleet, callbacks }, id),
+
+    updateTurn: (id, turnEnd) => {
+      updateSessionTurn({ registry, fleet }, id, turnEnd);
+    },
 
     updateScope: (id, scope) => updateSessionScope({ registry, records }, id, scope),
 

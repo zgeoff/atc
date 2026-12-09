@@ -4,6 +4,7 @@ import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
+import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
 import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
@@ -417,7 +418,7 @@ test('it stops the headless run of a session a kill ends', async () => {
 
   const stop = mock<() => void>();
 
-  runtime.headlessRun = { stop };
+  runtime.headlessRun = { stop, abandon: () => {} };
 
   await ctx.forgetter.killSession(session.id, true);
 
@@ -964,7 +965,12 @@ test('it keeps the workspace of a session whose headless turn reported its resul
 
   const run = await ctx.headless.waitForRun(0);
 
-  run.events.onDone('the notes are tidy');
+  run.events.onEnd({
+    kind: 'result',
+    result: 'the notes are tidy',
+    output: null,
+    usage: buildMockTurnUsage(),
+  });
 
   const forgotten = await ctx.forgetter.forgetSession(
     session.id,

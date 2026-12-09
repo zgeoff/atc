@@ -370,6 +370,9 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     store,
     clock,
     findRuntime,
+    recordTurnEvent: (turnSessionID, ev) => {
+      hooks.recordHeadlessTurnEvent(turnSessionID, ev);
+    },
     capMs: opts.restoreBootTimeoutMs ?? parseRestoreBootTimeoutMs(process.env),
     retryDelaysMs: opts.restoreRetryDelaysMs,
     isStopped,

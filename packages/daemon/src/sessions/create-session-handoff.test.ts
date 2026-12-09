@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { AgentAdapter, HeadlessRunner } from '@atc/plugin-api';
 import { buildMockAgentProfile } from '@atc/plugin-api/test-utils/build-mock-agent-profile';
+import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
 import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { seedReadyMaterialization } from '@atc/store/test-utils/seed-ready-materialization';
@@ -238,7 +239,7 @@ test('it stops the headless run of a session it adopts', async () => {
 
   const stop = mock<() => void>();
 
-  runtime.headlessRun = { stop };
+  runtime.headlessRun = { stop, abandon: () => {} };
 
   await ctx.handoff.adoptSession(session.id, 100, 30, null);
 
@@ -434,7 +435,12 @@ test('it starts a terminal for a headless session whose turn ended, and lists it
 
   invariant(run);
 
-  run.events.onDone('wrapped up cleanly');
+  run.events.onEnd({
+    kind: 'result',
+    result: 'wrapped up cleanly',
+    output: null,
+    usage: buildMockTurnUsage(),
+  });
 
   const adopted = await ctx.handoff.adoptSession(session.id, 90, 28, null);
 

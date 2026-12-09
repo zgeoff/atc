@@ -1,6 +1,9 @@
 import { truncateDetail, truncateSummary } from '@atc/core';
+import type { HeadlessRunHandle } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
-import type { SessionID } from '@atcx/contract';
+import type { SessionID, TurnEnd } from '@atcx/contract';
+import { match } from 'ts-pattern';
+import { buildTurnEndEvent } from './build-turn-end-event';
 import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
 
@@ -12,6 +15,13 @@ interface StartHeadlessTurnOptions {
   readonly recordTurnEvent: (sessionID: SessionID, ev: Readonly<AdapterEvent>) => void;
   readonly reporterSocket: string;
 }
+
+const STOPPED_END: TurnEnd = {
+  kind: 'failed',
+  reason: 'stopped',
+  detail: 'the turn was stopped',
+  usage: null,
+};
 
 export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   const session = options.manager.sessions.find((x) => x.id === options.sessionID);
@@ -42,13 +52,64 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   }
 
   options.manager.updateSurfaceState(options.sessionID, 'working', 'headless turn running');
+  options.manager.updateTurn(options.sessionID, null);
 
   options.recordTurnEvent(options.sessionID, {
     kind: 'working',
     detail: truncateDetail(options.prompt),
   });
 
-  const handle = runner(
+  let handle: HeadlessRunHandle | null = null;
+  let isClosed = false;
+  let isQuiet = false;
+
+  const endTurn = (end: TurnEnd): void => {
+    if (isClosed) {
+      if (!isQuiet) {
+        options.manager.log(
+          `atc ignored a later end (${end.kind}) of the headless turn of session ${options.sessionID}`,
+        );
+      }
+
+      return;
+    }
+
+    isClosed = true;
+
+    if (runtime.headlessRun === run) {
+      runtime.headlessRun = null;
+    }
+
+    recordTurnEnd(options, end);
+  };
+
+  const run = {
+    stop: () => {
+      endTurn(STOPPED_END);
+
+      // The runner's own report of the stop comes after the daemon recorded it.
+      isQuiet = true;
+      handle?.stop();
+    },
+
+    abandon: () => {
+      isClosed = true;
+      isQuiet = true;
+
+      if (runtime.headlessRun === run) {
+        runtime.headlessRun = null;
+      }
+
+      handle?.stop();
+    },
+  };
+
+  // The run is in place before the runner starts, so a runner that ends inside its own call
+  // clears it.
+  runtime.headlessRun = run;
+  runtime.headlessStarted = true;
+
+  handle = runner(
     {
       cwd: session.cwd,
       prompt: options.prompt,
@@ -63,44 +124,53 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       options.manager.findProvider(session)?.remote !== false
         ? {}
         : { recordPath: options.manager.records.getLocalPath(options.sessionID) }),
+      ...(session.agentSessionID === undefined || session.priorTotals === undefined
+        ? {}
+        : { priorTotals: session.priorTotals }),
     },
     {
       onOutput: (text) => {
         options.manager.onOutput(session, text);
       },
-      onDone: (result) => {
-        runtime.headlessRun = null;
-
-        const summary = truncateSummary(result);
-        const doneMsg = summary === '' ? 'headless turn done' : summary;
-
-        options.manager.updateSurfaceState(options.sessionID, 'done', doneMsg, result);
-
-        options.recordTurnEvent(options.sessionID, {
-          kind: 'done',
-          detail: truncateDetail(result),
-        });
-      },
-      onFailed: (message) => {
-        runtime.headlessRun = null;
-
-        options.manager.updateSurfaceState(options.sessionID, 'error', message);
-
-        options.recordTurnEvent(options.sessionID, {
-          kind: 'error',
-          message,
-          detail: message,
-        });
-      },
+      onEnd: endTurn,
     },
   );
-
-  runtime.headlessRun = handle;
-  runtime.headlessStarted = true;
 
   // A runner that throws before it returns leaves the mark, so a later
   // restore still tries the session again.
   options.manager.removeUnrestoredMark(options.sessionID);
 
   return true;
+}
+
+function recordTurnEnd(options: StartHeadlessTurnOptions, end: TurnEnd): void {
+  const session = options.manager.sessions.find((x) => x.id === options.sessionID);
+
+  if (session === undefined) {
+    return;
+  }
+
+  options.manager.updateTurn(options.sessionID, end);
+
+  const event = buildTurnEndEvent(end);
+
+  // A kill ends the session before its turn, and the turn's end leaves the session exited.
+  if (session.state !== 'exited') {
+    match(end)
+      .with({ kind: 'result' }, (result) => {
+        const summary = truncateSummary(result.result);
+        const message = summary === '' ? 'headless turn done' : summary;
+
+        options.manager.updateSurfaceState(options.sessionID, 'done', message, result.result);
+      })
+      .with({ kind: 'done' }, () => {
+        options.manager.updateSurfaceState(options.sessionID, 'done', 'headless turn done');
+      })
+      .with({ kind: 'failed' }, () => {
+        options.manager.updateSurfaceState(options.sessionID, 'error', event.message ?? '');
+      })
+      .exhaustive();
+  }
+
+  options.recordTurnEvent(options.sessionID, event);
 }

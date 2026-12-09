@@ -8,8 +8,12 @@ import type { StatusRecords } from './create-status-records';
 import { createStatusScanner } from './create-status-scanner';
 import type { StatusScanner } from './create-status-scanner';
 
-interface HeadlessRunHandle {
+interface HeadlessTurnRun {
+  // Ends the turn as stopped.
   readonly stop: () => void;
+
+  // Ends the run and records no end, so a daemon restart leaves the turn open.
+  readonly abandon: () => void;
 }
 
 export interface SessionRuntime {
@@ -29,7 +33,7 @@ export interface SessionRuntime {
 
   cancelDetect: (() => void) | undefined;
 
-  headlessRun: HeadlessRunHandle | null;
+  headlessRun: HeadlessTurnRun | null;
 
   // The runner reports no exit, and a turn's result or stop arrives before its process ends.
   // The process may still run in the session's folders.
@@ -145,8 +149,8 @@ export function createSessionRuntime(): SessionRuntime {
       runtime.cancelDetect = undefined;
       runtime.screen?.stop();
       runtime.screen = null;
-
-      runtime.stopHeadlessRun();
+      runtime.headlessRun?.abandon();
+      runtime.headlessRun = null;
       runtime.pendingEject?.();
       runtime.pendingEject = null;
       runtime.bootWaiter?.();

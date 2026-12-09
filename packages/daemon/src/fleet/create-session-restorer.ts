@@ -1,6 +1,6 @@
 import { LOCAL_TARGET } from '@atc/config';
 import type { AttentionKind, FleetEntry } from '@atc/store';
-import type { SessionID, SessionLifecycle } from '@atcx/contract';
+import type { SessionID, SessionLifecycle, TurnEnd } from '@atcx/contract';
 import type { ErrorCode } from '@atcx/contract/light';
 import { match } from 'ts-pattern';
 import { LOCAL_TARGET_IDENTITY } from '../sessions/create-session-registry';
@@ -11,6 +11,13 @@ import type { SessionCallbacks } from '../sessions/session-callbacks';
 import type { SessionFleetWriter } from './create-session-fleet-writer';
 import { isUnconfirmedBinding } from './is-unconfirmed-binding';
 import { resolveRestoredTargetIdentity } from './resolve-restored-target-identity';
+
+const PROCESS_LOST_END: TurnEnd = {
+  kind: 'failed',
+  reason: 'process_lost',
+  detail: 'the daemon restarted during the turn',
+  usage: null,
+};
 
 export interface SessionRestorer {
   readonly resolveRestoredEntry: (entry: FleetEntry) => Promise<FleetEntry>;
@@ -37,7 +44,7 @@ interface SessionRestorerDeps {
     | 'findExecutionRefusal'
     | 'hasHostLifecycle'
   >;
-  readonly fleet: Pick<SessionFleetWriter, 'emitChange' | 'writeStatus'>;
+  readonly fleet: Pick<SessionFleetWriter, 'emitChange' | 'writeStatus' | 'tryUpdateFleetEntry'>;
   readonly callbacks: Pick<SessionCallbacks, 'onEvent' | 'getClock'>;
 }
 
@@ -171,9 +178,16 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
         ...(entry.agentHome === undefined ? {} : { agentHome: entry.agentHome }),
         ...(entry.trustedRoot === undefined ? {} : { trustedRoot: entry.trustedRoot }),
         ...(exited ? {} : { reattachedState: pickReattachedState(attention) }),
+        ...(entry.turnOpen === true ? { turnEnd: PROCESS_LOST_END } : {}),
+        ...(entry.priorTotals === undefined ? {} : { priorTotals: entry.priorTotals }),
       };
 
       registry.sessions.push(session);
+
+      // The restore records the lost turn's end, so a second restart finds the turn closed.
+      if (entry.turnOpen === true) {
+        void fleet.tryUpdateFleetEntry(session.id, { turnOpen: false });
+      }
 
       if (restorableAdapter !== null) {
         registry.pinAdapter(session, restorableAdapter);
