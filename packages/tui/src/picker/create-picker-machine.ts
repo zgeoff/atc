@@ -293,7 +293,10 @@ function stopFlow(flow: PickerFlow) {
 function settleFlow(flow: PickerFlow) {
   const ctx = flow.ctx;
 
-  if (ctx.completion !== null && (ctx.step !== 'list' || ctx.input !== ctx.completion.input)) {
+  if (
+    ctx.completion !== null &&
+    (ctx.step !== 'list' || ctx.input.value !== ctx.completion.input)
+  ) {
     ctx.completion = null;
 
     flow.effects.push({ kind: 'cancel-completion' });

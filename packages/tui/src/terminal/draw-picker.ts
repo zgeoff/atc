@@ -1,7 +1,6 @@
 import { cols } from './cols';
 import { boxBottom, boxDivider, boxRow, boxTop, dimRow, drawBox } from './draw-box';
-import { readTextField } from './key';
-import type { TextCaret } from './key';
+import type { TextField } from './key';
 import { truncate } from './truncate';
 import type { Row } from './types';
 import { writeOut } from './write-out';
@@ -16,8 +15,7 @@ export interface PickerView {
   title: string;
   items: readonly string[];
   selected: number;
-  input: string;
-  caret?: TextCaret | null;
+  input: TextField;
   placeholder?: string;
   hint: string;
 
@@ -50,8 +48,7 @@ export function drawPicker(view: PickerView, write: (chunk: string) => void = wr
   }
 
   const inputMax = width - 8;
-  const field = readTextField(view.input, view.caret ?? null);
-  const shown = planInputWindow(field.value, field.caret, inputMax);
+  const shown = planInputWindow(view.input.value, view.input.caret, inputMax);
   let inputStyled: string;
   let inputLen: number;
 

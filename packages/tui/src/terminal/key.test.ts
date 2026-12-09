@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { KEYS } from '@atc/core/test-utils/keys';
-import { KEY, isShiftTab, planTextEdit, readTextField } from './key';
+import { KEY, buildTextField, planTextEdit } from './key';
 import type { TextEdit } from './key';
 
 test.each<[string, string, number]>([
@@ -328,28 +328,20 @@ test('it applies a word move and the text typed after it when both arrive in one
   expect(edit).toStrictEqual({ kind: 'input', value: 'one new two', caret: 8 });
 });
 
-test('#readTextField puts the caret at the end when it was set for other text', () => {
-  expect(readTextField('replaced', { input: 'typed', at: 2 })).toStrictEqual({
-    value: 'replaced',
-    caret: 8,
-  });
+test('#buildTextField puts the caret at the end of the text', () => {
+  expect(buildTextField('typed')).toStrictEqual({ value: 'typed', caret: 5 });
 });
 
-test('#readTextField keeps the caret set for the same text', () => {
-  expect(readTextField('typed', { input: 'typed', at: 2 })).toStrictEqual({
-    value: 'typed',
-    caret: 2,
-  });
-});
+test.each([
+  ['the back-tab sequence', `${KEYS.esc}[Z`],
+  ['the kitty form', `${KEYS.esc}[9;2u`],
+  ['the modifyOtherKeys form', `${KEYS.esc}[27;2;9~`],
+])('#planTextEdit ignores shift+tab as %s', (_name, sequence) => {
+  const edit = planTextEdit(
+    Buffer.from(sequence),
+    { value: 'one', caret: 3 },
+    { isLeaderKey: () => false, moves: true },
+  );
 
-test('#readTextField puts the caret at the end when no caret is set', () => {
-  expect(readTextField('typed', null)).toStrictEqual({ value: 'typed', caret: 5 });
-});
-
-test('it reads shift+tab from the back-tab sequence and its kitty and modifyOtherKeys forms', () => {
-  expect(isShiftTab(Buffer.from(KEYS.shiftTab))).toBe(true);
-  expect(isShiftTab(Buffer.from(`${KEYS.esc}[9;2u`))).toBe(true);
-  expect(isShiftTab(Buffer.from(`${KEYS.esc}[27;2;9~`))).toBe(true);
-  expect(isShiftTab(Buffer.from(KEYS.tab))).toBe(false);
-  expect(isShiftTab(Buffer.from(KEYS.left))).toBe(false);
+  expect(edit).toStrictEqual({ kind: 'none' });
 });

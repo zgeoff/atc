@@ -1,5 +1,5 @@
 import { match } from 'ts-pattern';
-import { KEY, isShiftTab, planTextEdit, readTextField } from '../terminal/key';
+import { KEY, buildTextField, planTextEdit } from '../terminal/key';
 import type { TextEdit } from '../terminal/key';
 import { applyConfirmCancel, applyConfirmSubmit } from './apply-confirm-submit';
 import { applyAgentCancel, applyDaemonCancel, applyDaemonSubmit } from './apply-daemon-submit';
@@ -8,7 +8,6 @@ import {
   applyListInput,
   applyListSubmit,
   applyListTab,
-  applyNextSource,
 } from './apply-list-submit';
 import { applyNameCancel, applyNameSubmit } from './apply-name-submit';
 import { applyPromptCancel, applyPromptSubmit } from './apply-prompt-submit';
@@ -31,7 +30,7 @@ export function applyPickerKey(flow: PickerFlow, buf: Buffer) {
     return;
   }
 
-  const edit = planTextEdit(buf, readTextField(ctx.input, ctx.caret), {
+  const edit = planTextEdit(buf, ctx.input, {
     isLeaderKey: deps.isLeaderKey,
     moves:
       ctx.step === 'daemon' ||
@@ -63,14 +62,6 @@ export function applyPickerKey(flow: PickerFlow, buf: Buffer) {
   if (buf.length === 1 && buf[0] === KEY.tab) {
     if (ctx.step === 'list') {
       applyListTab(flow);
-    }
-
-    return;
-  }
-
-  if (isShiftTab(buf)) {
-    if (!ctx.resume && ctx.step === 'list') {
-      applyNextSource(flow);
     }
 
     return;
@@ -117,7 +108,7 @@ function applyEdit(flow: PickerFlow, edit: TextEdit) {
       quitFlow(flow);
     })
     .with({ kind: 'submit' }, (submit) => {
-      ctx.input = submit.value;
+      ctx.input = buildTextField(submit.value);
 
       applySubmit(flow);
     })
@@ -149,17 +140,17 @@ function applyCancel(flow: PickerFlow) {
       applyRefCancel(flow);
     })
     .with('target', () => {
-      ctx.input = '';
+      ctx.input = buildTextField('');
 
       applyTargetCancel(flow);
     })
     .with('confirm', () => {
-      ctx.input = '';
+      ctx.input = buildTextField('');
 
       applyConfirmCancel(flow);
     })
     .with('name', () => {
-      ctx.input = '';
+      ctx.input = buildTextField('');
 
       applyNameCancel(flow);
     })
@@ -207,16 +198,16 @@ function applyInput(flow: PickerFlow, value: string, caret: number) {
     return;
   }
 
-  ctx.caret = { input: value, at: caret };
+  const textChanged = value !== ctx.input.value;
+
+  ctx.input = { value, caret };
 
   // A caret move keeps the text, so the list keeps its filter and its selection.
-  if (value === ctx.input) {
+  if (!textChanged) {
     renderFlow(flow);
 
     return;
   }
-
-  ctx.input = value;
 
   if (ctx.step === 'list') {
     applyListInput(flow, value);

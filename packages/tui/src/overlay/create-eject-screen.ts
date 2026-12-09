@@ -36,8 +36,7 @@ export function createEjectScreen(deps: EjectScreenDeps): EjectScreen {
       title: 'eject: headless instruction',
       items: [],
       selected: -1,
-      input: field.value,
-      caret: { input: field.value, at: field.caret },
+      input: field,
       placeholder: 'continue the task autonomously',
       hint: 'instruction for the headless run · ⏎ eject · esc back',
     });

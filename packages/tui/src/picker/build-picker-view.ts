@@ -16,11 +16,10 @@ import {
   findTabDirectory,
   isGitFlow,
 } from './collect-list-items';
-import type { ListItem } from './collect-list-items';
 import type { PickerContext, PickerDeps, SourceListing } from './picker-flow';
 
 export function buildPickerView(ctx: PickerContext, deps: PickerDeps): PickerView {
-  return { ...buildStepView(ctx, deps), caret: ctx.caret };
+  return buildStepView(ctx, deps);
 }
 
 function buildStepView(ctx: PickerContext, deps: PickerDeps): PickerView {
@@ -37,7 +36,7 @@ function buildStepView(ctx: PickerContext, deps: PickerDeps): PickerView {
       title: `${verb}: started`,
       items: ctx.spawnedWarnings.flatMap((warning) => splitToWidth(warning, getPickerWidth() - 4)),
       selected: -1,
-      input: '',
+      input: { value: '', caret: 0 },
       hint: '⏎ attach · esc back',
     }))
     .with('name', () => {
@@ -96,6 +95,8 @@ function buildAgentView(ctx: PickerContext, verb: string): PickerView {
   };
 }
 
+const HINT_WIDTH = 72;
+
 function buildListView(ctx: PickerContext, deps: PickerDeps, verb: string): PickerView {
   const items = collectListItems(ctx);
   const git = [...ctx.listings].filter(([sourceID]) => isGitSource(ctx, sourceID));
@@ -105,21 +106,19 @@ function buildListView(ctx: PickerContext, deps: PickerDeps, verb: string): Pick
     ([, listing]) => listing.status === 'failed' && listing.listedFrom !== null,
   );
 
-  // An 80-column terminal leaves the hint row 72 characters, so a tab entry takes the place of
-  // the arrows.
-  const tabKey = formatTabKey(ctx, items);
-
-  const keys = [
-    ...(git.length > 0
+  const lead =
+    git.length > 0
       ? ['type to filter', '⏎ select', '^r refresh']
-      : [
-          'type to filter, or a path (/ ~ .)',
-          ...(tabKey.length > 0 ? [] : ['↑↓ move']),
-          '⏎ select',
-        ]),
-    ...tabKey,
-    'esc back',
-  ];
+      : ['type to filter, or a path (/ ~ .)', '↑↓ move', '⏎ select'];
+
+  // An 80-column terminal leaves the hint row 72 characters. When `tab complete` does not fit
+  // beside the other keys, it goes and `↑↓ move` stays.
+  const withTab = [...lead, 'tab complete', 'esc back'].join(' · ');
+
+  const keys =
+    findTabDirectory(ctx.selected, items) !== null && withTab.length <= HINT_WIDTH
+      ? withTab
+      : [...lead, 'esc back'].join(' · ');
 
   return {
     title: [`${verb}: workspace`, ...marks].join(' · '),
@@ -130,7 +129,7 @@ function buildListView(ctx: PickerContext, deps: PickerDeps, verb: string): Pick
       ctx.pending?.label ??
       ctx.refusal ??
       (failed === undefined
-        ? keys.join(' · ')
+        ? keys
         : `${failed[0]}: refresh failed: ${failed[1].notice ?? ''} · ^r retry · esc back`),
     dimmed: new Set(items.flatMap((item, index) => (item.kind === 'notice' ? [index] : []))),
   };
@@ -163,14 +162,6 @@ function formatAge(ageMs: number): string {
   }
 
   return `${Math.floor(minutes / 60)}h`;
-}
-
-function formatTabKey(ctx: PickerContext, items: readonly ListItem[]): string[] {
-  if (findTabDirectory(ctx.input, ctx.selected, items) !== null) {
-    return ['tab into dir'];
-  }
-
-  return !ctx.resume && ctx.listings.size > 1 ? ['tab next source'] : [];
 }
 
 function buildRefView(ctx: PickerContext): PickerView {
@@ -213,7 +204,7 @@ function buildTargetView(ctx: PickerContext, home: string, verb: string): Picker
     title: `${verb}: target`,
     items: ctx.targets.map((target) => formatTargetPick(target)),
     selected: ctx.selected,
-    input: '',
+    input: { value: '', caret: 0 },
     hint: ctx.refusal ?? hint,
     dimmed: new Set(
       ctx.targets.flatMap((target, index) =>

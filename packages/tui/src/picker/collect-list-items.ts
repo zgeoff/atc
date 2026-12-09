@@ -36,11 +36,11 @@ export function collectListItems(ctx: PickerContext): ListItem[] {
     ];
   }
 
-  if (isPathInput(ctx.input)) {
+  if (isPathInput(ctx.input.value)) {
     return collectCompletionItems(ctx);
   }
 
-  const filter = ctx.input.trim();
+  const filter = ctx.input.value.trim();
 
   if (filter === '') {
     return ctx.sources.flatMap((source) => {
@@ -69,23 +69,13 @@ export function collectListItems(ctx: PickerContext): ListItem[] {
   });
 }
 
-// A completion inside a folder lists the folder itself first, so tab on that row fills the first
-// folder inside it.
 export function findTabDirectory(
-  input: string,
   selected: number,
   items: readonly ListItem[],
 ): ListedCandidate | null {
-  const index = selected === 0 && isFolderListing(input) ? 1 : selected;
-  const item = items[index];
+  const item = items[selected];
 
   return item?.kind === 'row' && item.candidate.pick.kind === 'path' ? item.candidate : null;
-}
-
-function isFolderListing(input: string): boolean {
-  return (
-    isPathInput(input) && (input.endsWith('/') || input === '~' || input === '.' || input === '..')
-  );
 }
 
 function findSource(ctx: PickerContext): SourceEntry | null {
@@ -95,7 +85,7 @@ function findSource(ctx: PickerContext): SourceEntry | null {
 function collectCompletionItems(ctx: PickerContext): ListItem[] {
   const completed = ctx.completed;
 
-  if (completed?.input !== ctx.input) {
+  if (completed?.input !== ctx.input.value) {
     return [];
   }
 
@@ -188,7 +178,7 @@ export function collectRefItems(ctx: PickerContext): GitRef[] {
     ...refs.filter((ref) => !(ref.kind === 'branch' && ref.name === head)),
   ];
 
-  const names = pickMatches([...new Set(ordered.map((ref) => ref.name))], ctx.input.trim());
+  const names = pickMatches([...new Set(ordered.map((ref) => ref.name))], ctx.input.value.trim());
 
   return names.flatMap((name) => ordered.filter((ref) => ref.name === name));
 }

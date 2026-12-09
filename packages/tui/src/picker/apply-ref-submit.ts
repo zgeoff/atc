@@ -1,4 +1,5 @@
 import { COMMIT_ID_PATTERN } from '@atcx/contract';
+import { buildTextField } from '../terminal/key';
 import { buildTargetParam } from './build-target-param';
 import { collectRefItems } from './collect-list-items';
 import type { RequestOutcome } from './create-picker-actors';
@@ -10,7 +11,7 @@ const SHORT_SHA_PATTERN = /^[\da-f]{7,63}$/u;
 
 export function applyRefSubmit(flow: PickerFlow) {
   const ctx = flow.ctx;
-  const typed = ctx.input.trim();
+  const typed = ctx.input.value.trim();
   const named = ctx.repo?.refs.find((ref) => ref.name === typed);
   const item = collectRefItems(ctx)[ctx.selected];
 
@@ -113,7 +114,7 @@ function applyRef(flow: PickerFlow, ref: ChosenRef) {
   }
 
   ctx.ref = ref;
-  ctx.input = '';
+  ctx.input = buildTextField('');
 
   openConfirmStep(flow);
   renderFlow(flow, true);

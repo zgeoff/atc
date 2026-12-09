@@ -11,7 +11,7 @@ test('#drawPicker scrolls to a selection past the tenth item and counts the item
       title: 'spawn: agent',
       items: Array.from({ length: 14 }, (_, index) => `agent-${index + 1}`),
       selected: 12,
-      input: '',
+      input: { value: '', caret: 0 },
       hint: '⏎ pick · esc cancel',
     },
     terminal.write,
@@ -49,7 +49,7 @@ test('#drawPicker keeps both counts and the selection inside ten rows mid-list',
       title: 'spawn: repository',
       items: Array.from({ length: 20 }, (_, index) => `acme/tool-${index + 1}`),
       selected: 11,
-      input: '',
+      input: { value: '', caret: 0 },
       hint: '⏎ pick · esc cancel',
     },
     terminal.write,
@@ -87,7 +87,7 @@ test('#drawPicker draws every item and no count when ten items fit', () => {
       title: 'spawn: agent',
       items: Array.from({ length: 10 }, (_, index) => `agent-${index + 1}`),
       selected: 9,
-      input: '',
+      input: { value: '', caret: 0 },
       hint: '⏎ pick · esc cancel',
     },
     terminal.write,
@@ -125,32 +125,13 @@ test('#drawPicker marks the character under a caret inside the text', () => {
       title: 'spawn: initial prompt',
       items: [],
       selected: -1,
-      input: 'fix bug',
-      caret: { input: 'fix bug', at: 4 },
+      input: { value: 'fix bug', caret: 4 },
       hint: '⏎ spawn · esc back',
     },
     terminal.write,
   );
 
   expect(terminal.getText()).toContain(`> fix ${KEYS.esc}[7;93mb${KEYS.esc}[0mug`);
-});
-
-test('#drawPicker draws the caret after the text when the caret was set for other text', () => {
-  const terminal = buildStubTerminal();
-
-  drawPicker(
-    {
-      title: 'spawn: initial prompt',
-      items: [],
-      selected: -1,
-      input: 'fix bug',
-      caret: { input: 'fix', at: 1 },
-      hint: '⏎ spawn · esc back',
-    },
-    terminal.write,
-  );
-
-  expect(terminal.getText()).toContain(`> fix bug${KEYS.esc}[93m█`);
 });
 
 test('#drawPicker shows the start of a long text when the caret sits at its start', () => {
@@ -162,8 +143,7 @@ test('#drawPicker shows the start of a long text when the caret sits at its star
       title: 'spawn: initial prompt',
       items: [],
       selected: -1,
-      input,
-      caret: { input, at: 0 },
+      input: { value: input, caret: 0 },
       hint: '⏎ spawn · esc back',
     },
     terminal.write,

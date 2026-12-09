@@ -20,14 +20,6 @@ export function isDown(buf: Buffer): boolean {
   return buf.toString() === '\u001B[B' || buf.toString() === '\u001BOB';
 }
 
-// The legacy back-tab, and the forms a terminal sends under the kitty keyboard flags and under
-// modifyOtherKeys, which a wrangled session can leave on.
-const SHIFT_TAB_KEYS = new Set(['\u001B[Z', '\u001B[9;2u', '\u001B[27;2;9~']);
-
-export function isShiftTab(buf: Buffer): boolean {
-  return SHIFT_TAB_KEYS.has(buf.toString());
-}
-
 // What a terminal sends for Option or Alt with an arrow: xterm's Alt form, the Meta form some iTerm2
 // profiles send, and the readline word keys that Terminal.app sends.
 const WORD_LEFT_KEYS = new Set(['\u001B[1;3D', '\u001B[1;9D', '\u001Bb']);
@@ -55,19 +47,8 @@ export type TextEdit =
   | { readonly kind: 'move'; readonly delta: 1 | -1 }
   | { readonly kind: 'input'; readonly value: string; readonly caret: number };
 
-// The caret a screen keeps beside its text. It holds the text it was set for, so a screen that
-// replaces the text elsewhere puts the caret back at the end without resetting it.
-export interface TextCaret {
-  readonly input: string;
-  readonly at: number;
-}
-
-export function readTextField(input: string, caret: TextCaret | null): TextField {
-  if (caret === null || caret.input !== input) {
-    return { value: input, caret: input.length };
-  }
-
-  return { value: input, caret: Math.min(Math.max(caret.at, 0), input.length) };
+export function buildTextField(value: string): TextField {
+  return { value, caret: value.length };
 }
 
 export function planTextEdit(
