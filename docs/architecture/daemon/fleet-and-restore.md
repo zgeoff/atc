@@ -69,7 +69,8 @@ terminal beside the turn.
    session is still listed but dead revives that session in place instead of listing the id twice.
    An exited row only registers, and stays exited until the owner revives it. A row whose headless
    turn had no end when the daemon stopped registers with that turn ended `failed` with
-   `process_lost`, and the restore starts no turn for it.
+   `process_lost`. The restore starts no turn and no terminal for it, so the session stays headless
+   and its next submit runs a headless turn.
 2. **Order the boots.** Top-level sessions boot before their sub-sessions, and within each group the
    session with the latest event in the trail boots first, so the sessions the owner was working in
    come back before long-idle ones.

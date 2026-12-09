@@ -182,8 +182,11 @@ export async function restoreFleet(params: RestoreFleetParams): Promise<RestoreF
 
   void manager.readHarnessFates();
 
+  // A session whose headless turn the restore ended as lost stays headless, so its next turn
+  // resumes the agent session there.
   const queued = registered
     .filter((row) => row.revive || row.session.state !== 'exited')
+    .filter((row) => !isTurnLost(row.session))
     .map((row) => row.session);
 
   // A headless turn clears a session's unrestored mark. A marked session that lost the mark
@@ -496,6 +499,10 @@ export async function restoreFleet(params: RestoreFleetParams): Promise<RestoreF
   await Promise.race([firstTried.promise, settled]);
 
   return { restored: registered.length, settled };
+}
+
+function isTurnLost(session: Session): boolean {
+  return session.turnEnd?.kind === 'failed' && session.turnEnd.reason === 'process_lost';
 }
 
 function pickRestoreOutcome(ends: readonly RestoreOutcome[], failed: boolean): RestoreOutcome {

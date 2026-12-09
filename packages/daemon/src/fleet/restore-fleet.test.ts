@@ -502,6 +502,154 @@ test('it restores two crossed resumes with the earlier one top-level and the lat
   ]);
 });
 
+test('it starts no terminal for a session whose headless turn the restore ended as lost, and its next turn runs headless', async () => {
+  const ctx = await setupTest();
+
+  const planSpawn = mock<AgentAdapter['planSpawn']>(() => ({ bin: 'sleep', args: ['30'] }));
+  const headless = buildStubHeadlessRunner();
+
+  const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
+    fallback: buildMockAgentAdapter({ planSpawn, headlessRunner: headless.runner }),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [],
+    targets: ctx.targets,
+  });
+
+  registerTestCleanup(() => {
+    manager.detachAll();
+  });
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-lost'),
+      cwd: ctx.directory,
+      agentSessionID: toAgentSessionID('c-lost'),
+      turnOpen: true,
+    }),
+  ]);
+
+  const first = await restoreFleet({
+    manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+    retryDelaysMs: [],
+  });
+
+  await first.settled;
+
+  const second = await restoreFleet({
+    manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+    retryDelaysMs: [],
+  });
+
+  await second.settled;
+
+  const runtime = createSessionRuntime();
+
+  const started = startHeadlessTurn({
+    manager,
+    findRuntime: () => runtime,
+    sessionID: toSessionID('s-lost'),
+    prompt: 'keep going',
+    recordTurnEvent: () => {},
+    reporterSocket: join(ctx.directory, 'reporter.sock'),
+  });
+
+  expect({
+    started,
+    planSpawn: planSpawn.mock.calls.length,
+    sessions: manager.sessions.map((session) => [session.id, session.mode, session.pty]),
+    runs: headless.runs.length,
+  }).toStrictEqual({
+    started: true,
+    planSpawn: 0,
+    sessions: [[toSessionID('s-lost'), 'headless', null]],
+    runs: 1,
+  });
+});
+
+test('it records the end of a lost headless turn once across two restarts', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-lost'),
+      cwd: ctx.directory,
+      agentSessionID: toAgentSessionID('c-lost'),
+      turnOpen: true,
+    }),
+  ]);
+
+  const recordTurnEvent = (sessionID: SessionID, ev: Readonly<AdapterEvent>, turn: TurnRecord) =>
+    void ctx.store.recordTurnEvent(
+      { atcId: sessionID, event: 'HeadlessTurn', payload: {} },
+      ev,
+      1_700_000_000_000,
+      turn,
+    );
+
+  await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    recordTurnEvent,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  await waitFor(async () => {
+    const fleet = await ctx.store.loadFleet();
+
+    expect(fleet.map((entry) => entry.turnOpen)).toStrictEqual([undefined]);
+  });
+
+  const restarted = createSessionManager({
+    legacyBrokerPlaceholders: [],
+    fallback: buildMockAgentAdapter(),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [],
+    targets: ctx.targets,
+  });
+
+  registerTestCleanup(() => {
+    restarted.detachAll();
+  });
+
+  await restoreFleet({
+    manager: restarted,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    recordTurnEvent,
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  const events = await ctx.store.readLatestEvents(10, null);
+
+  expect(events).toStrictEqual([
+    expect.objectContaining({
+      atcID: 's-lost',
+      kind: 'error',
+      detail: 'headless turn process_lost: the daemon restarted during the turn',
+    }),
+  ]);
+});
+
 test('it starts no terminal on a later restore for a session an earlier restore left without one that now runs a headless turn', async () => {
   const ctx = await setupTest();
 
