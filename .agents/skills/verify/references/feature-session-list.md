@@ -34,12 +34,15 @@ Spawn two sessions, with different starts to show two marks, then open the list:
 bun verify action spawn-session --name wv-list-a
 bun verify action set-stand-in-start --start turn-done
 bun verify action spawn-session --name wv-list-b
-bun verify action set-stand-in-start --start permission
 bun verify terminal start atc
 bun verify terminal wait --text 'n  new'
 bun verify terminal press ctrl+space
 bun verify terminal wait --text '2 sessions'
 ```
+
+Once the list shows both rows, set the start back with
+`bun verify action set-stand-in-start --start permission`. A stand-in reads its start as it boots,
+after the spawn has answered, so a reset straight after the spawn can reach `wv-list-b` too.
 
 Read the list with `terminal screen` after each key. Use `terminal press down` and `up` to move the
 selection. Read the stored pin before and after `p`:

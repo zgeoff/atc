@@ -43,8 +43,9 @@ bun verify mcp call atc_sessions_list --server atc
 ```
 
 To see a typed line reach the agent, run `bun verify action set-stand-in-start --start turn-done`
-before the spawn: the session then waits at `done`, and the screen shows `GOT:` and the line. Set it
-back with `--start permission`.
+before the spawn: the session then waits at `done`, and the screen shows `GOT:` and the line. Once
+the screen shows `GOT:`, set it back with `--start permission`: the stand-in reads its start as it
+boots, after the spawn has answered.
 
 ## Gotchas
 

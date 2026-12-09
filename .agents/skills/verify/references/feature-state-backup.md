@@ -23,20 +23,20 @@ consistent while sessions change.
 
 ## How to drive it
 
-Spawn a session so the database holds a row, back it up, then read the copy's rows and its file
-mode:
+Spawn a session so the database holds a row:
 
 ```wringer
 bun verify action spawn-session --name wv-backup
-bun verify cli run -- backup /tmp/atc-verify-backup.db
-bun verify exec -- sqlite3 -readonly /tmp/atc-verify-backup.db "select name, exited from fleet"
-bun verify exec -- stat -c %a /tmp/atc-verify-backup.db
 ```
 
-Compare the copy's rows with the live database's, which `db query` reads. Remove the copy with
-`bun verify exec -- rm /tmp/atc-verify-backup.db` when you are done.
+Read the run's home with `bun verify status --get endpoints.home`, and back up into it, so the copy
+replaces no file outside the run. Run `bun verify cli run -- backup <home>/wv-backup.db`. Read the
+copy's rows with
+`bun verify exec -- sqlite3 -readonly <home>/wv-backup.db "select name, exited from fleet"`, and its
+file mode with `bun verify exec -- stat -c %a <home>/wv-backup.db`. Compare the copy's rows with the
+live database's, which `db query` reads.
 
 ## Gotchas
 
-- Give an absolute path, such as one under `/tmp`, so you know where the copy lands.
-- The copy is one file of the run's host, outside the run's home, so `down` leaves it behind.
+- `atc backup` replaces any file at the path it gets, so give it a path in the run's home.
+- `down` removes the run's home, and the copy with it.
