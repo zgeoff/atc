@@ -55,3 +55,21 @@ test('it runs the CLI entry with the arguments in the run home', async () => {
     ]),
   );
 });
+
+test('it runs the CLI in the run home of the docker target, whose endpoints hold the root alone of the local ones', async () => {
+  const ctx = setupTest();
+
+  const endpoints = {
+    root: '/tmp/atc-test-home-plum',
+    home: '/tmp/atc-test-home-plum/home',
+    socket: '/socket',
+    db: '/db',
+    prefix: 'atcverifyplum-',
+  };
+
+  await runCLICommand(ctx.exec, endpoints, '/repo/cli.ts', ['send', 'wv-a', 'hi']);
+
+  expect(ctx.executed[0]).toStrictEqual(
+    expect.arrayContaining(['HOME=/tmp/atc-test-home-plum/home', '/repo/cli.ts']),
+  );
+});
