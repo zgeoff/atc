@@ -26,7 +26,8 @@ owner.
 - Adopt: `atc_session_adopt` starts a terminal for a session `atc_session_stop` stopped, and the
   stand-in comes back with `--resume` and its agent session id. A second adopt is refused with
   `no_such_session` while the terminal runs.
-- Rebind: `atc_session_auth_rebind`. Can't be driven: the run's host has no auth binding.
+- Rebind: `atc_session_auth_rebind`. Can't be driven: the tool refuses with `unsupported_operation`,
+  because the stand-in claude takes no credential from the target's broker.
 
 ## How a user reaches it
 
