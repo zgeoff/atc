@@ -6299,6 +6299,17 @@ test.each([[''], ['-wal'], ['-shm'], ['-journal']])(
   },
 );
 
+test('it refuses a backup into a folder that does not exist, naming the folder', async () => {
+  const ctx = await setupTest();
+
+  const folder = join(ctx.directory, 'no-such-folder');
+
+  expect(ctx.store.writeBackup(join(folder, 'copy.db'))).rejects.toMatchObject({
+    code: 'bad_args',
+    message: `${folder} is not a folder; create it, or back up to a path in a folder that exists`,
+  });
+});
+
 test('it refuses a backup onto its own database through a symlinked directory', async () => {
   const ctx = await setupTest();
 
