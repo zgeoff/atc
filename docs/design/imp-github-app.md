@@ -67,8 +67,9 @@ interface GitHubAppAuthProfile {
   its own otherwise.
 - A launch that selects a `github-app` profile fails, naming impd's missing `grantScopes` feature,
   when impd's `system.features` lacks it. atc requires impd 9.0.0 for `github-app` profiles.
-- A rebind reads the imp's grants with `grants.list`, and grants the secret again when the held
-  scope differs from the one the profile gives, or the grant holds a filter.
+- A rebind reads the imp's grants with `grants.details`, which returns each grant's scope and
+  filter, and grants the secret again when the held scope differs from the one the profile gives, or
+  the grant holds a filter.
 - A session whose workspace has no GitHub repo gets no grant from a `session` profile.
 - atc accepts any pairing of a role and `repos`, a write role with `all` included: the owner writes
   that config.
