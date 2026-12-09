@@ -8,6 +8,8 @@ export interface InputFieldLists {
   readonly harmless: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }
 
+const FLEET_PREFIX = /^fleet(?:-local)?:/u;
+
 export function pickContractCompatFailures(
   changes: readonly ContractChange[],
   lists: InputFieldLists,
@@ -26,8 +28,12 @@ export function pickContractCompatFailures(
       continue;
     }
 
+    // A fleet procedure passes its field on to the daemon procedure of the same name, whose client
+    // connection checks the daemon's features before it sends the field.
+    const daemonMethod = change.method.replace(FLEET_PREFIX, '');
+
     const isListed =
-      lists.features[change.method]?.[change.path] !== undefined ||
+      lists.features[daemonMethod]?.[change.path] !== undefined ||
       (lists.harmless[change.method]?.[change.path] ?? '') !== '';
 
     if (!isListed) {
