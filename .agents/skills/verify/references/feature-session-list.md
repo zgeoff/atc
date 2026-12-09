@@ -13,8 +13,8 @@ session. A person reads each session's state there, finds a session, and attache
 - Filter: `/` opens a filter line, and the list keeps the rows whose name or folder holds the typed
   text. Esc clears it.
 - Jump: `f`, then a letter of a name. One match attaches at once. With several, the letter after
-  each match turns into a label, such as `wv-l[a]st-b` after `l`, and pressing a label attaches its
-  row. A letter that is no label shows `no match`.
+  each match turns into its own label, such as `wv-last-a` and `wv-lsst-b` after `l`, and pressing a
+  label attaches its row. A letter that is no label shows `no match`.
 - Pin: `p` pins or unpins the selected row, and a pinned row stays on top.
 - Attach and leave: Enter attaches the selected row, Tab the one that needs you most, `i` goes home,
   `q` quits the TUI and leaves every session running, and `?` shows every key.
@@ -53,6 +53,7 @@ bun verify db query "select name, pinned from fleet where name like 'wv-list-%'"
 
 ## Gotchas
 
+- `ctrl+space` opens and closes the list, so press it once, then wait for `sessions`.
 - `?` replaces the panel with the key help; Esc or `?` brings the panel back.
 - When your worktree holds code newer than the run's daemon, the panel's key line says
   `daemon runs an older build`. Run `bun verify up --restart` rather than pressing `u`.

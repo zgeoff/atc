@@ -23,8 +23,10 @@ owner.
   leaves empty.
 - Export: `atc_session_export` gives the session's log. Can't be driven: a stand-in session has no
   log, and the tool refuses with `unsupported_operation`.
-- Adopt and rebind: `atc_session_adopt` and `atc_session_auth_rebind`. Can't be driven: the run has
-  no session outside atc and no remote host.
+- Adopt: `atc_session_adopt` starts a terminal for a session `atc_session_stop` stopped, and the
+  stand-in comes back with `--resume` and its agent session id. A second adopt is refused with
+  `no_such_session` while the terminal runs.
+- Rebind: `atc_session_auth_rebind`. Can't be driven: the run's host has no auth binding.
 
 ## How a user reaches it
 
@@ -41,6 +43,9 @@ note `structuredContent.id`. With that id as `session`, call `atc_terminal_type`
 ```wringer
 bun verify mcp call atc_sessions_list --server atc
 ```
+
+Then call `atc_session_adopt` with the same id, and read the screen with `atc_terminal_read` for the
+stand-in's `--resume` line.
 
 To see a typed line reach the agent, run `bun verify action set-stand-in-start --start turn-done`
 before the spawn: the session then waits at `done`, and the screen shows `GOT:` and the line. Once

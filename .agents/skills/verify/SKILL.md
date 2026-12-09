@@ -113,13 +113,17 @@ These hold for every feature, so keep them here and out of each map. The help ma
   `data.structuredContent.code`. Pass `--server atc` for `atc mcp` over stdio, or `remote`,
   `gateway` or `gateway-wrong` for the HTTP servers that `up` starts. `bun verify` signs each HTTP
   server in as the run's service client, so add no token. `bun verify mcp tools --server atc` lists
-  each tool with its input schema.
+  each tool with its input schema, and `--args '<json>'` passes a call its input.
 - `bun verify cli run -- <arguments>` runs the atc CLI of your worktree in the run's home. Put
   `bun verify`'s own flags, such as `--brief` or `--get`, before the `--`: after it, atc reads them.
   Its envelope gives `ok: true` whatever atc exits with, so read `data.exitCode`, `data.stdout` and
   `data.stderr`.
 - In the TUI, `terminal press` sends one key, such as `n`, `enter`, `escape` or `ctrl+space`. Send a
   capital letter or a shifted symbol, such as `K` or `?`, with `terminal type --text`.
+- `terminal start atc` names each terminal `atc-1`, `atc-2` and so on, and a terminal whose TUI quit
+  stays listed. Run `terminal stop` before you start another, or pass `--session <name>` to each
+  `terminal` command once more than one is listed.
+- Read a screen with `terminal screen --get text`: `--brief` cuts the line to 200 characters.
 - `db query` reads the daemon's SQLite database. Its `fleet` table holds one row per listed session,
   and its `messages` table one row per message.
 - `publish` uploads the evidence of `local` and `docker` to the file host in `CLOUD_FILES_URL`, and
