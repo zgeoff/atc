@@ -66,15 +66,18 @@ async function readSubdirectoryNames(directory: string, followLinks: boolean): P
   try {
     const entries = await readdir(directory, { withFileTypes: true });
 
-    const isDirectory = await Promise.all(
-      entries.map((entry) =>
-        followLinks && entry.isSymbolicLink()
-          ? probeDirectory(join(directory, entry.name))
-          : entry.isDirectory(),
-      ),
+    const names = await Promise.all(
+      entries.map(async (entry) => {
+        const isDirectory =
+          followLinks && entry.isSymbolicLink()
+            ? await probeDirectory(join(directory, entry.name))
+            : entry.isDirectory();
+
+        return isDirectory ? [entry.name] : [];
+      }),
     );
 
-    return entries.filter((_entry, index) => isDirectory[index]).map((entry) => entry.name);
+    return names.flat();
   } catch {
     return [];
   }
