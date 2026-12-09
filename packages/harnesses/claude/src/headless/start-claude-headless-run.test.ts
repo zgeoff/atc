@@ -5,7 +5,9 @@ import { buildMockClaudeResultLine } from '../test-utils/build-mock-claude-resul
 import { startClaudeHeadlessRun } from './start-claude-headless-run';
 import type { ClaudeSDK, ClaudeStreamMessage } from './start-claude-headless-run';
 
-type Script = (signal: AbortSignal) => AsyncGenerator<ClaudeStreamMessage>;
+type Script = (
+  signal: AbortSignal,
+) => Iterable<ClaudeStreamMessage> | AsyncIterable<ClaudeStreamMessage>;
 
 function setupTest() {
   const ends: TurnEnd[] = [];
@@ -21,7 +23,9 @@ function setupTest() {
 
         return (async function* scripted() {
           try {
-            yield* script(signal);
+            for await (const message of script(signal)) {
+              yield message;
+            }
           } finally {
             closed.resolve();
           }
@@ -55,10 +59,13 @@ function setupTest() {
   // Runs one turn whose stream is one result line, keeps its end, and answers its reported totals.
   const runTurn = (line: ClaudeStreamMessage, priorTotals: TurnUsage | undefined) => {
     const ended = Promise.withResolvers<TurnUsage | undefined>();
+    const script: Script = () => [line];
 
     const sdk: ClaudeSDK = {
       query: async function* query() {
-        yield line;
+        for await (const message of script(new AbortController().signal)) {
+          yield message;
+        }
       },
       USAGE_LIMIT_ERROR_PREFIXES: [],
     };
@@ -98,7 +105,7 @@ function setupTest() {
 test('it ends a stream that stops with no result as failed with no_result', async () => {
   const ctx = setupTest();
 
-  ctx.start(async function* script() {
+  ctx.start(function* script() {
     yield { type: 'system' };
   });
 
@@ -118,7 +125,7 @@ test('it ends a stream that stops with no result as failed with no_result', asyn
 test('it reports one end for a stream that throws after its result', async () => {
   const ctx = setupTest();
 
-  ctx.start(async function* script() {
+  ctx.start(function* script() {
     try {
       yield buildMockClaudeResultLine({ result: 'Fixed it.' });
     } finally {
@@ -136,7 +143,7 @@ test('it reports one end for a stream that throws after its result', async () =>
 test('it ends a success result with is_error true as an agent error', async () => {
   const ctx = setupTest();
 
-  ctx.start(async function* script() {
+  ctx.start(function* script() {
     yield buildMockClaudeResultLine({ is_error: true, result: 'API Error: 500 Internal error' });
   });
 
@@ -155,7 +162,7 @@ test('it ends a success result with is_error true as an agent error', async () =
 test('it ends a turn that hit the account usage limit as usage_limit', async () => {
   const ctx = setupTest();
 
-  ctx.start(async function* script() {
+  ctx.start(function* script() {
     yield {
       type: 'rate_limit_event',
       rate_limit_info: { status: 'rejected', rateLimitType: 'seven_day' },
@@ -179,7 +186,7 @@ test('it ends a turn that hit the account usage limit as usage_limit', async () 
 test('it ends a throw that carries a usage limit text as usage_limit', async () => {
   const ctx = setupTest();
 
-  ctx.start(async function* script() {
+  ctx.start(function* script() {
     yield { type: 'system' };
     throw new Error("You've hit your weekly limit · resets 5pm");
   });
@@ -199,7 +206,7 @@ test('it ends a throw that carries a usage limit text as usage_limit', async () 
 test('it ends a throw before any result as an agent error', async () => {
   const ctx = setupTest();
 
-  ctx.start(async function* script() {
+  ctx.start(function* script() {
     yield { type: 'system' };
     throw new Error('the CLI exited with code 1');
   });
@@ -248,7 +255,7 @@ test('it reports the usage of a resumed turn as the totals of its result minus t
   const ctx = setupTest();
 
   ctx.start(
-    async function* script() {
+    function* script() {
       yield buildMockClaudeResultLine({
         num_turns: 2,
         total_cost_usd: 0.03,
@@ -349,7 +356,7 @@ test('it forwards no output that the stream yields after a stop', async () => {
 test('it ends a stream that stops with no result after the account hit its usage limit as usage_limit', async () => {
   const ctx = setupTest();
 
-  ctx.start(async function* script() {
+  ctx.start(function* script() {
     yield {
       type: 'rate_limit_event',
       rate_limit_info: { status: 'rejected', rateLimitType: 'seven_day' },
@@ -371,7 +378,7 @@ test('it ends a stream that stops with no result after the account hit its usage
 test('it ends an error as an agent error once a later rate limit event allows the requests again', async () => {
   const ctx = setupTest();
 
-  ctx.start(async function* script() {
+  ctx.start(function* script() {
     yield {
       type: 'rate_limit_event',
       rate_limit_info: { status: 'rejected', rateLimitType: 'five_hour' },
@@ -438,7 +445,7 @@ test('it reports the whole totals as the usage of a turn whose conversation rese
   const ctx = setupTest();
 
   ctx.start(
-    async function* script() {
+    function* script() {
       yield { type: 'conversation_reset' };
 
       yield buildMockClaudeResultLine({
@@ -499,7 +506,7 @@ test.each([
     const ctx = setupTest();
 
     ctx.start(
-      async function* script() {
+      function* script() {
         yield { type: 'conversation_reset' };
         yield row.line;
       },
@@ -527,7 +534,7 @@ test.each([
 test('it ends an error as usage_limit while another limit stays rejected', async () => {
   const ctx = setupTest();
 
-  ctx.start(async function* script() {
+  ctx.start(function* script() {
     yield {
       type: 'rate_limit_event',
       rate_limit_info: { status: 'rejected', rateLimitType: 'seven_day' },
