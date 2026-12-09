@@ -72,13 +72,13 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
     fleet.emitChange();
   };
 
-  // An agent whose session id atc does not choose reports it in a hook. Its first report alone may
-  // fix the session whose logs atc reads, and only when no other session holds that id. The session
-  // keeps the mark that its first report was taken, and its row keeps it across a restart.
+  // An agent whose session id atc does not choose, which includes every headless run, reports it in
+  // a hook. Its first report alone may fix the session whose logs atc reads, and only when no
+  // other session holds that id. The mark that the report was taken outlives a restart.
   const isLogSessionOpen = (session: Session): boolean =>
     session.logAgentSessionID === undefined &&
     session.logReportTaken !== true &&
-    registry.findSessionAdapter(session)?.takesSessionID !== true;
+    (session.mode === 'headless' || registry.findSessionAdapter(session)?.takesSessionID !== true);
 
   const probeHeldByAnother = async (
     session: Session,

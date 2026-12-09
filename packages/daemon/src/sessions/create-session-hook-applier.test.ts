@@ -16,6 +16,7 @@ interface SetupTestConfig {
   readonly hooks: Readonly<Record<string, readonly Readonly<AdapterEvent>[]>>;
   readonly sessions: readonly Session[];
   readonly remote: boolean;
+  readonly takesSessionID?: boolean;
 }
 
 async function setupTest(config: SetupTestConfig) {
@@ -28,7 +29,12 @@ async function setupTest(config: SetupTestConfig) {
 
   registerTestCleanup(() => store.stop());
 
-  const adapter = buildStubHarnessAdapter({ id: 'codex', hooks: config.hooks });
+  const adapter = buildStubHarnessAdapter({
+    id: 'codex',
+    hooks: config.hooks,
+    ...(config.takesSessionID === undefined ? {} : { takesSessionID: config.takesSessionID }),
+  });
+
   const provider = buildStubMemoryProvider({ remote: config.remote });
   const writes: string[] = [];
   const rowUpdates: unknown[] = [];
@@ -95,6 +101,25 @@ test('it keeps the first reported log session of a remote session when a later r
   });
 
   expect(session.logAgentSessionID).toBe(toAgentSessionID('a-first'));
+});
+
+test('it takes the first reported log session of a headless session whose agent takes a session id', async () => {
+  const session = buildMockSession({ id: toSessionID('headless-claude'), mode: 'headless' });
+
+  const ctx = await setupTest({
+    sessions: [session],
+    remote: false,
+    takesSessionID: true,
+    hooks: {
+      UserPromptSubmit: [{ kind: 'working', agentSessionID: toAgentSessionID('a-first') }],
+    },
+  });
+
+  ctx.applier.applyHook({ atcId: session.id, event: 'UserPromptSubmit', payload: {} });
+
+  await waitFor(() => {
+    expect(session.logAgentSessionID).toBe(toAgentSessionID('a-first'));
+  });
 });
 
 test('it keeps the locked log session of a remote session when a second report names another', async () => {
