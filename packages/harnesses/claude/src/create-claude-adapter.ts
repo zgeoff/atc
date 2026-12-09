@@ -58,6 +58,7 @@ import { buildClaudeArgs } from './launch-args/build-claude-args';
 import { buildClaudeSpawnOptions } from './launch-args/build-claude-spawn-options';
 import { buildRestoreModeArgs } from './launch-args/build-restore-mode-args';
 import { formatShellWord } from './launch-args/format-shell-word';
+import { parseClaudeToolsFlag } from './launch-args/parse-claude-tools-flag';
 import { resolveClaudeGlobalConfigPath } from './local-trust/resolve-claude-global-config-path';
 import { updateClaudeProjectTrust } from './local-trust/update-claude-project-trust';
 import { formatPluginDirArgs } from './plugin/format-plugin-dir-args';
@@ -378,6 +379,7 @@ export function createClaudeAdapter(
             pluginDir: () => files.writeBridge(),
             pluginDirs,
             settings: () => files.writeSettings(),
+            tools: parseClaudeToolsFlag(entry.args),
           }),
 
     screenDetector: { detectAttention: pickClaudeAttention, untilAgentStart: true },

@@ -49,6 +49,7 @@ import { buildClaudeArgs } from '../launch-args/build-claude-args';
 import { buildClaudeToolsOption } from '../launch-args/build-claude-tools-option';
 import { buildRestoreModeArgs } from '../launch-args/build-restore-mode-args';
 import { CLAUDE_EFFORT_LEVELS } from '../launch-args/claude-effort-levels';
+import { parseClaudeToolsFlag } from '../launch-args/parse-claude-tools-flag';
 import { resolveClaudeGlobalConfigPath } from '../local-trust/resolve-claude-global-config-path';
 import { updateClaudeProjectTrust } from '../local-trust/update-claude-project-trust';
 import { buildPluginDirsOption } from '../plugin/build-plugin-dirs-option';
@@ -274,6 +275,7 @@ export function createGatewayAdapter(
             pluginDir: () => files.writeBridge(),
             pluginDirs,
             settings: () => files.writeSettings(),
+            tools: parseClaudeToolsFlag(gateway.args),
           }),
 
     screenDetector: { detectAttention: pickClaudeAttention, untilAgentStart: true },

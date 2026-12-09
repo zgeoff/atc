@@ -97,6 +97,76 @@ test('it runs a headless turn through the configured claude binary under the aut
   );
 });
 
+test("it runs a headless turn with the entry's --tools when the spawn sets no tools", () => {
+  const ctx = setupTest();
+  const runner = buildStubClaudeHeadlessRun();
+
+  const config = parseConfig([CLAUDE_PLUGIN], {
+    agents: { claude: { args: ['--tools', 'Read'] } },
+  });
+
+  const adapter = createClaudeAdapter(
+    getAgentEntry(config, 'claude'),
+    config,
+    buildMockHostServices(),
+    {
+      headlessRun: runner,
+      bridgeTarget: join(ctx.directory, 'atc-bridge'),
+      stateDir: join(ctx.directory, 'state'),
+      homeDir: join(ctx.directory, 'home'),
+    },
+  );
+
+  const events = { onOutput: () => {}, onEnd: () => {} };
+
+  adapter.headlessRunner?.(
+    { cwd: '/tmp', prompt: 'go', reporterSocket: '/run/atc/atc.sock' },
+    events,
+  );
+
+  expect(runner).toHaveBeenCalledExactlyOnceWith(
+    {
+      cwd: '/tmp',
+      prompt: 'go',
+      reporterSocket: '/run/atc/atc.sock',
+      tools: ['Read'],
+      claudeBin: 'claude',
+      permissionMode: 'auto',
+      pluginDir: join(ctx.directory, 'atc-bridge'),
+      settings: join(ctx.directory, 'state', 'hook-settings-claude.json'),
+    },
+    events,
+  );
+});
+
+test("it runs a headless turn with the spawn's tools over the entry's --tools", () => {
+  const ctx = setupTest();
+  const runner = buildStubClaudeHeadlessRun();
+
+  const config = parseConfig([CLAUDE_PLUGIN], {
+    agents: { claude: { args: ['--tools', 'Read'] } },
+  });
+
+  const adapter = createClaudeAdapter(
+    getAgentEntry(config, 'claude'),
+    config,
+    buildMockHostServices(),
+    {
+      headlessRun: runner,
+      bridgeTarget: join(ctx.directory, 'atc-bridge'),
+      stateDir: join(ctx.directory, 'state'),
+      homeDir: join(ctx.directory, 'home'),
+    },
+  );
+
+  adapter.headlessRunner?.(
+    { cwd: '/tmp', prompt: 'go', reporterSocket: '/run/atc/atc.sock', tools: ['Bash'] },
+    { onOutput: () => {}, onEnd: () => {} },
+  );
+
+  expect(runner.mock.calls[0]?.[0].tools).toStrictEqual(['Bash']);
+});
+
 test('it advertises the documented model aliases and effort levels with the configured defaults', () => {
   const config = parseConfig([CLAUDE_PLUGIN], {
     agents: { claude: { args: ['--model', 'opus', '--effort=high'] } },
