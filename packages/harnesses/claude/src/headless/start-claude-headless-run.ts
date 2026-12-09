@@ -36,7 +36,6 @@ export function startClaudeHeadlessRun(
 ): HeadlessRunHandle {
   const controller = new AbortController();
 
-  const startedAtMs = performance.now();
   let ended = false;
 
   const endTurn = (end: TurnEnd): void => {
@@ -48,8 +47,6 @@ export function startClaudeHeadlessRun(
 
     events.onEnd(end);
   };
-
-  const readDurationMs = () => Math.round(performance.now() - startedAtMs);
 
   void (async () => {
     let stderrTail = '';
@@ -111,7 +108,6 @@ export function startClaudeHeadlessRun(
         endTurn(
           pickResultEnd(message, {
             priorTotals: opts.priorTotals,
-            durationMs: readDurationMs(),
             isUsageLimitSeen: rejectedLimits.size > 0,
             usageLimitPrefixes,
           }),

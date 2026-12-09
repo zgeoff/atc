@@ -14,12 +14,14 @@ export interface ClaudeResultTotals {
   readonly num_turns: number;
 }
 
+// The daemon times each turn and replaces every duration this reports.
+const UNTIMED_MS = 0;
+
 // A resumed Claude session's result carries the totals of every earlier turn, so the turn's own
 // usage is the result's totals minus the totals of the session's previous result.
 export function buildTurnUsage(
   totals: ClaudeResultTotals,
   priorTotals: TurnUsage | undefined,
-  durationMs: number,
 ): TurnUsage {
   const models = Object.entries(totals.modelUsage).map(([model, usage]) => {
     const prior = priorTotals?.models[model];
@@ -33,7 +35,7 @@ export function buildTurnUsage(
         cacheWriteTokens: subtractCount(usage.cacheCreationInputTokens, prior?.cacheWriteTokens),
         costUsd: subtractCost(usage.costUSD, prior?.costUsd),
         turns: null,
-        durationMs,
+        durationMs: UNTIMED_MS,
         models: {},
       },
     ] as const;
@@ -48,7 +50,7 @@ export function buildTurnUsage(
     cacheWriteTokens: sumField(used, 'cacheWriteTokens'),
     costUsd: subtractCost(totals.total_cost_usd, priorTotals?.costUsd),
     turns: totals.num_turns,
-    durationMs,
+    durationMs: UNTIMED_MS,
     models: Object.fromEntries(used),
   };
 }

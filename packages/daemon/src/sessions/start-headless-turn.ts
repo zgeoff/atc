@@ -1,7 +1,7 @@
 import { truncateDetail, truncateSummary } from '@atc/core';
 import type { HeadlessRunHandle } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
-import type { SessionID, TurnEnd } from '@atcx/contract';
+import type { SessionID, TurnEnd, TurnUsage } from '@atcx/contract';
 import { match } from 'ts-pattern';
 import { buildTurnEndEvent } from './build-turn-end-event';
 import type { SessionManager } from './create-session-manager';
@@ -62,6 +62,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   let handle: HeadlessRunHandle | null = null;
   let isClosed = false;
   let isQuiet = false;
+  const startedAtMs = options.manager.clock.now();
 
   const endTurn = (end: TurnEnd): void => {
     if (isClosed) {
@@ -80,7 +81,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       runtime.headlessRun = null;
     }
 
-    recordTurnEnd(options, end);
+    recordTurnEnd(options, buildTimedTurnEnd(end, options.manager.clock.now() - startedAtMs));
   };
 
   const run = {
@@ -194,4 +195,29 @@ function recordTurnEnd(options: StartHeadlessTurnOptions, end: TurnEnd): void {
   }
 
   options.recordTurnEvent(options.sessionID, event);
+}
+
+function buildTimedTurnEnd(end: TurnEnd, durationMs: number): TurnEnd {
+  return match(end)
+    .with({ kind: 'done' }, (done) => done)
+    .with({ kind: 'result' }, (result) => ({
+      ...result,
+      usage: buildTimedUsage(result.usage, durationMs),
+    }))
+    .with({ kind: 'failed' }, (failed) =>
+      failed.usage === null
+        ? failed
+        : { ...failed, usage: buildTimedUsage(failed.usage, durationMs) },
+    )
+    .exhaustive();
+}
+
+function buildTimedUsage(usage: TurnUsage, durationMs: number): TurnUsage {
+  return {
+    ...usage,
+    durationMs,
+    models: Object.fromEntries(
+      Object.entries(usage.models).map(([model, used]) => [model, { ...used, durationMs }]),
+    ),
+  };
 }

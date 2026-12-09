@@ -27,7 +27,6 @@ export type ClaudeResultLine =
 
 export interface ResultEndContext {
   readonly priorTotals: TurnUsage | undefined;
-  readonly durationMs: number;
   readonly isUsageLimitSeen: boolean;
   readonly usageLimitPrefixes: readonly string[];
 }
@@ -36,7 +35,7 @@ const RESULT_CAP_BYTES = 16_384;
 const OUTPUT_CAP_BYTES = 1024 * 1024;
 
 export function pickResultEnd(line: ClaudeResultLine, ctx: ResultEndContext): TurnEnd {
-  const usage = buildTurnUsage(line, ctx.priorTotals, ctx.durationMs);
+  const usage = buildTurnUsage(line, ctx.priorTotals);
 
   if (line.subtype !== 'success') {
     const errors = line.errors.join('; ');

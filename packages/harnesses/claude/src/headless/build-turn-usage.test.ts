@@ -24,7 +24,6 @@ test('it sums the token counts of every model and keeps the split by model', () 
       num_turns: 4,
     },
     undefined,
-    2500,
   );
 
   expect(usage).toStrictEqual({
@@ -34,7 +33,7 @@ test('it sums the token counts of every model and keeps the split by model', () 
     cacheWriteTokens: 200,
     costUsd: 0.012,
     turns: 4,
-    durationMs: 2500,
+    durationMs: 0,
     models: {
       'model-a': {
         inputTokens: 1000,
@@ -43,7 +42,7 @@ test('it sums the token counts of every model and keeps the split by model', () 
         cacheWriteTokens: 200,
         costUsd: 0.01,
         turns: null,
-        durationMs: 2500,
+        durationMs: 0,
         models: {},
       },
       'model-b': {
@@ -53,7 +52,7 @@ test('it sums the token counts of every model and keeps the split by model', () 
         cacheWriteTokens: 0,
         costUsd: 0.002,
         turns: null,
-        durationMs: 2500,
+        durationMs: 0,
         models: {},
       },
     },
@@ -115,7 +114,6 @@ test('it subtracts the prior totals of a resumed session, dropping a model this 
       num_turns: 2,
     },
     prior,
-    1800,
   );
 
   expect(usage).toStrictEqual({
@@ -125,7 +123,7 @@ test('it subtracts the prior totals of a resumed session, dropping a model this 
     cacheWriteTokens: 60,
     costUsd: 0.02,
     turns: 2,
-    durationMs: 1800,
+    durationMs: 0,
     models: {
       'model-a': {
         inputTokens: 600,
@@ -134,7 +132,7 @@ test('it subtracts the prior totals of a resumed session, dropping a model this 
         cacheWriteTokens: 60,
         costUsd: 0.02,
         turns: null,
-        durationMs: 1800,
+        durationMs: 0,
         models: {},
       },
     },
@@ -154,7 +152,6 @@ test('it reports no usage below zero when a crashed run reports zeroed totals', 
       durationMs: 2500,
       models: {},
     },
-    300,
   );
 
   expect(usage).toStrictEqual({
@@ -164,7 +161,7 @@ test('it reports no usage below zero when a crashed run reports zeroed totals', 
     cacheWriteTokens: 0,
     costUsd: 0,
     turns: 0,
-    durationMs: 300,
+    durationMs: 0,
     models: {},
   });
 });

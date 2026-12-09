@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import type { AdapterEvent } from '@atc/protocol';
@@ -243,7 +244,7 @@ test('it reports a finished turn as done with its whole final message as the res
   expect({ state: session.state, result: session.result, turnEnd: session.turnEnd }).toStrictEqual({
     state: 'done',
     result,
-    turnEnd: end,
+    turnEnd: { ...end, usage: { ...end.usage, durationMs: expect.toBeNumber() } },
   });
 });
 
@@ -647,7 +648,56 @@ test('it passes the totals of the previous result to a resumed turn', async () =
   first.events.onEnd({ kind: 'result', result: 'step one done', output: null, usage });
   ctx.startTurn(session.id, 'second');
 
-  expect(ctx.headless.runs.map((run) => run.request.priorTotals)).toStrictEqual([undefined, usage]);
+  expect(ctx.headless.runs.map((run) => run.request.priorTotals)).toStrictEqual([
+    undefined,
+    { ...usage, durationMs: expect.toBeNumber() },
+  ]);
+});
+
+test("it reports a turn's duration as the daemon timed it, from the turn's start to its end", async () => {
+  const ctx = await setupTest();
+
+  const clock = buildStubClock(1_000_000);
+
+  ctx.manager.clock = clock;
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const [run] = ctx.headless.runs;
+
+  invariant(run);
+
+  clock.advance(4000);
+
+  run.events.onEnd({
+    kind: 'result',
+    result: 'all green',
+    output: null,
+    usage: buildMockTurnUsage({
+      durationMs: 5,
+      models: { 'model-a': buildMockTurnUsage({ durationMs: 5 }) },
+    }),
+  });
+
+  expect(session.turnEnd).toStrictEqual({
+    kind: 'result',
+    result: 'all green',
+    output: null,
+    usage: expect.objectContaining({
+      durationMs: 4000,
+      models: { 'model-a': expect.objectContaining({ durationMs: 4000 }) },
+    }),
+  });
 });
 
 test('it ends the turn of a runner that throws before it returns, and starts the next turn', async () => {

@@ -5,7 +5,7 @@ import { pickResultEnd } from './pick-result-end';
 test('it ends a successful result as a result with its structured output and usage', () => {
   const end = pickResultEnd(
     buildMockClaudeResultLine({ result: 'Fixed it.', structured_output: { fixed: true } }),
-    { priorTotals: undefined, durationMs: 900, isUsageLimitSeen: false, usageLimitPrefixes: [] },
+    { priorTotals: undefined, isUsageLimitSeen: false, usageLimitPrefixes: [] },
   );
 
   expect(end).toStrictEqual({
@@ -19,7 +19,7 @@ test('it ends a successful result as a result with its structured output and usa
       cacheWriteTokens: 200,
       costUsd: 0.012,
       turns: 3,
-      durationMs: 900,
+      durationMs: 0,
       models: {
         'model-a': {
           inputTokens: 1000,
@@ -28,7 +28,7 @@ test('it ends a successful result as a result with its structured output and usa
           cacheWriteTokens: 200,
           costUsd: 0.012,
           turns: null,
-          durationMs: 900,
+          durationMs: 0,
           models: {},
         },
       },
@@ -39,7 +39,6 @@ test('it ends a successful result as a result with its structured output and usa
 test('it ends a successful result with no structured output with a null output', () => {
   const end = pickResultEnd(buildMockClaudeResultLine(), {
     priorTotals: undefined,
-    durationMs: 900,
     isUsageLimitSeen: false,
     usageLimitPrefixes: [],
   });
@@ -55,7 +54,6 @@ test('it ends a successful result with no structured output with a null output',
 test('it caps the result of a result end at 16,384 bytes', () => {
   const end = pickResultEnd(buildMockClaudeResultLine({ result: 'x'.repeat(20_000) }), {
     priorTotals: undefined,
-    durationMs: 900,
     isUsageLimitSeen: false,
     usageLimitPrefixes: [],
   });
@@ -71,7 +69,7 @@ test('it caps the result of a result end at 16,384 bytes', () => {
 test('it ends a result whose structured output is over 1 MiB as an agent error', () => {
   const end = pickResultEnd(
     buildMockClaudeResultLine({ structured_output: { notes: 'n'.repeat(1024 * 1024) } }),
-    { priorTotals: undefined, durationMs: 900, isUsageLimitSeen: false, usageLimitPrefixes: [] },
+    { priorTotals: undefined, isUsageLimitSeen: false, usageLimitPrefixes: [] },
   );
 
   expect(end).toStrictEqual({
@@ -104,7 +102,6 @@ test.each([
 ])('it ends a success result with is_error true that holds $title as $reason', (row) => {
   const end = pickResultEnd(buildMockClaudeResultLine({ is_error: true, result: row.text }), {
     priorTotals: undefined,
-    durationMs: 900,
     isUsageLimitSeen: row.isUsageLimitSeen,
     usageLimitPrefixes: ["You've hit your"],
   });
@@ -137,7 +134,7 @@ test.each([
 
     const end = pickResultEnd(
       { ...totals, subtype: row.subtype, is_error: true, errors: [...row.errors] },
-      { priorTotals: undefined, durationMs: 900, isUsageLimitSeen: true, usageLimitPrefixes: [] },
+      { priorTotals: undefined, isUsageLimitSeen: true, usageLimitPrefixes: [] },
     );
 
     expect(end).toStrictEqual({
@@ -159,7 +156,6 @@ test.each([
     { ...totals, subtype: 'error_during_execution', is_error: true, errors: [] },
     {
       priorTotals: undefined,
-      durationMs: 900,
       isUsageLimitSeen: row.isUsageLimitSeen,
       usageLimitPrefixes: [],
     },
