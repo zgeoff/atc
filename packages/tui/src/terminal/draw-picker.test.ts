@@ -134,6 +134,23 @@ test('#drawPicker marks the character under a caret inside the text', () => {
   expect(terminal.getText()).toContain(`> fix ${KEYS.esc}[7;93mb${KEYS.esc}[0mug`);
 });
 
+test('#drawPicker styles both units of a character outside the BMP under the caret', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: initial prompt',
+      items: [],
+      selected: -1,
+      input: { value: 'a😀b', caret: 1 },
+      hint: '⏎ spawn · esc back',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toContain(`> a${KEYS.esc}[7;93m😀${KEYS.esc}[0mb`);
+});
+
 test('#drawPicker shows the start of a long text when the caret sits at its start', () => {
   const terminal = buildStubTerminal();
   const input = `start ${'x'.repeat(200)} end`;

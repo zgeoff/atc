@@ -15,14 +15,11 @@ import {
   findEffectiveTarget,
   findTabDirectory,
   isGitFlow,
+  isTypedFolder,
 } from './collect-list-items';
 import type { PickerContext, PickerDeps, SourceListing } from './picker-flow';
 
 export function buildPickerView(ctx: PickerContext, deps: PickerDeps): PickerView {
-  return buildStepView(ctx, deps);
-}
-
-function buildStepView(ctx: PickerContext, deps: PickerDeps): PickerView {
   const verb = ctx.resume ? 'adopt' : 'spawn';
 
   return match(ctx.step)
@@ -116,7 +113,9 @@ function buildListView(ctx: PickerContext, deps: PickerDeps, verb: string): Pick
   const withTab = [...lead, 'tab complete', 'esc back'].join(' · ');
 
   const keys =
-    findTabDirectory(ctx.selected, items) !== null && withTab.length <= HINT_WIDTH
+    findTabDirectory(ctx.selected, items) !== null &&
+    !isTypedFolder(ctx.input.value, ctx.selected) &&
+    withTab.length <= HINT_WIDTH
       ? withTab
       : [...lead, 'esc back'].join(' · ');
 

@@ -78,6 +78,16 @@ export function findTabDirectory(
   return item?.kind === 'row' && item.candidate.pick.kind === 'path' ? item.candidate : null;
 }
 
+// When the typed path lists the contents of a folder, the folder itself is the first row, so a
+// person can pick the folder they typed.
+export function isTypedFolder(input: string, selected: number): boolean {
+  return (
+    selected === 0 &&
+    isPathInput(input) &&
+    (input.endsWith('/') || input === '~' || input === '.' || input === '..')
+  );
+}
+
 function findSource(ctx: PickerContext): SourceEntry | null {
   return ctx.sources[ctx.sourceIndex] ?? null;
 }

@@ -8,6 +8,7 @@ import {
   collectListItems,
   findTabDirectory,
   getListItemIndex,
+  isTypedFolder,
 } from './collect-list-items';
 import type { CompletionOutcome, ListingOutcome, RequestOutcome } from './create-picker-actors';
 import { findAlternateURL, formatListFailure, formatPickerError } from './format-picker-error';
@@ -158,22 +159,37 @@ function scheduleCompletion(flow: PickerFlow, input: string) {
   flow.effects.push({ kind: 'complete' });
 }
 
-export function applyListTab(flow: PickerFlow) {
+// Fills the highlighted directory into the field. It answers whether the key changed anything: a
+// row that is no directory, and the typed folder itself, leave the field as it is.
+export function applyListTab(flow: PickerFlow): boolean {
   const ctx = flow.ctx;
-  const directory = findTabDirectory(ctx.selected, collectListItems(ctx));
+  const items = collectListItems(ctx);
+  const directory = findTabDirectory(ctx.selected, items);
 
   if (directory === null) {
     flow.effects.push({ kind: 'log', line: 'ignored tab on a row that is not a directory' });
 
-    return;
+    return false;
+  }
+
+  if (isTypedFolder(ctx.input.value, ctx.selected)) {
+    flow.effects.push({ kind: 'log', line: 'ignored tab on the folder that is typed' });
+
+    return false;
   }
 
   const label = directory.label;
   const value = label.endsWith('/') ? label : `${label}/`;
 
+  if (value === ctx.input.value) {
+    return false;
+  }
+
   ctx.input = buildTextField(value);
 
   applyListInput(flow, value);
+
+  return true;
 }
 
 export function applyListing(flow: PickerFlow, outcome: ListingOutcome) {

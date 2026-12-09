@@ -1,6 +1,7 @@
 import { match } from 'ts-pattern';
 import { KEY, buildTextField, planTextEdit } from '../terminal/key';
 import type { TextEdit } from '../terminal/key';
+import { splitKeys } from '../terminal/split-keys';
 import { applyConfirmCancel, applyConfirmSubmit } from './apply-confirm-submit';
 import { applyAgentCancel, applyDaemonCancel, applyDaemonSubmit } from './apply-daemon-submit';
 import {
@@ -19,8 +20,26 @@ import { quitFlow, refreshListings, renderFlow } from './open-list';
 import type { PickerFlow } from './picker-flow';
 
 export function applyPickerKey(flow: PickerFlow, buf: Buffer) {
+  const keys = splitKeys(buf);
+  const tabAt = keys.findIndex((key) => isTab(key));
+
+  // Keys typed fast arrive as one chunk. A tab inside it still completes, after the keys before it
+  // and before the keys after it.
+  if (keys.length > 1 && tabAt !== -1) {
+    const pieces = [keys.slice(0, tabAt), keys.slice(tabAt, tabAt + 1), keys.slice(tabAt + 1)];
+
+    for (const piece of pieces) {
+      if (piece.length > 0) {
+        applyPickerKey(flow, Buffer.concat(piece));
+      }
+    }
+
+    return;
+  }
+
   const ctx = flow.ctx;
   const deps = flow.deps;
+  const priorRefusal = ctx.refusal;
 
   ctx.refusal = null;
 
@@ -39,6 +58,11 @@ export function applyPickerKey(flow: PickerFlow, buf: Buffer) {
       ctx.step === 'ref' ||
       ctx.step === 'target',
   });
+
+  // A key that changes nothing leaves a failure message on screen.
+  if (edit.kind === 'none' && !isTab(buf)) {
+    ctx.refusal = priorRefusal;
+  }
 
   if (ctx.pending !== null) {
     if (edit.kind === 'cancel') {
@@ -59,9 +83,9 @@ export function applyPickerKey(flow: PickerFlow, buf: Buffer) {
     return;
   }
 
-  if (buf.length === 1 && buf[0] === KEY.tab) {
-    if (ctx.step === 'list') {
-      applyListTab(flow);
+  if (isTab(buf)) {
+    if (ctx.step !== 'list' || !applyListTab(flow)) {
+      ctx.refusal = priorRefusal;
     }
 
     return;
@@ -74,6 +98,10 @@ export function applyPickerKey(flow: PickerFlow, buf: Buffer) {
   }
 
   applyEdit(flow, edit);
+}
+
+function isTab(buf: Buffer): boolean {
+  return buf.length === 1 && buf[0] === KEY.tab;
 }
 
 // A spawn goes on on the daemon, which lists the session once it starts, so

@@ -62,8 +62,11 @@ export function drawPicker(view: PickerView, write: (chunk: string) => void = wr
     inputLen = 2 + shown.text.length + 1;
   } else {
     const before = shown.text.slice(0, shown.caret);
-    const under = shown.text.slice(shown.caret, shown.caret + 1);
-    const after = shown.text.slice(shown.caret + 1);
+
+    // A character outside the BMP takes two UTF-16 units, and the caret styles both.
+    const units = (shown.text.codePointAt(shown.caret) ?? 0) > 0xff_ff ? 2 : 1;
+    const under = shown.text.slice(shown.caret, shown.caret + units);
+    const after = shown.text.slice(shown.caret + units);
 
     inputStyled = `> ${before}${ESC}[7;93m${under}${ESC}[0m${after}`;
     inputLen = 2 + shown.text.length;

@@ -66,11 +66,21 @@ test('it leaves shift+tab unbound in the workspace list', async () => {
 
   await ctx.waitFor('spawn: workspace');
 
-  ctx.reset();
-  ctx.write(`${KEYS.esc}[Z`);
-  ctx.write('wid');
+  expect(ctx.read()).toInclude('\u001B[7m~');
 
-  await ctx.waitFor('> wid');
+  ctx.reset();
+  ctx.write(KEYS.down);
+
+  await ctx.waitFor('\u001B[7m');
+
+  expect(ctx.read()).not.toInclude('\u001B[7m~');
+
+  // Shift+Tab sends no letter into the field and moves no row: Up lands on the first row again.
+  ctx.reset();
+  ctx.write(KEYS.shiftTab);
+  ctx.write(KEYS.up);
+
+  await ctx.waitFor('\u001B[7m~');
 
   expect(ctx.read()).not.toInclude('[Z');
 });
