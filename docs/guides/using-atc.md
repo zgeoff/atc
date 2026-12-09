@@ -52,12 +52,12 @@ daemon that offers no source gets a refusal in place of a list, as the
 Typed text fuzzy-matches every row of the list, the source name in a repository row included. Type
 `github` to narrow the list to the GitHub rows and any local directory whose path also matches. No
 key jumps between sources. A typed path, one that starts with `/`, `~` or `.`, lists only the
-directories it completes to, as a shell does. `Tab` on a directory row puts that directory in the
-input, with a `/` at the end, so the list shows what is inside it; on the folder you typed, which
-heads that list, it changes nothing. `Tab` on any other row does nothing, and so does `Shift+Tab`,
-which the agents use to change their own mode. Enter on a directory opens the name step. Enter on a
-repository opens the target step when more than one target takes a workspace, and then the ref step.
-Esc on the target step returns to the list with the repository still selected.
+directories it completes to, as a shell does. Press `Tab` on a directory row to put that directory
+in the input with a `/` at the end, so the list shows what is inside it. On the folder you typed,
+which heads the list, `Tab` does nothing. It does nothing on any other row either, and neither does
+`Shift+Tab`, which the agents use to change their own mode. Enter on a directory opens the name
+step. Enter on a repository opens the target step when more than one target takes a workspace, and
+then the ref step. Esc on the target step returns to the list with the repository still selected.
 
 The GitHub rows hold up to 500 repositories that your `gh` account can access, the most recently
 pushed first: your own repositories, and the ones you reach as a collaborator or an organization

@@ -14,9 +14,9 @@ failed. The cleanup lines leave the daemon with no session for the next journey.
   It prints a line that starts `FAKE_CLAUDE_UP`, then asks for one permission.
 - `n` opens the picker. With one agent, it skips the agent choice and asks for a workspace, a name
   and an initial prompt. The workspace list starts with the TUI's own folder, the run's temp home,
-  so Enter picks it. `Tab` on that row fills `~/` into the input, `Shift+Tab` changes nothing, and
-  `Ctrl-U` clears the input. The arrow keys move the caret in the name field, so the typed `X` lands
-  inside the name. Enter on an empty prompt starts the session with no prompt.
+  so Enter picks it. Press `Tab` on that row to fill `~/` into the input. `Shift+Tab` changes
+  nothing, and `Ctrl-U` clears the input. In the name field the arrow keys move the caret, so a
+  typed `X` lands inside the name. Enter on an empty prompt starts the session with no prompt.
 
 ## Journey
 
