@@ -14,7 +14,9 @@ failed. The cleanup lines leave the daemon with no session for the next journey.
   It prints a line that starts `FAKE_CLAUDE_UP`, then asks for one permission.
 - `n` opens the picker. With one agent, it skips the agent choice and asks for a workspace, a name
   and an initial prompt. The workspace list starts with the TUI's own folder, the run's temp home,
-  so Enter picks it. Enter on an empty prompt starts the session with no prompt.
+  so Enter picks it. `Tab` on that row fills `~/` into the input, `Shift+Tab` changes nothing, and
+  `Ctrl-U` clears the input. The arrow keys move the caret in the name field, so the typed `X` lands
+  inside the name. Enter on an empty prompt starts the session with no prompt.
 
 ## Journey
 
@@ -24,8 +26,17 @@ bun verify terminal start atc
 bun verify terminal wait --text 'n  new'
 bun verify terminal press n
 bun verify terminal wait --text 'spawn: workspace'
+bun verify terminal press tab
+bun verify terminal wait --text '> ~/'
+bun verify terminal press shift+tab
+bun verify terminal press ctrl+u
 bun verify terminal press enter
 bun verify terminal wait --text 'spawn: name'
+bun verify terminal type --text wv-spawn
+bun verify terminal press left left
+bun verify terminal type --text X
+bun verify terminal wait --text '> wv-spaXwn'
+bun verify terminal press ctrl+u
 bun verify terminal type --text wv-spawn
 bun verify terminal press enter
 bun verify terminal wait --text 'spawn: initial prompt'
