@@ -28,6 +28,8 @@ The trail holds these groups of events, oldest first:
 - **Hook events**, as the adapter normalized them: a start, a submitted prompt, a pending input, a
   finished turn and an end. Heartbeats and hook events the adapter leaves unclassified are stored
   for the session's last activity time and left out of every read.
+- **Turn ends**: one `turn.ended` event for each turn, with the turn's number and its typed end, in
+  the same write as the turn's end.
 - **Message status changes**: queued, delivered, answered and unanswered, each with its message id.
   An answered event keeps the whole answer beside its preview, so a reader of the trail gets the
   answer without a message read.
