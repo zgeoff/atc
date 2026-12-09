@@ -189,8 +189,8 @@ git sources in the `sources` map's order, then to the selected row, then to the 
   typed path on the daemon's host and resolve it the same way: `~` reads as the home of the user the
   daemon runs as, and a relative path reads from the directory the TUI runs in when the daemon runs
   on the TUI's machine, else from that home. The TUI reads every path through them, so it reads no
-  path on its own host, and it asks for a completion only once typing pauses. An adopt opens only on
-  them.
+  path on its own host, and it asks for a completion once typing pauses, or at once on a tab. An
+  adopt opens only on them.
 - **GitHub** lists repositories through `gh`, as the account `gh` is signed in to sees them, at the
   clone URL form `gh` prefers. A typed `acme/`, or the entry's `owner`, names one account or
   organization, and the source lists that account's repositories through `gh repo list`. Without

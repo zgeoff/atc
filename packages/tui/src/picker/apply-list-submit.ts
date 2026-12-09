@@ -26,7 +26,13 @@ import {
   stopListings,
 } from './open-list';
 import { parseCandidates } from './parse-candidates';
-import type { ListedCandidate, ListingRequest, PickerFlow, SourceListing } from './picker-flow';
+import type {
+  CompletionWhen,
+  ListedCandidate,
+  ListingRequest,
+  PickerFlow,
+  SourceListing,
+} from './picker-flow';
 
 export function applyListSubmit(flow: PickerFlow) {
   const ctx = flow.ctx;
@@ -124,19 +130,23 @@ export function applyListCancel(flow: PickerFlow) {
 }
 
 export function applyListInput(flow: PickerFlow, value: string) {
+  applyInputValue(flow, value, 'after-pause');
+}
+
+function applyInputValue(flow: PickerFlow, value: string, when: CompletionWhen) {
   const ctx = flow.ctx;
 
   ctx.alternateURL = null;
   ctx.selected = 0;
 
   if (isPathInput(value)) {
-    scheduleCompletion(flow, value);
+    scheduleCompletion(flow, value, when);
   }
 
   renderFlow(flow);
 }
 
-function scheduleCompletion(flow: PickerFlow, input: string) {
+function scheduleCompletion(flow: PickerFlow, input: string, when: CompletionWhen) {
   const ctx = flow.ctx;
   const deps = flow.deps;
   const source = ctx.sources.find((entry) => entry.kind === 'path');
@@ -156,7 +166,7 @@ function scheduleCompletion(flow: PickerFlow, input: string) {
     },
   };
 
-  flow.effects.push({ kind: 'complete' });
+  flow.effects.push({ kind: 'complete', when });
 }
 
 // Fills the highlighted directory into the field. It answers whether the key changed anything: a
@@ -187,7 +197,7 @@ export function applyListTab(flow: PickerFlow): boolean {
 
   ctx.input = buildTextField(value);
 
-  applyListInput(flow, value);
+  applyInputValue(flow, value, 'now');
 
   return true;
 }

@@ -3,7 +3,13 @@ import type { GitRef, SourceEntry } from '@atcx/contract';
 import { match } from 'ts-pattern';
 import type { TargetPick } from '../overlay/collect-target-picks';
 import { pickMatches } from '../terminal/pick-matches';
-import type { ItemMark, ListedCandidate, PickerContext, SourceListing } from './picker-flow';
+import type {
+  CompletedPaths,
+  ItemMark,
+  ListedCandidate,
+  PickerContext,
+  SourceListing,
+} from './picker-flow';
 
 export type ListItem =
   | {
@@ -69,6 +75,18 @@ export function collectListItems(ctx: PickerContext): ListItem[] {
   });
 }
 
+// While the daemon completes a new path, the rows of the last answer stay on screen, so the box
+// keeps its size and the list does not flash empty after each key.
+export function collectShownItems(ctx: PickerContext): ListItem[] {
+  const items = collectListItems(ctx);
+
+  if (items.length > 0 || ctx.completion === null || ctx.completed === null) {
+    return items;
+  }
+
+  return isPathInput(ctx.input.value) ? buildCompletedItems(ctx.completed) : items;
+}
+
 export function findTabDirectory(
   selected: number,
   items: readonly ListItem[],
@@ -95,10 +113,10 @@ function findSource(ctx: PickerContext): SourceEntry | null {
 function collectCompletionItems(ctx: PickerContext): ListItem[] {
   const completed = ctx.completed;
 
-  if (completed?.input !== ctx.input.value) {
-    return [];
-  }
+  return completed?.input === ctx.input.value ? buildCompletedItems(completed) : [];
+}
 
+function buildCompletedItems(completed: CompletedPaths): ListItem[] {
   return [...completed.labels].map(([directory, label]) => ({
     kind: 'row',
     sourceID: completed.sourceID,

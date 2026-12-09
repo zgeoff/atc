@@ -36,6 +36,7 @@ type PickerEvent =
   | { readonly type: 'CANCEL_REQUEST' }
   | { readonly type: `xstate.done.actor.listing.${string}`; readonly output: ListingOutcome }
   | { readonly type: 'COMPLETE' }
+  | { readonly type: 'COMPLETE_NOW' }
   | { readonly type: 'COMPLETED'; readonly outcome: CompletionOutcome }
   | { readonly type: 'CANCEL_COMPLETION' };
 
@@ -92,8 +93,11 @@ export function createPickerMachine<TMirror extends { readonly id: string }>(
             .with({ kind: 'cancel-listing' }, (cancel) => {
               enqueue.stopChild(toListingChildID(cancel.sourceID));
             })
-            .with({ kind: 'complete' }, () => {
+            .with({ kind: 'complete', when: 'after-pause' }, () => {
               enqueue.raise({ type: 'COMPLETE' });
+            })
+            .with({ kind: 'complete', when: 'now' }, () => {
+              enqueue.raise({ type: 'COMPLETE_NOW' });
             })
             .with({ kind: 'cancel-completion' }, () => {
               enqueue.raise({ type: 'CANCEL_COMPLETION' });
@@ -208,11 +212,12 @@ export function createPickerMachine<TMirror extends { readonly id: string }>(
             initial: 'idle',
             states: {
               idle: {
-                on: { COMPLETE: 'waiting' },
+                on: { COMPLETE: 'waiting', COMPLETE_NOW: 'running' },
               },
               waiting: {
                 on: {
                   COMPLETE: { target: 'waiting', reenter: true },
+                  COMPLETE_NOW: 'running',
                   CANCEL_COMPLETION: 'idle',
                 },
                 after: { completion: 'running' },
@@ -220,6 +225,7 @@ export function createPickerMachine<TMirror extends { readonly id: string }>(
               running: {
                 on: {
                   COMPLETE: 'waiting',
+                  COMPLETE_NOW: { target: 'running', reenter: true },
                   CANCEL_COMPLETION: 'idle',
                 },
                 invoke: {
@@ -273,6 +279,7 @@ function applyEvent(flow: PickerFlow, event: PickerEvent) {
       { type: 'REQUEST' },
       { type: 'CANCEL_REQUEST' },
       { type: 'COMPLETE' },
+      { type: 'COMPLETE_NOW' },
       { type: 'CANCEL_COMPLETION' },
       () => {},
     )

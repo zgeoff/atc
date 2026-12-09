@@ -4492,6 +4492,99 @@ test('it fills the selected directory row of a filter on tab and asks the daemon
   });
 });
 
+test('it asks the daemon to complete the folder a tab fills without waiting for a pause in the keys', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    source: 'dirs',
+    scope: null,
+    candidates: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('widg'));
+  picker.applyKey(Buffer.from(KEYS.tab));
+
+  expect(ctx.daemon.collectSent('sources.complete')).toStrictEqual([
+    { source: 'dirs', input: '~/code/widgets/', clientCwd: ctx.cwd },
+  ]);
+});
+
+test('it keeps the rows of the last completion on screen while the daemon completes a new path', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', { source: 'dirs', scope: null, candidates: [] });
+
+  picker.applyKey(Buffer.from('~/pl'));
+  ctx.clock.advance(120);
+
+  await ctx.daemon.answer('sources.complete', {
+    completions: [
+      { label: '~/plums', pick: { kind: 'path', directory: '/home/ada/plums' } },
+      { label: '~/plinth', pick: { kind: 'path', directory: '/home/ada/plinth' } },
+    ],
+  });
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from('u'));
+
+  expect(ctx.terminal.getTextSince(mark)).toIncludeMultiple(['~/plums', '~/plinth']);
+});
+
 test('it completes the directory on a tab that arrives in the same chunk as the filter', async () => {
   const ctx = setupTest();
 
