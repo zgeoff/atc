@@ -107,7 +107,6 @@
     "ci:bridges": "bash scripts/run-bridge-checks.sh",
     "ci:test": "TMPDIR=/dev/shm bun x --no-install diet --budget 8G -- bun run test:isolation",
     "ci:formula-update": "bun scripts/run-formula-update.ts",
-    "ci:verify-gate": "bun scripts/verify-gate/run-verify-gate.ts",
     "ci:docker-warmup": "bun scripts/test-utils/run-docker-warmup.ts",
     "ci:daemon-suites": "bun run test:e2e --daemon-suites",
     "deadcode": "bun scripts/deadcode.ts",

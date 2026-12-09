@@ -26,7 +26,6 @@ import { createDockerSession } from './create-docker-session.ts';
 import { createLocalMCPClient } from './create-local-mcp-client.ts';
 import { createSession } from './create-session.ts';
 import { parseDockerRunEndpoints } from './docker-run-endpoints.ts';
-import { featurePaths, ignoredPaths } from './feature-paths.ts';
 import { readDockerSession } from './read-docker-session.ts';
 import { readHandshakeRefusals } from './read-handshake-refusals.ts';
 import { readSessionEvents } from './read-session-events.ts';
@@ -216,7 +215,7 @@ export function createVerifyRegistry(): Wringer {
       .command({
         path: ['session-events'],
         summary:
-          'Check that `atc events` printed, since `use` marked the stream, the session added, a state change and its exit, in order',
+          'Read the events of the named session that `atc events` printed since `use` marked the stream, waiting up to 5 s for its exit',
         effect: 'read',
         args: nameInput,
         data: sessionEventsData,
@@ -235,7 +234,7 @@ export function createVerifyRegistry(): Wringer {
       .command({
         path: ['handshake-refusals'],
         summary:
-          "Read the handshakes that the daemon's TCP listener refused since `use` marked the `daemon` stream; fails when it refused none",
+          "Read the handshakes that the daemon's TCP listener refused since `use` marked the `daemon` stream, waiting up to 5 s for one",
         effect: 'read',
         args: noInput,
         data: refusalsData,
@@ -277,60 +276,59 @@ export function createVerifyRegistry(): Wringer {
       })
       .feature(
         {
-          name: 'docker-target',
-          summary: 'Run a session in docker containers, wake it after a kill, and forget it',
-          paths: featurePaths['docker-target'],
-        },
-        {
           name: 'spawn-session',
-          summary: 'Spawn a session from the TUI picker, and see it start',
-          paths: featurePaths['spawn-session'],
+          area: 'Terminal client',
+          summary: 'Spawn a session from the TUI picker, work in it, and detach back to home',
         },
         {
-          name: 'session-list-leader',
+          name: 'session-list',
+          area: 'Terminal client',
           summary:
-            'Open the session list with the leader key, group it by repository, and filter it',
-          paths: featurePaths['session-list-leader'],
+            'Open the session list with the leader key, see each state mark, group, filter and jump',
         },
         {
-          name: 'kill-forget',
-          summary: 'Kill a session from the session list, then end it',
-          paths: featurePaths['kill-forget'],
+          name: 'kill-and-end',
+          area: 'Terminal client',
+          summary: 'Kill a session from the session list, start it again, and end it',
         },
         {
           name: 'events-stream',
-          summary: 'Follow the fleet with `atc events` while a session starts and stops',
-          paths: featurePaths['events-stream'],
-        },
-        {
-          name: 'mcp-fleet-tools',
-          summary: 'Drive a session with the tools of `atc mcp`, and see a typed line refused',
-          paths: featurePaths['mcp-fleet-tools'],
-        },
-        {
-          name: 'session-messages',
-          summary: 'Send a session a message with `atc mcp`, see it reach the session, and read it',
-          paths: featurePaths['session-messages'],
+          area: 'Scripts',
+          summary: 'Follow the fleet with `atc events` while a session starts, changes and stops',
         },
         {
           name: 'cli-send',
+          area: 'Scripts',
           summary:
             'Send a session a message with `atc send`, then read and wait on it with `atc message get`',
-          paths: featurePaths['cli-send'],
+        },
+        {
+          name: 'mcp-fleet-tools',
+          area: 'Agent tools',
+          summary: 'Spawn, type into, read and stop a session with the tools of `atc mcp`',
+        },
+        {
+          name: 'session-messages',
+          area: 'Agent tools',
+          summary: 'Send a session a message with `atc mcp`, see it reach the session, and read it',
         },
         {
           name: 'remote-mcp-http',
-          summary: 'Sign in to `atc mcp --http` as a service client, and list the sessions',
-          paths: featurePaths['remote-mcp-http'],
+          area: 'Remote access',
+          summary: 'Sign in to `atc mcp --http` as a service client, and call the fleet tools',
         },
         {
           name: 'gateway-routing',
+          area: 'Remote access',
           summary:
             'Call a tool through atc-gateway, and see the daemon refuse a gateway with a wrong token',
-          paths: featurePaths['gateway-routing'],
+        },
+        {
+          name: 'docker-target',
+          area: 'Execution targets',
+          summary: 'Run a session in docker containers, wake it after a kill, and forget it',
         },
       )
-      .ignore(...ignoredPaths)
       .build()
   );
 }

@@ -7,16 +7,17 @@ import { writeStubProgram } from '@atc/core/test-utils/write-stub-program';
 import { startStubReporterSocket } from '@atc/protocol/test-utils/start-stub-reporter-socket';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { z } from 'zod';
 import { buildStubTUIClaude } from './build-stub-tui-claude';
 
-function setupTest() {
+function setupTest(agentSessionIDs: 'shared' | 'per-session' = 'shared') {
   const temporaryDirectory = createTempDir('atc-stub-tui-claude-');
   const reporter = startStubReporterSocket(join(temporaryDirectory.path, 'report.sock'));
 
   const bin = writeStubProgram(
     temporaryDirectory.path,
     'claude',
-    buildStubTUIClaude(readSourceEntry('atc')),
+    buildStubTUIClaude(readSourceEntry('atc'), agentSessionIDs),
   );
 
   return { directory: temporaryDirectory.path, bin, lines: reporter.lines };
@@ -108,6 +109,38 @@ test('it reports SessionStart and then a permission notification through the rep
       },
     },
   ]);
+});
+
+test('it reports an agent session id of its own atc session when the ids are per session', async () => {
+  const ctx = setupTest('per-session');
+
+  const subprocess = Bun.spawn([ctx.bin], {
+    env: {
+      HOME: ctx.directory,
+      PATH: '/usr/bin:/bin',
+      ATC_SOCKET: join(ctx.directory, 'report.sock'),
+      ATC_SESSION_ID: 's-1',
+    },
+    stdin: 'pipe',
+    detached: true,
+    stdout: 'ignore',
+  });
+
+  registerTestCleanup(() => {
+    process.kill(-subprocess.pid, 'SIGKILL');
+  });
+
+  await waitFor(() => {
+    expect(ctx.lines).toBeArrayOfSize(2);
+  });
+
+  expect(
+    ctx.lines.map(
+      (line) =>
+        z.object({ payload: z.object({ session_id: z.string() }) }).parse(JSON.parse(line)).payload
+          .session_id,
+    ),
+  ).toStrictEqual(['fake-s-1', 'fake-s-1']);
 });
 
 test('it reports the events file in place of the notification', async () => {
