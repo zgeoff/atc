@@ -10,6 +10,26 @@ test('#buildLenientSchema keeps a key the schema does not declare, at any depth'
   expect(result.data).toStrictEqual({ inner: [{ id: 'a', extra: 1 }], top: true });
 });
 
+test('#buildLenientSchema checks a schema that holds itself, at each depth', () => {
+  const usage: z.ZodType = z.object({
+    tokens: z.number(),
+    get models() {
+      return z.record(z.string(), usage);
+    },
+  });
+
+  const lenient = buildLenientSchema(z.object({ usage }));
+
+  const results = [
+    lenient.safeParse({ usage: { tokens: 1, models: { opus: { tokens: 2, models: {} } } } })
+      .success,
+    lenient.safeParse({ usage: { tokens: 1, models: { opus: { tokens: 'two', models: {} } } } })
+      .success,
+  ];
+
+  expect(results).toStrictEqual([true, false]);
+});
+
 test('#buildLenientSchema takes a string an enum does not list', () => {
   const lenient = buildLenientSchema(z.object({ state: z.enum(['up', 'down']) }));
 
