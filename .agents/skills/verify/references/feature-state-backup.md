@@ -11,8 +11,9 @@ consistent while sessions change.
 - Replace: a path that holds a file gets the new copy once the whole copy is on disk.
 - Refusals: the command exits 1 with the reason on stderr when no daemon runs, and refuses a path
   that is the daemon's own database or one of its log files.
-- Restore: the owner puts the copy in place of `atc.db` while no daemon runs. Can't be driven: no
-  command stops and starts the run's daemon.
+- Restore: the owner puts the copy in place of `atc.db` while no daemon runs. Can't be driven:
+  `up --restart` starts a new daemon in a new home, so the copy never goes back to the daemon it
+  came from.
 
 ## How a user reaches it
 

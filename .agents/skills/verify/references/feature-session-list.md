@@ -20,7 +20,7 @@ session. A person reads each session's state there, finds a session, and attache
   `q` quits the TUI and leaves every session running, and `?` shows every key.
 - Fleet bar: on the last row while attached, one glyph per session, and the count that need you.
 - Restore: `R` on home starts again each saved session that stopped with the daemon. Can't be
-  driven: no command restarts the run's daemon.
+  driven: `up --restart` starts a new daemon in a new home, with an empty fleet.
 
 ## How a user reaches it
 

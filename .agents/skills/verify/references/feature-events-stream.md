@@ -19,8 +19,9 @@ such as a session that starts, changes state or exits, until the script stops it
 
 ## How to drive it
 
-`up` runs `atc events` for the whole run, as the `events` stream, and `use --feature` marks where
-your feature's lines begin. Start and stop a session, then read its events:
+`up` runs `atc events` for the whole run, as the `events` stream, and
+`bun verify use --feature events-stream` marks where your feature's lines begin. Run it first. Start
+and stop a session, then read its events:
 
 ```wringer
 bun verify action spawn-session --name wv-events
