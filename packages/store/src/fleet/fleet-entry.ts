@@ -5,6 +5,7 @@ import type {
   GrantScope,
   SessionID,
   SessionWorkspace,
+  TurnUsage,
 } from '@atcx/contract';
 
 export interface FleetEntry {
@@ -65,6 +66,11 @@ export interface FleetEntry {
   readonly logReportTaken?: true;
 
   readonly trustedRoot?: string;
+
+  // Set while the session's headless turn has no end, so a restore ends it as lost.
+  readonly turnOpen?: true;
+
+  readonly priorTotals?: TurnUsage;
 }
 
 export interface FleetStore {
@@ -91,4 +97,6 @@ export interface FleetEntryUpdate {
   readonly transcriptPath?: string;
   readonly logAgentSessionID?: AgentSessionID;
   readonly logReportTaken?: true;
+  readonly turnOpen?: boolean;
+  readonly priorTotals?: TurnUsage;
 }

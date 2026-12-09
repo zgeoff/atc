@@ -1,6 +1,12 @@
 import { parseJSONStrings, toAgentID } from '@atc/core';
-import type { DaemonID, GrantScope, SessionID, SessionWorkspace } from '@atcx/contract';
-import { GRANT_SCOPES, toAgentSessionID, toDaemonID, toSessionID } from '@atcx/contract';
+import type { DaemonID, GrantScope, SessionID, SessionWorkspace, TurnUsage } from '@atcx/contract';
+import {
+  GRANT_SCOPES,
+  TURN_USAGE_SCHEMA,
+  toAgentSessionID,
+  toDaemonID,
+  toSessionID,
+} from '@atcx/contract';
 import { systemClock } from '@zgeoff/std';
 import { sql } from 'kysely';
 import type { Kysely, Transaction } from 'kysely';
@@ -67,6 +73,8 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
           'fleet.log_agent_session_id',
           'fleet.log_report_taken',
           'fleet.trusted_root',
+          'fleet.turn_open',
+          'fleet.prior_totals',
         ])
         .execute();
 
@@ -119,6 +127,8 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
             : { logAgentSessionID: toAgentSessionID(row.log_agent_session_id) }),
           ...(row.log_report_taken === 1 ? { logReportTaken: true as const } : {}),
           ...(row.trusted_root === null ? {} : { trustedRoot: row.trusted_root }),
+          ...(row.turn_open === 1 ? { turnOpen: true as const } : {}),
+          ...buildPriorTotalsField(row.prior_totals),
         });
       }
 
@@ -238,6 +248,9 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
               log_agent_session_id: entry.logAgentSessionID ?? null,
               log_report_taken: entry.logReportTaken === true ? 1 : null,
               trusted_root: entry.trustedRoot ?? null,
+              turn_open: entry.turnOpen === true ? 1 : null,
+              prior_totals:
+                entry.priorTotals === undefined ? null : JSON.stringify(entry.priorTotals),
             })
             .execute();
 
@@ -273,6 +286,10 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
           ? {}
           : { log_agent_session_id: fields.logAgentSessionID }),
         ...(fields.logReportTaken === true ? { log_report_taken: 1 } : {}),
+        ...(fields.turnOpen === undefined ? {} : { turn_open: fields.turnOpen ? 1 : null }),
+        ...(fields.priorTotals === undefined
+          ? {}
+          : { prior_totals: JSON.stringify(fields.priorTotals) }),
       };
 
       if (Object.keys(values).length === 0) {
@@ -340,6 +357,25 @@ function buildAtcAccessField(stored: string | null): { readonly atcAccess?: Gran
   const granted = GRANT_SCOPES.filter((scope) => scopes.includes(scope));
 
   return granted.length === 0 || granted.length !== scopes.length ? {} : { atcAccess: granted };
+}
+
+// A session whose stored totals cannot be read reports its next resumed turn's usage whole.
+function buildPriorTotalsField(stored: string | null): { readonly priorTotals?: TurnUsage } {
+  if (stored === null) {
+    return {};
+  }
+
+  const parsed = TURN_USAGE_SCHEMA.safeParse(parseJSON(stored));
+
+  return parsed.success ? { priorTotals: parsed.data } : {};
+}
+
+function parseJSON(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }
 
 async function requireCurrentOwnership(

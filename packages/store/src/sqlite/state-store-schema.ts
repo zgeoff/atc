@@ -48,6 +48,10 @@ interface FleetTable {
   log_report_taken: number | null;
 
   trusted_root: string | null;
+
+  turn_open: number | null;
+
+  prior_totals: string | null;
 }
 
 interface EventsTable {

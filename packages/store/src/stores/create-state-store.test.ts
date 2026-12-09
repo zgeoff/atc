@@ -821,6 +821,47 @@ test('it marks a fleet row whose first log report atc took through a row update'
   expect(fleet).toStrictEqual([{ ...entry, logReportTaken: true }]);
 });
 
+test('it round-trips a fleet row with an open headless turn and the totals of its last result', async () => {
+  const ctx = await setupTest();
+
+  const usage = {
+    inputTokens: 1200,
+    outputTokens: 80,
+    cacheReadTokens: 5000,
+    cacheWriteTokens: 300,
+    costUsd: 0.041,
+    turns: 2,
+    durationMs: 6400,
+    models: {},
+  };
+
+  const open = buildMockFleetEntry({
+    turnOpen: true,
+    priorTotals: { ...usage, models: { 'model-a': usage } },
+  });
+
+  const idle = buildMockFleetEntry();
+
+  await ctx.store.writeFleet([open, idle]);
+
+  const fleet = await ctx.store.loadFleet();
+
+  expect(fleet).toStrictEqual([open, idle]);
+});
+
+test('it closes the open headless turn of a fleet row through a row update', async () => {
+  const ctx = await setupTest();
+
+  const { turnOpen: _, ...closed } = buildMockFleetEntry({ turnOpen: true });
+
+  await ctx.store.writeFleet([{ ...closed, turnOpen: true }]);
+  await ctx.store.updateFleetEntry(closed.sessionID, { turnOpen: false });
+
+  const fleet = await ctx.store.loadFleet();
+
+  expect(fleet).toStrictEqual([closed]);
+});
+
 test('it round-trips a fleet row with the clone root its guest config trusts', async () => {
   const ctx = await setupTest();
 
@@ -1304,6 +1345,7 @@ test('it runs every migration once on the first open of a fresh database', async
     '045_add_fleet_spawner_principal',
     '046_add_fleet_log_agent_session_id',
     '047_add_fleet_log_report_taken',
+    '048_add_fleet_headless_turn',
   ]);
 });
 
