@@ -4,7 +4,7 @@ import { buildStubTerminal } from '../test-utils/build-stub-terminal';
 import { drawHelp } from './draw-help';
 import { measureWidth } from './measure-width';
 
-test('#drawHelp keeps every row of the key help inside its box, wrapping a long key line', () => {
+test('#drawHelp draws one row per key inside its box, with no line cut', () => {
   const terminal = buildStubTerminal();
 
   drawHelp(terminal.write);
@@ -17,10 +17,6 @@ test('#drawHelp keeps every row of the key help inside its box, wrapping a long 
     .filter((row) => /^[┌│├└]/u.test(row));
 
   expect(new Set(boxRows.map((row) => measureWidth(row))).size).toBe(1);
-
-  expect(boxRows).toContainEqual(
-    expect.stringMatching(/^│ f {2}jump: type a letter of a name, then the label that +│$/u),
-  );
-
-  expect(boxRows).toContainEqual(expect.stringMatching(/^│ {5}shows, to attach it +│$/u));
+  expect(boxRows.filter((row) => row.includes('…'))).toStrictEqual([]);
+  expect(boxRows).toHaveLength(20);
 });
