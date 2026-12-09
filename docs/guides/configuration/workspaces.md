@@ -44,7 +44,8 @@ problem when it starts. atc leaves out an entry with any of these:
 
 - an id it refuses;
 - an unknown field, a field of another kind, or a value that field does not take, such as
-  `sources.acme: owner is not a GitHub account or organization`;
+  `sources.acme: owner is not a GitHub account or organization`, or a `roots` pattern the
+  [Directories](#directories) section refuses;
 - a `kind` that contradicts a built-in id, such as `"github": { "kind": "git" }`;
 - a second `dirs` entry, because adopting an existing agent conversation opens the picker on the one
   directory list.
@@ -105,8 +106,10 @@ each worktree in a project's `.worktrees` folder:
 For worktrees kept outside the repository, such as `~/wt/<project>/<branch>`, add `~/wt/*/*`.
 
 Each segment of a pattern matches one folder level. A brace group such as `{api,web}` works inside
-one segment. atc refuses `**` and a brace group that holds a `/`, and names the roots to write
-instead: list each level, or each path, as a root of its own.
+one segment. atc refuses a pattern with `**` or with a `/` inside a brace group, and leaves the
+`dirs` entry out until you fix it. The daemon prints the roots to write instead when it starts, such
+as
+`sources.dirs: roots entry ~/code/** uses **; name each level as its own root, such as ~/projects/* and ~/projects/*/*`.
 
 Typed input that starts with `/`, `~`, `.`, or `..` completes against the filesystem instead of
 filtering the list: `~/pro` lists the directories under your home that start with `pro`, and a
