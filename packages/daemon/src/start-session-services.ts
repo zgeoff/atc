@@ -256,8 +256,8 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
       findRuntime,
       sessionID,
       prompt,
-      recordTurnEvent: (turnSessionID, ev) => {
-        hooks.recordHeadlessTurnEvent(turnSessionID, ev);
+      recordTurnEvent: (turnSessionID, ev, turn) => {
+        hooks.recordHeadlessTurnEvent(turnSessionID, ev, turn);
       },
       reporterSocket: opts.reporterSocketPath,
     });
@@ -370,6 +370,9 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     store,
     clock,
     findRuntime,
+    recordTurnEvent: (turnSessionID, ev, turn) => {
+      hooks.recordHeadlessTurnEvent(turnSessionID, ev, turn);
+    },
     capMs: opts.restoreBootTimeoutMs ?? parseRestoreBootTimeoutMs(process.env),
     retryDelaysMs: opts.restoreRetryDelaysMs,
     isStopped,

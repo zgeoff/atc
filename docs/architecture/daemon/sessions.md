@@ -324,4 +324,24 @@ A headless run has no terminal hooks, so the daemon writes its turn events to th
 working event when the run starts, then a done or an error event when it ends. Hook reports that
 arrive for a headless session stay out of the trail, so a gateway agent's own hooks never duplicate
 those events. A failure report is the one hook that still sets the state of a headless session, to
-`error` with the failure as its detail, because the run may not report that failure itself.
+`error` with the failure as its detail.
+
+Each headless turn ends once, with a typed end from `@atcx/contract`: `result`, with the turn's
+usage, or `failed`, with one of these reasons:
+
+- `agent_error`: the agent reported an error, or the run threw;
+- `usage_limit`: the account reached its usage limit;
+- `no_result`: the stream stopped without a result;
+- `stopped`: a stop or a kill ended the turn;
+- `process_lost`: the daemon stopped while the turn ran, and the restore ended it.
+
+The daemon keeps the end with the session, writes the trail event from it, and logs and ignores any
+later end the run reports.
+
+The store opens and closes a turn in the fleet row only in the transaction that writes the turn's
+trail event, and a fleet write keeps the stored flag of an existing row. When the daemon dies before
+that transaction commits, or the transaction fails, the turn stays open, so the next restore ends it
+`failed` with `process_lost`. A resumed agent session reports usage totals that cover its earlier
+turns, so the daemon keeps the totals of the session's last result in its fleet row, and the runner
+subtracts them from the next result. After a conversation reset, such as `/clear`, the totals start
+again from zero, so the runner subtracts nothing from the next result.

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
+import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
 import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
@@ -690,7 +691,12 @@ test('it runs a local headless turn through the runner once per request', async 
 
   const first = await ctx.headless.waitForRun(0);
 
-  first.events.onDone('finished: carry on');
+  first.events.onEnd({
+    kind: 'result',
+    result: 'finished: carry on',
+    output: null,
+    usage: buildMockTurnUsage(),
+  });
 
   await waitFor(async () => {
     const listed = await daemon.client.sendRequest('session.list');
@@ -702,7 +708,12 @@ test('it runs a local headless turn through the runner once per request', async 
 
   const second = await ctx.headless.waitForRun(1);
 
-  second.events.onDone('finished: next step');
+  second.events.onEnd({
+    kind: 'result',
+    result: 'finished: next step',
+    output: null,
+    usage: buildMockTurnUsage(),
+  });
 
   await waitFor(async () => {
     const listed = await daemon.client.sendRequest('session.list');
@@ -765,7 +776,12 @@ test.each([
 
     const turn = await ctx.headless.waitForRun(0);
 
-    turn.events.onDone('finished: carry on');
+    turn.events.onEnd({
+      kind: 'result',
+      result: 'finished: carry on',
+      output: null,
+      usage: buildMockTurnUsage(),
+    });
 
     await waitFor(async () => {
       const listed = await daemon.client.sendRequest('session.list');
@@ -841,7 +857,12 @@ test.each([
 
     const turn = await ctx.headless.waitForRun(0);
 
-    turn.events.onDone('finished: carry on');
+    turn.events.onEnd({
+      kind: 'result',
+      result: 'finished: carry on',
+      output: null,
+      usage: buildMockTurnUsage(),
+    });
 
     await waitFor(async () => {
       const listed = await daemon.client.sendRequest('session.list');
@@ -916,7 +937,12 @@ test.each([
 
     const turn = await ctx.headless.waitForRun(0);
 
-    turn.events.onDone('finished: carry on');
+    turn.events.onEnd({
+      kind: 'result',
+      result: 'finished: carry on',
+      output: null,
+      usage: buildMockTurnUsage(),
+    });
 
     await waitFor(async () => {
       const listed = await daemon.client.sendRequest('session.list');

@@ -7,6 +7,8 @@ import type {
   SessionID,
   SpawnOptionSpec,
   TranscriptRow,
+  TurnEnd,
+  TurnUsage,
 } from '@atcx/contract';
 import type { AtcError } from '@atcx/contract/light';
 import type { AuthProfile } from './credentials/auth-profile';
@@ -203,13 +205,19 @@ export interface HeadlessRunRequest {
   readonly recordPath?: string;
 
   readonly reporterSocket: string;
+
+  // The totals of the session's previous result. A resumed agent session reports totals that
+  // cover every earlier turn, so the runner subtracts these to report the turn's own usage.
+  readonly priorTotals?: TurnUsage;
 }
 
 export interface HeadlessRunEvents {
   readonly onOutput: (text: string) => void;
 
-  readonly onDone: (result: string) => void;
-  readonly onFailed: (message: string) => void;
+  // Called once per run, with the end of the turn and the agent session's running totals after it,
+  // which the next turn's request carries as its prior totals. A turn whose totals can't be
+  // trusted, such as a crashed run's zeroed ones, reports none, and the prior totals stay.
+  readonly onEnd: (end: TurnEnd, totals?: TurnUsage) => void;
 }
 
 export interface HeadlessRunHandle {

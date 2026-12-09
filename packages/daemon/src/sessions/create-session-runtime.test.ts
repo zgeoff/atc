@@ -72,7 +72,7 @@ test('it leaves its resize and detect timers to fire when it stops only its head
 
   runtime.cancelResize = clock.schedule(resize, 20);
   runtime.cancelDetect = clock.schedule(detect, 20);
-  runtime.headlessRun = { stop: () => {} };
+  runtime.headlessRun = { stop: () => {}, abandon: () => {} };
 
   runtime.stopHeadlessRun();
   clock.advance(20);
@@ -81,15 +81,17 @@ test('it leaves its resize and detect timers to fire when it stops only its head
   expect(detect).toHaveBeenCalledOnce();
 });
 
-test('it stops a live headless run on dispose', () => {
+test('it abandons a live headless run on dispose, so the turn records no end', () => {
   const runtime = createSessionRuntime();
   const stop = mock(() => {});
+  const abandon = mock(() => {});
 
-  runtime.headlessRun = { stop };
+  runtime.headlessRun = { stop, abandon };
 
   runtime.dispose();
 
-  expect(stop).toHaveBeenCalledOnce();
+  expect(abandon).toHaveBeenCalledOnce();
+  expect(stop).not.toHaveBeenCalled();
   expect(runtime.headlessRun).toBeNull();
 });
 
@@ -126,12 +128,12 @@ test('it releases each resource only once when disposed twice', () => {
   });
 
   const stopScreen = spyOn(model, 'stop');
-  const stopHeadless = mock(() => {});
+  const abandonHeadless = mock(() => {});
   const resolveEject = mock(() => {});
   const resolveBoot = mock(() => {});
 
   runtime.screen = model;
-  runtime.headlessRun = { stop: stopHeadless };
+  runtime.headlessRun = { stop: () => {}, abandon: abandonHeadless };
   runtime.pendingEject = resolveEject;
   runtime.bootWaiter = resolveBoot;
 
@@ -139,7 +141,7 @@ test('it releases each resource only once when disposed twice', () => {
   runtime.dispose();
 
   expect(stopScreen).toHaveBeenCalledOnce();
-  expect(stopHeadless).toHaveBeenCalledOnce();
+  expect(abandonHeadless).toHaveBeenCalledOnce();
   expect(resolveEject).toHaveBeenCalledOnce();
   expect(resolveBoot).toHaveBeenCalledOnce();
 });

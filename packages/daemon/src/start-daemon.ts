@@ -194,6 +194,11 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
 
     runtime?.endProcess();
 
+    // A kill of a headless session ends its running turn.
+    if (session.mode === 'headless' && session.state === 'exited') {
+      runtime?.stopHeadlessRun();
+    }
+
     if (runtime !== undefined) {
       manager.updateStatusRecords(session.id, runtime.statusRecords.collectChildren());
     }

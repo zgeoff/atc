@@ -821,6 +821,140 @@ test('it marks a fleet row whose first log report atc took through a row update'
   expect(fleet).toStrictEqual([{ ...entry, logReportTaken: true }]);
 });
 
+test('it round-trips a fleet row with an open headless turn and the totals of its last result', async () => {
+  const ctx = await setupTest();
+
+  const usage = {
+    inputTokens: 1200,
+    outputTokens: 80,
+    cacheReadTokens: 5000,
+    cacheWriteTokens: 300,
+    costUsd: 0.041,
+    turns: 2,
+    durationMs: 6400,
+    models: {},
+  };
+
+  const open = buildMockFleetEntry({
+    turnOpen: true,
+    priorTotals: { ...usage, models: { 'model-a': usage } },
+  });
+
+  const idle = buildMockFleetEntry();
+
+  await ctx.store.writeFleet([open, idle]);
+
+  const fleet = await ctx.store.loadFleet();
+
+  expect(fleet).toStrictEqual([open, idle]);
+});
+
+test("it closes a fleet row's open headless turn and keeps its totals with the turn's end event", async () => {
+  const ctx = await setupTest();
+
+  const { turnOpen: _, ...closed } = buildMockFleetEntry({ turnOpen: true });
+
+  const totals = {
+    inputTokens: 1200,
+    outputTokens: 80,
+    cacheReadTokens: 5000,
+    cacheWriteTokens: 300,
+    costUsd: 0.041,
+    turns: 2,
+    durationMs: 0,
+    models: {},
+  };
+
+  await ctx.store.writeFleet([{ ...closed, turnOpen: true }]);
+
+  await ctx.store.recordTurnEvent(
+    { atcId: closed.sessionID, event: 'HeadlessTurn', payload: {} },
+    { kind: 'done', detail: 'all green' },
+    1000,
+    { turnOpen: false, priorTotals: totals },
+  );
+
+  const fleet = await ctx.store.loadFleet();
+  const events = await ctx.store.readLatestEvents(10, null);
+
+  expect({ fleet, events }).toStrictEqual({
+    fleet: [{ ...closed, priorTotals: totals }],
+    events: [
+      expect.objectContaining({ atcID: closed.sessionID, kind: 'done', detail: 'all green' }),
+    ],
+  });
+});
+
+test("it writes a headless turn's event and its fleet row in one transaction", async () => {
+  const ctx = await setupTest();
+
+  const entry = buildMockFleetEntry({ turnOpen: true });
+
+  await ctx.store.writeFleet([entry]);
+
+  const before = ctx.queries.length;
+
+  await ctx.store.recordTurnEvent(
+    { atcId: entry.sessionID, event: 'HeadlessTurn', payload: {} },
+    { kind: 'error', detail: 'headless turn stopped' },
+    1000,
+    { turnOpen: false },
+  );
+
+  expect(ctx.queries.slice(before).map((query) => query.sql.split(' ', 3).join(' '))).toStrictEqual(
+    [
+      'begin',
+      'select "session_id", "daemon_id",',
+      'insert into "events"',
+      'update "fleet" set',
+      'commit',
+    ],
+  );
+});
+
+test("it writes neither a headless turn's event nor its fleet row for a session another daemon owns", async () => {
+  const ctx = await setupTest();
+
+  const entry = buildMockFleetEntry({ sessionID: toSessionID('s-1'), turnOpen: true });
+
+  await ctx.store.writeFleet([entry]);
+
+  const other = new Database(ctx.dbPath);
+
+  registerTestCleanup(() => {
+    other.close();
+  });
+
+  other.run("UPDATE session_owner SET owner_epoch = 2 WHERE session_id = 's-1'");
+  other.close();
+
+  await ctx.store.recordTurnEvent(
+    { atcId: entry.sessionID, event: 'HeadlessTurn', payload: {} },
+    { kind: 'done', detail: 'all green' },
+    1000,
+    { turnOpen: false },
+  );
+
+  const fleet = await ctx.store.loadFleet();
+  const events = await ctx.store.readLatestEvents(10, null);
+
+  expect({ fleet, events }).toStrictEqual({ fleet: [entry], events: [] });
+});
+
+test("it keeps a stored open headless turn when a fleet write carries the turn's end", async () => {
+  const ctx = await setupTest();
+
+  const open = buildMockFleetEntry({ turnOpen: true });
+  const { turnOpen: _, ...closed } = open;
+
+  await ctx.store.writeFleet([open]);
+  await ctx.store.writeFleet([closed]);
+
+  const fleet = await ctx.store.loadFleet();
+
+  expect(fleet).toStrictEqual([open]);
+});
+
 test('it round-trips a fleet row with the clone root its guest config trusts', async () => {
   const ctx = await setupTest();
 
@@ -1304,6 +1438,7 @@ test('it runs every migration once on the first open of a fresh database', async
     '045_add_fleet_spawner_principal',
     '046_add_fleet_log_agent_session_id',
     '047_add_fleet_log_report_taken',
+    '048_add_fleet_headless_turn',
   ]);
 });
 
