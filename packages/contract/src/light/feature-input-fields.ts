@@ -5,4 +5,11 @@ import type { DaemonFeature } from '../hello/daemon-features';
 export const FEATURE_INPUT_FIELDS = {
   'events.read': { from: 'events.read.from-start' },
   'session.attach': { replay: 'full-replay' },
+  'session.spawn': {
+    mode: 'session.headless',
+    outputSchema: 'session.headless',
+    tools: 'session.headless',
+  },
+  'session.get': { turn: 'session.headless' },
+  'session.submit': { idempotencyKey: 'session.headless', replayOnly: 'session.headless' },
 } as const satisfies Readonly<Record<string, Readonly<Record<string, DaemonFeature>>>>;

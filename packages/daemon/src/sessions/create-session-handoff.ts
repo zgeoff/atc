@@ -25,7 +25,7 @@ interface SessionHandoffDeps {
   readonly ejectSettleMs: number;
   readonly scheduleEjectSettle: SettleScheduler;
 
-  readonly startHeadlessTurn: (sessionID: SessionID, prompt: string) => boolean;
+  readonly queueTurn: (sessionID: SessionID, prompt: string) => void;
 
   readonly scheduleResize: (sessionID: SessionID) => void;
 }
@@ -49,7 +49,7 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
   const findRuntime = deps.findRuntime;
   const ejectSettleMs = deps.ejectSettleMs;
   const scheduleEjectSettle = deps.scheduleEjectSettle;
-  const startHeadlessTurn = deps.startHeadlessTurn;
+  const queueTurn = deps.queueTurn;
   const scheduleResize = deps.scheduleResize;
 
   return {
@@ -93,7 +93,7 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
         settleMs: ejectSettleMs,
         scheduleSettle: scheduleEjectSettle,
         runtime,
-        startHeadlessTurn,
+        queueTurn,
       });
 
       return 'ok';

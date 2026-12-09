@@ -1,6 +1,7 @@
 import type { SpawnOptionSpecs } from '@atc/plugin-api';
 import { findFlagValue } from '@atc/plugin-api';
 import { buildPluginDirsOption } from '../plugin/build-plugin-dirs-option';
+import { buildClaudeToolsOption } from './build-claude-tools-option';
 import { CLAUDE_EFFORT_LEVELS } from './claude-effort-levels';
 
 const CLAUDE_MODEL_ALIASES = [
@@ -33,5 +34,6 @@ export function buildClaudeSpawnOptions(claudeArgs: readonly string[]): SpawnOpt
       note: 'Passed as --effort. Which levels a session honours depends on its model.',
     },
     pluginDirs: buildPluginDirsOption(),
+    tools: buildClaudeToolsOption(claudeArgs),
   };
 }

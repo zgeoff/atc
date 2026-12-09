@@ -9,7 +9,7 @@ interface EjectHandoffParams {
   readonly prompt: string;
   readonly settleMs: number;
   readonly runtime: SessionRuntime;
-  readonly startHeadlessTurn: (sessionID: SessionID, prompt: string) => boolean;
+  readonly queueTurn: (sessionID: SessionID, prompt: string) => void;
 
   readonly scheduleSettle?: SettleScheduler | undefined;
 }
@@ -29,6 +29,6 @@ export function runEjectHandoff(params: EjectHandoffParams): void {
 
     params.runtime.pendingEject = null;
 
-    params.startHeadlessTurn(params.sessionID, params.prompt);
+    params.queueTurn(params.sessionID, params.prompt);
   })();
 }

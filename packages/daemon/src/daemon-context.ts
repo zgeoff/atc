@@ -13,6 +13,7 @@ import type { FleetEntry, MessageRecord, TurnSibling } from '@atc/store';
 import type {
   DaemonID,
   GrantScope,
+  JsonSchema,
   MenuView,
   MessageID,
   PublishedRecord,
@@ -20,6 +21,7 @@ import type {
   SessionDescriptor,
   SessionID,
   SpawnWorkspaceSource,
+  Turn,
   WorkspaceCleanup,
   WorkspacePrune,
 } from '@atcx/contract';
@@ -70,6 +72,10 @@ export interface SpawnParams {
   readonly scope: DeclaredScope | null;
 
   readonly autoDir: boolean;
+
+  // A headless session runs its prompt as its first turn, with no terminal.
+  readonly mode: 'pty' | 'headless';
+  readonly outputSchema: JsonSchema | null;
 }
 
 export interface HeldAtcAccess {
@@ -88,6 +94,8 @@ export interface SessionRecord {
   readonly result: string | null;
 
   readonly sessionRecord: PublishedRecord | null;
+
+  readonly turn: Turn | null;
 }
 
 export type ForgetResult =
@@ -291,17 +299,15 @@ export interface DaemonContext {
   ) => Promise<SessionWatch | 'missing' | 'dead'>;
   readonly detachSession: (client: OutputClient, sessionID: SessionID) => void;
   readonly detachClient: (client: OutputClient) => void;
-  readonly writeSessionInput: (
-    sessionID: SessionID,
-    data: string,
-  ) => 'busy' | 'ok' | 'missing' | 'dead';
+  readonly writeSessionInput: (sessionID: SessionID, data: string) => 'ok' | 'missing' | 'dead';
 
   // A session waiting on a permission prompt refuses typed lines, because the text would confirm
   // the option the prompt has highlighted.
   readonly writeSessionLine: (
     sessionID: SessionID,
     text: string,
-  ) => Promise<'busy' | 'ok' | 'missing' | 'dead' | 'permission_pending'>;
+    keyed: KeyedRequest | null,
+  ) => Promise<DaemonAnswer<'session.submit'> | 'missing' | 'dead' | 'permission_pending'>;
   readonly ejectSession: (
     id: SessionID,
     prompt: string,
@@ -318,9 +324,11 @@ export interface DaemonContext {
   readonly queueBytes?: number;
   readonly getEffectiveDims: (sessionID: SessionID) => Dims;
 
+  // The record holds the turn the number names, or with null the latest.
   readonly readSessionRecord: (
     id: SessionID,
     access: TargetAccess | null,
+    turn: number | null,
   ) => Promise<SessionRecord | 'missing'>;
   readonly loadSessionTranscript: (
     id: SessionID,

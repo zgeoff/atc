@@ -16,6 +16,7 @@ import { SPAWN_ANSWER_SCHEMA } from '../messages/spawn-answer-schema';
 import { FLEET_ENTRY_VIEW_SCHEMA } from '../sessions/fleet-entry-view-schema';
 import { PUBLISHED_RECORD_SCHEMA } from '../sessions/published-record-schema';
 import { SESSION_DESCRIPTOR_SCHEMA } from '../sessions/session-descriptor';
+import { TURN_SCHEMA } from '../sessions/turn';
 import { SOURCE_CANDIDATE_SCHEMA } from '../sources/source-candidate';
 import { SOURCE_INTERPRETATION_SCHEMA } from '../sources/source-interpretation';
 import { GIT_PROBE_RESULT_SCHEMA } from '../workspaces/git-probe-result';
@@ -149,7 +150,10 @@ export const DAEMON_CONTRACT = {
         z.object({ cols: z.number(), rows: z.number(), seq: z.number(), replay: z.string() }),
       ),
     input: base.input(PARAMS['session.input']).output(EMPTY),
-    submit: base.input(PARAMS['session.submit']).output(EMPTY),
+    submit: base
+      .meta(KEYED)
+      .input(PARAMS['session.submit'])
+      .output(z.object({ turn: z.number().optional() })),
     resize: base.input(PARAMS['session.resize']).output(EMPTY),
     screen: base
       .meta(READ)
@@ -184,6 +188,7 @@ export const DAEMON_CONTRACT = {
           pending: PENDING_PROMPT.nullable(),
           result: z.string().nullable(),
           sessionRecord: PUBLISHED_RECORD_SCHEMA.nullable(),
+          turn: TURN_SCHEMA.nullable(),
         }),
       ),
     read: base

@@ -56,6 +56,9 @@ interface HookIntakeDeps {
 
   readonly onAgentStarted: (sessionID: SessionID) => Promise<void>;
 
+  // Takes each event of a terminal whose agent reports its turns.
+  readonly applyTerminalEvent: (sessionID: SessionID, ev: Readonly<AdapterEvent>) => void;
+
   readonly onNoteIgnored?: (sessionID: string, kind: 'note' | 'answered' | 'unanswered') => void;
 
   readonly onLastUsedUnchanged?: (sessionID: SessionID) => void;
@@ -66,9 +69,9 @@ export interface HookIntake {
 
   readonly applyNote: (hookEvent: HookEvent, noteID?: string) => Promise<void>;
 
-  readonly recordHeadlessTurnEvent: (
+  readonly recordTurnEvent: (
     sessionID: SessionID,
-    ev: Readonly<AdapterEvent>,
+    ev: Readonly<AdapterEvent> | null,
     turn: TurnRecord,
   ) => void;
   readonly recordScreenNeedsInput: (sessionID: SessionID, message: string) => Promise<boolean>;
@@ -88,6 +91,7 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
   const findHookScope = deps.findHookScope;
   const updateBridgeThread = deps.updateBridgeThread;
   const onAgentStarted = deps.onAgentStarted;
+  const applyTerminalEvent = deps.applyTerminalEvent;
   const onNoteIgnored = deps.onNoteIgnored;
   const onLastUsedUnchanged = deps.onLastUsedUnchanged;
 
@@ -102,14 +106,14 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
 
   const recordTurnRow = async (
     hookEvent: HookEvent,
-    ev: Readonly<AdapterEvent>,
+    ev: Readonly<AdapterEvent> | null,
     turn: TurnRecord,
   ): Promise<void> => {
     try {
       await store.recordTurnEvent(hookEvent, ev, clock.now(), turn);
     } catch (error) {
       manager.log(
-        `atc headless turn event=unrecorded session=${formatLogField(hookEvent.atcId)} error=${formatLogField(String(error))}`,
+        `atc turn ${turn.number} event=unrecorded session=${formatLogField(hookEvent.atcId)} error=${formatLogField(String(error))}`,
       );
 
       return;
@@ -233,6 +237,12 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
       void recordHookEvent(hookEvent, trailEvent);
     }
 
+    if (before?.mode === 'pty' && manager.findSessionAdapter(before)?.reportsTurns === true) {
+      for (const ev of events) {
+        applyTerminalEvent(hookEvent.atcId, ev);
+      }
+    }
+
     const currentAgentSessionID = manager.sessions.find(
       (session) => session.id === hookEvent.atcId,
     )?.agentSessionID;
@@ -282,12 +292,12 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
 
     applyNote,
 
-    recordHeadlessTurnEvent: (sessionID, ev, turn) => {
+    recordTurnEvent: (sessionID, ev, turn) => {
       const session = manager.sessions.find((x) => x.id === sessionID);
 
       const hookEvent: HookEvent = {
         atcId: sessionID,
-        event: 'HeadlessTurn',
+        event: session?.mode === 'headless' ? 'HeadlessTurn' : 'TerminalTurn',
         payload:
           session?.agentSessionID === undefined ? {} : { session_id: session.agentSessionID },
       };

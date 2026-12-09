@@ -46,6 +46,7 @@ import { makeClaudeHeadlessRunner } from '../headless/make-claude-headless-runne
 import { buildClaudeHookEvent } from '../hooks/build-claude-hook-event';
 import { buildHookSettings } from '../hooks/build-hook-settings';
 import { buildClaudeArgs } from '../launch-args/build-claude-args';
+import { buildClaudeToolsOption } from '../launch-args/build-claude-tools-option';
 import { buildRestoreModeArgs } from '../launch-args/build-restore-mode-args';
 import { CLAUDE_EFFORT_LEVELS } from '../launch-args/claude-effort-levels';
 import { resolveClaudeGlobalConfigPath } from '../local-trust/resolve-claude-global-config-path';
@@ -287,6 +288,7 @@ export function createGatewayAdapter(
     takesMessages: true,
     takesAtcMCP: true,
     takesSessionID: true,
+    reportsTurns: true,
     loadName: (source, namedBy, sessionHost) => loadClaudeName(source, namedBy, sessionHost.files),
     canResume: probeTranscriptResumable,
     profile: {
@@ -546,6 +548,7 @@ function buildGatewaySpawnOptions(
       note: "Passed as --effort; the gateway's provider may ignore it.",
     },
     pluginDirs: buildPluginDirsOption(),
+    tools: buildClaudeToolsOption(args),
   };
 }
 

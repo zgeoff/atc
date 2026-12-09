@@ -51,6 +51,11 @@ export function buildClaudeQueryOptions(
           plugins: [...new Set(opts.pluginDirs)].map((path) => ({ type: 'local' as const, path })),
         }),
 
+    ...(opts.tools === undefined ? {} : { tools: [...opts.tools] }),
+    ...(opts.outputSchema === undefined
+      ? {}
+      : { outputFormat: { type: 'json_schema' as const, schema: { ...opts.outputSchema } } }),
+
     ...(opts.settings === undefined ? {} : { extraArgs: { settings: opts.settings } }),
     ...resolveHeadlessExecutable(opts.claudeBin, compiled),
   };

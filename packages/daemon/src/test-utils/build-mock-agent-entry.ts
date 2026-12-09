@@ -46,6 +46,15 @@ export function buildMockAgentEntry(overrides: Partial<AgentEntry> = {}): AgentE
         note: null,
         available: true,
       },
+      tools: {
+        supported: true,
+        values: null,
+        examples: [],
+        default: null,
+        backendEffect: 'applied',
+        note: null,
+        available: true,
+      },
     },
     ...overrides,
   };

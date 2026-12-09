@@ -402,6 +402,7 @@ export function createClaudeAdapter(
     takesMessages: true,
     takesAtcMCP: true,
     takesSessionID: true,
+    reportsTurns: true,
 
     planSpawn: (opts, session?: SessionID) => {
       const scratch =

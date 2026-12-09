@@ -269,6 +269,7 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
             ...(session.model === undefined ? {} : { model: session.model }),
             ...(session.effort === undefined ? {} : { effort: session.effort }),
             ...(session.pluginDirs === undefined ? {} : { pluginDirs: session.pluginDirs }),
+            ...(session.tools === undefined ? {} : { tools: session.tools }),
             ...(session.atcAccess === undefined ? {} : { atcMCP: true }),
           },
           auth: authSetup,
@@ -333,6 +334,7 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
             ...(session.model === undefined ? {} : { model: session.model }),
             ...(session.effort === undefined ? {} : { effort: session.effort }),
             ...(session.pluginDirs === undefined ? {} : { pluginDirs: session.pluginDirs }),
+            ...(session.tools === undefined ? {} : { tools: session.tools }),
           },
         });
 

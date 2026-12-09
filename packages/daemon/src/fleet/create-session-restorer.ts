@@ -1,6 +1,6 @@
 import { LOCAL_TARGET } from '@atc/config';
 import type { AttentionKind, FleetEntry } from '@atc/store';
-import type { SessionID, SessionLifecycle, TurnEnd } from '@atcx/contract';
+import type { SessionID, SessionLifecycle } from '@atcx/contract';
 import type { ErrorCode } from '@atcx/contract/light';
 import { match } from 'ts-pattern';
 import { LOCAL_TARGET_IDENTITY } from '../sessions/create-session-registry';
@@ -11,13 +11,6 @@ import type { SessionCallbacks } from '../sessions/session-callbacks';
 import type { SessionFleetWriter } from './create-session-fleet-writer';
 import { isUnconfirmedBinding } from './is-unconfirmed-binding';
 import { resolveRestoredTargetIdentity } from './resolve-restored-target-identity';
-
-const PROCESS_LOST_END: TurnEnd = {
-  kind: 'failed',
-  reason: 'process_lost',
-  detail: 'the daemon restarted during the turn',
-  usage: null,
-};
 
 export interface SessionRestorer {
   readonly resolveRestoredEntry: (entry: FleetEntry) => Promise<FleetEntry>;
@@ -126,6 +119,8 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
         lastMsg = 'killed';
       } else if (restorableAdapter === null) {
         lastMsg = `no adapter for '${entry.agent}'`;
+      } else if (entry.mode === 'headless') {
+        lastMsg = 'waiting for a headless turn';
       }
 
       const parent = entry.parent ?? null;
@@ -178,8 +173,11 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
         ...(entry.agentHome === undefined ? {} : { agentHome: entry.agentHome }),
         ...(entry.trustedRoot === undefined ? {} : { trustedRoot: entry.trustedRoot }),
         ...(exited ? {} : { reattachedState: pickReattachedState(attention) }),
-        ...(entry.turnOpen === true ? { turnEnd: PROCESS_LOST_END } : {}),
         ...(entry.priorTotals === undefined ? {} : { priorTotals: entry.priorTotals }),
+        ...(entry.mode === 'headless' ? { keptHeadless: true as const } : {}),
+        ...(entry.outputSchema === undefined ? {} : { outputSchema: entry.outputSchema }),
+        ...(entry.tools === undefined ? {} : { tools: entry.tools }),
+        ...(entry.lastTurn === undefined ? {} : { lastTurn: entry.lastTurn }),
       };
 
       registry.sessions.push(session);
@@ -188,7 +186,8 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
         registry.pinAdapter(session, restorableAdapter);
       }
 
-      if (!exited) {
+      // A headless session comes back with no terminal, so nothing restores it.
+      if (!exited && entry.mode !== 'headless') {
         registry.unrestored.add(session.id);
       }
 

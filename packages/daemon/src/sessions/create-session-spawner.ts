@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { AgentID } from '@atc/core';
 import { createStepTimer } from '@atc/core';
-import type { SpawnOverrides } from '@atc/plugin-api';
+import type { AgentAdapter, ExecutionProvider, SpawnOverrides } from '@atc/plugin-api';
 import { EffectRemainsError } from '@atc/plugin-api';
 import type { DeclaredScope } from '@atc/protocol';
-import type { AgentSessionID, GrantScope, SessionID } from '@atcx/contract';
+import type { AgentSessionID, GrantScope, JsonSchema, SessionID } from '@atcx/contract';
 import { toAgentSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import type { AuthSetup } from '../auth/create-auth-setup';
@@ -110,6 +110,8 @@ export interface SpawnSessionOptions {
   readonly autoDir?: boolean | undefined;
   readonly scope?: DeclaredScope | null | undefined;
   readonly answer?: ((session: Session) => void) | null | undefined;
+  readonly mode?: 'pty' | 'headless' | undefined;
+  readonly outputSchema?: JsonSchema | null | undefined;
 }
 
 export interface SessionSpawner {
@@ -205,7 +207,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
     const bridged = await steps.run(
       'bridge',
       () =>
-        provider.remote
+        provider.remote || spawn.mode === 'headless'
           ? null
           : callbacks.startMessageBridge({
               adapter,
@@ -246,27 +248,32 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
     const session = steps.runNow(
       'harness',
       () => {
-        const pty = provider.spawnHarness({
-          session: id,
-          host: hostKey,
-          bin: launch.bin,
-          args: launch.args,
-          cwd: directory,
-          env,
-          withheldEnv,
-          cols: spawn.cols,
-          rows: spawn.rows,
-          ...authSetup.buildBrokerSpec(hostKey, plan.admission),
-          onRelay: (relay) => {
-            callbacks.onRelay(binding, relay);
-          },
-        });
+        // A headless session's turns run the agent's headless runner, so it starts no terminal.
+        const pty =
+          spawn.mode === 'headless'
+            ? null
+            : provider.spawnHarness({
+                session: id,
+                host: hostKey,
+                bin: launch.bin,
+                args: launch.args,
+                cwd: directory,
+                env,
+                withheldEnv,
+                cols: spawn.cols,
+                rows: spawn.rows,
+                ...authSetup.buildBrokerSpec(hostKey, plan.admission),
+                onRelay: (relay) => {
+                  callbacks.onRelay(binding, relay);
+                },
+              });
 
         const registered: Session = {
           id,
           name: pickSpawnName(spawn, directory),
           cwd: directory,
-          mode: 'pty',
+          mode: spawn.mode,
+          ...(spawn.mode === 'headless' ? { keptHeadless: true as const } : {}),
           pty,
           state: 'working',
           lastMsg: initialMsg,
@@ -288,6 +295,8 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
           ...(spawn.overrides.pluginDirs === undefined
             ? {}
             : { pluginDirs: spawn.overrides.pluginDirs }),
+          ...(spawn.overrides.tools === undefined ? {} : { tools: spawn.overrides.tools }),
+          ...(spawn.outputSchema === null ? {} : { outputSchema: spawn.outputSchema }),
           target,
           targetIdentity: spawn.execution.identity,
           ...(materialized === null ? {} : { workspace: materialized.workspace }),
@@ -305,7 +314,10 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
             : {}),
         };
 
-        harnesses.attachHarness(registered, pty, registry.hasHostLifecycle(target));
+        if (pty !== null) {
+          harnesses.attachHarness(registered, pty, registry.hasHostLifecycle(target));
+        }
+
         registry.sessions.push(registered);
         registry.pinAdapter(registered, adapter);
         harnesses.startingSpawns.set(id, readied);
@@ -320,7 +332,10 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
       void fleet.tryWriteFleet(session.id);
       fleet.writeStatus();
       callbacks.onEvent('added', session);
-      callbacks.onBoot(session, spawn.cols, spawn.rows);
+
+      if (session.pty !== null) {
+        callbacks.onBoot(session, spawn.cols, spawn.rows);
+      }
     });
 
     await steps.run('harness-start', () =>
@@ -464,6 +479,12 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
         throw refusal;
       }
 
+      const mode = options.mode ?? 'pty';
+
+      if (mode === 'headless') {
+        requireHeadlessSpawn(agent, adapter, provider);
+      }
+
       spawning.add(id);
 
       try {
@@ -501,6 +522,8 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
             parentTrustedRoot,
             timer,
             answer: options.answer ?? null,
+            mode,
+            outputSchema: options.outputSchema ?? null,
           }),
         );
       } finally {
@@ -511,4 +534,26 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
 
     spawning,
   };
+}
+
+function requireHeadlessSpawn(
+  agent: AgentID,
+  adapter: AgentAdapter,
+  provider: ExecutionProvider,
+): void {
+  if (adapter.headlessRunner === null) {
+    throw new AtcError(
+      'unsupported_operation',
+      `agent '${agent}' has no headless capability, so it runs only in a terminal; spawn it with mode 'pty'`,
+      { agent, problem: 'agent_not_headless' },
+    );
+  }
+
+  if (!provider.capabilities.headless) {
+    throw new AtcError(
+      'unsupported_operation',
+      `the ${provider.kind} execution provider runs no headless turn; spawn the session on a target that does, or with mode 'pty'`,
+      { provider: provider.kind, problem: 'target_not_headless' },
+    );
+  }
 }

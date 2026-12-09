@@ -165,6 +165,16 @@ export function createIdempotencyStore(db: Kysely<StateStoreSchema>): Idempotenc
           .where('operation', '=', 'session.message')
           .where('effect_ref', 'in', (eb) => eb.selectFrom('messages').select('id'))
           .execute();
+
+        await trx
+          .updateTable('idempotency')
+          .set({ state: 'completed', updated_at: at })
+          .where('state', '=', 'outcome_unknown')
+          .where('operation', '=', 'session.submit')
+          .where('effect_ref', 'in', (eb) =>
+            eb.selectFrom('turns').select('effect_ref').where('effect_ref', 'is not', null),
+          )
+          .execute();
       });
     },
 

@@ -9,35 +9,48 @@ import { buildMenuView } from './build-menu-view';
 import type { ScreenText } from './create-screen-model';
 import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
+import type { SessionTurns } from './create-session-turns';
 import type { MenuTerminal, MenuTiming } from './menu-terminal';
 import { readKnownMenu } from './read-known-menu';
 import { readWholeMenu } from './read-whole-menu';
 import { requireSessionPluginDirs } from './require-session-plugin-dirs';
+import type { Session } from './session';
 import { writeLineSteps } from './write-line-steps';
 
 interface SessionInputDeps {
   readonly manager: Pick<
     SessionManager,
-    'sessions' | 'findSessionAdapter' | 'findProvider' | 'requireExecution' | 'findExecutionRefusal'
+    | 'sessions'
+    | 'findSessionAdapter'
+    | 'findProvider'
+    | 'requireExecution'
+    | 'findExecutionRefusal'
+    | 'log'
   >;
   readonly clock: Pick<Clock, 'now' | 'schedule'>;
   readonly findRuntime: (sessionID: SessionID) => SessionRuntime | undefined;
 
   readonly menuTiming: MenuTiming;
 
-  readonly startHeadlessTurn: (sessionID: SessionID, prompt: string) => boolean;
+  readonly turns: Pick<SessionTurns, 'addTurn' | 'queueTurn' | 'endQueuedTurn'>;
 }
 
-export interface SessionInput {
-  readonly writeSessionInput: (
-    sessionID: SessionID,
-    data: string,
-  ) => 'busy' | 'ok' | 'missing' | 'dead';
+// A typed line's turn: its number, or null for a session whose agent reports no turns.
+export type SessionLineResult =
+  | { readonly turn: number | null }
+  | 'missing'
+  | 'dead'
+  | 'permission_pending';
 
+export interface SessionInput {
+  readonly writeSessionInput: (sessionID: SessionID, data: string) => 'ok' | 'missing' | 'dead';
+
+  // Queues the line's turn under the effect ref of the keyed submit that sent it, if any.
   readonly writeSessionLine: (
     sessionID: SessionID,
     text: string,
-  ) => Promise<'busy' | 'ok' | 'missing' | 'dead' | 'permission_pending'>;
+    effectRef: string | null,
+  ) => Promise<SessionLineResult>;
 
   readonly readSessionScreen: (id: SessionID) => Promise<ScreenText | 'missing' | 'no_screen'>;
 
@@ -61,7 +74,20 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
   const clock = deps.clock;
   const findRuntime = deps.findRuntime;
   const menuTiming = deps.menuTiming;
-  const startHeadlessTurn = deps.startHeadlessTurn;
+  const turns = deps.turns;
+
+  // A headless session runs each line as a turn of its own, queued behind the running one.
+  const requireHeadlessTurn = (session: Session): 'ok' | 'dead' => {
+    manager.requireExecution(session, 'headless');
+
+    if (session.state === 'exited') {
+      return 'dead';
+    }
+
+    requireSessionPluginDirs(manager, session, manager.findSessionAdapter(session));
+
+    return 'ok';
+  };
 
   const getRuntime = (sessionID: SessionID): SessionRuntime => {
     const runtime = findRuntime(sessionID);
@@ -109,10 +135,7 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
     };
   };
 
-  const writeSessionInput = (
-    sessionID: SessionID,
-    data: string,
-  ): 'busy' | 'ok' | 'missing' | 'dead' => {
+  const writeSessionInput = (sessionID: SessionID, data: string): 'ok' | 'missing' | 'dead' => {
     const session = manager.sessions.find((x) => x.id === sessionID);
 
     if (session === undefined) {
@@ -120,19 +143,13 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
     }
 
     if (session.mode === 'headless') {
-      manager.requireExecution(session, 'headless');
-
-      if (session.state === 'exited') {
+      if (requireHeadlessTurn(session) === 'dead') {
         return 'dead';
       }
 
-      if ((findRuntime(sessionID)?.headlessRun ?? null) !== null) {
-        return 'busy';
-      }
+      turns.queueTurn(sessionID, data.trimEnd());
 
-      requireSessionPluginDirs(manager, session, manager.findSessionAdapter(session));
-
-      return startHeadlessTurn(sessionID, data.trimEnd()) ? 'ok' : 'dead';
+      return 'ok';
     }
 
     if (session.pty === null) {
@@ -158,11 +175,23 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
   return {
     writeSessionInput,
 
-    writeSessionLine: (sessionID, text) => {
+    writeSessionLine: async (sessionID, text, effectRef) => {
       const session = manager.sessions.find((x) => x.id === sessionID);
 
-      if (session === undefined || session.mode === 'headless' || session.pty === null) {
-        return Promise.resolve(writeSessionInput(sessionID, text));
+      if (session === undefined) {
+        return 'missing';
+      }
+
+      if (session.mode === 'headless') {
+        if (requireHeadlessTurn(session) === 'dead') {
+          return 'dead';
+        }
+
+        return { turn: await turns.addTurn(sessionID, text.trimEnd(), effectRef) };
+      }
+
+      if (session.pty === null) {
+        return 'dead';
       }
 
       manager.requireExecution(session, 'input');
@@ -176,8 +205,15 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
         manager.findSessionAdapter(session)?.findMenu !== undefined;
 
       if (isPermissionPending()) {
-        return Promise.resolve('permission_pending');
+        return 'permission_pending';
       }
+
+      // The turn is stored before the line is typed, so the agent's report of the prompt finds it
+      // queued.
+      const turn =
+        manager.findSessionAdapter(session)?.reportsTurns === true
+          ? await turns.addTurn(sessionID, text, effectRef)
+          : null;
 
       const runtime = getRuntime(sessionID);
       const bracketedPaste = runtime.screen?.hasBracketedPaste() ?? false;
@@ -208,7 +244,22 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
         return result;
       });
 
-      return typed.promise;
+      const result = await typed.promise;
+
+      if (result === 'ok') {
+        return { turn };
+      }
+
+      if (turn !== null) {
+        turns.endQueuedTurn(sessionID, turn, {
+          kind: 'failed',
+          reason: 'process_lost',
+          detail: 'the line never reached the terminal',
+          usage: null,
+        });
+      }
+
+      return result;
     },
 
     readSessionScreen: (id) => {

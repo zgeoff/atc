@@ -9,11 +9,16 @@ import { createStatusScanner } from './create-status-scanner';
 import type { StatusScanner } from './create-status-scanner';
 
 interface HeadlessTurnRun {
-  // Ends the turn as stopped.
+  // Ends the turn and every queued turn as stopped.
   readonly stop: () => void;
 
-  // Ends the run and records no end, so a daemon restart leaves the turn open.
+  // Ends the run and records no end, so a daemon restart finds the turn and the queued ones open.
   readonly abandon: () => void;
+}
+
+export interface QueuedTurn {
+  readonly number: number;
+  readonly prompt: string;
 }
 
 export interface SessionRuntime {
@@ -34,6 +39,12 @@ export interface SessionRuntime {
   cancelDetect: (() => void) | undefined;
 
   headlessRun: HeadlessTurnRun | null;
+
+  // The turns submitted while a turn runs, in the order they run.
+  readonly queuedTurns: QueuedTurn[];
+
+  // The number of the turn a terminal runs, from its prompt to its end; null between turns.
+  typedTurn: number | null;
 
   // The runner reports no exit, and a turn's result or stop arrives before its process ends.
   // The process may still run in the session's folders.
@@ -95,6 +106,10 @@ export function createSessionRuntime(): SessionRuntime {
     cancelDetect: undefined,
 
     headlessRun: null,
+
+    queuedTurns: [],
+
+    typedTurn: null,
 
     headlessStarted: false,
 

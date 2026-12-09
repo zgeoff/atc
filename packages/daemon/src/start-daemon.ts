@@ -12,7 +12,7 @@ import type { HarnessRelay } from '@atc/plugin-api';
 import { PROTOCOL_V } from '@atc/protocol/wire';
 import type { EventMsg } from '@atc/protocol/wire';
 import { createStateStore } from '@atc/store';
-import type { SessionID } from '@atcx/contract';
+import type { SessionID, TurnEnd } from '@atcx/contract';
 import { CONTRACT_MAJOR } from '@atcx/contract/light';
 import { getLogger } from '@logtape/logtape';
 import { systemClock } from '@zgeoff/std';
@@ -57,6 +57,20 @@ const MAX_DELAYED_HANDSHAKES = 64;
 const REFUSAL_LOG_INTERVAL_MS = 60_000;
 const MAX_REFUSAL_WINDOWS = 1024;
 const LOCK_WAIT_MS = 2000;
+
+const STOPPED_END: TurnEnd = {
+  kind: 'failed',
+  reason: 'stopped',
+  detail: 'the turn was stopped',
+  usage: null,
+};
+
+const PROCESS_LOST_END: TurnEnd = {
+  kind: 'failed',
+  reason: 'process_lost',
+  detail: "the turn's process ended",
+  usage: null,
+};
 
 export type { DaemonHandle } from './daemon-handle';
 
@@ -198,6 +212,15 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
     if (session.mode === 'headless' && session.state === 'exited') {
       runtime?.stopHeadlessRun();
     }
+
+    // A kill sets the session's wish to stop right after it ends the process, and an eject has
+    // already made the session headless, so the terminal's turns end once both are known.
+    queueMicrotask(() => {
+      const isStopped = session.mode === 'headless' || session.desired === 'stop';
+      const end = isStopped ? STOPPED_END : PROCESS_LOST_END;
+
+      services.turns.endOpenTurns(session.id, end);
+    });
 
     if (runtime !== undefined) {
       manager.updateStatusRecords(session.id, runtime.statusRecords.collectChildren());

@@ -1,4 +1,4 @@
-import type { AgentSessionID, MessageID, RestartResult, SessionID } from '@atcx/contract';
+import type { AgentSessionID, MessageID, RestartResult, SessionID, TurnEnd } from '@atcx/contract';
 
 export interface EventScope {
   readonly atcIDs: readonly SessionID[];
@@ -32,6 +32,10 @@ export interface StoredEvent {
   readonly label?: string;
 
   readonly result?: RestartResult;
+
+  // set on a turn.ended event
+  readonly turn?: number;
+  readonly end?: TurnEnd;
 }
 
 export interface StoredNote {

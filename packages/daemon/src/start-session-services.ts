@@ -42,6 +42,10 @@ import { createSessionReads } from './sessions/create-session-reads';
 import type { SessionReads } from './sessions/create-session-reads';
 import type { SessionRuntime } from './sessions/create-session-runtime';
 import { createSessionStatus } from './sessions/create-session-status';
+import { createSessionSubmits } from './sessions/create-session-submits';
+import type { SessionSubmits } from './sessions/create-session-submits';
+import { createSessionTurns } from './sessions/create-session-turns';
+import type { SessionTurns } from './sessions/create-session-turns';
 import { createSpawnService } from './sessions/create-spawn-service';
 import type { SpawnService } from './sessions/create-spawn-service';
 import type { TapRegistry } from './sessions/create-tap-registry';
@@ -96,6 +100,7 @@ export interface SessionServices {
   readonly detection: ScreenDetection;
   readonly output: SessionOutput;
   readonly input: SessionInput;
+  readonly submits: SessionSubmits;
   readonly handoff: SessionHandoff;
   readonly reads: SessionReads;
   readonly logs: SessionLogs;
@@ -107,6 +112,7 @@ export interface SessionServices {
   readonly pruner: WorkspacePruner;
   readonly catalog: SpawnCatalog;
   readonly restorer: FleetRestorer;
+  readonly turns: SessionTurns;
 }
 
 const TAP_GRACE_MS = 15_000;
@@ -191,6 +197,9 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     updateBridgeThread: (sessionID, agentSessionID) => {
       bridges.updateThread(sessionID, agentSessionID);
     },
+    applyTerminalEvent: (sessionID, ev) => {
+      turns.applyTerminalEvent(sessionID, ev);
+    },
     onAgentStarted: (sessionID) => {
       const held = revival.watchAgentStart(sessionID);
 
@@ -250,32 +259,46 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     },
   });
 
-  const startTurn = (sessionID: SessionID, prompt: string) =>
-    startHeadlessTurn({
-      manager,
-      findRuntime,
-      sessionID,
-      prompt,
-      recordTurnEvent: (turnSessionID, ev, turn) => {
-        hooks.recordHeadlessTurnEvent(turnSessionID, ev, turn);
-      },
-      reporterSocket: opts.reporterSocketPath,
-    });
+  const turns = createSessionTurns({
+    manager,
+    store,
+    findRuntime,
+    startTurn: (sessionID, number, prompt, onEnded) =>
+      startHeadlessTurn({
+        manager,
+        findRuntime,
+        sessionID,
+        number,
+        prompt,
+        recordTurnEvent: (turnSessionID, ev, turn) => {
+          hooks.recordTurnEvent(turnSessionID, ev, turn);
+        },
+        reporterSocket: opts.reporterSocketPath,
+        onEnded,
+      }),
+    recordTurn: (sessionID, ev, turn) => {
+      hooks.recordTurnEvent(sessionID, ev, turn);
+    },
+  });
 
   const input = createSessionInput({
     manager,
     clock,
     findRuntime,
+    turns,
     menuTiming: opts.menuTiming ?? MENU_TIMING,
-    startHeadlessTurn: startTurn,
   });
+
+  const submits = createSessionSubmits({ input, store, ledger });
 
   const handoff = createSessionHandoff({
     manager,
     findRuntime,
     ejectSettleMs: opts.ejectSettleMs ?? 4000,
     scheduleEjectSettle: opts.scheduleEjectSettle ?? clock.schedule,
-    startHeadlessTurn: startTurn,
+    queueTurn: (sessionID, prompt) => {
+      turns.queueTurn(sessionID, prompt);
+    },
     scheduleResize: (sessionID) => {
       output.scheduleResize(sessionID);
     },
@@ -312,6 +335,7 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     clock,
     ledger,
     findRuntime,
+    turns,
     gitTransports,
     gitCredentials,
     defaults: deps.defaults,
@@ -371,7 +395,7 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     clock,
     findRuntime,
     recordTurnEvent: (turnSessionID, ev, turn) => {
-      hooks.recordHeadlessTurnEvent(turnSessionID, ev, turn);
+      hooks.recordTurnEvent(turnSessionID, ev, turn);
     },
     capMs: opts.restoreBootTimeoutMs ?? parseRestoreBootTimeoutMs(process.env),
     retryDelaysMs: opts.restoreRetryDelaysMs,
@@ -391,6 +415,7 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     detection,
     output,
     input,
+    submits,
     handoff,
     reads,
     logs,
@@ -402,6 +427,7 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     pruner,
     catalog,
     restorer,
+    turns,
   };
 }
 

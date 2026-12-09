@@ -33,7 +33,7 @@ import type {
   AgentSessionHolder,
   FleetEntry,
   FleetEntryUpdate,
-  FleetStore,
+  TurnStore,
 } from '../fleet/fleet-entry';
 import type {
   EffectTarget,
@@ -62,6 +62,7 @@ import type {
   UpdateMessagesUnansweredOptions,
 } from './create-message-store';
 import { createPublishedRecordStore } from './create-published-record-store';
+import { createTurnStore } from './create-turn-store';
 
 interface SpawnTarget {
   readonly target: string;
@@ -82,7 +83,10 @@ export interface StateStore {
     removed?: readonly SessionID[],
   ) => Promise<void>;
   readonly updateFleetEntry: (sessionID: SessionID, fields: FleetEntryUpdate) => Promise<void>;
-  readonly recordTurnEvent: FleetStore['recordTurnEvent'];
+  readonly addTurn: TurnStore['addTurn'];
+  readonly recordTurnEvent: TurnStore['recordTurnEvent'];
+  readonly readTurn: TurnStore['readTurn'];
+  readonly readTurnByEffect: TurnStore['readTurnByEffect'];
   readonly readAgentSessionHolders: (
     agentSessionID: AgentSessionID,
   ) => Promise<AgentSessionHolder[]>;
@@ -262,6 +266,7 @@ export async function createStateStore(
   const daemonID = toDaemonID(daemonIDRow.value);
   let stopping: Promise<void> | null = null;
   const fleet = createFleetStore(db, daemonID);
+  const turns = createTurnStore(db, daemonID);
   const trail = createEventTrailStore(db);
   const messages = createMessageStore(db);
   const idempotency = createIdempotencyStore(db);
@@ -295,7 +300,10 @@ export async function createStateStore(
     readFleetRecency: () => trail.readFleetRecency(),
     writeFleet: (entries, removed = []) => fleet.writeFleet(entries, removed),
     updateFleetEntry: (sessionID, fields) => fleet.updateFleetEntry(sessionID, fields),
-    recordTurnEvent: (hookEvent, ev, at, turn) => fleet.recordTurnEvent(hookEvent, ev, at, turn),
+    addTurn: (sessionID, turn) => turns.addTurn(sessionID, turn),
+    recordTurnEvent: (hookEvent, ev, at, turn) => turns.recordTurnEvent(hookEvent, ev, at, turn),
+    readTurn: (sessionID, number) => turns.readTurn(sessionID, number),
+    readTurnByEffect: (effectRef) => turns.readTurnByEffect(effectRef),
     readAgentSessionHolders: (agentSessionID) => fleet.readAgentSessionHolders(agentSessionID),
     recordEvent: (hookEvent, ev = null, at = systemClock.now()) =>
       trail.recordEvent(hookEvent, ev, at),

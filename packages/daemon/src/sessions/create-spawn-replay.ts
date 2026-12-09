@@ -32,12 +32,13 @@ export function createSpawnReplay(deps: SpawnReplayDeps): SpawnReplay {
       .collectDescriptors()
       .find((descriptor) => descriptor.id === record.effectRef);
 
-    if (listed !== undefined) {
-      return { session: listed };
-    }
-
     const result: unknown = record.result === null ? null : JSON.parse(record.result);
     const stored = SPAWN_ANSWER_SCHEMA.safeParse(result);
+    const turn = stored.success ? stored.data.turn : undefined;
+
+    if (listed !== undefined) {
+      return turn === undefined ? { session: listed } : { session: listed, turn };
+    }
 
     if (stored.success) {
       return stored.data;

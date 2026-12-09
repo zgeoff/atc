@@ -113,6 +113,10 @@ export function buildScopedContext(
                 ...pluginDirs,
                 available: takesPluginDirs && pluginDirs.supported,
               },
+              tools: {
+                ...agent.spawnOptions.tools,
+                available: spawn && agent.spawnOptions.tools.supported,
+              },
             },
           };
         }),
@@ -221,8 +225,10 @@ export function buildScopedContext(
     },
     writeSessionInput: (sessionID, data) =>
       canSee(sessionID) ? ctx.writeSessionInput(sessionID, data) : 'missing',
-    writeSessionLine: (sessionID, text) =>
-      canSee(sessionID) ? ctx.writeSessionLine(sessionID, text) : Promise.resolve('missing'),
+    writeSessionLine: (sessionID, text, keyed) =>
+      canSee(sessionID)
+        ? ctx.writeSessionLine(sessionID, text, buildPrincipalKey(keyed))
+        : Promise.resolve('missing'),
     ejectSession: (id, prompt) => (canSee(id) ? ctx.ejectSession(id, prompt) : 'missing'),
     adoptSession: (id, cols, rows, outer) =>
       canSee(id)
@@ -230,9 +236,9 @@ export function buildScopedContext(
         : Promise.resolve('missing' as const),
     resizeSession: (client, sessionID, dims) =>
       canSee(sessionID) && ctx.resizeSession(client, sessionID, dims),
-    readSessionRecord: (id, outer) =>
+    readSessionRecord: (id, outer, turn) =>
       canSee(id)
-        ? ctx.readSessionRecord(id, mergeAccess(outer))
+        ? ctx.readSessionRecord(id, mergeAccess(outer), turn)
         : Promise.resolve('missing' as const),
     loadSessionTranscript: (id, from, limit) =>
       canSee(id) ? ctx.loadSessionTranscript(id, from, limit) : Promise.resolve('missing' as const),

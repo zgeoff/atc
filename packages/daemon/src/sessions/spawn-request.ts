@@ -1,7 +1,7 @@
 import type { AgentID, StepTimer } from '@atc/core';
 import type { AgentAdapter, ExecutionProvider, SpawnOverrides } from '@atc/plugin-api';
 import type { DeclaredScope } from '@atc/protocol';
-import type { AgentSessionID, GrantScope, SessionID } from '@atcx/contract';
+import type { AgentSessionID, GrantScope, JsonSchema, SessionID } from '@atcx/contract';
 import type { AuthSetup } from '../auth/create-auth-setup';
 import type { SessionRegistry } from './create-session-registry';
 import type { Session } from './session';
@@ -39,6 +39,10 @@ export interface SpawnRequest {
   readonly trustClonedWorkspace: boolean;
   readonly parentTrustedRoot: string | null;
   readonly timer: StepTimer;
+
+  // A headless session starts no terminal; its turns run the agent's headless runner.
+  readonly mode: 'pty' | 'headless';
+  readonly outputSchema: JsonSchema | null;
 
   // Runs as the spawn's last step, after the harness started, so a failure here unwinds the spawn.
   readonly answer: ((session: Session) => void) | null;

@@ -177,3 +177,45 @@ test('it starts a turn without the variables its session withholds', () => {
   expect(options.env).not.toContainKey('ATC_TEST_WORKSPACE_CRED');
   expect(options.env).toMatchObject({ ATC_SESSION_ID: 's-1' });
 });
+
+test('it gives the SDK the tool inventory a turn carries', () => {
+  const options = buildClaudeQueryOptions(
+    {
+      claudeBin: 'claude',
+      cwd: '/tmp',
+      prompt: 'go',
+      reporterSocket: '/run/atc/atc.sock',
+      tools: ['Read', 'Edit', 'Bash'],
+    },
+    false,
+  );
+
+  expect(options.tools).toStrictEqual(['Read', 'Edit', 'Bash']);
+});
+
+test('it asks the SDK for structured output that matches the schema a turn carries', () => {
+  const options = buildClaudeQueryOptions(
+    {
+      claudeBin: 'claude',
+      cwd: '/tmp',
+      prompt: 'go',
+      reporterSocket: '/run/atc/atc.sock',
+      outputSchema: { type: 'object', properties: { fixed: { type: 'boolean' } } },
+    },
+    false,
+  );
+
+  expect(options.outputFormat).toStrictEqual({
+    type: 'json_schema',
+    schema: { type: 'object', properties: { fixed: { type: 'boolean' } } },
+  });
+});
+
+test('it leaves the tools and the output format to the SDK for a turn that sets neither', () => {
+  const options = buildClaudeQueryOptions(
+    { claudeBin: 'claude', cwd: '/tmp', prompt: 'go', reporterSocket: '/run/atc/atc.sock' },
+    false,
+  );
+
+  expect([options.tools, options.outputFormat]).toStrictEqual([undefined, undefined]);
+});

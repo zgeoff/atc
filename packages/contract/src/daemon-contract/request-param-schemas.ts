@@ -6,6 +6,7 @@ import { toSessionID } from '../ids/to-session-id';
 import { buildOptionalBoolean } from '../schema/build-optional-boolean';
 import { buildOptionalString } from '../schema/build-optional-string';
 import { GRANT_SCOPES } from '../sessions/grant-scope';
+import { OUTPUT_SCHEMA_SCHEMA } from '../sessions/json-schema';
 import { COMMIT_ID_PATTERN } from '../workspaces/commit-id-pattern';
 
 const EJECT_DEFAULT_PROMPT =
@@ -185,84 +186,111 @@ export const REQUEST_PARAM_SCHEMAS = {
     cols: buildTerminalSize(80),
     rows: buildTerminalSize(24),
   }),
-  'session.spawn': z.object({
-    // The working directory on the target. A spawn with a git workspace may
-    // leave it out, and the daemon then picks a directory under the target
-    // user's home; every other spawn requires it.
-    cwd: z
-      .string({ error: 'session.spawn requires a cwd' })
-      .min(1, 'session.spawn requires a cwd')
-      .optional(),
-    name: buildDefaultedString(''),
-    prompt: buildDefaultedString(''),
-    cols: buildTerminalSize(80),
-    rows: buildTerminalSize(24),
+  'session.spawn': z
+    .object({
+      // The working directory on the target. A spawn with a git workspace may
+      // leave it out, and the daemon then picks a directory under the target
+      // user's home; every other spawn requires it.
+      cwd: z
+        .string({ error: 'session.spawn requires a cwd' })
+        .min(1, 'session.spawn requires a cwd')
+        .optional(),
+      name: buildDefaultedString(''),
+      prompt: buildDefaultedString(''),
+      cols: buildTerminalSize(80),
+      rows: buildTerminalSize(24),
 
-    resume: buildDefaultedBooleanOrString(false).transform((value) =>
-      typeof value === 'string' ? toAgentSessionID(value) : value,
-    ),
-    agent: z
-      .string({ error: 'session.spawn agent must be a non-empty agent id' })
-      .min(1, 'session.spawn agent must be a non-empty agent id')
-      .optional(),
+      resume: buildDefaultedBooleanOrString(false).transform((value) =>
+        typeof value === 'string' ? toAgentSessionID(value) : value,
+      ),
+      agent: z
+        .string({ error: 'session.spawn agent must be a non-empty agent id' })
+        .min(1, 'session.spawn agent must be a non-empty agent id')
+        .optional(),
 
-    // Per-session overrides; the daemon checks each against what the agent
-    // advertises before anything spawns.
-    model: z.string({ error: 'session.spawn model must be a string' }).optional(),
-    effort: z.string({ error: 'session.spawn effort must be a string' }).optional(),
-    pluginDirs: z
-      .array(z.string({ error: 'session.spawn pluginDirs must be an array of strings' }), {
-        error: 'session.spawn pluginDirs must be an array of strings',
-      })
-      .max(32, 'session.spawn pluginDirs takes at most 32 folders')
-      .optional(),
+      // Per-session overrides; the daemon checks each against what the agent
+      // advertises before anything spawns.
+      model: z.string({ error: 'session.spawn model must be a string' }).optional(),
+      effort: z.string({ error: 'session.spawn effort must be a string' }).optional(),
+      pluginDirs: z
+        .array(z.string({ error: 'session.spawn pluginDirs must be an array of strings' }), {
+          error: 'session.spawn pluginDirs must be an array of strings',
+        })
+        .max(32, 'session.spawn pluginDirs takes at most 32 folders')
+        .optional(),
 
-    idempotencyKey: IDEMPOTENCY_KEY,
-    replayOnly: REPLAY_ONLY,
+      idempotencyKey: IDEMPOTENCY_KEY,
+      replayOnly: REPLAY_ONLY,
 
-    // Absent runs the session on the daemon's default target; a target the daemon cannot use
-    // refuses the spawn.
-    target: z
-      .string({ error: 'session.spawn target must be a non-empty target id' })
-      .min(1, 'session.spawn target must be a non-empty target id')
-      .optional(),
+      // Absent runs the session on the daemon's default target; a target the daemon cannot use
+      // refuses the spawn.
+      target: z
+        .string({ error: 'session.spawn target must be a non-empty target id' })
+        .min(1, 'session.spawn target must be a non-empty target id')
+        .optional(),
 
-    // Where the session's working directory comes from: absent runs the
-    // session in cwd as it stands, and a source materializes a clean
-    // checkout into cwd first.
-    workspace: WORKSPACE_SOURCE.optional(),
-    trustClonedWorkspace: z
-      .boolean({ error: 'session.spawn trustClonedWorkspace must be a boolean' })
-      .optional(),
+      // Where the session's working directory comes from: absent runs the
+      // session in cwd as it stands, and a source materializes a clean
+      // checkout into cwd first.
+      workspace: WORKSPACE_SOURCE.optional(),
+      trustClonedWorkspace: z
+        .boolean({ error: 'session.spawn trustClonedWorkspace must be a boolean' })
+        .optional(),
 
-    // The worktrees, branches, and pull requests the session may touch
-    // beyond its own workspace, which the daemon checks entry by entry and
-    // refuses as scope_invalid.
-    scope: z.unknown().optional(),
+      // The worktrees, branches, and pull requests the session may touch
+      // beyond its own workspace, which the daemon checks entry by entry and
+      // refuses as scope_invalid.
+      scope: z.unknown().optional(),
 
-    parent: z.preprocess(
-      (input) => (typeof input === 'string' && input !== '' ? input : undefined),
-      z.string().transform(toSessionID).optional(),
-    ),
+      parent: z.preprocess(
+        (input) => (typeof input === 'string' && input !== '' ? input : undefined),
+        z.string().transform(toSessionID).optional(),
+      ),
 
-    // The atc scopes the new session holds over its own sub-sessions and
-    // its parent; absent or empty grants it no atc access.
-    atcAccess: z
-      .array(
-        z.enum(GRANT_SCOPES, {
-          error: 'session.spawn atcAccess takes read, message, spawn and kill',
-        }),
-        {
-          error: 'session.spawn atcAccess must be an array of scopes',
-        },
-      )
-      .max(GRANT_SCOPES.length, 'session.spawn atcAccess names each scope once')
-      .refine(
-        (scopes) => new Set(scopes).size === scopes.length,
-        'session.spawn atcAccess names each scope once',
-      )
-      .optional(),
-  }),
+      // The atc scopes the new session holds over its own sub-sessions and
+      // its parent; absent or empty grants it no atc access.
+      atcAccess: z
+        .array(
+          z.enum(GRANT_SCOPES, {
+            error: 'session.spawn atcAccess takes read, message, spawn and kill',
+          }),
+          {
+            error: 'session.spawn atcAccess must be an array of scopes',
+          },
+        )
+        .max(GRANT_SCOPES.length, 'session.spawn atcAccess names each scope once')
+        .refine(
+          (scopes) => new Set(scopes).size === scopes.length,
+          'session.spawn atcAccess names each scope once',
+        )
+        .optional(),
+
+      // A headless session runs each prompt as one turn with no terminal; its first turn starts
+      // with prompt as soon as the session exists.
+      mode: z
+        .enum(['pty', 'headless'], { error: "session.spawn mode takes 'pty' or 'headless'" })
+        .optional(),
+
+      // The schema a headless turn's structured output must match.
+      outputSchema: OUTPUT_SCHEMA_SCHEMA.optional(),
+
+      // The whole built-in tool inventory, in the harness's own tool names.
+      tools: z
+        .array(
+          z
+            .string({ error: 'session.spawn tools must be an array of tool names' })
+            .min(1, 'session.spawn tools must be an array of tool names'),
+          { error: 'session.spawn tools must be an array of tool names' },
+        )
+        .max(128, 'session.spawn tools takes at most 128 tools')
+        .optional(),
+    })
+    .refine((params) => params.outputSchema === undefined || params.mode === 'headless', {
+      message: 'session.spawn takes outputSchema only with mode headless',
+    })
+    .refine((params) => params.mode !== 'headless' || params.prompt.trim() !== '', {
+      message: 'a headless session.spawn requires a prompt',
+    }),
 
   // With stopOnly, a live session stops and an exited one is left in the
   // list as it is, where a kill without it removes an exited session.
@@ -310,6 +338,9 @@ export const REQUEST_PARAM_SCHEMAS = {
   }),
   'session.submit': SESSION_DEFAULTED.extend({
     text: buildDefaultedString(''),
+
+    idempotencyKey: IDEMPOTENCY_KEY,
+    replayOnly: REPLAY_ONLY,
   }),
   'session.resize': SESSION_DEFAULTED.extend({
     cols: buildTerminalSize(0),
@@ -354,7 +385,14 @@ export const REQUEST_PARAM_SCHEMAS = {
     .refine((params) => params.request !== '' && params.decision !== '', {
       message: 'permission.respond requires a request and a decision',
     }),
-  'session.get': SESSION_DEFAULTED,
+  'session.get': SESSION_DEFAULTED.extend({
+    // The turn to answer with; absent answers with the latest.
+    turn: z
+      .number({ error: 'session.get turn must be a whole number from 1' })
+      .int('session.get turn must be a whole number from 1')
+      .min(1, 'session.get turn must be a whole number from 1')
+      .optional(),
+  }),
   'session.read': SESSION_DEFAULTED.extend({
     cursor: buildOptionalCursor(),
     limit: buildDefaultedNumber(50).transform((value) =>

@@ -181,10 +181,13 @@ async function applySpawn(
       model: data.model,
       effort: data.effort,
       pluginDirs: data.pluginDirs,
+      tools: data.tools,
     });
 
     if (!overrides.ok) {
-      throw new AtcError(overrides.code, overrides.message);
+      const problem = overrides.problem === undefined ? undefined : { problem: overrides.problem };
+
+      throw new AtcError(overrides.code, overrides.message, problem);
     }
 
     const pluginDirs = ctx.requirePluginDirs(
@@ -266,6 +269,8 @@ async function applySpawn(
       workspace: data.workspace ?? null,
       autoDir: cwd === undefined,
       scope: requireDeclaredScope(data.scope),
+      mode: data.mode ?? 'pty',
+      outputSchema: data.outputSchema ?? null,
     };
   };
 

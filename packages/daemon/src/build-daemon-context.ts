@@ -159,7 +159,8 @@ export function buildDaemonContext(deps: DaemonContextDeps): DaemonContext {
       output.detachClient(client);
     },
     writeSessionInput: (sessionID, data) => input.writeSessionInput(sessionID, data),
-    writeSessionLine: (sessionID, text) => input.writeSessionLine(sessionID, text),
+    writeSessionLine: (sessionID, text, keyed) =>
+      deps.services.submits.submitSessionLine(sessionID, text, keyed),
     resizeSession: (client, sessionID, dims) => output.updateSessionDims(client, sessionID, dims),
     resyncClient: (sessionID, client) => output.sendReplay(sessionID, client),
     ...(opts.queueBytes === undefined ? {} : { queueBytes: opts.queueBytes }),
@@ -167,7 +168,7 @@ export function buildDaemonContext(deps: DaemonContextDeps): DaemonContext {
     restoreFleet: (cols, rows) => restorer.runFleetRestore(cols, rows),
     writeStateBackup: (path) => store.writeBackup(path),
     pruneWorkspaces: (remove) => deps.services.pruner.prune(remove),
-    readSessionRecord: (id, access) => reads.readSessionRecord(id, access),
+    readSessionRecord: (id, access, turn) => reads.readSessionRecord(id, access, turn),
     loadSessionTranscript: (id, from, limit) => reads.loadSessionTranscript(id, from, limit),
     loadFullTranscript: (id, caller, cursor, limit) =>
       deps.services.logs.loadFullTranscript(id, caller ?? OWNER_CALLER, cursor, limit),

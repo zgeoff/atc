@@ -7,12 +7,14 @@ interface RequestedOverrides {
   readonly model?: string | undefined;
   readonly effort?: string | undefined;
   readonly pluginDirs?: readonly string[] | undefined;
+  readonly tools?: readonly string[] | undefined;
 }
 
 interface SpawnRefusal {
   readonly ok: false;
-  readonly code: 'bad_args' | 'unsupported';
+  readonly code: 'bad_args' | 'unsupported' | 'unsupported_operation';
   readonly message: string;
+  readonly problem?: string;
 }
 
 type ParsedOverrides = { readonly ok: true; readonly overrides: SpawnOverrides } | SpawnRefusal;
@@ -24,6 +26,7 @@ export function parseSpawnOverrides(
   const model = requested.model;
   const effort = requested.effort;
   const pluginDirs = requested.pluginDirs;
+  const tools = requested.tools;
 
   const refusal =
     (model === undefined
@@ -34,7 +37,8 @@ export function parseSpawnOverrides(
       : findOptionRefusal(agent.id, 'effort', agent.spawnOptions.effort, effort)) ??
     (pluginDirs === undefined || pluginDirs.length === 0
       ? null
-      : findPluginDirsRefusal(agent.id, agent.spawnOptions.pluginDirs, pluginDirs));
+      : findPluginDirsRefusal(agent.id, agent.spawnOptions.pluginDirs, pluginDirs)) ??
+    (tools === undefined ? null : findToolsRefusal(agent.id, agent.spawnOptions.tools, tools));
 
   if (refusal !== null) {
     return refusal;
@@ -46,6 +50,7 @@ export function parseSpawnOverrides(
       ...(model === undefined ? {} : { model }),
       ...(effort === undefined ? {} : { effort }),
       ...(pluginDirs === undefined || pluginDirs.length === 0 ? {} : { pluginDirs }),
+      ...(tools === undefined ? {} : { tools }),
     },
   };
 }
@@ -110,4 +115,45 @@ function findPluginDirsRefusal(
     null;
 
   return problem === null ? null : { ok: false, code: 'bad_args', message: problem };
+}
+
+// The tool names reach the agent's command line joined by commas, so a name holds no comma and
+// never reads as a flag.
+function findToolsRefusal(
+  agentID: string,
+  option: SpawnOptionEntry,
+  tools: readonly string[],
+): SpawnRefusal | null {
+  if (!option.supported) {
+    return {
+      ok: false,
+      code: 'unsupported_operation',
+      message: `agent '${agentID}' has no tool inventory, so it takes no tools`,
+      problem: 'no_tool_inventory',
+    };
+  }
+
+  if (!option.available) {
+    return {
+      ok: false,
+      code: 'unsupported',
+      message: `agent '${agentID}' is not installed on this host`,
+    };
+  }
+
+  const invalid = tools.find(
+    (tool) =>
+      tool.length > MAX_VALUE_LENGTH ||
+      tool.startsWith('-') ||
+      tool.includes(',') ||
+      CONTROL_CHARACTER.test(tool),
+  );
+
+  return invalid === undefined
+    ? null
+    : {
+        ok: false,
+        code: 'bad_args',
+        message: `tool '${invalid}' must be 1 to ${MAX_VALUE_LENGTH} characters, with no comma or control character, and must not start with '-'`,
+      };
 }
