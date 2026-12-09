@@ -30,7 +30,7 @@ second GitHub source that lists one organization's repositories:
 | Field   | Kinds    | Default                                | Meaning                                                                                                                                                                                                  |
 | ------- | -------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `kind`  | all      | the id, for `dirs`, `github` and `git` | The source: `dirs`, `github` or `git`. An entry with any other id needs it.                                                                                                                              |
-| `roots` | `dirs`   | `[]`                                   | Directories and glob patterns the picker lists. A plain path lists its child directories, and a pattern lists its matches. The [directories](#directories) section covers them.                          |
+| `roots` | `dirs`   | `[]`                                   | Directories and glob patterns the picker lists. A plain path lists its child directories, and a pattern lists its matches. See [Directories](#directories).                                              |
 | `owner` | `github` | `null`                                 | The account or organization whose repositories the source lists. Typing `owner/` in the picker lists another owner. `null` lists the 500 most recently pushed repositories your `gh` account can access. |
 | `bin`   | `github` | `"gh"`                                 | The `gh` executable: a name looked up on `PATH`, or a path.                                                                                                                                              |
 
@@ -43,9 +43,9 @@ atc leaves out an entry it cannot use, and loads the others. The daemon prints o
 problem when it starts. atc leaves out an entry with any of these:
 
 - an id it refuses;
-- an unknown field, a field of another kind, or a value that field does not take, such as
-  `sources.acme: owner is not a GitHub account or organization`, or a `roots` pattern the
-  [Directories](#directories) section refuses;
+- an unknown field, a field of another kind, or a value the field does not take, such as
+  `sources.acme: owner is not a GitHub account or organization`, or a `roots` pattern that atc
+  refuses, as [Directories](#directories) describes;
 - a `kind` that contradicts a built-in id, such as `"github": { "kind": "git" }`;
 - a second `dirs` entry, because adopting an existing agent conversation opens the picker on the one
   directory list.
@@ -96,7 +96,7 @@ directories, and a literal dot segment such as `.worktrees` matches that folder.
 their results, and `~` expands in both. A root that does not exist, and a pattern that matches
 nothing, contribute nothing.
 
-Worktrees list only when a pattern names them. This config lists each project under `~/projects` and
+To list worktrees, name them in a pattern. This config lists each project under `~/projects` and
 each worktree in a project's `.worktrees` folder:
 
 ```json
