@@ -184,7 +184,8 @@ export function createVerifyRegistry(): Wringer {
         targets: ['local'],
         input: standInStartInput,
         data: standInStartInput,
-        run: (input, ctx) => writeStandInStart(parseRunEndpoints(ctx.endpoints).home, input.start),
+        run: (input, ctx) =>
+          Promise.resolve(writeStandInStart(parseRunEndpoints(ctx.endpoints).home, input.start)),
       })
       .action({
         name: 'spawn-docker-session',
