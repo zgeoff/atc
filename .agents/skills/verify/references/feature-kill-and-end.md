@@ -50,4 +50,5 @@ bun verify db query "select name, exited from fleet where name = 'wv-kill'"
   one session listed, check the selection before you answer `y`.
 - After `n` at a question, the list stays open, and `ctrl+space` would close it: send the next key
   straight away.
-- A `!` can follow the `○`, the mark of a change the TUI user has not looked at, hence the regex.
+- Match the mark with a regex, because a `!` can follow the `○`: it marks a change the TUI user has
+  not looked at.

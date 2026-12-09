@@ -1,7 +1,7 @@
 # cli-send
 
 A script sends a session a message with `atc send`, and reads it back, or waits for its answer, with
-`atc message get`. Each exit code tells the script how the message ended.
+`atc message get`. The script reads each exit code to see how the message ended.
 
 ## Sub-features
 
