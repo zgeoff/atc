@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { readRootDirs } from './read-root-dirs';
@@ -10,33 +10,158 @@ function setupTest() {
   return { directory: temporaryDirectory.path };
 }
 
-test('it lists each child directory of a root and the worktrees under it, sorted', () => {
+test('it lists each child directory of a plain root, sorted, with no worktrees', async () => {
   const ctx = setupTest();
 
   mkdirSync(join(ctx.directory, 'zeta'));
   mkdirSync(join(ctx.directory, 'atc', '.worktrees', 'fix-picker'), { recursive: true });
-  mkdirSync(join(ctx.directory, 'atc', '.worktrees', 'docs'), { recursive: true });
   writeFileSync(join(ctx.directory, 'notes.txt'), '');
 
-  expect(readRootDirs([ctx.directory])).toStrictEqual([
-    join(ctx.directory, 'atc'),
-    join(ctx.directory, 'atc', '.worktrees', 'docs'),
-    join(ctx.directory, 'atc', '.worktrees', 'fix-picker'),
-    join(ctx.directory, 'zeta'),
+  const dirs = await readRootDirs([ctx.directory]);
+
+  expect(dirs).toStrictEqual([join(ctx.directory, 'atc'), join(ctx.directory, 'zeta')]);
+});
+
+test('it lists the matches of a pattern with a literal dot segment, sorted', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(join(ctx.directory, 'b', '.worktrees', 'fix'), { recursive: true });
+  mkdirSync(join(ctx.directory, 'a', '.worktrees', 'docs'), { recursive: true });
+
+  const dirs = await readRootDirs([join(ctx.directory, '*', '.worktrees', '*')]);
+
+  expect(dirs).toStrictEqual([
+    join(ctx.directory, 'a', '.worktrees', 'docs'),
+    join(ctx.directory, 'b', '.worktrees', 'fix'),
   ]);
 });
 
-test('it skips hidden directories under a root', () => {
+test('it skips hidden directories at a wildcard segment of a pattern', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(join(ctx.directory, '.hidden', 'x'), { recursive: true });
+  mkdirSync(join(ctx.directory, 'app', '.cache'), { recursive: true });
+  mkdirSync(join(ctx.directory, 'app', 'src'), { recursive: true });
+
+  const dirs = await readRootDirs([join(ctx.directory, '*', '*')]);
+
+  expect(dirs).toStrictEqual([join(ctx.directory, 'app', 'src')]);
+});
+
+test('it lists no file that a pattern matches', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(join(ctx.directory, 'app', 'src'), { recursive: true });
+  writeFileSync(join(ctx.directory, 'app', 'notes.txt'), '');
+
+  const dirs = await readRootDirs([join(ctx.directory, 'app', '*')]);
+
+  expect(dirs).toStrictEqual([join(ctx.directory, 'app', 'src')]);
+});
+
+test('it contributes nothing for a pattern that matches nothing', async () => {
+  const ctx = setupTest();
+
+  const dirs = await readRootDirs([join(ctx.directory, 'missing', '*')]);
+
+  expect(dirs).toStrictEqual([]);
+});
+
+test('it skips hidden directories under a root', async () => {
   const ctx = setupTest();
 
   mkdirSync(join(ctx.directory, '.cache'));
   mkdirSync(join(ctx.directory, 'app'));
 
-  expect(readRootDirs([ctx.directory])).toStrictEqual([join(ctx.directory, 'app')]);
+  const dirs = await readRootDirs([ctx.directory]);
+
+  expect(dirs).toStrictEqual([join(ctx.directory, 'app')]);
 });
 
-test('it contributes nothing for a root that does not exist', () => {
+test('it contributes nothing for a root that does not exist', async () => {
   const ctx = setupTest();
 
-  expect(readRootDirs([join(ctx.directory, 'missing')])).toStrictEqual([]);
+  const dirs = await readRootDirs([join(ctx.directory, 'missing')]);
+
+  expect(dirs).toStrictEqual([]);
+});
+
+test('it lists the matches of a brace group within one segment', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(join(ctx.directory, 'api', '.worktrees', 'fix'), { recursive: true });
+  mkdirSync(join(ctx.directory, 'web', '.worktrees', 'docs'), { recursive: true });
+  mkdirSync(join(ctx.directory, 'cli', '.worktrees', 'other'), { recursive: true });
+
+  const dirs = await readRootDirs([join(ctx.directory, '{api,web}', '.worktrees', '*')]);
+
+  expect(dirs).toStrictEqual([
+    join(ctx.directory, 'api', '.worktrees', 'fix'),
+    join(ctx.directory, 'web', '.worktrees', 'docs'),
+  ]);
+});
+
+test('it keeps the matches of other directories when one directory is unreadable', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(join(ctx.directory, 'locked', 'share'), { recursive: true });
+  mkdirSync(join(ctx.directory, 'open', 'share'), { recursive: true });
+  chmodSync(join(ctx.directory, 'locked'), 0o000);
+
+  try {
+    const dirs = await readRootDirs([join(ctx.directory, '*', 's*')]);
+
+    expect(dirs).toStrictEqual([join(ctx.directory, 'open', 'share')]);
+  } finally {
+    chmodSync(join(ctx.directory, 'locked'), 0o755);
+  }
+});
+
+test('it lists a hidden directory that a pattern segment names with a leading dot', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(join(ctx.directory, '.agents'));
+  mkdirSync(join(ctx.directory, 'docs'));
+
+  const dirs = await readRootDirs([join(ctx.directory, '.*')]);
+
+  expect(dirs).toStrictEqual([join(ctx.directory, '.agents')]);
+});
+
+test('it lists the same relative path for a pattern as for a plain root', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(join(ctx.directory, 'docs', 'guides'), { recursive: true });
+
+  const previous = process.cwd();
+
+  process.chdir(ctx.directory);
+
+  try {
+    const dirs = await readRootDirs(['docs', 'docs/guid*']);
+
+    expect(dirs).toStrictEqual([join('docs', 'guides'), join('docs', 'guides')]);
+  } finally {
+    process.chdir(previous);
+  }
+});
+
+test('it yields to the event loop while it scans a pattern', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(join(ctx.directory, 'a', 'b', 'c', 'wt'), { recursive: true });
+
+  const scan = readRootDirs([join(ctx.directory, '*', '*', '*', 'wt')]);
+
+  const tick = new Promise<string>((resolve) => {
+    setImmediate(() => {
+      resolve('tick');
+    });
+  });
+
+  const first = await Promise.race([scan.then(() => 'scan'), tick]);
+
+  expect(first).toBe('tick');
+
+  await scan;
 });
