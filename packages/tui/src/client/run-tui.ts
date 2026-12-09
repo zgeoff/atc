@@ -222,7 +222,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
   const openHelp = () => {
     screen.writeScreen(ansi.clear);
 
-    drawHelp();
+    drawHelp(writeOut);
   };
 
   const openPicker = (resume: boolean) => {
