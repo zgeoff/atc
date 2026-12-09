@@ -3,6 +3,36 @@ import { KEYS } from '@atc/core/test-utils/keys';
 import { buildStubTerminal } from '../test-utils/build-stub-terminal';
 import { drawPicker } from './draw-picker';
 
+test('#drawPicker scrolls to the selected row without highlighting it when highlighted is false', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: workspace',
+      items: Array.from({ length: 14 }, (_, index) => `crate-${index + 1}`),
+      selected: 12,
+      highlighted: false,
+      input: { value: '~/crates/', caret: 9 },
+      hint: '⏎ select · esc back',
+    },
+    terminal.write,
+  );
+
+  const text = terminal.getText();
+
+  const contentRows = text
+    .replaceAll(KEYS.esc, '')
+    .split(/\[[0-9;]+H/u)
+    .map((row) => row.replaceAll(/\[[0-9;?]*[A-Za-z]/gu, '').trim())
+    .filter((row) => row.startsWith('│'))
+    .map((row) => row.slice(1, -1).trim());
+
+  expect([contentRows.slice(0, 2), text.includes(`${KEYS.esc}[7m`)]).toStrictEqual([
+    ['↑ 5 more', 'crate-6'],
+    false,
+  ]);
+});
+
 test('#drawPicker scrolls to a selection past the tenth item and counts the items above it', () => {
   const terminal = buildStubTerminal();
 

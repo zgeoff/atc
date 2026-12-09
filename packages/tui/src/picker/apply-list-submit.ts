@@ -6,7 +6,7 @@ import { buildClientCwdParam, buildPathTargetParam } from './build-target-param'
 import {
   buildItemMark,
   collectListItems,
-  collectShownRows,
+  collectShownList,
   findTabDirectory,
   getListItemIndex,
   isTypedFolder,
@@ -32,6 +32,7 @@ import type {
   ListedCandidate,
   ListingRequest,
   PickerFlow,
+  ShownList,
   SourceListing,
 } from './picker-flow';
 
@@ -130,11 +131,11 @@ export function applyListCancel(flow: PickerFlow) {
   openAgentStep(flow);
 }
 
-// It takes the rows on screen before the text changed, to hold them while the daemon completes.
+// It takes the list on screen before the text changed, to hold it while the daemon completes.
 export function applyListInput(
   flow: PickerFlow,
   value: string,
-  held: readonly string[],
+  held: ShownList,
   when: CompletionWhen,
 ) {
   const ctx = flow.ctx;
@@ -152,7 +153,7 @@ export function applyListInput(
 function scheduleCompletion(
   flow: PickerFlow,
   input: string,
-  held: readonly string[],
+  held: ShownList,
   when: CompletionWhen,
 ) {
   const ctx = flow.ctx;
@@ -163,7 +164,7 @@ function scheduleCompletion(
     return;
   }
 
-  ctx.heldRows = held;
+  ctx.held = { rows: held.rows, selected: held.selected };
 
   ctx.completion = {
     input,
@@ -205,7 +206,7 @@ export function applyListTab(flow: PickerFlow): boolean {
     return false;
   }
 
-  const held = collectShownRows(ctx, items);
+  const held = collectShownList(ctx, items);
 
   ctx.input = buildTextField(value);
 

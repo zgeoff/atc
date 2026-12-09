@@ -3,7 +3,13 @@ import type { GitRef, SourceEntry } from '@atcx/contract';
 import { match } from 'ts-pattern';
 import type { TargetPick } from '../overlay/collect-target-picks';
 import { pickMatches } from '../terminal/pick-matches';
-import type { ItemMark, ListedCandidate, PickerContext, SourceListing } from './picker-flow';
+import type {
+  ItemMark,
+  ListedCandidate,
+  PickerContext,
+  ShownList,
+  SourceListing,
+} from './picker-flow';
 
 export type ListItem =
   | {
@@ -69,14 +75,21 @@ export function collectListItems(ctx: PickerContext): ListItem[] {
   });
 }
 
-// While the daemon completes a path, the rows held from before the change stay on screen.
-export function collectShownRows(
+// While the daemon completes a path, the list held from before the change stays on screen, with
+// no row highlighted, since enter and tab act only on rows that answer the typed text.
+export function collectShownList(
   ctx: PickerContext,
   items: readonly ListItem[],
-): readonly string[] {
-  return items.length === 0 && ctx.completion !== null && isPathInput(ctx.input.value)
-    ? ctx.heldRows
-    : items.map((item) => item.shown);
+): ShownList & { readonly highlighted: boolean } {
+  if (items.length === 0 && ctx.completion !== null && isPathInput(ctx.input.value)) {
+    return { ...ctx.held, highlighted: false };
+  }
+
+  return {
+    rows: items.map((item) => item.shown),
+    selected: items.length === 0 ? -1 : ctx.selected,
+    highlighted: true,
+  };
 }
 
 export function findTabDirectory(

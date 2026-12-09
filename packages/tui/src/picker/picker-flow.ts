@@ -125,6 +125,11 @@ export type OnDaemon<TRequest> = TRequest & { readonly daemon: DaemonName };
 // key, asks at once.
 export type CompletionWhen = 'after-pause' | 'now';
 
+export interface ShownList {
+  readonly rows: readonly string[];
+  readonly selected: number;
+}
+
 export interface PickerContext {
   readonly step: PickerStep;
   readonly resume: boolean;
@@ -156,9 +161,9 @@ export interface PickerContext {
   } | null;
   readonly completion: CompletionRequest | null;
 
-  // The rows on screen when the picker last asked for a completion, drawn until the answer comes,
-  // so the list keeps its size in the meantime.
-  readonly heldRows: readonly string[];
+  // The list on screen when the picker last asked for a completion, drawn until the answer comes,
+  // so the list keeps its size and its scroll in the meantime.
+  readonly held: ShownList;
 
   readonly workspaces: WorkspacesConfig;
   readonly directory: string;

@@ -4587,6 +4587,63 @@ test('it keeps the filtered rows on screen after a tab until the daemon answers'
   ]);
 });
 
+test('it keeps the scroll of the list held on screen after a tab from a row below the first ten', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    source: 'dirs',
+    scope: null,
+    candidates: Array.from({ length: 14 }, (_, index) => ({
+      label: `~/crates/crate-${String(index).padStart(2, '0')}`,
+      pick: {
+        kind: 'path',
+        directory: `/home/ada/crates/crate-${String(index).padStart(2, '0')}`,
+      },
+    })),
+  });
+
+  picker.applyKey(Buffer.from('crate'));
+
+  for (let press = 0; press < 12; press += 1) {
+    picker.applyKey(Buffer.from(KEYS.down));
+  }
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(KEYS.tab));
+
+  expect(stripVTControlCharacters(ctx.terminal.getTextSince(mark))).toIncludeMultiple([
+    '│ ↑ 5 more',
+    '│ ~/crates/crate-12 ',
+  ]);
+});
+
 test('it highlights none of the rows held on screen while the daemon completes', async () => {
   const ctx = setupTest();
 
