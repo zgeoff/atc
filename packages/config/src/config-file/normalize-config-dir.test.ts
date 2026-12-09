@@ -9,6 +9,8 @@ test.each([
   ['/', '/'],
   ['relative/dir', 'relative/dir'],
   ['~other/dir', '~other/dir'],
+  ['~/projects/*/.worktrees/*', '/home/u/projects/*/.worktrees/*'],
+  ['~/wt/{a,b}/*/', '/home/u/wt/{a,b}/*'],
 ])('it normalizes %p to %p', (directory, expected) => {
   expect(normalizeConfigDir(directory, '/home/u')).toBe(expected);
 });

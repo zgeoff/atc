@@ -30,7 +30,7 @@ second GitHub source that lists one organization's repositories:
 | Field   | Kinds    | Default                                | Meaning                                                                                                                                                                                                  |
 | ------- | -------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `kind`  | all      | the id, for `dirs`, `github` and `git` | The source: `dirs`, `github` or `git`. An entry with any other id needs it.                                                                                                                              |
-| `roots` | `dirs`   | `[]`                                   | Directories whose child directories the picker lists. The [directories](#directories) section covers them.                                                                                               |
+| `roots` | `dirs`   | `[]`                                   | Directories and glob patterns the picker lists. A plain path lists its child directories, and a pattern lists its matches. The [directories](#directories) section covers them.                          |
 | `owner` | `github` | `null`                                 | The account or organization whose repositories the source lists. Typing `owner/` in the picker lists another owner. `null` lists the 500 most recently pushed repositories your `gh` account can access. |
 | `bin`   | `github` | `"gh"`                                 | The `gh` executable: a name looked up on `PATH`, or a path.                                                                                                                                              |
 
@@ -88,9 +88,24 @@ order: atc's own spawn history (most recent first), every project under the sour
 zoxide's list when zoxide is installed. The source drops a path that no longer exists, and lists a
 path that appears twice only at its first position.
 
-Each root contributes its immediate child directories and each child's `.worktrees/*` entries, so
-`~/projects/atc` and `~/projects/atc/.worktrees/fix-picker` both list for a root of `~/projects`.
-Hidden directories are skipped. A root that does not exist contributes nothing.
+A root with no glob character (`*`, `?`, `[` or `{`) contributes its immediate child directories. A
+root with a glob character is a pattern, and contributes every directory it matches, the matches
+themselves and not their children. A pattern lists no file. A wildcard segment skips hidden
+directories, and a literal dot segment such as `.worktrees` matches that folder. Both kinds sort
+their results, and `~` expands in both. A root that does not exist, and a pattern that matches
+nothing, contribute nothing.
+
+Worktrees list only when a pattern names them. This config lists each project under `~/projects` and
+each worktree in a project's `.worktrees` folder:
+
+```json
+{ "sources": { "dirs": { "roots": ["~/projects", "~/projects/*/.worktrees/*"] } } }
+```
+
+For worktrees kept outside the repository, such as `~/wt/<project>/<branch>`, add `~/wt/*/*`.
+
+A pattern with `**` walks the whole tree under its literal prefix on every picker listing, so it can
+be slow. Name each level you need, as the examples do.
 
 Typed input that starts with `/`, `~`, `.`, or `..` completes against the filesystem instead of
 filtering the list: `~/pro` lists the directories under your home that start with `pro`, and a
