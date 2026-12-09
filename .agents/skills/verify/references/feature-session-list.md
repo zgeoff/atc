@@ -1,0 +1,54 @@
+# session-list
+
+The leader key, `ctrl+space`, opens the session list as a panel over home or over the attached
+session. A person reads each session's state there, finds a session, and attaches it.
+
+## Sub-features
+
+- Panel: a top border that counts the sessions, with `◆ N need you` while any wait, and one row per
+  session. A row shows a state mark, the name, the place, the agent and the last status.
+- State marks: `◆` needs you, a spinner while running, `✓` turn done, `○` exited. Sessions that need
+  you sort first, then the newest.
+- Grouping: `g` cycles flat, by repository and by place, and the top border names the grouping.
+- Filter: `/` opens a filter line, and the list keeps the rows whose name or folder holds the typed
+  text. Esc clears it.
+- Jump: `f`, then a letter of a name. One match attaches at once; with several, an amber label shows
+  on each, and pressing it attaches that row.
+- Pin: `p` pins or unpins the selected row, and a pinned row stays on top.
+- Attach and leave: Enter attaches the selected row, Tab the one that needs you most, `i` goes home,
+  `q` quits the TUI and leaves every session running, and `?` shows every key.
+- Fleet bar: on the last row while attached, one glyph per session, and the count that need you.
+- Restore: `R` on home starts again each saved session that stopped with the daemon. Can't be
+  driven: no command restarts the run's daemon.
+
+## How a user reaches it
+
+- `ctrl+space` on home or in an attached session. It closes the list again, as Esc does.
+
+## How to drive it
+
+Spawn two sessions, with different starts to show two marks, then open the list:
+
+```wringer
+bun verify action spawn-session --name wv-list-a
+bun verify action set-stand-in-start --start turn-done
+bun verify action spawn-session --name wv-list-b
+bun verify action set-stand-in-start --start permission
+bun verify terminal start atc
+bun verify terminal wait --text 'n  new'
+bun verify terminal press ctrl+space
+bun verify terminal wait --text '2 sessions'
+```
+
+Read the list with `terminal screen` after each key. Use `terminal press down` and `up` to move the
+selection. Read the stored pin before and after `p`:
+
+```wringer
+bun verify db query "select name, pinned from fleet where name like 'wv-list-%'"
+```
+
+## Gotchas
+
+- `?` replaces the panel with the key help; Esc or `?` brings the panel back.
+- When your worktree holds code newer than the run's daemon, the panel's key line says
+  `daemon runs an older build`. Run `bun verify up --restart` rather than pressing `u`.

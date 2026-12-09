@@ -1,37 +1,37 @@
 # events-stream
 
-Check that `atc events` reports a session's spawn, a state change and its exit, in that order.
+A script runs `atc events` to follow the fleet: it prints one JSON object per line for each change,
+such as a session that starts, changes state or exits, until the script stops it.
 
-Start the environment first: `bun verify up`, then `bun verify doctor`, as steps 2 and 3 of the
-verify skill's Check a change say. Run the journey's lines in order. At the first line that exits
-non-zero, skip to the cleanup lines at the end of the journey, run them, and count the feature as
-failed. The cleanup lines leave the daemon with no session for the next journey.
+## Sub-features
 
-- `atc events` prints one JSON object per line. Its `ev` field holds the event's kind:
-  `SessionAdded` when a session starts, and `SessionState` when its state changes. An exit is a
-  `SessionState` with the state `exited`.
-- `up` runs `atc events` for the whole environment and records its lines as the `events` stream.
-  `use --feature` records the stream's current length, and `session-events` reads only the lines
-  written after that point.
-- `session-events` waits up to 5 seconds for the exit line, then fails with `check-failed`, with the
-  missing event in its message. To read the recorded lines yourself, run
-  `bun verify stream read events`.
+- Session added: a `SessionAdded` line when a session starts, with the session's id, name and state.
+- State change: a `SessionState` line each time a session's state changes, such as `working`,
+  `blocked` or `done`.
+- Exit: a `SessionState` line with the state `exited` when the agent stops.
+- Readable lines: `atc events --pretty` prints one readable line per event in place of JSON. Can't
+  be driven: `cli run` waits for atc to exit, and `atc events` runs until it is stopped.
 
-## Journey
+## How a user reaches it
 
-```bash
-bun verify use --feature events-stream
+- `atc events` in a shell, or `atc events --pretty`.
+
+## How to drive it
+
+`up` runs `atc events` for the whole run, as the `events` stream, and `use --feature` marks where
+your feature's lines begin. Start and stop a session, then read its events:
+
+```wringer
 bun verify action spawn-session --name wv-events
 bun verify action stop-session --name wv-events
 bun verify session-events --name wv-events
-bun verify action forget-session --name wv-events
+bun verify stream read events
 ```
 
-## End state
+`session-events` lists the `ev` and `state` of each line about the session, in order.
+`stream read events` gives every line since the mark, the whole JSON of each.
 
-- Every command exits 0.
-- In the JSON that `session-events` prints, each entry of `data.events` is one event of `wv-events`,
-  with its `ev` and its `state`. The first entry is a `SessionAdded`, a later one is a
-  `SessionState` with a state other than `exited`, and a later one still is a `SessionState` with
-  `exited`.
-- When `session-events` fails, run `bun verify stream read events` to read the recorded lines.
+## Gotchas
+
+- `session-events` waits up to 5 seconds for the exit line, then returns what it read.
+- `stop-session` stops the agent; the session stays listed as exited until you forget it.

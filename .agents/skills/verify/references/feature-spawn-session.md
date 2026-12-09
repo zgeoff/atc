@@ -1,45 +1,52 @@
 # spawn-session
 
-Check that the TUI's spawn picker starts a session and attaches to it.
+A person at the TUI, atc's terminal client, presses `n` on home to spawn a session: they pick a
+workspace, give the session a name and, if they like, a first prompt. The session then takes the
+whole screen, and they work in it as in a plain terminal. Going home leaves it running in the
+daemon.
 
-Start the environment first: `bun verify up`, then `bun verify doctor`, as steps 2 and 3 of the
-verify skill's Check a change say. Run the journey's lines in order. At the first line that exits
-non-zero, skip to the cleanup lines at the end of the journey, run them, and count the feature as
-failed. The cleanup lines leave the daemon with no session for the next journey.
+## Sub-features
 
-- The TUI is atc's terminal client. `terminal start atc` starts it, and home, the screen with the
-  `atc` wordmark, the fleet line and the keys, shows once it has connected to the daemon, the atc
-  process that hosts the sessions. The key line `n  new` is the text to wait for.
-- `up` installs a fake claude CLI, the stand-in, as the only agent, under the agent name `claude`.
-  It prints a line that starts `FAKE_CLAUDE_UP`, then asks for one permission.
-- `n` opens the picker. With one agent, it skips the agent choice and asks for a workspace, a name
-  and an initial prompt. The workspace list starts with the TUI's own folder, the run's temp home,
-  so Enter picks it. Enter on an empty prompt starts the session with no prompt.
+- Home: the `atc` wordmark, a line that counts the sessions and the ones that need you, and the
+  keys, with `n  new` among them.
+- Spawn picker: the steps `spawn: workspace`, `spawn: name` and `spawn: initial prompt`. With one
+  agent installed, the picker skips the agent step. Esc goes back a step.
+- Workspace list: the TUI's own folder first, shown as `~`, then folders the daemon's sources offer.
+  Typed text filters the list, and a typed path lists the folders it completes to.
+- First prompt: the text reaches the agent as its last argument. Enter on an empty prompt starts the
+  agent with none.
+- Attached session: the agent's screen fills the terminal, with the fleet bar on the last row. Typed
+  text reaches the agent.
+- Repository rows and the target and ref steps. Can't be driven: the run's config offers no
+  repository source.
 
-## Journey
+## How a user reaches it
 
-```bash
-bun verify use --feature spawn-session
+- `n` on home, or `n` in the session list that `ctrl+space` opens.
+- From an attached session, `ctrl+space` then `i` goes home, and the session keeps running.
+
+## How to drive it
+
+Start the TUI and open the picker:
+
+```wringer
 bun verify terminal start atc
 bun verify terminal wait --text 'n  new'
 bun verify terminal press n
 bun verify terminal wait --text 'spawn: workspace'
-bun verify terminal press enter
-bun verify terminal wait --text 'spawn: name'
-bun verify terminal type --text wv-spawn
-bun verify terminal press enter
-bun verify terminal wait --text 'spawn: initial prompt'
-bun verify terminal press enter
-bun verify terminal wait --text FAKE_CLAUDE_UP
-bun verify db query "select name, agent, exited from fleet where name = 'wv-spawn'"
-bun verify terminal stop
-bun verify action forget-session --name wv-spawn
 ```
 
-## End state
+Press Enter to pick `~`, wait for `spawn: name`, type a `wv-` name, and press Enter. At
+`spawn: initial prompt`, type a prompt with `terminal type`, press Enter, and wait for
+`FAKE_CLAUDE_UP`: the stand-in's line, which ends with the prompt. Type a line and press Enter, and
+wait for `GOT:` and the line. Go home with `ctrl+space`, then `i`. Read the session's stored row
+before and after:
 
-- Every command exits 0. The last `terminal wait` shows the TUI attached to the session, with the
-  stand-in's `FAKE_CLAUDE_UP` line on screen.
-- `db query` returns one row in `data.rows`: `name` is `wv-spawn`, `agent` is `claude`, and `exited`
-  is 0, the flag of a session that still runs.
-- `forget-session` lists one session id in `data.forgotten`.
+```wringer
+bun verify db query "select name, agent, exited from fleet where name = 'wv-spawn'"
+```
+
+## Gotchas
+
+- The stand-in repaints its `FAKE_CLAUDE_UP` line each time the terminal resizes, so the line can
+  show twice.
