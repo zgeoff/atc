@@ -35,6 +35,7 @@ export function buildPickerContext(
     listingTarget: null,
     listMark: null,
     completed: null,
+    heldRows: [],
     completion: null,
     workspaces,
     directory: '',

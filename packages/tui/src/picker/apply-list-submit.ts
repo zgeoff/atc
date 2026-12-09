@@ -6,6 +6,7 @@ import { buildClientCwdParam, buildPathTargetParam } from './build-target-param'
 import {
   buildItemMark,
   collectListItems,
+  collectShownRows,
   findTabDirectory,
   getListItemIndex,
   isTypedFolder,
@@ -129,24 +130,31 @@ export function applyListCancel(flow: PickerFlow) {
   openAgentStep(flow);
 }
 
-export function applyListInput(flow: PickerFlow, value: string) {
-  applyInputValue(flow, value, 'after-pause');
-}
-
-function applyInputValue(flow: PickerFlow, value: string, when: CompletionWhen) {
+// It takes the rows on screen before the text changed, to hold them while the daemon completes.
+export function applyListInput(
+  flow: PickerFlow,
+  value: string,
+  held: readonly string[],
+  when: CompletionWhen,
+) {
   const ctx = flow.ctx;
 
   ctx.alternateURL = null;
   ctx.selected = 0;
 
   if (isPathInput(value)) {
-    scheduleCompletion(flow, value, when);
+    scheduleCompletion(flow, value, held, when);
   }
 
   renderFlow(flow);
 }
 
-function scheduleCompletion(flow: PickerFlow, input: string, when: CompletionWhen) {
+function scheduleCompletion(
+  flow: PickerFlow,
+  input: string,
+  held: readonly string[],
+  when: CompletionWhen,
+) {
   const ctx = flow.ctx;
   const deps = flow.deps;
   const source = ctx.sources.find((entry) => entry.kind === 'path');
@@ -154,6 +162,8 @@ function scheduleCompletion(flow: PickerFlow, input: string, when: CompletionWhe
   if (source === undefined) {
     return;
   }
+
+  ctx.heldRows = held;
 
   ctx.completion = {
     input,
@@ -195,9 +205,11 @@ export function applyListTab(flow: PickerFlow): boolean {
     return false;
   }
 
+  const held = collectShownRows(ctx, items);
+
   ctx.input = buildTextField(value);
 
-  applyInputValue(flow, value, 'now');
+  applyListInput(flow, value, held, 'now');
 
   return true;
 }

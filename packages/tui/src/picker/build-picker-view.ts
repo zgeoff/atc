@@ -12,7 +12,7 @@ import {
   collectEligibleTargets,
   collectListItems,
   collectRefItems,
-  collectShownItems,
+  collectShownRows,
   findEffectiveTarget,
   findTabDirectory,
   isGitFlow,
@@ -97,7 +97,6 @@ const HINT_WIDTH = 72;
 
 function buildListView(ctx: PickerContext, deps: PickerDeps, verb: string): PickerView {
   const items = collectListItems(ctx);
-  const shown = collectShownItems(ctx);
   const git = [...ctx.listings].filter(([sourceID]) => isGitSource(ctx, sourceID));
   const marks = git.flatMap(([sourceID, listing]) => formatListingMark(sourceID, listing, deps));
 
@@ -123,8 +122,8 @@ function buildListView(ctx: PickerContext, deps: PickerDeps, verb: string): Pick
 
   return {
     title: [`${verb}: workspace`, ...marks].join(' · '),
-    items: shown.map((item) => item.shown),
-    selected: shown.length === 0 ? -1 : ctx.selected,
+    items: collectShownRows(ctx, items),
+    selected: items.length === 0 ? -1 : ctx.selected,
     input: ctx.input,
     hint:
       ctx.pending?.label ??
@@ -132,7 +131,7 @@ function buildListView(ctx: PickerContext, deps: PickerDeps, verb: string): Pick
       (failed === undefined
         ? keys
         : `${failed[0]}: refresh failed: ${failed[1].notice ?? ''} · ^r retry · esc back`),
-    dimmed: new Set(shown.flatMap((item, index) => (item.kind === 'notice' ? [index] : []))),
+    dimmed: new Set(items.flatMap((item, index) => (item.kind === 'notice' ? [index] : []))),
   };
 }
 
