@@ -34,11 +34,9 @@ const TOKEN_FIELDS = [
 ] as const;
 
 function isCounterReset(totals: TurnUsage, prior: TurnUsage): boolean {
-  return (
-    (totals.costUsd ?? 0) < (prior.costUsd ?? 0) ||
-    Object.entries(prior.models).some(([model, priorUsage]) =>
-      TOKEN_FIELDS.some((field) => (totals.models[model]?.[field] ?? 0) < priorUsage[field]),
-    )
+  // The token counts are integers, so only a reset lowers one. A float cost can dip by rounding.
+  return Object.entries(prior.models).some(([model, priorUsage]) =>
+    TOKEN_FIELDS.some((field) => (totals.models[model]?.[field] ?? 0) < priorUsage[field]),
   );
 }
 

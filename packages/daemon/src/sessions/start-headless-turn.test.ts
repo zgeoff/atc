@@ -10,7 +10,7 @@ import type { TurnRecord } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { toAgentSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
-import { registerTestCleanup } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
@@ -30,7 +30,11 @@ async function setupTest() {
 
   createMigratedStateDB(dbPath);
 
-  const store = await createStateStore(dbPath);
+  const queries: string[] = [];
+
+  const store = await createStateStore(dbPath, (query) => {
+    queries.push(query.sql);
+  });
 
   registerTestCleanup(() => store.stop());
 
@@ -99,6 +103,26 @@ async function setupTest() {
         sessionID,
         prompt,
         recordTurnEvent,
+        reporterSocket: join(temporaryDirectory.path, 'reporter.sock'),
+      }),
+    queries,
+    readFleet: () => store.loadFleet(),
+
+    // Starts a turn whose trail events and turn fields go to the real store.
+    startStoredTurn: (sessionID: SessionID, prompt: string) =>
+      startHeadlessTurn({
+        manager,
+        findRuntime: (id) => runtimes.get(id),
+        sessionID,
+        prompt,
+        recordTurnEvent: (turnSessionID, ev, turn) => {
+          void store.recordTurnEvent(
+            { atcId: turnSessionID, event: 'HeadlessTurn', payload: {} },
+            ev,
+            0,
+            turn,
+          );
+        },
         reporterSocket: join(temporaryDirectory.path, 'reporter.sock'),
       }),
   };
@@ -503,6 +527,56 @@ test('it records one end for a turn whose runner reports a second end, and logs 
   expect(ctx.logged).toStrictEqual([
     `atc ignored a later end (failed) of the headless turn of session ${session.id}`,
   ]);
+});
+
+test("it writes a turn's end event to the store before any fleet write that the end starts", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startStoredTurn(session.id, 'keep going');
+
+  await waitFor(async () => {
+    const fleet = await ctx.readFleet();
+
+    expect(fleet.map((entry) => entry.turnOpen)).toStrictEqual([true]);
+  });
+
+  const [run] = ctx.headless.runs;
+
+  invariant(run);
+
+  const before = ctx.queries.length;
+
+  run.events.onEnd({
+    kind: 'result',
+    result: 'all green',
+    output: null,
+    usage: buildMockTurnUsage(),
+  });
+
+  await waitFor(async () => {
+    const fleet = await ctx.readFleet();
+
+    expect(fleet.map((entry) => [entry.turnOpen, entry.result])).toStrictEqual([
+      [undefined, 'all green'],
+    ]);
+  });
+
+  const writes = ctx.queries
+    .slice(before)
+    .filter((sql) => /^(?:insert|update|delete)/u.test(sql))
+    .map((sql) => sql.split(' ', 3).join(' '));
+
+  expect(writes.slice(0, 2)).toStrictEqual(['insert into "events"', 'update "fleet" set']);
 });
 
 test('it writes no output that a runner reports after its turn ended, and logs it', async () => {

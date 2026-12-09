@@ -58,6 +58,9 @@ export function startClaudeHeadlessRun(
 
     let usageLimitPrefixes: readonly string[] = [];
 
+    // A /clear or another conversation reset during the turn starts the running totals again.
+    let priorTotals = opts.priorTotals;
+
     try {
       const sdk = await loadSDK();
 
@@ -99,6 +102,10 @@ export function startClaudeHeadlessRun(
           }
         }
 
+        if (message.type === 'conversation_reset') {
+          priorTotals = undefined;
+        }
+
         if (message.type !== 'result') {
           continue;
         }
@@ -114,7 +121,7 @@ export function startClaudeHeadlessRun(
 
         endTurn(
           pickResultEnd(message, {
-            priorTotals: opts.priorTotals,
+            priorTotals,
             isUsageLimitSeen: rejectedLimits.size > 0,
             usageLimitPrefixes,
           }),

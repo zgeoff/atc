@@ -218,6 +218,75 @@ test('it reports the whole totals as the usage of a turn whose totals fell below
   });
 });
 
+test('it subtracts the prior totals of a turn whose total cost dipped below them by rounding', () => {
+  const usage = buildTurnUsage(
+    {
+      inputTokens: 150,
+      outputTokens: 30,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      costUsd: 0.2999999999,
+      turns: 1,
+      durationMs: 0,
+      models: {
+        'model-a': {
+          inputTokens: 150,
+          outputTokens: 30,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          costUsd: 0.2999999999,
+          turns: null,
+          durationMs: 0,
+          models: {},
+        },
+      },
+    },
+    {
+      inputTokens: 100,
+      outputTokens: 20,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      costUsd: 0.3,
+      turns: 3,
+      durationMs: 0,
+      models: {
+        'model-a': {
+          inputTokens: 100,
+          outputTokens: 20,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          costUsd: 0.3,
+          turns: null,
+          durationMs: 0,
+          models: {},
+        },
+      },
+    },
+  );
+
+  expect(usage).toStrictEqual({
+    inputTokens: 50,
+    outputTokens: 10,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    costUsd: 0,
+    turns: 1,
+    durationMs: 0,
+    models: {
+      'model-a': {
+        inputTokens: 50,
+        outputTokens: 10,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        costUsd: 0,
+        turns: null,
+        durationMs: 0,
+        models: {},
+      },
+    },
+  });
+});
+
 test('it reports no usage when a crashed run reports zeroed totals', () => {
   const usage = buildTurnUsage(
     {

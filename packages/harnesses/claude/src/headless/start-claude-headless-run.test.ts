@@ -423,6 +423,59 @@ test.each([
   },
 );
 
+test('it reports the whole totals as the usage of a turn whose conversation reset', async () => {
+  const ctx = setupTest();
+
+  ctx.start(
+    async function* script() {
+      yield { type: 'conversation_reset' };
+
+      yield buildMockClaudeResultLine({
+        total_cost_usd: 0.05,
+        modelUsage: {
+          'model-a': {
+            inputTokens: 900,
+            outputTokens: 40,
+            cacheReadInputTokens: 0,
+            cacheCreationInputTokens: 0,
+            costUSD: 0.05,
+          },
+        },
+      });
+    },
+    {
+      inputTokens: 500,
+      outputTokens: 20,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      costUsd: 0.02,
+      turns: 3,
+      durationMs: 0,
+      models: {
+        'model-a': {
+          inputTokens: 500,
+          outputTokens: 20,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          costUsd: 0.02,
+          turns: null,
+          durationMs: 0,
+          models: {},
+        },
+      },
+    },
+  );
+
+  await ctx.firstEnd;
+
+  expect(ctx.ends).toStrictEqual([
+    expect.objectContaining({
+      kind: 'result',
+      usage: expect.objectContaining({ inputTokens: 900, outputTokens: 40, costUsd: 0.05 }),
+    }),
+  ]);
+});
+
 test('it ends an error as usage_limit while another limit stays rejected', async () => {
   const ctx = setupTest();
 
