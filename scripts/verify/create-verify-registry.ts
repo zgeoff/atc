@@ -35,6 +35,7 @@ import { runCLICommand } from './run-cli-command.ts';
 import { parseRunEndpoints } from './run-endpoints.ts';
 import { stopSession } from './stop-session.ts';
 import { wakeDockerSession } from './wake-docker-session.ts';
+import { writeStandInStart } from './write-stand-in-start.ts';
 
 const sessionName = z.string().regex(/^wv-[a-z0-9-]+$/u, 'Name a verify session wv-<name>.');
 const nameInput = z.strictObject({ name: sessionName });
@@ -44,6 +45,8 @@ const stoppedData = z.strictObject({ id: z.string() });
 const forgottenData = z.strictObject({ forgotten: z.array(z.string()) });
 const sessionEvent = z.strictObject({ ev: z.string(), state: z.string() });
 const sessionEventsData = z.strictObject({ events: z.array(sessionEvent) });
+const standInStart = z.enum(['permission', 'turn-done']);
+const standInStartInput = z.strictObject({ start: standInStart });
 const argvList = z.array(z.string()).min(1);
 const cliRunArgs = z.strictObject({ argv: argvList });
 
@@ -126,7 +129,7 @@ export function createVerifyRegistry(): Wringer {
         // a session's screen or name can hold anything, and a PR description is public
         evidence: 'local',
         refusalHint:
-          'prod is the deployed atc gateway, and it is read-only. Leave the write undone, skip `done` for this feature, and report the write you needed.',
+          'prod is the deployed atc gateway, and it is read-only. Leave the write undone, name it in `--not-reached` of `done`, and report the write you needed.',
         host: local(),
         endpoints: readProdEndpoints,
         drivers: {
@@ -172,6 +175,16 @@ export function createVerifyRegistry(): Wringer {
         input: nameInput,
         data: forgottenData,
         run: (input, ctx) => removeSession(ctx.endpoints, input.name),
+      })
+      .action({
+        name: 'set-stand-in-start',
+        summary:
+          'Choose how each stand-in claude spawned from now on starts: waiting on a permission prompt, the default, or with its turn done',
+        effect: 'write',
+        targets: ['local'],
+        input: standInStartInput,
+        data: standInStartInput,
+        run: (input, ctx) => writeStandInStart(parseRunEndpoints(ctx.endpoints).home, input.start),
       })
       .action({
         name: 'spawn-docker-session',
@@ -257,7 +270,7 @@ export function createVerifyRegistry(): Wringer {
         run: (_input, ctx) => checkStubAgent(ctx.endpoints),
       })
 
-      // on `local`, the remote-mcp-http journey checks the door of `atc mcp --http`
+      // on `local`, an agent checks the door of `atc mcp --http` as the remote-mcp-http map says
       .check({
         name: 'mcp-door',
         targets: ['prod'],
@@ -278,18 +291,19 @@ export function createVerifyRegistry(): Wringer {
         {
           name: 'spawn-session',
           area: 'Terminal client',
-          summary: 'Spawn a session from the TUI picker, work in it, and detach back to home',
+          summary:
+            'Spawn a session from the TUI picker with a name and a first prompt, work in it, and go home',
         },
         {
           name: 'session-list',
           area: 'Terminal client',
           summary:
-            'Open the session list with the leader key, see each state mark, group, filter and jump',
+            'Open the session list with the leader key, read its state marks, group, filter, jump, pin and attach',
         },
         {
           name: 'kill-and-end',
           area: 'Terminal client',
-          summary: 'Kill a session from the session list, start it again, and end it',
+          summary: 'Kill a session from the session list, revive it, and end it',
         },
         {
           name: 'events-stream',
@@ -301,6 +315,11 @@ export function createVerifyRegistry(): Wringer {
           area: 'Scripts',
           summary:
             'Send a session a message with `atc send`, then read and wait on it with `atc message get`',
+        },
+        {
+          name: 'state-backup',
+          area: 'Scripts',
+          summary: "Write a copy of the running daemon's state database with `atc backup`",
         },
         {
           name: 'mcp-fleet-tools',
@@ -315,13 +334,14 @@ export function createVerifyRegistry(): Wringer {
         {
           name: 'remote-mcp-http',
           area: 'Remote access',
-          summary: 'Sign in to `atc mcp --http` as a service client, and call the fleet tools',
+          summary:
+            'Sign in to `atc mcp --http` as a service client, call the fleet tools, and list its clients and grants',
         },
         {
           name: 'gateway-routing',
           area: 'Remote access',
           summary:
-            'Call a tool through atc-gateway, and see the daemon refuse a gateway with a wrong token',
+            'Call a tool through atc-gateway, see the daemon refuse a gateway with a wrong token, and read the deployed gateway',
         },
         {
           name: 'docker-target',
@@ -348,7 +368,7 @@ function createLaunchPlan(): LaunchPlan {
   };
 }
 
-// The spawn picker lists the client's own folder first, so a session that a journey spawns runs in the run's home too.
+// The spawn picker lists the client's own folder first, so a session spawned from the TUI runs in the run's home too.
 function buildTerminalConfig(ctx: DriverConfigContext) {
   const run = parseRunEndpoints(ctx.endpoints);
 
@@ -405,7 +425,7 @@ function readProdEndpoints(): { mcp: string } {
   if (!origin.success) {
     throw new WringerError('environment', {
       message: `prod needs the deployed gateway's origin in ${prodOriginEnv}`,
-      hint: 'Set it on the `attach` line, as the On prod section of the gateway-routing feature file shows.',
+      hint: 'Set it on the `attach` line, as the conventions in the verify skill show.',
     });
   }
 
