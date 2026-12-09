@@ -86,20 +86,18 @@ test('it contributes nothing for a root that does not exist', async () => {
   expect(dirs).toStrictEqual([]);
 });
 
-test('it lists the matches of a pattern whose brace group holds slashes', async () => {
+test('it lists the matches of a brace group within one segment', async () => {
   const ctx = setupTest();
 
-  mkdirSync(join(ctx.directory, 'docs', 'guides', 'configuration'), { recursive: true });
-  mkdirSync(join(ctx.directory, 'docs', 'architecture', 'daemon'), { recursive: true });
-  mkdirSync(join(ctx.directory, 'docs', 'other'), { recursive: true });
+  mkdirSync(join(ctx.directory, 'api', '.worktrees', 'fix'), { recursive: true });
+  mkdirSync(join(ctx.directory, 'web', '.worktrees', 'docs'), { recursive: true });
+  mkdirSync(join(ctx.directory, 'cli', '.worktrees', 'other'), { recursive: true });
 
-  const dirs = await readRootDirs([
-    join(ctx.directory, 'docs', '{guides/configuration,architecture/daemon}'),
-  ]);
+  const dirs = await readRootDirs([join(ctx.directory, '{api,web}', '.worktrees', '*')]);
 
   expect(dirs).toStrictEqual([
-    join(ctx.directory, 'docs', 'architecture', 'daemon'),
-    join(ctx.directory, 'docs', 'guides', 'configuration'),
+    join(ctx.directory, 'api', '.worktrees', 'fix'),
+    join(ctx.directory, 'web', '.worktrees', 'docs'),
   ]);
 });
 
@@ -148,23 +146,12 @@ test('it lists the same relative path for a pattern as for a plain root', async 
   }
 });
 
-test('it walks a globstar without entering hidden directories', async () => {
-  const ctx = setupTest();
-
-  mkdirSync(join(ctx.directory, 'a', 'b', 'wt'), { recursive: true });
-  mkdirSync(join(ctx.directory, '.hidden', 'wt'), { recursive: true });
-
-  const dirs = await readRootDirs([join(ctx.directory, '**', 'wt')]);
-
-  expect(dirs).toStrictEqual([join(ctx.directory, 'a', 'b', 'wt')]);
-});
-
 test('it yields to the event loop while it scans a pattern', async () => {
   const ctx = setupTest();
 
   mkdirSync(join(ctx.directory, 'a', 'b', 'c', 'wt'), { recursive: true });
 
-  const scan = readRootDirs([join(ctx.directory, '**', 'wt')]);
+  const scan = readRootDirs([join(ctx.directory, '*', '*', '*', 'wt')]);
 
   const tick = new Promise<string>((resolve) => {
     setImmediate(() => {

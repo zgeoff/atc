@@ -11,59 +11,18 @@ export async function readRootDirs(roots: readonly string[]): Promise<string[]> 
   return perRoot.flat();
 }
 
+// Config refuses `**` and a brace group that holds a slash, so each segment of a pattern matches
+// one level. The walk matches each level itself, because Bun.Glob's scan aborts on one unreadable
+// directory.
 async function readGlobDirs(pattern: string): Promise<string[]> {
   const start = pattern.startsWith('/') ? '/' : '.';
+  const segments = pattern.split('/').filter((segment) => segment !== '');
 
-  const perAlternative = await Promise.all(
-    expandBraces(pattern).map((alternative) =>
-      readSegmentMatches(
-        start,
-        alternative.split('/').filter((segment) => segment !== ''),
-      ),
-    ),
-  );
+  const matches = await readSegmentMatches(start, segments);
 
-  return [...new Set(perAlternative.flat())].toSorted();
+  return matches.toSorted();
 }
 
-function expandBraces(pattern: string): string[] {
-  const open = pattern.indexOf('{');
-
-  if (open === -1) {
-    return [pattern];
-  }
-
-  const options: string[] = [];
-  let depth = 0;
-  let optionStart = open + 1;
-
-  for (let index = open; index < pattern.length; index += 1) {
-    const character = pattern[index];
-
-    if (character === '{') {
-      depth += 1;
-    } else if (character === ',' && depth === 1) {
-      options.push(pattern.slice(optionStart, index));
-
-      optionStart = index + 1;
-    } else if (character === '}') {
-      depth -= 1;
-
-      if (depth === 0) {
-        options.push(pattern.slice(optionStart, index));
-
-        return options.flatMap((option) =>
-          expandBraces(`${pattern.slice(0, open)}${option}${pattern.slice(index + 1)}`),
-        );
-      }
-    }
-  }
-
-  return [pattern];
-}
-
-// Bun.Glob's scan fails on a brace group that holds a slash, and one unreadable directory aborts
-// the whole scan, so the walk below does its own matching, one segment at a time.
 async function readSegmentMatches(
   directory: string,
   segments: readonly string[],
@@ -74,10 +33,6 @@ async function readSegmentMatches(
     const isDirectory = await probeDirectory(directory);
 
     return isDirectory ? [directory] : [];
-  }
-
-  if (segment === '**') {
-    return readGlobstarMatches(directory, rest);
   }
 
   if (!GLOB_CHARACTERS.test(segment)) {
@@ -105,21 +60,6 @@ async function probeDirectory(path: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-async function readGlobstarMatches(directory: string, rest: readonly string[]): Promise<string[]> {
-  const here = rest.length === 0 ? [] : await readSegmentMatches(directory, rest);
-
-  const subdirectories = await readSubdirectoryNames(directory, false);
-
-  const names = subdirectories.filter((name) => !name.startsWith('.'));
-  const own = rest.length === 0 ? names.map((name) => join(directory, name)) : [];
-
-  const below = await Promise.all(
-    names.map((name) => readGlobstarMatches(join(directory, name), rest)),
-  );
-
-  return [...here, ...own, ...below.flat()];
 }
 
 async function readSubdirectoryNames(directory: string, followLinks: boolean): Promise<string[]> {

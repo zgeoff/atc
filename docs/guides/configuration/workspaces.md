@@ -104,8 +104,9 @@ each worktree in a project's `.worktrees` folder:
 
 For worktrees kept outside the repository, such as `~/wt/<project>/<branch>`, add `~/wt/*/*`.
 
-A pattern with `**` walks the whole tree under its literal prefix on every picker listing, so it can
-be slow. Name each level you need, as the examples do.
+Each segment of a pattern matches one folder level. A brace group such as `{api,web}` works inside
+one segment. atc refuses `**` and a brace group that holds a `/`, and names the roots to write
+instead: list each level, or each path, as a root of its own.
 
 Typed input that starts with `/`, `~`, `.`, or `..` completes against the filesystem instead of
 filtering the list: `~/pro` lists the directories under your home that start with `pro`, and a

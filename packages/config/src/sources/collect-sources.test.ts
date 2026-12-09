@@ -51,6 +51,16 @@ test.each([
     'sources.dirs: roots must be an array of non-empty strings',
   ],
   [
+    'a root pattern with **',
+    { dirs: { roots: ['~/code/**'] } },
+    'sources.dirs: roots entry ~/code/** uses **; name each level as its own root, such as ~/projects/* and ~/projects/*/*',
+  ],
+  [
+    'a root pattern with a / inside {}',
+    { dirs: { roots: ['~/code/{a/b,c}'] } },
+    'sources.dirs: roots entry ~/code/{a/b,c} has a / inside {}; write each path as its own root',
+  ],
+  [
     'an owner that is not a login',
     { github: { owner: 'acme/tools' } },
     'sources.github: owner is not a GitHub account or organization',
