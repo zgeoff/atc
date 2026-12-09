@@ -3249,6 +3249,7 @@ test('it answers a peer handshake with the session the kernel names as its peer 
           'session.forget.workspace',
           'session.host',
           'full-replay',
+          'session.headless',
         ],
       },
     }),
@@ -3319,6 +3320,7 @@ test('it answers session.get whose session leaves the view during the read as fo
     pending: null,
     result: null,
     sessionRecord: null,
+    turn: null,
   });
 
   const answered = await held;

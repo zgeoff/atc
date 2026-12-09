@@ -39,6 +39,7 @@ export function buildMockAgentList(
         model: UNSUPPORTED_OPTION,
         effort: UNSUPPORTED_OPTION,
         pluginDirs: UNSUPPORTED_OPTION,
+        tools: UNSUPPORTED_OPTION,
       },
     })),
     targets: [],

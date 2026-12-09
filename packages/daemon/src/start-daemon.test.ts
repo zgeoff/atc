@@ -5011,6 +5011,7 @@ test("it reads a spawned session's prompt through session.get", async () => {
       session: id,
       revision: 1,
     }),
+    turn: null,
   });
 });
 

@@ -89,7 +89,7 @@ test('it reads the record of a session with the time of its last trail row', asy
     1_700_000_000_000,
   );
 
-  const record = await ctx.reads.readSessionRecord(session.id, null);
+  const record = await ctx.reads.readSessionRecord(session.id, null, null);
 
   expect(record).toMatchObject({
     session: { id: session.id, name: 'worker' },
@@ -112,7 +112,7 @@ test('it reads the creation time as the last activity of a session with no trail
     rows: 24,
   });
 
-  const record = await ctx.reads.readSessionRecord(session.id, null);
+  const record = await ctx.reads.readSessionRecord(session.id, null, null);
 
   expect(record).toMatchObject({ lastActivityAt: session.createdAt });
 });
@@ -130,7 +130,7 @@ test('it reads the message a session waits on as pending', async () => {
 
   ctx.manager.updateAttention(session.id, 'blocked', 'Allow the edit?');
 
-  const record = await ctx.reads.readSessionRecord(session.id, null);
+  const record = await ctx.reads.readSessionRecord(session.id, null, null);
 
   expect(record).toMatchObject({ pending: { message: 'Allow the edit?' } });
 });
@@ -153,7 +153,7 @@ test('it counts the trail rows of the agent session the session resumed', async 
     1_700_000_000_000,
   );
 
-  const record = await ctx.reads.readSessionRecord(session.id, null);
+  const record = await ctx.reads.readSessionRecord(session.id, null, null);
 
   expect(record).toMatchObject({ lastActivityAt: 1_700_000_000_000 });
 });
@@ -186,7 +186,7 @@ test('it counts only the own trail rows of the session under an access', async (
     { target: 'local', targetIdentity: 'local-pty:test' },
   ]);
 
-  const record = await ctx.reads.readSessionRecord(session.id, access);
+  const record = await ctx.reads.readSessionRecord(session.id, access, null);
 
   expect(record).toStrictEqual({
     session: expect.objectContaining({ id: session.id, name: 'worker' }),
@@ -195,12 +195,51 @@ test('it counts only the own trail rows of the session under an access', async (
     pending: null,
     result: null,
     sessionRecord: null,
+    turn: null,
   });
+});
+
+test('it reads the turn a session record names', async () => {
+  const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  await ctx.store.addTurn(session.id, { number: 1, prompt: 'tidy the docs' });
+  await ctx.store.addTurn(session.id, { number: 2, prompt: 'run the tests' });
+
+  const record = await ctx.reads.readSessionRecord(session.id, null, 1);
+
+  expect(record).toMatchObject({ turn: { number: 1, state: 'queued', end: null } });
+});
+
+test("it reads a session's latest turn when the record names none", async () => {
+  const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  await ctx.store.addTurn(session.id, { number: 1, prompt: 'tidy the docs' });
+  await ctx.store.addTurn(session.id, { number: 2, prompt: 'run the tests' });
+
+  const record = await ctx.reads.readSessionRecord(session.id, null, null);
+
+  expect(record).toMatchObject({ turn: { number: 2, state: 'queued', end: null } });
 });
 
 test('it reads no record for a session the manager does not hold', async () => {
   const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
-  const record = await ctx.reads.readSessionRecord(toSessionID('s-gone'), null);
+  const record = await ctx.reads.readSessionRecord(toSessionID('s-gone'), null, null);
 
   expect(record).toBe('missing');
 });
@@ -371,7 +410,7 @@ test("it counts a note toward the session's last activity time", async () => {
     }),
   );
 
-  const record = await ctx.reads.readSessionRecord(session.id, null);
+  const record = await ctx.reads.readSessionRecord(session.id, null, null);
 
   expect(record).toMatchObject({ lastActivityAt: noteAt });
 });

@@ -36,7 +36,7 @@ interface SessionInputDeps {
 }
 
 // A typed line's turn: its number, or null for a session whose agent reports no turns.
-export type SessionLineResult =
+type SessionLineResult =
   | { readonly turn: number | null }
   | 'missing'
   | 'dead'

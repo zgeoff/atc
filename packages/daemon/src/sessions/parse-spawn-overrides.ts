@@ -143,6 +143,7 @@ function findToolsRefusal(
 
   const invalid = tools.find(
     (tool) =>
+      tool === '' ||
       tool.length > MAX_VALUE_LENGTH ||
       tool.startsWith('-') ||
       tool.includes(',') ||

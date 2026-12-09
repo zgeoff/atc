@@ -16,7 +16,7 @@ interface HeadlessTurnRun {
   readonly abandon: () => void;
 }
 
-export interface QueuedTurn {
+interface QueuedTurn {
   readonly number: number;
   readonly prompt: string;
 }

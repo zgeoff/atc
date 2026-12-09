@@ -830,9 +830,11 @@ test('it keeps the workspace of a session whose headless turn ran when the forge
     manager: ctx.manager,
     findRuntime: (id) => ctx.runtimes.get(id),
     sessionID: session.id,
+    number: 1,
     prompt: 'tidy the notes',
     recordTurnEvent: () => {},
     reporterSocket: join(ctx.directory, 'reporter.sock'),
+    onEnded: () => {},
   });
 
   invariant(started, 'the headless turn did not start');
@@ -894,9 +896,11 @@ test('it keeps the workspace of a session whose headless turn a stop aborted bef
     manager: ctx.manager,
     findRuntime: (id) => ctx.runtimes.get(id),
     sessionID: session.id,
+    number: 1,
     prompt: 'tidy the notes',
     recordTurnEvent: () => {},
     reporterSocket: join(ctx.directory, 'reporter.sock'),
+    onEnded: () => {},
   });
 
   invariant(started, 'the headless turn did not start');
@@ -956,9 +960,11 @@ test('it keeps the workspace of a session whose headless turn reported its resul
     manager: ctx.manager,
     findRuntime: (id) => ctx.runtimes.get(id),
     sessionID: session.id,
+    number: 1,
     prompt: 'tidy the notes',
     recordTurnEvent: () => {},
     reporterSocket: join(ctx.directory, 'reporter.sock'),
+    onEnded: () => {},
   });
 
   invariant(started, 'the headless turn did not start');

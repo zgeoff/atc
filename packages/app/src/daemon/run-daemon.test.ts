@@ -388,6 +388,7 @@ test('it answers daemon.hello with the build and the id of the daemon it started
       'session.forget.workspace',
       'session.host',
       'full-replay',
+      'session.headless',
     ],
   });
 });
@@ -2980,6 +2981,12 @@ test("it records a headless turn's finish in the event trail", async () => {
 
   expect(finished['events']).toStrictEqual([
     expect.objectContaining({ session: sessionID, kind: 'done', detail: 'all green' }),
+    expect.objectContaining({
+      session: sessionID,
+      kind: 'turn.ended',
+      turn: 1,
+      end: expect.objectContaining({ kind: 'result', result: 'all green' }),
+    }),
   ]);
 });
 
@@ -3017,6 +3024,12 @@ test('it ends the running turn of a killed headless session as stopped, and keep
         session: sessionID,
         kind: 'error',
         detail: 'headless turn stopped: the turn was stopped',
+      }),
+      expect.objectContaining({
+        session: sessionID,
+        kind: 'turn.ended',
+        turn: 1,
+        end: { kind: 'failed', reason: 'stopped', detail: 'the turn was stopped', usage: null },
       }),
     ],
     runStopped: true,
@@ -3059,6 +3072,12 @@ test('it ends the running turn of a headless session that a kill removes as stop
         session: sessionID,
         kind: 'error',
         detail: 'headless turn stopped: the turn was stopped',
+      }),
+      expect.objectContaining({
+        session: sessionID,
+        kind: 'turn.ended',
+        turn: 1,
+        end: { kind: 'failed', reason: 'stopped', detail: 'the turn was stopped', usage: null },
       }),
     ],
     runStopped: true,

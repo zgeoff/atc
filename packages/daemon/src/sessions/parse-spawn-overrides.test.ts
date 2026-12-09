@@ -601,3 +601,123 @@ test('it accepts a 4096-character absolute path in pluginDirs', () => {
     overrides: { pluginDirs: [directory] },
   });
 });
+
+test('it passes the tools through for an agent with a tool inventory', () => {
+  const [claude] = buildAgentList(
+    [
+      buildMockAgentAdapter({
+        id: 'claude',
+        profile: {
+          label: 'Claude',
+          kind: 'claude',
+          bin: 'claude',
+          models: null,
+          spawnOptions: {
+            model: {
+              supported: false,
+              values: null,
+              examples: [],
+              default: null,
+              backendEffect: null,
+              note: null,
+            },
+            effort: {
+              supported: false,
+              values: null,
+              examples: [],
+              default: null,
+              backendEffect: null,
+              note: null,
+            },
+            tools: {
+              supported: true,
+              values: null,
+              examples: [],
+              default: null,
+              backendEffect: 'applied',
+              note: null,
+            },
+          },
+        },
+      }),
+    ],
+    () => true,
+    [{ id: 'local', remote: false, credentials: { kind: 'none' } }],
+  );
+
+  invariant(claude !== undefined, 'the agent list holds no claude entry');
+
+  expect(parseSpawnOverrides(claude, { tools: ['Read', 'Grep'] })).toStrictEqual({
+    ok: true,
+    overrides: { tools: ['Read', 'Grep'] },
+  });
+});
+
+test('it refuses tools for an agent with no tool inventory as an unsupported operation', () => {
+  const [grok] = buildAgentList([buildMockAgentAdapter({ id: 'grok' })], () => true, [
+    { id: 'local', remote: false, credentials: { kind: 'none' } },
+  ]);
+
+  invariant(grok !== undefined, 'the agent list holds no grok entry');
+
+  expect(parseSpawnOverrides(grok, { tools: ['Read'] })).toStrictEqual({
+    ok: false,
+    code: 'unsupported_operation',
+    message: "agent 'grok' has no tool inventory, so it takes no tools",
+    problem: 'no_tool_inventory',
+  });
+});
+
+test.each(['', '-x', 'Read,Write', 'Read\u0007', 'r'.repeat(201)])(
+  'it refuses the tool %p as bad args',
+  (tool) => {
+    const [claude] = buildAgentList(
+      [
+        buildMockAgentAdapter({
+          id: 'claude',
+          profile: {
+            label: 'Claude',
+            kind: 'claude',
+            bin: 'claude',
+            models: null,
+            spawnOptions: {
+              model: {
+                supported: false,
+                values: null,
+                examples: [],
+                default: null,
+                backendEffect: null,
+                note: null,
+              },
+              effort: {
+                supported: false,
+                values: null,
+                examples: [],
+                default: null,
+                backendEffect: null,
+                note: null,
+              },
+              tools: {
+                supported: true,
+                values: null,
+                examples: [],
+                default: null,
+                backendEffect: 'applied',
+                note: null,
+              },
+            },
+          },
+        }),
+      ],
+      () => true,
+      [{ id: 'local', remote: false, credentials: { kind: 'none' } }],
+    );
+
+    invariant(claude !== undefined, 'the agent list holds no claude entry');
+
+    expect(parseSpawnOverrides(claude, { tools: ['Read', tool] })).toMatchObject({
+      ok: false,
+      code: 'bad_args',
+    });
+  },
+);

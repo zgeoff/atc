@@ -76,16 +76,13 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
           'fleet.mode',
           'fleet.output_schema',
           'fleet.tools',
+          sql`(select max(number) from turns where turns.session_id = fleet.session_id)`.as(
+            'last_turn',
+          ),
+          sql`(select group_concat(number) from (select number from turns where turns.session_id = fleet.session_id and state != 'ended' order by number))`.as(
+            'open_turns',
+          ),
         ])
-        .execute();
-
-      const turns = await db
-        .selectFrom('turns')
-        .select(['session_id', 'number', 'state'])
-        .where('session_id', 'in', (eb) =>
-          eb.selectFrom('session_owner').select('session_id').where('daemon_id', '=', daemonID),
-        )
-        .orderBy('number')
         .execute();
 
       const entries: FleetEntry[] = [];
@@ -141,7 +138,7 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
           ...(row.mode === 'headless' ? { mode: 'headless' as const } : {}),
           ...buildOutputSchemaField(row.output_schema),
           ...buildToolsField(row.tools),
-          ...buildTurnFields(turns.filter((turn) => turn.session_id === row.session_id)),
+          ...buildTurnFields(row.last_turn, row.open_turns),
         });
       }
 
@@ -412,16 +409,17 @@ function buildToolsField(stored: string | null): { readonly tools?: string[] } {
 }
 
 // A session's highest turn number, and the turns a restart left unfinished.
+// The open turns come as a comma-separated list of numbers, oldest first.
 function buildTurnFields(
-  turns: readonly { readonly number: number; readonly state: string }[],
+  lastTurn: unknown,
+  openTurns: unknown,
 ): Pick<FleetEntry, 'lastTurn' | 'openTurns'> {
-  const last = turns.at(-1);
-
-  if (last === undefined) {
+  if (typeof lastTurn !== 'number') {
     return {};
   }
 
-  const open = turns.filter((turn) => turn.state !== 'ended').map((turn) => turn.number);
-
-  return { lastTurn: last.number, ...(open.length === 0 ? {} : { openTurns: open }) };
+  return {
+    lastTurn,
+    ...(typeof openTurns === 'string' ? { openTurns: openTurns.split(',').map(Number) } : {}),
+  };
 }

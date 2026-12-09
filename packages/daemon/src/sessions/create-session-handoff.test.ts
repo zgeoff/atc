@@ -65,7 +65,7 @@ async function setupTest(config: SetupTestConfig) {
     manager.detachAll();
   });
 
-  const startHeadlessTurn = mock<(sessionID: SessionID, prompt: string) => boolean>(() => true);
+  const queueTurn = mock<(sessionID: SessionID, prompt: string) => void>();
   const scheduleResize = mock<(sessionID: SessionID) => void>();
 
   const handoff = createSessionHandoff({
@@ -73,7 +73,7 @@ async function setupTest(config: SetupTestConfig) {
     findRuntime: (id) => runtimes.get(id),
     ejectSettleMs: 4000,
     scheduleEjectSettle: clock.schedule,
-    startHeadlessTurn,
+    queueTurn,
     scheduleResize,
   });
 
@@ -84,7 +84,7 @@ async function setupTest(config: SetupTestConfig) {
     provider,
     manager,
     runtimes,
-    startHeadlessTurn,
+    queueTurn,
     scheduleResize,
     handoff,
     startTurn: (sessionID: SessionID, prompt: string) =>
@@ -92,14 +92,16 @@ async function setupTest(config: SetupTestConfig) {
         manager,
         findRuntime: (id) => runtimes.get(id),
         sessionID,
+        number: 1,
         prompt,
         recordTurnEvent: () => {},
         reporterSocket: join(temporaryDirectory.path, 'reporter.sock'),
+        onEnded: () => {},
       }),
   };
 }
 
-test('it ends the terminal of an ejected session and starts its turn once the eject settles', async () => {
+test('it ends the terminal of an ejected session and queues its turn once the eject settles', async () => {
   const ctx = await setupTest({
     adapter: { ...buildStubHarnessAdapter(), headlessRunner: mock<HeadlessRunner>() },
   });
@@ -132,7 +134,7 @@ test('it ends the terminal of an ejected session and starts its turn once the ej
   );
 
   await waitFor(() => {
-    expect(ctx.startHeadlessTurn).toHaveBeenCalledExactlyOnceWith(session.id, 'finish the review');
+    expect(ctx.queueTurn).toHaveBeenCalledExactlyOnceWith(session.id, 'finish the review');
   });
 });
 
@@ -390,7 +392,7 @@ test('it schedules no settle for a refused eject', async () => {
   ctx.handoff.yankSession(session.id, 'finish the review');
 
   expect(ctx.clock.collectPending()).toStrictEqual([]);
-  expect(ctx.startHeadlessTurn).not.toHaveBeenCalled();
+  expect(ctx.queueTurn).not.toHaveBeenCalled();
 });
 
 test('it schedules one settle of the eject delay for an eject it accepts', async () => {

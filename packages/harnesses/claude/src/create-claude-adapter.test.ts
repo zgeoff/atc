@@ -142,6 +142,18 @@ test('it advertises the documented model aliases and effort levels with the conf
       backendEffect: 'applied',
       note: "Each folder passed as --plugin-dir, after the folders the agent's config sets. An absolute path or one that starts with ~/ on the daemon's machine, without a .. segment; a path that does not exist or is not a folder, or a remote target, refuses the spawn.",
     },
+    tools: {
+      supported: true,
+      values: null,
+      examples: [
+        { value: 'Read', resolvesTo: null },
+        { value: 'Edit', resolvesTo: null },
+        { value: 'Bash', resolvesTo: null },
+      ],
+      default: null,
+      backendEffect: 'applied',
+      note: "Claude's built-in tool names, the whole inventory, passed as --tools in a terminal and as the SDK's tools in a headless turn.",
+    },
   });
 });
 

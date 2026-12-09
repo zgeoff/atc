@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CACHED_EFFECT_REF_MARK } from '@atc/core';
 import { readJSONRecord } from '@atc/core/test-utils/read-json-record';
+import { buildStubHeadlessRunner } from '@atc/daemon/test-utils/build-stub-headless-runner';
 import { createFleetRouter } from '@atc/fleet-api';
 import { buildBindingPayloadHash, createGatewayStore, openGatewayCaller } from '@atc/gateway';
 import { buildMockKeyBindingClaim } from '@atc/gateway/test-utils/build-mock-key-binding-claim';
@@ -16,11 +17,12 @@ import { readSecurityEvent } from '@atc/mcp/test-utils/read-security-event';
 import { runMCPTokenGrant } from '@atc/mcp/test-utils/run-mcp-token-grant';
 import { runPasskeyEnrollment } from '@atc/mcp/test-utils/run-passkey-enrollment';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
+import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
 import { createDaemonClient } from '@atc/protocol/client';
 import { connectGateway } from '@atcx/client/gateway';
 import { FLEET_CONTRACT, GRANT_SCOPES } from '@atcx/contract';
 import { AtcError, CONTRACT_MAJOR, CONTRACT_VERSION } from '@atcx/contract/light';
-import { registerTestCleanup } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { openMCPAuthDatabase } from './mcp/open-mcp-auth-database';
 import { openTestAuthAdmin } from './test-utils/open-test-auth-admin';
@@ -40,10 +42,12 @@ async function setupTest() {
 
   writeFileSync(join(temporaryDirectory.path, 'cloud-token'), `${daemonToken}\n`);
 
+  const headless = buildStubHeadlessRunner();
+
   const cloud = await startTestDaemon({
     prefix: 'atc-gateway-rpc-cloud-',
     options: () => ({
-      adapter: buildMockAgentAdapter({ takesMessages: true }),
+      adapter: buildMockAgentAdapter({ takesMessages: true, headlessRunner: headless.runner }),
       principals: new Map([
         [claude.clientID, ['local']],
         ['service:ci', ['local']],
@@ -185,6 +189,7 @@ async function setupTest() {
     refusals,
     failures,
     store,
+    headless,
     cloudID: String(hello['daemonID']),
     call: (procedure: string, input: unknown, headers: Record<string, string>) =>
       fetch(`${server.url}/rpc/${procedure}`, {
@@ -364,6 +369,92 @@ test('it drops an effectRef the key binding restored from its cache', async () =
       data: { effectRef: expect.stringContaining('s-lost'), effectRefIsCached: true },
     },
   ]);
+});
+
+test('it spawns a headless session for a gateway client, which follows its turn to one turn.ended event', async () => {
+  const ctx = await setupTest();
+
+  const atc = connectGateway({ url: ctx.url, token: ctx.staticToken });
+
+  const head = await atc.events.read({});
+
+  const spawned = await atc.session.spawn({
+    cwd: ctx.directory,
+    mode: 'headless',
+    prompt: 'review the diff',
+    idempotencyKey: 'headless-spawn',
+  });
+
+  const run = await ctx.headless.waitForRun(0);
+
+  const session = spawned.session.id;
+
+  const running = await atc.session.get({ session, turn: 1 });
+
+  run.events.onEnd({
+    kind: 'result',
+    result: 'the diff looks right',
+    output: null,
+    usage: buildMockTurnUsage(),
+  });
+
+  await waitFor(async () => {
+    const got = await atc.session.get({ session, turn: 1 });
+
+    expect(got.turn?.state).toBe('ended');
+  });
+
+  const read = await atc.events.read({ cursor: head.cursor });
+
+  const ended = read.events.filter((event) => event.kind === 'turn.ended');
+
+  expect({
+    turn: spawned.turn,
+    prompt: run.request.prompt,
+    running: running.turn,
+    ended,
+  }).toStrictEqual({
+    turn: 1,
+    prompt: 'review the diff',
+    running: { number: 1, state: 'running', end: null },
+    ended: [
+      expect.objectContaining({
+        session,
+        turn: 1,
+        end: expect.objectContaining({ kind: 'result', result: 'the diff looks right' }),
+      }),
+    ],
+  });
+});
+
+test('it answers a resent keyed submit through the gateway with the same turn, and queues no second run', async () => {
+  const ctx = await setupTest();
+
+  const atc = connectGateway({ url: ctx.url, token: ctx.staticToken });
+
+  const spawned = await atc.session.spawn({
+    cwd: ctx.directory,
+    mode: 'headless',
+    prompt: 'review the diff',
+    idempotencyKey: 'keyed-spawn',
+  });
+
+  await ctx.headless.waitForRun(0);
+
+  const submit = {
+    session: spawned.session.id,
+    text: 'then fix what you find',
+    idempotencyKey: 'keyed-submit',
+  };
+
+  const first = await atc.session.submit(submit);
+  const resent = await atc.session.submit(submit);
+
+  expect({ first, resent, runs: ctx.headless.runs.length }).toStrictEqual({
+    first: { turn: 2 },
+    resent: { turn: 2 },
+    runs: 1,
+  });
 });
 
 test('it resumes a stream from the cursor of the last event it saw, with no event lost or repeated', async () => {

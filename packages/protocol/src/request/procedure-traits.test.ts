@@ -57,10 +57,10 @@ test('it marks only the procedures that change nothing as read-only', () => {
   ]);
 });
 
-test('it marks the spawn and the message, and only those, as keyed', () => {
+test('it marks the spawn, the message and the submit, and only those, as keyed', () => {
   const keyed = [...PROCEDURE_TRAITS]
     .filter(([, traits]) => traits.keyed)
     .map(([method]) => method);
 
-  expect(keyed).toIncludeSameMembers(['session.spawn', 'session.message']);
+  expect(keyed).toIncludeSameMembers(['session.spawn', 'session.message', 'session.submit']);
 });

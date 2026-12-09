@@ -130,6 +130,7 @@ test('it accepts a TCP handshake with a token a SIGHUP reload kept', async () =>
       'session.forget.workspace',
       'session.host',
       'full-replay',
+      'session.headless',
     ],
   });
 });

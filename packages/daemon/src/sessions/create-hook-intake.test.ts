@@ -54,6 +54,7 @@ async function setupTest(config: SetupTestConfig) {
   const adapter = buildStubHarnessAdapter({
     hooks: config.hooks,
     takesMessages: true,
+    reportsTurns: true,
     ...(config.takesSessionID === undefined ? {} : { takesSessionID: config.takesSessionID }),
   });
 
@@ -115,8 +116,10 @@ async function setupTest(config: SetupTestConfig) {
   const onAgentStarted = mock<(sessionID: SessionID) => Promise<void>>(() => Promise.resolve());
   const onNoteIgnored = mock<(sessionID: string, kind: string) => void>();
   const onLastUsedUnchanged = mock<(sessionID: SessionID) => void>();
+  const applyTerminalEvent = mock<(sessionID: SessionID, ev: Readonly<AdapterEvent>) => void>();
 
   const hooks = createHookIntake({
+    applyTerminalEvent,
     manager,
     store,
     clock,
@@ -138,6 +141,7 @@ async function setupTest(config: SetupTestConfig) {
     clock,
     ledger: createIdempotencyLedger(store, 'local', () => {}, clock),
     findRuntime: (id) => runtimes.get(id),
+    turns: { addTurn: () => Promise.reject(new Error('a terminal spawn queues no turn')) },
     gitTransports: ['https', 'ssh'],
     gitCredentials: new Map(),
     defaults: { defaultTarget: 'local' },
@@ -162,6 +166,8 @@ async function setupTest(config: SetupTestConfig) {
         workspace: null,
         scope: null,
         autoDir: false,
+        mode: 'pty',
+        outputSchema: null,
       }),
       null,
       null,
@@ -196,6 +202,7 @@ async function setupTest(config: SetupTestConfig) {
     onAgentStarted,
     onNoteIgnored,
     onLastUsedUnchanged,
+    applyTerminalEvent,
     hooks,
     openNoticeTap: (sessionID: SessionID) => {
       const notices: EventMsg[] = [];
@@ -1899,7 +1906,7 @@ test('it logs a screen wait the trail refuses with the session id', async () => 
   );
 });
 
-test('it records a headless turn in the trail under a synthetic event', async () => {
+test("it records a turn's end in the trail with its turn.ended event", async () => {
   const ctx = await setupTest({ hooks: {} });
 
   const session = await ctx.manager.spawn({
@@ -1910,11 +1917,48 @@ test('it records a headless turn in the trail under a synthetic event', async ()
     rows: 24,
   });
 
-  ctx.hooks.recordHeadlessTurnEvent(session.id, { kind: 'done' }, { turnOpen: false });
+  await ctx.store.addTurn(session.id, { number: 1, prompt: 'tidy the notes' });
+
+  ctx.hooks.recordTurnEvent(
+    session.id,
+    { kind: 'done' },
+    {
+      kind: 'ended',
+      number: 1,
+      end: { kind: 'done' },
+    },
+  );
 
   await waitFor(async () => {
     const rows = await ctx.store.readLatestEvents(10, null);
 
-    expect(rows).toMatchObject([{ atcID: session.id, kind: 'done' }]);
+    expect(rows).toMatchObject([
+      { atcID: session.id, kind: 'done' },
+      { atcID: session.id, kind: 'turn.ended', turn: 1, end: { kind: 'done' } },
+    ]);
   });
+});
+
+test("it passes a terminal agent's hook events to its turns when the agent reports turns", async () => {
+  const ctx = await setupTest({ hooks: { UserPromptSubmit: [{ kind: 'working' }] } });
+  const spawned = await ctx.spawnSession(ctx.directory, 'claude');
+
+  const sessionID = toSessionID(spawned.session.id);
+
+  await ctx.hooks.applyHookEvent({ atcId: sessionID, event: 'UserPromptSubmit', payload: {} });
+
+  expect(ctx.applyTerminalEvent.mock.calls).toStrictEqual([[sessionID, { kind: 'working' }]]);
+});
+
+test('it keeps the hook events of an agent that reports no turns from the turns', async () => {
+  const ctx = await setupTest({ hooks: { UserPromptSubmit: [{ kind: 'working' }] } });
+  const spawned = await ctx.spawnSession(ctx.directory, 'grok');
+
+  await ctx.hooks.applyHookEvent({
+    atcId: toSessionID(spawned.session.id),
+    event: 'UserPromptSubmit',
+    payload: {},
+  });
+
+  expect(ctx.applyTerminalEvent).not.toHaveBeenCalled();
 });
