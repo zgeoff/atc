@@ -107,11 +107,12 @@ terminal beside the turn.
 
      A restore that queues no terminal, such as one with only exited rows, logs the line at once,
      with the registered count alone.
-4. **Resume each agent.** The adapter builds the resume command for the stored agent session id, and
-   the session comes back under its stored atc session id, so a client that held the id before the
-   restart reaches the same session after it. A terminal starts at a default size until the first
-   attach resizes it. The session's state after the revive depends on whether its agent process
-   survived the restart:
+4. **Resume each agent.** The restore skips each session whose headless turn step 1 ended as lost.
+   For every other session, the adapter builds the resume command for the stored agent session id,
+   and the session comes back under its stored atc session id, so a client that held the id before
+   the restart reaches the same session after it. A terminal starts at a default size until the
+   first attach resizes it. The session's state after the revive depends on whether its agent
+   process survived the restart:
    - **A new agent process.** A resumed agent starts no turn, so the session comes back `done`,
      whatever the event trail recorded before the restart. It keeps that state until the agent
      reports again. The new agent no longer shows any prompt the old one showed.

@@ -327,15 +327,21 @@ those events. A failure report is the one hook that still sets the state of a he
 `error` with the failure as its detail.
 
 Each headless turn ends once, with a typed end from `@atcx/contract`: `result`, with the turn's
-usage, or `failed`, with a reason. A stream that stops without a result ends `no_result`, a stop or
-a kill ends `stopped`, and an account's usage limit ends `usage_limit`. The daemon keeps the end
-with the session, writes the trail event from it, and logs and ignores any later end the run
-reports.
+usage, or `failed`, with one of these reasons:
+
+- `agent_error`: the agent reported an error, or the run threw;
+- `usage_limit`: the account reached its usage limit;
+- `no_result`: the stream stopped without a result;
+- `stopped`: a stop or a kill ended the turn;
+- `process_lost`: the daemon stopped while the turn ran, and the restore ended it.
+
+The daemon keeps the end with the session, writes the trail event from it, and logs and ignores any
+later end the run reports.
 
 The store opens and closes a turn in the fleet row only in the transaction that writes the turn's
 trail event, and a fleet write keeps the stored flag of an existing row. When the daemon dies before
 that transaction commits, or the transaction fails, the turn stays open, so the next restore ends it
-`process_lost`. A resumed agent session reports usage totals that cover its earlier turns, so the
-daemon keeps the totals of the session's last result in its fleet row, and the runner subtracts them
-from the next result. A conversation reset, such as `/clear`, starts the totals again from zero, so
-the next turn's prior totals are zero.
+`failed` with `process_lost`. A resumed agent session reports usage totals that cover its earlier
+turns, so the daemon keeps the totals of the session's last result in its fleet row, and the runner
+subtracts them from the next result. A conversation reset, such as `/clear`, starts the totals again
+from zero, so the next turn's prior totals are zero.
