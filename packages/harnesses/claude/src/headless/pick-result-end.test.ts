@@ -123,7 +123,7 @@ test.each([
     errors: ['Reached the maximum number of turns (8)'],
     detail: 'error_max_turns: Reached the maximum number of turns (8)',
   },
-  { subtype: 'error_during_execution', errors: [], detail: 'error_during_execution' },
+  { subtype: 'error_max_budget_usd', errors: [], detail: 'error_max_budget_usd' },
   {
     subtype: 'error_max_structured_output_retries',
     errors: ['Failed to provide valid structured output after 5 attempts'],
@@ -148,3 +148,27 @@ test.each([
     });
   },
 );
+
+test.each([
+  { title: 'after a rejected rate limit', isUsageLimitSeen: true, reason: 'usage_limit' },
+  { title: 'with no rejected rate limit', isUsageLimitSeen: false, reason: 'agent_error' },
+])('it ends an error_during_execution result $title as $reason', (row) => {
+  const { result: _, ...totals } = buildMockClaudeResultLine();
+
+  const end = pickResultEnd(
+    { ...totals, subtype: 'error_during_execution', is_error: true, errors: [] },
+    {
+      priorTotals: undefined,
+      durationMs: 900,
+      isUsageLimitSeen: row.isUsageLimitSeen,
+      usageLimitPrefixes: [],
+    },
+  );
+
+  expect(end).toStrictEqual({
+    kind: 'failed',
+    reason: row.reason,
+    detail: 'error_during_execution',
+    usage: expect.any(Object),
+  });
+});

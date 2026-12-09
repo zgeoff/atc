@@ -53,7 +53,10 @@ export function startClaudeHeadlessRun(
 
   void (async () => {
     let stderrTail = '';
-    let isUsageLimitSeen = false;
+
+    // Each limit type reports on its own, so a later event of one type leaves another's rejection.
+    const rejectedLimits = new Set<string>();
+
     let usageLimitPrefixes: readonly string[] = [];
 
     try {
@@ -87,8 +90,15 @@ export function startClaudeHeadlessRun(
           events.onOutput(`${rendered}\r\n`);
         }
 
-        isUsageLimitSeen ||=
-          message.type === 'rate_limit_event' && isUsageLimitEvent(message.rate_limit_info);
+        if (message.type === 'rate_limit_event') {
+          const limitType = message.rate_limit_info.rateLimitType ?? '';
+
+          if (isUsageLimitEvent(message.rate_limit_info)) {
+            rejectedLimits.add(limitType);
+          } else {
+            rejectedLimits.delete(limitType);
+          }
+        }
 
         if (message.type !== 'result') {
           continue;
@@ -102,7 +112,7 @@ export function startClaudeHeadlessRun(
           pickResultEnd(message, {
             priorTotals: opts.priorTotals,
             durationMs: readDurationMs(),
-            isUsageLimitSeen,
+            isUsageLimitSeen: rejectedLimits.size > 0,
             usageLimitPrefixes,
           }),
         );
@@ -114,7 +124,7 @@ export function startClaudeHeadlessRun(
 
       endTurn({
         kind: 'failed',
-        reason: 'no_result',
+        reason: rejectedLimits.size > 0 ? 'usage_limit' : 'no_result',
         detail:
           stderr === ''
             ? 'the stream ended with no result'
@@ -136,7 +146,7 @@ export function startClaudeHeadlessRun(
 
       endTurn({
         kind: 'failed',
-        reason: pickFailureReason(message, isUsageLimitSeen, usageLimitPrefixes),
+        reason: pickFailureReason(message, rejectedLimits.size > 0, usageLimitPrefixes),
         detail: `headless run failed: ${truncateSummary(message)}`,
         usage: null,
       });

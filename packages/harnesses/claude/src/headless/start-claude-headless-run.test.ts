@@ -302,3 +302,83 @@ test('it forwards no output that the stream yields after a stop', async () => {
     output: [],
   });
 });
+
+test('it ends a stream that stops with no result after the account hit its usage limit as usage_limit', async () => {
+  const ctx = setupTest();
+
+  ctx.start(async function* script() {
+    yield {
+      type: 'rate_limit_event',
+      rate_limit_info: { status: 'rejected', rateLimitType: 'seven_day' },
+    };
+  });
+
+  await ctx.firstEnd;
+
+  expect(ctx.ends).toStrictEqual([
+    {
+      kind: 'failed',
+      reason: 'usage_limit',
+      detail: 'the stream ended with no result',
+      usage: null,
+    },
+  ]);
+});
+
+test('it ends an error as an agent error once a later rate limit event allows the requests again', async () => {
+  const ctx = setupTest();
+
+  ctx.start(async function* script() {
+    yield {
+      type: 'rate_limit_event',
+      rate_limit_info: { status: 'rejected', rateLimitType: 'five_hour' },
+    };
+
+    yield {
+      type: 'rate_limit_event',
+      rate_limit_info: { status: 'allowed', rateLimitType: 'five_hour' },
+    };
+
+    yield buildMockClaudeResultLine({ is_error: true, result: 'API Error: 529 Overloaded' });
+  });
+
+  await ctx.firstEnd;
+
+  expect(ctx.ends).toStrictEqual([
+    {
+      kind: 'failed',
+      reason: 'agent_error',
+      detail: 'API Error: 529 Overloaded',
+      usage: expect.any(Object),
+    },
+  ]);
+});
+
+test('it ends an error as usage_limit while another limit stays rejected', async () => {
+  const ctx = setupTest();
+
+  ctx.start(async function* script() {
+    yield {
+      type: 'rate_limit_event',
+      rate_limit_info: { status: 'rejected', rateLimitType: 'seven_day' },
+    };
+
+    yield {
+      type: 'rate_limit_event',
+      rate_limit_info: { status: 'allowed', rateLimitType: 'five_hour' },
+    };
+
+    yield buildMockClaudeResultLine({ is_error: true, result: 'API Error: 429' });
+  });
+
+  await ctx.firstEnd;
+
+  expect(ctx.ends).toStrictEqual([
+    {
+      kind: 'failed',
+      reason: 'usage_limit',
+      detail: 'API Error: 429',
+      usage: expect.any(Object),
+    },
+  ]);
+});
