@@ -358,6 +358,35 @@ test("it leaves a headless session's queued turns to the stop of its own run", a
   });
 });
 
+test("it ends an ejected session's terminal turn with the end it is given", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.turns.applyTerminalEvent(session.id, { kind: 'working', message: 'typed by hand' });
+  ctx.manager.yankHeadless(session.id);
+
+  const end = {
+    kind: 'failed',
+    reason: 'stopped',
+    detail: 'the turn was stopped',
+    usage: null,
+  } as const;
+
+  ctx.turns.endOpenTurns(session.id, end);
+
+  expect(ctx.recordTurn.mock.calls.slice(1)).toStrictEqual([
+    [session.id, null, { kind: 'ended', number: 1, end }],
+  ]);
+});
+
 test('it starts no headless turn whose store write is still pending when the turn before it ends', async () => {
   const ctx = await setupTest();
 

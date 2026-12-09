@@ -46,6 +46,32 @@ test('it reads a headless spawn with an output schema', () => {
   });
 });
 
+test('it reads a headless spawn whose output schema nests lists, choices and definitions', () => {
+  const outputSchema = {
+    $schema: 'http://json-schema.org/draft-07/schema#',
+    type: 'object',
+    properties: {
+      bugs: { type: 'array', items: { $ref: '#/definitions/bug' }, minItems: 0 },
+      verdict: { enum: ['pass', 'fail'] },
+      note: { type: ['string', 'null'], maxLength: 200 },
+    },
+    required: ['bugs', 'verdict'],
+    additionalProperties: false,
+    definitions: {
+      bug: { type: 'object', properties: { title: { type: 'string' } }, 'x-origin': 'tracker' },
+    },
+  };
+
+  const result = REQUEST_PARAM_SCHEMAS['session.spawn'].safeParse({
+    cwd: '/work/repo',
+    prompt: 'list the open bugs',
+    mode: 'headless',
+    outputSchema,
+  });
+
+  expect(result.data?.outputSchema).toStrictEqual(outputSchema);
+});
+
 test.each<{ label: string; params: Record<string, unknown>; message: string }>([
   {
     label: 'an output schema on a terminal session',
@@ -61,7 +87,7 @@ test.each<{ label: string; params: Record<string, unknown>; message: string }>([
     label: 'an output schema that describes no object',
     params: { prompt: 'count', mode: 'headless', outputSchema: { type: 'array' } },
     message:
-      "outputSchema must be a JSON Schema draft-07 object schema: type 'object' at the top, with no top-level anyOf or oneOf",
+      "outputSchema must be a well-formed JSON Schema draft-07 object schema: type 'object' at the top, with no top-level anyOf or oneOf",
   },
   {
     label: 'an output schema on draft 2020-12',
@@ -71,7 +97,37 @@ test.each<{ label: string; params: Record<string, unknown>; message: string }>([
       outputSchema: { type: 'object', $schema: 'https://json-schema.org/draft/2020-12/schema' },
     },
     message:
-      "outputSchema must be a JSON Schema draft-07 object schema: type 'object' at the top, with no top-level anyOf or oneOf",
+      "outputSchema must be a well-formed JSON Schema draft-07 object schema: type 'object' at the top, with no top-level anyOf or oneOf",
+  },
+  {
+    label: 'an output schema whose required list is a string',
+    params: {
+      prompt: 'count',
+      mode: 'headless',
+      outputSchema: { type: 'object', required: 'result' },
+    },
+    message:
+      "outputSchema must be a well-formed JSON Schema draft-07 object schema: type 'object' at the top, with no top-level anyOf or oneOf",
+  },
+  {
+    label: 'an output schema whose property names an unknown type',
+    params: {
+      prompt: 'count',
+      mode: 'headless',
+      outputSchema: { type: 'object', properties: { count: { type: 'integr' } } },
+    },
+    message:
+      "outputSchema must be a well-formed JSON Schema draft-07 object schema: type 'object' at the top, with no top-level anyOf or oneOf",
+  },
+  {
+    label: 'an output schema whose additional properties is a string',
+    params: {
+      prompt: 'count',
+      mode: 'headless',
+      outputSchema: { type: 'object', additionalProperties: 'no' },
+    },
+    message:
+      "outputSchema must be a well-formed JSON Schema draft-07 object schema: type 'object' at the top, with no top-level anyOf or oneOf",
   },
   {
     label: 'an empty tool name',
