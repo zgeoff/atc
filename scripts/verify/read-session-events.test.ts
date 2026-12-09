@@ -33,7 +33,7 @@ function setupTest(
   };
 }
 
-test('it gives the events once the stream holds the session exit', async () => {
+test('it keeps reading until the stream holds the session exit, then gives the events', async () => {
   const started = [
     JSON.stringify({
       ev: 'SessionAdded',
@@ -49,6 +49,8 @@ test('it gives the events once the stream holds the session exit', async () => {
 
   const stream = setupTest(
     [
+      started,
+      started,
       started,
       [
         ...started,

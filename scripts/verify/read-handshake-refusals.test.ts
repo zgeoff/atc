@@ -33,9 +33,9 @@ function setupTest(
   };
 }
 
-test('it gives the refusals as soon as the daemon stream holds one', async () => {
+test('it keeps reading until the daemon stream holds a refusal, then gives the refusals', async () => {
   const stream = setupTest(
-    [[], ['atc tcp event=handshake_refused peer=127.0.0.1 reason=unauthorized count=1']],
+    [[], [], [], ['atc tcp event=handshake_refused peer=127.0.0.1 reason=unauthorized count=1']],
     'still',
   );
 
