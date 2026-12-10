@@ -34,6 +34,7 @@ import { emitSleepRefusal } from './provider/emit-sleep-refusal';
 import { findOwnLinuxBinary } from './provider/find-own-linux-binary';
 import { makeCloneSource } from './provider/make-clone-source';
 import { openReporter } from './provider/open-reporter';
+import { startImpProcess } from './provider/start-imp-process';
 import { toHostRefusal } from './provider/to-host-refusal';
 import type { ImpProviderOptions, ImpTargetOptions } from './provider/types';
 
@@ -91,7 +92,7 @@ export function createImpProvider(
     kill: true,
     transfer: true,
     run: true,
-    headless: false,
+    headless: true,
     suspend: true,
     destroy: true,
     relay: true,
@@ -500,6 +501,9 @@ export function createImpProvider(
         },
       );
     },
+
+    startProcess: (spec) =>
+      startImpProcess(port, getHost(spec.host), spec, target.dropSysAdmin === true),
 
     transferArchive: async (archive, archiveDirectory, host) => {
       // The archive crosses the network, so it goes gzipped: the imp-base image ships gzip and

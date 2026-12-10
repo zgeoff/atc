@@ -235,6 +235,9 @@ export interface ProcessSpec {
 
   // Written to the process whole, then closed.
   readonly stdin: string;
+
+  // A remote host refuses to start the process until its credential broker is ready.
+  readonly requireBroker?: boolean;
 }
 
 export interface ProcessHandle {

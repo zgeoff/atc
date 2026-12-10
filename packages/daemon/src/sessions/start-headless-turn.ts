@@ -232,6 +232,10 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       ),
       withheldEnv: session.withheldEnv,
       stdin: plan.stdin,
+
+      // A session that takes its credential from the target's broker launched under an auth
+      // revision, so each turn's process needs that broker ready, as its terminal would.
+      ...(session.authRevision === undefined ? {} : { requireBroker: true }),
     });
 
     turnProcess.onLine((line) => {

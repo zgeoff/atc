@@ -4,12 +4,13 @@ The `imp` provider runs each top-level session in an imp of its own, a VM that i
 sub-session on the same target in its parent's imp. An imp can sleep with its processes inside and
 wake later from memory, so a kill of a top-level session puts its imp to sleep rather than ending
 the session, and a revive finds the agent exactly as it was, unless the imp cold-booted in between.
-The provider declares every capability except headless runs. The daemon reaches impd only through an
-imp port, an interface the tests drive with a fixture port that runs real pseudo-terminals. The
-fixture port builds every answer and refusal in the shape that impd's published client types give
-it, then passes it through the translations the real port uses. A change to impd's contract that the
-fixture no longer matches therefore fails the type check, and bumping the pinned client reruns that
-check.
+The provider declares every capability. It runs a headless turn's process through impd's exec
+channel with no terminal, and asks impd to require the broker when the session takes its credential
+from the broker. The daemon reaches impd only through an imp port, an interface the tests drive with
+a fixture port that runs real pseudo-terminals. The fixture port builds every answer and refusal in
+the shape that impd's published client types give it, then passes it through the translations the
+real port uses. A change to impd's contract that the fixture no longer matches therefore fails the
+type check, and bumping the pinned client reruns that check.
 
 For the checks every provider shares, see [Targets](./targets.md). For the broker grants an imp can
 hold, see [runtime auth](./runtime-auth.md).

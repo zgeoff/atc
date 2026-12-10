@@ -1291,6 +1291,213 @@ test('it runs a command with a relative working directory under the guest home, 
   });
 });
 
+test('it reports that it runs headless turns', () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  expect(provider.capabilities.headless).toBeTrue();
+});
+
+test("it runs a turn's process in the imp with its input written whole, and sends each line of its output", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await ctx.port.createImp({ name: 'atc-s1' });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const turn = provider.startProcess({
+    host: 's1',
+    bin: 'sh',
+    args: ['-c', String.raw`printf "first\n"; cat; printf "\nlast"`],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: 'from the prompt',
+  });
+
+  const exit = await turn.exited;
+
+  const lines: string[] = [];
+
+  turn.onLine((line) => {
+    lines.push(line);
+  });
+
+  expect({ lines, exit }).toStrictEqual({
+    lines: ['first', 'from the prompt', 'last'],
+    exit: { exitCode: 0 },
+  });
+});
+
+test("it asks impd to require the broker for a turn's process that requires it, with the guest's env", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await ctx.port.createImp({ name: 'atc-s1' });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  await provider.startProcess({
+    host: 's1',
+    bin: 'true',
+    args: [],
+    cwd: ctx.directory,
+    env: { ATC_SESSION_ID: 's1', ATC_SOCKET: '/run/atc/reporter.sock' },
+    withheldEnv: [],
+    stdin: '',
+    requireBroker: true,
+  }).exited;
+
+  expect(ctx.port.startedCommands).toStrictEqual([
+    {
+      argv: ['true'],
+      cwd: ctx.directory,
+      env: {
+        TERM: 'xterm-256color',
+        LANG: 'C.UTF-8',
+        PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
+        ATC_SESSION_ID: 's1',
+      },
+      stdin: expect.any(Uint8Array),
+      require: ['broker'],
+    },
+  ]);
+});
+
+test("it starts a turn's process with a relative working directory under the guest home", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await ctx.port.createImp({ name: 'atc-s1' });
+
+  mkdirSync(join(ctx.directory, 'home', 'orchard'), { recursive: true });
+
+  ctx.port.setHomeDir(join(ctx.directory, 'home'));
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const turn = provider.startProcess({
+    host: 's1',
+    bin: 'pwd',
+    args: [],
+    cwd: 'orchard',
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+  });
+
+  const lines: string[] = [];
+
+  turn.onLine((line) => {
+    lines.push(line);
+  });
+
+  await turn.exited;
+
+  expect(lines).toStrictEqual([join(ctx.directory, 'home', 'orchard')]);
+});
+
+test("it ends a killed turn's process with no exit code", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await ctx.port.createImp({ name: 'atc-s1' });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const turn = provider.startProcess({
+    host: 's1',
+    bin: 'sleep',
+    args: ['30'],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+  });
+
+  turn.kill();
+
+  const exit = await turn.exited;
+
+  expect(exit).toStrictEqual({ exitCode: null });
+});
+
+test("it ends a turn's process on an imp impd does not hold with no exit code", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const turn = provider.startProcess({
+    host: 's1',
+    bin: 'true',
+    args: [],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+  });
+
+  const exit = await turn.exited;
+
+  expect(exit).toStrictEqual({ exitCode: null });
+});
+
 test('it keeps a full UUID imp session name inside the session limit', async () => {
   const ctx = setupTest();
 
