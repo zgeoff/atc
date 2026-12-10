@@ -49,8 +49,9 @@ seeds with first-run onboarding state and the outside-read offer mark, plus fold
 as its access token. Claude Code removes the placeholder variable from the environment of every tool
 it runs, so a `claude -p` that a tool starts, with any setting sources, signs in through the broker
 from that file. The CLI starts without `--permission-mode`, and atc drops one from the entry's
-`args`, so the auto mode the bundle sets applies. A headless turn starts through the same launch, so
-it signs in through the broker from the same config folder.
+`args`, so the auto mode the bundle sets applies. A headless turn starts through the same launch and
+signs in through the broker from the same config folder, but it runs under the entry's permission
+mode.
 
 Three kinds of variable keep Claude Code from sending the subscription token to the Anthropic API:
 `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_API_KEY` outrank it, `ANTHROPIC_BASE_URL` moves the endpoint,
