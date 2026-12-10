@@ -260,7 +260,7 @@ test('it refuses inbox messages', () => {
 
 test("it advertises a model, effort, tools, skills and every permission mode, with the entry's own as defaults", () => {
   const config = parseConfig([GROK_PLUGIN], {
-    agents: { grok: { model: 'grok-code-fast', effort: 'high', permissionMode: 'acceptEdits' } },
+    agents: { grok: { model: 'grok-code-fast', effort: 'max', permissionMode: 'acceptEdits' } },
   });
 
   const adapter = createGrokAdapter(getAgentEntry(config, 'grok'));
@@ -276,9 +276,9 @@ test("it advertises a model, effort, tools, skills and every permission mode, wi
     },
     effort: {
       supported: true,
-      values: ['low', 'medium', 'high', 'xhigh'],
+      values: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
       examples: [],
-      default: 'high',
+      default: 'max',
       backendEffect: 'applied',
       note: expect.any(String),
     },
@@ -342,6 +342,40 @@ test("it plans a terminal spawn with the session's model, effort, tools and perm
       'fix the bug',
     ],
   });
+});
+
+test.each(['--yolo', '--always-approve'])(
+  "it plans a terminal spawn with the session's permission mode in place of the entry's %s, which Grok would let win",
+  (flag) => {
+    const config = parseConfig([GROK_PLUGIN], { agents: { grok: { args: [flag, '--debug'] } } });
+
+    const plan = createGrokAdapter(getAgentEntry(config, 'grok')).planSpawn({
+      prompt: '',
+      resume: false,
+      permissionMode: 'auto',
+    });
+
+    expect(plan.args).toStrictEqual(['--debug', '--permission-mode', 'auto', '--no-leader']);
+  },
+);
+
+test("it plans a terminal spawn with the session's tools in place of the entry's --disallowed-tools, which Grok would let win", () => {
+  const config = parseConfig([GROK_PLUGIN], {
+    agents: { grok: { args: ['--disallowed-tools', 'run_terminal_cmd', '--debug'] } },
+  });
+
+  const plan = createGrokAdapter(getAgentEntry(config, 'grok')).planSpawn({
+    prompt: '',
+    resume: false,
+    tools: ['read_file', 'run_terminal_cmd'],
+  });
+
+  expect(plan.args).toStrictEqual([
+    '--debug',
+    '--tools',
+    'read_file,run_terminal_cmd',
+    '--no-leader',
+  ]);
 });
 
 test("it plans a guest spawn as the terminal command with the entry's and the target's env, and no files", () => {
