@@ -499,8 +499,6 @@ test("it plans the terminal of an adopted headless session only once its running
   const exitedAtTerminalPlan: boolean[] = [];
   let isTurnExited = false;
 
-  invariant(planSpawn);
-
   headless.holdKilledExits();
 
   const ctx = await setupTest({

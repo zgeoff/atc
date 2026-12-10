@@ -879,8 +879,7 @@ test('it ends a stopped turn as failed with stopped, and kills its process', asy
   const runtime = ctx.runtimes.get(session.id);
 
   invariant(runtime);
-
-  runtime.stopHeadlessRun();
+  void runtime.stopHeadlessRun();
 
   expect({
     turn: ctx.recordTurnEvent.mock.lastCall?.[2],
@@ -917,7 +916,7 @@ test('it ends the queued turns of a stopped session as stopped', async () => {
   invariant(runtime);
 
   runtime.queuedTurns.push({ number: 2, prompt: 'then this', isStored: true });
-  runtime.stopHeadlessRun();
+  void runtime.stopHeadlessRun();
 
   const ends = ctx.recordTurnEvent.mock.calls
     .map((call) => call[2])
@@ -1028,8 +1027,7 @@ test('it keeps a killed session exited when its turn ends after the kill', async
   const runtime = ctx.runtimes.get(session.id);
 
   invariant(runtime);
-
-  runtime.stopHeadlessRun();
+  void runtime.stopHeadlessRun();
 
   expect({
     state: session.state,
