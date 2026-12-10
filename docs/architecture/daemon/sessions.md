@@ -351,11 +351,11 @@ Grok's capability runs each turn as `grok -p --output-format streaming-messages-
 entry's args, and with `GROK_HOME` set to a home of the session's own, in the session's folder on
 its host. The turn's command makes that home and links the owner's `auth.json`, `config.toml` and
 `sessions` folder into it before it starts Grok. It makes the owner's `sessions` folder first when
-the owner has none yet, as a first Grok terminal would. The Grok adapter's
-[headless folder](../../../packages/harnesses/grok/src/headless/) holds the turn's plan, the launch
-script and the stream reader. Through the linked `sessions` folder, a Grok terminal and a headless
-turn of the same session share one agent session store, so an eject or an adopt resumes the same
-conversation.
+the owner has none yet, as a first Grok terminal would. The turn's plan, the launch script and the
+stream reader are in the Grok adapter's
+[headless folder](../../../packages/harnesses/grok/src/headless/). Through the linked `sessions`
+folder, a Grok terminal and a headless turn of the same session share one agent session store, so an
+eject or an adopt resumes the same conversation.
 
 A headless run has no terminal hooks, so the daemon writes its turn events to the trail itself: a
 working event when the run starts, then a done or an error event when it ends. Hook reports that
