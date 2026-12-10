@@ -30,6 +30,7 @@ export function startImpProcess(
 ): ProcessHandle {
   const command = buildHomeRelativeCommand([spec.bin, ...spec.args], spec.cwd);
   const feed = createLineFeed();
+  const killed = Promise.withResolvers<void>();
 
   const state: { run: ImpCommandRun | null; isKilled: boolean; reporter: ProcessReporter | null } =
     { run: null, isKilled: false, reporter: null };
@@ -126,7 +127,7 @@ export function startImpProcess(
 
     if (reporter !== null) {
       try {
-        await reporter.listening;
+        await Promise.race([reporter.listening, killed.promise]);
       } catch (error) {
         host.log?.(
           `atc could not listen for a headless turn's hooks on imp ${host.name}, so the turn runs without them: ${formatError(error)}`,
@@ -175,6 +176,8 @@ export function startImpProcess(
     onLine: feed.onLine,
     kill: () => {
       state.isKilled = true;
+
+      killed.resolve();
       state.run?.kill();
     },
     exited: waitForExit(),

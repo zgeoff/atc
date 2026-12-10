@@ -1645,6 +1645,57 @@ test("it starts a turn's process that relays hooks with the session's guest repo
   });
 });
 
+test('it ends a turn killed while the guest reporter socket is still opening', async () => {
+  const ctx = setupTest();
+  const listening = Promise.withResolvers<void>();
+  const ended = Promise.withResolvers<{ kind: 'stopped' }>();
+
+  const provider = createImpProvider(
+    {
+      ...ctx.port,
+      openReverseForward: () => ({
+        listening: listening.promise,
+        ended: ended.promise,
+        stop: () => {
+          ended.resolve({ kind: 'stopped' });
+        },
+      }),
+    },
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await provider.prepareHost({ host: 's1', daemonID: 'd1' });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const turn = provider.startProcess({
+    host: 's1',
+    bin: 'true',
+    args: [],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+    relay: { session: 's1', onRelay: () => {} },
+  });
+
+  turn.kill();
+
+  const exit = await turn.exited;
+  const forwardEnd = await ended.promise;
+
+  expect({ exit, forwardEnd, started: ctx.port.startedCommands }).toStrictEqual({
+    exit: { exitCode: null },
+    forwardEnd: { kind: 'stopped' },
+    started: [],
+  });
+});
+
 test("it runs a turn's process without its hooks when the guest reporter socket cannot listen, and logs it", async () => {
   const ctx = setupTest();
   const logged: string[] = [];
