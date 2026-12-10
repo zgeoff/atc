@@ -7,7 +7,7 @@ import type {
   ImpCommandRun,
   ImpStartedCommand,
 } from '../port/imp-port';
-import type { ImpPortError } from '../port/imp-port-error';
+import { ImpPortError } from '../port/imp-port-error';
 import { buildNotFound } from './build-not-found';
 import type { StubImp } from './stub-imp';
 
@@ -23,13 +23,15 @@ export interface StubImpCommands {
 
   readonly runCommand: (name: string, command: ImpCommand) => Promise<ImpCommandResult>;
 
-  // Each command started without a terminal, in the order it started.
+  // Each command started without a terminal, in the order it started. A command whose gate
+  // refused never started.
   readonly startedCommands: ImpStartedCommand[];
 
   readonly startCommand: (
     name: string,
     command: ImpStartedCommand,
     onStdout: (data: Uint8Array) => void,
+    gate?: () => boolean,
   ) => ImpCommandRun;
 
   // impd starts a relative directory from the root, where its agent runs. A
@@ -201,30 +203,56 @@ export function createStubImpCommands(deps: StubImpCommandsOptions): StubImpComm
 
     startedCommands: [],
 
-    startCommand: (name, command, onStdout) => {
-      calls.push(`exec.start ${name} ${command.argv.join(' ')}`);
-      self.startedCommands.push(command);
+    startCommand: (name, command, onStdout, gate) => {
+      const state: { subprocess: Subprocess | null; isKilled: boolean } = {
+        subprocess: null,
+        isKilled: false,
+      };
 
-      const refusal = findStartRefusal(imps.get(name), name);
+      const ended = (async (): Promise<Awaited<ImpCommandRun['ended']>> => {
+        // impd's client runs the gate at the connection's first send, a turn after the start.
+        if (gate !== undefined) {
+          await Promise.resolve();
 
-      if (refusal !== null) {
-        return { ended: Promise.resolve({ kind: 'lost', error: refusal }), kill: () => {} };
-      }
+          if (state.isKilled) {
+            return { kind: 'exit', code: null };
+          }
 
-      const cwd = resolveGuestCwd(command.cwd);
+          if (!tryPassGate(gate)) {
+            return {
+              kind: 'lost',
+              error: new ImpPortError(
+                'CONNECTION_CLOSED',
+                'exec connection closed (closed before sending)',
+              ),
+            };
+          }
+        }
 
-      const subprocess = Bun.spawn([...command.argv], {
-        ...(cwd === undefined ? {} : { cwd }),
-        env: { ...(self.homeDir === null ? {} : { HOME: self.homeDir }), ...command.env },
-        stdin: command.stdin ?? 'ignore',
-        stdout: 'pipe',
-        stderr: 'ignore',
-        detached: true,
-      });
+        calls.push(`exec.start ${name} ${command.argv.join(' ')}`);
+        self.startedCommands.push(command);
 
-      startedProcesses.add(subprocess);
+        const refusal = findStartRefusal(imps.get(name), name);
 
-      const ended = (async () => {
+        if (refusal !== null) {
+          return { kind: 'lost', error: refusal };
+        }
+
+        const cwd = resolveGuestCwd(command.cwd);
+
+        const subprocess = Bun.spawn([...command.argv], {
+          ...(cwd === undefined ? {} : { cwd }),
+          env: { ...(self.homeDir === null ? {} : { HOME: self.homeDir }), ...command.env },
+          stdin: command.stdin ?? 'ignore',
+          stdout: 'pipe',
+          stderr: 'ignore',
+          detached: true,
+        });
+
+        state.subprocess = subprocess;
+
+        startedProcesses.add(subprocess);
+
         for await (const chunk of subprocess.stdout) {
           onStdout(chunk);
         }
@@ -233,13 +261,17 @@ export function createStubImpCommands(deps: StubImpCommandsOptions): StubImpComm
 
         startedProcesses.delete(subprocess);
 
-        return { kind: 'exit' as const, code: subprocess.signalCode === null ? code : null };
+        return { kind: 'exit', code: subprocess.signalCode === null ? code : null };
       })();
 
       return {
         ended,
         kill: () => {
-          tryKillGroup(subprocess.pid, 'SIGTERM');
+          if (state.subprocess === null) {
+            state.isKilled = true;
+          } else {
+            tryKillGroup(state.subprocess.pid, 'SIGTERM');
+          }
         },
       };
     },
@@ -317,6 +349,14 @@ export function createStubImpCommands(deps: StubImpCommandsOptions): StubImpComm
   };
 
   return self;
+}
+
+function tryPassGate(gate: () => boolean): boolean {
+  try {
+    return gate();
+  } catch {
+    return false;
+  }
 }
 
 // impd refuses an exec on an imp it doesn't hold, or on one that isn't running.

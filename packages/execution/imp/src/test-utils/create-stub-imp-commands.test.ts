@@ -326,6 +326,44 @@ test('it ends a killed started command with no exit code', async () => {
   expect(ended).toStrictEqual({ kind: 'exit', code: null });
 });
 
+test('it starts no command whose gate refuses, and ends it lost with the connection closed', async () => {
+  const ctx = await setupTest();
+
+  const run = ctx.commands.startCommand(
+    'imp-a',
+    { argv: ['true'], env: {} },
+    () => {},
+    () => false,
+  );
+
+  const ended = await run.ended;
+
+  expect({ started: ctx.commands.startedCommands, ended }).toStrictEqual({
+    started: [],
+    ended: { kind: 'lost', error: expect.objectContaining({ code: 'CONNECTION_CLOSED' }) },
+  });
+});
+
+test('it ends a gated command killed before its gate runs with no exit code', async () => {
+  const ctx = await setupTest();
+
+  const run = ctx.commands.startCommand(
+    'imp-a',
+    { argv: ['true'], env: {} },
+    () => {},
+    () => true,
+  );
+
+  run.kill();
+
+  const ended = await run.ended;
+
+  expect({ started: ctx.commands.startedCommands, ended }).toStrictEqual({
+    started: [],
+    ended: { kind: 'exit', code: null },
+  });
+});
+
 test('it ends a command started on an imp it does not hold as lost with not found', async () => {
   const ctx = await setupTest();
 

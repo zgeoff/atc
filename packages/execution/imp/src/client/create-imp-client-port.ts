@@ -297,7 +297,7 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
 
     // A turn can run for minutes with no output, so its socket gets the liveness pings a
     // session's does.
-    startCommand: (name, command, onStdout) => {
+    startCommand: (name, command, onStdout, gate) => {
       const token = tryReadToken();
 
       if (token instanceof ImpPortError) {
@@ -315,18 +315,22 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
           }
         },
         connect: (socketURL, headers) =>
-          watchSocketLiveness(new WebSocket(socketURL, { headers }), clock),
+          watchSocketLiveness(openGatedSocket(socketURL, headers, gate), clock),
       });
 
+      const state = { isKilledEarly: false };
+
       return {
-        ended: waitForCommandEnd(started.outcome),
+        ended: waitForCommandEnd(started.outcome, () => state.isKilledEarly),
 
         // A command that has not started yet has no process to signal, so its socket closes.
         kill: () => {
           if (started.session.isStarted()) {
             started.session.sendSignal('SIGTERM');
           } else {
-            started.session.stop();
+            state.isKilledEarly = true;
+
+            started.stop();
           }
         },
       };
@@ -482,13 +486,19 @@ function mergeChunks(chunks: readonly Uint8Array[]): Uint8Array {
   return new Uint8Array(merged.buffer, merged.byteOffset, merged.byteLength);
 }
 
+// A command killed before impd started it ran nothing, so it ends as a kill does, with no code.
 async function waitForCommandEnd(
   outcome: Promise<ExecOutcome>,
+  isKilledEarly: () => boolean,
 ): Promise<Awaited<ImpCommandRun['ended']>> {
   const ended = await outcome;
 
-  return ended.kind === 'exit'
-    ? { kind: 'exit', code: ended.code }
+  if (ended.kind === 'exit') {
+    return { kind: 'exit', code: ended.code };
+  }
+
+  return isKilledEarly()
+    ? { kind: 'exit', code: null }
     : { kind: 'lost', error: toCommandError(ended) };
 }
 

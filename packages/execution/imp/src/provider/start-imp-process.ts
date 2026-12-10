@@ -19,7 +19,7 @@ export function startImpProcess(
   const feed = createLineFeed();
   const state: { run: ImpCommandRun | null; isKilled: boolean } = { run: null, isKilled: false };
 
-  const startCommand = (): ImpCommandRun =>
+  const startCommand = (gate?: () => boolean): ImpCommandRun =>
     port.startCommand(
       host.name,
       {
@@ -31,35 +31,38 @@ export function startImpProcess(
         ...(dropSysAdmin ? { dropSysAdmin: true } : {}),
       },
       feed.write,
+      gate,
     );
 
-  // The ticket is checked just before the command goes out, so a revoke or a rebind that came
-  // first stops it unsent.
+  // The ticket is checked at the connection's first send, after impd's client has checked its
+  // features, so a revoke or a rebind that comes while the connection opens stops it unsent.
   const startAdmitted = async (admit: NonNullable<ProcessSpec['admit']>): Promise<ImpRunEnd> => {
-    const admitted: { ticket: LaunchTicket | null } = { ticket: null };
+    const admitted: { ticket: LaunchTicket | null; refusal: unknown } = {
+      ticket: null,
+      refusal: null,
+    };
+
+    const canSend = (ticket: LaunchTicket): boolean => {
+      if (state.isKilled) {
+        return false;
+      }
+
+      admitted.refusal = ticket.check();
+
+      return admitted.refusal === null;
+    };
 
     try {
       await admit('start', (ticket) => {
         admitted.ticket = ticket;
 
-        if (state.isKilled) {
-          return;
+        if (!state.isKilled) {
+          state.run = startCommand(() => canSend(ticket));
         }
-
-        const refusal = ticket.check();
-
-        if (refusal !== null) {
-          throw refusal;
-        }
-
-        state.run = startCommand();
       });
     } catch (error) {
       admitted.ticket?.release();
-
-      host.log?.(
-        `atc could not admit a headless turn's process on imp ${host.name}: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      logRefusal(error);
 
       return { kind: 'exit', code: null };
     }
@@ -73,10 +76,24 @@ export function startImpProcess(
     }
 
     try {
-      return await started.ended;
+      const ended = await started.ended;
+
+      if (admitted.refusal !== null) {
+        logRefusal(admitted.refusal);
+
+        return { kind: 'exit', code: null };
+      }
+
+      return ended;
     } finally {
       admitted.ticket?.release();
     }
+  };
+
+  const logRefusal = (error: unknown): void => {
+    host.log?.(
+      `atc could not admit a headless turn's process on imp ${host.name}: ${error instanceof Error ? error.message : String(error)}`,
+    );
   };
 
   const waitForExit = async (): Promise<{ exitCode: number | null }> => {

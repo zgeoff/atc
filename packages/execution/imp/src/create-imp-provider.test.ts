@@ -1493,6 +1493,107 @@ test("it starts no turn's process whose ticket check refuses, releases the ticke
   }).toStrictEqual({ exit: { exitCode: null }, started: [], released: 1 });
 });
 
+test("it starts no turn's process whose admission is revoked after its ticket arrives and before the start goes out", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await ctx.port.createImp({ name: 'atc-s1' });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const admission: { refusal: AtcError | null } = { refusal: null };
+  const release = mock(() => {});
+
+  const exit = await provider.startProcess({
+    host: 's1',
+    bin: 'true',
+    args: [],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+    requireBroker: true,
+    admit: (_kind, send) => {
+      send({ check: () => admission.refusal, release });
+
+      admission.refusal = new AtcError('auth_blocked', 'the host was revoked');
+
+      return Promise.resolve();
+    },
+  }).exited;
+
+  expect({
+    exit,
+    started: ctx.port.startedCommands,
+    released: release.mock.calls.length,
+  }).toStrictEqual({ exit: { exitCode: null }, started: [], released: 1 });
+});
+
+test("it starts no turn's process killed after its ticket arrives and before the start goes out", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await ctx.port.createImp({ name: 'atc-s1' });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const release = mock(() => {});
+  const steps: string[] = [];
+
+  const turn = provider.startProcess({
+    host: 's1',
+    bin: 'true',
+    args: [],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+    requireBroker: true,
+    admit: (_kind, send) => {
+      send({ check: () => null, release });
+
+      steps.push('sent');
+
+      return Promise.resolve();
+    },
+  });
+
+  steps.push('kill');
+  turn.kill();
+
+  const exit = await turn.exited;
+
+  expect({
+    steps,
+    exit,
+    started: ctx.port.startedCommands,
+    released: release.mock.calls.length,
+  }).toStrictEqual({
+    steps: ['sent', 'kill'],
+    exit: { exitCode: null },
+    started: [],
+    released: 1,
+  });
+});
+
 test("it starts no turn's process whose admission refuses, and ends the turn with no exit code", async () => {
   const ctx = setupTest();
 

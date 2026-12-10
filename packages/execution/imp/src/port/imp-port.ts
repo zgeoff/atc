@@ -51,11 +51,14 @@ export interface ImpPort {
   // Runs a command in the imp to its exit, without a terminal.
   readonly runCommand: (name: string, command: ImpCommand) => Promise<ImpCommandResult>;
 
-  // Starts a command in the imp without a terminal, and sends its stdout as it arrives.
+  // Starts a command in the imp without a terminal, and sends its stdout as it arrives. The gate
+  // runs just before the start goes out; when it returns false, nothing is sent and the command
+  // ends lost.
   readonly startCommand: (
     name: string,
     command: ImpStartedCommand,
     onStdout: (data: Uint8Array) => void,
+    gate?: () => boolean,
   ) => ImpCommandRun;
 
   // Replaces a file that the imp's processes, root included, see as read-only, and resolves

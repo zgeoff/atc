@@ -631,6 +631,41 @@ test("it sends a started command's env and requirements to impd, and ends it los
   expect(ended).toMatchObject({ kind: 'lost', error: { code: 'PRECONDITION_FAILED' } });
 });
 
+test('it ends a started command killed before impd starts it with no exit code', async () => {
+  const ctx = await setupTest();
+
+  const port = createImpClientPort({ url: ctx.sockets.url, readToken: () => TEST_TOKEN });
+  const run = port.startCommand('imp-a', { argv: ['true'], env: {} }, () => {});
+
+  run.kill();
+
+  const ended = await run.ended;
+
+  expect(ended).toStrictEqual({ kind: 'exit', code: null });
+});
+
+test('it sends no start for a command whose gate refuses at the first send, and ends it lost', async () => {
+  const ctx = await setupTest();
+
+  ctx.sockets.exec.reply = 'count';
+
+  const port = createImpClientPort({ url: ctx.sockets.url, readToken: () => TEST_TOKEN });
+
+  const run = port.startCommand(
+    'imp-a',
+    { argv: ['true'], env: {} },
+    () => {},
+    () => false,
+  );
+
+  const ended = await run.ended;
+
+  expect({ opens: ctx.sockets.execOpens, ended }).toStrictEqual({
+    opens: [],
+    ended: { kind: 'lost', error: expect.objectContaining({ code: 'CONNECTION_CLOSED' }) },
+  });
+});
+
 test('it ends a started command lost as unauthorized without reaching impd when the token file is empty', async () => {
   const ctx = await setupTest();
 

@@ -17,8 +17,12 @@ const STDIN_CHUNK_BYTES = 1024 * 1024;
 
 // Opens a command with no terminal, then writes its input in chunks once it starts and closes it.
 export function openCommandInChunks(opening: CommandOpening): {
-  readonly session: ExecSession;
+  readonly session: Pick<ExecSession, 'isStarted' | 'sendSignal'>;
   readonly outcome: Promise<ExecOutcome>;
+
+  // Closes the socket. impd's client settles no outcome for a socket it closed itself, so a stop
+  // settles it here.
+  readonly stop: () => void;
 } {
   const command = opening.command;
   const started = Promise.withResolvers<void>();
@@ -43,9 +47,10 @@ export function openCommandInChunks(opening: CommandOpening): {
   });
 
   const state = { ended: false };
+  const stopped = Promise.withResolvers<ExecOutcome>();
 
   const outcome = (async () => {
-    const ended = await session.outcome;
+    const ended = await Promise.race([session.outcome, stopped.promise]);
 
     state.ended = true;
 
@@ -72,5 +77,12 @@ export function openCommandInChunks(opening: CommandOpening): {
 
   void writeStdin();
 
-  return { session, outcome };
+  return {
+    session,
+    outcome,
+    stop: () => {
+      session.stop();
+      stopped.resolve({ kind: 'closed', reason: 'atc closed the command' });
+    },
+  };
 }
