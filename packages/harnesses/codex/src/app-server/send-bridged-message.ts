@@ -1,6 +1,6 @@
 import type { BridgedMessage } from '@atc/plugin-api';
 import { z } from 'zod';
-import { buildModelParams } from './build-model-params';
+import { buildTurnParams } from './build-turn-params';
 import type { AppServerConnection } from './create-app-server-connection';
 import { isOverload } from './is-overload';
 import { isRefusal } from './is-refusal';
@@ -28,7 +28,7 @@ export async function sendBridgedMessage(
       threadId: send.thread,
       input: [{ type: 'text', text: renderAtcEnvelope(send.message), text_elements: [] }],
       clientUserMessageId: send.message.id,
-      ...buildModelParams(context.model),
+      ...buildTurnParams(context.turnSettings),
     });
 
     const started = TURN_RESULT_SCHEMA.parse(result);

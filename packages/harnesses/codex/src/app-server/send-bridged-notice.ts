@@ -1,5 +1,5 @@
 import type { BridgedNotice } from '@atc/plugin-api';
-import { buildModelParams } from './build-model-params';
+import { buildTurnParams } from './build-turn-params';
 import type { AppServerConnection } from './create-app-server-connection';
 import { isOverload } from './is-overload';
 import { isRefusal } from './is-refusal';
@@ -21,7 +21,7 @@ export async function sendBridgedNotice(context: TurnSendContext, send: NoticeSe
       threadId: send.thread,
       input: [{ type: 'text', text: renderAtcAnswer(send.notice), text_elements: [] }],
       clientUserMessageId: `${NOTICE_PREFIX}${send.notice.id}`,
-      ...buildModelParams(context.model),
+      ...buildTurnParams(context.turnSettings),
     });
   } catch (error) {
     if (isOverload(error)) {

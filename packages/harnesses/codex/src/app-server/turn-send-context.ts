@@ -1,10 +1,11 @@
 import type { MessageBridgeHost } from '@atc/plugin-api';
+import type { TurnSettings } from './build-turn-params';
 import type { AppServerConnection } from './create-app-server-connection';
 import type { UnconfirmedSends } from './create-unconfirmed-sends';
 
 export interface TurnSendContext {
   readonly host: MessageBridgeHost;
-  readonly model: string | undefined;
+  readonly turnSettings: TurnSettings;
 
   readonly unconfirmed: UnconfirmedSends;
 

@@ -870,6 +870,82 @@ test('it starts the thread and each turn on the model the spawn asked for', asyn
   });
 });
 
+test("it starts each turn with the spawn's effort and its bypass of approvals and the sandbox", async () => {
+  const ctx = setupTest();
+  const server = startStubCodexAppServer(ctx.socket, {});
+  const stub = buildStubMessageBridgeHost();
+
+  onTestFinished(() => server.stop());
+
+  const bridge = createAppServerBridge({
+    session: 's-1',
+    cwd: '/work/repo',
+    host: stub.host,
+    openConnection: ctx.openConnection,
+    resumeThread: null,
+    effort: 'high',
+    permissionMode: 'bypassPermissions',
+  });
+
+  onTestFinished(() => {
+    bridge.stop();
+  });
+
+  await bridge.open();
+
+  bridge.startDelivery();
+  stub.queueMessage({ id: 'm-1', from: 'planner', text: 'check the build' });
+
+  await waitFor(() => {
+    expect(stub.statuses.get('m-1')).toBe('answered');
+  });
+
+  expect(server.requests.find((request) => request.method === 'turn/start')?.params).toMatchObject({
+    clientUserMessageId: 'm-1',
+    effort: 'high',
+    approvalPolicy: 'never',
+    sandboxPolicy: { type: 'dangerFullAccess' },
+  });
+});
+
+test("it leaves approvals and the sandbox to the server under the spawn's default permission mode", async () => {
+  const ctx = setupTest();
+  const server = startStubCodexAppServer(ctx.socket, {});
+  const stub = buildStubMessageBridgeHost();
+
+  onTestFinished(() => server.stop());
+
+  const bridge = createAppServerBridge({
+    session: 's-1',
+    cwd: '/work/repo',
+    host: stub.host,
+    openConnection: ctx.openConnection,
+    resumeThread: null,
+    permissionMode: 'default',
+  });
+
+  onTestFinished(() => {
+    bridge.stop();
+  });
+
+  await bridge.open();
+
+  bridge.startDelivery();
+  stub.queueMessage({ id: 'm-1', from: 'planner', text: 'check the build' });
+
+  await waitFor(() => {
+    expect(stub.statuses.get('m-1')).toBe('answered');
+  });
+
+  expect(
+    server.requests.filter((request) =>
+      ['approvalPolicy', 'sandboxPolicy'].some((field) =>
+        JSON.stringify(request.params).includes(`"${field}"`),
+      ),
+    ),
+  ).toStrictEqual([]);
+});
+
 test('it resumes the thread it was given on the model the spawn asked for', async () => {
   const ctx = setupTest();
   const server = startStubCodexAppServer(ctx.socket, {});

@@ -19,6 +19,8 @@ import type {
   SpawnOptions,
   SpawnPlan,
   TerminalInputModes,
+  TurnPlan,
+  TurnRequest,
 } from '@atc/plugin-api';
 import {
   SESSION_SKILLS_FOLDER,
@@ -93,6 +95,10 @@ const HOOK_TRUST_FLAG = '--dangerously-bypass-hook-trust';
 
 // A config override on the command line, which outranks every config file.
 const FILE_CREDENTIALS_OVERRIDE = 'cli_auth_credentials_store="file"';
+
+// A brokered guest's codex reads the sign-in from the file atc writes. A command-line flag
+// outranks a trusted clone's own config, which could move the sign-in out of that file.
+const BROKERED_CODEX_ARGS = [HOOK_TRUST_FLAG, '-c', FILE_CREDENTIALS_OVERRIDE];
 const CODEX_HOME_LOCATION: AgentHomeLocation = { env: 'CODEX_HOME', folder: '.codex' };
 
 export function createCodexAdapter(
@@ -141,10 +147,22 @@ export function createCodexAdapter(
       throw new AtcError('internal', 'a launch with skills needs the session it runs');
     }
 
+    const launch = planSessionHomeLaunch(session, skills, [bin, ...args]);
+
+    return { bin: launch.bin, args: [...launch.args], ...env };
+  };
+
+  // A local session with skills runs codex, or its App Server, under a Codex home of the
+  // session's own, whose skills folder holds them.
+  const planSessionHomeLaunch = (
+    session: SessionID,
+    skills: readonly string[],
+    argv: readonly string[],
+  ): { readonly bin: string; readonly args: readonly string[] } => {
     const directory = join(stateDirectory, 'sessions', session);
     const root = writeLocalSkillFiles(directory, skills);
 
-    const launch = buildSessionHomeLaunch(
+    return buildSessionHomeLaunch(
       {
         variable: CODEX_HOME_LOCATION.env,
         defaultFolder: CODEX_HOME_LOCATION.folder,
@@ -152,10 +170,8 @@ export function createCodexAdapter(
         owner: entryCodexHome ?? codexHome ?? null,
         skills: join(root, 'skills'),
       },
-      [bin, ...args],
+      argv,
     );
-
-    return { bin: launch.bin, args: [...launch.args], ...env };
   };
 
   const startAppServerBridge = (request: MessageBridgeRequest): Promise<MessageBridge> => {
@@ -169,9 +185,14 @@ export function createCodexAdapter(
       return Promise.reject(refusal);
     }
 
+    const skills = request.options.skills ?? [];
+
     return startCodexAppServerBridge(request, {
       bin: entry.bin,
       planTerminal: (remote, thread) => planRemoteTerminal(request.options, remote, thread),
+      ...(skills.length === 0
+        ? {}
+        : { planServer: (argv) => planSessionHomeLaunch(request.session, skills, argv) }),
     });
   };
 
@@ -228,18 +249,12 @@ export function createCodexAdapter(
     }
 
     const authDir = buildAuthRevisionFolder(guest.auth.revision);
-    const signIn = requireSignIn(guest.auth.oauth ?? {});
     const [bin = entry.bin, ...args] = planTerminalArgv(opts);
-    const plan = { bin, args };
 
-    // A command-line flag outranks a trusted clone's own config, which could move the
-    // sign-in out of the file atc writes.
     const launch = buildCodexGuestLaunch(guest.directory, authDir, [
-      plan.bin,
-      HOOK_TRUST_FLAG,
-      '-c',
-      FILE_CREDENTIALS_OVERRIDE,
-      ...plan.args,
+      bin,
+      ...BROKERED_CODEX_ARGS,
+      ...args,
     ]);
 
     return {
@@ -253,11 +268,59 @@ export function createCodexAdapter(
             file,
           ]),
         ),
-        [`${authDir}/auth.json`]: buildCodexAuthFile(signIn.idClaims, signIn.accountID),
-        [`${authDir}/config.toml`]: buildCodexConfig(guest.auth.telemetryHost ?? null),
-        [`${authDir}/hooks.json`]: buildCodexHookFile([guest.atc]),
+        ...buildBrokeredFiles(authDir, guest.auth, guest.atc),
       },
       env: { ...env, ...guest.auth.profileEnv, ...guest.auth.env, ...launch.env },
+    };
+  };
+
+  const buildBrokeredFiles = (
+    authDir: string,
+    auth: NonNullable<GuestPaths['auth']>,
+    atc: string,
+  ): Record<string, string> => {
+    const signIn = requireSignIn(auth.oauth ?? {});
+
+    return {
+      [`${authDir}/auth.json`]: buildCodexAuthFile(signIn.idClaims, signIn.accountID),
+      [`${authDir}/config.toml`]: buildCodexConfig(auth.telemetryHost ?? null),
+      [`${authDir}/hooks.json`]: buildCodexHookFile([atc]),
+    };
+  };
+
+  // A brokered guest's turn seeds the guest's Codex home as its terminal launch does, since the
+  // turn's own Codex home links that one.
+  const planTurn = (request: TurnRequest): TurnPlan => {
+    const guest = request.guest;
+    const brokered = guest?.auth !== undefined && guest.atc !== null;
+
+    const plan = planCodexTurn(request, {
+      codexBin: entry.bin,
+      args: [
+        ...(brokered ? BROKERED_CODEX_ARGS : []),
+        ...buildArgsWithoutFlags(entry.args, CODEX_TURN_SET_FLAGS).filter(
+          (arg) => !CODEX_BYPASS_FLAGS.has(arg),
+        ),
+      ],
+      env: entry.env,
+      model: findFlagValue(entry.args, CODEX_MODEL_FLAGS),
+      sandbox: findFlagValue(entry.args, CODEX_SANDBOX_FLAGS),
+      isSandboxBypassed: entry.args.some((arg) => CODEX_BYPASS_FLAGS.has(arg)),
+    });
+
+    if (guest?.auth === undefined || guest.atc === null) {
+      return plan;
+    }
+
+    const authDir = buildAuthRevisionFolder(guest.auth.revision);
+    const launch = buildCodexGuestLaunch(guest.directory, authDir, [plan.bin, ...plan.args]);
+
+    return {
+      ...plan,
+      bin: launch.bin,
+      args: launch.args,
+      env: { ...plan.env, ...launch.env },
+      files: { ...plan.files, ...buildBrokeredFiles(authDir, guest.auth, guest.atc) },
     };
   };
 
@@ -318,17 +381,7 @@ export function createCodexAdapter(
     hookAgent: 'codex',
 
     headless: {
-      planTurn: (request) =>
-        planCodexTurn(request, {
-          codexBin: entry.bin,
-          args: buildArgsWithoutFlags(entry.args, CODEX_TURN_SET_FLAGS).filter(
-            (arg) => !CODEX_BYPASS_FLAGS.has(arg),
-          ),
-          env: entry.env,
-          model: findFlagValue(entry.args, CODEX_MODEL_FLAGS),
-          sandbox: findFlagValue(entry.args, CODEX_SANDBOX_FLAGS),
-          isSandboxBypassed: entry.args.some((arg) => CODEX_BYPASS_FLAGS.has(arg)),
-        }),
+      planTurn,
       createTurnReader: createCodexTurnReader,
     },
 
@@ -430,15 +483,12 @@ function buildCodexSpawnOptions(entry: AgentEntry, defaults: AgentDefaults): Spa
       note: "A reasoning effort the session's model advertises, passed as -c model_reasoning_effort.",
     },
     skills: {
-      supported: entry.appServer !== true,
+      supported: true,
       values: null,
       examples: [],
       default: null,
-      backendEffect: entry.appServer === true ? null : 'applied',
-      note:
-        entry.appServer === true
-          ? 'A Codex App Server runs every thread under one Codex home, so a session takes no skills of its own.'
-          : "Skill folders on the daemon's machine, each holding a SKILL.md. atc copies them into the skills folder of a Codex home of the session's own, beside the owner's skills.",
+      backendEffect: 'applied',
+      note: "Skill folders on the daemon's machine, each holding a SKILL.md. atc copies them into the skills folder of a Codex home of the session's own, beside the owner's skills.",
     },
     permissionMode: {
       supported: true,
