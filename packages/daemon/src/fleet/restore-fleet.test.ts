@@ -869,6 +869,87 @@ test('it revives on a later restore a session an earlier restore left without a 
   expect(manager.sessions).toMatchObject([{ id: 's-headless', mode: 'pty', lastMsg: 'revived' }]);
 });
 
+test("it keeps a session an earlier restore left without a terminal marked unrestored when its headless turn's files fail to write", async () => {
+  const headless = buildStubHeadlessTurns();
+  const ended = Promise.withResolvers<void>();
+
+  const ctx = await setupTest({
+    targets: [
+      {
+        id: 'local',
+        kind: 'local-pty',
+        options: {},
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: buildStubMemoryProvider({
+          kind: 'local-pty',
+          startProcess: headless.startProcess,
+          transferArchive: () => Promise.reject(new Error('the disk is full')),
+        }),
+      },
+    ],
+  });
+
+  const planSpawn = mock<AgentAdapter['planSpawn']>(() => {
+    throw new Error('the agent CLI is missing');
+  });
+
+  const manager = createSessionManager({
+    legacyBrokerPlaceholders: [],
+    fallback: buildMockAgentAdapter({ planSpawn, headless: headless.headless }),
+    store: ctx.store,
+    statusPath: ctx.statusPath,
+    adapters: [],
+    targets: ctx.targets,
+  });
+
+  registerTestCleanup(() => {
+    manager.detachAll();
+  });
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-headless'),
+      cwd: ctx.directory,
+      agentSessionID: toAgentSessionID('c-headless'),
+    }),
+  ]);
+
+  const restored = await restoreFleet({
+    manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+    retryDelaysMs: [],
+  });
+
+  await restored.settled;
+
+  headless.planFiles({ 'turn/schema.json': '{}' });
+
+  const runtime = createSessionRuntime();
+
+  startHeadlessTurn({
+    manager,
+    findRuntime: () => runtime,
+    sessionID: toSessionID('s-headless'),
+    number: 1,
+    prompt: 'keep going',
+    recordTurnEvent: () => {},
+    reporterSocket: join(ctx.directory, 'reporter.sock'),
+    stateDir: ctx.directory,
+    onEnded: () => {
+      ended.resolve();
+    },
+  });
+
+  await ended.promise;
+
+  expect(manager.isUnrestored(toSessionID('s-headless'))).toBeTrue();
+});
+
 test('it starts no terminal for a queued session whose headless turn starts while the restore waits on an earlier session', async () => {
   const ctx = await setupTest();
 

@@ -389,6 +389,30 @@ test('it runs no check when the forget destroyed the host, and still removes the
   expect(existsSync(folder)).toBeFalse();
 });
 
+test("it removes a state folder that links to a folder outside it, and leaves the linked folder's files", async () => {
+  const ctx = await setupTest();
+
+  const session = buildMockSession();
+  const folder = join(ctx.stateDir, 'sessions', session.id);
+  const owner = join(ctx.stateDir, 'owner-home', 'sessions');
+
+  mkdirSync(join(folder, 'codex-session-home'), { recursive: true });
+  mkdirSync(owner, { recursive: true });
+  writeFileSync(join(owner, 'thread.jsonl'), '{}\n');
+  symlinkSync(owner, join(folder, 'codex-session-home', 'sessions'));
+
+  await ctx.cleanup.removeSessionFolders(session, {
+    hostDestroyed: false,
+    harnessEnded: true,
+    hold: ctx.manager.holdSessions([session]),
+  });
+
+  expect({
+    isFolderKept: existsSync(folder),
+    isLinkedFileKept: existsSync(join(owner, 'thread.jsonl')),
+  }).toStrictEqual({ isFolderKept: false, isLinkedFileKept: true });
+});
+
 test('it leaves a workspace whose build never finished', async () => {
   const ctx = await setupTest();
   const git = await createGitFixture({ prefix: 'atc-forget-cleanup-' });

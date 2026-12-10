@@ -264,6 +264,8 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       ...(turnHost === null ? {} : { relay: turnHost.bindRelay() }),
     });
 
+    options.manager.removeUnrestoredMark(options.sessionID);
+
     turnProcess.onLine((line) => {
       for (const reading of reader.readLine(line)) {
         readReading(reading);
@@ -364,8 +366,6 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       throw error;
     }
   }
-
-  options.manager.removeUnrestoredMark(options.sessionID);
 
   return true;
 }

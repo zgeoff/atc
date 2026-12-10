@@ -231,8 +231,7 @@ file that holds no credential and the hook entries, which it runs without the tr
 headless Codex turn runs under a Codex home of the session's own in its session folder. That home
 links the sign-in, config, instructions, skills, rules and thread store of the owner's home, which
 `CODEX_HOME` or `~/.codex` names, so a turn resumes a terminal's thread and the session's logs stay
-in the owner's home. It links no hooks file, so a headless turn runs no hooks. Codex session names
-come from its session index.
+in the owner's home. Codex session names come from its session index.
 
 The daemon reads a session's name from the agent's home on the host the session runs on. For a
 remote session, the daemon resolves that home on the host when the harness launches: the folder the
