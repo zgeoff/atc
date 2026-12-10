@@ -20,6 +20,7 @@ export const CONTEXT_MEMBER_SCOPES = {
   buildDefaultWorkspaceDir: 'daemon-wide',
   requireAgentTarget: 'daemon-wide',
   requirePluginDirs: 'daemon-wide',
+  requireSkills: 'daemon-wide',
   findSource: 'daemon-wide',
   collectAlternateGitURLs: 'daemon-wide',
   checkRepositoryAccess: 'daemon-wide',

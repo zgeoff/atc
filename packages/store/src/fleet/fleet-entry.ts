@@ -6,6 +6,7 @@ import type {
   DaemonID,
   GrantScope,
   JsonSchema,
+  PermissionMode,
   SessionID,
   SessionWorkspace,
   Turn,
@@ -79,6 +80,8 @@ export interface FleetEntry {
 
   readonly outputSchema?: JsonSchema;
   readonly tools?: readonly string[];
+  readonly skills?: readonly string[];
+  readonly permissionMode?: PermissionMode;
 
   // Read from the session's turns, which only the turn writes change: its highest turn number,
   // and the turns with no end, which a restore ends as lost.

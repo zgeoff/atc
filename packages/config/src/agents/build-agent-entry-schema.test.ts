@@ -3,7 +3,12 @@ import { buildAgentEntrySchema } from './build-agent-entry-schema';
 
 test('it reports one issue per problem, in the order the entry holds its fields', () => {
   const schema = buildAgentEntrySchema(
-    { kind: 'grok', fields: [], defaultLabel: 'Grok' },
+    {
+      kind: 'grok',
+      fields: [],
+      defaultLabel: 'Grok',
+      optionValues: { permissionModes: [], effortLevels: null },
+    },
     { authProfiles: new Map(), entryID: 'grok', foreignFields: new Set(['settings']) },
   );
 
@@ -20,7 +25,12 @@ test.each(['claude', 'codex', 'grok'] as const)(
   'it refuses a %s entry whose env sets a variable in the names atc keeps',
   (kind) => {
     const schema = buildAgentEntrySchema(
-      { kind, fields: [], defaultLabel: 'Agent' },
+      {
+        kind,
+        fields: [],
+        defaultLabel: 'Agent',
+        optionValues: { permissionModes: [], effortLevels: null },
+      },
       { authProfiles: new Map(), entryID: kind, foreignFields: new Set() },
     );
 
@@ -36,7 +46,12 @@ test.each(['notes vault', '1NOTES', 'NOTES=VAULT', ''])(
   'it refuses an entry whose env key %p is not a variable name',
   (key) => {
     const schema = buildAgentEntrySchema(
-      { kind: 'codex', fields: [], defaultLabel: 'Codex' },
+      {
+        kind: 'codex',
+        fields: [],
+        defaultLabel: 'Codex',
+        optionValues: { permissionModes: [], effortLevels: null },
+      },
       { authProfiles: new Map(), entryID: 'codex', foreignFields: new Set() },
     );
 
@@ -54,6 +69,7 @@ test("it runs the kind's own read once every field has the right type", () => {
       kind: 'codex',
       fields: ['auth'],
       defaultLabel: 'Codex',
+      optionValues: { permissionModes: [], effortLevels: null },
       read: (args) => ({ entry: { ...args.entry, label: 'read' }, warnings: ['kept'] }),
     },
     { authProfiles: new Map(), entryID: 'codex-b', foreignFields: new Set() },
@@ -79,6 +95,7 @@ test("it refuses an entry with every problem the kind's own read returns", () =>
       kind: 'codex',
       fields: ['auth'],
       defaultLabel: 'Codex',
+      optionValues: { permissionModes: [], effortLevels: null },
       read: () => ({ problems: ['auth is wrong', 'auth is still wrong'] }),
     },
     { authProfiles: new Map(), entryID: 'codex', foreignFields: new Set() },
@@ -94,7 +111,14 @@ test("it refuses an entry with every problem the kind's own read returns", () =>
 
 test('it shows the label of its kind for the id that is the kind, and the id for any other', () => {
   const context = { authProfiles: new Map(), foreignFields: new Set<string>() };
-  const spec = { kind: 'grok', fields: [], defaultLabel: 'Grok' } as const;
+
+  const spec = {
+    kind: 'grok',
+    fields: [],
+    defaultLabel: 'Grok',
+    optionValues: { permissionModes: [], effortLevels: null },
+  } as const;
+
   const own = buildAgentEntrySchema(spec, { ...context, entryID: 'grok' }).safeParse({});
   const other = buildAgentEntrySchema(spec, { ...context, entryID: 'fast' }).safeParse({});
 
@@ -104,7 +128,12 @@ test('it shows the label of its kind for the id that is the kind, and the id for
 
 test('it carries appServer onto the entry', () => {
   const schema = buildAgentEntrySchema(
-    { kind: 'codex', fields: ['appServer'], defaultLabel: 'Codex' },
+    {
+      kind: 'codex',
+      fields: ['appServer'],
+      defaultLabel: 'Codex',
+      optionValues: { permissionModes: [], effortLevels: null },
+    },
     { authProfiles: new Map(), entryID: 'codex', foreignFields: new Set() },
   );
 
@@ -113,7 +142,12 @@ test('it carries appServer onto the entry', () => {
 
 test('it refuses an appServer that is not true or false', () => {
   const schema = buildAgentEntrySchema(
-    { kind: 'codex', fields: ['appServer'], defaultLabel: 'Codex' },
+    {
+      kind: 'codex',
+      fields: ['appServer'],
+      defaultLabel: 'Codex',
+      optionValues: { permissionModes: [], effortLevels: null },
+    },
     { authProfiles: new Map(), entryID: 'codex', foreignFields: new Set() },
   );
 
@@ -126,7 +160,12 @@ test('it refuses an appServer that is not true or false', () => {
 
 test('it carries absolute and ~/ plugin folders onto the entry as written', () => {
   const schema = buildAgentEntrySchema(
-    { kind: 'claude', fields: ['pluginDirs'], defaultLabel: 'Claude' },
+    {
+      kind: 'claude',
+      fields: ['pluginDirs'],
+      defaultLabel: 'Claude',
+      optionValues: { permissionModes: [], effortLevels: null },
+    },
     { authProfiles: new Map(), entryID: 'claude', foreignFields: new Set() },
   );
 
@@ -138,7 +177,12 @@ test('it carries absolute and ~/ plugin folders onto the entry as written', () =
 
 test('it leaves an empty plugin folder list off the entry', () => {
   const schema = buildAgentEntrySchema(
-    { kind: 'claude', fields: ['pluginDirs'], defaultLabel: 'Claude' },
+    {
+      kind: 'claude',
+      fields: ['pluginDirs'],
+      defaultLabel: 'Claude',
+      optionValues: { permissionModes: [], effortLevels: null },
+    },
     { authProfiles: new Map(), entryID: 'claude', foreignFields: new Set() },
   );
 
@@ -163,7 +207,12 @@ test.each([
   ['a string in place of a list', '/opt/plugins/shared'],
 ])('it refuses pluginDirs that hold %s', (_label, pluginDirs) => {
   const schema = buildAgentEntrySchema(
-    { kind: 'claude', fields: ['pluginDirs'], defaultLabel: 'Claude' },
+    {
+      kind: 'claude',
+      fields: ['pluginDirs'],
+      defaultLabel: 'Claude',
+      optionValues: { permissionModes: [], effortLevels: null },
+    },
     { authProfiles: new Map(), entryID: 'claude', foreignFields: new Set() },
   );
 
@@ -172,4 +221,75 @@ test.each([
   expect(result.error?.issues.map((issue) => issue.message)).toStrictEqual([
     'pluginDirs must be an array of absolute paths or paths that start with ~/, each without a .. segment or control characters',
   ]);
+});
+
+test("it carries the entry's skills, permission mode, model and effort onto the entry", () => {
+  const schema = buildAgentEntrySchema(
+    {
+      kind: 'grok',
+      fields: [],
+      defaultLabel: 'Grok',
+      optionValues: { permissionModes: ['default', 'plan'], effortLevels: ['low', 'high'] },
+    },
+    { authProfiles: new Map(), entryID: 'grok', foreignFields: new Set() },
+  );
+
+  expect(
+    schema.safeParse({
+      skills: ['~/skills/release-notes'],
+      permissionMode: 'plan',
+      model: 'grok-code-fast',
+      effort: 'high',
+    }).data?.entry,
+  ).toStrictEqual({
+    id: 'grok',
+    kind: 'grok',
+    label: 'Grok',
+    mark: 'g',
+    bin: 'grok',
+    args: [],
+    env: {},
+    skills: ['~/skills/release-notes'],
+    permissionMode: 'plan',
+    model: 'grok-code-fast',
+    effort: 'high',
+  });
+});
+
+test("it refuses a permission mode and an effort the kind's harness does not honour", () => {
+  const schema = buildAgentEntrySchema(
+    {
+      kind: 'codex',
+      fields: [],
+      defaultLabel: 'Codex',
+      optionValues: { permissionModes: ['default', 'bypassPermissions'], effortLevels: ['low'] },
+    },
+    { authProfiles: new Map(), entryID: 'codex', foreignFields: new Set() },
+  );
+
+  const result = schema.safeParse({ permissionMode: 'plan', effort: 'max' });
+
+  expect(result.error?.issues.map((issue) => issue.message)).toStrictEqual([
+    'permissionMode plan is not one that kind codex honours: use default, bypassPermissions',
+    'effort max is not one that kind codex honours: use low',
+  ]);
+});
+
+test.each([
+  ['permissionMode', 'yolo'],
+  ['model', '--dangerously-skip'],
+  ['effort', ''],
+  ['skills', ['skills/release-notes']],
+])('it refuses an entry whose %s is %p', (field, value) => {
+  const schema = buildAgentEntrySchema(
+    {
+      kind: 'claude',
+      fields: [],
+      defaultLabel: 'Claude',
+      optionValues: { permissionModes: ['default'], effortLevels: null },
+    },
+    { authProfiles: new Map(), entryID: 'claude', foreignFields: new Set() },
+  );
+
+  expect(schema.safeParse({ [field]: value }).success).toBeFalse();
 });

@@ -4,6 +4,7 @@ import type { Migration } from 'kysely/migration';
 import { addFleetHeadlessTurn } from './add-fleet-headless-turn';
 import { addFleetLogAgentSessionID } from './add-fleet-log-agent-session-id';
 import { addFleetLogReportTaken } from './add-fleet-log-report-taken';
+import { addFleetSkillsPermissionMode } from './add-fleet-skills-permission-mode';
 import { addFleetSpawnerPrincipal } from './add-fleet-spawner-principal';
 import { createSessionOwners } from './create-session-owners';
 import { createSessionTurns } from './create-session-turns';
@@ -523,4 +524,5 @@ export const MIGRATIONS: Record<string, Migration> = {
   '047_add_fleet_log_report_taken': addFleetLogReportTaken,
   '048_add_fleet_headless_turn': addFleetHeadlessTurn,
   '049_create_session_turns': createSessionTurns,
+  '050_add_fleet_skills_permission_mode': addFleetSkillsPermissionMode,
 };

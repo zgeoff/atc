@@ -127,6 +127,8 @@ export function buildFleetContract<
             mode: SPAWN.mode,
             outputSchema: SPAWN.outputSchema,
             tools: SPAWN.tools,
+            skills: SPAWN.skills,
+            permissionMode: SPAWN.permissionMode,
             ...shapes.spawnInput,
           }),
         )

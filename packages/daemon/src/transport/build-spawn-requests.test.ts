@@ -84,6 +84,7 @@ async function setupTest(config: SetupConfig) {
         spawnDefaults: { agent: config.adapter.id, target: config.target.id },
       }),
     requirePluginDirs: () => [],
+    requireSkills: (skills) => [...skills],
     resolveSpawnParent: (parent) => spawns.resolveSpawnParent(parent),
     resolveSpawnTarget: (requested) => spawns.resolveSpawnTarget(requested),
     requireAgentTarget: (agent, target) => {

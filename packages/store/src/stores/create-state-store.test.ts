@@ -839,6 +839,8 @@ test('it round-trips a headless fleet row with its turn options and the totals o
     mode: 'headless',
     outputSchema: { type: 'object', properties: { fixed: { type: 'boolean' } } },
     tools: ['Read', 'Bash'],
+    skills: ['/srv/skills/release-notes', '/srv/skills/changelog'],
+    permissionMode: 'acceptEdits',
     priorTotals: { ...usage, models: { 'model-a': usage } },
   });
 
@@ -1620,6 +1622,7 @@ test('it runs every migration once on the first open of a fresh database', async
     '047_add_fleet_log_report_taken',
     '048_add_fleet_headless_turn',
     '049_create_session_turns',
+    '050_add_fleet_skills_permission_mode',
   ]);
 });
 

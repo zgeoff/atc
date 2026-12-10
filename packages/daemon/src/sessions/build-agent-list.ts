@@ -21,6 +21,8 @@ interface SpawnOptionEntries {
   readonly effort: SpawnOptionEntry;
   readonly pluginDirs: SpawnOptionEntry;
   readonly tools: SpawnOptionEntry;
+  readonly skills: SpawnOptionEntry;
+  readonly permissionMode: SpawnOptionEntry;
 }
 
 export interface AgentEntry {
@@ -104,6 +106,8 @@ export function buildAgentList(
         effort: buildSpawnOptionEntry(profile?.spawnOptions.effort, spawnable),
         pluginDirs: buildSpawnOptionEntry(profile?.spawnOptions.pluginDirs, takesPluginDirs),
         tools: buildSpawnOptionEntry(profile?.spawnOptions.tools, spawnable),
+        skills: buildSpawnOptionEntry(profile?.spawnOptions.skills, spawnable),
+        permissionMode: buildSpawnOptionEntry(profile?.spawnOptions.permissionMode, spawnable),
       },
     };
   });

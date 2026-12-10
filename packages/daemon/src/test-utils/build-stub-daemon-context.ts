@@ -31,6 +31,7 @@ export function buildStubDaemonContext(overrides: Partial<DaemonContext> = {}): 
     buildDefaultWorkspaceDir: makeUnreached('buildDefaultWorkspaceDir'),
     requireAgentTarget: makeUnreached('requireAgentTarget'),
     requirePluginDirs: makeUnreached('requirePluginDirs'),
+    requireSkills: makeUnreached('requireSkills'),
     findSource: makeUnreached('findSource'),
     collectAlternateGitURLs: makeUnreached('collectAlternateGitURLs'),
     checkRepositoryAccess: makeUnreached('checkRepositoryAccess'),

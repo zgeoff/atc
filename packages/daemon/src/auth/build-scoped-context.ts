@@ -117,6 +117,14 @@ export function buildScopedContext(
                 ...agent.spawnOptions.tools,
                 available: spawn && agent.spawnOptions.tools.supported,
               },
+              skills: {
+                ...agent.spawnOptions.skills,
+                available: spawn && agent.spawnOptions.skills.supported,
+              },
+              permissionMode: {
+                ...agent.spawnOptions.permissionMode,
+                available: spawn && agent.spawnOptions.permissionMode.supported,
+              },
             },
           };
         }),

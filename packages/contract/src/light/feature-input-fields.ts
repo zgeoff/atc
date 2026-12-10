@@ -9,6 +9,8 @@ export const FEATURE_INPUT_FIELDS = {
     mode: 'session.headless',
     outputSchema: 'session.headless',
     tools: 'session.headless',
+    skills: 'session.headless',
+    permissionMode: 'session.headless',
   },
   'session.get': { turn: 'session.headless' },
   'session.submit': { idempotencyKey: 'session.headless', replayOnly: 'session.headless' },

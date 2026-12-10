@@ -29,6 +29,8 @@ export function buildMockListedAgent(overrides: ListedAgentOverrides = {}): Agen
         effort: buildUnsupportedOption(),
         pluginDirs: buildUnsupportedOption(),
         tools: buildUnsupportedOption(),
+        skills: buildUnsupportedOption(),
+        permissionMode: buildUnsupportedOption(),
       },
     },
     overrides,

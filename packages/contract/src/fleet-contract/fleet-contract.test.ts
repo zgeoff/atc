@@ -25,6 +25,8 @@ test.each<{
       'model',
       'effort',
       'pluginDirs',
+      'skills',
+      'permissionMode',
       'idempotencyKey',
       'target',
       'workspace',

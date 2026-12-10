@@ -40,6 +40,7 @@ export type * from './ids/session-id';
 export * from './sessions/session-lifecycle';
 export * from './sessions/session-workspace';
 export * from './sessions/json-schema';
+export * from './sessions/permission-mode';
 export * from './sessions/turn';
 export * from './sessions/turn-end';
 export * from './sources/source-candidate';

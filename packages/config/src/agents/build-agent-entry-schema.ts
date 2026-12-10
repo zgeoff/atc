@@ -1,8 +1,10 @@
 import { isRecord } from '@atc/core';
 import type { AuthProfile, PluginConfigContext } from '@atc/plugin-api';
 import { findPluginDirProblem } from '@atc/plugin-api';
+import { PERMISSION_MODES } from '@atcx/contract';
+import type { PermissionMode } from '@atcx/contract';
 import { z } from 'zod';
-import type { AgentEntry, AgentKind, ParsedAgentEntry } from './agent-entry';
+import type { AgentEntry, AgentKind, AgentOptionValues, ParsedAgentEntry } from './agent-entry';
 
 interface AgentEntryReadArgs {
   readonly entry: AgentEntry;
@@ -16,6 +18,7 @@ interface AgentEntrySpec {
   readonly kind: AgentKind;
   readonly fields: readonly string[];
   readonly defaultLabel: string;
+  readonly optionValues: AgentOptionValues;
   readonly read?: (args: AgentEntryReadArgs) => AgentEntryRead;
 }
 
@@ -47,7 +50,10 @@ function parseAgentEntryFields(
     return { problems: ['the entry must be an object'] };
   }
 
-  const problems = collectFieldProblems(raw, spec, context.foreignFields);
+  const problems = [
+    ...collectFieldProblems(raw, spec, context.foreignFields),
+    ...collectOptionValueProblems(raw, spec),
+  ];
 
   if (problems.length > 0) {
     return { problems };
@@ -60,7 +66,18 @@ function parseAgentEntryFields(
     : spec.read({ entry, raw, authProfiles: context.authProfiles });
 }
 
-const COMMON_FIELDS: ReadonlySet<string> = new Set(['kind', 'label', 'mark', 'bin', 'args', 'env']);
+const COMMON_FIELDS: ReadonlySet<string> = new Set([
+  'kind',
+  'label',
+  'mark',
+  'bin',
+  'args',
+  'env',
+  'skills',
+  'permissionMode',
+  'model',
+  'effort',
+]);
 
 function collectFieldProblems(
   raw: Readonly<Record<string, unknown>>,
@@ -101,6 +118,16 @@ interface FieldCheck {
 
 const NON_EMPTY_STRING = z.string().min(1);
 
+// oxlint-disable-next-line no-control-regex -- control characters are what the pattern matches
+const CONTROL_CHARACTER = /[\u0000-\u001F\u007F]/u;
+
+// A value that reaches the agent's command line as a flag's value, which must never read as a flag.
+const FLAG_VALUE = z
+  .string()
+  .min(1)
+  .max(200)
+  .refine((value) => !value.startsWith('-') && !CONTROL_CHARACTER.test(value));
+
 // `kind` and `auth` are left out: `kind` is checked before the entry reaches its kind,
 // and each kind checks `auth` itself.
 const FIELD_CHECKS: ReadonlyMap<string, FieldCheck> = new Map([
@@ -128,6 +155,37 @@ const FIELD_CHECKS: ReadonlyMap<string, FieldCheck> = new Map([
       schema: z.array(z.string().refine((directory) => findPluginDirProblem(directory) === null)),
       problem:
         'pluginDirs must be an array of absolute paths or paths that start with ~/, each without a .. segment or control characters',
+    },
+  ],
+  [
+    'skills',
+    {
+      schema: z.array(z.string().refine((directory) => findPluginDirProblem(directory) === null)),
+      problem:
+        'skills must be an array of absolute paths or paths that start with ~/, each without a .. segment or control characters',
+    },
+  ],
+  [
+    'permissionMode',
+    {
+      schema: z.enum(PERMISSION_MODES),
+      problem: `permissionMode must be one of ${PERMISSION_MODES.join(', ')}`,
+    },
+  ],
+  [
+    'model',
+    {
+      schema: FLAG_VALUE,
+      problem:
+        "model must be 1 to 200 characters, must not start with '-', and holds no control characters",
+    },
+  ],
+  [
+    'effort',
+    {
+      schema: FLAG_VALUE,
+      problem:
+        "effort must be 1 to 200 characters, must not start with '-', and holds no control characters",
     },
   ],
 ]);
@@ -168,6 +226,31 @@ function collectEnvNameProblems(env: Readonly<Record<string, string>>): string[]
   });
 }
 
+// A value that passes its field's check but that the kind's harness can't honour.
+function collectOptionValueProblems(
+  raw: Readonly<Record<string, unknown>>,
+  spec: AgentEntrySpec,
+): string[] {
+  const mode = raw['permissionMode'];
+  const effort = raw['effort'];
+  const levels = spec.optionValues.effortLevels;
+
+  return [
+    ...(isPermissionMode(mode) && !spec.optionValues.permissionModes.includes(mode)
+      ? [
+          `permissionMode ${mode} is not one that kind ${spec.kind} honours: use ${spec.optionValues.permissionModes.join(', ')}`,
+        ]
+      : []),
+    ...(typeof effort === 'string' && levels !== null && !levels.includes(effort)
+      ? [`effort ${effort} is not one that kind ${spec.kind} honours: use ${levels.join(', ')}`]
+      : []),
+  ];
+}
+
+function isPermissionMode(value: unknown): value is PermissionMode {
+  return PERMISSION_MODES.some((mode) => mode === value);
+}
+
 function buildEntry(
   id: string,
   spec: AgentEntrySpec,
@@ -183,6 +266,10 @@ function buildEntry(
   const apiKeyHelper = raw['apiKeyHelper'];
   const appServer = raw['appServer'];
   const pluginDirs = raw['pluginDirs'];
+  const skills = raw['skills'];
+  const permissionMode = raw['permissionMode'];
+  const model = raw['model'];
+  const effort = raw['effort'];
   const markSource = typeof mark === 'string' ? mark : id;
   const defaultLabel = id === spec.kind ? spec.defaultLabel : id;
 
@@ -201,5 +288,9 @@ function buildEntry(
     ...(Array.isArray(pluginDirs) && pluginDirs.length > 0
       ? { pluginDirs: pluginDirs.map(String) }
       : {}),
+    ...(Array.isArray(skills) && skills.length > 0 ? { skills: skills.map(String) } : {}),
+    ...(isPermissionMode(permissionMode) ? { permissionMode } : {}),
+    ...(typeof model === 'string' ? { model } : {}),
+    ...(typeof effort === 'string' ? { effort } : {}),
   };
 }

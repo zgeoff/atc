@@ -5,6 +5,7 @@ import type {
   AgentSessionID,
   GrantScope,
   JsonSchema,
+  PermissionMode,
   SessionID,
   SessionLifecycle,
   SessionWorkspace,
@@ -77,6 +78,11 @@ export interface Session {
   effort?: string;
 
   pluginDirs?: readonly string[];
+
+  // The session's skill folders on the daemon's machine and its permission mode, after the
+  // spawn's values took the place of its agent's.
+  skills?: readonly string[];
+  permissionMode?: PermissionMode;
 
   target: string;
   targetIdentity: string;

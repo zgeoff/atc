@@ -5,6 +5,7 @@ import type {
   AgentSessionID,
   FullTranscriptRow,
   JsonSchema,
+  PermissionMode,
   SessionID,
   SpawnOptionSpec,
   TranscriptRow,
@@ -29,6 +30,16 @@ export interface SpawnOptions {
 
   readonly pluginDirs?: readonly string[];
 
+  // The whole built-in tool inventory, in the harness's own tool names.
+  readonly tools?: readonly string[];
+
+  // The session's skill folders on the daemon's machine, the agent's own first; the adapter
+  // ships them to the session's host.
+  readonly skills?: readonly string[];
+
+  // Absent leaves the mode to the harness's own config, such as a flag in the entry's args.
+  readonly permissionMode?: PermissionMode;
+
   readonly atcMCP?: boolean;
 }
 
@@ -40,6 +51,9 @@ export interface SpawnOverrides {
 
   // The whole built-in tool inventory, in the harness's own tool names.
   readonly tools?: readonly string[];
+
+  readonly skills?: readonly string[];
+  readonly permissionMode?: PermissionMode;
 }
 
 export interface SpawnPlan {
@@ -219,6 +233,8 @@ export interface TurnRequest {
   readonly model?: string;
   readonly effort?: string;
   readonly pluginDirs?: readonly string[];
+  readonly skills?: readonly string[];
+  readonly permissionMode?: PermissionMode;
 
   // The totals of the session's previous result. A resumed agent session reports totals that
   // cover every earlier turn, so the reader subtracts these to report the turn's own usage.
@@ -287,6 +303,17 @@ export interface AgentProfile {
   readonly spawnOptions: SpawnOptionSpecs;
 
   readonly pluginDirs?: readonly string[];
+
+  // The agent entry's own values, which a spawn's values replace, and the entry's skills, which
+  // come before a spawn's.
+  readonly defaults?: AgentDefaults;
+}
+
+export interface AgentDefaults {
+  readonly model?: string;
+  readonly effort?: string;
+  readonly permissionMode?: PermissionMode;
+  readonly skills?: readonly string[];
 }
 
 export interface SpawnOptionSpecs {
@@ -297,6 +324,12 @@ export interface SpawnOptionSpecs {
 
   // Absent for a harness with no tool inventory, which refuses a spawn that sets tools.
   readonly tools?: SpawnOptionSpec;
+
+  // Absent for a harness that reads no skills.
+  readonly skills?: SpawnOptionSpec;
+
+  // Its values list the modes the harness honours; absent for a harness with no modes.
+  readonly permissionMode?: SpawnOptionSpec;
 }
 
 export interface TerminalInputModes {

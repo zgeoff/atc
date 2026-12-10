@@ -36,6 +36,10 @@ export const AGENT_ENTRY_SCHEMA = z.object({
 
     // unsupported for an agent whose harness has no tool inventory
     tools: SPAWN_OPTION_ENTRY_SCHEMA,
+    skills: SPAWN_OPTION_ENTRY_SCHEMA,
+
+    // values lists the modes the agent's harness honours
+    permissionMode: SPAWN_OPTION_ENTRY_SCHEMA,
   }),
 });
 

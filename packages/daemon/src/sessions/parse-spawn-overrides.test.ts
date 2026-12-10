@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import invariant from 'tiny-invariant';
+import { buildMockAgentEntry } from '../test-utils/build-mock-agent-entry';
 import { buildAgentList } from './build-agent-list';
 import { parseSpawnOverrides } from './parse-spawn-overrides';
 
@@ -716,6 +717,101 @@ test.each(['', '-x', 'Read,Write', 'Read\u0007', 'r'.repeat(201)])(
     invariant(claude !== undefined, 'the agent list holds no claude entry');
 
     expect(parseSpawnOverrides(claude, { tools: ['Read', tool] })).toMatchObject({
+      ok: false,
+      code: 'bad_args',
+    });
+  },
+);
+
+test("it gives the session the spawn's model, effort and permission mode over the entry's, and the entry's skills then the spawn's", () => {
+  expect(
+    parseSpawnOverrides(
+      buildMockAgentEntry(),
+      {
+        model: 'sonnet',
+        effort: 'high',
+        permissionMode: 'default',
+        skills: ['/srv/skills/release-notes'],
+      },
+      {
+        model: 'opus',
+        effort: 'low',
+        permissionMode: 'bypassPermissions',
+        skills: ['/srv/skills/changelog'],
+      },
+    ),
+  ).toStrictEqual({
+    ok: true,
+    overrides: {
+      model: 'sonnet',
+      effort: 'high',
+      skills: ['/srv/skills/changelog', '/srv/skills/release-notes'],
+      permissionMode: 'default',
+    },
+  });
+});
+
+test("it gives a session that sets none the entry's own model, effort, permission mode and skills", () => {
+  expect(
+    parseSpawnOverrides(
+      buildMockAgentEntry(),
+      {},
+      {
+        model: 'opus',
+        effort: 'low',
+        permissionMode: 'bypassPermissions',
+        skills: ['/srv/skills/changelog'],
+      },
+    ),
+  ).toStrictEqual({
+    ok: true,
+    overrides: {
+      model: 'opus',
+      effort: 'low',
+      skills: ['/srv/skills/changelog'],
+      permissionMode: 'bypassPermissions',
+    },
+  });
+});
+
+test('it refuses a permission mode the harness does not honour as an unsupported operation', () => {
+  expect(
+    parseSpawnOverrides(buildMockAgentEntry({ id: 'codex' }), { permissionMode: 'plan' }),
+  ).toStrictEqual({
+    ok: false,
+    code: 'unsupported_operation',
+    message:
+      "agent 'codex' can't run under permission mode plan; it honours default, bypassPermissions",
+    problem: 'permission_mode_unsupported',
+  });
+});
+
+test('it refuses skills for an agent that reads none as an unsupported operation', () => {
+  const entry = buildMockAgentEntry({ id: 'codex-app' });
+
+  expect(
+    parseSpawnOverrides(
+      {
+        ...entry,
+        spawnOptions: {
+          ...entry.spawnOptions,
+          skills: { ...entry.spawnOptions.skills, supported: false, available: false },
+        },
+      },
+      { skills: ['/srv/skills/release-notes'] },
+    ),
+  ).toStrictEqual({
+    ok: false,
+    code: 'unsupported_operation',
+    message: "agent 'codex-app' reads no skills, so it takes no skills",
+    problem: 'no_skills',
+  });
+});
+
+test.each(['skills/release-notes', '/srv/../etc', '/srv/skills\u0007'])(
+  'it refuses the skill folder %p as bad args',
+  (skill) => {
+    expect(parseSpawnOverrides(buildMockAgentEntry(), { skills: [skill] })).toMatchObject({
       ok: false,
       code: 'bad_args',
     });

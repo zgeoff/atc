@@ -56,6 +56,10 @@ interface FleetTable {
   output_schema: string | null;
 
   tools: string | null;
+
+  skills: string | null;
+
+  permission_mode: string | null;
 }
 
 interface EventsTable {
