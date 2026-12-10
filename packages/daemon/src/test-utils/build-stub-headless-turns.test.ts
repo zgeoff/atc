@@ -79,6 +79,20 @@ test('it ends the next turn with the end it was given and exits it 0', async () 
   });
 });
 
+test("it reports the end it was given for a turn's bare exit", () => {
+  const ctx = setupTest();
+
+  ctx.stub.endBareExitsWith({ kind: 'done' });
+
+  expect(ctx.startTurn('first').reader.readExit()).toStrictEqual({ kind: 'done' });
+});
+
+test("it reports no end for a turn's bare exit when given none", () => {
+  const ctx = setupTest();
+
+  expect(ctx.startTurn('first').reader.readExit()).toBeNull();
+});
+
 test('it exits a killed turn with no exit code and marks it killed', async () => {
   const ctx = setupTest();
   const started = ctx.startTurn('first');

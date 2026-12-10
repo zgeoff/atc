@@ -619,6 +619,50 @@ test.each([
   },
 );
 
+test('it ends a turn whose process exits with no end with the end its reader reports for the exit', async () => {
+  const ctx = await setupTest();
+
+  ctx.headless.endBareExitsWith({
+    kind: 'failed',
+    reason: 'usage_limit',
+    detail: 'the stream ended with no result after a rejected rate limit event',
+    usage: null,
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'first');
+
+  const [turn] = ctx.headless.turns;
+
+  invariant(turn);
+
+  turn.exit(0);
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledOnce();
+  });
+
+  expect(ctx.recordTurnEvent.mock.lastCall?.[2]).toStrictEqual({
+    kind: 'ended',
+    number: 1,
+    end: {
+      kind: 'failed',
+      reason: 'usage_limit',
+      detail: 'the stream ended with no result after a rejected rate limit event',
+      usage: null,
+    },
+  });
+});
+
 test('it starts the next turn after a turn whose process ended it and exited before its start returned', async () => {
   const ctx = await setupTest();
 

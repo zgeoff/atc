@@ -34,6 +34,10 @@ interface StubHeadlessTurns {
   // The next turn's process writes this end, then exits 0, before its start returns.
   readonly endNextTurnWith: (end: TurnEnd, totals?: TurnUsage) => void;
 
+  // Each reader reports this end for a process that exits with no end of its own, as a reader that
+  // saw a usage limit does.
+  readonly endBareExitsWith: (end: TurnEnd) => void;
+
   // The next turn's process start throws this error.
   readonly throwOnNextTurn: (error: Error) => void;
 
@@ -51,6 +55,7 @@ export function buildStubHeadlessTurns(): StubHeadlessTurns {
   const planned: TurnRequest[] = [];
   let nextEnd: { end: TurnEnd; totals?: TurnUsage } | null = null;
   let nextError: Error | null = null;
+  let bareExitEnd: TurnEnd | null = null;
   let isKilledExitHeld = false;
 
   const getStarted = (index: number) => {
@@ -156,6 +161,7 @@ export function buildStubHeadlessTurns(): StubHeadlessTurns {
 
           return reading === undefined ? [] : [reading];
         },
+        readExit: () => bareExitEnd,
       }),
     },
     startProcess,
@@ -163,6 +169,9 @@ export function buildStubHeadlessTurns(): StubHeadlessTurns {
     waitForTurn: (index) => getStarted(index).promise,
     endNextTurnWith: (end, totals) => {
       nextEnd = { end, ...(totals === undefined ? {} : { totals }) };
+    },
+    endBareExitsWith: (end) => {
+      bareExitEnd = end;
     },
     throwOnNextTurn: (error) => {
       nextError = error;

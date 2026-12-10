@@ -327,10 +327,11 @@ returns the command for one turn, such as `claude -p --output-format stream-json
 for a turn after the first, and a reader that turns each line the command prints into the turn's
 agent session id, its output for the session's screen, a conversation reset, or its end. The daemon
 starts the command through the target provider's `startProcess`, with the session's environment and
-the prompt on standard input, and feeds each output line to the reader. The next queued turn starts
-once the previous turn's process has exited. Claude's capability writes the hook settings file and
-the `atc-bridge` mod when it plans its first turn, through the same writers as Claude's terminal
-launch.
+the prompt on standard input, and feeds each output line to the reader. When the process exits with
+no end, the daemon asks the reader for the end its lines imply, such as a usage limit that Claude
+reported before it exited with no result. The next queued turn starts once the previous turn's
+process has exited. Claude's capability writes the hook settings file and the `atc-bridge` mod when
+it plans its first turn, through the same writers as Claude's terminal launch.
 
 A headless run has no terminal hooks, so the daemon writes its turn events to the trail itself: a
 working event when the run starts, then a done or an error event when it ends. Hook reports that
@@ -343,7 +344,8 @@ usage, or `failed`, with one of these reasons:
 
 - `agent_error`: the agent reported an error, its result has no structured output that matches the
   session's `outputSchema`, or the turn's command failed to start on its host;
-- `usage_limit`: the account reached its usage limit;
+- `usage_limit`: the account reached its usage limit, even when the agent then exited with no
+  result;
 - `no_result`: the turn's process exited with status 0 and wrote no result;
 - `stopped`: a stop or a kill ended the turn;
 - `process_lost`: the turn never finished in a live process. The turn's process exited with another

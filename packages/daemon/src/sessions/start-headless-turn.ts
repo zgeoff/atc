@@ -206,11 +206,12 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       ? null
       : options.manager.records.getLocalPath(options.sessionID);
 
+  const reader = headless.createTurnReader(request);
+
   // A turn whose process cannot start ends at once, and leaves the unrestored mark, so a later
   // restore still tries the session again.
   try {
     const plan = headless.planTurn(request);
-    const reader = headless.createTurnReader(request);
 
     turnProcess = startProcess({
       host: session.hostKey,
@@ -260,7 +261,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   const followExit = async () => {
     const exit = await startedProcess.exited;
 
-    endTurn(readEnd?.end ?? pickExitEnd(exit.exitCode), readEnd?.totals);
+    endTurn(readEnd?.end ?? reader.readExit() ?? pickExitEnd(exit.exitCode), readEnd?.totals);
     finishRun();
   };
 

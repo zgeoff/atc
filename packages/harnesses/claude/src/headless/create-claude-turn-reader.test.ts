@@ -16,6 +16,15 @@ function setupTest() {
 
       return lines.flatMap((line) => reader.readLine(line));
     },
+    readExitAfter: (lines: readonly string[]) => {
+      const reader = createClaudeTurnReader({});
+
+      for (const line of lines) {
+        reader.readLine(line);
+      }
+
+      return reader.readExit();
+    },
   };
 }
 
@@ -174,6 +183,52 @@ test('it reads no end from a recorded stream that stopped with no result', () =>
   const readings = ctx.readStream(buildRecordedClaudeStream('no_result'));
 
   expect(readings.map((reading) => reading.kind)).toStrictEqual(['started', 'output']);
+});
+
+test('it ends a turn whose process exits with no result after a rejected rate limit event as usage_limit', () => {
+  const ctx = setupTest();
+
+  const end = ctx.readExitAfter([
+    JSON.stringify({
+      type: 'rate_limit_event',
+      rate_limit_info: {
+        status: 'rejected',
+        rateLimitType: 'seven_day',
+        overageStatus: 'rejected',
+      },
+    }),
+  ]);
+
+  expect(end).toStrictEqual({
+    kind: 'failed',
+    reason: 'usage_limit',
+    detail: 'the stream ended with no result after a rejected rate limit event',
+    usage: null,
+  });
+});
+
+test.each([
+  {
+    title: 'a recorded stream that stopped with no result',
+    lines: buildRecordedClaudeStream('no_result'),
+  },
+  {
+    title: 'a rate limit event that a later one allows again',
+    lines: [
+      JSON.stringify({
+        type: 'rate_limit_event',
+        rate_limit_info: { status: 'rejected', rateLimitType: 'five_hour' },
+      }),
+      JSON.stringify({
+        type: 'rate_limit_event',
+        rate_limit_info: { status: 'allowed', rateLimitType: 'five_hour' },
+      }),
+    ],
+  },
+])('it reports no end for a process that exits after $title', (row) => {
+  const ctx = setupTest();
+
+  expect(ctx.readExitAfter(row.lines)).toBeNull();
 });
 
 test.each([

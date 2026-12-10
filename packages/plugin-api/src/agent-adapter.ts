@@ -243,6 +243,10 @@ export type TurnReading =
 export interface TurnReader {
   // Returns nothing for a line that changes nothing, such as a line that is not the harness's.
   readonly readLine: (line: string) => readonly TurnReading[];
+
+  // The end that the lines so far imply when the turn's process exits with no end of its own, such
+  // as a usage limit that stopped the agent before it wrote a result.
+  readonly readExit: () => TurnEnd | null;
 }
 
 export interface HeadlessCapability {

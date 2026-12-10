@@ -77,5 +77,16 @@ export function createClaudeTurnReader(
         })
         .exhaustive();
     },
+
+    // Claude can exit after a rejected rate limit event without writing a result.
+    readExit: () =>
+      rejectedLimits.size === 0
+        ? null
+        : {
+            kind: 'failed',
+            reason: 'usage_limit',
+            detail: 'the stream ended with no result after a rejected rate limit event',
+            usage: null,
+          },
   };
 }
