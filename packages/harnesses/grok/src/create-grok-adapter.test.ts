@@ -257,12 +257,6 @@ test('it refuses inbox messages', () => {
   expect(adapter.takesMessages).toBeFalse();
 });
 
-test('it runs no headless turns, so a session of it cannot be ejected', () => {
-  const adapter = createGrokAdapter(getAgentEntry(parseConfig([GROK_PLUGIN], {}), 'grok'));
-
-  expect(adapter.headless).toBeNull();
-});
-
 test('it takes neither a model nor an effort from a spawn', () => {
   const adapter = createGrokAdapter(getAgentEntry(parseConfig([GROK_PLUGIN], {}), 'grok'));
 
@@ -284,4 +278,25 @@ test('it takes neither a model nor an effort from a spawn', () => {
       note: 'atc does not pass this option to Grok.',
     },
   });
+});
+
+test("it plans a headless turn that links the adapter's Grok home when the spawn read none", () => {
+  const adapter = createGrokAdapter(
+    getAgentEntry(parseConfig([GROK_PLUGIN], {}), 'grok'),
+    '/home/dev/.grok',
+  );
+
+  invariant(adapter.headless !== null);
+
+  const plan = adapter.headless.planTurn({
+    cwd: '/work/widgets',
+    prompt: 'keep going',
+    sessionDirectory: '/state/sessions/s-1',
+  });
+
+  expect(plan.args.slice(3, 6)).toStrictEqual([
+    '/state/sessions/s-1/grok-home',
+    '/home/dev/.grok',
+    'grok',
+  ]);
 });

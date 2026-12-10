@@ -15,6 +15,7 @@ import {
   buildCodexGuestLaunch,
   buildCodexSessionHomeLaunch,
 } from '@atc/harness-codex/guest-scripts';
+import { GROK_GUEST_SCRIPTS } from '@atc/harness-grok/guest-scripts';
 import invariant from 'tiny-invariant';
 import { readSourceFiles } from './read-source-files';
 
@@ -93,6 +94,7 @@ function collectGuestScripts(): Record<string, string> {
     ...IMP_GUEST_SCRIPTS,
     ...SPRITES_GUEST_SCRIPTS,
     ...CLAUDE_GUEST_SCRIPTS,
+    ...GROK_GUEST_SCRIPTS,
     buildClaudeGuestLaunch: getLaunchScript(
       buildClaudeGuestLaunch('/home/u/.atc/guest', ['claude', '--resume'], {
         refusedEnv: ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'],
