@@ -327,9 +327,9 @@ for a turn after the first, and a reader that turns each line the command prints
 agent session id, its output for the session's screen, a conversation reset, or its end. The daemon
 starts the command through the target provider's `startProcess`, with the session's environment and
 the prompt on standard input, and feeds each output line to the reader. The next queued turn starts
-once the previous turn's process has exited. When Claude's capability plans its first turn, it
-writes the hook settings file and the `atc-bridge` folder into atc's state folder, once per adapter,
-as Claude's terminal launch plan does.
+once the previous turn's process has exited. Claude's capability writes the hook settings file and
+the `atc-bridge` mod when it plans its first turn, through the same writers as Claude's terminal
+launch.
 
 A headless run has no terminal hooks, so the daemon writes its turn events to the trail itself: a
 working event when the run starts, then a done or an error event when it ends. Hook reports that
@@ -341,13 +341,14 @@ Each headless turn ends once, with a typed end from `@atcx/contract`: `result`, 
 usage, or `failed`, with one of these reasons:
 
 - `agent_error`: the agent reported an error, its result has no structured output that matches the
-  session's `outputSchema`, or the turn's process failed to start;
+  session's `outputSchema`, or the turn's command failed to start on its host;
 - `usage_limit`: the account reached its usage limit;
 - `no_result`: the turn's process exited with status 0 and wrote no result;
 - `stopped`: a stop or a kill ended the turn;
 - `process_lost`: the turn never finished in a live process, because the turn's process exited with
   another status or a signal and wrote no result, the daemon stopped while the turn ran or waited in
-  the queue, the session could not start it, or its line never reached the terminal.
+  the queue, the daemon could not start it, such as for a session that had exited, or its line never
+  reached the terminal.
 
 The daemon numbers a session's turns from 1, in the order they arrive, and stores each turn in the
 `turns` table. A submit to a headless session while a turn runs queues its own turn, and the queued
