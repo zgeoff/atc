@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { toAgentSessionID } from '@atcx/contract';
+import { createTempDir } from '@zgeoff/testing/fs';
 import { planCodexTurn } from './plan-codex-turn';
 
 test('it plans a first turn as codex exec with a JSON stream, the prompt on stdin, and a home of the session its own', () => {
@@ -22,6 +25,7 @@ test('it plans a first turn as codex exec with a JSON stream, the prompt on stdi
       expect.any(String),
       'sh',
       '/state/sessions/s1/codex-session-home',
+      '/state/sessions/s1/atc-skills/skills',
       'codex',
       'exec',
       '--json',
@@ -56,7 +60,7 @@ test("it plans a resumed turn with the thread, the schema file, the spawn's mode
     },
   );
 
-  expect({ args: plan.args.slice(4), files: plan.files }).toStrictEqual({
+  expect({ args: plan.args.slice(5), files: plan.files }).toStrictEqual({
     args: [
       '/opt/codex/bin/codex',
       'exec',
@@ -89,7 +93,7 @@ test("it plans a turn with the entry's model and its bypass of approvals and the
     },
   );
 
-  expect(plan.args.slice(4)).toStrictEqual([
+  expect(plan.args.slice(5)).toStrictEqual([
     'codex',
     'exec',
     '--json',
@@ -99,4 +103,43 @@ test("it plans a turn with the entry's model and its bypass of approvals and the
     'gpt-5.4',
     '-',
   ]);
+});
+
+test("it plans a turn with the session's effort and its default permission mode over the entry's bypass, and copies its skills", () => {
+  const skill = join(createTempDir('atc-codex-turn-skill-').path, 'release-notes');
+
+  mkdirSync(skill);
+  writeFileSync(join(skill, 'SKILL.md'), 'Write the notes.\n');
+
+  const plan = planCodexTurn(
+    {
+      cwd: '/work/widgets',
+      directory: '/state/sessions/s1',
+      prompt: 'go',
+      effort: 'high',
+      permissionMode: 'default',
+      skills: [skill],
+    },
+    {
+      codexBin: 'codex',
+      args: [],
+      env: {},
+      model: null,
+      sandbox: null,
+      isSandboxBypassed: true,
+    },
+  );
+
+  expect({ args: plan.args.slice(5), files: plan.files }).toStrictEqual({
+    args: [
+      'codex',
+      'exec',
+      '--json',
+      '--skip-git-repo-check',
+      '-c',
+      'model_reasoning_effort="high"',
+      '-',
+    ],
+    files: { 'atc-skills/skills/release-notes/SKILL.md': Buffer.from('Write the notes.\n') },
+  });
 });

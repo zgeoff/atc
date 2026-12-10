@@ -206,7 +206,7 @@ test("it plans a headless turn with the entry's binary, env, model and sandbox",
     prompt: 'go',
   });
 
-  expect({ args: plan?.args.slice(4), env: plan?.env }).toStrictEqual({
+  expect({ args: plan?.args.slice(5), env: plan?.env }).toStrictEqual({
     args: [
       '/opt/codex/bin/codex',
       '--no-daemon',
@@ -250,7 +250,7 @@ test("it plans a headless turn with the entry's profile and config overrides bef
     resume: toAgentSessionID('0c1d2e3f-4a5b-4c6d-8e9f-a0b1c2d3e4f5'),
   });
 
-  expect(plan?.args.slice(4)).toStrictEqual([
+  expect(plan?.args.slice(5)).toStrictEqual([
     'codex',
     '--profile',
     'offline',
@@ -281,8 +281,13 @@ test("it plans a headless turn that bypasses approvals and the sandbox when the 
   expect(plan?.args).toContain('--dangerously-bypass-approvals-and-sandbox');
 });
 
-test('it advertises a codex model with the configured default and no effort', () => {
-  const config = parseConfig([CODEX_PLUGIN], { agents: { codex: { args: ['-m', 'gpt-a'] } } });
+test("it advertises a model, an open effort, skills and the two permission modes Codex honours, with the entry's own as defaults", () => {
+  const config = parseConfig([CODEX_PLUGIN], {
+    agents: {
+      codex: { args: ['-m', 'gpt-a'], effort: 'high', permissionMode: 'bypassPermissions' },
+    },
+  });
+
   const adapter = createCodexAdapter(getAgentEntry(config, 'codex'));
 
   expect(adapter.profile.spawnOptions).toStrictEqual({
@@ -295,13 +300,89 @@ test('it advertises a codex model with the configured default and no effort', ()
       note: 'A model name, passed as -m.',
     },
     effort: {
-      supported: false,
+      supported: true,
+      values: null,
+      examples: [
+        { value: 'low', resolvesTo: null },
+        { value: 'medium', resolvesTo: null },
+        { value: 'high', resolvesTo: null },
+      ],
+      default: 'high',
+      backendEffect: 'applied',
+      note: expect.any(String),
+    },
+    skills: {
+      supported: true,
       values: null,
       examples: [],
       default: null,
-      backendEffect: null,
-      note: 'Codex documents its reasoning effort levels as depending on the model, with no closed list, so atc does not pass one.',
+      backendEffect: 'applied',
+      note: expect.any(String),
     },
+    permissionMode: {
+      supported: true,
+      values: ['default', 'bypassPermissions'],
+      examples: [],
+      default: 'bypassPermissions',
+      backendEffect: 'applied',
+      note: expect.any(String),
+    },
+  });
+});
+
+test("it plans a terminal spawn with the session's model, effort and permission mode in place of the entry's", () => {
+  const config = parseConfig([CODEX_PLUGIN], {
+    agents: { codex: { args: ['-m', 'gpt-a', '--yolo'] } },
+  });
+
+  const plan = createCodexAdapter(getAgentEntry(config, 'codex')).planSpawn({
+    prompt: 'fix the bug',
+    resume: false,
+    model: 'gpt-b',
+    effort: 'high',
+    permissionMode: 'default',
+  });
+
+  expect(plan).toStrictEqual({
+    bin: 'codex',
+    args: ['--no-daemon', '-m', 'gpt-b', '-c', 'model_reasoning_effort="high"', 'fix the bug'],
+  });
+});
+
+test("it runs a terminal spawn with skills under a Codex home of the session's own, whose skills folder holds a copy of each", async () => {
+  const ctx = setupTest();
+  const skill = join(ctx.directory, 'release-notes');
+
+  mkdirSync(skill);
+  writeFileSync(join(skill, 'SKILL.md'), '---\nname: release-notes\n---\nWrite the notes.\n');
+
+  const adapter = createCodexAdapter(
+    getAgentEntry(parseConfig([CODEX_PLUGIN], {}), 'codex'),
+    undefined,
+    join(ctx.directory, 'owner'),
+    join(ctx.directory, 'state'),
+  );
+
+  const plan = adapter.planSpawn(
+    { prompt: '', resume: false, skills: [skill] },
+    toSessionID('s-1'),
+  );
+
+  const run = await runLocalCommand({
+    argv: [
+      plan.bin,
+      ...plan.args.slice(0, -2),
+      'sh',
+      '-c',
+      'cat "$CODEX_HOME/skills/release-notes/SKILL.md"',
+    ],
+    cwd: ctx.directory,
+  });
+
+  expect(run).toStrictEqual({
+    exitCode: 0,
+    stdout: '---\nname: release-notes\n---\nWrite the notes.\n',
+    stderr: '',
   });
 });
 
@@ -571,10 +652,51 @@ test('it selects no credential for an entry without auth', () => {
   expect(adapter.findAuthSelection()).toBeNull();
 });
 
-test('it plans no guest spawn of its own for an entry without auth', () => {
+test('it plans a guest spawn for an entry without auth as the terminal command, with no files', () => {
   const adapter = createCodexAdapter(getAgentEntry(parseConfig([CODEX_PLUGIN], {}), 'codex'));
 
-  expect(adapter.planGuestSpawn).toBeUndefined();
+  const plan = adapter.planGuestSpawn?.(
+    { prompt: 'go', resume: false, model: 'gpt-b' },
+    { atc: null, directory: '/home/guest/.atc/guest/sessions/s1' },
+  );
+
+  expect(plan).toStrictEqual({
+    bin: 'codex',
+    args: ['--no-daemon', '-m', 'gpt-b', 'go'],
+    files: {},
+  });
+});
+
+test("it plans a guest spawn with skills under a Codex home of the session's own in the guest, with a copy of each skill", () => {
+  const ctx = setupTest();
+  const skill = join(ctx.directory, 'release-notes');
+
+  mkdirSync(skill);
+  writeFileSync(join(skill, 'SKILL.md'), 'Write the notes.\n');
+
+  const adapter = createCodexAdapter(getAgentEntry(parseConfig([CODEX_PLUGIN], {}), 'codex'));
+
+  const plan = adapter.planGuestSpawn?.(
+    { prompt: '', resume: false, skills: [skill] },
+    { atc: null, directory: '/home/guest/.atc/guest/sessions/s1' },
+  );
+
+  expect(plan).toStrictEqual({
+    bin: 'sh',
+    args: [
+      '-c',
+      expect.any(String),
+      'sh',
+      'CODEX_HOME',
+      '/home/guest/.atc/guest/sessions/s1/codex-terminal-home',
+      '',
+      '/home/guest/.atc/guest/sessions/s1/atc-skills/skills',
+      '.codex',
+      'codex',
+      '--no-daemon',
+    ],
+    files: { 'atc-skills/skills/release-notes/SKILL.md': expect.anything() },
+  });
 });
 
 test('it plans a remote spawn with auth but without the broker as a local spawn with no files', () => {

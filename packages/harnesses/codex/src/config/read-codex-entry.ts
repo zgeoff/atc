@@ -19,6 +19,16 @@ export function readCodexEntry(args: CodexEntryArgs): AgentEntryRead {
   const entry = args.entry;
   const raw = args.raw['auth'];
 
+  // A Codex App Server runs every thread under the one Codex home it started with, so a session
+  // gets no skills of its own there.
+  if (entry.appServer === true && entry.skills !== undefined) {
+    return {
+      problems: [
+        'skills is not valid with appServer, since a Codex App Server gives no session a Codex home of its own',
+      ],
+    };
+  }
+
   if (raw === undefined) {
     return { entry, warnings: [] };
   }

@@ -1,4 +1,5 @@
 import type { TurnPlan, TurnRequest } from '@atc/plugin-api';
+import { SESSION_SKILLS_FOLDER, readSkillFiles } from '@atc/plugin-api';
 import { buildCodexSessionHomeLaunch } from './build-codex-session-home-launch';
 
 export interface CodexTurnTarget {
@@ -25,6 +26,11 @@ export function planCodexTurn(request: TurnRequest, target: CodexTurnTarget): Tu
   const model = request.model ?? target.model;
   const schemaPath = `${request.directory}/${OUTPUT_SCHEMA_FILE}`;
 
+  const isSandboxBypassed =
+    request.permissionMode === undefined
+      ? target.isSandboxBypassed
+      : request.permissionMode === 'bypassPermissions';
+
   const argv = [
     target.codexBin,
     ...target.args,
@@ -32,8 +38,11 @@ export function planCodexTurn(request: TurnRequest, target: CodexTurnTarget): Tu
     ...(request.resume === undefined ? [] : ['resume']),
     '--json',
     '--skip-git-repo-check',
-    ...buildSandboxArgs(target),
+    ...buildSandboxArgs(isSandboxBypassed, target.sandbox),
     ...(model === null ? [] : ['-m', model]),
+    ...(request.effort === undefined
+      ? []
+      : ['-c', `model_reasoning_effort=${JSON.stringify(request.effort)}`]),
     ...(request.outputSchema === undefined ? [] : ['--output-schema', schemaPath]),
     ...(request.resume === undefined ? [] : [request.resume]),
     '-',
@@ -41,6 +50,7 @@ export function planCodexTurn(request: TurnRequest, target: CodexTurnTarget): Tu
 
   const launch = buildCodexSessionHomeLaunch(
     `${request.directory}/${CODEX_SESSION_HOME_FOLDER}`,
+    `${request.directory}/${SESSION_SKILLS_FOLDER}/skills`,
     argv,
   );
 
@@ -49,19 +59,21 @@ export function planCodexTurn(request: TurnRequest, target: CodexTurnTarget): Tu
     args: launch.args,
     env: target.env,
     stdin: request.prompt,
-    files:
-      request.outputSchema === undefined
+    files: {
+      ...readSkillFiles(request.skills ?? []),
+      ...(request.outputSchema === undefined
         ? {}
-        : { [OUTPUT_SCHEMA_FILE]: JSON.stringify(request.outputSchema) },
+        : { [OUTPUT_SCHEMA_FILE]: JSON.stringify(request.outputSchema) }),
+    },
   };
 }
 
 const BYPASS_FLAG = '--dangerously-bypass-approvals-and-sandbox';
 
-function buildSandboxArgs(target: CodexTurnTarget): readonly string[] {
-  if (target.isSandboxBypassed) {
+function buildSandboxArgs(isSandboxBypassed: boolean, sandbox: string | null): readonly string[] {
+  if (isSandboxBypassed) {
     return [BYPASS_FLAG];
   }
 
-  return target.sandbox === null ? [] : ['-c', `sandbox_mode="${target.sandbox}"`];
+  return sandbox === null ? [] : ['-c', `sandbox_mode="${sandbox}"`];
 }

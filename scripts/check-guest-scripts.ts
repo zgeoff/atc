@@ -14,6 +14,7 @@ import {
 import {
   buildCodexGuestLaunch,
   buildCodexSessionHomeLaunch,
+  buildSessionHomeLaunch,
 } from '@atc/harness-codex/guest-scripts';
 import { GROK_GUEST_SCRIPTS } from '@atc/harness-grok/guest-scripts';
 import invariant from 'tiny-invariant';
@@ -112,10 +113,23 @@ function collectGuestScripts(): Record<string, string> {
       buildCodexGuestLaunch('/home/u/.atc/guest', 'auth-r1', ['codex', '--yolo']).args,
     ),
     buildCodexSessionHomeLaunch: getLaunchScript(
-      buildCodexSessionHomeLaunch('/home/u/.atc/guest/sessions/s1/codex-session-home', [
-        'codex',
-        'exec',
-      ]).args,
+      buildCodexSessionHomeLaunch(
+        '/home/u/.atc/guest/sessions/s1/codex-session-home',
+        '/home/u/.atc/guest/sessions/s1/atc-skills/skills',
+        ['codex', 'exec'],
+      ).args,
+    ),
+    buildSessionHomeLaunch: getLaunchScript(
+      buildSessionHomeLaunch(
+        {
+          variable: 'GROK_HOME',
+          defaultFolder: '.grok',
+          home: '/home/u/.atc/guest/sessions/s1/grok-terminal-home',
+          owner: null,
+          skills: '/home/u/.atc/guest/sessions/s1/atc-skills/skills',
+        },
+        ['grok', '--no-leader'],
+      ).args,
     ),
     buildScratchLaunch: getLaunchScript(
       buildScratchLaunch('/tmp/atc/sessions/s1/scratch', ['claude']).args,

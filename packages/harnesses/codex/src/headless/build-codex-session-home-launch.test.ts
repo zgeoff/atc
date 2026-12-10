@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, readlinkSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readlinkSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { buildCodexSessionHomeLaunch } from './build-codex-session-home-launch';
@@ -17,7 +17,12 @@ function setupTest() {
 
     // Runs a stand-in for codex that prints the Codex home it was started with.
     runLaunch: async (home: string, env: Record<string, string>) => {
-      const launch = buildCodexSessionHomeLaunch(home, ['sh', '-c', 'printf %s "$CODEX_HOME"']);
+      const launch = buildCodexSessionHomeLaunch(home, join(directory, 'atc-skills', 'skills'), [
+        'sh',
+        '-c',
+        'printf %s "$CODEX_HOME"',
+      ]);
+
       const ran = Bun.spawn([launch.bin, ...launch.args], { env, stdout: 'pipe' });
 
       const [stdout, exitCode] = await Promise.all([new Response(ran.stdout).text(), ran.exited]);
@@ -101,4 +106,34 @@ test("it links each of the owner's profile files, so a turn's --profile finds it
     readlinkSync(join(home, 'offline.config.toml')),
     readlinkSync(join(home, 'review.config.toml')),
   ]).toStrictEqual([join(ctx.owner, 'offline.config.toml'), join(ctx.owner, 'review.config.toml')]);
+});
+
+test("it links the session's skills and the owner's into a skills folder of the session's own, the session's skill winning a shared name", async () => {
+  const ctx = setupTest();
+  const home = join(ctx.directory, 'sessions', 's1', 'codex-session-home');
+
+  for (const skill of [
+    join(ctx.directory, 'atc-skills', 'skills', 'release-notes'),
+    join(ctx.directory, 'atc-skills', 'skills', 'lint-fix'),
+    join(ctx.owner, 'skills', 'lint-fix'),
+    join(ctx.owner, 'skills', 'changelog'),
+  ]) {
+    mkdirSync(skill, { recursive: true });
+  }
+
+  await ctx.runLaunch(home, { PATH: process.env['PATH'] ?? '', CODEX_HOME: ctx.owner });
+
+  expect({
+    links: ['release-notes', 'lint-fix', 'changelog'].map((name) =>
+      readlinkSync(join(home, 'skills', name)),
+    ),
+    owner: readdirSync(join(ctx.owner, 'skills')).toSorted(),
+  }).toStrictEqual({
+    links: [
+      join(ctx.directory, 'atc-skills', 'skills', 'release-notes'),
+      join(ctx.directory, 'atc-skills', 'skills', 'lint-fix'),
+      join(ctx.owner, 'skills', 'changelog'),
+    ],
+    owner: ['changelog', 'lint-fix'],
+  });
 });
