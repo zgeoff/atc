@@ -240,7 +240,8 @@ export function createClaudeAdapter(
     const atcArgv = opts.atcMCP === true ? argv : null;
     const takesMCP = mcpServers.length > 0 || atcArgv !== null;
     const mcpPath = `${revisionFolder}/mcp.json`;
-    const mcpArgs = takesMCP ? ['--mcp-config', `${directory}/${mcpPath}`] : [];
+    const mcpConfig = takesMCP ? `${directory}/${mcpPath}` : null;
+    const mcpArgs = mcpConfig === null ? [] : ['--mcp-config', mcpConfig];
     const bundleKey = randomUUID();
     const scratch = `${directory}/${SESSION_SCRATCH_FOLDER}`;
 
@@ -261,6 +262,7 @@ export function createClaudeAdapter(
     const paths = {
       settings: `${directory}/${settingsPath}`,
       pluginDir: `${directory}/atc-bridge`,
+      mcpConfig,
     };
 
     const launch = buildClaudeGuestLaunch(
@@ -346,8 +348,8 @@ export function createClaudeAdapter(
     const command = launchCommand.command;
     const scratch = `${guest.directory}/${SESSION_SCRATCH_FOLDER}`;
     const atcArgv = opts.atcMCP === true ? argv : null;
-    const mcpArgs = atcArgv === null ? [] : ['--mcp-config', `${guest.directory}/mcp.json`];
-    const paths = buildGuestCommandPaths(guest.directory);
+    const paths = buildGuestCommandPaths(guest.directory, atcArgv);
+    const mcpArgs = paths.mcpConfig === null ? [] : ['--mcp-config', paths.mcpConfig];
 
     const launch = buildClaudeGuestLaunch(
       guest.directory,
@@ -402,8 +404,8 @@ export function createClaudeAdapter(
 
     const scratch = `${guest.directory}/${SESSION_SCRATCH_FOLDER}`;
     const atcArgv = opts.atcMCP === true ? argv : null;
-    const mcpArgs = atcArgv === null ? [] : ['--mcp-config', `${guest.directory}/mcp.json`];
-    const paths = buildGuestCommandPaths(guest.directory);
+    const paths = buildGuestCommandPaths(guest.directory, atcArgv);
+    const mcpArgs = paths.mcpConfig === null ? [] : ['--mcp-config', paths.mcpConfig];
 
     const launch = buildScratchLaunch(
       scratch,
@@ -556,6 +558,13 @@ export function createClaudeAdapter(
   };
 }
 
-function buildGuestCommandPaths(directory: string): ClaudeGuestCommandPaths {
-  return { settings: buildGuestSettingsPath(directory), pluginDir: `${directory}/atc-bridge` };
+function buildGuestCommandPaths(
+  directory: string,
+  atcArgv: readonly string[] | null,
+): ClaudeGuestCommandPaths {
+  return {
+    settings: buildGuestSettingsPath(directory),
+    pluginDir: `${directory}/atc-bridge`,
+    mcpConfig: atcArgv === null ? null : `${directory}/mcp.json`,
+  };
 }

@@ -13,6 +13,8 @@ export interface ClaudeTurnTarget {
 
   // The entry's own tool inventory, which a spawn's tools replace.
   readonly tools?: readonly string[] | undefined;
+
+  readonly mcpConfig?: string;
 }
 
 const PERMISSION_MODES = new Set([
@@ -28,8 +30,8 @@ export function planClaudeTurn(request: TurnRequest, target: ClaudeTurnTarget): 
   const tools = request.tools ?? target.tools;
   const pluginDirs = [...new Set([...target.pluginDirs, ...(request.pluginDirs ?? [])])];
 
-  // --plugin-dir and --tools take every value up to the next flag, so each value list ends at a
-  // flag, and the prompt goes on stdin.
+  // --mcp-config, --plugin-dir and --tools take every value up to the next flag, so each value
+  // list ends at a flag, and the prompt goes on stdin.
   return {
     bin: target.claudeBin,
     args: [
@@ -46,6 +48,7 @@ export function planClaudeTurn(request: TurnRequest, target: ClaudeTurnTarget): 
       ...(PERMISSION_MODES.has(target.permissionMode)
         ? ['--permission-mode', target.permissionMode]
         : []),
+      ...(target.mcpConfig === undefined ? [] : ['--mcp-config', target.mcpConfig]),
       '--settings',
       target.settings,
       '--tools',

@@ -1,5 +1,5 @@
 import { createStepTimer } from '@atc/core';
-import type { GuestPaths, HarnessSpec } from '@atc/plugin-api';
+import type { GuestPaths, HarnessSpec, ProcessSpec } from '@atc/plugin-api';
 import { AtcError } from '@atcx/contract/light';
 import type { AuthSetup } from '../auth/create-auth-setup';
 import type { HarnessAuthSetup } from '../auth/types';
@@ -10,9 +10,9 @@ import type { SessionCallbacks } from './session-callbacks';
 
 interface TurnHostDeps {
   readonly registry: Pick<SessionRegistry, 'findSessionAdapter' | 'requireExecution'>;
-  readonly harnesses: Pick<SessionHarnesses, 'withHostReadying'>;
+  readonly harnesses: Pick<SessionHarnesses, 'withHostReadying' | 'mintBridgeBinding'>;
   readonly auth: Pick<AuthSetup, 'buildBrokerSpec' | 'resolveHarnessAuth' | 'setupHarnessOnHost'>;
-  readonly callbacks: Pick<SessionCallbacks, 'now'>;
+  readonly callbacks: Pick<SessionCallbacks, 'now' | 'onRelay'>;
 }
 
 export interface TurnHost {
@@ -22,6 +22,10 @@ export interface TurnHost {
   readonly env: Readonly<Record<string, string>>;
 
   readonly broker: Pick<HarnessSpec, 'requireBroker' | 'admit'>;
+
+  // The turn's hooks and atc MCP connections reach the daemon through the host, under a binding
+  // the turn's start takes, as a terminal start does.
+  readonly relay: NonNullable<ProcessSpec['relay']>;
 }
 
 // A turn on a remote host readies the host through the guest setup a terminal launch uses, so each
@@ -72,9 +76,24 @@ export async function setupTurnHost(deps: TurnHostDeps, session: Session): Promi
     throw new Error(`the host of session ${session.id} readied with no guest paths`);
   }
 
+  const binding = deps.harnesses.mintBridgeBinding(
+    session.id,
+    session.target,
+    session.targetIdentity,
+    session.hostKey,
+  );
+
+  session.bridgeEpoch = binding.epoch;
+
   return {
     guest,
     env: setup.plan.env,
     broker: deps.auth.buildBrokerSpec(session.hostKey, setup.plan.admission),
+    relay: {
+      session: session.id,
+      onRelay: (relay) => {
+        deps.callbacks.onRelay(binding, relay);
+      },
+    },
   };
 }

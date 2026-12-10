@@ -1594,6 +1594,57 @@ test("it starts no turn's process killed after its ticket arrives and before the
   });
 });
 
+test("it starts a turn's process that relays hooks with the session's guest reporter socket, and stops listening there once it ends", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await provider.prepareHost({ host: 's1', daemonID: 'd1' });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const lines: string[] = [];
+
+  const turn = provider.startProcess({
+    host: 's1',
+    bin: 'sh',
+    args: ['-c', 'echo "$ATC_SOCKET"'],
+    cwd: ctx.directory,
+    env: { ATC_SOCKET: '/run/atc/reporter.sock' },
+    withheldEnv: [],
+    stdin: '',
+    relay: { session: 's1', onRelay: () => {} },
+  });
+
+  turn.onLine((line) => {
+    lines.push(line);
+  });
+
+  const exit = await turn.exited;
+
+  const socket = join(ctx.directory, 'g', 'run', 's1.sock');
+
+  expect({
+    exit,
+    lines,
+    reverse: ctx.port.calls.filter((call) => call.startsWith('reverse ')),
+    listening: existsSync(socket),
+  }).toStrictEqual({
+    exit: { exitCode: 0 },
+    lines: [socket],
+    reverse: [`reverse atc-s1 ${socket}`],
+    listening: false,
+  });
+});
+
 test("it starts no turn's process whose admission refuses, and ends the turn with no exit code", async () => {
   const ctx = setupTest();
 

@@ -2,7 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
-import type { LaunchTicket } from '@atc/plugin-api';
+import type { HarnessRelay, LaunchTicket } from '@atc/plugin-api';
 import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import type { AdapterEvent } from '@atc/protocol';
@@ -16,6 +16,7 @@ import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { createRuntimeAuthBinder } from '../auth/create-runtime-auth-binder';
+import type { BridgeBinding } from '../auth/is-binding-current';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
 import { buildStubBrokeredGatewayAdapter } from '../test-utils/build-stub-brokered-gateway-adapter';
 import { buildStubCredentialBroker } from '../test-utils/build-stub-credential-broker';
@@ -49,6 +50,7 @@ async function setupTest() {
   const runtimes = new Map<SessionID, SessionRuntime>();
 
   const output: string[] = [];
+  const relays: { binding: BridgeBinding; relay: HarnessRelay }[] = [];
 
   // A held write keeps every file write from landing until the test releases it.
   let fileWriteGate = Promise.resolve();
@@ -92,7 +94,7 @@ async function setupTest() {
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),
     adapters: [
-      { ...buildStubHarnessAdapter(), headless: headless.headless },
+      { ...buildStubHarnessAdapter(), headless: headless.headless, takesAtcMCP: true },
       { ...buildStubBrokeredGatewayAdapter(), headless: headless.headless },
     ],
     targets: [
@@ -120,6 +122,9 @@ async function setupTest() {
       },
       onOutput: (_session, data) => {
         output.push(data);
+      },
+      onRelay: (binding, relay) => {
+        relays.push({ binding, relay });
       },
     },
   });
@@ -159,6 +164,7 @@ async function setupTest() {
     onEnded,
     runtimes,
     output,
+    relays,
     logged: recorder.lines,
     fileWrites: localProvider.transfers,
     remoteFileWrites: remoteProvider.transfers,
@@ -1869,4 +1875,77 @@ test("it starts a turn on a host that takes its credential from the broker under
     token: 'broker-placeholder',
     revision: 1,
   });
+});
+
+test("it hands a remote turn's relayed connections to the daemon under a binding that the turn's start made current", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    target: 'box',
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const turn = await ctx.headless.waitForTurn(0);
+
+  const relay: HarnessRelay = {
+    onLine: () => {},
+    onClose: () => {},
+    onEnd: () => {},
+    writeLine: () => Promise.resolve(),
+    close: () => {},
+  };
+
+  turn.spec.relay?.onRelay(relay);
+  const current = ctx.manager.sessions.find((x) => x.id === session.id);
+
+  invariant(current !== undefined, 'expected the session listed');
+
+  expect({
+    session: turn.spec.relay?.session,
+    relays: ctx.relays,
+  }).toStrictEqual({
+    session: session.id,
+    relays: [
+      {
+        binding: {
+          sessionID: session.id,
+          target: 'box',
+          targetIdentity: 'remote:test',
+          hostKey: session.hostKey,
+          epoch: current.bridgeEpoch,
+        },
+        relay,
+      },
+    ],
+  });
+});
+
+test('it plans a remote turn of a session with atc access to reach atc through the MCP server of its guest', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    target: 'box',
+    atcAccess: ['read'],
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const turn = await ctx.headless.waitForTurn(0);
+
+  expect(turn.request.atcMCP).toBeTrue();
 });

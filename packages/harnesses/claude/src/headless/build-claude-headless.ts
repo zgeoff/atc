@@ -52,7 +52,11 @@ function planGuestTurn(
   guest: NonNullable<TurnRequest['guest']>,
 ): TurnPlan {
   const launch = target.planGuestLaunch(
-    { prompt: request.prompt, resume: request.resume ?? false },
+    {
+      prompt: request.prompt,
+      resume: request.resume ?? false,
+      ...(request.atcMCP === true ? { atcMCP: true } : {}),
+    },
     guest,
     (paths) => {
       const turn = planClaudeTurn(request, {
@@ -61,6 +65,7 @@ function planGuestTurn(
         pluginDirs: [],
         settings: paths.settings,
         pluginDir: paths.pluginDir,
+        ...(paths.mcpConfig === null ? {} : { mcpConfig: paths.mcpConfig }),
       });
 
       return [turn.bin, ...turn.args];

@@ -1,5 +1,6 @@
 import { createLineFeed } from '@atc/core';
 import type { LaunchTicket, ProcessHandle, ProcessSpec } from '@atc/plugin-api';
+import { buildSessionEnv } from '@atc/protocol/session';
 import { buildGuestEnv } from '../guest-atc/build-guest-env';
 import { buildHomeRelativeCommand } from '../guest-atc/build-home-relative-command';
 import type { ImpHost } from '../port/imp-host';
@@ -7,32 +8,54 @@ import type { ImpCommandRun, ImpPort } from '../port/imp-port';
 
 type ImpRunEnd = Awaited<ImpCommandRun['ended']>;
 
+interface ProcessReporter {
+  readonly path: string;
+  readonly outbox: string;
+  readonly listening: Promise<void>;
+  readonly stop: () => void;
+}
+
+interface ImpProcessOptions {
+  readonly dropSysAdmin: boolean;
+  readonly openReporter: (relay: NonNullable<ProcessSpec['relay']>) => ProcessReporter;
+}
+
 // A running turn counts as a harness, so a sleep that checks for idle refuses while it runs. The
 // lease stays when it ends, since the headless session that ran it still holds the imp.
 export function startImpProcess(
   port: Pick<ImpPort, 'startCommand'>,
   host: ImpHost,
   spec: ProcessSpec,
-  dropSysAdmin: boolean,
+  options: ImpProcessOptions,
 ): ProcessHandle {
   const command = buildHomeRelativeCommand([spec.bin, ...spec.args], spec.cwd);
   const feed = createLineFeed();
-  const state: { run: ImpCommandRun | null; isKilled: boolean } = { run: null, isKilled: false };
 
-  const startCommand = (gate?: () => boolean): ImpCommandRun =>
-    port.startCommand(
+  const state: { run: ImpCommandRun | null; isKilled: boolean; reporter: ProcessReporter | null } =
+    { run: null, isKilled: false, reporter: null };
+
+  const startCommand = (gate?: () => boolean): ImpCommandRun => {
+    const reporter = state.reporter;
+
+    return port.startCommand(
       host.name,
       {
         argv: command.argv,
         cwd: command.cwd,
-        env: buildGuestEnv(spec.env),
+        env: {
+          ...buildGuestEnv(spec.env),
+          ...(reporter === null
+            ? {}
+            : buildSessionEnv({ socket: reporter.path, bridge: true, outbox: reporter.outbox })),
+        },
         stdin: new TextEncoder().encode(spec.stdin),
         ...(spec.requireBroker === true ? { require: ['broker'] } : {}),
-        ...(dropSysAdmin ? { dropSysAdmin: true } : {}),
+        ...(options.dropSysAdmin ? { dropSysAdmin: true } : {}),
       },
       feed.write,
       gate,
     );
+  };
 
   // The ticket is checked at the connection's first send, after impd's client has checked its
   // features, so a revoke or a rebind that comes while the connection opens stops it unsent.
@@ -92,23 +115,46 @@ export function startImpProcess(
 
   const logRefusal = (error: unknown): void => {
     host.log?.(
-      `atc could not admit a headless turn's process on imp ${host.name}: ${error instanceof Error ? error.message : String(error)}`,
+      `atc could not admit a headless turn's process on imp ${host.name}: ${formatError(error)}`,
     );
   };
 
-  const waitForExit = async (): Promise<{ exitCode: number | null }> => {
-    host.harnesses += 1;
+  // The process's hooks reach the daemon only once the guest socket listens, so it starts after.
+  const runToEnd = async (): Promise<ImpRunEnd> => {
+    const reporter = state.reporter;
 
-    let ended: ImpRunEnd;
+    if (reporter !== null) {
+      try {
+        await reporter.listening;
+      } catch (error) {
+        host.log?.(
+          `atc could not listen for a headless turn's hooks on imp ${host.name}: ${formatError(error)}`,
+        );
+
+        return { kind: 'exit', code: null };
+      }
+    }
+
+    if (state.isKilled) {
+      return { kind: 'exit', code: null };
+    }
 
     if (spec.admit === undefined) {
       state.run = startCommand();
 
-      ended = await state.run.ended;
-    } else {
-      ended = await startAdmitted(spec.admit);
+      return state.run.ended;
     }
 
+    return startAdmitted(spec.admit);
+  };
+
+  const waitForExit = async (): Promise<{ exitCode: number | null }> => {
+    host.harnesses += 1;
+    state.reporter = spec.relay === undefined ? null : options.openReporter(spec.relay);
+
+    const ended = await runToEnd();
+
+    state.reporter?.stop();
     feed.end();
 
     host.harnesses -= 1;
@@ -134,4 +180,8 @@ export function startImpProcess(
     },
     exited: waitForExit(),
   };
+}
+
+function formatError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }

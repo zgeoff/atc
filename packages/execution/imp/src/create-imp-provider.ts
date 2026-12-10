@@ -323,7 +323,7 @@ export function createImpProvider(
     guestATC.removeImageVersion(name);
   };
 
-  const openHostReporter = (host: ImpHost, spec: HarnessSpec) => {
+  const openHostReporter = (host: ImpHost, spec: Pick<HarnessSpec, 'session' | 'onRelay'>) => {
     invariant(guest !== null, 'the imp provider opens a reporter only after a readying');
 
     return openReporter({ port, guestDir: guest.directory, reconnectDelaysMs }, host, spec);
@@ -502,8 +502,14 @@ export function createImpProvider(
       );
     },
 
-    startProcess: (spec) =>
-      startImpProcess(port, getHost(spec.host), spec, target.dropSysAdmin === true),
+    startProcess: (spec) => {
+      const host = getHost(spec.host);
+
+      return startImpProcess(port, host, spec, {
+        dropSysAdmin: target.dropSysAdmin === true,
+        openReporter: (relay) => openHostReporter(host, relay),
+      });
+    },
 
     transferArchive: async (archive, archiveDirectory, host) => {
       // The archive crosses the network, so it goes gzipped: the imp-base image ships gzip and

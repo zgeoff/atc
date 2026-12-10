@@ -208,6 +208,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     ...(session.pluginDirs === undefined ? {} : { pluginDirs: session.pluginDirs }),
     ...(session.tools === undefined ? {} : { tools: session.tools }),
     ...(session.outputSchema === undefined ? {} : { outputSchema: session.outputSchema }),
+    ...(session.atcAccess === undefined ? {} : { atcMCP: true }),
     ...(session.agentSessionID === undefined || session.priorTotals === undefined
       ? {}
       : { priorTotals: session.priorTotals }),
@@ -260,6 +261,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       withheldEnv: session.withheldEnv,
       stdin: plan.stdin,
       ...turnHost?.broker,
+      ...(turnHost === null ? {} : { relay: turnHost.relay }),
     });
 
     turnProcess.onLine((line) => {

@@ -338,7 +338,8 @@ terminal launch there uses, as an adopt does. Claude's plan for that turn wraps 
 guest's terminal launch, so it signs in the same way, and carries the settings file and the mod in
 its files, which the daemon writes into the session's guest folder before the process starts. The
 turn's process takes the terminal plan's environment with its own laid over it, and starts only once
-the host's binding admits it.
+the host's binding admits it. Each turn's start takes a new bridge binding, as a terminal start
+does, and the host relays the process's hook reports and atc MCP connections to the daemon under it.
 
 A headless run has no terminal hooks, so the daemon writes its turn events to the trail itself: a
 working event when the run starts, then a done or an error event when it ends. Hook reports that

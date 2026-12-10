@@ -673,6 +673,143 @@ test("it runs a subscription headless turn on a guest through the guest's sign-i
   });
 });
 
+test("it runs a subscription headless turn on a guest with the entry's MCP servers in an MCP config of its binding revision", () => {
+  const ctx = setupTest();
+
+  const config = parseConfig([CLAUDE_PLUGIN], {
+    authProfiles: {
+      claude: {
+        secret: 'claude-setup-token',
+        host: 'api.anthropic.com',
+        header: 'authorization',
+        scheme: 'bearer',
+      },
+      linear: {
+        secret: 'linear-agents',
+        host: 'mcp.linear.app',
+        header: 'authorization',
+        scheme: 'bearer',
+      },
+    },
+    agents: {
+      claude: {
+        auth: {
+          profiles: ['claude', 'linear'],
+          mcpServers: { linear: { url: 'https://mcp.linear.app/mcp', profile: 'linear' } },
+        },
+      },
+    },
+  });
+
+  const adapter = createClaudeAdapter(
+    getAgentEntry(config, 'claude'),
+    config,
+    buildMockHostServices(),
+    { homeDir: join(ctx.directory, 'home') },
+  );
+
+  const plan = adapter.headless?.planTurn({
+    cwd: '/work/widgets',
+    directory: '/tmp/atc/sessions/s1',
+    guest: {
+      atc: '/opt/atc/bin/atc',
+      directory: '/tmp/atc/sessions/s1',
+      auth: {
+        revision: 3,
+        env: { CLAUDE_CODE_OAUTH_TOKEN: 'broker-placeholder' },
+        profileEnv: {},
+      },
+    },
+    prompt: 'go',
+  });
+
+  invariant(plan !== undefined, 'expected a headless capability');
+
+  const mcpConfig = plan.files['auth-r3/mcp.json'];
+
+  invariant(typeof mcpConfig === 'string', 'expected the revision MCP config file');
+
+  expect({
+    args: plan.args.slice(plan.args.indexOf('claude')),
+    mcpConfig: JSON.parse(mcpConfig),
+  }).toStrictEqual({
+    args: [
+      'claude',
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--permission-mode',
+      'auto',
+      '--mcp-config',
+      '/tmp/atc/sessions/s1/auth-r3/mcp.json',
+      '--settings',
+      '/tmp/atc/sessions/s1/auth-r3/settings.json',
+      '--tools',
+      'default',
+      '--plugin-dir',
+      '/tmp/atc/sessions/s1/atc-bridge',
+    ],
+    mcpConfig: {
+      mcpServers: {
+        linear: {
+          type: 'http',
+          url: 'https://mcp.linear.app/mcp',
+          headers: { authorization: 'Bearer broker-placeholder' },
+        },
+      },
+    },
+  });
+});
+
+test('it runs a headless turn with atc access on a guest with the guest atc as its MCP server', () => {
+  const config = parseConfig([CLAUDE_PLUGIN], {});
+
+  const adapter = createClaudeAdapter(
+    getAgentEntry(config, 'claude'),
+    config,
+    buildMockHostServices(),
+  );
+
+  const plan = adapter.headless?.planTurn({
+    cwd: '/work/widgets',
+    directory: '/tmp/atc/sessions/s1',
+    guest: { atc: '/opt/atc/bin/atc', directory: '/tmp/atc/sessions/s1' },
+    atcMCP: true,
+    prompt: 'go',
+  });
+
+  invariant(plan !== undefined, 'expected a headless capability');
+
+  expect({
+    args: plan.args.slice(plan.args.indexOf('claude')),
+    mcpConfig: plan.files['mcp.json'],
+  }).toStrictEqual({
+    args: [
+      'claude',
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--permission-mode',
+      'auto',
+      '--mcp-config',
+      '/tmp/atc/sessions/s1/mcp.json',
+      '--settings',
+      '/tmp/atc/sessions/s1/settings.json',
+      '--tools',
+      'default',
+      '--plugin-dir',
+      '/tmp/atc/sessions/s1/atc-bridge',
+    ],
+    mcpConfig: JSON.stringify(
+      { mcpServers: { atc: { type: 'stdio', command: '/opt/atc/bin/atc', args: ['mcp'] } } },
+      null,
+      2,
+    ),
+  });
+});
+
 test('it refuses a headless turn on a guest with no atc for its hooks', () => {
   const config = parseConfig([CLAUDE_PLUGIN], {});
 

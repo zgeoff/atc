@@ -204,6 +204,9 @@ export interface TurnRequest {
   // The session's guest layout and auth, as a guest spawn gets them, for a turn on a remote host.
   readonly guest?: GuestPaths;
 
+  // The session reaches atc through the guest's atc MCP server, as its terminal launch would.
+  readonly atcMCP?: boolean;
+
   readonly prompt: string;
   readonly resume?: AgentSessionID;
 

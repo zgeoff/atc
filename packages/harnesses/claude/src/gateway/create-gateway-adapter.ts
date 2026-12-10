@@ -296,7 +296,8 @@ export function createGatewayAdapter(
     const settingsPath = `${revisionFolder}/settings.json`;
     const atcArgv = opts.atcMCP === true ? argv : null;
     const mcpPath = `${revisionFolder}/mcp.json`;
-    const mcpArgs = atcArgv === null ? [] : ['--mcp-config', `${guest.directory}/${mcpPath}`];
+    const mcpConfig = atcArgv === null ? null : `${guest.directory}/${mcpPath}`;
+    const mcpArgs = mcpConfig === null ? [] : ['--mcp-config', mcpConfig];
 
     const settings = buildHookSettings(
       {
@@ -327,6 +328,7 @@ export function createGatewayAdapter(
     const paths = {
       settings: `${guest.directory}/${settingsPath}`,
       pluginDir: `${guest.directory}/atc-bridge`,
+      mcpConfig,
     };
 
     const launch = buildClaudeGuestLaunch(
