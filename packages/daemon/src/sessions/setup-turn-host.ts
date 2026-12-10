@@ -1,7 +1,6 @@
 import { createStepTimer } from '@atc/core';
 import type { GuestPaths, HarnessSpec } from '@atc/plugin-api';
 import { AtcError } from '@atcx/contract/light';
-import invariant from 'tiny-invariant';
 import type { AuthSetup } from '../auth/create-auth-setup';
 import type { HarnessAuthSetup } from '../auth/types';
 import type { SessionHarnesses } from './create-session-harnesses';
@@ -67,10 +66,14 @@ export async function setupTurnHost(deps: TurnHostDeps, session: Session): Promi
     }),
   );
 
-  invariant(setup.guest !== null, 'a remote host setup plans its guest paths');
+  const guest = setup.guest;
+
+  if (guest === null) {
+    throw new Error(`the host of session ${session.id} readied with no guest paths`);
+  }
 
   return {
-    guest: setup.guest,
+    guest,
     env: setup.plan.env,
     broker: deps.auth.buildBrokerSpec(session.hostKey, setup.plan.admission),
   };
