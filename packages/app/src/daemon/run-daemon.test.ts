@@ -18,6 +18,7 @@ import type { TestDaemonConfig } from '@atc/daemon/test-utils/start-test-daemon'
 import { createStubExecutionProvider } from '@atc/execution-local/test-utils/create-stub-execution-provider';
 import { createStubSoftKillProvider } from '@atc/execution-local/test-utils/create-stub-soft-kill-provider';
 import { createClaudeAdapter } from '@atc/harness-claude';
+import { buildRecordedClaudeStream } from '@atc/harness-claude/test-utils/build-recorded-claude-stream';
 import { createCodexAdapter } from '@atc/harness-codex';
 import type { AgentAdapter } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
@@ -35,6 +36,7 @@ import { readOnlyEffectRef } from '@atc/store/test-utils/read-only-effect-ref';
 import { toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
 import type { DaemonEvent } from '@atcx/contract';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
+import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { startStubAgentDaemon } from '../test-utils/start-stub-agent-daemon';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
@@ -57,6 +59,22 @@ function setupTest() {
         },
       }),
     startStubDaemon: () => startStubAgentDaemon(),
+    startClaudeDaemon: (claudeBin: string) =>
+      startTestDaemon({
+        prefix: 'atc-headless-claude-',
+        options: (paths) => ({
+          adapter: createClaudeAdapter(
+            buildMockAgentEntry({ id: 'claude', bin: claudeBin }),
+            { authProfiles: new Map() },
+            buildMockHostServices(),
+            {
+              stateDir: join(paths.directory, 'state'),
+              homeDir: join(paths.directory, 'home'),
+              bridgeTarget: join(paths.directory, 'atc-bridge'),
+            },
+          ),
+        }),
+      }),
     startGrokStubDaemon: () =>
       startStubAgentDaemon({
         agents: (bins) => ({ claude: { bin: bins.claude }, grok: { bin: bins.grok } }),
@@ -3214,4 +3232,66 @@ test("it exports a Codex session's archived and compressed rollout log", async (
   const names = await ctx.listArchive(daemon.directory, exported);
 
   expect(names).toStrictEqual([`rollout-2026-12-04T10-00-00-${agent}.jsonl.zst`]);
+});
+
+test('it ends a headless Claude turn on the local target with the structured output and usage its process printed', async () => {
+  const ctx = setupTest();
+  const bin = createTempDir('atc-headless-claude-bin-');
+  const streamPath = join(bin.path, 'stream.jsonl');
+
+  writeFileSync(streamPath, `${buildRecordedClaudeStream('result').join('\n')}\n`);
+
+  const claude = createStubBin(bin.path, 'claude', {
+    script: `#!/bin/sh\ncat > /dev/null\ncat '${streamPath}'\n`,
+  });
+
+  const daemon = await ctx.startClaudeDaemon(claude.path);
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    mode: 'headless',
+    prompt: 'what is two plus two',
+    outputSchema: {
+      type: 'object',
+      properties: { answer: { type: 'number' } },
+      required: ['answer'],
+    },
+  });
+
+  const session = getString(getRecord(spawned, 'session'), 'id');
+
+  const got = await waitFor(async () => {
+    const answer = await daemon.client.sendRequest('session.get', { session, turn: 1 });
+
+    expect(getRecord(answer, 'turn')['state']).toBe('ended');
+
+    return answer;
+  });
+
+  expect(getRecord(got, 'turn')['end']).toStrictEqual({
+    kind: 'result',
+    result: '{"answer":4}',
+    output: { answer: 4 },
+    usage: {
+      inputTokens: 2,
+      outputTokens: 52,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 120_857,
+      costUsd: 0.120988,
+      turns: 2,
+      durationMs: expect.any(Number),
+      models: {
+        'claude-haiku-5-5': {
+          inputTokens: 2,
+          outputTokens: 52,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 120_857,
+          costUsd: 0.120988,
+          turns: null,
+          durationMs: expect.any(Number),
+          models: {},
+        },
+      },
+    },
+  });
 });
