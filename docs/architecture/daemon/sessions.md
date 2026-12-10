@@ -327,7 +327,9 @@ for a turn after the first, and a reader that turns each line the command prints
 agent session id, its output for the session's screen, a conversation reset, or its end. The daemon
 starts the command through the target provider's `startProcess`, with the session's environment and
 the prompt on standard input, and feeds each output line to the reader. The next queued turn starts
-once the previous turn's process has exited.
+once the previous turn's process has exited. When Claude's capability plans its first turn, it
+writes the hook settings file and the `atc-bridge` folder into atc's state folder, once per adapter,
+as Claude's terminal launch plan does.
 
 A headless run has no terminal hooks, so the daemon writes its turn events to the trail itself: a
 working event when the run starts, then a done or an error event when it ends. Hook reports that
