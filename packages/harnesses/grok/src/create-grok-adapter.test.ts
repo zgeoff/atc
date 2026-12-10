@@ -11,6 +11,7 @@ import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { createGrokAdapter } from './create-grok-adapter';
 import { GROK_PLUGIN } from './grok-plugin';
+import { GROK_HOME_LAUNCH_SCRIPT } from './headless/grok-home-launch-script';
 
 function setupTest() {
   const temporaryDirectory = createTempDir('atc-grok-home-');
@@ -257,12 +258,6 @@ test('it refuses inbox messages', () => {
   expect(adapter.takesMessages).toBeFalse();
 });
 
-test('it runs no headless turns, so a session of it cannot be ejected', () => {
-  const adapter = createGrokAdapter(getAgentEntry(parseConfig([GROK_PLUGIN], {}), 'grok'));
-
-  expect(adapter.headless).toBeNull();
-});
-
 test('it takes neither a model nor an effort from a spawn', () => {
   const adapter = createGrokAdapter(getAgentEntry(parseConfig([GROK_PLUGIN], {}), 'grok'));
 
@@ -283,5 +278,45 @@ test('it takes neither a model nor an effort from a spawn', () => {
       backendEffect: null,
       note: 'atc does not pass this option to Grok.',
     },
+  });
+});
+
+test("it plans a headless turn with the entry's args, in a home that links the adapter's Grok home when the spawn read none", () => {
+  const config = parseConfig([GROK_PLUGIN], {
+    agents: {
+      grok: { args: ['--sandbox', 'read-only', '--disallowed-tools', 'run_terminal_cmd'] },
+    },
+  });
+
+  const adapter = createGrokAdapter(getAgentEntry(config, 'grok'), '/home/dev/.grok');
+
+  invariant(adapter.headless !== null);
+
+  const plan = adapter.headless.planTurn({
+    cwd: '/work/widgets',
+    prompt: 'keep going',
+    directory: '/state/sessions/s-1',
+  });
+
+  expect(plan).toStrictEqual({
+    bin: 'sh',
+    args: [
+      '-c',
+      GROK_HOME_LAUNCH_SCRIPT,
+      'sh',
+      '/state/sessions/s-1/grok-home',
+      '/home/dev/.grok',
+      'grok',
+      '--sandbox',
+      'read-only',
+      '--disallowed-tools',
+      'run_terminal_cmd',
+      '-p',
+      '--output-format',
+      'streaming-messages-json',
+    ],
+    env: { GROK_HOME: '/state/sessions/s-1/grok-home' },
+    stdin: 'keep going',
+    files: {},
   });
 });

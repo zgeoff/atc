@@ -209,6 +209,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     ...(session.tools === undefined ? {} : { tools: session.tools }),
     ...(session.outputSchema === undefined ? {} : { outputSchema: session.outputSchema }),
     ...(session.atcAccess === undefined ? {} : { atcMCP: true }),
+    ...(session.agentHome === undefined ? {} : { agentHome: session.agentHome }),
     ...(session.agentSessionID === undefined || session.priorTotals === undefined
       ? {}
       : { priorTotals: session.priorTotals }),

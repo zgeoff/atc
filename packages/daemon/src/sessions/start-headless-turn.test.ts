@@ -273,6 +273,34 @@ test("it plans a turn that resumes the session's agent session, and starts its p
   ]);
 });
 
+test('it plans a turn with the agent home the session read at its spawn', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  session.agentHome = '/home/guest/.grok';
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  expect(ctx.headless.turns.map((turn) => turn.request)).toStrictEqual([
+    {
+      cwd: ctx.directory,
+      prompt: 'keep going',
+      resume: toAgentSessionID('a-1'),
+      directory: join(ctx.directory, 'sessions', session.id),
+      agentHome: '/home/guest/.grok',
+    },
+  ]);
+});
+
 test('it plans a turn with the plugin folders the spawn kept', async () => {
   const ctx = await setupTest();
 

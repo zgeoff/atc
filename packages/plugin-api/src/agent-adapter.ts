@@ -223,6 +223,10 @@ export interface TurnRequest {
   // The totals of the session's previous result. A resumed agent session reports totals that
   // cover every earlier turn, so the reader subtracts these to report the turn's own usage.
   readonly priorTotals?: TurnUsage;
+
+  // The owner's agent home on the session's host, as atc read it at the spawn; absent on a host
+  // where atc read none.
+  readonly agentHome?: string;
 }
 
 // The command that runs one turn. The daemon writes files into the session's folder before the

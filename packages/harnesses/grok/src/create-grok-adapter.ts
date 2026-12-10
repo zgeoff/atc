@@ -15,6 +15,8 @@ import {
   planPastedLineInput,
 } from '@atc/plugin-api';
 import type { AgentSessionID, SpawnOptionSpec } from '@atcx/contract';
+import { createGrokTurnReader } from './headless/create-grok-turn-reader';
+import { planGrokTurn } from './headless/plan-grok-turn';
 import { loadGrokName } from './load-grok-name';
 import { planGrokHookEvents } from './plan-grok-hook-events';
 import { findGrokMenu } from './screen/find-grok-menu';
@@ -58,7 +60,16 @@ export function createGrokAdapter(
     id: entry.id,
     hookAgent: 'grok',
 
-    headless: null,
+    headless: {
+      planTurn: (request) =>
+        planGrokTurn(request, {
+          grokBin: entry.bin,
+          args: entry.args,
+          env: entry.env,
+          localHome: resolveHome(),
+        }),
+      createTurnReader: createGrokTurnReader,
+    },
 
     screenDetector: null,
 
