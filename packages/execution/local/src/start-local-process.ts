@@ -35,7 +35,8 @@ export function startLocalProcess(spec: ProcessSpec): ProcessHandle {
     }
   };
 
-  const reading = readLines(subprocess.stdout, sendLine);
+  const output = subprocess.stdout.getReader();
+  const reading = readLines(output, sendLine);
 
   return {
     onLine: (listener) => {
@@ -48,21 +49,23 @@ export function startLocalProcess(spec: ProcessSpec): ProcessHandle {
     kill: () => {
       subprocess.kill();
     },
-    exited: waitForExit(subprocess, reading),
+    exited: waitForExit(subprocess, output, reading),
   };
 }
 
-async function readLines(
-  stream: ReadableStream<Uint8Array>,
-  sendLine: (line: string) => void,
-): Promise<void> {
+interface OutputReader {
+  readonly read: () => Promise<{ done: boolean; value?: Uint8Array | undefined }>;
+  readonly cancel: () => Promise<void>;
+}
+
+async function readLines(output: OutputReader, sendLine: (line: string) => void): Promise<void> {
   const decoder = new TextDecoder();
 
   let partial = '';
 
   try {
-    for await (const chunk of stream) {
-      const lines = `${partial}${decoder.decode(chunk, { stream: true })}`.split('\n');
+    for (let chunk = await output.read(); !chunk.done; chunk = await output.read()) {
+      const lines = `${partial}${decoder.decode(chunk.value, { stream: true })}`.split('\n');
 
       partial = lines.pop() ?? '';
 
@@ -81,11 +84,24 @@ async function readLines(
   }
 }
 
+// A child the process left running, such as a background helper, can hold its output open after
+// it exits; the lines it wrote before the exit are read well inside this time.
+const DRAIN_AFTER_EXIT_MS = 1000;
+
 async function waitForExit(
   subprocess: Pick<Bun.Subprocess, 'exited' | 'exitCode'>,
+  output: OutputReader,
   reading: Promise<void>,
 ): Promise<{ exitCode: number | null }> {
-  await Promise.all([subprocess.exited, reading]);
+  await subprocess.exited;
+
+  const drain = setTimeout(() => {
+    void output.cancel();
+  }, DRAIN_AFTER_EXIT_MS);
+
+  await reading;
+
+  clearTimeout(drain);
 
   return { exitCode: subprocess.exitCode };
 }

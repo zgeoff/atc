@@ -81,6 +81,29 @@ test('it joins a line the process wrote in two pieces, and reports a last line w
   expect(lines).toStrictEqual(['abc', 'd']);
 });
 
+test('it reports the exit of a process whose leftover child still holds its output open', async () => {
+  const ctx = setupTest();
+  const lines: string[] = [];
+
+  const handle = startLocalProcess({
+    host: 's1',
+    bin: 'bash',
+    args: ['-c', 'echo first; sleep 10 & exit 0'],
+    cwd: ctx.directory,
+    env: { PATH: '/usr/bin:/bin' },
+    withheldEnv: [],
+    stdin: '',
+  });
+
+  handle.onLine((line) => {
+    lines.push(line);
+  });
+
+  const exit = await handle.exited;
+
+  expect({ exit, lines }).toStrictEqual({ exit: { exitCode: 0 }, lines: ['first'] });
+});
+
 test('it reports no exit code for a process it killed', async () => {
   const ctx = setupTest();
 
