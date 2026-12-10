@@ -4,7 +4,7 @@ A session is one agent CLI the daemon hosts, under an atc session id that the da
 and keeps for the session's whole life. The session core holds what every agent shares: the state,
 the name, the parent link and the lifecycle. Everything that differs between agents comes from the
 session's [adapter](../agents/adapters.md). A session's `mode` is `pty`, a terminal, or `headless`,
-a structured Agent SDK run with no terminal.
+with no terminal, where each turn runs the agent CLI as one process that prints structured output.
 
 [Fleet and restore](./fleet-and-restore.md) covers how a session survives a daemon restart, and
 [terminals](./terminals.md) covers its screen and input.
@@ -314,11 +314,20 @@ mistake.
 
 ## Headless handoff
 
-A Claude session can move between its terminal and a headless Agent SDK run. Ejecting kills the
-terminal and keeps the session as a headless run that works unattended. Adopting resumes the same
-agent session in a fresh terminal. The handoff works because the Agent SDK and the CLI share one
-session store, and it is sequential, so the two never run the same agent session at once. Grok and
-Codex have no headless runner, so the daemon refuses an eject of their sessions.
+A Claude session can move between its terminal and headless turns. Ejecting kills the terminal and
+keeps the session as a headless run that works unattended. Adopting resumes the same agent session
+in a fresh terminal. The handoff works because a headless turn runs the same CLI, which resumes the
+agent session from its own session store, and it is sequential, so the two never run the same agent
+session at once. Grok and Codex have no headless capability, so the daemon refuses an eject of their
+sessions.
+
+The adapter plans each headless turn, and the daemon runs it. The adapter's headless capability
+returns the command for one turn, such as `claude -p --output-format stream-json` with `--resume`
+for a turn after the first, and a reader that turns each line the command prints into the turn's
+agent session id, its output for the session's screen, or its end. The daemon starts the command
+through the target provider's `startProcess`, with the session's environment and the prompt on
+standard input, and feeds each output line to the reader. The next queued turn starts once the
+previous turn's process has exited.
 
 A headless run has no terminal hooks, so the daemon writes its turn events to the trail itself: a
 working event when the run starts, then a done or an error event when it ends. Hook reports that
@@ -329,13 +338,13 @@ those events. A failure report is the one hook that still sets the state of a he
 Each headless turn ends once, with a typed end from `@atcx/contract`: `result`, with the turn's
 usage, or `failed`, with one of these reasons:
 
-- `agent_error`: the agent reported an error, or the run threw;
+- `agent_error`: the agent reported an error, or the turn's process failed to start;
 - `usage_limit`: the account reached its usage limit;
-- `no_result`: the stream stopped without a result;
+- `no_result`: the turn's process exited with status 0 and wrote no result;
 - `stopped`: a stop or a kill ended the turn;
-- `process_lost`: the turn never finished in a live process, because the daemon stopped while the
-  turn ran or waited in the queue, the session could not start it, or its line never reached the
-  terminal.
+- `process_lost`: the turn never finished in a live process, because the turn's process exited with
+  another status or a signal and wrote no result, the daemon stopped while the turn ran or waited in
+  the queue, the session could not start it, or its line never reached the terminal.
 
 The daemon numbers a session's turns from 1, in the order they arrive, and stores each turn in the
 `turns` table. A submit to a headless session while a turn runs queues its own turn, and the queued
@@ -346,11 +355,11 @@ prompt hook starts the turn, and the agent's stop or failure hook ends it.
 
 Each turn ends once. The store writes the turn's end, its trail event and a `turn.ended` event in
 one transaction, and writes nothing for a second end of the same turn; the daemon logs and ignores
-any later end the run reports. When the daemon dies before that transaction commits, or the
-transaction fails, the turn stays unfinished, so the next restore ends it `failed` with
+any later end the turn's process reports. When the daemon dies before that transaction commits, or
+the transaction fails, the turn stays unfinished, so the next restore ends it `failed` with
 `process_lost`. A keyed submit stores its turn's number with the key, in the same write that queues
 the turn, so a resend under the key answers that turn and queues no second one. A resumed agent
 session reports usage totals that cover its earlier turns, so the daemon keeps the totals of the
-session's last result in its fleet row, and the runner subtracts them from the next result. After a
-conversation reset, such as `/clear`, the totals start again from zero, so the runner subtracts
-nothing from the next result.
+session's last result in its fleet row, and the adapter's turn reader subtracts them from the next
+result. After a conversation reset, such as `/clear`, the totals start again from zero, so the
+reader subtracts nothing from the next result.

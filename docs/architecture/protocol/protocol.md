@@ -14,8 +14,8 @@ and the events socket, see [events](./events.md).
 
 The protocol has no binary frame. The pseudo-terminal library delivers output as decoded strings, so
 byte-level transparency is gone before the protocol sees the data, and binary framing would buy size
-but no fidelity. One dialect also serves every peer: the session helpers, the MCP tools and the
-Agent SDK all speak JSON.
+but no fidelity. One dialect also serves every peer: the session helpers and the MCP tools both
+speak JSON.
 
 ## Messages
 

@@ -34,6 +34,9 @@ daemon checks the declaration before it calls the provider:
 | `destroy`  | delete the host and everything on it                     |
 | `relay`    | carry the session bridge's lines over the host's streams |
 
+A provider that declares `headless` starts each turn's process through `startProcess`, which hands
+the daemon the process's output lines and its exit status.
+
 `local-pty` declares every capability except `suspend` and `destroy`, since its host is the daemon's
 own machine. What a session's kill and forget do follows from these two: a target that can suspend
 puts its host to sleep on a kill, and a revive later wakes it with the harness inside. A target that

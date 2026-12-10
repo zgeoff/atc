@@ -147,7 +147,7 @@ The mod is a Claude Code plugin of function hooks. Its source lives in the repo'
 and the build embeds it in atc, so a compiled binary can write it out. The daemon writes the mod
 into its state directory with the atc command it should run rendered in, and rewrites only a file
 whose content changed, because a changed file loads the mod again in every running session. A
-headless run gets the same mod through the Agent SDK. Outside atc, with no atc session id in its
+headless turn gets the same mod through `--plugin-dir`. Outside atc, with no atc session id in its
 environment, the mod does nothing.
 
 At session start, the mod starts `atc tap` for the session. The mod starts the tap again after it
