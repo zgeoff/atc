@@ -238,6 +238,10 @@ export interface ProcessSpec {
 
   // A remote host refuses to start the process until its credential broker is ready.
   readonly requireBroker?: boolean;
+
+  // Settles once the host's binding admits the start; the process starts only after the ticket's
+  // check passes, and the ticket is released when the process ends.
+  readonly admit?: HarnessSpec['admit'];
 }
 
 export interface ProcessHandle {
