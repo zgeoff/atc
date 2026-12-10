@@ -350,7 +350,8 @@ process's hook reports and atc MCP connections to the daemon under it.
 Grok's capability runs each turn as `grok -p --output-format streaming-messages-json` with the agent
 entry's args, and with `GROK_HOME` set to a home of the session's own, in the session's folder on
 its host. The turn's command makes that home and links the owner's `auth.json`, `config.toml` and
-`sessions` folder into it before it starts Grok. Through the linked `sessions` folder, a Grok
+`sessions` folder into it before it starts Grok. It makes the owner's `sessions` folder first when
+the owner has none yet, as a first Grok terminal would. Through the linked `sessions` folder, a Grok
 terminal and a headless turn of the same session share one agent session store, so an eject or an
 adopt resumes the same conversation.
 

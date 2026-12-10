@@ -1,6 +1,5 @@
 import { posix } from 'node:path';
 import type { TurnPlan, TurnRequest } from '@atc/plugin-api';
-import { AtcError } from '@atcx/contract/light';
 import { GROK_HOME_LAUNCH_SCRIPT } from './grok-home-launch-script';
 
 export interface GrokTurnTarget {
@@ -21,15 +20,7 @@ const SESSION_HOME_FOLDER = 'grok-home';
 const TERMINAL_ONLY_FLAGS = new Set(['--leader', '--no-leader']);
 
 export function planGrokTurn(request: TurnRequest, target: GrokTurnTarget): TurnPlan {
-  if (request.sessionDirectory === undefined) {
-    throw new AtcError(
-      'unsupported_operation',
-      "a Grok headless turn needs the session's folder on its host, and atc keeps none there",
-      { problem: 'no_session_directory' },
-    );
-  }
-
-  const home = `${request.sessionDirectory}/${SESSION_HOME_FOLDER}`;
+  const home = `${request.directory}/${SESSION_HOME_FOLDER}`;
 
   // Grok reads a relative GROK_HOME from the folder it runs in, as the terminal does.
   const ownerHome = posix.resolve(request.cwd, pickOwnerHome(request, target));
@@ -54,6 +45,7 @@ export function planGrokTurn(request: TurnRequest, target: GrokTurnTarget): Turn
     ],
     env: { ...target.env, GROK_HOME: home },
     stdin: request.prompt,
+    files: {},
   };
 }
 

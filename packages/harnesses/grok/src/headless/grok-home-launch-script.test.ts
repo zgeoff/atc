@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdirSync, readlinkSync, statSync } from 'node:fs';
+import { mkdirSync, readlinkSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { GROK_HOME_LAUNCH_SCRIPT } from './grok-home-launch-script';
@@ -60,17 +60,15 @@ test("it links the owner's session store into the session's home, again on a lat
   expect(readlinkSync(join(home, 'sessions'))).toBe(join(owner, 'sessions'));
 });
 
-test("it makes no session store in an owner's home that has none", async () => {
+test("it makes the owner's session store when it has none, and links it, so a turn in a fresh profile saves where a terminal finds it", async () => {
   const ctx = setupTest();
   const home = join(ctx.directory, 'grok-home');
   const owner = join(ctx.directory, 'owner home');
 
-  mkdirSync(owner);
-
   await ctx.runLaunch(home, owner, ['true']);
 
-  expect([existsSync(join(home, 'sessions')), existsSync(join(owner, 'sessions'))]).toStrictEqual([
-    false,
-    false,
-  ]);
+  expect([
+    statSync(join(owner, 'sessions')).isDirectory(),
+    readlinkSync(join(home, 'sessions')),
+  ]).toStrictEqual([true, join(owner, 'sessions')]);
 });

@@ -295,7 +295,7 @@ test("it plans a headless turn with the entry's args, in a home that links the a
   const plan = adapter.headless.planTurn({
     cwd: '/work/widgets',
     prompt: 'keep going',
-    sessionDirectory: '/state/sessions/s-1',
+    directory: '/state/sessions/s-1',
   });
 
   expect(plan).toStrictEqual({
@@ -317,5 +317,6 @@ test("it plans a headless turn with the entry's args, in a home that links the a
     ],
     env: { GROK_HOME: '/state/sessions/s-1/grok-home' },
     stdin: 'keep going',
+    files: {},
   });
 });

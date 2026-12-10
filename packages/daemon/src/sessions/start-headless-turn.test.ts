@@ -295,7 +295,7 @@ test('it plans a turn with the agent home the session read at its spawn', async 
       cwd: ctx.directory,
       prompt: 'keep going',
       resume: toAgentSessionID('a-1'),
-      sessionDirectory: join(ctx.directory, 'state', 'sessions', session.id),
+      directory: join(ctx.directory, 'sessions', session.id),
       agentHome: '/home/guest/.grok',
     },
   ]);
