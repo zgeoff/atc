@@ -572,6 +572,117 @@ test('it rejects a command whose start impd refuses with the refusal', async () 
   });
 });
 
+test('it sends the stdout of a started command as it arrives, after its stdin, and ends with its exit', async () => {
+  const ctx = await setupTest();
+
+  ctx.sockets.exec.reply = 'count';
+
+  const port = createImpClientPort({ url: ctx.sockets.url, readToken: () => TEST_TOKEN });
+  const chunks: string[] = [];
+
+  const run = port.startCommand(
+    'imp-a',
+    { argv: ['wc', '-c'], env: {}, stdin: new Uint8Array(5 * 1024 * 1024) },
+    (data) => {
+      chunks.push(new TextDecoder().decode(data));
+    },
+  );
+
+  const ended = await run.ended;
+
+  expect({ chunks, ended }).toStrictEqual({
+    chunks: ['5242880\n'],
+    ended: { kind: 'exit', code: 0 },
+  });
+});
+
+test("it sends a started command's env and requirements to impd, and ends it lost with impd's refusal", async () => {
+  const ctx = await setupTest();
+
+  const port = createImpClientPort({ url: ctx.sockets.url, readToken: () => TEST_TOKEN });
+
+  const run = port.startCommand(
+    'imp-a',
+    {
+      argv: ['claude', '-p'],
+      cwd: '/srv',
+      env: { LANG: 'C.UTF-8' },
+      require: ['broker'],
+      dropSysAdmin: true,
+    },
+    () => {},
+  );
+
+  const ended = await run.ended;
+
+  expect(ctx.sockets.execOpens).toStrictEqual([
+    {
+      type: 'start',
+      name: 'imp-a',
+      argv: ['claude', '-p'],
+      tty: false,
+      cwd: '/srv',
+      env: { LANG: 'C.UTF-8' },
+      require: ['broker'],
+      dropSysAdmin: true,
+    },
+  ]);
+
+  expect(ended).toMatchObject({ kind: 'lost', error: { code: 'PRECONDITION_FAILED' } });
+});
+
+test('it ends a started command killed before impd starts it with no exit code', async () => {
+  const ctx = await setupTest();
+
+  const port = createImpClientPort({ url: ctx.sockets.url, readToken: () => TEST_TOKEN });
+  const run = port.startCommand('imp-a', { argv: ['true'], env: {} }, () => {});
+
+  run.kill();
+
+  const ended = await run.ended;
+
+  expect(ended).toStrictEqual({ kind: 'exit', code: null });
+});
+
+test('it sends no start for a command whose gate refuses at the first send, and ends it lost', async () => {
+  const ctx = await setupTest();
+
+  ctx.sockets.exec.reply = 'count';
+
+  const port = createImpClientPort({ url: ctx.sockets.url, readToken: () => TEST_TOKEN });
+
+  const run = port.startCommand(
+    'imp-a',
+    { argv: ['true'], env: {} },
+    () => {},
+    () => false,
+  );
+
+  const ended = await run.ended;
+
+  expect({ opens: ctx.sockets.execOpens, ended }).toStrictEqual({
+    opens: [],
+    ended: { kind: 'lost', error: expect.objectContaining({ code: 'CONNECTION_CLOSED' }) },
+  });
+});
+
+test('it ends a started command lost as unauthorized without reaching impd when the token file is empty', async () => {
+  const ctx = await setupTest();
+
+  const temporaryDirectory = createTempDir('atc-imp-client-port-');
+  const file = join(temporaryDirectory.path, 'token');
+
+  writeFileSync(file, '');
+
+  const port = createImpClientPort({ url: ctx.sockets.url, readToken: () => readImpToken(file) });
+  const run = port.startCommand('imp-a', { argv: ['true'], env: {} }, () => {});
+
+  const ended = await run.ended;
+
+  expect(ended).toMatchObject({ kind: 'lost', error: { code: 'UNAUTHORIZED' } });
+  expect(ctx.sockets.authorizations).toStrictEqual([]);
+});
+
 test('it reads the caller identity impd answers tokens.whoami with', async () => {
   const ctx = await setupTest();
 

@@ -19,6 +19,7 @@ import { writeStubProgram } from '@atc/core/test-utils/write-stub-program';
 import type { HarnessExit } from '@atc/plugin-api';
 import { buildMockSessionDescriptor } from '@atc/protocol/test-utils/build-mock-session-descriptor';
 import { SESSION_DESCRIPTOR_SCHEMA } from '@atcx/contract';
+import { AtcError } from '@atcx/contract/light';
 import { checkSessionImp } from '@impz/client/identity';
 import { startTestImpd } from '@impz/testing';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
@@ -1289,6 +1290,649 @@ test('it runs a command with a relative working directory under the guest home, 
     stdout: `${join(ctx.directory, 'home', 'orchard')}\n`,
     stderr: '',
   });
+});
+
+test('it reports that it runs headless turns', () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  expect(provider.capabilities.headless).toBeTrue();
+});
+
+test("it runs a turn's process in the imp with its input written whole, and sends each line of its output", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await ctx.port.createImp({ name: 'atc-s1' });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const turn = provider.startProcess({
+    host: 's1',
+    bin: 'sh',
+    args: ['-c', String.raw`printf "first\n"; cat; printf "\nlast"`],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: 'from the prompt',
+  });
+
+  const exit = await turn.exited;
+
+  const lines: string[] = [];
+
+  turn.onLine((line) => {
+    lines.push(line);
+  });
+
+  expect({ lines, exit }).toStrictEqual({
+    lines: ['first', 'from the prompt', 'last'],
+    exit: { exitCode: 0 },
+  });
+});
+
+test("it asks impd to require the broker for a turn's process that requires it, with the guest's env", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await ctx.port.createImp({ name: 'atc-s1' });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  await provider.startProcess({
+    host: 's1',
+    bin: 'true',
+    args: [],
+    cwd: ctx.directory,
+    env: { ATC_SESSION_ID: 's1', ATC_SOCKET: '/run/atc/reporter.sock' },
+    withheldEnv: [],
+    stdin: '',
+    requireBroker: true,
+  }).exited;
+
+  expect(ctx.port.startedCommands).toStrictEqual([
+    {
+      argv: ['true'],
+      cwd: ctx.directory,
+      env: {
+        TERM: 'xterm-256color',
+        LANG: 'C.UTF-8',
+        PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
+        ATC_SESSION_ID: 's1',
+      },
+      stdin: expect.any(Uint8Array),
+      require: ['broker'],
+    },
+  ]);
+});
+
+test("it starts a turn's process only once its admission sends a ticket that checks clear, and releases the ticket after the process ends", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await ctx.port.createImp({ name: 'atc-s1' });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const steps: string[] = [];
+
+  const turn = provider.startProcess({
+    host: 's1',
+    bin: 'sh',
+    args: ['-c', 'echo ran'],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+    requireBroker: true,
+    admit: (kind, send) => {
+      steps.push(`admit ${kind}`);
+
+      send({
+        check: () => {
+          steps.push(`check with ${String(ctx.port.startedCommands.length)} started`);
+
+          return null;
+        },
+        release: () => {
+          steps.push('release');
+        },
+      });
+
+      return Promise.resolve();
+    },
+  });
+
+  turn.onLine((line) => {
+    steps.push(line);
+  });
+
+  const exit = await turn.exited;
+
+  expect({ steps, exit }).toStrictEqual({
+    steps: ['admit start', 'check with 0 started', 'ran', 'release'],
+    exit: { exitCode: 0 },
+  });
+});
+
+test("it starts no turn's process whose ticket check refuses, releases the ticket, and ends the turn with no exit code", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await ctx.port.createImp({ name: 'atc-s1' });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const release = mock(() => {});
+
+  const exit = await provider.startProcess({
+    host: 's1',
+    bin: 'true',
+    args: [],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+    requireBroker: true,
+    admit: (_kind, send) => {
+      send({ check: () => new AtcError('auth_blocked', 'the host was revoked'), release });
+
+      return Promise.resolve();
+    },
+  }).exited;
+
+  expect({
+    exit,
+    started: ctx.port.startedCommands,
+    released: release.mock.calls.length,
+  }).toStrictEqual({ exit: { exitCode: null }, started: [], released: 1 });
+});
+
+test("it starts no turn's process whose admission is revoked after its ticket arrives and before the start goes out", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await ctx.port.createImp({ name: 'atc-s1' });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const admission: { refusal: AtcError | null } = { refusal: null };
+  const release = mock(() => {});
+
+  const exit = await provider.startProcess({
+    host: 's1',
+    bin: 'true',
+    args: [],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+    requireBroker: true,
+    admit: (_kind, send) => {
+      send({ check: () => admission.refusal, release });
+
+      admission.refusal = new AtcError('auth_blocked', 'the host was revoked');
+
+      return Promise.resolve();
+    },
+  }).exited;
+
+  expect({
+    exit,
+    started: ctx.port.startedCommands,
+    released: release.mock.calls.length,
+  }).toStrictEqual({ exit: { exitCode: null }, started: [], released: 1 });
+});
+
+test("it starts no turn's process killed after its ticket arrives and before the start goes out", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await ctx.port.createImp({ name: 'atc-s1' });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const release = mock(() => {});
+  const steps: string[] = [];
+
+  const turn = provider.startProcess({
+    host: 's1',
+    bin: 'true',
+    args: [],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+    requireBroker: true,
+    admit: (_kind, send) => {
+      send({ check: () => null, release });
+
+      steps.push('sent');
+
+      return Promise.resolve();
+    },
+  });
+
+  steps.push('kill');
+  turn.kill();
+
+  const exit = await turn.exited;
+
+  expect({
+    steps,
+    exit,
+    started: ctx.port.startedCommands,
+    released: release.mock.calls.length,
+  }).toStrictEqual({
+    steps: ['sent', 'kill'],
+    exit: { exitCode: null },
+    started: [],
+    released: 1,
+  });
+});
+
+test("it starts a turn's process that relays hooks with the session's guest reporter socket, and stops listening there once it ends", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await provider.prepareHost({ host: 's1', daemonID: 'd1' });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const lines: string[] = [];
+
+  const turn = provider.startProcess({
+    host: 's1',
+    bin: 'sh',
+    args: ['-c', 'echo "$ATC_SOCKET"'],
+    cwd: ctx.directory,
+    env: { ATC_SOCKET: '/run/atc/reporter.sock' },
+    withheldEnv: [],
+    stdin: '',
+    relay: { session: 's1', onRelay: () => {} },
+  });
+
+  turn.onLine((line) => {
+    lines.push(line);
+  });
+
+  const exit = await turn.exited;
+
+  const socket = join(ctx.directory, 'g', 'run', 's1.sock');
+
+  expect({
+    exit,
+    lines,
+    reverse: ctx.port.calls.filter((call) => call.startsWith('reverse ')),
+    listening: existsSync(socket),
+  }).toStrictEqual({
+    exit: { exitCode: 0 },
+    lines: [socket],
+    reverse: [`reverse atc-s1 ${socket}`],
+    listening: false,
+  });
+});
+
+test('it ends a turn killed while the guest reporter socket is still opening', async () => {
+  const ctx = setupTest();
+  const listening = Promise.withResolvers<void>();
+  const ended = Promise.withResolvers<{ kind: 'stopped' }>();
+
+  const provider = createImpProvider(
+    {
+      ...ctx.port,
+      openReverseForward: () => ({
+        listening: listening.promise,
+        ended: ended.promise,
+        stop: () => {
+          ended.resolve({ kind: 'stopped' });
+        },
+      }),
+    },
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await provider.prepareHost({ host: 's1', daemonID: 'd1' });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const turn = provider.startProcess({
+    host: 's1',
+    bin: 'true',
+    args: [],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+    relay: { session: 's1', onRelay: () => {} },
+  });
+
+  turn.kill();
+
+  const exit = await turn.exited;
+  const forwardEnd = await ended.promise;
+
+  expect({ exit, forwardEnd, started: ctx.port.startedCommands }).toStrictEqual({
+    exit: { exitCode: null },
+    forwardEnd: { kind: 'stopped' },
+    started: [],
+  });
+});
+
+test("it runs a turn's process without its hooks when the guest reporter socket cannot listen, and logs it", async () => {
+  const ctx = setupTest();
+  const logged: string[] = [];
+
+  const provider = createImpProvider(
+    {
+      ...ctx.port,
+      openReverseForward: () => ({
+        listening: Promise.reject(new Error('address in use')),
+        ended: Promise.withResolvers<never>().promise,
+        stop: () => {},
+      }),
+    },
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await provider.prepareHost({
+    host: 's1',
+    daemonID: 'd1',
+    log: (line) => {
+      logged.push(line);
+    },
+  });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const exit = await provider.startProcess({
+    host: 's1',
+    bin: 'true',
+    args: [],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+    relay: { session: 's1', onRelay: () => {} },
+  }).exited;
+
+  expect({ exit, logged }).toStrictEqual({
+    exit: { exitCode: 0 },
+    logged: expect.arrayContaining([
+      "atc could not listen for a headless turn's hooks on imp atc-s1, so the turn runs without them: address in use",
+    ]),
+  });
+});
+
+test("it starts no turn's process whose admission refuses, and ends the turn with no exit code", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await ctx.port.createImp({ name: 'atc-s1' });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const exit = await provider.startProcess({
+    host: 's1',
+    bin: 'true',
+    args: [],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+    requireBroker: true,
+    admit: () => Promise.reject(new AtcError('auth_blocked', 'the host was revoked')),
+  }).exited;
+
+  expect({ exit, started: ctx.port.startedCommands }).toStrictEqual({
+    exit: { exitCode: null },
+    started: [],
+  });
+});
+
+test("it starts no turn's process killed before its admission sends a ticket", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await ctx.port.createImp({ name: 'atc-s1' });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const admitted = Promise.withResolvers<void>();
+  const release = mock(() => {});
+
+  const turn = provider.startProcess({
+    host: 's1',
+    bin: 'true',
+    args: [],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+    requireBroker: true,
+    admit: async (_kind, send) => {
+      await admitted.promise;
+
+      send({ check: () => null, release });
+    },
+  });
+
+  turn.kill();
+  admitted.resolve();
+
+  const exit = await turn.exited;
+
+  expect({
+    exit,
+    started: ctx.port.startedCommands,
+    released: release.mock.calls.length,
+  }).toStrictEqual({ exit: { exitCode: null }, started: [], released: 1 });
+});
+
+test("it starts a turn's process with a relative working directory under the guest home", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await ctx.port.createImp({ name: 'atc-s1' });
+
+  mkdirSync(join(ctx.directory, 'home', 'orchard'), { recursive: true });
+
+  ctx.port.setHomeDir(join(ctx.directory, 'home'));
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const turn = provider.startProcess({
+    host: 's1',
+    bin: 'pwd',
+    args: [],
+    cwd: 'orchard',
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+  });
+
+  const lines: string[] = [];
+
+  turn.onLine((line) => {
+    lines.push(line);
+  });
+
+  await turn.exited;
+
+  expect(lines).toStrictEqual([join(ctx.directory, 'home', 'orchard')]);
+});
+
+test("it ends a killed turn's process with no exit code", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await ctx.port.createImp({ name: 'atc-s1' });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const turn = provider.startProcess({
+    host: 's1',
+    bin: 'sleep',
+    args: ['30'],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+  });
+
+  turn.kill();
+
+  const exit = await turn.exited;
+
+  expect(exit).toStrictEqual({ exitCode: null });
+});
+
+test("it ends a turn's process on an imp impd does not hold with no exit code", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const turn = provider.startProcess({
+    host: 's1',
+    bin: 'true',
+    args: [],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+  });
+
+  const exit = await turn.exited;
+
+  expect(exit).toStrictEqual({ exitCode: null });
 });
 
 test('it keeps a full UUID imp session name inside the session limit', async () => {

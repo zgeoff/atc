@@ -235,6 +235,19 @@ export interface ProcessSpec {
 
   // Written to the process whole, then closed.
   readonly stdin: string;
+
+  // A remote host refuses to start the process until its credential broker is ready.
+  readonly requireBroker?: boolean;
+
+  // Settles once the host's binding admits the start; the process starts only after the ticket's
+  // check passes, and the ticket is released when the process ends.
+  readonly admit?: HarnessSpec['admit'];
+
+  // A host that relays hooks hands on each connection the process makes to the reporter socket
+  // of the session, from its start until it ends.
+  readonly relay?: Pick<HarnessSpec, 'session'> & {
+    readonly onRelay: NonNullable<HarnessSpec['onRelay']>;
+  };
 }
 
 export interface ProcessHandle {

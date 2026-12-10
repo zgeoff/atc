@@ -836,6 +836,7 @@ test('it keeps the workspace of a session whose headless turn ran when the forge
     prompt: 'tidy the notes',
     recordTurnEvent: () => {},
     reporterSocket: join(ctx.directory, 'reporter.sock'),
+    stateDir: ctx.directory,
     onEnded: () => {},
   });
 
@@ -902,6 +903,7 @@ test('it keeps the workspace of a session whose headless turn a stop aborted bef
     prompt: 'tidy the notes',
     recordTurnEvent: () => {},
     reporterSocket: join(ctx.directory, 'reporter.sock'),
+    stateDir: ctx.directory,
     onEnded: () => {},
   });
 
@@ -965,6 +967,7 @@ test('it keeps the workspace of a session whose headless turn reported its resul
     prompt: 'tidy the notes',
     recordTurnEvent: () => {},
     reporterSocket: join(ctx.directory, 'reporter.sock'),
+    stateDir: ctx.directory,
     onEnded: () => {},
   });
 

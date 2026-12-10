@@ -331,7 +331,16 @@ the prompt on standard input, and feeds each output line to the reader. When the
 no end, the daemon asks the reader for the end its lines imply, such as a usage limit that Claude
 reported before it exited with no result. The next queued turn starts once the previous turn's
 process has exited. Claude's capability writes the hook settings file and the `atc-bridge` mod when
-it plans its first turn, through the same writers as Claude's terminal launch.
+it plans its first local turn, through the same writers as Claude's terminal launch.
+
+Before each turn on a remote host, the daemon readies the host through the guest setup that a
+terminal launch there uses, as an adopt does. Claude's plan for that turn wraps its command in the
+guest's terminal launch, so it signs in the same way, and carries the settings file and the mod in
+its files, which the daemon writes into the session's guest folder before the process starts. The
+turn's process takes the terminal plan's environment with its own laid over it. When the session
+takes its credential from the broker, the process starts only once the host's binding admits it, as
+a terminal start does. Each turn's start takes a new bridge binding, and the host relays the
+process's hook reports and atc MCP connections to the daemon under it.
 
 A headless run has no terminal hooks, so the daemon writes its turn events to the trail itself: a
 working event when the run starts, then a done or an error event when it ends. Hook reports that

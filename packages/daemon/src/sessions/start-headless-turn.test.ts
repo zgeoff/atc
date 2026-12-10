@@ -2,6 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
+import type { HarnessRelay, LaunchTicket } from '@atc/plugin-api';
 import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import type { AdapterEvent } from '@atc/protocol';
@@ -14,9 +15,14 @@ import { pick } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
+import { createRuntimeAuthBinder } from '../auth/create-runtime-auth-binder';
+import type { BridgeBinding } from '../auth/is-binding-current';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
+import { buildStubBrokeredGatewayAdapter } from '../test-utils/build-stub-brokered-gateway-adapter';
+import { buildStubCredentialBroker } from '../test-utils/build-stub-credential-broker';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
 import { buildStubHeadlessTurns } from '../test-utils/build-stub-headless-turns';
+import { buildStubLocalProvider } from '../test-utils/build-stub-local-provider';
 import { buildStubLog } from '../test-utils/build-stub-log';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { createPublishedRecords } from './create-published-records';
@@ -44,22 +50,77 @@ async function setupTest() {
   const runtimes = new Map<SessionID, SessionRuntime>();
 
   const output: string[] = [];
+  const relays: { binding: BridgeBinding; relay: HarnessRelay }[] = [];
+
+  // A held write keeps every file write from landing until the test releases it.
+  let fileWriteGate = Promise.resolve();
+  const fileWriter = buildStubLocalProvider();
+
+  const writeFiles = async (archive: Uint8Array, directory: string): Promise<void> => {
+    await fileWriteGate;
+
+    await fileWriter.transferArchive(archive, directory);
+  };
+
+  const localProvider = buildStubLocalProvider({
+    startProcess: headless.startProcess,
+    transferArchive: writeFiles,
+  });
+
+  const remoteProvider = buildStubMemoryProvider({
+    kind: 'remote',
+    remote: true,
+    guest: { directory: join(temporaryDirectory.path, 'guest'), atc: null },
+    runCommand: runLocalCommand,
+    startProcess: headless.startProcess,
+    transferArchive: writeFiles,
+  });
+
+  const broker = buildStubCredentialBroker();
+
+  const brokeredProvider = buildStubMemoryProvider({
+    kind: 'brokered',
+    remote: true,
+    credentials: { kind: 'broker', broker, rebindChangedAuth: false },
+    guest: { directory: join(temporaryDirectory.path, 'vault-guest'), atc: '/opt/atc/bin/atc' },
+    runCommand: runLocalCommand,
+    startProcess: headless.startProcess,
+    transferArchive: writeFiles,
+  });
 
   const manager = createSessionManager({
     legacyBrokerPlaceholders: [],
     fallback: null,
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),
-    adapters: [{ ...buildStubHarnessAdapter(), headless: headless.headless }],
+    adapters: [
+      { ...buildStubHarnessAdapter(), headless: headless.headless, takesAtcMCP: true },
+      {
+        ...buildStubHarnessAdapter({ id: 'sower' }),
+        headless: headless.headless,
+        planGuestSpawn: () => ({
+          bin: 'stub-harness',
+          args: [],
+          files: { 'settings.json': '{}' },
+        }),
+      },
+      { ...buildStubBrokeredGatewayAdapter(), headless: headless.headless },
+    ],
     targets: [
       buildMockExecutionTarget({
         id: 'local',
         identity: 'local-pty:test',
-        provider: buildStubMemoryProvider({
-          kind: 'local-pty',
-          runCommand: runLocalCommand,
-          startProcess: headless.startProcess,
-        }),
+        provider: localProvider,
+      }),
+      buildMockExecutionTarget({
+        id: 'box',
+        identity: 'remote:test',
+        provider: remoteProvider,
+      }),
+      buildMockExecutionTarget({
+        id: 'vault',
+        identity: 'brokered:test',
+        provider: brokeredProvider,
       }),
     ],
     events: {
@@ -71,12 +132,19 @@ async function setupTest() {
       onOutput: (_session, data) => {
         output.push(data);
       },
+      onRelay: (binding, relay) => {
+        relays.push({ binding, relay });
+      },
     },
   });
 
   registerTestCleanup(() => {
     manager.detachAll();
   });
+
+  const authBinder = createRuntimeAuthBinder(store, []);
+
+  manager.authBinder = authBinder;
 
   const recorder = buildStubLog();
 
@@ -98,12 +166,24 @@ async function setupTest() {
   return {
     directory: temporaryDirectory.path,
     manager,
+    authBinder,
+    broker,
     headless,
     recordTurnEvent,
     onEnded,
     runtimes,
     output,
+    relays,
     logged: recorder.lines,
+    fileWrites: localProvider.transfers,
+    remoteFileWrites: remoteProvider.transfers,
+    holdFileWrites: () => {
+      const held = Promise.withResolvers<void>();
+
+      fileWriteGate = held.promise;
+
+      return held;
+    },
     startTurn: (sessionID: SessionID, prompt: string) =>
       startHeadlessTurn({
         manager,
@@ -113,6 +193,7 @@ async function setupTest() {
         prompt,
         recordTurnEvent,
         reporterSocket: join(temporaryDirectory.path, 'reporter.sock'),
+        stateDir: temporaryDirectory.path,
         onEnded,
       }),
     queries,
@@ -135,6 +216,7 @@ async function setupTest() {
           );
         },
         reporterSocket: join(temporaryDirectory.path, 'reporter.sock'),
+        stateDir: temporaryDirectory.path,
         onEnded,
       }),
   };
@@ -168,7 +250,12 @@ test("it plans a turn that resumes the session's agent session, and starts its p
     })),
   ).toStrictEqual([
     {
-      request: { cwd: ctx.directory, prompt: 'keep going', resume: toAgentSessionID('a-1') },
+      request: {
+        cwd: ctx.directory,
+        directory: join(ctx.directory, 'sessions', session.id),
+        prompt: 'keep going',
+        resume: toAgentSessionID('a-1'),
+      },
       spec: {
         host: session.hostKey,
         bin: 'stub-harness',
@@ -1579,4 +1666,363 @@ test('it ends the turn whose process fails to start, and starts the next turn', 
   });
 
   expect(ctx.startTurn(session.id, 'second')).toBeTrue();
+});
+
+test("it writes the plan's files into the session's folder before the turn's process starts", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.headless.planFiles({ 'turn/schema.json': '{"type":"object"}' });
+  ctx.startTurn(session.id, 'keep going');
+
+  await ctx.headless.waitForTurn(0);
+
+  const written = await Bun.file(
+    join(ctx.directory, 'sessions', session.id, 'turn', 'schema.json'),
+  ).text();
+
+  expect(written).toBe('{"type":"object"}');
+});
+
+test("it starts no turn's process until the plan's files are written", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.headless.planFiles({ 'turn/schema.json': '{"type":"object"}' });
+  ctx.holdFileWrites();
+  ctx.startTurn(session.id, 'keep going');
+
+  await waitFor(() => {
+    expect(ctx.fileWrites).toBeArrayOfSize(1);
+  });
+
+  expect(ctx.headless.turns).toStrictEqual([]);
+});
+
+test('it starts no process for a turn stopped while its files are written, and the stop resolves once the write ends', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.headless.planFiles({ 'turn/schema.json': '{"type":"object"}' });
+
+  const held = ctx.holdFileWrites();
+
+  ctx.startTurn(session.id, 'keep going');
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+
+  const stopped = runtime.stopHeadlessRun();
+
+  held.resolve();
+
+  await stopped;
+
+  expect({
+    turn: ctx.recordTurnEvent.mock.lastCall?.[2],
+    processes: ctx.headless.turns,
+    isRunFree: runtime.headlessRun === null,
+  }).toStrictEqual({
+    turn: {
+      kind: 'ended',
+      number: 1,
+      end: { kind: 'failed', reason: 'stopped', detail: 'the turn was stopped', usage: null },
+    },
+    processes: [],
+    isRunFree: true,
+  });
+});
+
+test('it ends a turn whose files fail to write as failed with agent_error, frees the run, and logs the failure', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.headless.planFiles({ 'turn/schema.json': '{"type":"object"}' });
+
+  const held = ctx.holdFileWrites();
+
+  ctx.startTurn(session.id, 'keep going');
+  held.reject(new Error('the disk is full'));
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledOnce();
+  });
+
+  expect({
+    turn: ctx.recordTurnEvent.mock.lastCall?.[2],
+    isRunFree: ctx.runtimes.get(session.id)?.headlessRun === null,
+    logged: ctx.logged,
+  }).toStrictEqual({
+    turn: {
+      kind: 'ended',
+      number: 1,
+      end: {
+        kind: 'failed',
+        reason: 'agent_error',
+        detail: 'headless turn failed to start: the disk is full',
+        usage: null,
+      },
+    },
+    isRunFree: true,
+    logged: [`atc headless turn of session ${session.id} failed to start: the disk is full`],
+  });
+});
+
+test("it plans a turn on a remote host with the session's folder under the host's guest folder, and writes the plan's files there", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    target: 'box',
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.headless.planFiles({ 'turn/schema.json': '{"type":"object"}' });
+  ctx.startTurn(session.id, 'keep going');
+
+  const turn = await ctx.headless.waitForTurn(0);
+
+  const directory = join(ctx.directory, 'guest', 'sessions', session.id);
+
+  expect({
+    planned: turn.request.directory,
+    written: ctx.remoteFileWrites.map((write) => pick(write, ['directory', 'host'])),
+  }).toStrictEqual({
+    planned: directory,
+    written: [{ directory, host: session.hostKey }],
+  });
+});
+
+test("it starts a turn on a host that takes its credential from the broker under the host's binding, with the auth env of the host's launch", async () => {
+  const ctx = await setupTest();
+
+  ctx.broker.setIdentity({
+    name: 'atc-runtime',
+    scope: 'manage',
+    hosts: ['atc-*'],
+    grantable: ['glm'],
+  });
+
+  ctx.broker.createSecret('glm', 'custom', [
+    { host: 'api.z.ai', header: 'authorization', scheme: 'bearer' },
+  ]);
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    agent: 'glm',
+    target: 'vault',
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const turn = await ctx.headless.waitForTurn(0);
+
+  const tickets: LaunchTicket[] = [];
+
+  await turn.spec.admit?.('start', (ticket) => {
+    tickets.push(ticket);
+  });
+
+  expect({
+    requireBroker: turn.spec.requireBroker,
+    pending: ctx.authBinder.countPendingAdmissions(session.hostKey),
+    refusal: tickets[0]?.check(),
+    token: turn.spec.env['ANTHROPIC_AUTH_TOKEN'],
+    revision: turn.request.guest?.auth?.revision,
+  }).toStrictEqual({
+    requireBroker: true,
+    pending: 1,
+    refusal: null,
+    token: 'broker-placeholder',
+    revision: 1,
+  });
+});
+
+test("it hands a remote turn's relayed connections to the daemon under a binding that the turn's start made current", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    target: 'box',
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const turn = await ctx.headless.waitForTurn(0);
+
+  const relay: HarnessRelay = {
+    onLine: () => {},
+    onClose: () => {},
+    onEnd: () => {},
+    writeLine: () => Promise.resolve(),
+    close: () => {},
+  };
+
+  turn.spec.relay?.onRelay(relay);
+  const current = ctx.manager.sessions.find((x) => x.id === session.id);
+
+  invariant(current !== undefined, 'expected the session listed');
+
+  expect({
+    session: turn.spec.relay?.session,
+    relays: ctx.relays,
+  }).toStrictEqual({
+    session: session.id,
+    relays: [
+      {
+        binding: {
+          sessionID: session.id,
+          target: 'box',
+          targetIdentity: 'remote:test',
+          hostKey: session.hostKey,
+          epoch: current.bridgeEpoch,
+        },
+        relay,
+      },
+    ],
+  });
+});
+
+test("it keeps the session's bridge binding for a remote turn stopped before its process starts", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    target: 'box',
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.headless.planFiles({ 'turn/schema.json': '{"type":"object"}' });
+
+  const listed = ctx.manager.sessions.find((x) => x.id === session.id);
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(listed !== undefined && runtime !== undefined, 'expected the session listed');
+
+  const epoch = listed.bridgeEpoch;
+  const held = ctx.holdFileWrites();
+
+  ctx.startTurn(session.id, 'keep going');
+
+  const stopped = runtime.stopHeadlessRun();
+
+  held.resolve();
+
+  await stopped;
+
+  expect({ epoch: listed.bridgeEpoch, processes: ctx.headless.turns }).toStrictEqual({
+    epoch,
+    processes: [],
+  });
+});
+
+test('it plans a remote turn of a session with atc access to reach atc through the MCP server of its guest', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    target: 'box',
+    atcAccess: ['read'],
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const turn = await ctx.headless.waitForTurn(0);
+
+  expect(turn.request.atcMCP).toBeTrue();
+});
+
+test("it writes only the turn plan's files to a remote host before each turn, and none of the terminal launch's", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    agent: 'sower',
+    target: 'box',
+  });
+
+  ctx.manager.yankHeadless(session.id);
+
+  const spawnWrites = ctx.remoteFileWrites.length;
+
+  ctx.headless.planFiles({ 'turn/schema.json': '{"type":"object"}' });
+  ctx.startTurn(session.id, 'keep going');
+
+  await ctx.headless.waitForTurn(0);
+
+  expect(
+    ctx.remoteFileWrites.slice(spawnWrites).map((write) => pick(write, ['directory', 'host'])),
+  ).toStrictEqual([
+    { directory: join(ctx.directory, 'guest', 'sessions', session.id), host: session.hostKey },
+  ]);
 });

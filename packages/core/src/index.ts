@@ -6,6 +6,7 @@ export * from './host/build-tar-archive';
 export * from './paths/build-workspace-destination';
 export * from './broker/claude-credential-variables';
 export * from './input/create-input-mode-tracker';
+export * from './text/create-line-feed';
 export * from './time/create-step-timer';
 export * from './paths/expand-home';
 export * from './text/format-error';

@@ -34,7 +34,13 @@ import { requireNotRouted } from './require-not-routed';
 import { requireProjectSettings } from './require-project-settings';
 import type { ProjectSettingsLaunch } from './require-project-settings';
 import { setupGuest } from './setup-guest';
-import type { AuthRebound, HarnessAuth, HarnessAuthSetup, HarnessPlan } from './types';
+import type {
+  AuthRebound,
+  HarnessAuth,
+  HarnessAuthSetup,
+  HarnessPlan,
+  HarnessSetup,
+} from './types';
 
 interface VerifiedAuth {
   readonly binding: RuntimeAuthBinding;
@@ -54,6 +60,9 @@ interface SetupHarnessOnHostParams {
 
   readonly isNewHost: boolean;
   readonly timer: StepTimer;
+
+  // false for a headless turn, whose own plan carries the launch's files and writes them.
+  readonly writesFiles?: boolean;
 }
 
 export interface AuthSetup {
@@ -67,9 +76,7 @@ export interface AuthSetup {
 
   readonly requireSharedBinding: (hostKey: SessionID, binding: AuthBinding | null) => Promise<void>;
 
-  readonly setupHarnessOnHost: (
-    params: SetupHarnessOnHostParams,
-  ) => Promise<{ readonly plan: HarnessPlan; readonly attemptID: string | null }>;
+  readonly setupHarnessOnHost: (params: SetupHarnessOnHostParams) => Promise<HarnessSetup>;
 
   readonly buildBrokerSpec: (
     hostKey: SessionID,
@@ -363,6 +370,7 @@ export function createAuthSetup(deps: AuthSetupDeps): AuthSetup {
             heldRevision: null,
           },
           attemptID: null,
+          guest: null,
         };
       }
 
@@ -427,7 +435,15 @@ export function createAuthSetup(deps: AuthSetupDeps): AuthSetup {
       try {
         await setupGuest(
           { store, callbacks, harnesses },
-          { adapter, provider, hostKey, target, directory, planned: plan.files, timer },
+          {
+            adapter,
+            provider,
+            hostKey,
+            target,
+            directory,
+            planned: params.writesFiles === false ? {} : plan.files,
+            timer,
+          },
         );
 
         if (location !== undefined) {
@@ -465,6 +481,7 @@ export function createAuthSetup(deps: AuthSetupDeps): AuthSetup {
           heldRevision: verified?.heldRevision ?? null,
         },
         attemptID,
+        guest: paths,
       };
     },
 

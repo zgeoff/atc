@@ -8,7 +8,7 @@ function setupTest() {
   return {
     stub,
     startTurn: (prompt: string) => {
-      const request = { cwd: '/work/a', prompt };
+      const request = { cwd: '/work/a', directory: '/state/sessions/s1', prompt };
       const plan = stub.headless.planTurn(request);
 
       const handle = stub.startProcess({
@@ -33,7 +33,7 @@ test('it records each turn with its request and process spec', () => {
 
   expect(ctx.stub.turns.map((turn) => [turn.request, turn.spec])).toStrictEqual([
     [
-      { cwd: '/work/a', prompt: 'first' },
+      { cwd: '/work/a', directory: '/state/sessions/s1', prompt: 'first' },
       {
         host: 's1',
         bin: 'stub-harness',
@@ -145,4 +145,15 @@ test('it answers each turn by its index once it starts', async () => {
   const turn = await waited;
 
   expect(turn.request.prompt).toBe('second');
+});
+
+test('it plans each later turn with the files it was given', () => {
+  const ctx = setupTest();
+
+  ctx.stub.planFiles({ 'schema.json': '{}' });
+
+  expect(
+    ctx.stub.headless.planTurn({ cwd: '/work/a', directory: '/state/sessions/s1', prompt: 'first' })
+      .files,
+  ).toStrictEqual({ 'schema.json': '{}' });
 });

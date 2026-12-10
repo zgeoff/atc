@@ -15,7 +15,11 @@ interface ReporterContext {
 // impd ends a forward for good when its tunnel socket closes, so the reporter listens again on
 // the same path while the harness runs. A forward ended by the imp's sleep stays ended, because
 // a listen would wake the sleeping imp.
-export function openReporter(context: ReporterContext, host: ImpHost, spec: HarnessSpec) {
+export function openReporter(
+  context: ReporterContext,
+  host: ImpHost,
+  spec: Pick<HarnessSpec, 'session' | 'onRelay'>,
+) {
   const base = buildReporterSocketBase(context.guestDir, spec.session);
   const path = `${base}.sock`;
   const onRelay = spec.onRelay;

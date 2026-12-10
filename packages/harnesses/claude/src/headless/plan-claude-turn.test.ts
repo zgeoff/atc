@@ -4,7 +4,11 @@ import { planClaudeTurn } from './plan-claude-turn';
 
 test('it plans a first turn as claude -p with a stream-json stream, the prompt on stdin, the default tools, and the atc-bridge mod', () => {
   const plan = planClaudeTurn(
-    { cwd: '/work/widgets', prompt: 'Fix the failing parser test.' },
+    {
+      cwd: '/work/widgets',
+      directory: '/state/sessions/s1',
+      prompt: 'Fix the failing parser test.',
+    },
     {
       claudeBin: 'claude',
       permissionMode: 'auto',
@@ -32,6 +36,7 @@ test('it plans a first turn as claude -p with a stream-json stream, the prompt o
     ],
     env: {},
     stdin: 'Fix the failing parser test.',
+    files: {},
   });
 });
 
@@ -39,6 +44,7 @@ test("it plans a resumed turn with the session's schema, tools, model, effort an
   const plan = planClaudeTurn(
     {
       cwd: '/work/widgets',
+      directory: '/state/sessions/s1',
       prompt: 'keep going',
       resume: toAgentSessionID('0d6f2c4e-7a1b-4c3d-9e8f-1a2b3c4d5e6f'),
       outputSchema: { type: 'object', properties: { fixed: { type: 'boolean' } } },
@@ -86,7 +92,7 @@ test("it plans a resumed turn with the session's schema, tools, model, effort an
 
 test("it plans a turn with the entry's tools when the session sets none", () => {
   const plan = planClaudeTurn(
-    { cwd: '/work/widgets', prompt: 'go' },
+    { cwd: '/work/widgets', directory: '/state/sessions/s1', prompt: 'go' },
     {
       claudeBin: 'claude',
       permissionMode: 'auto',
@@ -102,7 +108,7 @@ test("it plans a turn with the entry's tools when the session sets none", () => 
 
 test("it plans a turn with the session's tools over the entry's", () => {
   const plan = planClaudeTurn(
-    { cwd: '/work/widgets', prompt: 'go', tools: [] },
+    { cwd: '/work/widgets', directory: '/state/sessions/s1', prompt: 'go', tools: [] },
     {
       claudeBin: 'claude',
       permissionMode: 'auto',
@@ -120,7 +126,7 @@ test("it plans a turn with the session's tools over the entry's", () => {
 
 test('it leaves out a permission mode Claude does not take', () => {
   const plan = planClaudeTurn(
-    { cwd: '/work/widgets', prompt: 'go' },
+    { cwd: '/work/widgets', directory: '/state/sessions/s1', prompt: 'go' },
     {
       claudeBin: 'claude',
       permissionMode: 'yolo',

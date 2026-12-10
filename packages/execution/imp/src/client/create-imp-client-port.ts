@@ -9,14 +9,17 @@ import { requireImpdVersion } from '../impd/require-impd-version';
 import type {
   ImpCommand,
   ImpCommandResult,
+  ImpCommandRun,
   ImpPort,
   ImpSessionOutcome,
   ImpSessionRequest,
 } from '../port/imp-port';
 import { ImpPortError } from '../port/imp-port-error';
+import { openCommandInChunks } from './open-command-in-chunks';
 import { openGatedSocket } from './open-gated-socket';
 import { openRelay } from './open-relay';
 import { requireGuestScratchDir } from './require-guest-scratch-dir';
+import { toCommandError } from './to-command-error';
 import { toImpIdentity } from './to-imp-identity';
 import { toImpLease } from './to-imp-lease';
 import { toImpSecret } from './to-imp-secret';
@@ -292,6 +295,47 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
       return runCommandInChunks(url, token, name, command);
     },
 
+    // A turn can run for minutes with no output, so its socket gets the liveness pings a
+    // session's does.
+    startCommand: (name, command, onStdout, gate) => {
+      const token = tryReadToken();
+
+      if (token instanceof ImpPortError) {
+        return { ended: Promise.resolve({ kind: 'lost', error: token }), kill: () => {} };
+      }
+
+      const started = openCommandInChunks({
+        url,
+        token,
+        name,
+        command,
+        onOutput: (channel, data) => {
+          if (channel === 'stdout') {
+            onStdout(data);
+          }
+        },
+        connect: (socketURL, headers) =>
+          watchSocketLiveness(openGatedSocket(socketURL, headers, gate), clock),
+      });
+
+      const state = { isKilledEarly: false };
+
+      return {
+        ended: waitForCommandEnd(started.outcome, () => state.isKilledEarly),
+
+        // A command that has not started yet has no process to signal, so its socket closes.
+        kill: () => {
+          if (started.session.isStarted()) {
+            started.session.sendSignal('SIGTERM');
+          } else {
+            state.isKilledEarly = true;
+
+            started.stop();
+          }
+        },
+      };
+    },
+
     openReverseForward: (name, guestPath, onConnection) => {
       const token = tryReadToken();
 
@@ -407,10 +451,6 @@ async function waitForSessionOutcome(outcome: Promise<ExecOutcome>): Promise<Imp
     .otherwise((other) => other);
 }
 
-// impd takes no WebSocket message over its size limit and closes the exec
-// when one arrives, so a command's input goes over in pieces well below it.
-const STDIN_CHUNK_BYTES = 1024 * 1024;
-
 async function runCommandInChunks(
   url: string,
   token: string | null,
@@ -419,49 +459,19 @@ async function runCommandInChunks(
 ): Promise<ImpCommandResult> {
   const stdout: Uint8Array[] = [];
   const stderr: Uint8Array[] = [];
-  const started = Promise.withResolvers<void>();
 
-  const session = openExecSession({
-    baseUrl: url,
+  const started = openCommandInChunks({
+    url,
     token,
-    start: {
-      name,
-      argv: command.argv,
-      tty: false,
-      ...(command.cwd === undefined ? {} : { cwd: command.cwd }),
-    },
-    onStarted: () => {
-      started.resolve();
-    },
+    name,
+    command,
     onOutput: (channel, data) => {
       (channel === 'stderr' ? stderr : stdout).push(data);
     },
     connect: (socketURL, headers) => new WebSocket(socketURL, { headers }),
   });
 
-  const state = { ended: false };
-
-  const outcome = (async () => {
-    const ended = await session.outcome;
-
-    state.ended = true;
-
-    return ended;
-  })();
-
-  await Promise.race([started.promise, outcome]);
-
-  const stdin = command.stdin ?? new Uint8Array(0);
-
-  for (let at = 0; at < stdin.byteLength && !state.ended; at += STDIN_CHUNK_BYTES) {
-    if (!session.sendStdin(stdin.subarray(at, at + STDIN_CHUNK_BYTES))) {
-      await session.waitForDrain();
-    }
-  }
-
-  session.closeStdin();
-
-  const ended = await outcome;
+  const ended = await started.outcome;
 
   if (ended.kind !== 'exit') {
     throw toCommandError(ended);
@@ -470,47 +480,26 @@ async function runCommandInChunks(
   return { code: ended.code, stdout: mergeChunks(stdout), stderr: mergeChunks(stderr) };
 }
 
-// These error codes match the ones impd's own client reports for the same endings.
-function toCommandError(ended: Exclude<ExecOutcome, { kind: 'exit' }>): ImpPortError {
-  return match(ended)
-    .returnType<ImpPortError>()
-    .with(
-      { kind: 'failed' },
-      (failed) => new ImpPortError(failed.code ?? 'EXEC_ERROR', failed.message, failed.data),
-    )
-    .with(
-      { kind: 'unauthorized' },
-      () => new ImpPortError('UNAUTHORIZED', 'impd rejected the token'),
-    )
-    .with(
-      { kind: 'unreachable' },
-      (failed) => new ImpPortError('UNREACHABLE', `cannot reach impd (${failed.detail})`),
-    )
-    .with(
-      { kind: 'detached' },
-      (failed) => new ImpPortError('DETACHED', `detached from the session (${failed.reason})`),
-    )
-    .with(
-      { kind: 'closed', closeCode: 1012 },
-      () => new ImpPortError('RESTARTING', 'impd is restarting'),
-    )
-    .with(
-      { kind: 'closed' },
-      (failed) =>
-        new ImpPortError('CONNECTION_CLOSED', `exec connection closed (${failed.reason})`),
-    )
-    .with(
-      { kind: 'bad_message' },
-      (failed) => new ImpPortError('BAD_MESSAGE', `bad message from impd: ${failed.detail}`),
-    )
-    .with({ kind: 'local_error' }, () => new ImpPortError('LOCAL_ERROR', 'an output handler threw'))
-    .exhaustive();
-}
-
 function mergeChunks(chunks: readonly Uint8Array[]): Uint8Array {
   const merged = Buffer.concat(chunks);
 
   return new Uint8Array(merged.buffer, merged.byteOffset, merged.byteLength);
+}
+
+// A command killed before impd started it ran nothing, so it ends as a kill does, with no code.
+async function waitForCommandEnd(
+  outcome: Promise<ExecOutcome>,
+  isKilledEarly: () => boolean,
+): Promise<Awaited<ImpCommandRun['ended']>> {
+  const ended = await outcome;
+
+  if (ended.kind === 'exit') {
+    return { kind: 'exit', code: ended.code };
+  }
+
+  return isKilledEarly()
+    ? { kind: 'exit', code: null }
+    : { kind: 'lost', error: toCommandError(ended) };
 }
 
 async function waitForListening(listening: Promise<unknown>): Promise<void> {

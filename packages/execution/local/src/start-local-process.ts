@@ -1,4 +1,6 @@
 import { readCleanEnv } from '@atc/config';
+import { createLineFeed } from '@atc/core';
+import type { LineFeed } from '@atc/core';
 import type { ProcessHandle, ProcessSpec } from '@atc/plugin-api';
 import type { Clock } from '@zgeoff/std';
 import { findProgramPath } from './find-program-path';
@@ -22,34 +24,12 @@ export function startLocalProcess(
     stderr: 'ignore',
   });
 
-  const listeners: ((line: string) => void)[] = [];
-
-  // A line read before any listener is kept for the first one.
-  const held: string[] = [];
-
-  const sendLine = (line: string): void => {
-    if (listeners.length === 0) {
-      held.push(line);
-
-      return;
-    }
-
-    for (const listener of listeners) {
-      listener(line);
-    }
-  };
-
+  const feed = createLineFeed();
   const output = subprocess.stdout.getReader();
-  const reading = readLines(output, sendLine);
+  const reading = readLines(output, feed);
 
   return {
-    onLine: (listener) => {
-      listeners.push(listener);
-
-      for (const line of held.splice(0)) {
-        listener(line);
-      }
-    },
+    onLine: feed.onLine,
     kill: () => {
       subprocess.kill();
     },
@@ -62,30 +42,18 @@ interface OutputReader {
   readonly cancel: () => Promise<void>;
 }
 
-async function readLines(output: OutputReader, sendLine: (line: string) => void): Promise<void> {
-  const decoder = new TextDecoder();
-
-  let partial = '';
-
+async function readLines(output: OutputReader, feed: LineFeed): Promise<void> {
   try {
     for (let chunk = await output.read(); !chunk.done; chunk = await output.read()) {
-      const lines = `${partial}${decoder.decode(chunk.value, { stream: true })}`.split('\n');
-
-      partial = lines.pop() ?? '';
-
-      for (const line of lines) {
-        sendLine(line);
+      if (chunk.value !== undefined) {
+        feed.write(chunk.value);
       }
     }
   } catch {
     // A stream that breaks ends the lines; the exit still settles the turn.
   }
 
-  const last = `${partial}${decoder.decode()}`;
-
-  if (last !== '') {
-    sendLine(last);
-  }
+  feed.end();
 }
 
 // A child the process left running, such as a background helper, can hold its output open after

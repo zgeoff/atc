@@ -2,6 +2,7 @@ import type {
   HeadlessCapability,
   ProcessHandle,
   ProcessSpec,
+  TurnPlan,
   TurnReading,
   TurnRequest,
 } from '@atc/plugin-api';
@@ -41,6 +42,9 @@ interface StubHeadlessTurns {
   // The next turn's process start throws this error.
   readonly throwOnNextTurn: (error: Error) => void;
 
+  // Each turn's plan from now on carries these files.
+  readonly planFiles: (files: TurnPlan['files']) => void;
+
   // A killed turn's process then runs on until its turn's exit, as a process that ignores the
   // kill's signal does.
   readonly holdKilledExits: () => void;
@@ -57,6 +61,7 @@ export function buildStubHeadlessTurns(): StubHeadlessTurns {
   let nextError: Error | null = null;
   let bareExitEnd: TurnEnd | null = null;
   let isKilledExitHeld = false;
+  let nextFiles: TurnPlan['files'] = {};
 
   const getStarted = (index: number) => {
     started[index] ??= Promise.withResolvers<StubHeadlessTurn>();
@@ -152,7 +157,7 @@ export function buildStubHeadlessTurns(): StubHeadlessTurns {
       planTurn: (request) => {
         planned.push(request);
 
-        return { bin: 'stub-harness', args: [], env: {}, stdin: request.prompt };
+        return { bin: 'stub-harness', args: [], env: {}, stdin: request.prompt, files: nextFiles };
       },
       createTurnReader: () => ({
         readLine: (line) => {
@@ -178,6 +183,9 @@ export function buildStubHeadlessTurns(): StubHeadlessTurns {
     },
     holdKilledExits: () => {
       isKilledExitHeld = true;
+    },
+    planFiles: (files) => {
+      nextFiles = files;
     },
   };
 }

@@ -1,10 +1,19 @@
-import type { AuthProfile, CredentialBroker, CredentialRouter, SpawnPlan } from '@atc/plugin-api';
+import type {
+  AuthProfile,
+  CredentialBroker,
+  CredentialRouter,
+  GuestPaths,
+  SpawnPlan,
+} from '@atc/plugin-api';
 import type { SessionID } from '@atcx/contract';
 import type { AuthBinding } from './build-auth-binding';
 
 export interface HarnessSetup {
   readonly plan: HarnessPlan;
   readonly attemptID: string | null;
+
+  // The guest layout and auth the plan was made with; null on a local host.
+  readonly guest: GuestPaths | null;
 }
 
 export interface BrokerHarnessAuth {

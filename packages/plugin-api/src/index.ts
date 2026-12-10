@@ -17,6 +17,7 @@ export * from './harness/build-args-without-flags';
 export * from './harness/build-auth-revision-folder';
 export * from './harness/build-claude-style-hook-event';
 export * from './harness/build-codex-auth-file';
+export * from './harness/build-output-check';
 export * from './harness/build-codex-config';
 export * from './harness/build-heartbeat-event';
 export * from './harness/build-idle-notice-event';

@@ -165,6 +165,7 @@ test('it readies a local host once and plans the agent spawn there', async () =>
   expect(setup).toStrictEqual({
     plan: { bin: 'stub-harness', args: [], env: {}, admission: null, heldRevision: null },
     attemptID: null,
+    guest: null,
   });
 
   expect(provider.prepared).toMatchObject([{ host: toSessionID('host-1'), daemonID: 'd-1' }]);
@@ -172,7 +173,7 @@ test('it readies a local host once and plans the agent spawn there', async () =>
   expect(provider.prepared[0]?.timer).not.toBeNil();
 });
 
-test('it readies a remote host and plans the local spawn with no files when the agent plans no guest spawn', async () => {
+test('it readies a remote host, and plans the local spawn with no files and returns the guest paths, when the agent plans no guest spawn', async () => {
   const adapter = buildStubHarnessAdapter({ id: 'claude' });
 
   const provider = buildStubMemoryProvider({
@@ -201,6 +202,7 @@ test('it readies a remote host and plans the local spawn with no files when the 
   expect(setup).toStrictEqual({
     plan: { bin: 'stub-harness', args: [], env: {}, admission: null, heldRevision: null },
     attemptID: null,
+    guest: { atc: null, directory: '/srv/orchard-guest/sessions/spawn-1', sessionEnv: {} },
   });
 
   expect(provider.prepared).toMatchObject([

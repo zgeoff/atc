@@ -1,3 +1,5 @@
+import type { ImpPortError } from './imp-port-error';
+
 export interface ImpPort {
   readonly verifyVersion: () => Promise<void>;
 
@@ -48,6 +50,16 @@ export interface ImpPort {
 
   // Runs a command in the imp to its exit, without a terminal.
   readonly runCommand: (name: string, command: ImpCommand) => Promise<ImpCommandResult>;
+
+  // Starts a command in the imp without a terminal, and sends its stdout as it arrives. The gate
+  // runs just before the start goes out; when it returns false, nothing is sent and the command
+  // ends lost.
+  readonly startCommand: (
+    name: string,
+    command: ImpStartedCommand,
+    onStdout: (data: Uint8Array) => void,
+    gate?: () => boolean,
+  ) => ImpCommandRun;
 
   // Replaces a file that the imp's processes, root included, see as read-only, and resolves
   // to its path inside the imp. `AGENT_OUTDATED` when the imp's agent lacks read-only files.
@@ -269,6 +281,25 @@ export interface ImpCommandResult {
   readonly code: number | null;
   readonly stdout: Uint8Array;
   readonly stderr: Uint8Array;
+}
+
+export interface ImpStartedCommand extends ImpCommand {
+  readonly env: Readonly<Record<string, string>>;
+
+  // impd refuses the start and runs nothing when any of these is not ready.
+  readonly require?: readonly ImpExecRequirement[];
+
+  readonly dropSysAdmin?: boolean;
+}
+
+export interface ImpCommandRun {
+  // An end that is not an exit carries the refusal or the lost connection.
+  readonly ended: Promise<
+    | { readonly kind: 'exit'; readonly code: number | null }
+    | { readonly kind: 'lost'; readonly error: ImpPortError }
+  >;
+
+  readonly kill: () => void;
 }
 
 export interface ImpRelayConnection {

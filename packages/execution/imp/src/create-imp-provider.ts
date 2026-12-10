@@ -34,6 +34,7 @@ import { emitSleepRefusal } from './provider/emit-sleep-refusal';
 import { findOwnLinuxBinary } from './provider/find-own-linux-binary';
 import { makeCloneSource } from './provider/make-clone-source';
 import { openReporter } from './provider/open-reporter';
+import { startImpProcess } from './provider/start-imp-process';
 import { toHostRefusal } from './provider/to-host-refusal';
 import type { ImpProviderOptions, ImpTargetOptions } from './provider/types';
 
@@ -91,7 +92,7 @@ export function createImpProvider(
     kill: true,
     transfer: true,
     run: true,
-    headless: false,
+    headless: true,
     suspend: true,
     destroy: true,
     relay: true,
@@ -322,7 +323,7 @@ export function createImpProvider(
     guestATC.removeImageVersion(name);
   };
 
-  const openHostReporter = (host: ImpHost, spec: HarnessSpec) => {
+  const openHostReporter = (host: ImpHost, spec: Pick<HarnessSpec, 'session' | 'onRelay'>) => {
     invariant(guest !== null, 'the imp provider opens a reporter only after a readying');
 
     return openReporter({ port, guestDir: guest.directory, reconnectDelaysMs }, host, spec);
@@ -499,6 +500,15 @@ export function createImpProvider(
           },
         },
       );
+    },
+
+    startProcess: (spec) => {
+      const host = getHost(spec.host);
+
+      return startImpProcess(port, host, spec, {
+        dropSysAdmin: target.dropSysAdmin === true,
+        openReporter: (relay) => openHostReporter(host, relay),
+      });
     },
 
     transferArchive: async (archive, archiveDirectory, host) => {
