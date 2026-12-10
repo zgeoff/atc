@@ -48,11 +48,11 @@ export function createClaudeTurnReader(request: Pick<TurnRequest, 'priorTotals'>
 
           return [];
         })
-        .with({ type: 'conversation_reset' }, () => {
+        .with({ type: 'conversation_reset' }, (): TurnReading[] => {
           priorTotals = undefined;
           isReset = true;
 
-          return [];
+          return [{ kind: 'reset' }];
         })
         .with({ type: 'result' }, (result): TurnReading[] => {
           const totals = buildResultTotals(result);

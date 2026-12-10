@@ -257,6 +257,17 @@ test('it reports the zeroed totals of a result after a conversation reset for th
   });
 });
 
+test('it reads a conversation reset as a reset, so a turn that ends with no result still starts the totals again', () => {
+  const ctx = setupTest();
+
+  const readings = ctx.readStream(
+    [JSON.stringify({ type: 'conversation_reset' })],
+    buildMockTurnUsage({ inputTokens: 100 }),
+  );
+
+  expect(readings).toStrictEqual([{ kind: 'reset' }]);
+});
+
 test('it reports no totals for a zeroed result with no conversation reset', () => {
   const ctx = setupTest();
 

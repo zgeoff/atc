@@ -33,6 +33,17 @@ const STOPPED_END: TurnEnd = {
   usage: null,
 };
 
+const RESET_TOTALS: TurnUsage = {
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+  costUsd: 0,
+  turns: 0,
+  durationMs: 0,
+  models: {},
+};
+
 export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   const session = options.manager.sessions.find((x) => x.id === options.sessionID);
 
@@ -71,17 +82,15 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   let turnProcess: ProcessHandle | null = null;
   let isClosed = false;
   let isQuiet = false;
-  let isKilled = false;
+  let isReset = false;
+
+  // The reader's first end, which the turn records once its process exits, so the turn's duration
+  // runs to the exit.
+  let readEnd: Extract<TurnReading, { kind: 'end' }> | null = null;
   const startedAtMs = options.manager.clock.now();
 
-  const endTurn = (end: TurnEnd, totals?: TurnUsage): void => {
+  const endTurn = (end: TurnEnd, totals: TurnUsage | undefined): void => {
     if (isClosed) {
-      if (!isQuiet) {
-        options.manager.log(
-          `atc ignored a later end (${end.kind}) of the headless turn of session ${options.sessionID}`,
-        );
-      }
-
       return;
     }
 
@@ -89,8 +98,9 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
 
     // A wall clock set back during the turn times it as 0 ms, never as a negative duration.
     const durationMs = Math.max(0, options.manager.clock.now() - startedAtMs);
+    const keptTotals = totals ?? (isReset ? RESET_TOTALS : undefined);
 
-    recordTurnEnd(options, options.number, buildTimedTurnEnd(end, durationMs), totals);
+    recordTurnEnd(options, options.number, buildTimedTurnEnd(end, durationMs), keptTotals);
   };
 
   // The next queued turn resumes the agent session, so it waits for this turn's process to exit.
@@ -107,21 +117,19 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       // The queued turns leave the queue first, so the running turn's end starts none of them.
       const queued = runtime.queuedTurns.splice(0);
 
-      endTurn(STOPPED_END);
+      endTurn(readEnd?.end ?? STOPPED_END, readEnd?.totals);
 
       for (const turn of queued) {
         recordTurnEnd(options, turn.number, STOPPED_END, undefined);
       }
 
       isQuiet = true;
-      isKilled = true;
       turnProcess?.kill();
     },
 
     abandon: () => {
       isClosed = true;
       isQuiet = true;
-      isKilled = true;
 
       if (runtime.headlessRun === run) {
         runtime.headlessRun = null;
@@ -132,21 +140,28 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   };
 
   const readReading = (reading: TurnReading): void => {
+    if (isClosed || readEnd !== null) {
+      if (!isQuiet) {
+        options.manager.log(
+          `atc ignored a reading (${reading.kind}) after the headless turn of session ${options.sessionID} ended`,
+        );
+      }
+
+      return;
+    }
+
     match(reading)
       .with({ kind: 'started' }, (started) => {
         options.manager.updateAgentSession(options.sessionID, started.agentSessionID);
       })
       .with({ kind: 'output' }, (output) => {
-        if (!isClosed) {
-          options.manager.onOutput(session, output.text);
-        } else if (!isQuiet) {
-          options.manager.log(
-            `atc ignored output after the headless turn of session ${options.sessionID} ended`,
-          );
-        }
+        options.manager.onOutput(session, output.text);
+      })
+      .with({ kind: 'reset' }, () => {
+        isReset = true;
       })
       .with({ kind: 'end' }, (ended) => {
-        endTurn(ended.end, ended.totals);
+        readEnd = ended;
       })
       .exhaustive();
   };
@@ -208,12 +223,15 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
 
-    endTurn({
-      kind: 'failed',
-      reason: 'agent_error',
-      detail: `headless turn failed to start: ${message}`,
-      usage: null,
-    });
+    endTurn(
+      {
+        kind: 'failed',
+        reason: 'agent_error',
+        detail: `headless turn failed to start: ${message}`,
+        usage: null,
+      },
+      undefined,
+    );
 
     finishRun();
     throw error;
@@ -224,10 +242,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   const followExit = async () => {
     const exit = await startedProcess.exited;
 
-    if (!isClosed) {
-      endTurn(pickExitEnd(isKilled, exit.exitCode));
-    }
-
+    endTurn(readEnd?.end ?? pickExitEnd(exit.exitCode), readEnd?.totals);
     finishRun();
   };
 
@@ -308,13 +323,9 @@ function buildTimedUsage(usage: TurnUsage, durationMs: number): TurnUsage {
   };
 }
 
-// A turn whose process exits with no end of its own: a kill stopped it, a clean exit wrote no
-// result, and any other exit lost the process.
-function pickExitEnd(isKilled: boolean, exitCode: number | null): TurnEnd {
-  if (isKilled) {
-    return STOPPED_END;
-  }
-
+// A turn whose process exits with no end of its own: a clean exit wrote no result, and any other
+// exit lost the process.
+function pickExitEnd(exitCode: number | null): TurnEnd {
   return exitCode === 0
     ? {
         kind: 'failed',

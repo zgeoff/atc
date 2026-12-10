@@ -353,13 +353,15 @@ turns run one at a time, in order. A stop or a kill ends the running turn and ev
 reports turns, as Claude Code's does. A submit stores its turn before it types the line, the agent's
 prompt hook starts the turn, and the agent's stop or failure hook ends it.
 
-Each turn ends once. The store writes the turn's end, its trail event and a `turn.ended` event in
-one transaction, and writes nothing for a second end of the same turn; the daemon logs and ignores
-any later end the turn's process reports. When the daemon dies before that transaction commits, or
-the transaction fails, the turn stays unfinished, so the next restore ends it `failed` with
-`process_lost`. A keyed submit stores its turn's number with the key, in the same write that queues
-the turn, so a resend under the key answers that turn and queues no second one. A resumed agent
-session reports usage totals that cover its earlier turns, so the daemon keeps the totals of the
-session's last result in its fleet row, and the adapter's turn reader subtracts them from the next
-result. After a conversation reset, such as `/clear`, the totals start again from zero, so the
-reader subtracts nothing from the next result.
+Each turn ends once. The daemon keeps the reader's first end and records it when the turn's process
+exits, so the turn's duration runs from its start to that exit. It logs and ignores any reading the
+process reports after that first end. The store writes the turn's end, its trail event and a
+`turn.ended` event in one transaction, and writes nothing for a second end of the same turn. When
+the daemon dies before that transaction commits, or the transaction fails, the turn stays
+unfinished, so the next restore ends it `failed` with `process_lost`. A keyed submit stores its
+turn's number with the key, in the same write that queues the turn, so a resend under the key
+answers that turn and queues no second one. A resumed agent session reports usage totals that cover
+its earlier turns, so the daemon keeps the totals of the session's last result in its fleet row, and
+the adapter's turn reader subtracts them from the next result. After a conversation reset, such as
+`/clear`, the totals start again from zero, even when the turn ends with no result, so the reader
+subtracts nothing from the next result.

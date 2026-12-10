@@ -226,6 +226,10 @@ export interface TurnPlan {
 export type TurnReading =
   | { readonly kind: 'started'; readonly agentSessionID: AgentSessionID }
   | { readonly kind: 'output'; readonly text: string }
+
+  // The agent session's conversation started again, so its running totals start from zero, even
+  // when the turn ends with no end of its own.
+  | { readonly kind: 'reset' }
   | {
       readonly kind: 'end';
       readonly end: TurnEnd;
