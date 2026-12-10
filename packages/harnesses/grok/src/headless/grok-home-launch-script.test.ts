@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, readlinkSync, statSync } from 'node:fs';
+import { mkdirSync, readdirSync, readlinkSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { GROK_HOME_LAUNCH_SCRIPT } from './grok-home-launch-script';
@@ -10,10 +10,12 @@ function setupTest() {
   return {
     directory: temporaryDirectory.path,
     runLaunch: async (home: string, owner: string, argv: readonly string[]) => {
-      const child = Bun.spawn(['sh', '-c', GROK_HOME_LAUNCH_SCRIPT, 'sh', home, owner, ...argv], {
-        stdout: 'pipe',
-        stderr: 'pipe',
-      });
+      const skills = join(temporaryDirectory.path, 'atc-skills', 'skills');
+
+      const child = Bun.spawn(
+        ['sh', '-c', GROK_HOME_LAUNCH_SCRIPT, 'sh', home, owner, skills, ...argv],
+        { stdout: 'pipe', stderr: 'pipe' },
+      );
 
       return {
         exitCode: await child.exited,
@@ -71,4 +73,36 @@ test("it makes the owner's session store when it has none, and links it, so a tu
     statSync(join(owner, 'sessions')).isDirectory(),
     readlinkSync(join(home, 'sessions')),
   ]).toStrictEqual([true, join(owner, 'sessions')]);
+});
+
+test("it links the session's skills and the owner's into a skills folder of the session's own, the session's skill winning a shared name", async () => {
+  const ctx = setupTest();
+  const home = join(ctx.directory, 'grok-home');
+  const owner = join(ctx.directory, 'owner home');
+  const skills = join(ctx.directory, 'atc-skills', 'skills');
+
+  for (const skill of [
+    join(skills, 'release-notes'),
+    join(skills, 'lint-fix'),
+    join(owner, 'skills', 'lint-fix'),
+    join(owner, 'skills', 'changelog'),
+  ]) {
+    mkdirSync(skill, { recursive: true });
+  }
+
+  await ctx.runLaunch(home, owner, ['true']);
+
+  expect({
+    links: ['release-notes', 'lint-fix', 'changelog'].map((name) =>
+      readlinkSync(join(home, 'skills', name)),
+    ),
+    owner: readdirSync(join(owner, 'skills')).toSorted(),
+  }).toStrictEqual({
+    links: [
+      join(skills, 'release-notes'),
+      join(skills, 'lint-fix'),
+      join(owner, 'skills', 'changelog'),
+    ],
+    owner: ['changelog', 'lint-fix'],
+  });
 });

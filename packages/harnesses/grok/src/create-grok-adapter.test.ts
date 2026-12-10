@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseConfig } from '@atc/config';
 import { getAgentEntry } from '@atc/config/test-utils/get-agent-entry';
@@ -258,26 +258,125 @@ test('it refuses inbox messages', () => {
   expect(adapter.takesMessages).toBeFalse();
 });
 
-test('it takes neither a model nor an effort from a spawn', () => {
-  const adapter = createGrokAdapter(getAgentEntry(parseConfig([GROK_PLUGIN], {}), 'grok'));
+test("it advertises a model, effort, tools, skills and every permission mode, with the entry's own as defaults", () => {
+  const config = parseConfig([GROK_PLUGIN], {
+    agents: { grok: { model: 'grok-code-fast', effort: 'high', permissionMode: 'acceptEdits' } },
+  });
+
+  const adapter = createGrokAdapter(getAgentEntry(config, 'grok'));
 
   expect(adapter.profile.spawnOptions).toStrictEqual({
     model: {
-      supported: false,
+      supported: true,
       values: null,
       examples: [],
-      default: null,
-      backendEffect: null,
-      note: 'atc does not pass this option to Grok.',
+      default: 'grok-code-fast',
+      backendEffect: 'applied',
+      note: expect.any(String),
     },
     effort: {
-      supported: false,
+      supported: true,
+      values: ['low', 'medium', 'high', 'xhigh'],
+      examples: [],
+      default: 'high',
+      backendEffect: 'applied',
+      note: expect.any(String),
+    },
+    tools: {
+      supported: true,
+      values: null,
+      examples: [
+        { value: 'read_file', resolvesTo: null },
+        { value: 'search_replace', resolvesTo: null },
+        { value: 'run_terminal_cmd', resolvesTo: null },
+      ],
+      default: null,
+      backendEffect: 'applied',
+      note: expect.any(String),
+    },
+    skills: {
+      supported: true,
       values: null,
       examples: [],
       default: null,
-      backendEffect: null,
-      note: 'atc does not pass this option to Grok.',
+      backendEffect: 'applied',
+      note: expect.any(String),
     },
+    permissionMode: {
+      supported: true,
+      values: ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'],
+      examples: [],
+      default: 'acceptEdits',
+      backendEffect: 'applied',
+      note: expect.any(String),
+    },
+  });
+});
+
+test("it plans a terminal spawn with the session's model, effort, tools and permission mode in place of the entry's", () => {
+  const config = parseConfig([GROK_PLUGIN], {
+    agents: { grok: { args: ['-m', 'grok-4', '--permission-mode', 'plan', '--effort', 'low'] } },
+  });
+
+  const plan = createGrokAdapter(getAgentEntry(config, 'grok')).planSpawn({
+    prompt: 'fix the bug',
+    resume: false,
+    model: 'grok-code-fast',
+    effort: 'high',
+    tools: ['read_file', 'search_replace'],
+    permissionMode: 'acceptEdits',
+  });
+
+  expect(plan).toStrictEqual({
+    bin: 'grok',
+    args: [
+      '-m',
+      'grok-code-fast',
+      '--reasoning-effort',
+      'high',
+      '--tools',
+      'read_file,search_replace',
+      '--permission-mode',
+      'acceptEdits',
+      '--no-leader',
+      'fix the bug',
+    ],
+  });
+});
+
+test("it runs a terminal spawn with skills under a Grok home of the session's own, whose skills folder holds a copy of each", async () => {
+  const ctx = setupTest();
+  const skill = join(ctx.directory, 'release-notes');
+
+  mkdirSync(skill);
+  writeFileSync(join(skill, 'SKILL.md'), '---\nname: release-notes\n---\nWrite the notes.\n');
+
+  const adapter = createGrokAdapter(
+    getAgentEntry(parseConfig([GROK_PLUGIN], {}), 'grok'),
+    join(ctx.directory, 'owner'),
+    join(ctx.directory, 'state'),
+  );
+
+  const plan = adapter.planSpawn(
+    { prompt: '', resume: false, skills: [skill] },
+    toSessionID('s-1'),
+  );
+
+  const run = await runLocalCommand({
+    argv: [
+      plan.bin,
+      ...plan.args.slice(0, -2),
+      'sh',
+      '-c',
+      'cat "$GROK_HOME/skills/release-notes/SKILL.md"',
+    ],
+    cwd: ctx.directory,
+  });
+
+  expect(run).toStrictEqual({
+    exitCode: 0,
+    stdout: '---\nname: release-notes\n---\nWrite the notes.\n',
+    stderr: '',
   });
 });
 
@@ -306,6 +405,7 @@ test("it plans a headless turn with the entry's args, in a home that links the a
       'sh',
       '/state/sessions/s-1/grok-home',
       '/home/dev/.grok',
+      '/state/sessions/s-1/atc-skills/skills',
       'grok',
       '--sandbox',
       'read-only',
