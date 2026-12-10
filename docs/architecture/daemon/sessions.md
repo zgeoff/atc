@@ -315,12 +315,11 @@ mistake.
 
 ## Headless handoff
 
-A Claude or Codex session can move between its terminal and headless turns. Ejecting kills the
+A Claude, Codex or Grok session can move between its terminal and headless turns. Ejecting kills the
 terminal and keeps the session as a headless run that works unattended. Adopting resumes the same
 agent session in a fresh terminal. The handoff works because a headless turn runs the same CLI,
 which resumes the agent session from its own session store. The handoff is sequential, so the
-terminal and the headless run never run the same agent session at once. Grok has no headless
-capability, so the daemon refuses an eject of its sessions.
+terminal and the headless run never run the same agent session at once.
 
 The adapter plans each headless turn, and the daemon runs it. For each turn, the adapter's headless
 capability returns a command, the files the turn needs, and a reader. The command, such as
@@ -347,6 +346,12 @@ turn's process takes the terminal plan's environment with its own laid over it. 
 takes its credential from the broker, the process starts only once the host's binding admits it, as
 a terminal start does. Each turn's start takes a new bridge binding, and the host relays the
 process's hook reports and atc MCP connections to the daemon under it.
+
+Grok's capability runs each turn as `grok -p --output-format streaming-messages-json` with
+`GROK_HOME` set to a home of the session's own, in the session's folder on its host. The turn's
+command makes that home and links the owner's `auth.json` and `config.toml` into it before it starts
+Grok, so a token refresh reaches the owner's file, and a resumed turn finds the agent session in the
+same home.
 
 A headless run has no terminal hooks, so the daemon writes its turn events to the trail itself: a
 working event when the run starts, then a done or an error event when it ends. Hook reports that

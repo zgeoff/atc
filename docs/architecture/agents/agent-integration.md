@@ -243,10 +243,10 @@ launch env or the host's own env names, or else the agent's folder under the hos
 start that attaches to a process the host kept running keeps the home stored for it.
 
 Grok and Codex have no summary transcript reader, so the daemon refuses a summary transcript read
-for their sessions. Grok has no headless capability either, so the daemon refuses an eject of a Grok
-session. A full read and an export work for Codex and Claude, because each adapter names its session
-logs. Grok names no session logs, so the daemon answers `unsupported`. Grok has no message tap, nor
-does a Codex session without an App Server, so the daemon refuses a message for them.
+for their sessions. A full read and an export work for Codex and Claude, because each adapter names
+its session logs. Grok names no session logs, so the daemon answers `unsupported`. Grok has no
+message tap, nor does a Codex session without an App Server, so the daemon refuses a message for
+them.
 
 ## Codex on an App Server
 
