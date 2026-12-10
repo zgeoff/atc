@@ -70,11 +70,11 @@ before the owner has typed anything ([fleet and restore](../daemon/fleet-and-res
 
 atc adds the resource attribute `atc.session.id`, set to the atc session id, to
 `OTEL_RESOURCE_ATTRIBUTES` in the environment of every agent it starts: a local or guest launch, a
-resume, a headless Claude Code run and a Codex App Server. Claude Code and Codex copy that variable
-onto the resource of every log and metric record they export, a Codex side conversation's records
-included. A telemetry consumer joins all of a session's records on the id the spawn returns. The
-agents' own ids don't join them: Claude Code's `session.id` changes on `/clear`, and a Codex side
-conversation, such as `codex-auto-review`, exports under a `conversation.id` of its own.
+resume, a headless turn and a Codex App Server. Claude Code and Codex copy that variable onto the
+resource of every log and metric record they export, a Codex side conversation's records included. A
+telemetry consumer joins all of a session's records on the id the spawn returns. The agents' own ids
+don't join them: Claude Code's `session.id` changes on `/clear`, and a Codex side conversation, such
+as `codex-auto-review`, exports under a `conversation.id` of its own.
 
 atc turns an agent's log exporter on only for a session on an imp target that reaches an auth
 profile with `telemetry`, as
@@ -227,19 +227,23 @@ summary.
 Codex takes its hooks from entries in its own hooks file, which `atc codex-hooks` prints, and runs
 them only after the owner trusts them once in the Codex TUI. A Codex session that signs in through
 impd's broker on an imp instead gets a Codex home of its own in its guest folder, with a sign-in
-file that holds no credential and the hook entries, which it runs without the trust step. Codex
-session names come from its session index.
+file that holds no credential and the hook entries, which it runs without the trust step. Each
+headless Codex turn runs under a Codex home of the session's own in its session folder. That home
+links the sign-in, config, instructions, skills, rules and thread store of the owner's home, which
+`CODEX_HOME` or `~/.codex` names, so a turn resumes a terminal's thread and the session's logs stay
+in the owner's home. It links no hooks file, so a headless turn runs no hooks. Codex session names
+come from its session index.
 
 The daemon reads a session's name from the agent's home on the host the session runs on. For a
 remote session, the daemon resolves that home on the host when the harness launches: the folder the
 launch env or the host's own env names, or else the agent's folder under the host user's home. A
 start that attaches to a process the host kept running keeps the home stored for it.
 
-Grok and Codex have no summary transcript reader and no headless capability, so the daemon refuses a
-summary transcript read and an eject for their sessions. A full read and an export work for Codex
-and Claude, because each adapter names its session logs. Grok names no session logs, so the daemon
-answers `unsupported`. Grok has no message tap, nor does a Codex session without an App Server, so
-the daemon refuses a message for them.
+Grok and Codex have no summary transcript reader, so the daemon refuses a summary transcript read
+for their sessions. Grok has no headless capability either, so the daemon refuses an eject of a Grok
+session. A full read and an export work for Codex and Claude, because each adapter names its session
+logs. Grok names no session logs, so the daemon answers `unsupported`. Grok has no message tap, nor
+does a Codex session without an App Server, so the daemon refuses a message for them.
 
 ## Codex on an App Server
 

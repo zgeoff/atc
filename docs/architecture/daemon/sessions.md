@@ -315,23 +315,26 @@ mistake.
 
 ## Headless handoff
 
-A Claude session can move between its terminal and headless turns. Ejecting kills the terminal and
-keeps the session as a headless run that works unattended. Adopting resumes the same agent session
-in a fresh terminal. The handoff works because a headless turn runs the same CLI, which resumes the
-agent session from its own session store. The handoff is sequential, so the terminal and the
-headless run never run the same agent session at once. Grok and Codex have no headless capability,
-so the daemon refuses an eject of their sessions.
+A Claude or Codex session can move between its terminal and headless turns. Ejecting kills the
+terminal and keeps the session as a headless run that works unattended. Adopting resumes the same
+agent session in a fresh terminal. The handoff works because a headless turn runs the same CLI,
+which resumes the agent session from its own session store. The handoff is sequential, so the
+terminal and the headless run never run the same agent session at once. Grok has no headless
+capability, so the daemon refuses an eject of its sessions.
 
 The adapter plans each headless turn, and the daemon runs it. The adapter's headless capability
-returns the command for one turn, such as `claude -p --output-format stream-json` with `--resume`
-for a turn after the first, and a reader that turns each line the command prints into the turn's
-agent session id, its output for the session's screen, a conversation reset, or its end. The daemon
-starts the command through the target provider's `startProcess`, with the session's environment and
-the prompt on standard input, and feeds each output line to the reader. When the process exits with
-no end, the daemon asks the reader for the end its lines imply, such as a usage limit that Claude
-reported before it exited with no result. The next queued turn starts once the previous turn's
-process has exited. Claude's capability writes the hook settings file and the `atc-bridge` mod when
-it plans its first local turn, through the same writers as Claude's terminal launch.
+returns the command for one turn, such as `claude -p --output-format stream-json` or
+`codex exec --json`, which resumes the agent session for a turn after the first, with the files the
+turn needs, and a reader that turns each line the command prints into the turn's agent session id,
+its output for the session's screen, a conversation reset, or its end. The daemon writes the files,
+such as Codex's output schema, into the session's own folder on its host, then starts the command
+through the target provider's `startProcess`, with the session's environment and the prompt on
+standard input, and feeds each output line to the reader. A stop while the files are written starts
+no process. When the process exits with no end, the daemon asks the reader for the end its lines
+imply, such as a usage limit that Claude reported before it exited with no result. The next queued
+turn starts once the previous turn's process has exited. Claude's capability writes the hook
+settings file and the `atc-bridge` mod when it plans its first local turn, through the same writers
+as Claude's terminal launch.
 
 Before each turn on a remote host, the daemon readies the host through the guest setup that a
 terminal launch there uses, as an adopt does. Claude's plan for that turn wraps its command in the
