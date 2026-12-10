@@ -1,6 +1,7 @@
 import type { AgentID } from '@atc/core';
 import { isRecord } from '@atc/core';
 import type { AuthProfile, GatewayAuth } from '@atc/plugin-api';
+import type { PermissionMode } from '@atcx/contract';
 import { buildOptionalNonEmptyString, buildOptionalStringArray } from '@atcx/contract/schema';
 import { z } from 'zod';
 import { checkGatewayAuth } from './check-gateway-auth';
@@ -19,6 +20,10 @@ export interface GatewayConfig {
   readonly settings?: Readonly<Record<string, unknown>>;
   readonly auth?: GatewayAuth;
   readonly pluginDirs?: readonly string[];
+  readonly skills?: readonly string[];
+  readonly permissionMode?: PermissionMode;
+  readonly model?: string;
+  readonly effort?: string;
 }
 
 interface Gateways {

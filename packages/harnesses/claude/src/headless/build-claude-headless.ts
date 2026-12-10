@@ -1,4 +1,4 @@
-import type { HeadlessCapability, TurnPlan, TurnRequest } from '@atc/plugin-api';
+import type { GuestFile, HeadlessCapability, TurnPlan, TurnRequest } from '@atc/plugin-api';
 import { AtcError } from '@atcx/contract/light';
 import type { PlanClaudeGuestLaunch } from '../types';
 import { createClaudeTurnReader } from './create-claude-turn-reader';
@@ -51,6 +51,9 @@ function planGuestTurn(
   request: TurnRequest,
   guest: NonNullable<TurnRequest['guest']>,
 ): TurnPlan {
+  // The turn's own files, such as its skills, which the launch's files don't hold.
+  const turnFiles: Record<string, GuestFile> = {};
+
   const launch = target.planGuestLaunch(
     {
       prompt: request.prompt,
@@ -67,6 +70,8 @@ function planGuestTurn(
         pluginDir: paths.pluginDir,
         ...(paths.mcpConfig === null ? {} : { mcpConfig: paths.mcpConfig }),
       });
+
+      Object.assign(turnFiles, turn.files);
 
       return [turn.bin, ...turn.args];
     },
@@ -85,6 +90,6 @@ function planGuestTurn(
     args: launch.args,
     env: launch.env ?? {},
     stdin: request.prompt,
-    files: launch.files,
+    files: { ...launch.files, ...turnFiles },
   };
 }

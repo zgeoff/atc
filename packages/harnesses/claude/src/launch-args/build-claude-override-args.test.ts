@@ -22,6 +22,14 @@ test('it replaces only the option a spawn overrides', () => {
   ).toStrictEqual(['--model', 'opus', '--effort', 'high']);
 });
 
+test("it replaces a configured permission mode with the session's own", () => {
+  expect(
+    buildClaudeOverrideArgs(['--permission-mode', 'plan', '--verbose'], {
+      permissionMode: 'bypassPermissions',
+    }),
+  ).toStrictEqual(['--verbose', '--permission-mode', 'bypassPermissions']);
+});
+
 test('it replaces a configured tool inventory with the spawn tools, comma joined', () => {
   expect(
     buildClaudeOverrideArgs(['--tools', 'Read', '--verbose'], { tools: ['Read', 'Edit', 'Bash'] }),

@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { toAgentSessionID } from '@atcx/contract';
+import { createTempDir } from '@zgeoff/testing/fs';
 import { planClaudeTurn } from './plan-claude-turn';
 
 test('it plans a first turn as claude -p with a stream-json stream, the prompt on stdin, the default tools, and the atc-bridge mod', () => {
@@ -137,4 +140,48 @@ test('it leaves out a permission mode Claude does not take', () => {
   );
 
   expect(plan.args).not.toContain('--permission-mode');
+});
+
+test("it plans a turn with the session's permission mode over the entry's, and its skills copied into a plugin folder of their own", () => {
+  const skill = join(createTempDir('atc-claude-turn-skill-').path, 'release-notes');
+
+  mkdirSync(skill);
+  writeFileSync(join(skill, 'SKILL.md'), 'Write the notes.\n');
+
+  const plan = planClaudeTurn(
+    {
+      cwd: '/work/widgets',
+      directory: '/state/sessions/s1',
+      prompt: 'go',
+      permissionMode: 'acceptEdits',
+      skills: [skill],
+    },
+    {
+      claudeBin: 'claude',
+      permissionMode: 'bypassPermissions',
+      settings: '/state/hook-settings-claude.json',
+      pluginDir: '/state/atc-bridge',
+      pluginDirs: [],
+    },
+  );
+
+  expect({ args: plan.args, files: plan.files }).toStrictEqual({
+    args: [
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--permission-mode',
+      'acceptEdits',
+      '--settings',
+      '/state/hook-settings-claude.json',
+      '--tools',
+      'default',
+      '--plugin-dir',
+      '/state/atc-bridge',
+      '--plugin-dir',
+      '/state/sessions/s1/atc-skills',
+    ],
+    files: { 'atc-skills/skills/release-notes/SKILL.md': Buffer.from('Write the notes.\n') },
+  });
 });

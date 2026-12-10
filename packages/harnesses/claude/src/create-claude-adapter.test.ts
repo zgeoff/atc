@@ -243,7 +243,48 @@ test('it advertises the documented model aliases and effort levels with the conf
       backendEffect: 'applied',
       note: "Claude's built-in tool names, the whole inventory, passed as --tools in a terminal and as the SDK's tools in a headless turn.",
     },
+    skills: {
+      supported: true,
+      values: null,
+      examples: [],
+      default: null,
+      backendEffect: 'applied',
+      note: expect.any(String),
+    },
+    permissionMode: {
+      supported: true,
+      values: ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'],
+      examples: [],
+      default: null,
+      backendEffect: 'applied',
+      note: expect.any(String),
+    },
   });
+});
+
+test("it advertises the entry's own model, effort and permission mode as the defaults, over its args", () => {
+  const config = parseConfig([CLAUDE_PLUGIN], {
+    agents: {
+      claude: {
+        args: ['--model', 'opus', '--effort', 'high'],
+        model: 'sonnet',
+        effort: 'low',
+        permissionMode: 'plan',
+      },
+    },
+  });
+
+  const options = createClaudeAdapter(
+    getAgentEntry(config, 'claude'),
+    config,
+    buildMockHostServices(),
+  ).profile.spawnOptions;
+
+  expect([
+    options.model.default,
+    options.effort.default,
+    options.permissionMode?.default,
+  ]).toStrictEqual(['sonnet', 'low', 'plan']);
 });
 
 test('it advertises no default model or effort when the configured arguments set none', () => {
@@ -425,6 +466,55 @@ test("it loads the config's plugin folders with ~ expanded, then the session's o
     '--plugin-dir',
     '/srv/plugins/extra',
   ]);
+});
+
+test("it plans a local spawn with the session's permission mode over the entry's, and its skills copied into a plugin folder of the session's own", () => {
+  const ctx = setupTest();
+  const skill = join(ctx.directory, 'release-notes');
+
+  mkdirSync(skill);
+  writeFileSync(join(skill, 'SKILL.md'), 'Write the notes.\n');
+
+  const config = parseConfig([CLAUDE_PLUGIN], {
+    agents: { claude: { args: ['--permission-mode', 'bypassPermissions'] } },
+  });
+
+  const adapter = createClaudeAdapter(
+    getAgentEntry(config, 'claude'),
+    config,
+    buildMockHostServices(),
+    {
+      bridgeTarget: join(ctx.directory, 'atc-bridge'),
+      stateDir: join(ctx.directory, 'state'),
+      homeDir: join(ctx.directory, 'home'),
+    },
+  );
+
+  const plan = adapter.planSpawn(
+    { prompt: '', resume: false, permissionMode: 'plan', skills: [skill] },
+    toSessionID('s1'),
+  );
+
+  const plugin = join(ctx.directory, 'state', 'sessions', 's1', 'atc-skills');
+
+  expect({
+    args: plan.args,
+    copy: readFileSync(join(plugin, 'skills', 'release-notes', 'SKILL.md'), 'utf8'),
+  }).toStrictEqual({
+    args: [
+      '--permission-mode',
+      'plan',
+      '--add-dir',
+      join(ctx.directory, 'state', 'sessions', 's1', 'scratch'),
+      '--settings',
+      join(ctx.directory, 'state', 'hook-settings-claude.json'),
+      '--plugin-dir',
+      join(ctx.directory, 'atc-bridge'),
+      '--plugin-dir',
+      plugin,
+    ],
+    copy: 'Write the notes.\n',
+  });
 });
 
 test("it lists the config's plugin folders with ~ expanded in its profile", () => {

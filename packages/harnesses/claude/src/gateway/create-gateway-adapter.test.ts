@@ -210,7 +210,24 @@ test('it profiles a gateway with only the model names its env sets', () => {
         backendEffect: 'applied',
         note: "Claude's built-in tool names, the whole inventory, passed as --tools in a terminal and as the SDK's tools in a headless turn.",
       },
+      skills: {
+        supported: true,
+        values: null,
+        examples: [],
+        default: null,
+        backendEffect: 'applied',
+        note: expect.any(String),
+      },
+      permissionMode: {
+        supported: true,
+        values: ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'],
+        examples: [],
+        default: null,
+        backendEffect: 'applied',
+        note: expect.any(String),
+      },
     },
+    defaults: {},
   });
 });
 
