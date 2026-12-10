@@ -26,11 +26,12 @@ export function createSpawnReplay(deps: SpawnReplayDeps): SpawnReplay {
   const manager = deps.manager;
   const store = deps.store;
 
-  // A headless spawn's prompt is its session's first turn, stored before the spawn's answer.
+  // A spawn's prompt is its session's first turn. A headless spawn stores it before the spawn's
+  // answer, and a later revive into a terminal keeps it.
   const readSpawnTurn = async (
     listed: SessionDescriptor | undefined,
   ): Promise<number | undefined> => {
-    if (listed?.mode !== 'headless') {
+    if (listed === undefined) {
       return undefined;
     }
 
