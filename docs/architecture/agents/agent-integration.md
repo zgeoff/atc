@@ -71,10 +71,10 @@ before the owner has typed anything ([fleet and restore](../daemon/fleet-and-res
 atc adds the resource attribute `atc.session.id`, set to the atc session id, to
 `OTEL_RESOURCE_ATTRIBUTES` in the environment of every agent it starts: a local or guest launch, a
 resume, a headless turn and a Codex App Server. Claude Code and Codex copy that variable onto the
-resource of every log and metric record they export, a Codex side conversation's records included. A
-telemetry consumer joins all of a session's records on the id the spawn returns. The agents' own ids
-don't join them: Claude Code's `session.id` changes on `/clear`, and a Codex side conversation, such
-as `codex-auto-review`, exports under a `conversation.id` of its own.
+resource of every log and metric record they export, a Codex side conversation's records included.
+To join all of a session's records, join them on the atc session id that the spawn returns. The
+agents' own ids can't join them, because Claude Code's `session.id` changes on `/clear`, and a Codex
+side conversation, such as `codex-auto-review`, exports under its own `conversation.id`.
 
 atc turns an agent's log exporter on only for a session on an imp target that reaches an auth
 profile with `telemetry`, as
@@ -228,13 +228,14 @@ Codex takes its hooks from entries in its own hooks file, which `atc codex-hooks
 them only after the owner trusts them once in the Codex TUI. A Codex session that signs in through
 impd's broker on an imp instead gets a Codex home of its own in its guest folder, with a sign-in
 file that holds no credential and the hook entries, which it runs without the trust step. Each
-headless Codex turn runs under a Codex home of the session's own in its session folder. That home
-links the sign-in, config, profiles, instructions, skills, rules and thread store of the Codex home
-that `CODEX_HOME` names in the turn's environment, or else of `~/.codex` on the host. Codex writes
-the turn's thread through the link into that home's thread store, so a later turn or a terminal
-resumes the same thread, and the daemon reads the session's logs where it reads a terminal's. Before
-it links them, the turn makes that home's thread store and skills folders when they are missing, as
-Codex does on its first run. Codex session names come from its session index.
+headless Codex turn runs under the session's own Codex home, in its session folder. That home links
+the sign-in, config, profiles, instructions, skills, rules and thread store of the owner's Codex
+home, which is the folder that `CODEX_HOME` names in the turn's environment, or else `~/.codex` on
+the host. Codex writes the turn's thread through the link into the owner's thread store, so a later
+turn or a terminal resumes the same thread, and the daemon reads the session's logs where it reads a
+terminal's. Before the turn makes the links, it creates the owner's thread store and skills folders
+when they are missing, as Codex does on its first run. Codex session names come from its session
+index.
 
 The daemon reads a session's name from the agent's home on the host the session runs on. For a
 remote session, the daemon resolves that home on the host when the harness launches: the folder the

@@ -101,9 +101,9 @@ Claude, that is the id atc launched or resumed, and atc drops any configured fla
 fork another conversation. A Claude launch that opens Claude's own session picker gets an id from
 atc too, and Claude forks the conversation the owner picks into that id. For Codex, whose id atc
 does not choose, it is the id of the session's first report, from a hook or from a headless turn's
-own stream, unless another session holds that id; no later report sets or changes it, so a refused
-first report leaves the session with no log. The fleet row keeps that the first report was taken, so
-this holds across a daemon restart.
+own stream, unless another session holds that id. No later report sets or changes it, so a refused
+first report leaves the session with no log. The daemon records in the fleet row that it took the
+first report, so this rule holds across a daemon restart.
 
 The daemon never takes a path from a hook or a guest: a remote session's logs are read only from the
 folder atc made for the agent there. It lists only regular files, never a link or a file with a
