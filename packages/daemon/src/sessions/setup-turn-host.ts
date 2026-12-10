@@ -1,0 +1,77 @@
+import { createStepTimer } from '@atc/core';
+import type { GuestPaths, HarnessSpec } from '@atc/plugin-api';
+import { AtcError } from '@atcx/contract/light';
+import invariant from 'tiny-invariant';
+import type { AuthSetup } from '../auth/create-auth-setup';
+import type { HarnessAuthSetup } from '../auth/types';
+import type { SessionHarnesses } from './create-session-harnesses';
+import type { SessionRegistry } from './create-session-registry';
+import type { Session } from './session';
+import type { SessionCallbacks } from './session-callbacks';
+
+interface TurnHostDeps {
+  readonly registry: Pick<SessionRegistry, 'findSessionAdapter' | 'requireExecution'>;
+  readonly harnesses: Pick<SessionHarnesses, 'withHostReadying'>;
+  readonly auth: Pick<AuthSetup, 'buildBrokerSpec' | 'resolveHarnessAuth' | 'setupHarnessOnHost'>;
+  readonly callbacks: Pick<SessionCallbacks, 'now'>;
+}
+
+export interface TurnHost {
+  readonly guest: GuestPaths;
+
+  // The terminal plan's env, which carries the session's auth; the turn's own env goes over it.
+  readonly env: Readonly<Record<string, string>>;
+
+  readonly broker: Pick<HarnessSpec, 'requireBroker' | 'admit'>;
+}
+
+// A turn on a remote host readies the host through the guest setup a terminal launch uses, so each
+// turn runs under the host's binding as it stands, as an adopt would.
+export async function setupTurnHost(deps: TurnHostDeps, session: Session): Promise<TurnHost> {
+  const adapter = deps.registry.findSessionAdapter(session);
+
+  if (adapter === null) {
+    throw new AtcError('unsupported_operation', `no adapter for agent '${session.agent}'`, {
+      agent: session.agent,
+    });
+  }
+
+  const provider = deps.registry.requireExecution(session, 'headless').provider;
+  const harnessAuth = deps.auth.resolveHarnessAuth(adapter, provider, session.target);
+
+  const auth: HarnessAuthSetup | null =
+    harnessAuth === null
+      ? null
+      : { ...harnessAuth, mode: 'verify', targetIdentity: session.targetIdentity };
+
+  const setup = await deps.harnesses.withHostReadying(session.hostKey, () =>
+    deps.auth.setupHarnessOnHost({
+      adapter,
+      provider,
+      id: session.id,
+      hostKey: session.hostKey,
+      target: session.target,
+      spawnOptions: {
+        prompt: '',
+        resume: session.agentSessionID ?? false,
+        ...(session.model === undefined ? {} : { model: session.model }),
+        ...(session.effort === undefined ? {} : { effort: session.effort }),
+        ...(session.pluginDirs === undefined ? {} : { pluginDirs: session.pluginDirs }),
+        ...(session.tools === undefined ? {} : { tools: session.tools }),
+        ...(session.atcAccess === undefined ? {} : { atcMCP: true }),
+      },
+      auth,
+      cwd: session.cwd,
+      isNewHost: false,
+      timer: createStepTimer(deps.callbacks.now),
+    }),
+  );
+
+  invariant(setup.guest !== null, 'a remote host setup plans its guest paths');
+
+  return {
+    guest: setup.guest,
+    env: setup.plan.env,
+    broker: deps.auth.buildBrokerSpec(session.hostKey, setup.plan.admission),
+  };
+}

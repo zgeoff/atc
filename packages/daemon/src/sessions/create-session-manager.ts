@@ -52,6 +52,8 @@ import type { Session } from './session';
 import type { MessageBridgeLaunch, SessionCallbacks } from './session-callbacks';
 import type { SessionChanges } from './session-changes';
 import type { SessionEventKind } from './session-event-kind';
+import { setupTurnHost } from './setup-turn-host';
+import type { TurnHost } from './setup-turn-host';
 import type { StatusRecord } from './types';
 import { updateSession } from './update-session';
 import { updateSessionAgentSession } from './update-session-agent-session';
@@ -177,6 +179,8 @@ export interface SessionManager {
   readonly writeFleet: () => Promise<void>;
 
   readonly yankHeadless: (id: SessionID) => Session | null;
+
+  readonly setupTurnHost: (session: Session) => Promise<TurnHost>;
 
   readonly updateTurn: (id: SessionID, totals: TurnUsage) => void;
 
@@ -514,6 +518,8 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
     writeFleet: () => fleet.writeFleet(),
 
     yankHeadless: (id) => yankSessionHeadless({ registry, fleet, callbacks }, id),
+
+    setupTurnHost: (session) => setupTurnHost({ registry, harnesses, auth, callbacks }, session),
 
     updateTurn: (id, totals) => {
       updateSessionTurn({ registry }, id, totals);

@@ -201,6 +201,9 @@ export interface TurnRequest {
   // it stays the same for every turn of the session.
   readonly directory: string;
 
+  // The session's guest layout and auth, as a guest spawn gets them, for a turn on a remote host.
+  readonly guest?: GuestPaths;
+
   readonly prompt: string;
   readonly resume?: AgentSessionID;
 

@@ -11,12 +11,11 @@ import type { AdapterEvent } from '@atc/protocol';
 import type { TurnRecord } from '@atc/store';
 import type { SessionID, TurnEnd, TurnUsage } from '@atcx/contract';
 import { match } from 'ts-pattern';
-import { buildGuestSessionDirectory } from './build-guest-session-directory';
 import { buildHarnessEnv } from './build-harness-env';
 import { buildTurnEndEvent } from './build-turn-end-event';
 import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
-import { readGuestLayout } from './read-guest-layout';
+import type { TurnHost } from './setup-turn-host';
 
 interface StartHeadlessTurnOptions {
   readonly manager: SessionManager;
@@ -219,6 +218,9 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       ? null
       : options.manager.records.getLocalPath(options.sessionID);
 
+  // The readied remote host the turn runs on; null for a local turn.
+  let turnHost: TurnHost | null = null;
+
   // A turn whose process cannot start ends at once, and leaves the unrestored mark, so a later
   // restore still tries the session again.
   const failStart = (error: unknown): void => {
@@ -244,7 +246,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       args: plan.args,
       cwd: session.cwd,
       env: buildHarnessEnv(
-        plan.env,
+        { ...turnHost?.env, ...plan.env },
         {
           sessionID: options.sessionID,
           socket: options.reporterSocket,
@@ -257,6 +259,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       ),
       withheldEnv: session.withheldEnv,
       stdin: plan.stdin,
+      ...turnHost?.broker,
     });
 
     turnProcess.onLine((line) => {
@@ -312,7 +315,11 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   };
 
   const planTurn = (directory: string): { plan: TurnPlan; reader: TurnReader } => {
-    const request: TurnRequest = { ...fields, directory };
+    const request: TurnRequest = {
+      ...fields,
+      directory,
+      ...(turnHost === null ? {} : { guest: turnHost.guest }),
+    };
 
     return { plan: headless.planTurn(request), reader: headless.createTurnReader(request) };
   };
@@ -322,9 +329,9 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     let planned: { plan: TurnPlan; reader: TurnReader };
 
     try {
-      const layout = await readGuestLayout(provider, session.hostKey);
+      turnHost = await options.manager.setupTurnHost(session);
 
-      directory = buildGuestSessionDirectory(layout.directory, options.sessionID);
+      directory = turnHost.guest.directory;
       planned = planTurn(directory);
     } catch (error) {
       logStartFailure(error);

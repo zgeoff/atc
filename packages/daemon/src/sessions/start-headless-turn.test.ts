@@ -2,6 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
+import type { LaunchTicket } from '@atc/plugin-api';
 import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import type { AdapterEvent } from '@atc/protocol';
@@ -14,7 +15,10 @@ import { pick } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
+import { createRuntimeAuthBinder } from '../auth/create-runtime-auth-binder';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
+import { buildStubBrokeredGatewayAdapter } from '../test-utils/build-stub-brokered-gateway-adapter';
+import { buildStubCredentialBroker } from '../test-utils/build-stub-credential-broker';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
 import { buildStubHeadlessTurns } from '../test-utils/build-stub-headless-turns';
 import { buildStubLocalProvider } from '../test-utils/build-stub-local-provider';
@@ -70,12 +74,27 @@ async function setupTest() {
     transferArchive: writeFiles,
   });
 
+  const broker = buildStubCredentialBroker();
+
+  const brokeredProvider = buildStubMemoryProvider({
+    kind: 'brokered',
+    remote: true,
+    credentials: { kind: 'broker', broker, rebindChangedAuth: false },
+    guest: { directory: join(temporaryDirectory.path, 'vault-guest'), atc: '/opt/atc/bin/atc' },
+    runCommand: runLocalCommand,
+    startProcess: headless.startProcess,
+    transferArchive: writeFiles,
+  });
+
   const manager = createSessionManager({
     legacyBrokerPlaceholders: [],
     fallback: null,
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),
-    adapters: [{ ...buildStubHarnessAdapter(), headless: headless.headless }],
+    adapters: [
+      { ...buildStubHarnessAdapter(), headless: headless.headless },
+      { ...buildStubBrokeredGatewayAdapter(), headless: headless.headless },
+    ],
     targets: [
       buildMockExecutionTarget({
         id: 'local',
@@ -86,6 +105,11 @@ async function setupTest() {
         id: 'box',
         identity: 'remote:test',
         provider: remoteProvider,
+      }),
+      buildMockExecutionTarget({
+        id: 'vault',
+        identity: 'brokered:test',
+        provider: brokeredProvider,
       }),
     ],
     events: {
@@ -103,6 +127,10 @@ async function setupTest() {
   registerTestCleanup(() => {
     manager.detachAll();
   });
+
+  const authBinder = createRuntimeAuthBinder(store, []);
+
+  manager.authBinder = authBinder;
 
   const recorder = buildStubLog();
 
@@ -124,6 +152,8 @@ async function setupTest() {
   return {
     directory: temporaryDirectory.path,
     manager,
+    authBinder,
+    broker,
     headless,
     recordTurnEvent,
     onEnded,
@@ -1787,5 +1817,56 @@ test("it plans a turn on a remote host with the session's folder under the host'
   }).toStrictEqual({
     planned: directory,
     written: [{ directory, host: session.hostKey }],
+  });
+});
+
+test("it starts a turn on a host that takes its credential from the broker under the host's binding, with the auth env of the host's launch", async () => {
+  const ctx = await setupTest();
+
+  ctx.broker.setIdentity({
+    name: 'atc-runtime',
+    scope: 'manage',
+    hosts: ['atc-*'],
+    grantable: ['glm'],
+  });
+
+  ctx.broker.createSecret('glm', 'custom', [
+    { host: 'api.z.ai', header: 'authorization', scheme: 'bearer' },
+  ]);
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    agent: 'glm',
+    target: 'vault',
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const turn = await ctx.headless.waitForTurn(0);
+
+  const tickets: LaunchTicket[] = [];
+
+  await turn.spec.admit?.('start', (ticket) => {
+    tickets.push(ticket);
+  });
+
+  expect({
+    requireBroker: turn.spec.requireBroker,
+    pending: ctx.authBinder.countPendingAdmissions(session.hostKey),
+    refusal: tickets[0]?.check(),
+    token: turn.spec.env['ANTHROPIC_AUTH_TOKEN'],
+    revision: turn.request.guest?.auth?.revision,
+  }).toStrictEqual({
+    requireBroker: true,
+    pending: 1,
+    refusal: null,
+    token: 'broker-placeholder',
+    revision: 1,
   });
 });

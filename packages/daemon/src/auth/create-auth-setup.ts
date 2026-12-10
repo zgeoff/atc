@@ -34,7 +34,13 @@ import { requireNotRouted } from './require-not-routed';
 import { requireProjectSettings } from './require-project-settings';
 import type { ProjectSettingsLaunch } from './require-project-settings';
 import { setupGuest } from './setup-guest';
-import type { AuthRebound, HarnessAuth, HarnessAuthSetup, HarnessPlan } from './types';
+import type {
+  AuthRebound,
+  HarnessAuth,
+  HarnessAuthSetup,
+  HarnessPlan,
+  HarnessSetup,
+} from './types';
 
 interface VerifiedAuth {
   readonly binding: RuntimeAuthBinding;
@@ -67,9 +73,7 @@ export interface AuthSetup {
 
   readonly requireSharedBinding: (hostKey: SessionID, binding: AuthBinding | null) => Promise<void>;
 
-  readonly setupHarnessOnHost: (
-    params: SetupHarnessOnHostParams,
-  ) => Promise<{ readonly plan: HarnessPlan; readonly attemptID: string | null }>;
+  readonly setupHarnessOnHost: (params: SetupHarnessOnHostParams) => Promise<HarnessSetup>;
 
   readonly buildBrokerSpec: (
     hostKey: SessionID,
@@ -363,6 +367,7 @@ export function createAuthSetup(deps: AuthSetupDeps): AuthSetup {
             heldRevision: null,
           },
           attemptID: null,
+          guest: null,
         };
       }
 
@@ -465,6 +470,7 @@ export function createAuthSetup(deps: AuthSetupDeps): AuthSetup {
           heldRevision: verified?.heldRevision ?? null,
         },
         attemptID,
+        guest: paths,
       };
     },
 
