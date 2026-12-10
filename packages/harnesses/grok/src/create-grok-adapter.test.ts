@@ -344,6 +344,60 @@ test("it plans a terminal spawn with the session's model, effort, tools and perm
   });
 });
 
+test("it plans a guest spawn as the terminal command with the entry's and the target's env, and no files", () => {
+  const config = parseConfig([GROK_PLUGIN], {
+    agents: { grok: { env: { NOTES_VAULT: 'desk/notes-key' } } },
+  });
+
+  const plan = createGrokAdapter(getAgentEntry(config, 'grok')).planGuestSpawn(
+    { prompt: 'go', resume: false, model: 'grok-code-fast' },
+    {
+      atc: null,
+      directory: '/home/guest/.atc/guest/sessions/s1',
+      sessionEnv: { NOTES_REGION: 'eu' },
+    },
+  );
+
+  expect(plan).toStrictEqual({
+    bin: 'grok',
+    args: ['-m', 'grok-code-fast', '--no-leader', 'go'],
+    env: { NOTES_VAULT: 'desk/notes-key', NOTES_REGION: 'eu' },
+    files: {},
+  });
+});
+
+test("it plans a guest spawn with skills under a Grok home of the session's own in the guest, with a copy of each skill", () => {
+  const ctx = setupTest();
+  const skill = join(ctx.directory, 'release-notes');
+
+  mkdirSync(skill);
+  writeFileSync(join(skill, 'SKILL.md'), 'Write the notes.\n');
+
+  const plan = createGrokAdapter(
+    getAgentEntry(parseConfig([GROK_PLUGIN], {}), 'grok'),
+  ).planGuestSpawn(
+    { prompt: '', resume: false, skills: [skill] },
+    { atc: null, directory: '/home/guest/.atc/guest/sessions/s1' },
+  );
+
+  expect(plan).toStrictEqual({
+    bin: 'sh',
+    args: [
+      '-c',
+      expect.any(String),
+      'sh',
+      'GROK_HOME',
+      '/home/guest/.atc/guest/sessions/s1/grok-terminal-home',
+      '',
+      '/home/guest/.atc/guest/sessions/s1/atc-skills/skills',
+      '.grok',
+      'grok',
+      '--no-leader',
+    ],
+    files: { 'atc-skills/skills/release-notes/SKILL.md': Buffer.from('Write the notes.\n') },
+  });
+});
+
 test("it runs a terminal spawn with skills under a Grok home of the session's own, whose skills folder holds a copy of each", async () => {
   const ctx = setupTest();
   const skill = join(ctx.directory, 'release-notes');
