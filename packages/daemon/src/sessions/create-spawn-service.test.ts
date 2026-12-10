@@ -145,7 +145,10 @@ test('it spawns a session on the target given and answers with its descriptor', 
 });
 
 test('it spawns a headless session with no terminal and starts its prompt as turn 1', async () => {
-  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+  const provider = buildStubMemoryProvider({
+    kind: 'local-pty',
+    startProcess: buildStubHeadlessTurns().startProcess,
+  });
 
   const ctx = await setupTest({
     targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
@@ -236,11 +239,11 @@ test('it refuses a headless spawn of an agent with no headless capability', asyn
   });
 });
 
-test('it refuses a headless spawn on a target that runs no headless turn', async () => {
-  const provider = buildStubMemoryProvider({
-    kind: 'local-pty',
-    capabilities: { headless: false },
-  });
+test.each([
+  ['declares no headless capability', { capabilities: { headless: false } }],
+  ['starts no process', {}],
+])('it refuses a headless spawn on a target whose provider %s', async (_label, shape) => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty', ...shape });
 
   const ctx = await setupTest({
     targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],

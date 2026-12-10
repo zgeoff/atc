@@ -206,11 +206,16 @@ test('it starts an agent that takes a session id under an id it picked, and reco
 });
 
 test('it leaves the log session of a fresh headless spawn to the agent, which picks its own id', async () => {
-  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+  const headless = buildStubHeadlessTurns();
+
+  const provider = buildStubMemoryProvider({
+    kind: 'local-pty',
+    startProcess: headless.startProcess,
+  });
 
   const adapter = {
     ...buildStubHarnessAdapter({ takesSessionID: true }),
-    headless: buildStubHeadlessTurns().headless,
+    headless: headless.headless,
   };
 
   const ctx = await setupTest({

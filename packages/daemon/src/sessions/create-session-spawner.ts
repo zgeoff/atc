@@ -553,7 +553,7 @@ function requireHeadlessSpawn(
     );
   }
 
-  if (!provider.capabilities.headless) {
+  if (!provider.capabilities.headless || provider.startProcess === undefined) {
     throw new AtcError(
       'unsupported_operation',
       `the ${provider.kind} execution provider runs no headless turn; spawn the session on a target that does, or with mode 'pty'`,
