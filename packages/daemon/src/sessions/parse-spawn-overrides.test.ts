@@ -356,53 +356,83 @@ test.each([
 });
 
 test.each([
-  ['ultra', "agent 'claude' takes effort low, medium, high, xhigh, max; got 'ultra'"],
-  ['minimal', "agent 'claude' takes effort low, medium, high, xhigh, max; got 'minimal'"],
-  ['HIGH', "agent 'claude' takes effort low, medium, high, xhigh, max; got 'HIGH'"],
-  ['--max', "effort must not start with '-' or hold control characters"],
-])('it refuses the effort %p outside the closed set the agent takes', (effort, message) => {
-  const [claude] = buildAgentList(
-    [
-      buildMockAgentAdapter({
-        id: 'claude',
-        profile: {
-          label: 'Claude',
-          kind: 'claude',
-          bin: 'claude',
-          models: null,
-          spawnOptions: {
-            model: {
-              supported: true,
-              values: null,
-              examples: [],
-              default: null,
-              backendEffect: 'applied',
-              note: null,
-            },
-            effort: {
-              supported: true,
-              values: ['low', 'medium', 'high', 'xhigh', 'max'],
-              examples: [],
-              default: null,
-              backendEffect: 'applied',
-              note: null,
+  [
+    'ultra',
+    {
+      ok: false,
+      code: 'unsupported_operation',
+      message: "agent 'claude' takes effort low, medium, high, xhigh, max; got 'ultra'",
+      problem: 'effort_unsupported',
+    },
+  ],
+  [
+    'minimal',
+    {
+      ok: false,
+      code: 'unsupported_operation',
+      message: "agent 'claude' takes effort low, medium, high, xhigh, max; got 'minimal'",
+      problem: 'effort_unsupported',
+    },
+  ],
+  [
+    'HIGH',
+    {
+      ok: false,
+      code: 'unsupported_operation',
+      message: "agent 'claude' takes effort low, medium, high, xhigh, max; got 'HIGH'",
+      problem: 'effort_unsupported',
+    },
+  ],
+  [
+    '--max',
+    {
+      ok: false,
+      code: 'bad_args',
+      message: "effort must not start with '-' or hold control characters",
+    },
+  ],
+] as const)(
+  'it refuses the effort %p outside the closed set the agent takes',
+  (effort, refusal) => {
+    const [claude] = buildAgentList(
+      [
+        buildMockAgentAdapter({
+          id: 'claude',
+          profile: {
+            label: 'Claude',
+            kind: 'claude',
+            bin: 'claude',
+            models: null,
+            spawnOptions: {
+              model: {
+                supported: true,
+                values: null,
+                examples: [],
+                default: null,
+                backendEffect: 'applied',
+                note: null,
+              },
+              effort: {
+                supported: true,
+                values: ['low', 'medium', 'high', 'xhigh', 'max'],
+                examples: [],
+                default: null,
+                backendEffect: 'applied',
+                note: null,
+              },
             },
           },
-        },
-      }),
-    ],
-    () => true,
-    [{ id: 'local', remote: false, credentials: { kind: 'none' } }],
-  );
+        }),
+      ],
+      () => true,
+      [{ id: 'local', remote: false, credentials: { kind: 'none' } }],
+    );
 
-  invariant(claude !== undefined, 'the agent list holds no claude entry');
+    invariant(claude !== undefined, 'the agent list holds no claude entry');
 
-  expect(parseSpawnOverrides(claude, { effort })).toStrictEqual({
-    ok: false,
-    code: 'bad_args',
-    message,
-  });
-});
+    expect(parseSpawnOverrides(claude, { effort })).toStrictEqual(refusal);
+  },
+);
 
 test('it refuses an effort for an agent that takes none', () => {
   const [codex] = buildAgentList(

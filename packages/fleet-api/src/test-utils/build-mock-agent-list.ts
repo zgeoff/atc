@@ -42,6 +42,7 @@ export function buildMockAgentList(
         tools: UNSUPPORTED_OPTION,
         skills: UNSUPPORTED_OPTION,
         permissionMode: UNSUPPORTED_OPTION,
+        outputSchema: UNSUPPORTED_OPTION,
       },
     })),
     targets: [],

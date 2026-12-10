@@ -40,6 +40,9 @@ export const AGENT_ENTRY_SCHEMA = z.object({
 
     // values lists the modes the agent's harness honours
     permissionMode: SPAWN_OPTION_ENTRY_SCHEMA,
+
+    // supported for an agent with headless turns, whose outcome the schema checks
+    outputSchema: SPAWN_OPTION_ENTRY_SCHEMA,
   }),
 });
 

@@ -111,8 +111,9 @@ function findOptionRefusal(
   if (option.values !== null && !option.values.includes(value)) {
     return {
       ok: false,
-      code: 'bad_args',
+      code: 'unsupported_operation',
       message: `agent '${agentID}' takes ${name} ${option.values.join(', ')}; got '${value}'`,
+      problem: `${name}_unsupported`,
     };
   }
 

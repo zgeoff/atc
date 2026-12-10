@@ -69,6 +69,7 @@ function collectDescriptor(
     lifecycle: buildLifecycle(session, isEndUnconfirmed),
     ...(session.model === undefined ? {} : { model: session.model }),
     ...(session.effort === undefined ? {} : { effort: session.effort }),
+    ...(session.permissionMode === undefined ? {} : { permissionMode: session.permissionMode }),
     ...(session.pluginDirs === undefined ? {} : { pluginDirs: session.pluginDirs }),
     ...buildHostField(registry.findProvider(session)?.findHostFact?.(session.hostKey) ?? null),
     place: buildPlace(

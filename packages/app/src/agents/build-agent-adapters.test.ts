@@ -594,6 +594,15 @@ test('it lists an agent atc has no code for with the kind and label its adapter 
           backendEffect: null,
           note: null,
         },
+        outputSchema: {
+          supported: false,
+          available: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+        },
       },
     },
   ]);
@@ -673,6 +682,15 @@ test('it lists an adapter without a profile under its own id as its kind', async
           note: null,
         },
         permissionMode: {
+          supported: false,
+          available: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+        },
+        outputSchema: {
           supported: false,
           available: false,
           values: null,
@@ -1023,6 +1041,15 @@ test('it lists each registered agent with what it can do and the host it runs on
             backendEffect: 'applied',
             note: "Passed as --permission-mode, in place of any in the agent's args.",
           },
+          outputSchema: {
+            supported: true,
+            available: true,
+            values: null,
+            examples: [],
+            default: null,
+            backendEffect: 'applied',
+            note: expect.any(String),
+          },
         },
       },
       {
@@ -1055,7 +1082,7 @@ test('it lists each registered agent with what it can do and the host it runs on
           effort: {
             supported: true,
             available: true,
-            values: ['low', 'medium', 'high', 'xhigh'],
+            values: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
             examples: [],
             default: null,
             backendEffect: 'applied',
@@ -1100,6 +1127,15 @@ test('it lists each registered agent with what it can do and the host it runs on
             default: null,
             backendEffect: 'applied',
             note: "Passed as --permission-mode, in place of any in the agent's args.",
+          },
+          outputSchema: {
+            supported: true,
+            available: true,
+            values: null,
+            examples: [],
+            default: null,
+            backendEffect: 'applied',
+            note: expect.any(String),
           },
         },
       },
@@ -1179,6 +1215,15 @@ test('it lists each registered agent with what it can do and the host it runs on
             backendEffect: 'applied',
             note: 'bypassPermissions passes --dangerously-bypass-approvals-and-sandbox; default runs Codex with its own approvals and sandbox.',
           },
+          outputSchema: {
+            supported: true,
+            available: false,
+            values: null,
+            examples: [],
+            default: null,
+            backendEffect: 'applied',
+            note: expect.any(String),
+          },
         },
       },
       {
@@ -1256,6 +1301,15 @@ test('it lists each registered agent with what it can do and the host it runs on
             default: null,
             backendEffect: 'applied',
             note: "Passed as --permission-mode, in place of any in the agent's args.",
+          },
+          outputSchema: {
+            supported: true,
+            available: true,
+            values: null,
+            examples: [],
+            default: null,
+            backendEffect: 'applied',
+            note: expect.any(String),
           },
         },
       },
@@ -1454,7 +1508,7 @@ test('it refuses a gateway effort outside the levels the CLI accepts', async () 
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({ code: 'bad_args' });
+  expect(spawn).rejects.toMatchObject({ code: 'unsupported_operation' });
   expect(listed).toStrictEqual({ sessions: [] });
 });
 
@@ -1473,7 +1527,7 @@ test('it refuses an effort level the agent does not take', async () => {
   const spawn = daemon.client.sendRequest('session.spawn', {
     cwd: daemon.directory,
     agent: 'grok',
-    effort: 'max',
+    effort: 'ultra',
   });
 
   await Promise.allSettled([spawn]);
@@ -1481,8 +1535,8 @@ test('it refuses an effort level the agent does not take', async () => {
   const listed = await daemon.client.sendRequest('session.list');
 
   expect(spawn).rejects.toMatchObject({
-    code: 'bad_args',
-    message: "agent 'grok' takes effort low, medium, high, xhigh; got 'max'",
+    code: 'unsupported_operation',
+    message: "agent 'grok' takes effort none, minimal, low, medium, high, xhigh, max; got 'ultra'",
   });
 
   expect(listed).toStrictEqual({ sessions: [] });

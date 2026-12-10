@@ -424,7 +424,7 @@ test('it marks the end of an exited session outside the unconfirmed set as confi
   });
 });
 
-test("it lists the session's model and effort", () => {
+test("it lists the session's model, effort and permission mode", () => {
   const ctx = setupTest();
 
   const [descriptor] = ctx.createAndCollect(
@@ -435,9 +435,14 @@ test("it lists the session's model and effort", () => {
         targetIdentity: 'local-pty:test',
         model: 'sonnet',
         effort: 'high',
+        permissionMode: 'acceptEdits',
       }),
     ],
   );
 
-  expect([descriptor?.model, descriptor?.effort]).toStrictEqual(['sonnet', 'high']);
+  expect([descriptor?.model, descriptor?.effort, descriptor?.permissionMode]).toStrictEqual([
+    'sonnet',
+    'high',
+    'acceptEdits',
+  ]);
 });

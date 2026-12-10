@@ -23,6 +23,7 @@ interface SpawnOptionEntries {
   readonly tools: SpawnOptionEntry;
   readonly skills: SpawnOptionEntry;
   readonly permissionMode: SpawnOptionEntry;
+  readonly outputSchema: SpawnOptionEntry;
 }
 
 export interface AgentEntry {
@@ -50,6 +51,17 @@ export interface AgentListTarget {
   readonly credentials: HostCredentials;
 }
 
+// Every headless turn checks its outcome against the schema the same way, so the daemon describes
+// the option for each adapter with headless turns.
+const OUTPUT_SCHEMA_OPTION: SpawnOptionSpec = {
+  supported: true,
+  values: null,
+  examples: [],
+  default: null,
+  backendEffect: 'applied',
+  note: "A JSON Schema draft-07 object that a headless turn's outcome must match; a terminal spawn takes none.",
+};
+
 export function buildAgentList(
   adapters: readonly AgentAdapter[],
   isInstalled: (bin: string) => boolean,
@@ -62,6 +74,7 @@ export function buildAgentList(
     const brokerRequired = selection?.brokerRequired ?? false;
     const refused = (adapter.findSpawnRefusal?.() ?? null) !== null;
     const configuresPluginDirs = (profile?.pluginDirs ?? []).length > 0;
+    const outputSchema = adapter.headless === null ? undefined : OUTPUT_SCHEMA_OPTION;
 
     const spawnTargets = refused
       ? []
@@ -108,6 +121,7 @@ export function buildAgentList(
         tools: buildSpawnOptionEntry(profile?.spawnOptions.tools, spawnable),
         skills: buildSpawnOptionEntry(profile?.spawnOptions.skills, spawnable),
         permissionMode: buildSpawnOptionEntry(profile?.spawnOptions.permissionMode, spawnable),
+        outputSchema: buildSpawnOptionEntry(outputSchema, spawnable),
       },
     };
   });

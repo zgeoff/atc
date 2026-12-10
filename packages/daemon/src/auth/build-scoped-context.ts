@@ -125,6 +125,10 @@ export function buildScopedContext(
                 ...agent.spawnOptions.permissionMode,
                 available: spawn && agent.spawnOptions.permissionMode.supported,
               },
+              outputSchema: {
+                ...agent.spawnOptions.outputSchema,
+                available: spawn && agent.spawnOptions.outputSchema.supported,
+              },
             },
           };
         }),
