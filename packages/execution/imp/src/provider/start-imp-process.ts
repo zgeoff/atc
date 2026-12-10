@@ -120,6 +120,7 @@ export function startImpProcess(
   };
 
   // The process's hooks reach the daemon only once the guest socket listens, so it starts after.
+  // The turn's result comes on stdout, so a socket that cannot listen costs only its hooks.
   const runToEnd = async (): Promise<ImpRunEnd> => {
     const reporter = state.reporter;
 
@@ -128,10 +129,8 @@ export function startImpProcess(
         await reporter.listening;
       } catch (error) {
         host.log?.(
-          `atc could not listen for a headless turn's hooks on imp ${host.name}: ${formatError(error)}`,
+          `atc could not listen for a headless turn's hooks on imp ${host.name}, so the turn runs without them: ${formatError(error)}`,
         );
-
-        return { kind: 'exit', code: null };
       }
     }
 

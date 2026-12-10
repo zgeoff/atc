@@ -24,8 +24,8 @@ export interface TurnHost {
   readonly broker: Pick<HarnessSpec, 'requireBroker' | 'admit'>;
 
   // The turn's hooks and atc MCP connections reach the daemon through the host, under a binding
-  // the turn's start takes, as a terminal start does.
-  readonly relay: NonNullable<ProcessSpec['relay']>;
+  // that this takes as the turn's process starts, as a terminal start does.
+  readonly bindRelay: () => NonNullable<ProcessSpec['relay']>;
 }
 
 // A turn on a remote host readies the host through the guest setup a terminal launch uses, so each
@@ -77,24 +77,26 @@ export async function setupTurnHost(deps: TurnHostDeps, session: Session): Promi
     throw new Error(`the host of session ${session.id} readied with no guest paths`);
   }
 
-  const binding = deps.harnesses.mintBridgeBinding(
-    session.id,
-    session.target,
-    session.targetIdentity,
-    session.hostKey,
-  );
-
-  session.bridgeEpoch = binding.epoch;
-
   return {
     guest,
     env: setup.plan.env,
     broker: deps.auth.buildBrokerSpec(session.hostKey, setup.plan.admission),
-    relay: {
-      session: session.id,
-      onRelay: (relay) => {
-        deps.callbacks.onRelay(binding, relay);
-      },
+    bindRelay: () => {
+      const binding = deps.harnesses.mintBridgeBinding(
+        session.id,
+        session.target,
+        session.targetIdentity,
+        session.hostKey,
+      );
+
+      session.bridgeEpoch = binding.epoch;
+
+      return {
+        session: session.id,
+        onRelay: (relay) => {
+          deps.callbacks.onRelay(binding, relay);
+        },
+      };
     },
   };
 }

@@ -261,7 +261,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       withheldEnv: session.withheldEnv,
       stdin: plan.stdin,
       ...turnHost?.broker,
-      ...(turnHost === null ? {} : { relay: turnHost.relay }),
+      ...(turnHost === null ? {} : { relay: turnHost.bindRelay() }),
     });
 
     turnProcess.onLine((line) => {

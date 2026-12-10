@@ -1645,6 +1645,56 @@ test("it starts a turn's process that relays hooks with the session's guest repo
   });
 });
 
+test("it runs a turn's process without its hooks when the guest reporter socket cannot listen, and logs it", async () => {
+  const ctx = setupTest();
+  const logged: string[] = [];
+
+  const provider = createImpProvider(
+    {
+      ...ctx.port,
+      openReverseForward: () => ({
+        listening: Promise.reject(new Error('address in use')),
+        ended: Promise.withResolvers<never>().promise,
+        stop: () => {},
+      }),
+    },
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await provider.prepareHost({
+    host: 's1',
+    daemonID: 'd1',
+    log: (line) => {
+      logged.push(line);
+    },
+  });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const exit = await provider.startProcess({
+    host: 's1',
+    bin: 'true',
+    args: [],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+    relay: { session: 's1', onRelay: () => {} },
+  }).exited;
+
+  expect({ exit, logged }).toStrictEqual({
+    exit: { exitCode: 0 },
+    logged: expect.arrayContaining([
+      "atc could not listen for a headless turn's hooks on imp atc-s1, so the turn runs without them: address in use",
+    ]),
+  });
+});
+
 test("it starts no turn's process whose admission refuses, and ends the turn with no exit code", async () => {
   const ctx = setupTest();
 

@@ -1937,6 +1937,44 @@ test("it hands a remote turn's relayed connections to the daemon under a binding
   });
 });
 
+test("it keeps the session's bridge binding for a remote turn stopped before its process starts", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    target: 'box',
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.headless.planFiles({ 'turn/schema.json': '{"type":"object"}' });
+
+  const listed = ctx.manager.sessions.find((x) => x.id === session.id);
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(listed !== undefined && runtime !== undefined, 'expected the session listed');
+
+  const epoch = listed.bridgeEpoch;
+  const held = ctx.holdFileWrites();
+
+  ctx.startTurn(session.id, 'keep going');
+
+  const stopped = runtime.stopHeadlessRun();
+
+  held.resolve();
+
+  await stopped;
+
+  expect({ epoch: listed.bridgeEpoch, processes: ctx.headless.turns }).toStrictEqual({
+    epoch,
+    processes: [],
+  });
+});
+
 test('it plans a remote turn of a session with atc access to reach atc through the MCP server of its guest', async () => {
   const ctx = await setupTest();
 
