@@ -36,3 +36,9 @@ test.each([
 
   expect(isOutputValid(row.output)).toBe(row.isValid);
 });
+
+test('it reads no output as invalid against a schema with a default', () => {
+  const isOutputValid = buildOutputCheck({ type: 'object', default: { fixed: false } });
+
+  expect(isOutputValid(undefined)).toBe(false);
+});
