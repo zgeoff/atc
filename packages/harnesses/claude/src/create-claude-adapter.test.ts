@@ -729,9 +729,11 @@ test("it runs a subscription headless turn on a guest with the entry's MCP serve
 
   invariant(typeof mcpConfig === 'string', 'expected the revision MCP config file');
 
+  const parsedMCPConfig: unknown = JSON.parse(mcpConfig);
+
   expect({
     args: plan.args.slice(plan.args.indexOf('claude')),
-    mcpConfig: JSON.parse(mcpConfig),
+    mcpConfig: parsedMCPConfig,
   }).toStrictEqual({
     args: [
       'claude',
