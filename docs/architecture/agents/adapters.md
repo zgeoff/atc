@@ -70,12 +70,11 @@ arrives. The session's descriptor shows the model, effort and permission mode it
 listing marks `outputSchema` as supported for each agent with headless turns.
 
 An option the agent's CLI has no way to take is unsupported, and the daemon refuses a spawn that
-sets it rather than dropping the value, so a caller never believes a model was applied when it was
-not. A permission mode or an effort that the harness can't honour refuses the spawn with
-`unsupported_operation`: Codex honours only `default` and `bypassPermissions`. A gateway agent marks
-its effort as unverified, since the backend behind the CLI may ignore it. Codex lists no closed set
-of effort levels, since each model advertises its own, so atc passes Codex any effort as
-`model_reasoning_effort`.
+sets it, so a caller never believes a model was applied when it was not. A permission mode or an
+effort that the harness can't honour refuses the spawn with `unsupported_operation`: Codex honours
+only `default` and `bypassPermissions`. A gateway agent marks its effort as unverified, since the
+backend behind the CLI may ignore it. Codex lists no closed set of effort levels, since each model
+advertises its own, so atc passes Codex any effort as `model_reasoning_effort`.
 
 Each value reaches the CLI as its own argument, never through a shell, and replaces any model,
 effort or permission mode in the entry's configured arguments for that session alone. When neither
