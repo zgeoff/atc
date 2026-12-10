@@ -229,13 +229,14 @@ them only after the owner trusts them once in the Codex TUI. A Codex session tha
 impd's broker on an imp instead gets a Codex home of its own in its guest folder, with a sign-in
 file that holds no credential and the hook entries, which it runs without the trust step. Each
 headless Codex turn runs under the session's own Codex home, in its session folder. That home links
-the sign-in, config, profiles, instructions, skills, rules and thread store of the owner's Codex
-home, which is the folder that `CODEX_HOME` names in the turn's environment, or else `~/.codex` on
-the host. Codex writes the turn's thread through the link into the owner's thread store, so a later
-turn or a terminal resumes the same thread, and the daemon reads the session's logs where it reads a
-terminal's. Before the turn makes the links, it creates the owner's thread store and skills folders
-when they are missing, as Codex does on its first run. Codex session names come from its session
-index.
+the sign-in, config, profiles, instructions, rules and thread store of the owner's Codex home, which
+is the folder that `CODEX_HOME` names in the turn's environment, or else `~/.codex` on the host. Its
+`skills` folder is its own, and links the session's skills, then each of the owner's that no session
+skill shadows. Codex writes the turn's thread through the link into the owner's thread store, so a
+later turn or a terminal resumes the same thread, and the daemon reads the session's logs where it
+reads a terminal's. Before the turn makes the links, it creates the owner's thread store and skills
+folders when they are missing, as Codex does on its first run. Codex session names come from its
+session index.
 
 The daemon reads a session's name from the agent's home on the host the session runs on. For a
 remote session, the daemon resolves that home on the host when the harness launches: the folder the

@@ -20,20 +20,24 @@ The first run writes `{ "claude": {} }`, so a machine with Grok or Codex adds an
 }
 ```
 
-| Field          | Default                              | Meaning                                                                                                                                                                                                                                         |
-| -------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `kind`         | the id                               | The CLI the entry drives: `claude`, `codex`, or `grok`. It is required for any other id.                                                                                                                                                        |
-| `label`        | `Claude`, `Codex`, `Grok`, or the id | The row shown in the agent picker.                                                                                                                                                                                                              |
-| `mark`         | the first character of the id        | The overlay column letter; the first character is used.                                                                                                                                                                                         |
-| `bin`          | the kind's binary name               | The binary spawned for the entry's sessions.                                                                                                                                                                                                    |
-| `args`         | `[]`                                 | Prepended to every spawn. A spawn's own model or effort replaces the matching flag.                                                                                                                                                             |
-| `settings`     | none                                 | Claude only. More Claude Code settings for the entry's sessions; [extra session settings](#extra-session-settings) covers them.                                                                                                                 |
-| `env`          | `{}`                                 | Extra environment for each session of the entry, such as the model each Claude tier maps to; [session environment](#session-environment) covers it.                                                                                             |
-| `baseURL`      | none                                 | Claude only. The backend's Anthropic-format endpoint; an entry that sets it is a [gateway](#gateways).                                                                                                                                          |
-| `apiKeyHelper` | none                                 | Claude only, with `baseURL`. Command the CLI runs on the daemon's machine to read the credential.                                                                                                                                               |
-| `auth`         | none                                 | Claude or Codex. The credential profiles impd's broker applies; [brokered credentials](./brokered-credentials.md), [Claude subscription on imps](./claude-subscription.md), and [Codex subscription on imps](./codex-subscription.md) cover it. |
-| `pluginDirs`   | `[]`                                 | Claude only. Plugin folders every session of the entry loads; [Claude plugin folders](#claude-plugin-folders) covers them.                                                                                                                      |
-| `appServer`    | `false`                              | Codex only. `true` runs each local session on a Codex App Server of its own, so the session takes messages; [Codex sessions that take messages](#codex-sessions-that-take-messages) covers it.                                                  |
+| Field            | Default                              | Meaning                                                                                                                                                                                                                                         |
+| ---------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`           | the id                               | The CLI the entry drives: `claude`, `codex`, or `grok`. It is required for any other id.                                                                                                                                                        |
+| `label`          | `Claude`, `Codex`, `Grok`, or the id | The row shown in the agent picker.                                                                                                                                                                                                              |
+| `mark`           | the first character of the id        | The overlay column letter; the first character is used.                                                                                                                                                                                         |
+| `bin`            | the kind's binary name               | The binary spawned for the entry's sessions.                                                                                                                                                                                                    |
+| `args`           | `[]`                                 | Prepended to every spawn. A session's own model, effort or permission mode replaces the matching flag.                                                                                                                                          |
+| `model`          | none                                 | The model each session of the entry runs, unless its spawn names another.                                                                                                                                                                       |
+| `effort`         | none                                 | The reasoning effort each session of the entry runs, unless its spawn names another. Claude and Grok take only their own levels.                                                                                                                |
+| `permissionMode` | none                                 | The permission mode each session of the entry runs, unless its spawn names another: `default`, `acceptEdits`, `plan`, `auto`, `dontAsk` or `bypassPermissions`. Codex takes only `default` and `bypassPermissions`.                             |
+| `skills`         | `[]`                                 | Skill folders, each holding a `SKILL.md`, that every session of the entry loads before the spawn's own. Each is an absolute path or one that starts with `~/`, on the daemon's machine. A Codex entry with `appServer` takes none.              |
+| `settings`       | none                                 | Claude only. More Claude Code settings for the entry's sessions; [extra session settings](#extra-session-settings) covers them.                                                                                                                 |
+| `env`            | `{}`                                 | Extra environment for each session of the entry, such as the model each Claude tier maps to; [session environment](#session-environment) covers it.                                                                                             |
+| `baseURL`        | none                                 | Claude only. The backend's Anthropic-format endpoint; an entry that sets it is a [gateway](#gateways).                                                                                                                                          |
+| `apiKeyHelper`   | none                                 | Claude only, with `baseURL`. Command the CLI runs on the daemon's machine to read the credential.                                                                                                                                               |
+| `auth`           | none                                 | Claude or Codex. The credential profiles impd's broker applies; [brokered credentials](./brokered-credentials.md), [Claude subscription on imps](./claude-subscription.md), and [Codex subscription on imps](./codex-subscription.md) cover it. |
+| `pluginDirs`     | `[]`                                 | Claude only. Plugin folders every session of the entry loads; [Claude plugin folders](#claude-plugin-folders) covers them.                                                                                                                      |
+| `appServer`      | `false`                              | Codex only. `true` runs each local session on a Codex App Server of its own, so the session takes messages; [Codex sessions that take messages](#codex-sessions-that-take-messages) covers it.                                                  |
 
 `kind` defaults to the id for `claude`, `codex`, and `grok`, so `"codex": {}` is a Codex entry. A
 `kind` that contradicts one of those three ids, such as `"codex": { "kind": "claude" }`, is refused.
@@ -228,10 +232,10 @@ backend, under its own agent id. Claude and GLM sessions then sit side by side i
 }
 ```
 
-A spawn through `atc_session_spawn` or `session.spawn` can pick a model and an effort per session;
-see the [protocol](../../architecture/agents/adapters.md#spawn-options) for what each agent takes. A
-gateway offers each tier its `env` maps as a model, and passes an effort on to the CLI, which its
-provider may ignore.
+A spawn through `atc_session_spawn` or `session.spawn` can pick a model, an effort, a permission
+mode and skills per session; see the [protocol](../../architecture/agents/adapters.md#spawn-options)
+for what each agent takes. A gateway offers each tier its `env` maps as a model, and passes an
+effort on to the CLI, which its provider may ignore.
 
 atc writes one settings file per id and passes it as `--settings`, on the terminal spawn and on a
 headless turn alike, so a gateway session reaches its own backend whatever the terminal exported.
@@ -277,11 +281,12 @@ Claude Code sends `PermissionRequest` only when it is about to ask you, so a hoo
 prompts and sees nothing the CLI already allows. Your own Claude sessions never see it: the block
 belongs to this entry's id alone.
 
-An entry's permission mode carries into every way atc runs its sessions. A `--permission-mode` in
-its `args` wins over the `permissions.defaultMode` in its `settings`. A headless turn runs in that
-mode. With neither set, a headless turn runs in auto mode. A resumed session takes back the mode it
-was saved in unless an explicit `--permission-mode` overrides it, so atc passes a settings-only mode
-as that flag when it restores a session, and in the resume command it builds.
+An entry's permission mode carries into every way atc runs its sessions. A session's own
+`permissionMode`, from its spawn or else the entry, wins over a `--permission-mode` in the entry's
+`args`, which wins over the `permissions.defaultMode` in its `settings`. A headless turn runs in
+that mode. With neither set, a headless turn runs in auto mode. A resumed session takes back the
+mode it was saved in unless an explicit `--permission-mode` overrides it, so atc passes a
+settings-only mode as that flag when it restores a session, and in the resume command it builds.
 
 ## Migrating from the old keys
 
