@@ -11,6 +11,7 @@ import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { createGrokAdapter } from './create-grok-adapter';
 import { GROK_PLUGIN } from './grok-plugin';
+import { GROK_HOME_LAUNCH_SCRIPT } from './headless/grok-home-launch-script';
 
 function setupTest() {
   const temporaryDirectory = createTempDir('atc-grok-home-');
@@ -280,11 +281,14 @@ test('it takes neither a model nor an effort from a spawn', () => {
   });
 });
 
-test("it plans a headless turn that links the adapter's Grok home when the spawn read none", () => {
-  const adapter = createGrokAdapter(
-    getAgentEntry(parseConfig([GROK_PLUGIN], {}), 'grok'),
-    '/home/dev/.grok',
-  );
+test("it plans a headless turn with the entry's args, in a home that links the adapter's Grok home when the spawn read none", () => {
+  const config = parseConfig([GROK_PLUGIN], {
+    agents: {
+      grok: { args: ['--sandbox', 'read-only', '--disallowed-tools', 'run_terminal_cmd'] },
+    },
+  });
+
+  const adapter = createGrokAdapter(getAgentEntry(config, 'grok'), '/home/dev/.grok');
 
   invariant(adapter.headless !== null);
 
@@ -294,9 +298,24 @@ test("it plans a headless turn that links the adapter's Grok home when the spawn
     sessionDirectory: '/state/sessions/s-1',
   });
 
-  expect(plan.args.slice(3, 6)).toStrictEqual([
-    '/state/sessions/s-1/grok-home',
-    '/home/dev/.grok',
-    'grok',
-  ]);
+  expect(plan).toStrictEqual({
+    bin: 'sh',
+    args: [
+      '-c',
+      GROK_HOME_LAUNCH_SCRIPT,
+      'sh',
+      '/state/sessions/s-1/grok-home',
+      '/home/dev/.grok',
+      'grok',
+      '--sandbox',
+      'read-only',
+      '--disallowed-tools',
+      'run_terminal_cmd',
+      '-p',
+      '--output-format',
+      'streaming-messages-json',
+    ],
+    env: { GROK_HOME: '/state/sessions/s-1/grok-home' },
+    stdin: 'keep going',
+  });
 });

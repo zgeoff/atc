@@ -1,12 +1,12 @@
+import { posix } from 'node:path';
 import type { TurnPlan, TurnRequest } from '@atc/plugin-api';
-import { findFlagValue } from '@atc/plugin-api';
 import { AtcError } from '@atcx/contract/light';
 import { GROK_HOME_LAUNCH_SCRIPT } from './grok-home-launch-script';
 
 export interface GrokTurnTarget {
   readonly grokBin: string;
 
-  // The entry's own args, whose permission mode, model and tools a turn keeps.
+  // The entry's own args, which a turn keeps as the terminal does.
   readonly args: readonly string[];
   readonly env: Readonly<Record<string, string>>;
 
@@ -16,6 +16,9 @@ export interface GrokTurnTarget {
 
 // The session keeps this home for life, so a resumed turn finds its session there.
 const SESSION_HOME_FOLDER = 'grok-home';
+
+// The leader flags choose how a Grok terminal shares its background service, and a turn has none.
+const TERMINAL_ONLY_FLAGS = new Set(['--leader', '--no-leader']);
 
 export function planGrokTurn(request: TurnRequest, target: GrokTurnTarget): TurnPlan {
   if (request.sessionDirectory === undefined) {
@@ -27,10 +30,9 @@ export function planGrokTurn(request: TurnRequest, target: GrokTurnTarget): Turn
   }
 
   const home = `${request.sessionDirectory}/${SESSION_HOME_FOLDER}`;
-  const ownerHome = request.agentHome ?? target.localHome;
-  const permissionMode = findFlagValue(target.args, ['--permission-mode']);
-  const model = request.model ?? findFlagValue(target.args, ['-m', '--model']);
-  const tools = request.tools?.join(',') ?? findFlagValue(target.args, ['--tools']);
+
+  // Grok reads a relative GROK_HOME from the folder it runs in, as the terminal does.
+  const ownerHome = posix.resolve(request.cwd, pickOwnerHome(request, target));
 
   return {
     bin: 'sh',
@@ -41,6 +43,7 @@ export function planGrokTurn(request: TurnRequest, target: GrokTurnTarget): Turn
       home,
       ownerHome,
       target.grokBin,
+      ...target.args.filter((arg) => !TERMINAL_ONLY_FLAGS.has(arg)),
       '-p',
       '--output-format',
       'streaming-messages-json',
@@ -48,11 +51,17 @@ export function planGrokTurn(request: TurnRequest, target: GrokTurnTarget): Turn
       ...(request.outputSchema === undefined
         ? []
         : ['--json-schema', JSON.stringify(request.outputSchema)]),
-      ...(model === null ? [] : ['-m', model]),
-      ...(permissionMode === null ? [] : ['--permission-mode', permissionMode]),
-      ...(tools === null ? [] : ['--tools', tools]),
     ],
     env: { ...target.env, GROK_HOME: home },
     stdin: request.prompt,
   };
+}
+
+function pickOwnerHome(request: TurnRequest, target: GrokTurnTarget): string {
+  const entryHome = target.env['GROK_HOME'];
+
+  return (
+    request.agentHome ??
+    (entryHome === undefined || entryHome === '' ? target.localHome : entryHome)
+  );
 }
