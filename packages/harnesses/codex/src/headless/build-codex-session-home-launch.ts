@@ -13,7 +13,7 @@ const LINKED_NAMES = [
 
 // Codex cannot make a folder through a link whose target is missing, so a fresh owner's home would
 // lose the first turn's thread. Codex makes these folders in its own home on first use anyway.
-const OWNER_FOLDERS = ['sessions', 'skills', 'rules'];
+const OWNER_FOLDERS = ['sessions', 'skills'];
 
 const SESSION_HOME_SCRIPT = [
   '( umask 077 && mkdir -p "$1" )',

@@ -75,7 +75,7 @@ test('it starts a later turn of the session under the same home', async () => {
   expect(later).toStrictEqual({ exitCode: 0, stdout: home });
 });
 
-test("it makes the owner's thread store, skills and rules folders when the owner's home has none, so Codex can write through the links", async () => {
+test("it makes the owner's thread store and skills folders when the owner's home has none, so Codex can write through the links", async () => {
   const ctx = setupTest();
   const home = join(ctx.directory, 'sessions', 's1', 'codex-session-home');
 
@@ -84,8 +84,8 @@ test("it makes the owner's thread store, skills and rules folders when the owner
   mkdirSync(join(home, 'sessions', '2026', '12', '10'), { recursive: true });
 
   expect(
-    ['sessions', 'skills', 'rules'].map((name) => statSync(join(ctx.owner, name)).isDirectory()),
-  ).toStrictEqual([true, true, true]);
+    ['sessions', 'skills'].map((name) => statSync(join(ctx.owner, name)).isDirectory()),
+  ).toStrictEqual([true, true]);
 });
 
 test("it links each of the owner's profile files, so a turn's --profile finds its file", async () => {
