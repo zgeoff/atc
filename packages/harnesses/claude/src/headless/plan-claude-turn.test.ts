@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { toAgentSessionID } from '@atcx/contract';
 import { planClaudeTurn } from './plan-claude-turn';
 
-test('it plans a first turn as claude -p with a stream-json stream, the prompt on stdin, and the atc-bridge mod', () => {
+test('it plans a first turn as claude -p with a stream-json stream, the prompt on stdin, the default tools, and the atc-bridge mod', () => {
   const plan = planClaudeTurn(
     { cwd: '/work/widgets', prompt: 'Fix the failing parser test.' },
     {
@@ -25,6 +25,8 @@ test('it plans a first turn as claude -p with a stream-json stream, the prompt o
       'auto',
       '--settings',
       '/state/hook-settings-claude.json',
+      '--tools',
+      'default',
       '--plugin-dir',
       '/state/atc-bridge',
     ],
