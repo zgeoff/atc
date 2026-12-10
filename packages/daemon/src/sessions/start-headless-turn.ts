@@ -1,13 +1,22 @@
-import { truncateDetail, truncateSummary } from '@atc/core';
-import type { ProcessHandle, TurnReading, TurnRequest } from '@atc/plugin-api';
+import { join } from 'node:path';
+import { buildTarArchive, truncateDetail, truncateSummary } from '@atc/core';
+import type {
+  ProcessHandle,
+  TurnPlan,
+  TurnReader,
+  TurnReading,
+  TurnRequest,
+} from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
 import type { TurnRecord } from '@atc/store';
 import type { SessionID, TurnEnd, TurnUsage } from '@atcx/contract';
 import { match } from 'ts-pattern';
+import { buildGuestSessionDirectory } from './build-guest-session-directory';
 import { buildHarnessEnv } from './build-harness-env';
 import { buildTurnEndEvent } from './build-turn-end-event';
 import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
+import { readGuestLayout } from './read-guest-layout';
 
 interface StartHeadlessTurnOptions {
   readonly manager: SessionManager;
@@ -21,6 +30,9 @@ interface StartHeadlessTurnOptions {
     turn: TurnRecord,
   ) => void;
   readonly reporterSocket: string;
+
+  // The daemon's state folder, which holds a local session's own folder.
+  readonly stateDir: string;
 
   // Runs after the turn's end is recorded, so the session's next queued turn can start.
   readonly onEnded: () => void;
@@ -57,6 +69,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   if (
     session === undefined ||
     headless === null ||
+    provider === null ||
     startProcess === undefined ||
     runtime === undefined ||
     runtime.headlessRun !== null
@@ -187,7 +200,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   runtime.headlessRun = run;
   runtime.headlessStarted = true;
 
-  const request: TurnRequest = {
+  const fields: Omit<TurnRequest, 'directory'> = {
     cwd: session.cwd,
     prompt: options.prompt,
     ...(session.agentSessionID === undefined ? {} : { resume: session.agentSessionID }),
@@ -202,48 +215,13 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   };
 
   const recordPath =
-    options.manager.records === null || provider?.remote !== false
+    options.manager.records === null || provider.remote
       ? null
       : options.manager.records.getLocalPath(options.sessionID);
 
-  const reader = headless.createTurnReader(request);
-
   // A turn whose process cannot start ends at once, and leaves the unrestored mark, so a later
   // restore still tries the session again.
-  try {
-    const plan = headless.planTurn(request);
-
-    turnProcess = startProcess({
-      host: session.hostKey,
-      bin: plan.bin,
-      args: plan.args,
-      cwd: session.cwd,
-      env: buildHarnessEnv(
-        plan.env,
-        {
-          sessionID: options.sessionID,
-          socket: options.reporterSocket,
-          ...(recordPath === null ? {} : { sessionRecord: recordPath }),
-        },
-        {
-          daemonEnv: provider?.remote === false ? process.env : {},
-          withheldEnv: session.withheldEnv,
-        },
-      ),
-      withheldEnv: session.withheldEnv,
-      stdin: plan.stdin,
-
-      // A session that takes its credential from the target's broker launched under an auth
-      // revision, so each turn's process needs that broker ready, as its terminal would.
-      ...(session.authRevision === undefined ? {} : { requireBroker: true }),
-    });
-
-    turnProcess.onLine((line) => {
-      for (const reading of reader.readLine(line)) {
-        readReading(reading);
-      }
-    });
-  } catch (error) {
+  const failStart = (error: unknown): void => {
     const message = error instanceof Error ? error.message : String(error);
 
     endTurn(
@@ -257,19 +235,127 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     );
 
     finishRun();
-    throw error;
-  }
-
-  const startedProcess = turnProcess;
-
-  const followExit = async () => {
-    const exit = await startedProcess.exited;
-
-    endTurn(readEnd?.end ?? reader.readExit() ?? pickExitEnd(exit.exitCode), readEnd?.totals);
-    finishRun();
   };
 
-  void followExit();
+  const startPlannedProcess = (plan: TurnPlan, reader: TurnReader): void => {
+    turnProcess = startProcess({
+      host: session.hostKey,
+      bin: plan.bin,
+      args: plan.args,
+      cwd: session.cwd,
+      env: buildHarnessEnv(
+        plan.env,
+        {
+          sessionID: options.sessionID,
+          socket: options.reporterSocket,
+          ...(recordPath === null ? {} : { sessionRecord: recordPath }),
+        },
+        {
+          daemonEnv: provider.remote ? {} : process.env,
+          withheldEnv: session.withheldEnv,
+        },
+      ),
+      withheldEnv: session.withheldEnv,
+      stdin: plan.stdin,
+    });
+
+    turnProcess.onLine((line) => {
+      for (const reading of reader.readLine(line)) {
+        readReading(reading);
+      }
+    });
+
+    const startedProcess = turnProcess;
+
+    const followExit = async () => {
+      const exit = await startedProcess.exited;
+
+      endTurn(readEnd?.end ?? reader.readExit() ?? pickExitEnd(exit.exitCode), readEnd?.totals);
+      finishRun();
+    };
+
+    void followExit();
+  };
+
+  const logStartFailure = (error: unknown): void => {
+    failStart(error);
+
+    options.manager.log(
+      `atc headless turn of session ${options.sessionID} failed to start: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  };
+
+  // The plan's files reach the session's folder before the turn's process starts. A stop during
+  // the write ends the turn, so no process starts after it.
+  const writeFilesAndStart = async (
+    directory: string,
+    plan: TurnPlan,
+    reader: TurnReader,
+  ): Promise<void> => {
+    try {
+      const files = collectArchiveFiles(plan.files);
+
+      if (files.length > 0) {
+        await provider.transferArchive(buildTarArchive(files), directory, session.hostKey);
+      }
+
+      if (isClosed) {
+        finishRun();
+
+        return;
+      }
+
+      startPlannedProcess(plan, reader);
+    } catch (error) {
+      logStartFailure(error);
+    }
+  };
+
+  const planTurn = (directory: string): { plan: TurnPlan; reader: TurnReader } => {
+    const request: TurnRequest = { ...fields, directory };
+
+    return { plan: headless.planTurn(request), reader: headless.createTurnReader(request) };
+  };
+
+  const launchRemoteTurn = async (): Promise<void> => {
+    let directory: string;
+    let planned: { plan: TurnPlan; reader: TurnReader };
+
+    try {
+      const layout = await readGuestLayout(provider, session.hostKey);
+
+      directory = buildGuestSessionDirectory(layout.directory, options.sessionID);
+      planned = planTurn(directory);
+    } catch (error) {
+      logStartFailure(error);
+
+      return;
+    }
+
+    await writeFilesAndStart(directory, planned.plan, planned.reader);
+  };
+
+  if (provider.remote) {
+    void launchRemoteTurn();
+  } else {
+    const directory = join(options.stateDir, 'sessions', options.sessionID);
+
+    // A local turn with no files starts its process before this call returns, and a start that
+    // throws reaches the caller.
+    try {
+      const planned = planTurn(directory);
+
+      if (Object.keys(planned.plan.files).length === 0) {
+        startPlannedProcess(planned.plan, planned.reader);
+      } else {
+        void writeFilesAndStart(directory, planned.plan, planned.reader);
+      }
+    } catch (error) {
+      failStart(error);
+      throw error;
+    }
+  }
+
   options.manager.removeUnrestoredMark(options.sessionID);
 
   return true;
@@ -362,4 +448,14 @@ function pickExitEnd(exitCode: number | null): TurnEnd {
         detail: `the turn's process exited ${exitCode === null ? 'on a signal' : String(exitCode)} with no result`,
         usage: null,
       };
+}
+
+function collectArchiveFiles(
+  files: TurnPlan['files'],
+): { path: string; content: string | Uint8Array; mode?: number }[] {
+  return Object.entries(files).map(([path, file]) =>
+    typeof file === 'string' || file instanceof Uint8Array
+      ? { path, content: file }
+      : { path, content: file.content, mode: file.mode },
+  );
 }

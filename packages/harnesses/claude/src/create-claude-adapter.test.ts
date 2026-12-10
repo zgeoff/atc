@@ -67,6 +67,7 @@ test('it runs a headless turn through the configured claude binary under the aut
 
   const plan = adapter.headless?.planTurn({
     cwd: '/tmp',
+    directory: '/state/sessions/s1',
     prompt: 'go',
     model: 'opus',
     effort: 'high',
@@ -94,6 +95,7 @@ test('it runs a headless turn through the configured claude binary under the aut
     ],
     env: {},
     stdin: 'go',
+    files: {},
   });
 });
 
@@ -115,7 +117,11 @@ test("it runs a headless turn with the entry's --tools when the spawn sets no to
     },
   );
 
-  const plan = adapter.headless?.planTurn({ cwd: '/tmp', prompt: 'go' });
+  const plan = adapter.headless?.planTurn({
+    cwd: '/tmp',
+    directory: '/state/sessions/s1',
+    prompt: 'go',
+  });
 
   expect(plan).toStrictEqual({
     bin: 'claude',
@@ -135,6 +141,7 @@ test("it runs a headless turn with the entry's --tools when the spawn sets no to
     ],
     env: {},
     stdin: 'go',
+    files: {},
   });
 });
 
@@ -156,7 +163,12 @@ test("it runs a headless turn with the spawn's tools over the entry's --tools", 
     },
   );
 
-  const plan = adapter.headless?.planTurn({ cwd: '/tmp', prompt: 'go', tools: ['Bash'] });
+  const plan = adapter.headless?.planTurn({
+    cwd: '/tmp',
+    directory: '/state/sessions/s1',
+    prompt: 'go',
+    tools: ['Bash'],
+  });
 
   expect(plan?.args).toStrictEqual([
     '-p',
@@ -263,7 +275,11 @@ test('it runs a headless turn under the permission mode its configured arguments
     },
   );
 
-  const plan = adapter.headless?.planTurn({ cwd: '/tmp', prompt: 'go' });
+  const plan = adapter.headless?.planTurn({
+    cwd: '/tmp',
+    directory: '/state/sessions/s1',
+    prompt: 'go',
+  });
 
   expect(plan).toStrictEqual({
     bin: 'claude',
@@ -283,6 +299,7 @@ test('it runs a headless turn under the permission mode its configured arguments
     ],
     env: {},
     stdin: 'go',
+    files: {},
   });
 });
 
@@ -493,6 +510,7 @@ test("it runs a headless turn with the config's plugin folders and then the sess
 
   const plan = adapter.headless?.planTurn({
     cwd: '/tmp',
+    directory: '/state/sessions/s1',
     prompt: 'go',
     pluginDirs: ['/srv/plugins/extra'],
   });
@@ -519,6 +537,7 @@ test("it runs a headless turn with the config's plugin folders and then the sess
     ],
     env: {},
     stdin: 'go',
+    files: {},
   });
 });
 

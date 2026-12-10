@@ -274,6 +274,7 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
           hooks.recordTurnEvent(turnSessionID, ev, turn);
         },
         reporterSocket: opts.reporterSocketPath,
+        stateDir,
         onEnded,
       }),
     recordTurn: (sessionID, ev, turn) => {

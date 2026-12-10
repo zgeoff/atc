@@ -196,6 +196,11 @@ export interface ResumeCheck {
 // One headless turn, as the daemon asks the adapter for it.
 export interface TurnRequest {
   readonly cwd: string;
+
+  // The session's own folder on the turn's host. The daemon writes the plan's files into it, and
+  // it stays the same for every turn of the session.
+  readonly directory: string;
+
   readonly prompt: string;
   readonly resume?: AgentSessionID;
 
@@ -214,13 +219,17 @@ export interface TurnRequest {
   readonly priorTotals?: TurnUsage;
 }
 
-// The command that runs one turn. The daemon lays env over the harness environment it builds for
-// the session, writes stdin whole and closes it.
+// The command that runs one turn. The daemon writes files into the session's folder before the
+// command starts, lays env over the harness environment it builds for the session, writes stdin
+// whole and closes it.
 export interface TurnPlan {
   readonly bin: string;
   readonly args: readonly string[];
   readonly env: Readonly<Record<string, string>>;
   readonly stdin: string;
+
+  // Keyed by the path relative to the session's folder.
+  readonly files: GuestSpawnPlan['files'];
 }
 
 export type TurnReading =

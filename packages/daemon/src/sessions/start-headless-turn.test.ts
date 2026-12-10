@@ -17,6 +17,7 @@ import invariant from 'tiny-invariant';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
 import { buildStubHeadlessTurns } from '../test-utils/build-stub-headless-turns';
+import { buildStubLocalProvider } from '../test-utils/build-stub-local-provider';
 import { buildStubLog } from '../test-utils/build-stub-log';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { createPublishedRecords } from './create-published-records';
@@ -45,6 +46,30 @@ async function setupTest() {
 
   const output: string[] = [];
 
+  // A held write keeps every file write from landing until the test releases it.
+  let fileWriteGate = Promise.resolve();
+  const fileWriter = buildStubLocalProvider();
+
+  const writeFiles = async (archive: Uint8Array, directory: string): Promise<void> => {
+    await fileWriteGate;
+
+    await fileWriter.transferArchive(archive, directory);
+  };
+
+  const localProvider = buildStubLocalProvider({
+    startProcess: headless.startProcess,
+    transferArchive: writeFiles,
+  });
+
+  const remoteProvider = buildStubMemoryProvider({
+    kind: 'remote',
+    remote: true,
+    guest: { directory: join(temporaryDirectory.path, 'guest'), atc: null },
+    runCommand: runLocalCommand,
+    startProcess: headless.startProcess,
+    transferArchive: writeFiles,
+  });
+
   const manager = createSessionManager({
     legacyBrokerPlaceholders: [],
     fallback: null,
@@ -55,11 +80,12 @@ async function setupTest() {
       buildMockExecutionTarget({
         id: 'local',
         identity: 'local-pty:test',
-        provider: buildStubMemoryProvider({
-          kind: 'local-pty',
-          runCommand: runLocalCommand,
-          startProcess: headless.startProcess,
-        }),
+        provider: localProvider,
+      }),
+      buildMockExecutionTarget({
+        id: 'box',
+        identity: 'remote:test',
+        provider: remoteProvider,
       }),
     ],
     events: {
@@ -104,6 +130,15 @@ async function setupTest() {
     runtimes,
     output,
     logged: recorder.lines,
+    fileWrites: localProvider.transfers,
+    remoteFileWrites: remoteProvider.transfers,
+    holdFileWrites: () => {
+      const held = Promise.withResolvers<void>();
+
+      fileWriteGate = held.promise;
+
+      return held;
+    },
     startTurn: (sessionID: SessionID, prompt: string) =>
       startHeadlessTurn({
         manager,
@@ -113,6 +148,7 @@ async function setupTest() {
         prompt,
         recordTurnEvent,
         reporterSocket: join(temporaryDirectory.path, 'reporter.sock'),
+        stateDir: temporaryDirectory.path,
         onEnded,
       }),
     queries,
@@ -135,6 +171,7 @@ async function setupTest() {
           );
         },
         reporterSocket: join(temporaryDirectory.path, 'reporter.sock'),
+        stateDir: temporaryDirectory.path,
         onEnded,
       }),
   };
@@ -168,7 +205,12 @@ test("it plans a turn that resumes the session's agent session, and starts its p
     })),
   ).toStrictEqual([
     {
-      request: { cwd: ctx.directory, prompt: 'keep going', resume: toAgentSessionID('a-1') },
+      request: {
+        cwd: ctx.directory,
+        directory: join(ctx.directory, 'sessions', session.id),
+        prompt: 'keep going',
+        resume: toAgentSessionID('a-1'),
+      },
       spec: {
         host: session.hostKey,
         bin: 'stub-harness',
@@ -1579,4 +1621,171 @@ test('it ends the turn whose process fails to start, and starts the next turn', 
   });
 
   expect(ctx.startTurn(session.id, 'second')).toBeTrue();
+});
+
+test("it writes the plan's files into the session's folder before the turn's process starts", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.headless.planFiles({ 'turn/schema.json': '{"type":"object"}' });
+  ctx.startTurn(session.id, 'keep going');
+
+  await ctx.headless.waitForTurn(0);
+
+  const written = await Bun.file(
+    join(ctx.directory, 'sessions', session.id, 'turn', 'schema.json'),
+  ).text();
+
+  expect(written).toBe('{"type":"object"}');
+});
+
+test("it starts no turn's process until the plan's files are written", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.headless.planFiles({ 'turn/schema.json': '{"type":"object"}' });
+  ctx.holdFileWrites();
+  ctx.startTurn(session.id, 'keep going');
+
+  await waitFor(() => {
+    expect(ctx.fileWrites).toBeArrayOfSize(1);
+  });
+
+  expect(ctx.headless.turns).toStrictEqual([]);
+});
+
+test('it starts no process for a turn stopped while its files are written, and the stop resolves once the write ends', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.headless.planFiles({ 'turn/schema.json': '{"type":"object"}' });
+
+  const held = ctx.holdFileWrites();
+
+  ctx.startTurn(session.id, 'keep going');
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+
+  const stopped = runtime.stopHeadlessRun();
+
+  held.resolve();
+
+  await stopped;
+
+  expect({
+    turn: ctx.recordTurnEvent.mock.lastCall?.[2],
+    processes: ctx.headless.turns,
+    isRunFree: runtime.headlessRun === null,
+  }).toStrictEqual({
+    turn: {
+      kind: 'ended',
+      number: 1,
+      end: { kind: 'failed', reason: 'stopped', detail: 'the turn was stopped', usage: null },
+    },
+    processes: [],
+    isRunFree: true,
+  });
+});
+
+test('it ends a turn whose files fail to write as failed with agent_error, frees the run, and logs the failure', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.headless.planFiles({ 'turn/schema.json': '{"type":"object"}' });
+
+  const held = ctx.holdFileWrites();
+
+  ctx.startTurn(session.id, 'keep going');
+  held.reject(new Error('the disk is full'));
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledOnce();
+  });
+
+  expect({
+    turn: ctx.recordTurnEvent.mock.lastCall?.[2],
+    isRunFree: ctx.runtimes.get(session.id)?.headlessRun === null,
+    logged: ctx.logged,
+  }).toStrictEqual({
+    turn: {
+      kind: 'ended',
+      number: 1,
+      end: {
+        kind: 'failed',
+        reason: 'agent_error',
+        detail: 'headless turn failed to start: the disk is full',
+        usage: null,
+      },
+    },
+    isRunFree: true,
+    logged: [`atc headless turn of session ${session.id} failed to start: the disk is full`],
+  });
+});
+
+test("it plans a turn on a remote host with the session's folder under the host's guest folder, and writes the plan's files there", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    target: 'box',
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.headless.planFiles({ 'turn/schema.json': '{"type":"object"}' });
+  ctx.startTurn(session.id, 'keep going');
+
+  const turn = await ctx.headless.waitForTurn(0);
+
+  const directory = join(ctx.directory, 'guest', 'sessions', session.id);
+
+  expect({
+    planned: turn.request.directory,
+    written: ctx.remoteFileWrites.map((write) => pick(write, ['directory', 'host'])),
+  }).toStrictEqual({
+    planned: directory,
+    written: [{ directory, host: session.hostKey }],
+  });
 });

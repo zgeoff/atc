@@ -103,6 +103,7 @@ async function setupTest(config: SetupTestConfig) {
         prompt,
         recordTurnEvent: () => {},
         reporterSocket: join(temporaryDirectory.path, 'reporter.sock'),
+        stateDir: temporaryDirectory.path,
         onEnded: () => {},
       }),
   };

@@ -1,8 +1,8 @@
 import type { TurnReader, TurnReading, TurnRequest } from '@atc/plugin-api';
+import { buildOutputCheck } from '@atc/plugin-api';
 import type { TurnUsage } from '@atcx/contract';
 import { toAgentSessionID } from '@atcx/contract';
 import { match } from 'ts-pattern';
-import { buildOutputCheck } from './build-output-check';
 import { buildResultTotals } from './build-result-totals';
 import { isEmptyUsage } from './is-empty-usage';
 import { isUsageLimitEvent } from './is-usage-limit-event';

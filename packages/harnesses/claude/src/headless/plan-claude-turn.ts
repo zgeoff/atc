@@ -56,5 +56,6 @@ export function planClaudeTurn(request: TurnRequest, target: ClaudeTurnTarget): 
     ],
     env: {},
     stdin: request.prompt,
+    files: {},
   };
 }

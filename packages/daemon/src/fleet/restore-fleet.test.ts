@@ -616,6 +616,7 @@ test('it starts no terminal for a session whose headless turn the restore ended 
     prompt: 'keep going',
     recordTurnEvent: () => {},
     reporterSocket: join(ctx.directory, 'reporter.sock'),
+    stateDir: ctx.directory,
     onEnded: () => {},
   });
 
@@ -763,6 +764,7 @@ test('it starts no terminal on a later restore for a session an earlier restore 
     prompt: 'keep going',
     recordTurnEvent: () => {},
     reporterSocket: join(ctx.directory, 'reporter.sock'),
+    stateDir: ctx.directory,
     onEnded: () => {},
   });
 
@@ -846,6 +848,7 @@ test('it revives on a later restore a session an earlier restore left without a 
       prompt: 'keep going',
       recordTurnEvent: () => {},
       reporterSocket: join(ctx.directory, 'reporter.sock'),
+      stateDir: ctx.directory,
       onEnded: () => {},
     }),
   ).toThrowWithMessage(Error, 'the settings file cannot be written');
@@ -927,6 +930,7 @@ test('it starts no terminal for a queued session whose headless turn starts whil
     prompt: 'keep going',
     recordTurnEvent: () => {},
     reporterSocket: join(ctx.directory, 'reporter.sock'),
+    stateDir: ctx.directory,
     onEnded: () => {},
   });
 

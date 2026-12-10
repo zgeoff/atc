@@ -117,7 +117,11 @@ test("it runs a headless turn through the gateway's binary and settings file und
     },
   );
 
-  const plan = adapter.headless?.planTurn({ cwd: '/tmp', prompt: 'go' });
+  const plan = adapter.headless?.planTurn({
+    cwd: '/tmp',
+    directory: '/state/sessions/s1',
+    prompt: 'go',
+  });
 
   expect(plan).toStrictEqual({
     bin: '/opt/zai/bin/claude',
@@ -137,6 +141,7 @@ test("it runs a headless turn through the gateway's binary and settings file und
     ],
     env: {},
     stdin: 'go',
+    files: {},
   });
 });
 
@@ -237,7 +242,11 @@ test("it runs a headless turn under the permission mode the gateway's settings d
     },
   );
 
-  const plan = adapter.headless?.planTurn({ cwd: '/tmp', prompt: 'go' });
+  const plan = adapter.headless?.planTurn({
+    cwd: '/tmp',
+    directory: '/state/sessions/s1',
+    prompt: 'go',
+  });
 
   expect(plan).toStrictEqual({
     bin: 'claude',
@@ -257,6 +266,7 @@ test("it runs a headless turn under the permission mode the gateway's settings d
     ],
     env: {},
     stdin: 'go',
+    files: {},
   });
 });
 
@@ -279,7 +289,11 @@ test("it runs a headless turn under a gateway's explicit permission-mode argumen
     },
   );
 
-  const plan = adapter.headless?.planTurn({ cwd: '/tmp', prompt: 'go' });
+  const plan = adapter.headless?.planTurn({
+    cwd: '/tmp',
+    directory: '/state/sessions/s1',
+    prompt: 'go',
+  });
 
   expect(plan).toStrictEqual({
     bin: 'claude',
@@ -299,6 +313,7 @@ test("it runs a headless turn under a gateway's explicit permission-mode argumen
     ],
     env: {},
     stdin: 'go',
+    files: {},
   });
 });
 
@@ -462,6 +477,7 @@ test("it runs a headless turn with a gateway's configured plugin folders before 
 
   const plan = adapter.headless?.planTurn({
     cwd: '/tmp',
+    directory: '/state/sessions/s1',
     prompt: 'go',
     pluginDirs: ['/srv/plugins/extra'],
   });
@@ -488,6 +504,7 @@ test("it runs a headless turn with a gateway's configured plugin folders before 
     ],
     env: {},
     stdin: 'go',
+    files: {},
   });
 });
 
@@ -515,7 +532,11 @@ test("it runs a headless turn with the gateway's settings file, its permission h
     },
   );
 
-  const plan = adapter.headless?.planTurn({ cwd: '/tmp', prompt: 'go' });
+  const plan = adapter.headless?.planTurn({
+    cwd: '/tmp',
+    directory: '/state/sessions/s1',
+    prompt: 'go',
+  });
 
   const settings: unknown = JSON.parse(
     readFileSync(join(ctx.directory, 'state', 'hook-settings-manual-hook.json'), 'utf8'),
@@ -539,6 +560,7 @@ test("it runs a headless turn with the gateway's settings file, its permission h
     ],
     env: {},
     stdin: 'go',
+    files: {},
   });
 
   expect(settings).toStrictEqual({
@@ -993,7 +1015,11 @@ test("it runs a headless turn of a gateway with auth and a credential helper thr
     },
   );
 
-  const plan = adapter.headless?.planTurn({ cwd: '/tmp', prompt: 'go' });
+  const plan = adapter.headless?.planTurn({
+    cwd: '/tmp',
+    directory: '/state/sessions/s1',
+    prompt: 'go',
+  });
 
   expect(plan).toStrictEqual({
     bin: 'claude',
@@ -1013,6 +1039,7 @@ test("it runs a headless turn of a gateway with auth and a credential helper thr
     ],
     env: {},
     stdin: 'go',
+    files: {},
   });
 });
 
