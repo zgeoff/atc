@@ -1,7 +1,7 @@
 import type { TurnReader, TurnReading, TurnRequest } from '@atc/plugin-api';
+import { buildOutputCheck } from '@atc/plugin-api';
 import { toAgentSessionID } from '@atcx/contract';
 import { match } from 'ts-pattern';
-import { buildOutputCheck } from './build-output-check';
 import { parseGrokStreamLine } from './parse-grok-stream-line';
 import { pickGrokResultEnd } from './pick-grok-result-end';
 import { renderGrokStreamLine } from './render-grok-stream-line';
