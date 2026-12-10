@@ -67,6 +67,7 @@ export async function setupTurnHost(deps: TurnHostDeps, session: Session): Promi
       cwd: session.cwd,
       isNewHost: false,
       timer: createStepTimer(deps.callbacks.now),
+      writesFiles: false,
     }),
   );
 

@@ -60,6 +60,9 @@ interface SetupHarnessOnHostParams {
 
   readonly isNewHost: boolean;
   readonly timer: StepTimer;
+
+  // false for a headless turn, whose own plan carries the launch's files and writes them.
+  readonly writesFiles?: boolean;
 }
 
 export interface AuthSetup {
@@ -432,7 +435,15 @@ export function createAuthSetup(deps: AuthSetupDeps): AuthSetup {
       try {
         await setupGuest(
           { store, callbacks, harnesses },
-          { adapter, provider, hostKey, target, directory, planned: plan.files, timer },
+          {
+            adapter,
+            provider,
+            hostKey,
+            target,
+            directory,
+            planned: params.writesFiles === false ? {} : plan.files,
+            timer,
+          },
         );
 
         if (location !== undefined) {

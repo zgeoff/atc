@@ -95,6 +95,15 @@ async function setupTest() {
     statusPath: join(temporaryDirectory.path, 'status.json'),
     adapters: [
       { ...buildStubHarnessAdapter(), headless: headless.headless, takesAtcMCP: true },
+      {
+        ...buildStubHarnessAdapter({ id: 'sower' }),
+        headless: headless.headless,
+        planGuestSpawn: () => ({
+          bin: 'stub-harness',
+          args: [],
+          files: { 'settings.json': '{}' },
+        }),
+      },
       { ...buildStubBrokeredGatewayAdapter(), headless: headless.headless },
     ],
     targets: [
@@ -1948,4 +1957,34 @@ test('it plans a remote turn of a session with atc access to reach atc through t
   const turn = await ctx.headless.waitForTurn(0);
 
   expect(turn.request.atcMCP).toBeTrue();
+});
+
+test("it writes only the turn plan's files to a remote host before each turn, and none of the terminal launch's", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    agent: 'sower',
+    target: 'box',
+  });
+
+  ctx.manager.yankHeadless(session.id);
+
+  const spawnWrites = ctx.remoteFileWrites.length;
+
+  ctx.headless.planFiles({ 'turn/schema.json': '{"type":"object"}' });
+  ctx.startTurn(session.id, 'keep going');
+
+  await ctx.headless.waitForTurn(0);
+
+  expect(
+    ctx.remoteFileWrites.slice(spawnWrites).map((write) => pick(write, ['directory', 'host'])),
+  ).toStrictEqual([
+    { directory: join(ctx.directory, 'guest', 'sessions', session.id), host: session.hostKey },
+  ]);
 });
