@@ -241,7 +241,7 @@ export function createCodexAdapter(
     id: entry.id,
     hookAgent: 'codex',
 
-    headlessRunner: null,
+    headless: null,
 
     screenDetector: null,
 

@@ -77,12 +77,15 @@ export function runTool(
       return buildObjectResult(session);
     })
     .with('atc_terminal_type', async () => {
-      await client.session.submit({
+      const ok = await client.session.submit({
         session: args['session'],
         text: typeof args['text'] === 'string' ? args['text'] : '',
       });
 
-      return buildObjectResult({ written: true });
+      return buildObjectResult({
+        written: true,
+        ...(ok['turn'] === undefined ? {} : { turn: ok['turn'] }),
+      });
     })
     .with('atc_terminal_choose', async () => {
       // A choice without a token could only be checked against a menu the

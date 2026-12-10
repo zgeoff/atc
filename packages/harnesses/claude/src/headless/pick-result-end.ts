@@ -1,33 +1,15 @@
-import type { ModelUsage, SDKResultError, SDKResultSuccess } from '@anthropic-ai/claude-agent-sdk';
 import { truncateToBytes } from '@atc/core';
 import type { TurnEnd, TurnUsage } from '@atcx/contract';
 import { buildResultTotals } from './build-result-totals';
 import { buildTurnUsage } from './build-turn-usage';
+import type { ClaudeResultLine } from './parse-claude-stream-line';
 import { pickFailureReason } from './pick-failure-reason';
-
-type ResultModelUsage = Pick<
-  ModelUsage,
-  'inputTokens' | 'outputTokens' | 'cacheReadInputTokens' | 'cacheCreationInputTokens' | 'costUSD'
->;
-
-interface ResultTotals {
-  readonly modelUsage: Readonly<Record<string, ResultModelUsage>>;
-}
-
-export type ClaudeResultLine =
-  | (Pick<
-      SDKResultSuccess,
-      'type' | 'subtype' | 'is_error' | 'result' | 'num_turns' | 'total_cost_usd'
-    > &
-      ResultTotals & { readonly structured_output?: unknown })
-  | (Pick<
-      SDKResultError,
-      'type' | 'subtype' | 'is_error' | 'errors' | 'num_turns' | 'total_cost_usd'
-    > &
-      ResultTotals);
 
 export interface ResultEndContext {
   readonly priorTotals: TurnUsage | undefined;
+
+  // Whether a success result's structured output, or its absence, fits the turn's outputSchema.
+  readonly isOutputValid: (output: unknown) => boolean;
   readonly isUsageLimitSeen: boolean;
   readonly usageLimitPrefixes: readonly string[];
 }
@@ -38,7 +20,7 @@ const OUTPUT_CAP_BYTES = 1024 * 1024;
 export function pickResultEnd(line: ClaudeResultLine, ctx: ResultEndContext): TurnEnd {
   const usage = buildTurnUsage(buildResultTotals(line), ctx.priorTotals);
 
-  if (line.subtype !== 'success') {
+  if ('errors' in line) {
     const errors = line.errors.join('; ');
     const detail = errors === '' ? line.subtype : `${line.subtype}: ${errors}`;
 
@@ -58,6 +40,16 @@ export function pickResultEnd(line: ClaudeResultLine, ctx: ResultEndContext): Tu
       kind: 'failed',
       reason: pickFailureReason(line.result, ctx.isUsageLimitSeen, ctx.usageLimitPrefixes),
       detail: line.result,
+      usage,
+    };
+  }
+
+  // Claude can end a turn as a success with no structured output, such as when it declines.
+  if (!ctx.isOutputValid(line.structured_output)) {
+    return {
+      kind: 'failed',
+      reason: 'agent_error',
+      detail: 'the result has no structured output that matches the outputSchema',
       usage,
     };
   }

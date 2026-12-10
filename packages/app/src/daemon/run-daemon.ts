@@ -10,7 +10,6 @@ import {
 } from '@atc/config';
 import { configFile, parseListenAddress } from '@atc/config/host';
 import { buildExecutionTargets, startDaemon, startStderrLog } from '@atc/daemon';
-import { startClaudeHeadlessRun } from '@atc/harness-claude';
 import { makeDaemonReadySignal } from '@atc/lifecycle';
 import type { HostServices } from '@atc/plugin-api';
 import { registerRefusedSQLiteName } from '@atc/store/sqlite';
@@ -80,7 +79,7 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
     console.error(line);
   }
 
-  const adapters = buildAgentAdapters(config, hostServices, startClaudeHeadlessRun);
+  const adapters = buildAgentAdapters(config, hostServices);
 
   const stderrLog = await startStderrLog();
 
@@ -142,8 +141,7 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
       handle,
       probeConfigFile: () => existsSync(configFile),
       loadConfig: () => loadShippedConfig(),
-      buildAdapters: (reloaded) =>
-        buildAgentAdapters(reloaded, hostServices, startClaudeHeadlessRun),
+      buildAdapters: (reloaded) => buildAgentAdapters(reloaded, hostServices),
       writeLine: (line) => {
         console.error(line);
       },

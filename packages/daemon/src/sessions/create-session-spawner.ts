@@ -248,7 +248,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
     const session = steps.runNow(
       'harness',
       () => {
-        // A headless session's turns run the agent's headless runner, so it starts no terminal.
+        // A headless session runs each turn as a process of its own, so it starts no terminal.
         const pty =
           spawn.mode === 'headless'
             ? null
@@ -504,7 +504,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
             rows: options.rows,
             resume: options.resume ?? false,
 
-            // A headless runner starts the agent without a session id, so the agent picks its own.
+            // A headless turn starts the agent without a session id, so the agent picks its own.
             launchSessionID:
               adapter.takesSessionID === true &&
               typeof options.resume !== 'string' &&
@@ -545,7 +545,7 @@ function requireHeadlessSpawn(
   adapter: AgentAdapter,
   provider: ExecutionProvider,
 ): void {
-  if (adapter.headlessRunner === null) {
+  if (adapter.headless === null) {
     throw new AtcError(
       'unsupported_operation',
       `agent '${agent}' has no headless capability, so it runs only in a terminal; spawn it with mode 'pty'`,
@@ -553,7 +553,7 @@ function requireHeadlessSpawn(
     );
   }
 
-  if (!provider.capabilities.headless) {
+  if (!provider.capabilities.headless || provider.startProcess === undefined) {
     throw new AtcError(
       'unsupported_operation',
       `the ${provider.kind} execution provider runs no headless turn; spawn the session on a target that does, or with mode 'pty'`,

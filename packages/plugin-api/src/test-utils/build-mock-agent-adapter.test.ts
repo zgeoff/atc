@@ -9,7 +9,7 @@ import { runLocalCommand } from './run-local-command';
 test('it builds a default agent adapter', () => {
   expect(buildMockAgentAdapter()).toStrictEqual({
     id: 'claude',
-    headlessRunner: null,
+    headless: null,
     screenDetector: null,
     takesMessages: false,
     planSpawn: expect.toBeFunction(),
@@ -23,7 +23,7 @@ test('it builds a default agent adapter', () => {
 test('it applies overrides on top of the defaults', () => {
   expect(buildMockAgentAdapter({ id: 'grok', takesMessages: true })).toStrictEqual({
     id: 'grok',
-    headlessRunner: null,
+    headless: null,
     screenDetector: null,
     takesMessages: true,
     planSpawn: expect.toBeFunction(),
@@ -37,7 +37,7 @@ test('it applies overrides on top of the defaults', () => {
 test('it sets exactly the members the adapter interface requires', () => {
   const required: Record<RequiredKeysOf<AgentAdapter>, true> = {
     id: true,
-    headlessRunner: true,
+    headless: true,
     screenDetector: true,
     takesMessages: true,
     planSpawn: true,

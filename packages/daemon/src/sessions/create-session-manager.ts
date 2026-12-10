@@ -12,7 +12,13 @@ import type {
 import type { DeclaredScope, SessionState } from '@atc/protocol';
 import type { HookEvent } from '@atc/protocol/session';
 import type { FleetEntry, FleetStore } from '@atc/store';
-import type { PublishedRecord, SessionDescriptor, SessionID, TurnUsage } from '@atcx/contract';
+import type {
+  AgentSessionID,
+  PublishedRecord,
+  SessionDescriptor,
+  SessionID,
+  TurnUsage,
+} from '@atcx/contract';
 import type { AtcError } from '@atcx/contract/light';
 import type { Clock } from '@zgeoff/std';
 import { systemClock } from '@zgeoff/std';
@@ -48,6 +54,7 @@ import type { SessionChanges } from './session-changes';
 import type { SessionEventKind } from './session-event-kind';
 import type { StatusRecord } from './types';
 import { updateSession } from './update-session';
+import { updateSessionAgentSession } from './update-session-agent-session';
 import { updateSessionAttention } from './update-session-attention';
 import { updateSessionScope } from './update-session-scope';
 import { updateSessionStatus } from './update-session-status';
@@ -172,6 +179,8 @@ export interface SessionManager {
   readonly yankHeadless: (id: SessionID) => Session | null;
 
   readonly updateTurn: (id: SessionID, totals: TurnUsage) => void;
+
+  readonly updateAgentSession: (id: SessionID, agentSessionID: AgentSessionID) => void;
 
   readonly updateScope: (
     id: SessionID,
@@ -508,6 +517,10 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
 
     updateTurn: (id, totals) => {
       updateSessionTurn({ registry }, id, totals);
+    },
+
+    updateAgentSession: (id, agentSessionID) => {
+      updateSessionAgentSession({ registry, fleet }, id, agentSessionID);
     },
 
     updateScope: (id, scope) => updateSessionScope({ registry, records }, id, scope),

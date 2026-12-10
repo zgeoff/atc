@@ -9,8 +9,8 @@ import { createStatusScanner } from './create-status-scanner';
 import type { StatusScanner } from './create-status-scanner';
 
 interface HeadlessTurnRun {
-  // Ends the turn and every queued turn as stopped.
-  readonly stop: () => void;
+  // Ends the turn and every queued turn as stopped, and resolves once the turn's process exits.
+  readonly stop: () => Promise<void>;
 
   // Ends the run and records no end, so a daemon restart finds the turn and the queued ones open.
   readonly abandon: () => void;
@@ -49,8 +49,8 @@ export interface SessionRuntime {
   // The number of the turn a terminal runs, from its prompt to its end; null between turns.
   typedTurn: number | null;
 
-  // The runner reports no exit, and a turn's result or stop arrives before its process ends.
-  // The process may still run in the session's folders.
+  // A stop kills a turn's process without waiting for its exit, so the process may still run in
+  // the session's folders.
   headlessStarted: boolean;
 
   pendingEject: (() => void) | null;
@@ -87,7 +87,8 @@ export interface SessionRuntime {
 
   readonly dispose: () => void;
 
-  readonly stopHeadlessRun: () => void;
+  // The run stays until its process exits, so no other turn starts while the process runs.
+  readonly stopHeadlessRun: () => Promise<void>;
 }
 
 export function createSessionRuntime(): SessionRuntime {
@@ -175,10 +176,7 @@ export function createSessionRuntime(): SessionRuntime {
       runtime.bootWaiter = null;
     },
 
-    stopHeadlessRun: () => {
-      runtime.headlessRun?.stop();
-      runtime.headlessRun = null;
-    },
+    stopHeadlessRun: () => runtime.headlessRun?.stop() ?? Promise.resolve(),
   };
 
   return runtime;

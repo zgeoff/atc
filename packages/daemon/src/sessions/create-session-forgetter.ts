@@ -58,7 +58,7 @@ export function createSessionForgetter(deps: SessionForgetterDeps): SessionForge
   const stopEndedHeadlessRuns = (set: readonly Session[]): void => {
     for (const session of set) {
       if (session.state === 'exited') {
-        findRuntime(session.id)?.stopHeadlessRun();
+        void findRuntime(session.id)?.stopHeadlessRun();
       }
     }
   };
@@ -73,8 +73,8 @@ export function createSessionForgetter(deps: SessionForgetterDeps): SessionForge
     ]),
   ];
 
-  // A headless turn's runner gives no exit to wait on, so a session that ever started one counts
-  // as possibly still running in its folders.
+  // A stop does not wait for a headless turn's process to exit, so a session that ever started one
+  // counts as possibly still running in its folders.
   const collectHeadlessRunning = (forgettable: readonly Session[]): Set<Session> =>
     new Set(forgettable.filter((other) => findRuntime(other.id)?.headlessStarted === true));
 

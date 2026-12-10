@@ -15,7 +15,6 @@ import { z } from 'zod';
 import { ATC_BRIDGE_FILES } from '../bridge/atc-bridge-files';
 import { CLAUDE_PLUGIN } from '../plugin/claude-plugin';
 import { buildMockGatewayConfig } from '../test-utils/build-mock-gateway-config';
-import { buildStubClaudeHeadlessRun } from '../test-utils/build-stub-claude-headless-run';
 import { createGatewayAdapter } from './create-gateway-adapter';
 
 function setupTest() {
@@ -32,16 +31,6 @@ test('it answers to the id its backend was configured under', () => {
   );
 
   expect(adapter.id).toBe('zai');
-});
-
-test('it runs no headless turn when the daemon gave it no runner', () => {
-  const adapter = createGatewayAdapter(
-    buildMockGatewayConfig(),
-    parseConfig([CLAUDE_PLUGIN], {}),
-    buildMockHostServices(),
-  );
-
-  expect(adapter.headlessRunner).toBeNull();
 });
 
 test("it reads a session's hook lines as Claude's, with no state across them", () => {
@@ -116,39 +105,39 @@ test('it plans the guest bridge files a running remote session gets written agai
 
 test("it runs a headless turn through the gateway's binary and settings file under the auto permission mode with the atc-bridge mod", () => {
   const ctx = setupTest();
-  const runner = buildStubClaudeHeadlessRun();
 
   const adapter = createGatewayAdapter(
     buildMockGatewayConfig({ id: 'zai', bin: '/opt/zai/bin/claude' }),
     parseConfig([CLAUDE_PLUGIN], {}),
     buildMockHostServices(),
     {
-      headlessRun: runner,
       bridgeTarget: join(ctx.directory, 'atc-bridge'),
       stateDir: join(ctx.directory, 'state'),
       homeDir: join(ctx.directory, 'home'),
     },
   );
 
-  const events = { onOutput: () => {}, onEnd: () => {} };
+  const plan = adapter.headless?.planTurn({ cwd: '/tmp', prompt: 'go' });
 
-  adapter.headlessRunner?.(
-    { cwd: '/tmp', prompt: 'go', reporterSocket: '/run/atc/atc.sock' },
-    events,
-  );
-
-  expect(runner).toHaveBeenCalledExactlyOnceWith(
-    {
-      cwd: '/tmp',
-      prompt: 'go',
-      reporterSocket: '/run/atc/atc.sock',
-      claudeBin: '/opt/zai/bin/claude',
-      permissionMode: 'auto',
-      pluginDir: join(ctx.directory, 'atc-bridge'),
-      settings: join(ctx.directory, 'state', 'hook-settings-zai.json'),
-    },
-    events,
-  );
+  expect(plan).toStrictEqual({
+    bin: '/opt/zai/bin/claude',
+    args: [
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--permission-mode',
+      'auto',
+      '--settings',
+      join(ctx.directory, 'state', 'hook-settings-zai.json'),
+      '--tools',
+      'default',
+      '--plugin-dir',
+      join(ctx.directory, 'atc-bridge'),
+    ],
+    env: {},
+    stdin: 'go',
+  });
 });
 
 test('it profiles a gateway with only the model names its env sets', () => {
@@ -232,7 +221,6 @@ test('it profiles a gateway whose env sets no model with no models', () => {
 
 test("it runs a headless turn under the permission mode the gateway's settings default to", () => {
   const ctx = setupTest();
-  const runner = buildStubClaudeHeadlessRun();
 
   const adapter = createGatewayAdapter(
     buildMockGatewayConfig({
@@ -243,37 +231,37 @@ test("it runs a headless turn under the permission mode the gateway's settings d
     parseConfig([CLAUDE_PLUGIN], {}),
     buildMockHostServices(),
     {
-      headlessRun: runner,
       bridgeTarget: join(ctx.directory, 'atc-bridge'),
       stateDir: join(ctx.directory, 'state'),
       homeDir: join(ctx.directory, 'home'),
     },
   );
 
-  const events = { onOutput: () => {}, onEnd: () => {} };
+  const plan = adapter.headless?.planTurn({ cwd: '/tmp', prompt: 'go' });
 
-  adapter.headlessRunner?.(
-    { cwd: '/tmp', prompt: 'go', reporterSocket: '/run/atc/atc.sock' },
-    events,
-  );
-
-  expect(runner).toHaveBeenCalledExactlyOnceWith(
-    {
-      cwd: '/tmp',
-      prompt: 'go',
-      reporterSocket: '/run/atc/atc.sock',
-      claudeBin: 'claude',
-      permissionMode: 'default',
-      pluginDir: join(ctx.directory, 'atc-bridge'),
-      settings: join(ctx.directory, 'state', 'hook-settings-manual-settings.json'),
-    },
-    events,
-  );
+  expect(plan).toStrictEqual({
+    bin: 'claude',
+    args: [
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--permission-mode',
+      'default',
+      '--settings',
+      join(ctx.directory, 'state', 'hook-settings-manual-settings.json'),
+      '--tools',
+      'default',
+      '--plugin-dir',
+      join(ctx.directory, 'atc-bridge'),
+    ],
+    env: {},
+    stdin: 'go',
+  });
 });
 
 test("it runs a headless turn under a gateway's explicit permission-mode argument over its settings default", () => {
   const ctx = setupTest();
-  const runner = buildStubClaudeHeadlessRun();
 
   const adapter = createGatewayAdapter(
     buildMockGatewayConfig({
@@ -285,32 +273,33 @@ test("it runs a headless turn under a gateway's explicit permission-mode argumen
     parseConfig([CLAUDE_PLUGIN], {}),
     buildMockHostServices(),
     {
-      headlessRun: runner,
       bridgeTarget: join(ctx.directory, 'atc-bridge'),
       stateDir: join(ctx.directory, 'state'),
       homeDir: join(ctx.directory, 'home'),
     },
   );
 
-  const events = { onOutput: () => {}, onEnd: () => {} };
+  const plan = adapter.headless?.planTurn({ cwd: '/tmp', prompt: 'go' });
 
-  adapter.headlessRunner?.(
-    { cwd: '/tmp', prompt: 'go', reporterSocket: '/run/atc/atc.sock' },
-    events,
-  );
-
-  expect(runner).toHaveBeenCalledExactlyOnceWith(
-    {
-      cwd: '/tmp',
-      prompt: 'go',
-      reporterSocket: '/run/atc/atc.sock',
-      claudeBin: 'claude',
-      permissionMode: 'default',
-      pluginDir: join(ctx.directory, 'atc-bridge'),
-      settings: join(ctx.directory, 'state', 'hook-settings-manual-flag.json'),
-    },
-    events,
-  );
+  expect(plan).toStrictEqual({
+    bin: 'claude',
+    args: [
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--permission-mode',
+      'default',
+      '--settings',
+      join(ctx.directory, 'state', 'hook-settings-manual-flag.json'),
+      '--tools',
+      'default',
+      '--plugin-dir',
+      join(ctx.directory, 'atc-bridge'),
+    ],
+    env: {},
+    stdin: 'go',
+  });
 });
 
 test("it starts a gateway's terminal run under its explicit permission-mode argument over its settings default", () => {
@@ -455,7 +444,6 @@ test("it keeps a gateway's configured plugin folders and the session's own in th
 
 test("it runs a headless turn with a gateway's configured plugin folders before the turn's own", () => {
   const ctx = setupTest();
-  const runner = buildStubClaudeHeadlessRun();
 
   const adapter = createGatewayAdapter(
     buildMockGatewayConfig({
@@ -466,43 +454,45 @@ test("it runs a headless turn with a gateway's configured plugin folders before 
     parseConfig([CLAUDE_PLUGIN], {}),
     buildMockHostServices(),
     {
-      headlessRun: runner,
       bridgeTarget: join(ctx.directory, 'atc-bridge'),
       stateDir: join(ctx.directory, 'state'),
       homeDir: join(ctx.directory, 'home'),
     },
   );
 
-  const events = { onOutput: () => {}, onEnd: () => {} };
+  const plan = adapter.headless?.planTurn({
+    cwd: '/tmp',
+    prompt: 'go',
+    pluginDirs: ['/srv/plugins/extra'],
+  });
 
-  adapter.headlessRunner?.(
-    {
-      cwd: '/tmp',
-      prompt: 'go',
-      reporterSocket: '/run/atc/atc.sock',
-      pluginDirs: ['/srv/plugins/extra'],
-    },
-    events,
-  );
-
-  expect(runner).toHaveBeenCalledExactlyOnceWith(
-    {
-      cwd: '/tmp',
-      prompt: 'go',
-      reporterSocket: '/run/atc/atc.sock',
-      pluginDirs: ['/opt/plugins/shared', '/srv/plugins/extra'],
-      claudeBin: '/opt/zai/bin/claude',
-      permissionMode: 'auto',
-      pluginDir: join(ctx.directory, 'atc-bridge'),
-      settings: join(ctx.directory, 'state', 'hook-settings-zai.json'),
-    },
-    events,
-  );
+  expect(plan).toStrictEqual({
+    bin: '/opt/zai/bin/claude',
+    args: [
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--permission-mode',
+      'auto',
+      '--settings',
+      join(ctx.directory, 'state', 'hook-settings-zai.json'),
+      '--tools',
+      'default',
+      '--plugin-dir',
+      join(ctx.directory, 'atc-bridge'),
+      '--plugin-dir',
+      '/opt/plugins/shared',
+      '--plugin-dir',
+      '/srv/plugins/extra',
+    ],
+    env: {},
+    stdin: 'go',
+  });
 });
 
 test("it runs a headless turn with the gateway's settings file, its permission hook and mode included", () => {
   const ctx = setupTest();
-  const runner = buildStubClaudeHeadlessRun();
 
   const adapter = createGatewayAdapter(
     buildMockGatewayConfig({
@@ -519,36 +509,37 @@ test("it runs a headless turn with the gateway's settings file, its permission h
     parseConfig([CLAUDE_PLUGIN], {}),
     buildMockHostServices({ atcArgv: ['/opt/atc/bin/atc'] }),
     {
-      headlessRun: runner,
       bridgeTarget: join(ctx.directory, 'atc-bridge'),
       stateDir: join(ctx.directory, 'state'),
       homeDir: join(ctx.directory, 'home'),
     },
   );
 
-  const events = { onOutput: () => {}, onEnd: () => {} };
-
-  adapter.headlessRunner?.(
-    { cwd: '/tmp', prompt: 'go', reporterSocket: '/run/atc/atc.sock' },
-    events,
-  );
+  const plan = adapter.headless?.planTurn({ cwd: '/tmp', prompt: 'go' });
 
   const settings: unknown = JSON.parse(
     readFileSync(join(ctx.directory, 'state', 'hook-settings-manual-hook.json'), 'utf8'),
   );
 
-  expect(runner).toHaveBeenCalledExactlyOnceWith(
-    {
-      cwd: '/tmp',
-      prompt: 'go',
-      reporterSocket: '/run/atc/atc.sock',
-      claudeBin: 'claude',
-      permissionMode: 'default',
-      pluginDir: join(ctx.directory, 'atc-bridge'),
-      settings: join(ctx.directory, 'state', 'hook-settings-manual-hook.json'),
-    },
-    events,
-  );
+  expect(plan).toStrictEqual({
+    bin: 'claude',
+    args: [
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--permission-mode',
+      'default',
+      '--settings',
+      join(ctx.directory, 'state', 'hook-settings-manual-hook.json'),
+      '--tools',
+      'default',
+      '--plugin-dir',
+      join(ctx.directory, 'atc-bridge'),
+    ],
+    env: {},
+    stdin: 'go',
+  });
 
   expect(settings).toStrictEqual({
     permissions: { defaultMode: 'default' },
@@ -778,15 +769,14 @@ test("it refuses to start a gateway with auth on the daemon's machine", () => {
   );
 });
 
-test('it gives a gateway with auth no headless runner', () => {
+test('it gives a gateway with auth no headless capability', () => {
   const adapter = createGatewayAdapter(
     buildMockGatewayConfig({ id: 'glm', auth: { profiles: ['glm'], placeholderEnv: {} } }),
     parseConfig([CLAUDE_PLUGIN], {}),
     buildMockHostServices(),
-    { headlessRun: buildStubClaudeHeadlessRun() },
   );
 
-  expect(adapter.headlessRunner).toBeNull();
+  expect(adapter.headless).toBeNull();
 });
 
 test('it gives a gateway with auth no resume command', () => {
@@ -794,7 +784,6 @@ test('it gives a gateway with auth no resume command', () => {
     buildMockGatewayConfig({ id: 'glm', auth: { profiles: ['glm'], placeholderEnv: {} } }),
     parseConfig([CLAUDE_PLUGIN], {}),
     buildMockHostServices(),
-    { headlessRun: buildStubClaudeHeadlessRun() },
   );
 
   expect(adapter.planResumeCommand('/work', toAgentSessionID('a1'), [])).toBeNull();
@@ -986,7 +975,6 @@ test('it lets a gateway with auth and a credential helper start on a target with
 
 test("it runs a headless turn of a gateway with auth and a credential helper through the gateway's settings file", () => {
   const ctx = setupTest();
-  const runner = buildStubClaudeHeadlessRun();
 
   const adapter = createGatewayAdapter(
     buildMockGatewayConfig({
@@ -999,32 +987,33 @@ test("it runs a headless turn of a gateway with auth and a credential helper thr
     parseConfig([CLAUDE_PLUGIN], {}),
     buildMockHostServices(),
     {
-      headlessRun: runner,
       bridgeTarget: join(ctx.directory, 'atc-bridge'),
       stateDir: join(ctx.directory, 'state'),
       homeDir: join(ctx.directory, 'home'),
     },
   );
 
-  const events = { onOutput: () => {}, onEnd: () => {} };
+  const plan = adapter.headless?.planTurn({ cwd: '/tmp', prompt: 'go' });
 
-  adapter.headlessRunner?.(
-    { cwd: '/tmp', prompt: 'go', reporterSocket: '/run/atc/atc.sock' },
-    events,
-  );
-
-  expect(runner).toHaveBeenCalledExactlyOnceWith(
-    {
-      cwd: '/tmp',
-      prompt: 'go',
-      reporterSocket: '/run/atc/atc.sock',
-      claudeBin: 'claude',
-      permissionMode: 'auto',
-      pluginDir: join(ctx.directory, 'atc-bridge'),
-      settings: join(ctx.directory, 'state', 'hook-settings-glm.json'),
-    },
-    events,
-  );
+  expect(plan).toStrictEqual({
+    bin: 'claude',
+    args: [
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--permission-mode',
+      'auto',
+      '--settings',
+      join(ctx.directory, 'state', 'hook-settings-glm.json'),
+      '--tools',
+      'default',
+      '--plugin-dir',
+      join(ctx.directory, 'atc-bridge'),
+    ],
+    env: {},
+    stdin: 'go',
+  });
 });
 
 test('it resumes a gateway with auth and a credential helper outside atc through its settings file', () => {

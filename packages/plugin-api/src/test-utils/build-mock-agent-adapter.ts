@@ -3,7 +3,7 @@ import type { AgentAdapter } from '../index';
 export function buildMockAgentAdapter(overrides: Partial<AgentAdapter> = {}): AgentAdapter {
   return {
     id: 'claude',
-    headlessRunner: null,
+    headless: null,
     screenDetector: null,
     takesMessages: false,
     planSpawn: () => ({ bin: 'sleep', args: ['30'] }),

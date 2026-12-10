@@ -94,9 +94,6 @@
           ],
           // the Sprites SDK's client, which only the port's adapter loads
           "sprites-sdk-files": ["packages/execution/sprites/src/port/create-sprites-api-port.ts"],
-          "claude-sdk-files": [
-            "packages/harnesses/claude/src/headless/{build-claude-query-options,pick-result-end,render-sdk-message,start-claude-headless-run}.ts"
-          ],
           // the lock library the Claude config lock is checked against
           "config-lock-check": [
             "packages/harnesses/claude/src/local-trust/with-claude-config-lock.test.ts"
@@ -331,11 +328,6 @@
           },
           { "name": "confinement", "modules": ["@impz/client"], "allow": ["imp-client-files"] },
           { "name": "confinement", "modules": ["@fly/sprites"], "allow": ["sprites-sdk-files"] },
-          {
-            "name": "confinement",
-            "modules": ["@anthropic-ai/claude-agent-sdk"],
-            "allow": ["claude-sdk-files"]
-          },
           // tests and e2e journeys open a state database to
           // check what a run wrote; the authorization server takes the
           // connection the app opens for it
@@ -362,8 +354,6 @@
             "allow": ["mcp", "tests"]
           },
           { "name": "confinement", "modules": ["proper-lockfile"], "allow": ["config-lock-check"] },
-          // the Claude SDK's peer, which only the SDK itself loads
-          { "name": "confinement", "modules": ["@modelcontextprotocol/sdk"], "allow": [] },
           // atc runs on Bun alone: bun test, never vitest or jest, and bun
           // <file>, never ts-node. PTYs come from bun-pty, because node-pty
           // delivers no data events under Bun

@@ -62,7 +62,7 @@ function collectDescriptor(
     createdAt: session.createdAt,
     mode: session.mode,
     alive: session.pty !== null || (session.mode === 'headless' && session.state !== 'exited'),
-    canEject: (registry.findSessionAdapter(session)?.headlessRunner ?? null) !== null,
+    canEject: (registry.findSessionAdapter(session)?.headless ?? null) !== null,
     ...(session.parent === null ? {} : { parent: session.parent }),
     locator: { daemonID: store.daemonID, targetID: session.target },
     ...(session.workspace === undefined ? {} : { workspace: session.workspace }),

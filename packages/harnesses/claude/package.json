@@ -10,13 +10,11 @@
     "./test-utils/*": "./src/test-utils/*.ts"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "catalog:",
     "@atc/config": "workspace:*",
     "@atc/core": "workspace:*",
     "@atc/plugin-api": "workspace:*",
     "@atc/protocol": "workspace:*",
     "@atcx/contract": "workspace:*",
-    "@modelcontextprotocol/sdk": "catalog:",
     "@zgeoff/std": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"

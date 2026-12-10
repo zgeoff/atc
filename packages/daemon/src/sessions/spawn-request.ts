@@ -40,7 +40,7 @@ export interface SpawnRequest {
   readonly parentTrustedRoot: string | null;
   readonly timer: StepTimer;
 
-  // A headless session starts no terminal; its turns run the agent's headless runner.
+  // A headless session starts no terminal; each of its turns runs as a process of its own.
   readonly mode: 'pty' | 'headless';
   readonly outputSchema: JsonSchema | null;
 

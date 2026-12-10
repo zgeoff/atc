@@ -9,7 +9,7 @@ import { getRecord } from '@atc/core/test-utils/get-record';
 import { getString } from '@atc/core/test-utils/get-string';
 import type { RestoreSettled } from '@atc/daemon';
 import { buildStubHarnessAdapter } from '@atc/daemon/test-utils/build-stub-harness-adapter';
-import { buildStubHeadlessRunner } from '@atc/daemon/test-utils/build-stub-headless-runner';
+import { buildStubHeadlessTurns } from '@atc/daemon/test-utils/build-stub-headless-turns';
 import type { StubMemoryHarness } from '@atc/daemon/test-utils/build-stub-memory-provider';
 import { buildStubTargets } from '@atc/daemon/test-utils/build-stub-targets';
 import { createStubFailingAgentAdapter } from '@atc/daemon/test-utils/create-stub-failing-agent-adapter';
@@ -18,6 +18,7 @@ import type { TestDaemonConfig } from '@atc/daemon/test-utils/start-test-daemon'
 import { createStubExecutionProvider } from '@atc/execution-local/test-utils/create-stub-execution-provider';
 import { createStubSoftKillProvider } from '@atc/execution-local/test-utils/create-stub-soft-kill-provider';
 import { createClaudeAdapter } from '@atc/harness-claude';
+import { buildRecordedClaudeStream } from '@atc/harness-claude/test-utils/build-recorded-claude-stream';
 import { createCodexAdapter } from '@atc/harness-codex';
 import type { AgentAdapter } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
@@ -35,6 +36,7 @@ import { readOnlyEffectRef } from '@atc/store/test-utils/read-only-effect-ref';
 import { toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
 import type { DaemonEvent } from '@atcx/contract';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
+import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { startStubAgentDaemon } from '../test-utils/start-stub-agent-daemon';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
@@ -57,6 +59,22 @@ function setupTest() {
         },
       }),
     startStubDaemon: () => startStubAgentDaemon(),
+    startClaudeDaemon: (claudeBin: string) =>
+      startTestDaemon({
+        prefix: 'atc-headless-claude-',
+        options: (paths) => ({
+          adapter: createClaudeAdapter(
+            buildMockAgentEntry({ id: 'claude', bin: claudeBin }),
+            { authProfiles: new Map() },
+            buildMockHostServices(),
+            {
+              stateDir: join(paths.directory, 'state'),
+              homeDir: join(paths.directory, 'home'),
+              bridgeTarget: join(paths.directory, 'atc-bridge'),
+            },
+          ),
+        }),
+      }),
     startGrokStubDaemon: () =>
       startStubAgentDaemon({
         agents: (bins) => ({ claude: { bin: bins.claude }, grok: { bin: bins.grok } }),
@@ -133,13 +151,14 @@ function setupTest() {
       return { daemon, sender, recipient, inside, noteIgnored };
     },
     startHeadlessDaemon: async () => {
-      const headless = buildStubHeadlessRunner();
+      const headless = buildStubHeadlessTurns();
       const scheduler = buildStubTimeoutScheduler();
 
       const daemon = await startTestDaemon({
         prefix: 'atc-headless-',
         options: () => ({
-          adapter: buildMockAgentAdapter({ headlessRunner: headless.runner }),
+          adapter: buildMockAgentAdapter({ headless: headless.headless }),
+          startProcess: headless.startProcess,
           scheduleEjectSettle: scheduler.schedule,
         }),
       });
@@ -158,8 +177,8 @@ function setupTest() {
 
       return {
         daemon,
-        runs: headless.runs,
-        waitForRun: headless.waitForRun,
+        turns: headless.turns,
+        waitForTurn: headless.waitForTurn,
         scheduler,
         spawnTerminal,
       };
@@ -2965,14 +2984,19 @@ test("it records a headless turn's finish in the event trail", async () => {
     waitMs: 5000,
   });
 
-  const run = await ctx.waitForRun(0);
+  const run = await ctx.waitForTurn(0);
 
-  run.events.onEnd({
-    kind: 'result',
-    result: 'all green',
-    output: null,
-    usage: buildMockTurnUsage(),
+  run.writeReading({
+    kind: 'end',
+    end: {
+      kind: 'result',
+      result: 'all green',
+      output: null,
+      usage: buildMockTurnUsage(),
+    },
   });
+
+  run.exit(0);
 
   const finished = await ctx.daemon.client.sendRequest('events.read', {
     cursor: started['cursor'],
@@ -3007,7 +3031,7 @@ test('it ends the running turn of a killed headless session as stopped, and keep
     waitMs: 5000,
   });
 
-  const run = await ctx.waitForRun(0);
+  const run = await ctx.waitForTurn(0);
 
   await ctx.daemon.client.sendRequest('session.kill', { session: sessionID, stopOnly: true });
 
@@ -3018,7 +3042,7 @@ test('it ends the running turn of a killed headless session as stopped, and keep
 
   const listed = await ctx.daemon.client.sendRequest('session.list');
 
-  expect({ events: stopped['events'], runStopped: run.stopped }).toStrictEqual({
+  expect({ events: stopped['events'], killed: run.isKilled() }).toStrictEqual({
     events: [
       expect.objectContaining({
         session: sessionID,
@@ -3032,7 +3056,7 @@ test('it ends the running turn of a killed headless session as stopped, and keep
         end: { kind: 'failed', reason: 'stopped', detail: 'the turn was stopped', usage: null },
       }),
     ],
-    runStopped: true,
+    killed: true,
   });
 
   expect(listed).toMatchObject({ sessions: [{ id: sessionID, state: 'exited' }] });
@@ -3055,7 +3079,7 @@ test('it ends the running turn of a headless session that a kill removes as stop
     waitMs: 5000,
   });
 
-  const run = await ctx.waitForRun(0);
+  const run = await ctx.waitForTurn(0);
 
   await ctx.daemon.client.sendRequest('session.kill', { session: sessionID });
 
@@ -3066,7 +3090,7 @@ test('it ends the running turn of a headless session that a kill removes as stop
 
   const listed = await ctx.daemon.client.sendRequest('session.list');
 
-  expect({ events: stopped['events'], runStopped: run.stopped }).toStrictEqual({
+  expect({ events: stopped['events'], killed: run.isKilled() }).toStrictEqual({
     events: [
       expect.objectContaining({
         session: sessionID,
@@ -3080,7 +3104,7 @@ test('it ends the running turn of a headless session that a kill removes as stop
         end: { kind: 'failed', reason: 'stopped', detail: 'the turn was stopped', usage: null },
       }),
     ],
-    runStopped: true,
+    killed: true,
   });
 
   expect(listed).toMatchObject({ sessions: [] });
@@ -3208,4 +3232,66 @@ test("it exports a Codex session's archived and compressed rollout log", async (
   const names = await ctx.listArchive(daemon.directory, exported);
 
   expect(names).toStrictEqual([`rollout-2026-12-04T10-00-00-${agent}.jsonl.zst`]);
+});
+
+test('it ends a headless Claude turn on the local target with the structured output and usage its process printed', async () => {
+  const ctx = setupTest();
+  const bin = createTempDir('atc-headless-claude-bin-');
+  const streamPath = join(bin.path, 'stream.jsonl');
+
+  writeFileSync(streamPath, `${buildRecordedClaudeStream('result').join('\n')}\n`);
+
+  const claude = createStubBin(bin.path, 'claude', {
+    script: `#!/bin/sh\ncat > /dev/null\ncat '${streamPath}'\n`,
+  });
+
+  const daemon = await ctx.startClaudeDaemon(claude.path);
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    mode: 'headless',
+    prompt: 'what is two plus two',
+    outputSchema: {
+      type: 'object',
+      properties: { answer: { type: 'number' } },
+      required: ['answer'],
+    },
+  });
+
+  const session = getString(getRecord(spawned, 'session'), 'id');
+
+  const got = await waitFor(async () => {
+    const answer = await daemon.client.sendRequest('session.get', { session, turn: 1 });
+
+    expect(getRecord(answer, 'turn')['state']).toBe('ended');
+
+    return answer;
+  });
+
+  expect(getRecord(got, 'turn')['end']).toStrictEqual({
+    kind: 'result',
+    result: '{"answer":4}',
+    output: { answer: 4 },
+    usage: {
+      inputTokens: 2,
+      outputTokens: 52,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 120_857,
+      costUsd: 0.120988,
+      turns: 2,
+      durationMs: expect.any(Number),
+      models: {
+        'claude-haiku-5-5': {
+          inputTokens: 2,
+          outputTokens: 52,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 120_857,
+          costUsd: 0.120988,
+          turns: null,
+          durationMs: expect.any(Number),
+          models: {},
+        },
+      },
+    },
+  });
 });

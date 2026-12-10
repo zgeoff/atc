@@ -147,7 +147,7 @@ The mod is a Claude Code plugin of function hooks. Its source lives in the repo'
 and the build embeds it in atc, so a compiled binary can write it out. The daemon writes the mod
 into its state directory with the atc command it should run rendered in, and rewrites only a file
 whose content changed, because a changed file loads the mod again in every running session. A
-headless run gets the same mod through the Agent SDK. Outside atc, with no atc session id in its
+headless turn gets the same mod through `--plugin-dir`. Outside atc, with no atc session id in its
 environment, the mod does nothing.
 
 At session start, the mod starts `atc tap` for the session. The mod starts the tap again after it
@@ -235,11 +235,11 @@ remote session, the daemon resolves that home on the host when the harness launc
 launch env or the host's own env names, or else the agent's folder under the host user's home. A
 start that attaches to a process the host kept running keeps the home stored for it.
 
-Grok and Codex have no summary transcript reader and no headless runner, so the daemon refuses a
+Grok and Codex have no summary transcript reader and no headless capability, so the daemon refuses a
 summary transcript read and an eject for their sessions. A full read and an export work for Codex
-and Claude, because each adapter names its session logs; Grok has none, so the daemon answers
-`unsupported`. Grok has no message tap either, and nor does a Codex session without an App Server,
-so the daemon refuses a message for them.
+and Claude, because each adapter names its session logs. Grok names no session logs, so the daemon
+answers `unsupported`. Grok has no message tap, nor does a Codex session without an App Server, so
+the daemon refuses a message for them.
 
 ## Codex on an App Server
 

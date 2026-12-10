@@ -46,7 +46,7 @@ function setupTest() {
         adapters: buildAgentAdapters(
           parseConfig(SHIPPED_HARNESS_PLUGINS, { agents }),
           buildMockHostServices(),
-          null,
+
           {
             stateDir: join(paths.directory, 'state'),
             homeDir: join(paths.directory, 'home'),

@@ -1,9 +1,10 @@
 import { truncateDetail, truncateSummary } from '@atc/core';
-import type { HeadlessRunHandle } from '@atc/plugin-api';
+import type { ProcessHandle, TurnReading, TurnRequest } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
 import type { TurnRecord } from '@atc/store';
 import type { SessionID, TurnEnd, TurnUsage } from '@atcx/contract';
 import { match } from 'ts-pattern';
+import { buildHarnessEnv } from './build-harness-env';
 import { buildTurnEndEvent } from './build-turn-end-event';
 import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
@@ -32,27 +33,37 @@ const STOPPED_END: TurnEnd = {
   usage: null,
 };
 
+const RESET_TOTALS: TurnUsage = {
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+  costUsd: 0,
+  turns: 0,
+  durationMs: 0,
+  models: {},
+};
+
 export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   const session = options.manager.sessions.find((x) => x.id === options.sessionID);
 
-  const runner =
-    session === undefined
-      ? null
-      : (options.manager.findSessionAdapter(session)?.headlessRunner ?? null);
+  const headless =
+    session === undefined ? null : (options.manager.findSessionAdapter(session)?.headless ?? null);
 
+  const provider = session === undefined ? null : options.manager.findProvider(session);
+  const startProcess = provider?.startProcess;
   const runtime = options.findRuntime(options.sessionID);
 
   if (
     session === undefined ||
-    runner === null ||
+    headless === null ||
+    startProcess === undefined ||
     runtime === undefined ||
     runtime.headlessRun !== null
   ) {
     return false;
   }
 
-  // The runner runs on the daemon's own host, so a session whose target
-  // does not serve headless turns never reaches it.
   if (
     session.state === 'exited' ||
     options.manager.findExecutionRefusal(session, 'headless') !== null
@@ -68,34 +79,52 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     { kind: 'started', number: options.number, prompt: options.prompt },
   );
 
-  let handle: HeadlessRunHandle | null = null;
+  let turnProcess: ProcessHandle | null = null;
   let isClosed = false;
   let isQuiet = false;
+  let isReset = false;
+  let isStopped = false;
+  const finished = Promise.withResolvers<void>();
+
+  // The reader's first end, which the turn records once its process exits, so the turn's duration
+  // runs to the exit.
+  let readEnd: Extract<TurnReading, { kind: 'end' }> | null = null;
   const startedAtMs = options.manager.clock.now();
 
-  const endTurn = (end: TurnEnd, totals?: TurnUsage): void => {
+  const endTurn = (end: TurnEnd, totals: TurnUsage | undefined): void => {
     if (isClosed) {
-      if (!isQuiet) {
-        options.manager.log(
-          `atc ignored a later end (${end.kind}) of the headless turn of session ${options.sessionID}`,
-        );
-      }
-
       return;
     }
 
     isClosed = true;
 
+    // A wall clock set back during the turn times it as 0 ms, never as a negative duration.
+    const durationMs = Math.max(0, options.manager.clock.now() - startedAtMs);
+    const keptTotals = totals ?? (isReset ? RESET_TOTALS : undefined);
+
+    recordTurnEnd(options, options.number, buildTimedTurnEnd(end, durationMs), keptTotals);
+  };
+
+  // The next queued turn resumes the agent session, so it waits for this turn's process to exit.
+  const finishRun = (): void => {
     if (runtime.headlessRun === run) {
       runtime.headlessRun = null;
     }
 
-    // A wall clock set back during the turn times it as 0 ms, never as a negative duration.
-    const durationMs = Math.max(0, options.manager.clock.now() - startedAtMs);
-
-    recordTurnEnd(options, options.number, buildTimedTurnEnd(end, durationMs), totals);
+    // A turn submitted after a stop, while the stopped process still ran, ends stopped too, so no
+    // turn starts beside the terminal that an adopt starts.
+    if (isStopped) {
+      endQueuedTurns();
+    }
 
     options.onEnded();
+    finished.resolve();
+  };
+
+  const endQueuedTurns = (): void => {
+    for (const turn of runtime.queuedTurns.splice(0)) {
+      recordTurnEnd(options, turn.number, STOPPED_END, undefined);
+    }
   };
 
   const run = {
@@ -103,15 +132,17 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       // The queued turns leave the queue first, so the running turn's end starts none of them.
       const queued = runtime.queuedTurns.splice(0);
 
-      endTurn(STOPPED_END);
+      endTurn(readEnd?.end ?? STOPPED_END, readEnd?.totals);
 
       for (const turn of queued) {
         recordTurnEnd(options, turn.number, STOPPED_END, undefined);
       }
 
-      // The runner's own report of the stop comes after the daemon recorded it.
       isQuiet = true;
-      handle?.stop();
+      isStopped = true;
+      turnProcess?.kill();
+
+      return finished.promise;
     },
 
     abandon: () => {
@@ -122,67 +153,119 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
         runtime.headlessRun = null;
       }
 
-      handle?.stop();
+      turnProcess?.kill();
     },
   };
 
-  // The run is in place before the runner starts, so a runner that ends inside its own call
-  // clears it.
+  const readReading = (reading: TurnReading): void => {
+    if (isClosed || readEnd !== null) {
+      if (!isQuiet) {
+        options.manager.log(
+          `atc ignored a reading (${reading.kind}) after the headless turn of session ${options.sessionID} ended`,
+        );
+      }
+
+      return;
+    }
+
+    match(reading)
+      .with({ kind: 'started' }, (started) => {
+        options.manager.updateAgentSession(options.sessionID, started.agentSessionID);
+      })
+      .with({ kind: 'output' }, (output) => {
+        options.manager.onOutput(session, output.text);
+      })
+      .with({ kind: 'reset' }, () => {
+        isReset = true;
+      })
+      .with({ kind: 'end' }, (ended) => {
+        readEnd = ended;
+      })
+      .exhaustive();
+  };
+
   runtime.headlessRun = run;
   runtime.headlessStarted = true;
 
-  const request = {
+  const request: TurnRequest = {
     cwd: session.cwd,
     prompt: options.prompt,
     ...(session.agentSessionID === undefined ? {} : { resume: session.agentSessionID }),
-    sessionID: options.sessionID,
-    reporterSocket: options.reporterSocket,
     ...(session.model === undefined ? {} : { model: session.model }),
     ...(session.effort === undefined ? {} : { effort: session.effort }),
     ...(session.pluginDirs === undefined ? {} : { pluginDirs: session.pluginDirs }),
     ...(session.tools === undefined ? {} : { tools: session.tools }),
     ...(session.outputSchema === undefined ? {} : { outputSchema: session.outputSchema }),
-    ...(session.withheldEnv.length === 0 ? {} : { withheldEnv: session.withheldEnv }),
-    ...(options.manager.records === null || options.manager.findProvider(session)?.remote !== false
-      ? {}
-      : { recordPath: options.manager.records.getLocalPath(options.sessionID) }),
     ...(session.agentSessionID === undefined || session.priorTotals === undefined
       ? {}
       : { priorTotals: session.priorTotals }),
   };
 
-  // A runner that throws before it returns ends the turn, and leaves the unrestored mark, so a
-  // later restore still tries the session again.
+  const recordPath =
+    options.manager.records === null || provider?.remote !== false
+      ? null
+      : options.manager.records.getLocalPath(options.sessionID);
+
+  const reader = headless.createTurnReader(request);
+
+  // A turn whose process cannot start ends at once, and leaves the unrestored mark, so a later
+  // restore still tries the session again.
   try {
-    handle = runner(request, {
-      onOutput: (text) => {
-        if (isClosed) {
-          if (!isQuiet) {
-            options.manager.log(
-              `atc ignored output after the headless turn of session ${options.sessionID} ended`,
-            );
-          }
+    const plan = headless.planTurn(request);
 
-          return;
-        }
+    turnProcess = startProcess({
+      host: session.hostKey,
+      bin: plan.bin,
+      args: plan.args,
+      cwd: session.cwd,
+      env: buildHarnessEnv(
+        plan.env,
+        {
+          sessionID: options.sessionID,
+          socket: options.reporterSocket,
+          ...(recordPath === null ? {} : { sessionRecord: recordPath }),
+        },
+        {
+          daemonEnv: provider?.remote === false ? process.env : {},
+          withheldEnv: session.withheldEnv,
+        },
+      ),
+      withheldEnv: session.withheldEnv,
+      stdin: plan.stdin,
+    });
 
-        options.manager.onOutput(session, text);
-      },
-      onEnd: endTurn,
+    turnProcess.onLine((line) => {
+      for (const reading of reader.readLine(line)) {
+        readReading(reading);
+      }
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
 
-    endTurn({
-      kind: 'failed',
-      reason: 'agent_error',
-      detail: `headless run failed: ${message}`,
-      usage: null,
-    });
+    endTurn(
+      {
+        kind: 'failed',
+        reason: 'agent_error',
+        detail: `headless turn failed to start: ${message}`,
+        usage: null,
+      },
+      undefined,
+    );
 
+    finishRun();
     throw error;
   }
 
+  const startedProcess = turnProcess;
+
+  const followExit = async () => {
+    const exit = await startedProcess.exited;
+
+    endTurn(readEnd?.end ?? reader.readExit() ?? pickExitEnd(exit.exitCode), readEnd?.totals);
+    finishRun();
+  };
+
+  void followExit();
   options.manager.removeUnrestoredMark(options.sessionID);
 
   return true;
@@ -257,4 +340,22 @@ function buildTimedUsage(usage: TurnUsage, durationMs: number): TurnUsage {
       Object.entries(usage.models).map(([model, used]) => [model, { ...used, durationMs }]),
     ),
   };
+}
+
+// A turn whose process exits with no end of its own: a clean exit wrote no result, and any other
+// exit lost the process.
+function pickExitEnd(exitCode: number | null): TurnEnd {
+  return exitCode === 0
+    ? {
+        kind: 'failed',
+        reason: 'no_result',
+        detail: 'the stream ended with no result',
+        usage: null,
+      }
+    : {
+        kind: 'failed',
+        reason: 'process_lost',
+        detail: `the turn's process exited ${exitCode === null ? 'on a signal' : String(exitCode)} with no result`,
+        usage: null,
+      };
 }

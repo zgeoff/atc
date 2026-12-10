@@ -18,14 +18,12 @@
       "packages/sources/*"
     ],
     "catalog": {
-      "@anthropic-ai/claude-agent-sdk": "0.3.316",
       "@commitlint/cli": "21.2.4",
       "@faker-js/faker": "10.6.0",
       "@fly/sprites": "0.2.5",
       "@impz/client": "8.25.0",
       "@impz/testing": "8.20.1",
       "@logtape/logtape": "2.4.2",
-      "@modelcontextprotocol/sdk": "1.32.2",
       "@modelcontextprotocol/server": "2.4.0",
       "@orpc/client": "2.0.0-beta.52",
       "@orpc/contract": "2.0.0-beta.52",

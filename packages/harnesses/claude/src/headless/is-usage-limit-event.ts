@@ -1,6 +1,6 @@
 interface ClaudeRateLimitInfo {
   readonly status: string;
-  readonly overageStatus?: string;
+  readonly overageStatus?: string | undefined;
 }
 
 // A plan's limit that extra usage still covers lets the request through, so only a rejection with

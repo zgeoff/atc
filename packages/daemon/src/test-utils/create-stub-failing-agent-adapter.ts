@@ -44,7 +44,7 @@ export async function createStubFailingAgentAdapter(config: FailingAgentAdapterC
 
       return { bin: config.firstPlan.bin, args: [...config.firstPlan.args] };
     },
-    get headlessRunner() {
+    get headless() {
       if (readsToFail === 0) {
         return null;
       }

@@ -2,7 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
-import type { AgentAdapter, HeadlessRunner } from '@atc/plugin-api';
+import type { AgentAdapter, ExecutionProvider } from '@atc/plugin-api';
 import { buildMockAgentProfile } from '@atc/plugin-api/test-utils/build-mock-agent-profile';
 import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
 import { createStateStore } from '@atc/store';
@@ -17,7 +17,7 @@ import invariant from 'tiny-invariant';
 import { buildTargetAccessFromGrants } from '../auth/build-target-access-from-grants';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
-import { buildStubHeadlessRunner } from '../test-utils/build-stub-headless-runner';
+import { buildStubHeadlessTurns } from '../test-utils/build-stub-headless-turns';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { createSessionHandoff } from './create-session-handoff';
 import { createSessionManager } from './create-session-manager';
@@ -27,6 +27,7 @@ import { startHeadlessTurn as runHeadlessTurn } from './start-headless-turn';
 
 interface SetupTestConfig {
   readonly adapter: AgentAdapter;
+  readonly startProcess?: ExecutionProvider['startProcess'];
 }
 
 async function setupTest(config: SetupTestConfig) {
@@ -43,7 +44,10 @@ async function setupTest(config: SetupTestConfig) {
 
   const runtimes = new Map<SessionID, SessionRuntime>();
 
-  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+  const provider = buildStubMemoryProvider({
+    kind: 'local-pty',
+    ...(config.startProcess === undefined ? {} : { startProcess: config.startProcess }),
+  });
 
   const manager = createSessionManager({
     legacyBrokerPlaceholders: [],
@@ -106,7 +110,7 @@ async function setupTest(config: SetupTestConfig) {
 
 test("it ends the terminal's running turn as stopped when the session is ejected", async () => {
   const ctx = await setupTest({
-    adapter: { ...buildStubHarnessAdapter(), headlessRunner: mock<HeadlessRunner>() },
+    adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
   });
 
   const session = await ctx.manager.spawn({
@@ -130,7 +134,7 @@ test("it ends the terminal's running turn as stopped when the session is ejected
 
 test('it ends the terminal of an ejected session and queues its turn once the eject settles', async () => {
   const ctx = await setupTest({
-    adapter: { ...buildStubHarnessAdapter(), headlessRunner: mock<HeadlessRunner>() },
+    adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
   });
 
   const session = await ctx.manager.spawn({
@@ -184,7 +188,7 @@ test('it refuses to eject a session whose conversation its agent cannot resume',
   const ctx = await setupTest({
     adapter: {
       ...buildStubHarnessAdapter(),
-      headlessRunner: mock<HeadlessRunner>(),
+      headless: buildStubHeadlessTurns().headless,
       canResume: () => false,
     },
   });
@@ -266,7 +270,7 @@ test('it stops the headless run of a session it adopts', async () => {
 
   invariant(runtime);
 
-  const stop = mock<() => void>();
+  const stop = mock(() => Promise.resolve());
 
   runtime.headlessRun = { stop, abandon: () => {} };
 
@@ -387,7 +391,7 @@ test('it refuses to adopt a session whose agent now takes the broker credential 
 
 test('it refuses to eject a session that never reported an agent session id', async () => {
   const ctx = await setupTest({
-    adapter: { ...buildStubHarnessAdapter(), headlessRunner: mock<HeadlessRunner>() },
+    adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
   });
 
   const session = await ctx.manager.spawn({
@@ -424,7 +428,7 @@ test('it schedules no settle for a refused eject', async () => {
 
 test('it schedules one settle of the eject delay for an eject it accepts', async () => {
   const ctx = await setupTest({
-    adapter: { ...buildStubHarnessAdapter(), headlessRunner: mock<HeadlessRunner>() },
+    adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
   });
 
   const session = await ctx.manager.spawn({
@@ -442,10 +446,11 @@ test('it schedules one settle of the eject delay for an eject it accepts', async
 });
 
 test('it starts a terminal for a headless session whose turn ended, and lists it as working', async () => {
-  const headless = buildStubHeadlessRunner();
+  const headless = buildStubHeadlessTurns();
 
   const ctx = await setupTest({
-    adapter: { ...buildStubHarnessAdapter(), headlessRunner: headless.runner },
+    startProcess: headless.startProcess,
+    adapter: { ...buildStubHarnessAdapter(), headless: headless.headless },
   });
 
   const session = await ctx.manager.spawn({
@@ -460,16 +465,21 @@ test('it starts a terminal for a headless session whose turn ended, and lists it
   ctx.manager.yankHeadless(session.id);
   ctx.startTurn(session.id, 'keep going');
 
-  const [run] = headless.runs;
+  const [run] = headless.turns;
 
   invariant(run);
 
-  run.events.onEnd({
-    kind: 'result',
-    result: 'wrapped up cleanly',
-    output: null,
-    usage: buildMockTurnUsage(),
+  run.writeReading({
+    kind: 'end',
+    end: {
+      kind: 'result',
+      result: 'wrapped up cleanly',
+      output: null,
+      usage: buildMockTurnUsage(),
+    },
   });
+
+  run.exit(0);
 
   const adopted = await ctx.handoff.adoptSession(session.id, 90, 28, null);
 
@@ -482,14 +492,75 @@ test('it starts a terminal for a headless session whose turn ended, and lists it
   });
 });
 
+test("it plans the terminal of an adopted headless session only once its running turn's process has exited", async () => {
+  const headless = buildStubHeadlessTurns();
+  const adapter = buildStubHarnessAdapter();
+  const planSpawn = adapter.planSpawn;
+  const exitedAtTerminalPlan: boolean[] = [];
+  let isTurnExited = false;
+
+  headless.holdKilledExits();
+
+  const ctx = await setupTest({
+    startProcess: headless.startProcess,
+    adapter: {
+      ...adapter,
+      headless: headless.headless,
+      planSpawn: (opts, session) => {
+        exitedAtTerminalPlan.push(isTurnExited);
+
+        return planSpawn(opts, session);
+      },
+    },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  exitedAtTerminalPlan.splice(0);
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const [run] = headless.turns;
+
+  invariant(run);
+
+  const adopting = ctx.handoff.adoptSession(session.id, 90, 28, null);
+
+  await expect(
+    waitFor(
+      () => {
+        expect(exitedAtTerminalPlan).not.toBeEmpty();
+      },
+      { timeoutMs: 200 },
+    ),
+  ).toReject();
+
+  isTurnExited = true;
+
+  run.exit(null);
+
+  expect({ adopted: await adopting, exitedAtTerminalPlan }).toStrictEqual({
+    adopted: 'ok',
+    exitedAtTerminalPlan: [true],
+  });
+});
+
 test('it stops the headless run of a session whose adopt is refused while its terminal is set up', async () => {
-  const headless = buildStubHeadlessRunner();
+  const headless = buildStubHeadlessTurns();
   let isRefusing = false;
 
   const ctx = await setupTest({
+    startProcess: headless.startProcess,
     adapter: {
       ...buildStubHarnessAdapter(),
-      headlessRunner: headless.runner,
+      headless: headless.headless,
       planSpawn: () => {
         if (isRefusing) {
           throw new AtcError('unsupported_operation', 'the agent refuses this start');
@@ -520,15 +591,16 @@ test('it stops the headless run of a session whose adopt is refused while its te
 
   await adopted.catch(() => null);
 
-  expect(headless.runs.map((run) => run.stopped)).toStrictEqual([true]);
+  expect(headless.turns.map((run) => run.isKilled())).toStrictEqual([true]);
   expect(session.mode).toBe('headless');
 });
 
 test('it keeps the headless run of a session whose adopt is refused for a plugin folder that is gone', async () => {
-  const headless = buildStubHeadlessRunner();
+  const headless = buildStubHeadlessTurns();
 
   const ctx = await setupTest({
-    adapter: { ...buildStubHarnessAdapter(), headlessRunner: headless.runner },
+    startProcess: headless.startProcess,
+    adapter: { ...buildStubHarnessAdapter(), headless: headless.headless },
   });
 
   const folder = join(ctx.directory, 'plugins', 'band');
@@ -559,21 +631,22 @@ test('it keeps the headless run of a session whose adopt is refused for a plugin
 
   await adopted.catch(() => null);
 
-  expect(headless.runs.map((run) => run.stopped)).toStrictEqual([false]);
+  expect(headless.turns.map((run) => run.isKilled())).toStrictEqual([false]);
   expect(session.mode).toBe('headless');
 });
 
 test("it keeps the headless run of a session whose adopt is refused for a plugin folder the agent's config sets that is gone", async () => {
-  const headless = buildStubHeadlessRunner();
+  const headless = buildStubHeadlessTurns();
   const plugins = createTempDir('atc-handoff-plugins-');
   const folder = join(plugins.path, 'shared');
 
   mkdirSync(folder);
 
   const ctx = await setupTest({
+    startProcess: headless.startProcess,
     adapter: {
       ...buildStubHarnessAdapter(),
-      headlessRunner: headless.runner,
+      headless: headless.headless,
       profile: buildMockAgentProfile({ pluginDirs: [folder] }),
     },
   });
@@ -601,13 +674,13 @@ test("it keeps the headless run of a session whose adopt is refused for a plugin
 
   await adopted.catch(() => null);
 
-  expect(headless.runs.map((run) => run.stopped)).toStrictEqual([false]);
+  expect(headless.turns.map((run) => run.isKilled())).toStrictEqual([false]);
   expect(session.mode).toBe('headless');
 });
 
 test('it keeps the terminal of a session whose eject is refused for a plugin folder that is gone', async () => {
   const ctx = await setupTest({
-    adapter: { ...buildStubHarnessAdapter(), headlessRunner: mock<HeadlessRunner>() },
+    adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
   });
 
   const folder = join(ctx.directory, 'plugins', 'band');

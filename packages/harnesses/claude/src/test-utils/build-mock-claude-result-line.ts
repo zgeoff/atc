@@ -1,4 +1,4 @@
-import type { ClaudeResultLine } from '../headless/pick-result-end';
+import type { ClaudeResultLine } from '../headless/parse-claude-stream-line';
 
 type ClaudeSuccessLine = Extract<ClaudeResultLine, { subtype: 'success' }>;
 

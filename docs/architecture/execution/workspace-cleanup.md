@@ -29,8 +29,8 @@ both folders, the workspace as unchecked:
   went to sleep, until a new harness attaches to the session;
 - a bridge stop that fails, this one or an earlier one that no later stop of the session has retried
   with success;
-- a headless turn the session ever started, since the turn's runner reports no exit to wait on, and
-  its result or its stop comes before its process ends.
+- a headless turn the session ever started, since the cleanup waits only on the exits of the
+  session's terminal harnesses, never on a headless turn's process.
 
 A session id that names a folder other than its own under `sessions/`, such as one with a `..`
 segment, keeps the state folder too.

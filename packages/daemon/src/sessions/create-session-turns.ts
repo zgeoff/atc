@@ -149,7 +149,8 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
     endTurn(sessionID, number, end);
   };
 
-  // A runner that throws has already ended its turn as failed, and its end runs the next turn.
+  // A turn whose process fails to start has already ended as failed, and its end runs the next
+  // turn.
   const tryRunNextTurn = (sessionID: SessionID): void => {
     try {
       runNextTurn(sessionID);

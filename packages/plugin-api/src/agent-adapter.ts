@@ -193,49 +193,68 @@ export interface ResumeCheck {
   readonly transcriptSource?: string;
 }
 
-export interface HeadlessRunRequest {
+// One headless turn, as the daemon asks the adapter for it.
+export interface TurnRequest {
   readonly cwd: string;
   readonly prompt: string;
   readonly resume?: AgentSessionID;
 
-  readonly sessionID?: SessionID;
+  // The schema the turn's structured output must match.
+  readonly outputSchema?: JsonSchema;
+
+  // The whole built-in tool inventory, in the harness's own tool names.
+  readonly tools?: readonly string[];
 
   readonly model?: string;
   readonly effort?: string;
   readonly pluginDirs?: readonly string[];
-  readonly tools?: readonly string[];
-
-  // The schema the turn's structured output must match.
-  readonly outputSchema?: JsonSchema;
-
-  readonly withheldEnv?: readonly string[];
-
-  readonly recordPath?: string;
-
-  readonly reporterSocket: string;
 
   // The totals of the session's previous result. A resumed agent session reports totals that
-  // cover every earlier turn, so the runner subtracts these to report the turn's own usage.
+  // cover every earlier turn, so the reader subtracts these to report the turn's own usage.
   readonly priorTotals?: TurnUsage;
 }
 
-export interface HeadlessRunEvents {
-  readonly onOutput: (text: string) => void;
-
-  // Called once per run, with the end of the turn and the agent session's running totals after it,
-  // which the next turn's request carries as its prior totals. A turn whose totals can't be
-  // trusted, such as a crashed run's zeroed ones, reports none, and the prior totals stay.
-  readonly onEnd: (end: TurnEnd, totals?: TurnUsage) => void;
+// The command that runs one turn. The daemon lays env over the harness environment it builds for
+// the session, writes stdin whole and closes it.
+export interface TurnPlan {
+  readonly bin: string;
+  readonly args: readonly string[];
+  readonly env: Readonly<Record<string, string>>;
+  readonly stdin: string;
 }
 
-export interface HeadlessRunHandle {
-  readonly stop: () => void;
+export type TurnReading =
+  | { readonly kind: 'started'; readonly agentSessionID: AgentSessionID }
+  | { readonly kind: 'output'; readonly text: string }
+
+  // The agent session's conversation started again, so its running totals start from zero, even
+  // when the turn ends with no end of its own.
+  | { readonly kind: 'reset' }
+  | {
+      readonly kind: 'end';
+      readonly end: TurnEnd;
+
+      // The agent session's running totals after the turn, which the next turn's request carries
+      // as its prior totals. A turn whose totals can't be trusted, such as a crashed run's zeroed
+      // ones, reports none, and the prior totals stay.
+      readonly totals?: TurnUsage;
+    };
+
+export interface TurnReader {
+  // Returns nothing for a line that changes nothing, such as a line that is not the harness's.
+  readonly readLine: (line: string) => readonly TurnReading[];
+
+  // The end that the lines so far imply when the turn's process exits with no end of its own, such
+  // as a usage limit that stopped the agent before it wrote a result.
+  readonly readExit: () => TurnEnd | null;
 }
 
-export type HeadlessRunner = (
-  opts: HeadlessRunRequest,
-  events: HeadlessRunEvents,
-) => HeadlessRunHandle;
+export interface HeadlessCapability {
+  readonly planTurn: (request: TurnRequest) => TurnPlan;
+
+  // A reader per turn, since it keeps what the turn's earlier lines said.
+  readonly createTurnReader: (request: TurnRequest) => TurnReader;
+}
 
 export interface AgentProfile {
   readonly label: string;
@@ -320,7 +339,8 @@ export interface AgentAdapter {
 
   readonly hookAgent?: AgentID;
 
-  readonly headlessRunner: HeadlessRunner | null;
+  // null for an adapter that runs no headless turn.
+  readonly headless: HeadlessCapability | null;
 
   readonly screenDetector: ScreenDetector | null;
 
