@@ -39,7 +39,7 @@ flowchart LR
 | 2     | the storage route on the imp's session bridge, and a bridge for `startProcess` on the imp |
 | 3     | the transcript read from the store                                                        |
 
-Part 1 ships alone and runs `pi` sessions on the local target. Part 2 turns them on for imp targets.
+Part 1 is built, and runs `pi` sessions on the local target. Part 2 turns them on for imp targets.
 Part 3 can ship after part 1, in either order with part 2.
 
 ## Contracts
@@ -101,126 +101,24 @@ Part 3 can ship after part 1, in either order with part 2.
 
 ### The pi host
 
-The pi host is code in the `pi` adapter's package. The compiled atc binary runs it as `atc pi-host`,
-so every target that has atc has the host, at the daemon's own version, with no second binary to
-ready.
-
-```ts
-// @atc/harness-pi, the headless capability.
-const plan = adapter.headless.planTurn(request);
-// → { bin: '<the target's atc>', args: ['pi-host'],
-//    env: { ATC_PI_SESSION: 's_7f2c', ATC_PI_TURN: '3', ATC_PI_TOKEN: '<the turn token>',
-//      ATC_PI_BRIDGE: '<the session bridge socket>', … },
-//    stdin: '<a PiTurnInput as one JSON line>' }
-// args are `pi-host`, then the entry's args.
-
-// @atc/harness-pi. The host's stdin.
-interface PiTurnInput {
-  readonly prompt: string;
-  readonly cwd: string;
-  readonly model: string; // the spawn's `model`, else the entry's
-  readonly thinking: PiThinkingLevel | null; // the spawn's `effort`, else the entry's
-  readonly tools: readonly PiToolName[]; // the tools to enable, after the permission mode
-  readonly skills: readonly string[]; // skill folders
-  readonly outputSchema: JsonSchema | null;
-  readonly abortUnfinished: boolean; // true when previousFailure is 'stopped'
-}
-
-// The lines the host prints on stdout, one JSON object each, which the adapter's turn reader reads.
-type PiTurnLine =
-  | { readonly kind: 'started'; readonly conversation: string } // the agentSessionID
-  | { readonly kind: 'output'; readonly text: string } // the answer's text as it streams
-  | { readonly kind: 'end'; readonly end: TurnEnd };
-
-// @atc/plugin-api, headless sessions' TurnRequest. …existing fields
-readonly session: SessionID;
-readonly turn: number;
-readonly turnToken: string; // minted by the daemon for this turn alone
-readonly previousFailure: TurnFailure | null; // the last turn's failure; null after a result or none
-readonly bridgeSocket: string; // the session bridge's path on the host the turn runs on
-```
-
-Each turn, the host does these steps in order:
-
-1. Opens a storage client on the bridge, sends the storage hello, and waits for the welcome.
-2. Opens the Harness on that storage with the host's registry and settings, and takes the root
-   conversation, which is the same one on every turn of the session.
-3. Prints `started` with the root conversation's ID.
-4. When `abortUnfinished` is true, aborts the run the stopped turn left, so a stop never resumes.
-5. Reads the root's `pi.usage` document, for the difference in step 9.
-6. Calls `resume()`, which carries on any run a lost turn left, and submits the prompt as an input,
-   with the request ID `<session>:<turn>`.
-7. Prints `output` lines as the answer streams.
-8. Waits for the submission to settle.
-9. Prints `end`, closes the Harness and exits 0.
-
-- The submission's request ID makes a second admission of one turn's prompt return the first.
-- The host's `settings.afterFailedRun` is `continue`, so a resumed run that fails leaves no input of
-  this turn waiting.
-- A submission that settles `done` ends the turn `result`: `result` is the answer's text, and
-  `output` the schema tool's input when the turn has an `outputSchema`.
-- A submission that settles `unanswered` ends the turn `failed` with `agent_error`, and `detail` is
-  pi's `runFailure` reason and its detail, such as `model_error` and the provider's text.
-- When the host's Harness fails on a storage error, the host prints no `end` and exits 1, and the
-  daemon ends the turn `process_lost` by the turn rules.
-- The host turns pi's automatic compaction on, with pi's defaults.
+Built: see [the pi host](../architecture/agents/pi.md#the-pi-host) in the pi agent's architecture
+doc.
 
 ### The tools
 
-```ts
-// The pi host's registry.
-registry.install(createCodingTools()); // read, write, edit, bash
-registry.install(outcomeExtension(outputSchema)); // only when the turn has an outputSchema
-registry.install(skillsExtension(skills)); // a section listing the turn's skills
-env: ({ cwd }) => new NodeExecutionEnv({ cwd: cwd ?? input.cwd });
-```
-
-- The tools are pi-durable's own `read`, `write`, `edit` and `bash`, running on the target's files
-  and processes through `NodeExecutionEnv`, with the turn's `cwd`.
-- `tools` lists the tools the root conversation enables, from those four. The `pi` adapter refuses
-  any other name with `unsupported_operation`, when it plans the turn.
-- The tools keep the replay declarations pi-durable ships. A call cut off by a lost turn runs again
-  only when its tool declares `replay: "safe"`; for any other, the model reads an `interrupted`
-  error result and decides itself whether to run it again.
-- With an `outputSchema`, the outcome extension adds one tool, `report_outcome`, whose parameters
-  are the schema and whose result returns `control: { terminate: true }`, and a section that tells
-  the model to end by calling it. The host takes the tool's validated input as `output`. A run that
-  answers without calling it ends the turn `failed` with `agent_error`.
-- The skills extension loads each skill folder with `loadSkillsFromDir` from pi's coding agent
-  package, and renders them with `formatSkillsForPrompt` as one section. The section is the same on
-  every turn of a session with the same skills, so the provider's prompt cache holds.
-- The host enforces the permission mode by the tools it enables, and never in a `beforeTool` hook:
-  pi-durable calls that hook twice for one execution and once for two.
+Built: see
+[tools and the permission mode](../architecture/agents/pi.md#tools-and-the-permission-mode) in the
+pi agent's architecture doc.
 
 ### The permission mode
 
-| `permissionMode`                 | The pi host                                                |
-| -------------------------------- | ---------------------------------------------------------- |
-| unset, `dontAsk`                 | enables the turn's `tools`; all four when `tools` is unset |
-| `bypassPermissions`              | the same as `dontAsk`                                      |
-| `plan`                           | enables `read` alone, whatever `tools` lists               |
-| `default`, `acceptEdits`, `auto` | refused with `unsupported_operation`                       |
-
-pi never asks a person before a tool runs, so the modes that wait for an answer or a classifier have
-nothing to map to. A tool the conversation doesn't enable never reaches the model.
+Built: see
+[tools and the permission mode](../architecture/agents/pi.md#tools-and-the-permission-mode) in the
+pi agent's architecture doc.
 
 ### Usage
 
-```ts
-// The host, at step 9. pi.usage holds the conversation's totals per `provider/model`, failed and
-// aborted attempts included; the turn's usage is the difference across the turn.
-const usage = subtractUsage(await readUsage(root), usageAtStart);
-// → { inputTokens: 18_220, outputTokens: 2_410, cacheReadTokens: 120_000, cacheWriteTokens: 9_000,
-//     costUsd: 0.42, turns: 6, durationMs: 0, models: { 'anthropic/claude-opus-5-5': { … } } }
-```
-
-- `inputTokens`, `outputTokens`, `cacheReadTokens` and `cacheWriteTokens` are pi-ai's `input`,
-  `output`, `cacheRead` and `cacheWrite`.
-- `costUsd` is pi-ai's `cost.total`, which it prices from its model catalog. For a subscription it
-  is the list price of the tokens, not a charge.
-- `turns` is the count of assistant entries the turn stored, aborted ones included.
-- The usage covers a resumed run's work too, since that work ran in this turn's process.
-- `durationMs` is the daemon's, by the turn rules.
+Built: see [usage](../architecture/agents/pi.md#usage) in the pi agent's architecture doc.
 
 ### The storage server
 

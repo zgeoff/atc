@@ -13,10 +13,10 @@ headless capability and a message tap, and sets how a submitted line is typed.
 
 The config's `agents` map is the registry. It holds exactly the agents atc offers, one adapter per
 entry in file order, keyed by the entry's id, and each entry's kind picks the CLI it drives: Claude
-Code, Codex or Grok. Several entries can share a kind, such as two Codex entries with different
-arguments. A session records its agent by id, so the daemon finds the session's adapter by that id
-for every later step, and a fleet row whose id the registry no longer holds refuses to revive and
-never comes back under another agent.
+Code, Codex, Grok or [pi](./pi.md). Several entries can share a kind, such as two Codex entries with
+different arguments. A session records its agent by id, so the daemon finds the session's adapter by
+that id for every later step, and a fleet row whose id the registry no longer holds refuses to
+revive and never comes back under another agent.
 
 A Claude Code entry with a base URL is a gateway agent: the Claude Code CLI pointed at a
 Claude-compatible backend. It gets its own picker row, its own fleet rows and its own generated

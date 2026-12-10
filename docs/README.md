@@ -67,6 +67,8 @@ How atc is built: the parts, what each one owns, and what holds whatever a calle
   the agent picker and spawn options
 - [Agent integration](architecture/agents/agent-integration.md) — session helpers, Claude Code's
   settings and statusline, the atc-bridge mod, and Grok and Codex hooks
+- [The pi agent](architecture/agents/pi.md) — the pi host each turn runs, its tools and usage, and
+  the daemon's store for each `pi` session with its turn tokens
 
 ### Execution
 
@@ -110,8 +112,8 @@ runs and a recommendation.
 - [Headless sessions a program can run](design/headless-sessions.md) — headless as a spawn mode of
   the fleet contract, a runner process on any target, typed turn ends with usage, and a GitHub App
   grant per imp session
-- [A durable agent kind on imps](design/durable-agent-kind.md) — pi-durable as a headless harness in
-  an imp, with a snapshot of its store on the daemon's machine after each turn
+- [A durable agent kind on imps](design/durable-agent-kind.md) — pi-durable as a headless harness on
+  imp targets, with its store on the daemon's machine, and the transcript read from that store
 
 - [Codex App Server queue spike](design/codex-app-server-bridge/spikes/server-queue/README.md) —
   whether the App Server's own queue can hold atc messages for Codex sessions, with the runs and a
