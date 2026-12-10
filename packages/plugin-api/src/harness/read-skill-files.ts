@@ -1,6 +1,6 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import type { Stats } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, join, sep } from 'node:path';
 import { AtcError } from '@atcx/contract/light';
 import type { GuestFile } from '../agent-adapter';
 
@@ -27,7 +27,9 @@ export function readSkillFiles(skills: readonly string[]): Record<string, GuestF
       delete files[key];
     }
 
-    Object.assign(files, readTreeFiles(skill, prefix, new Set()));
+    const root = realpathSync(skill);
+
+    Object.assign(files, readTreeFiles({ skill, root }, root, prefix, new Set()));
   }
 
   return files;
@@ -39,7 +41,15 @@ export function readSkillFolderProblem(skill: string): string | null {
     : `skill folder '${skill}' holds no SKILL.md`;
 }
 
+// The skill's folder as named, and the real path every file it holds must resolve inside: a
+// remote session gets a copy, so a link out of the folder would send another file there.
+interface SkillRoot {
+  readonly skill: string;
+  readonly root: string;
+}
+
 function readTreeFiles(
+  skillRoot: SkillRoot,
   directory: string,
   prefix: string,
   seen: ReadonlySet<string>,
@@ -59,12 +69,19 @@ function readTreeFiles(
     const path = join(directory, name);
     const entry = readStats(path);
 
+    if (entry !== null && !isInsideRoot(realpathSync(path), skillRoot.root)) {
+      throw new AtcError(
+        'bad_args',
+        `skill folder '${skillRoot.skill}' links ${name} to a path outside the skill folder`,
+      );
+    }
+
     if (entry?.isFile() === true) {
       const content = readFileSync(path);
 
       files[`${prefix}/${name}`] = (entry.mode & 0o100) === 0 ? content : { content, mode: 0o755 };
     } else if (entry?.isDirectory() === true) {
-      Object.assign(files, readTreeFiles(path, `${prefix}/${name}`, below));
+      Object.assign(files, readTreeFiles(skillRoot, path, `${prefix}/${name}`, below));
     }
   }
 
@@ -77,4 +94,8 @@ function readStats(path: string): Stats | null {
   } catch {
     return null;
   }
+}
+
+function isInsideRoot(path: string, root: string): boolean {
+  return path === root || path.startsWith(`${root}${sep}`);
 }

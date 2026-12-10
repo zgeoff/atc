@@ -64,3 +64,32 @@ test('it refuses a folder with no SKILL.md as bad args', () => {
     expect.objectContaining({ code: 'bad_args' }),
   );
 });
+
+test.each([
+  ['a file', 'notes.md', 'outside.md'],
+  ['a folder', 'references', 'outside-folder'],
+])('it refuses a skill that links %s outside its folder as bad args', (_kind, name, target) => {
+  const ctx = setupTest();
+  const skill = join(ctx.directory, 'release-notes');
+
+  mkdirSync(skill);
+  mkdirSync(join(ctx.directory, 'outside-folder'));
+  writeFileSync(join(ctx.directory, 'outside.md'), 'A private note.\n');
+  writeFileSync(join(skill, 'SKILL.md'), 'Write the notes.\n');
+  symlinkSync(join(ctx.directory, target), join(skill, name));
+
+  expect(() => readSkillFiles([skill])).toThrow(expect.objectContaining({ code: 'bad_args' }));
+});
+
+test('it copies a skill whose own folder is a link to it', () => {
+  const ctx = setupTest();
+  const skill = join(ctx.directory, 'shared', 'release-notes');
+
+  mkdirSync(skill, { recursive: true });
+  writeFileSync(join(skill, 'SKILL.md'), 'Write the notes.\n');
+  symlinkSync(skill, join(ctx.directory, 'release-notes'));
+
+  expect(readSkillFiles([join(ctx.directory, 'release-notes')])).toStrictEqual({
+    'atc-skills/skills/release-notes/SKILL.md': Buffer.from('Write the notes.\n'),
+  });
+});
