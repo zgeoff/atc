@@ -34,6 +34,8 @@ import type { AgentSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { startCodexAppServerBridge } from './app-server/start-codex-app-server-bridge';
 import { buildCodexGuestLaunch } from './guest-launch/build-codex-guest-launch';
+import { createCodexTurnReader } from './headless/create-codex-turn-reader';
+import { planCodexTurn } from './headless/plan-codex-turn';
 import { buildCodexHookFile } from './hooks/build-codex-hook-file';
 import { planCodexHookEvents } from './hooks/plan-codex-hook-events';
 import { loadCodexName } from './load-codex-name';
@@ -65,6 +67,12 @@ export interface CodexAdapter extends AgentAdapter {
 }
 
 const CODEX_MODEL_FLAGS = ['-m', '--model'];
+const CODEX_SANDBOX_FLAGS = ['-s', '--sandbox'];
+
+const CODEX_BYPASS_FLAGS = new Set(['--dangerously-bypass-approvals-and-sandbox', '--yolo']);
+
+// A headless turn sets the model and the sandbox after exec itself.
+const CODEX_TURN_SET_FLAGS = [...CODEX_MODEL_FLAGS, ...CODEX_SANDBOX_FLAGS];
 const NO_DAEMON_FLAG = '--no-daemon';
 const REMOTE_FLAG = '--remote';
 const CHATGPT_CODEX_URL = 'https://chatgpt.com/backend-api/codex';
@@ -241,7 +249,20 @@ export function createCodexAdapter(
     id: entry.id,
     hookAgent: 'codex',
 
-    headless: null,
+    headless: {
+      planTurn: (request) =>
+        planCodexTurn(request, {
+          codexBin: entry.bin,
+          args: buildArgsWithoutFlags(entry.args, CODEX_TURN_SET_FLAGS).filter(
+            (arg) => !CODEX_BYPASS_FLAGS.has(arg),
+          ),
+          env: entry.env,
+          model: findFlagValue(entry.args, CODEX_MODEL_FLAGS),
+          sandbox: findFlagValue(entry.args, CODEX_SANDBOX_FLAGS),
+          isSandboxBypassed: entry.args.some((arg) => CODEX_BYPASS_FLAGS.has(arg)),
+        }),
+      createTurnReader: createCodexTurnReader,
+    },
 
     screenDetector: null,
 

@@ -187,6 +187,100 @@ test.each([
   });
 });
 
+test("it plans a headless turn with the entry's binary, env, model and sandbox", () => {
+  const config = parseConfig([CODEX_PLUGIN], {
+    agents: {
+      codex: {
+        bin: '/opt/codex/bin/codex',
+        args: ['--no-daemon', '-m', 'gpt-a', '--sandbox', 'workspace-write'],
+        env: { OPENAI_BASE_URL: 'https://proxy.example.test' },
+      },
+    },
+  });
+
+  const adapter = createCodexAdapter(getAgentEntry(config, 'codex'));
+
+  const plan = adapter.headless?.planTurn({
+    cwd: '/work/widgets',
+    directory: '/state/sessions/s1',
+    prompt: 'go',
+  });
+
+  expect({ args: plan?.args.slice(4), env: plan?.env }).toStrictEqual({
+    args: [
+      '/opt/codex/bin/codex',
+      '--no-daemon',
+      'exec',
+      '--json',
+      '--skip-git-repo-check',
+      '-c',
+      'sandbox_mode="workspace-write"',
+      '-m',
+      'gpt-a',
+      '-',
+    ],
+    env: { OPENAI_BASE_URL: 'https://proxy.example.test' },
+  });
+});
+
+test("it plans a headless turn with the entry's profile and config overrides before exec, which a resumed turn takes too", () => {
+  const config = parseConfig([CODEX_PLUGIN], {
+    agents: {
+      codex: {
+        args: [
+          '--profile',
+          'offline',
+          '-c',
+          'approval_policy="never"',
+          '--model=gpt-a',
+          '-s',
+          'read-only',
+          '--yolo',
+        ],
+      },
+    },
+  });
+
+  const adapter = createCodexAdapter(getAgentEntry(config, 'codex'));
+
+  const plan = adapter.headless?.planTurn({
+    cwd: '/work/widgets',
+    directory: '/state/sessions/s1',
+    prompt: 'go',
+    resume: toAgentSessionID('0c1d2e3f-4a5b-4c6d-8e9f-a0b1c2d3e4f5'),
+  });
+
+  expect(plan?.args.slice(4)).toStrictEqual([
+    'codex',
+    '--profile',
+    'offline',
+    '-c',
+    'approval_policy="never"',
+    'exec',
+    'resume',
+    '--json',
+    '--skip-git-repo-check',
+    '--dangerously-bypass-approvals-and-sandbox',
+    '-m',
+    'gpt-a',
+    '0c1d2e3f-4a5b-4c6d-8e9f-a0b1c2d3e4f5',
+    '-',
+  ]);
+});
+
+test("it plans a headless turn that bypasses approvals and the sandbox when the entry's args do", () => {
+  const config = parseConfig([CODEX_PLUGIN], { agents: { codex: { args: ['--yolo'] } } });
+  const adapter = createCodexAdapter(getAgentEntry(config, 'codex'));
+
+  const plan = adapter.headless?.planTurn({
+    cwd: '/work/widgets',
+    directory: '/state/sessions/s1',
+    prompt: 'go',
+  });
+
+  expect(plan?.args).toContain('--dangerously-bypass-approvals-and-sandbox');
+});
+
 test('it advertises a codex model with the configured default and no effort', () => {
   const config = parseConfig([CODEX_PLUGIN], { agents: { codex: { args: ['-m', 'gpt-a'] } } });
   const adapter = createCodexAdapter(getAgentEntry(config, 'codex'));

@@ -806,6 +806,70 @@ test('it keeps the agent session a turn reports starting under, for the next tur
   expect(session.agentSessionID).toBe(toAgentSessionID('a-7'));
 });
 
+test('it reads the logs of the agent session a fresh session reports starting under', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'first');
+
+  const [turn] = ctx.headless.turns;
+
+  invariant(turn);
+
+  turn.writeReading({ kind: 'started', agentSessionID: toAgentSessionID('a-7') });
+
+  await waitFor(() => {
+    expect(session.logAgentSessionID).toBe(toAgentSessionID('a-7'));
+  });
+});
+
+test('it reads no logs for an agent session that a turn reports starting under while another session holds it', async () => {
+  const ctx = await setupTest();
+
+  const spawn = { cwd: ctx.directory, prompt: '', cols: 80, rows: 24 };
+
+  const holder = await ctx.manager.spawn({ ...spawn, name: 'holder' });
+  const session = await ctx.manager.spawn({ ...spawn, name: 'worker' });
+
+  ctx.manager.yankHeadless(holder.id);
+  ctx.startTurn(holder.id, 'first');
+
+  const [holderTurn] = ctx.headless.turns;
+
+  invariant(holderTurn);
+
+  holderTurn.writeReading({ kind: 'started', agentSessionID: toAgentSessionID('a-7') });
+
+  await waitFor(() => {
+    expect(holder.logAgentSessionID).toBe(toAgentSessionID('a-7'));
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'first');
+
+  const [, turn] = ctx.headless.turns;
+
+  invariant(turn);
+
+  turn.writeReading({ kind: 'started', agentSessionID: toAgentSessionID('a-7') });
+
+  await waitFor(() => {
+    expect(ctx.logged).toContain(
+      `session ${session.id} first reported agent session a-7, which another session holds; atc reads no log for it`,
+    );
+  });
+
+  expect(session.logAgentSessionID).toBeUndefined();
+});
+
 test("it shows each output reading on the session's screen", async () => {
   const ctx = await setupTest();
 

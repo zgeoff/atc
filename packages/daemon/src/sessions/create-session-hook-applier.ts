@@ -4,7 +4,7 @@ import type { ExecutionProvider, HookPlan, HostFiles, SessionHost } from '@atc/p
 import type { AdapterEvent } from '@atc/protocol';
 import type { HookEvent } from '@atc/protocol/session';
 import type { FleetEntryUpdate, FleetStore } from '@atc/store';
-import type { AgentSessionID } from '@atcx/contract';
+import type { AgentSessionID, SessionID } from '@atcx/contract';
 import { match } from 'ts-pattern';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
 import { applySessionState } from './apply-session-state';
@@ -30,6 +30,9 @@ interface SessionHookApplierDeps {
 
 export interface SessionHookApplier {
   readonly applyHook: (hookEvent: HookEvent, previous?: unknown) => HookPlan | null;
+
+  // A headless turn's own stream reports its agent session as a hook does.
+  readonly takeReportedLogSession: (id: SessionID, agentSessionID: AgentSessionID) => void;
 }
 
 export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionHookApplier {
@@ -73,7 +76,7 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
   };
 
   // An agent whose session id atc does not choose, which includes every headless run, reports it in
-  // a hook. Its first report alone may fix the session whose logs atc reads, and only when no
+  // a hook or in a headless turn's stream. Its first report alone may fix the session whose logs atc reads, and only when no
   // other session holds that id. The mark that the report was taken outlives a restart.
   const isLogSessionOpen = (session: Session): boolean =>
     session.logAgentSessionID === undefined &&
@@ -391,6 +394,14 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
       }
 
       return plan;
+    },
+
+    takeReportedLogSession: (id, agentSessionID) => {
+      const session = registry.sessions.find((x) => x.id === id);
+
+      if (session !== undefined && isLogSessionOpen(session)) {
+        void takeLogSession(session, agentSessionID);
+      }
     },
   };
 }
