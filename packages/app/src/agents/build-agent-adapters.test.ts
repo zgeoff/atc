@@ -576,6 +576,24 @@ test('it lists an agent atc has no code for with the kind and label its adapter 
           backendEffect: null,
           note: null,
         },
+        skills: {
+          supported: false,
+          available: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+        },
+        permissionMode: {
+          supported: false,
+          available: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+        },
       },
     },
   ]);
@@ -637,6 +655,24 @@ test('it lists an adapter without a profile under its own id as its kind', async
           note: null,
         },
         tools: {
+          supported: false,
+          available: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+        },
+        skills: {
+          supported: false,
+          available: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+        },
+        permissionMode: {
           supported: false,
           available: false,
           values: null,
@@ -969,6 +1005,24 @@ test('it lists each registered agent with what it can do and the host it runs on
             backendEffect: 'applied',
             note: "Claude's built-in tool names, the whole inventory, passed as --tools in a terminal and as the SDK's tools in a headless turn.",
           },
+          skills: {
+            supported: true,
+            available: true,
+            values: null,
+            examples: [],
+            default: null,
+            backendEffect: 'applied',
+            note: "Skill folders on the daemon's machine, each holding a SKILL.md. atc copies them into a plugin folder of the session's own, after the agent's own skills, and passes it as --plugin-dir.",
+          },
+          permissionMode: {
+            supported: true,
+            available: true,
+            values: ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'],
+            examples: [],
+            default: null,
+            backendEffect: 'applied',
+            note: "Passed as --permission-mode, in place of any in the agent's args.",
+          },
         },
       },
       {
@@ -990,22 +1044,22 @@ test('it lists each registered agent with what it can do and the host it runs on
         models: null,
         spawnOptions: {
           model: {
-            supported: false,
-            available: false,
+            supported: true,
+            available: true,
             values: null,
             examples: [],
             default: null,
-            backendEffect: null,
-            note: 'atc does not pass this option to Grok.',
+            backendEffect: 'applied',
+            note: 'A model id that grok models lists, passed as -m.',
           },
           effort: {
-            supported: false,
-            available: false,
-            values: null,
+            supported: true,
+            available: true,
+            values: ['low', 'medium', 'high', 'xhigh'],
             examples: [],
             default: null,
-            backendEffect: null,
-            note: 'atc does not pass this option to Grok.',
+            backendEffect: 'applied',
+            note: 'Passed as --reasoning-effort; only a model with reasoning effort honours it.',
           },
           pluginDirs: {
             supported: false,
@@ -1017,13 +1071,35 @@ test('it lists each registered agent with what it can do and the host it runs on
             note: null,
           },
           tools: {
-            supported: false,
-            available: false,
+            supported: true,
+            available: true,
+            values: null,
+            examples: [
+              { value: 'read_file', resolvesTo: null },
+              { value: 'search_replace', resolvesTo: null },
+              { value: 'run_terminal_cmd', resolvesTo: null },
+            ],
+            default: null,
+            backendEffect: 'applied',
+            note: "Grok's built-in tool names, the whole inventory, passed as --tools.",
+          },
+          skills: {
+            supported: true,
+            available: true,
             values: null,
             examples: [],
             default: null,
-            backendEffect: null,
-            note: null,
+            backendEffect: 'applied',
+            note: "Skill folders on the daemon's machine, each holding a SKILL.md. atc copies them into the skills folder of a Grok home of the session's own, beside the owner's skills.",
+          },
+          permissionMode: {
+            supported: true,
+            available: true,
+            values: ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'],
+            examples: [],
+            default: null,
+            backendEffect: 'applied',
+            note: "Passed as --permission-mode, in place of any in the agent's args.",
           },
         },
       },
@@ -1055,13 +1131,17 @@ test('it lists each registered agent with what it can do and the host it runs on
             note: 'A model name, passed as -m.',
           },
           effort: {
-            supported: false,
+            supported: true,
             available: false,
             values: null,
-            examples: [],
+            examples: [
+              { value: 'low', resolvesTo: null },
+              { value: 'medium', resolvesTo: null },
+              { value: 'high', resolvesTo: null },
+            ],
             default: null,
-            backendEffect: null,
-            note: 'Codex documents its reasoning effort levels as depending on the model, with no closed list, so atc does not pass one.',
+            backendEffect: 'applied',
+            note: "A reasoning effort the session's model advertises, passed as -c model_reasoning_effort.",
           },
           pluginDirs: {
             supported: false,
@@ -1080,6 +1160,24 @@ test('it lists each registered agent with what it can do and the host it runs on
             default: null,
             backendEffect: null,
             note: null,
+          },
+          skills: {
+            supported: true,
+            available: false,
+            values: null,
+            examples: [],
+            default: null,
+            backendEffect: 'applied',
+            note: "Skill folders on the daemon's machine, each holding a SKILL.md. atc copies them into the skills folder of a Codex home of the session's own, beside the owner's skills.",
+          },
+          permissionMode: {
+            supported: true,
+            available: false,
+            values: ['default', 'bypassPermissions'],
+            examples: [],
+            default: null,
+            backendEffect: 'applied',
+            note: 'bypassPermissions passes --dangerously-bypass-approvals-and-sandbox; default runs Codex with its own approvals and sandbox.',
           },
         },
       },
@@ -1140,6 +1238,24 @@ test('it lists each registered agent with what it can do and the host it runs on
             default: null,
             backendEffect: 'applied',
             note: "Claude's built-in tool names, the whole inventory, passed as --tools in a terminal and as the SDK's tools in a headless turn.",
+          },
+          skills: {
+            supported: true,
+            available: true,
+            values: null,
+            examples: [],
+            default: null,
+            backendEffect: 'applied',
+            note: "Skill folders on the daemon's machine, each holding a SKILL.md. atc copies them into a plugin folder of the session's own, after the agent's own skills, and passes it as --plugin-dir.",
+          },
+          permissionMode: {
+            supported: true,
+            available: true,
+            values: ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'],
+            examples: [],
+            default: null,
+            backendEffect: 'applied',
+            note: "Passed as --permission-mode, in place of any in the agent's args.",
           },
         },
       },
@@ -1342,7 +1458,7 @@ test('it refuses a gateway effort outside the levels the CLI accepts', async () 
   expect(listed).toStrictEqual({ sessions: [] });
 });
 
-test('it refuses an option the agent takes no value for', async () => {
+test('it refuses an effort level the agent does not take', async () => {
   const daemon = await startTestDaemon({
     options: () => ({
       adapters: buildAgentAdapters(
@@ -1357,7 +1473,7 @@ test('it refuses an option the agent takes no value for', async () => {
   const spawn = daemon.client.sendRequest('session.spawn', {
     cwd: daemon.directory,
     agent: 'grok',
-    model: 'grok-4',
+    effort: 'max',
   });
 
   await Promise.allSettled([spawn]);
@@ -1365,8 +1481,39 @@ test('it refuses an option the agent takes no value for', async () => {
   const listed = await daemon.client.sendRequest('session.list');
 
   expect(spawn).rejects.toMatchObject({
-    code: 'unsupported',
-    message: "agent 'grok' takes no model",
+    code: 'bad_args',
+    message: "agent 'grok' takes effort low, medium, high, xhigh; got 'max'",
+  });
+
+  expect(listed).toStrictEqual({ sessions: [] });
+});
+
+test('it refuses a permission mode the harness does not honour as an unsupported operation', async () => {
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapters: buildAgentAdapters(
+        parseConfig(SHIPPED_HARNESS_PLUGINS, {
+          agents: { claude: { kind: 'claude', bin: 'sh' }, codex: { kind: 'codex', bin: 'sh' } },
+        }),
+        buildMockHostServices(),
+      ),
+    }),
+  });
+
+  const spawn = daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    agent: 'codex',
+    permissionMode: 'plan',
+  });
+
+  await Promise.allSettled([spawn]);
+
+  const listed = await daemon.client.sendRequest('session.list');
+
+  expect(spawn).rejects.toMatchObject({
+    code: 'unsupported_operation',
+    message:
+      "agent 'codex' can't run under permission mode plan; it honours default, bypassPermissions",
   });
 
   expect(listed).toStrictEqual({ sessions: [] });
