@@ -1,7 +1,13 @@
 import { posix } from 'node:path';
 import type { Subprocess } from 'bun';
 import { buildImpdRefusal } from '../impd/build-impd-refusal';
-import type { ImpCommand, ImpCommandResult } from '../port/imp-port';
+import type {
+  ImpCommand,
+  ImpCommandResult,
+  ImpCommandRun,
+  ImpStartedCommand,
+} from '../port/imp-port';
+import type { ImpPortError } from '../port/imp-port-error';
 import { buildNotFound } from './build-not-found';
 import type { StubImp } from './stub-imp';
 
@@ -16,6 +22,15 @@ export interface StubImpCommands {
   homeDir: string | null;
 
   readonly runCommand: (name: string, command: ImpCommand) => Promise<ImpCommandResult>;
+
+  // Each command started without a terminal, in the order it started.
+  readonly startedCommands: ImpStartedCommand[];
+
+  readonly startCommand: (
+    name: string,
+    command: ImpStartedCommand,
+    onStdout: (data: Uint8Array) => void,
+  ) => ImpCommandRun;
 
   // impd starts a relative directory from the root, where its agent runs. A
   // path goes over unfolded, so a `..` after a symlink leaves the link's target,
@@ -62,6 +77,7 @@ export function createStubImpCommands(deps: StubImpCommandsOptions): StubImpComm
   let heldCommands = 0;
 
   const commands = new Map<Subprocess, { readonly line: string; readonly pending: Set<string> }>();
+  const startedProcesses = new Set<Subprocess>();
 
   let stopped = false;
   const killed = Promise.withResolvers<null>();
@@ -183,6 +199,51 @@ export function createStubImpCommands(deps: StubImpCommandsOptions): StubImpComm
       return { code, stdout, stderr };
     },
 
+    startedCommands: [],
+
+    startCommand: (name, command, onStdout) => {
+      calls.push(`exec.start ${name} ${command.argv.join(' ')}`);
+      self.startedCommands.push(command);
+
+      const refusal = findStartRefusal(imps.get(name), name);
+
+      if (refusal !== null) {
+        return { ended: Promise.resolve({ kind: 'lost', error: refusal }), kill: () => {} };
+      }
+
+      const cwd = resolveGuestCwd(command.cwd);
+
+      const subprocess = Bun.spawn([...command.argv], {
+        ...(cwd === undefined ? {} : { cwd }),
+        env: { ...(self.homeDir === null ? {} : { HOME: self.homeDir }), ...command.env },
+        stdin: command.stdin ?? 'ignore',
+        stdout: 'pipe',
+        stderr: 'ignore',
+        detached: true,
+      });
+
+      startedProcesses.add(subprocess);
+
+      const ended = (async () => {
+        for await (const chunk of subprocess.stdout) {
+          onStdout(chunk);
+        }
+
+        const code = await subprocess.exited;
+
+        startedProcesses.delete(subprocess);
+
+        return { kind: 'exit' as const, code: subprocess.signalCode === null ? code : null };
+      })();
+
+      return {
+        ended,
+        kill: () => {
+          tryKillGroup(subprocess.pid, 'SIGTERM');
+        },
+      };
+    },
+
     resolveGuestCwd,
 
     setHomeDir: (directory) => {
@@ -230,7 +291,7 @@ export function createStubImpCommands(deps: StubImpCommandsOptions): StubImpComm
 
       stopCommandHold();
 
-      const running = [...commands.keys()];
+      const running = [...commands.keys(), ...startedProcesses];
 
       // A command that ended in part, its exit seen but its output still open
       // or the reverse, is a wait that may never end. One with nothing seen
@@ -246,7 +307,7 @@ export function createStubImpCommands(deps: StubImpCommandsOptions): StubImpComm
       }
 
       for (const command of running) {
-        tryKillGroup(command.pid);
+        tryKillGroup(command.pid, 'SIGKILL');
       }
 
       killed.resolve(null);
@@ -258,11 +319,28 @@ export function createStubImpCommands(deps: StubImpCommandsOptions): StubImpComm
   return self;
 }
 
+// impd refuses an exec on an imp it doesn't hold, or on one that isn't running.
+function findStartRefusal(imp: StubImp | undefined, name: string): ImpPortError | null {
+  if (imp === undefined) {
+    return buildNotFound('exec.ticket', name);
+  }
+
+  if (imp.state !== 'running') {
+    return buildImpdRefusal(
+      'exec.ticket',
+      { code: 'INVALID_STATE', data: { state: imp.state, allowed: ['running'] } },
+      `imp ${name} is ${imp.state}`,
+    );
+  }
+
+  return null;
+}
+
 // A guest command leads a process group of its own, so the kill also ends
 // a child it left holding its output; a group already empty has nothing
 // left to kill.
-function tryKillGroup(leader: number): void {
+function tryKillGroup(leader: number, signal: NodeJS.Signals): void {
   try {
-    process.kill(-leader, 'SIGKILL');
+    process.kill(-leader, signal);
   } catch {}
 }

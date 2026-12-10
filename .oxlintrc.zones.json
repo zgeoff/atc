@@ -89,7 +89,7 @@
           // types the impd stand-in is checked against come from its declarations, and the
           // provider's test checks a session's host against the client's identity checker
           "imp-client-files": [
-            "packages/execution/imp/src/{client/create-imp-client-port,impd/impd-procedure}.ts",
+            "packages/execution/imp/src/{client/create-imp-client-port,client/open-command-in-chunks,client/to-command-error,impd/impd-procedure}.ts",
             "packages/execution/imp/src/create-imp-provider.test.ts"
           ],
           // the Sprites SDK's client, which only the port's adapter loads

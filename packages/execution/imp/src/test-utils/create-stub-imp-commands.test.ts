@@ -269,3 +269,88 @@ test('it reports no line when a stop finds only commands that have seen nothing 
 
   expect(ctx.reported).toStrictEqual([]);
 });
+
+test('it sends the stdout of a started command and ends with its exit code', async () => {
+  const ctx = await setupTest();
+
+  const chunks: string[] = [];
+
+  const run = ctx.commands.startCommand(
+    'imp-a',
+    {
+      argv: ['sh', '-c', 'cat; exit 4'],
+      env: { PATH: '/usr/bin:/bin' },
+      stdin: new TextEncoder().encode('pear\n'),
+    },
+    (data) => {
+      chunks.push(new TextDecoder().decode(data));
+    },
+  );
+
+  const ended = await run.ended;
+
+  expect({ output: chunks.join(''), ended }).toStrictEqual({
+    output: 'pear\n',
+    ended: { kind: 'exit', code: 4 },
+  });
+});
+
+test('it records each command it starts', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commands.startCommand(
+    'imp-a',
+    { argv: ['true'], env: {}, require: ['broker'] },
+    () => {},
+  ).ended;
+
+  expect({ calls: ctx.calls, started: ctx.commands.startedCommands }).toStrictEqual({
+    calls: ['imps.create imp-a', 'exec.start imp-a true'],
+    started: [{ argv: ['true'], env: {}, require: ['broker'] }],
+  });
+});
+
+test('it ends a killed started command with no exit code', async () => {
+  const ctx = await setupTest();
+
+  const run = ctx.commands.startCommand(
+    'imp-a',
+    { argv: ['sleep', '30'], env: { PATH: '/usr/bin:/bin' } },
+    () => {},
+  );
+
+  run.kill();
+
+  const ended = await run.ended;
+
+  expect(ended).toStrictEqual({ kind: 'exit', code: null });
+});
+
+test('it ends a command started on an imp it does not hold as lost with not found', async () => {
+  const ctx = await setupTest();
+
+  const run = ctx.commands.startCommand('imp-b', { argv: ['true'], env: {} }, () => {});
+
+  const ended = await run.ended;
+
+  expect(ended).toMatchObject({ kind: 'lost', error: { code: 'NOT_FOUND' } });
+});
+
+test('it kills a started command that still runs at the stop and returns it', async () => {
+  const ctx = await setupTest();
+
+  const run = ctx.commands.startCommand(
+    'imp-a',
+    { argv: ['sleep', '30'], env: { PATH: '/usr/bin:/bin' } },
+    () => {},
+  );
+
+  const killed = ctx.commands.kill();
+
+  const ended = await run.ended;
+
+  expect({ count: killed.length, ended }).toStrictEqual({
+    count: 1,
+    ended: { kind: 'exit', code: null },
+  });
+});

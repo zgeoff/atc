@@ -16,6 +16,7 @@ import type {
   ImpSecret,
   ImpSecretRule,
   ImpSessionRequest,
+  ImpStartedCommand,
   ImpState,
 } from '../port/imp-port';
 import { ImpPortError } from '../port/imp-port-error';
@@ -33,6 +34,8 @@ interface StubImpPort extends ImpPort {
   readonly calls: string[];
 
   readonly sessionRequests: ImpSessionRequest[];
+
+  readonly startedCommands: readonly ImpStartedCommand[];
 
   readonly createSpecs: ImpCreateSpec[];
 
@@ -282,6 +285,8 @@ export function createStubImpPort(
     },
 
     runCommand: commands.runCommand,
+    startedCommands: commands.startedCommands,
+    startCommand: commands.startCommand,
     openReverseForward: forwards.openReverseForward,
     setIdentity: secrets.setIdentity,
     createSecret: secrets.createSecret,
