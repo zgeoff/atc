@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, readlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readlinkSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { buildCodexSessionHomeLaunch } from './build-codex-session-home-launch';
@@ -8,7 +8,7 @@ function setupTest() {
   const directory = createTempDir('atc-codex-session-home-').path;
   const owner = join(directory, 'owner-codex');
 
-  mkdirSync(join(owner, 'sessions'), { recursive: true });
+  mkdirSync(owner, { recursive: true });
   writeFileSync(join(owner, 'auth.json'), '{"auth_mode":"chatgpt"}');
 
   return {
@@ -73,4 +73,32 @@ test('it starts a later turn of the session under the same home', async () => {
   const later = await ctx.runLaunch(home, env);
 
   expect(later).toStrictEqual({ exitCode: 0, stdout: home });
+});
+
+test("it makes the owner's thread store, skills and rules folders when the owner's home has none, so Codex can write through the links", async () => {
+  const ctx = setupTest();
+  const home = join(ctx.directory, 'sessions', 's1', 'codex-session-home');
+
+  await ctx.runLaunch(home, { PATH: process.env['PATH'] ?? '', CODEX_HOME: ctx.owner });
+
+  mkdirSync(join(home, 'sessions', '2026', '12', '10'), { recursive: true });
+
+  expect(
+    ['sessions', 'skills', 'rules'].map((name) => statSync(join(ctx.owner, name)).isDirectory()),
+  ).toStrictEqual([true, true, true]);
+});
+
+test("it links each of the owner's profile files, so a turn's --profile finds its file", async () => {
+  const ctx = setupTest();
+  const home = join(ctx.directory, 'sessions', 's1', 'codex-session-home');
+
+  writeFileSync(join(ctx.owner, 'offline.config.toml'), 'model = "gpt-a"\n');
+  writeFileSync(join(ctx.owner, 'review.config.toml'), 'model = "gpt-b"\n');
+
+  await ctx.runLaunch(home, { PATH: process.env['PATH'] ?? '', CODEX_HOME: ctx.owner });
+
+  expect([
+    readlinkSync(join(home, 'offline.config.toml')),
+    readlinkSync(join(home, 'review.config.toml')),
+  ]).toStrictEqual([join(ctx.owner, 'offline.config.toml'), join(ctx.owner, 'review.config.toml')]);
 });

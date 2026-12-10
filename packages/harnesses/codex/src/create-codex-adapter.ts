@@ -71,6 +71,8 @@ const CODEX_SANDBOX_FLAGS = ['-s', '--sandbox'];
 
 const CODEX_BYPASS_FLAGS = new Set(['--dangerously-bypass-approvals-and-sandbox', '--yolo']);
 
+// A headless turn sets the model and the sandbox after exec itself.
+const CODEX_TURN_SET_FLAGS = [...CODEX_MODEL_FLAGS, ...CODEX_SANDBOX_FLAGS];
 const NO_DAEMON_FLAG = '--no-daemon';
 const REMOTE_FLAG = '--remote';
 const CHATGPT_CODEX_URL = 'https://chatgpt.com/backend-api/codex';
@@ -251,6 +253,9 @@ export function createCodexAdapter(
       planTurn: (request) =>
         planCodexTurn(request, {
           codexBin: entry.bin,
+          args: buildArgsWithoutFlags(entry.args, CODEX_TURN_SET_FLAGS).filter(
+            (arg) => !CODEX_BYPASS_FLAGS.has(arg),
+          ),
           env: entry.env,
           model: findFlagValue(entry.args, CODEX_MODEL_FLAGS),
           sandbox: findFlagValue(entry.args, CODEX_SANDBOX_FLAGS),

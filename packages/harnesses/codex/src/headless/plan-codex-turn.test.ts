@@ -7,6 +7,7 @@ test('it plans a first turn as codex exec with a JSON stream, the prompt on stdi
     { cwd: '/work/widgets', directory: '/state/sessions/s1', prompt: 'Fix the parser test.' },
     {
       codexBin: 'codex',
+      args: [],
       env: { OPENAI_BASE_URL: 'https://proxy.example.test' },
       model: null,
       sandbox: null,
@@ -47,6 +48,7 @@ test("it plans a resumed turn with the thread, the schema file, the spawn's mode
     },
     {
       codexBin: '/opt/codex/bin/codex',
+      args: [],
       env: {},
       model: 'gpt-5.4',
       sandbox: 'workspace-write',
@@ -79,6 +81,7 @@ test("it plans a turn with the entry's model and its bypass of approvals and the
     { cwd: '/work/widgets', directory: '/state/sessions/s1', prompt: 'go' },
     {
       codexBin: 'codex',
+      args: [],
       env: {},
       model: 'gpt-5.4',
       sandbox: 'read-only',

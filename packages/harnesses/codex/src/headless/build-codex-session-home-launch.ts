@@ -11,10 +11,18 @@ const LINKED_NAMES = [
   'sessions',
 ];
 
+// Codex cannot make a folder through a link whose target is missing, so a fresh owner's home would
+// lose the first turn's thread. Codex makes these folders in its own home on first use anyway.
+const OWNER_FOLDERS = ['sessions', 'skills', 'rules'];
+
 const SESSION_HOME_SCRIPT = [
   '( umask 077 && mkdir -p "$1" )',
   `owner="\${CODEX_HOME:-$HOME/.codex}"`,
+  `mkdir -p ${OWNER_FOLDERS.map((name) => `"$owner/${name}"`).join(' ')}`,
   `for name in ${LINKED_NAMES.join(' ')}; do ln -sfn "$owner/$name" "$1/$name" || exit 1; done`,
+
+  // Each profile that --profile names is a file beside the owner's config.
+  `for profile in "$owner"/*.config.toml; do [ ! -e "$profile" ] || ln -sfn "$profile" "$1/\${profile##*/}" || exit 1; done`,
   'CODEX_HOME="$1"',
   'export CODEX_HOME',
   'shift',

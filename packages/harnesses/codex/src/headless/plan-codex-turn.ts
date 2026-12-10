@@ -3,6 +3,11 @@ import { buildCodexSessionHomeLaunch } from './build-codex-session-home-launch';
 
 export interface CodexTurnTarget {
   readonly codexBin: string;
+
+  // The entry's other args, which go before exec: `codex exec resume` refuses --profile after it,
+  // and codex-cli 0.172.0 applies Codex's own options to exec and exec resume alike.
+  readonly args: readonly string[];
+
   readonly env: Readonly<Record<string, string>>;
 
   // The entry's own model and sandbox choices, from its args.
@@ -22,6 +27,7 @@ export function planCodexTurn(request: TurnRequest, target: CodexTurnTarget): Tu
 
   const argv = [
     target.codexBin,
+    ...target.args,
     'exec',
     ...(request.resume === undefined ? [] : ['resume']),
     '--json',
