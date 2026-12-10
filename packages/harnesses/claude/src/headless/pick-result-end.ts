@@ -7,6 +7,9 @@ import { pickFailureReason } from './pick-failure-reason';
 
 export interface ResultEndContext {
   readonly priorTotals: TurnUsage | undefined;
+
+  // Whether a success result's structured output, or its absence, fits the turn's outputSchema.
+  readonly isOutputValid: (output: unknown) => boolean;
   readonly isUsageLimitSeen: boolean;
   readonly usageLimitPrefixes: readonly string[];
 }
@@ -37,6 +40,16 @@ export function pickResultEnd(line: ClaudeResultLine, ctx: ResultEndContext): Tu
       kind: 'failed',
       reason: pickFailureReason(line.result, ctx.isUsageLimitSeen, ctx.usageLimitPrefixes),
       detail: line.result,
+      usage,
+    };
+  }
+
+  // Claude can end a turn as a success with no structured output, such as when it declines.
+  if (!ctx.isOutputValid(line.structured_output)) {
+    return {
+      kind: 'failed',
+      reason: 'agent_error',
+      detail: 'the result has no structured output that matches the outputSchema',
       usage,
     };
   }

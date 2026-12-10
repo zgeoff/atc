@@ -338,7 +338,8 @@ those events. A failure report is the one hook that still sets the state of a he
 Each headless turn ends once, with a typed end from `@atcx/contract`: `result`, with the turn's
 usage, or `failed`, with one of these reasons:
 
-- `agent_error`: the agent reported an error, or the turn's process failed to start;
+- `agent_error`: the agent reported an error, its result has no structured output that matches the
+  session's `outputSchema`, or the turn's process failed to start;
 - `usage_limit`: the account reached its usage limit;
 - `no_result`: the turn's process exited with status 0 and wrote no result;
 - `stopped`: a stop or a kill ended the turn;

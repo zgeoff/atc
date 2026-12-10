@@ -2,6 +2,7 @@ import type { TurnReader, TurnReading, TurnRequest } from '@atc/plugin-api';
 import type { TurnUsage } from '@atcx/contract';
 import { toAgentSessionID } from '@atcx/contract';
 import { match } from 'ts-pattern';
+import { buildOutputCheck } from './build-output-check';
 import { buildResultTotals } from './build-result-totals';
 import { isEmptyUsage } from './is-empty-usage';
 import { isUsageLimitEvent } from './is-usage-limit-event';
@@ -10,7 +11,11 @@ import { pickResultEnd } from './pick-result-end';
 import { renderClaudeStreamLine } from './render-claude-stream-line';
 import { USAGE_LIMIT_ERROR_PREFIXES } from './usage-limit-error-prefixes';
 
-export function createClaudeTurnReader(request: Pick<TurnRequest, 'priorTotals'>): TurnReader {
+export function createClaudeTurnReader(
+  request: Pick<TurnRequest, 'priorTotals' | 'outputSchema'>,
+): TurnReader {
+  const isOutputValid = buildOutputCheck(request.outputSchema);
+
   // Each limit type reports on its own, so a later event of one type leaves another's rejection.
   const rejectedLimits = new Set<string>();
 
@@ -59,6 +64,7 @@ export function createClaudeTurnReader(request: Pick<TurnRequest, 'priorTotals'>
 
           const end = pickResultEnd(result, {
             priorTotals,
+            isOutputValid,
             isUsageLimitSeen: rejectedLimits.size > 0,
             usageLimitPrefixes: USAGE_LIMIT_ERROR_PREFIXES,
           });

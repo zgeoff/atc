@@ -1,16 +1,18 @@
 import { expect, test } from 'bun:test';
 import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
 import { toAgentSessionID } from '@atcx/contract';
-import type { TurnUsage } from '@atcx/contract';
+import type { JsonSchema, TurnUsage } from '@atcx/contract';
 import { buildMockClaudeResultLine } from '../test-utils/build-mock-claude-result-line';
 import { buildRecordedClaudeStream } from '../test-utils/build-recorded-claude-stream';
 import { createClaudeTurnReader } from './create-claude-turn-reader';
 
 function setupTest() {
   return {
-    readStream: (lines: readonly string[], priorTotals?: TurnUsage) => {
-      const request = priorTotals === undefined ? {} : { priorTotals };
-      const reader = createClaudeTurnReader(request);
+    readStream: (lines: readonly string[], priorTotals?: TurnUsage, outputSchema?: JsonSchema) => {
+      const reader = createClaudeTurnReader({
+        ...(priorTotals === undefined ? {} : { priorTotals }),
+        ...(outputSchema === undefined ? {} : { outputSchema }),
+      });
 
       return lines.flatMap((line) => reader.readLine(line));
     },
@@ -56,6 +58,27 @@ test('it reads a recorded first turn as its agent session, its output, and a res
       totals: usage,
     },
   ]);
+});
+
+test("it ends a recorded turn whose structured output the turn's schema refuses as an agent error", () => {
+  const ctx = setupTest();
+
+  const readings = ctx.readStream(buildRecordedClaudeStream('result'), undefined, {
+    type: 'object',
+    properties: { answer: { type: 'string' } },
+    required: ['answer'],
+  });
+
+  expect(readings.at(-1)).toStrictEqual({
+    kind: 'end',
+    end: {
+      kind: 'failed',
+      reason: 'agent_error',
+      detail: 'the result has no structured output that matches the outputSchema',
+      usage: expect.any(Object),
+    },
+    totals: expect.any(Object),
+  });
 });
 
 test('it reports the usage of a recorded resumed turn as its totals minus the totals of the turn before', () => {
