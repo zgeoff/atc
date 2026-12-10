@@ -20,6 +20,7 @@ import { createDaemonClient } from '@atc/protocol/client';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
+import { buildAgentAdapters } from '../agents/build-agent-adapters';
 import { createHostServices } from '../daemon/create-host-services';
 import { SHIPPED_HARNESS_PLUGINS } from '../plugins/shipped-harness-plugins';
 import { buildLocalTarget } from '../test-utils/build-local-target';
@@ -1248,6 +1249,60 @@ test('it refuses a remote Claude spawn when the host has no atc and the daemon h
 
   expect(ctx.port.collectImpNames()).toBeEmpty();
 });
+
+test.each(['codex', 'grok'])(
+  'it starts a %s session on an imp that has no atc and gets none, since its launch runs no atc',
+  async (agent) => {
+    const temporaryDirectory = createTempDir('atc-imp-guest-');
+    const clis = createStubGuestCLIs(join(temporaryDirectory.path, 'bin'));
+    const port = createStubImpPort();
+    const ctx = { port, guestDir: join(temporaryDirectory.path, 'g'), clis };
+
+    const config = parseConfig(SHIPPED_HARNESS_PLUGINS, {
+      agents: { [agent]: { bin: clis.claude } },
+    });
+
+    port.setHomeDir(createTempDir('atc-imp-guest-home-').path);
+
+    const daemon = await startTestDaemon({
+      prefix: 'atc-imp-guest-daemon-',
+      options: () => ({
+        adapters: buildAgentAdapters(config, buildMockHostServices()),
+        targets: [
+          {
+            id: 'box',
+            kind: 'imp',
+            options: {},
+            identity: 'imp:test',
+            provider: createImpProvider(
+              ctx.port,
+              { guestDir: ctx.guestDir },
+              {
+                reconnectDelaysMs: [0, 0, 0],
+                atcBinary: null,
+                version: createHostServices().version,
+              },
+            ),
+          },
+        ],
+        defaultTarget: 'box',
+      }),
+    });
+
+    const spawned = await daemon.client.sendRequest('session.spawn', {
+      cwd: daemon.directory,
+      agent,
+      cols: 80,
+      rows: 24,
+    });
+
+    expect(spawned['session']).toMatchObject({
+      agent,
+      locator: { targetID: 'box' },
+      lifecycle: { harness: 'running' },
+    });
+  },
+);
 
 test('it gives a remote Claude session settings, a statusline, and a mod that report through the atc in its host', async () => {
   const temporaryDirectory = createTempDir('atc-imp-guest-');

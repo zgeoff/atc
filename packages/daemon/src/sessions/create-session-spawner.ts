@@ -7,6 +7,7 @@ import type { DeclaredScope } from '@atc/protocol';
 import type { AgentSessionID, GrantScope, JsonSchema, SessionID } from '@atcx/contract';
 import { toAgentSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
+import { pick } from '@zgeoff/std';
 import type { AuthSetup } from '../auth/create-auth-setup';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
 import { buildHarnessEnv } from './build-harness-env';
@@ -23,6 +24,7 @@ import { runSpawnSteps } from './run-spawn-steps';
 import type { SpawnStepRunner, SpawnSteps } from './run-spawn-steps';
 import type { Session } from './session';
 import type { SessionCallbacks } from './session-callbacks';
+import { SESSION_OPTION_KEYS } from './session-option-keys';
 import { setupSpawn } from './setup-spawn';
 import type { SpawnMaterializer } from './spawn-materializer';
 import type { SpawnRequest } from './spawn-request';
@@ -290,12 +292,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
           ...(spawn.spawnerPrincipal === null ? {} : { spawnerPrincipal: spawn.spawnerPrincipal }),
           ...(spawn.atcAccess === null ? {} : { atcAccess: spawn.atcAccess }),
           ...(spawn.prompt === '' ? {} : { prompt: spawn.prompt }),
-          ...(spawn.overrides.model === undefined ? {} : { model: spawn.overrides.model }),
-          ...(spawn.overrides.effort === undefined ? {} : { effort: spawn.overrides.effort }),
-          ...(spawn.overrides.pluginDirs === undefined
-            ? {}
-            : { pluginDirs: spawn.overrides.pluginDirs }),
-          ...(spawn.overrides.tools === undefined ? {} : { tools: spawn.overrides.tools }),
+          ...pick(spawn.overrides, SESSION_OPTION_KEYS),
           ...(spawn.outputSchema === null ? {} : { outputSchema: spawn.outputSchema }),
           target,
           targetIdentity: spawn.execution.identity,

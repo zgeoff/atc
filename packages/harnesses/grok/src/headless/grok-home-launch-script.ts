@@ -1,6 +1,6 @@
-// Run as `sh -c SCRIPT sh <session home> <owner home> <grok> <args…>`. The links keep the session
-// on the owner's sign-in and session store, which the script makes when missing, so a Grok terminal
-// of the same session finds the conversation.
+// Run as `sh -c SCRIPT sh <session home> <owner home> <session skills> <grok> <args…>`. A Grok
+// terminal of the same session finds the conversation through the linked session store, and a
+// session skill shadows the owner's skill of the same name.
 export const GROK_HOME_LAUNCH_SCRIPT = `set -e
 umask 077
 mkdir -p "$1"
@@ -10,6 +10,13 @@ mkdir -p "$2/sessions"
 if [ ! -e "$1/sessions" ]; then
   ln -s "$2/sessions" "$1/sessions"
 fi
-shift 2
+mkdir -p "$1/skills"
+for skill in "$3"/* "$2"/skills/* "$2"/skills/.[!.]*; do
+  name=\${skill##*/}
+  if [ -e "$skill" ] && [ ! -e "$1/skills/$name" ] && [ ! -L "$1/skills/$name" ]; then
+    ln -s "$skill" "$1/skills/$name"
+  fi
+done
+shift 3
 exec "$@"
 `;

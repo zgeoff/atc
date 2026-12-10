@@ -1,3 +1,4 @@
+import { PERMISSION_MODES } from '@atcx/contract';
 import type { AgentConfigPlugin } from '../index';
 import { buildAgentEntrySchema } from '../index';
 
@@ -13,7 +14,15 @@ export function buildStubHarnessPlugins(): AgentConfigPlugin[] {
       configFields: claudeFields,
       configSchema: (context) =>
         buildAgentEntrySchema(
-          { kind: 'claude', fields: claudeFields, defaultLabel: 'Claude' },
+          {
+            kind: 'claude',
+            fields: claudeFields,
+            defaultLabel: 'Claude',
+            optionValues: {
+              permissionModes: PERMISSION_MODES,
+              effortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+            },
+          },
           context,
         ),
     },
@@ -21,14 +30,30 @@ export function buildStubHarnessPlugins(): AgentConfigPlugin[] {
       id: 'grok',
       configFields: [],
       configSchema: (context) =>
-        buildAgentEntrySchema({ kind: 'grok', fields: [], defaultLabel: 'Grok' }, context),
+        buildAgentEntrySchema(
+          {
+            kind: 'grok',
+            fields: [],
+            defaultLabel: 'Grok',
+            optionValues: {
+              permissionModes: PERMISSION_MODES,
+              effortLevels: ['low', 'medium', 'high', 'xhigh'],
+            },
+          },
+          context,
+        ),
     },
     {
       id: 'codex',
       configFields: codexFields,
       configSchema: (context) =>
         buildAgentEntrySchema(
-          { kind: 'codex', fields: codexFields, defaultLabel: 'Codex' },
+          {
+            kind: 'codex',
+            fields: codexFields,
+            defaultLabel: 'Codex',
+            optionValues: { permissionModes: ['default', 'bypassPermissions'], effortLevels: null },
+          },
           context,
         ),
     },

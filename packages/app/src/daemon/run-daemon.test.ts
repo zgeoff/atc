@@ -21,6 +21,7 @@ import { createClaudeAdapter } from '@atc/harness-claude';
 import { buildRecordedClaudeStream } from '@atc/harness-claude/test-utils/build-recorded-claude-stream';
 import { createCodexAdapter } from '@atc/harness-codex';
 import { buildRecordedCodexStream } from '@atc/harness-codex/test-utils/build-recorded-codex-stream';
+import { createGrokAdapter } from '@atc/harness-grok';
 import type { AgentAdapter } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
@@ -3336,6 +3337,82 @@ test('it ends a headless Claude turn on the local target with the structured out
         },
       },
     },
+  });
+});
+
+test("it runs a headless Grok turn with the spawn's model, effort, tools and permission mode, and its skills in the session's Grok home", async () => {
+  const bin = createTempDir('atc-headless-grok-bin-').path;
+  const skill = join(createTempDir('atc-headless-grok-skill-').path, 'release-notes');
+
+  mkdirSync(join(skill, 'scripts'), { recursive: true });
+  writeFileSync(join(skill, 'SKILL.md'), '---\nname: release-notes\n---\nWrite the notes.\n');
+  writeFileSync(join(skill, 'scripts', 'collect.sh'), '#!/bin/sh\necho notes\n', { mode: 0o755 });
+
+  const grok = createStubBin(bin, 'grok', {
+    script: [
+      '#!/bin/sh',
+      'cat > /dev/null',
+      `printf '%s\\n' "$@" > '${bin}/args.txt'`,
+      `cat "$GROK_HOME/skills/release-notes/SKILL.md" > '${bin}/skill.txt'`,
+      `[ -x "$GROK_HOME/skills/release-notes/scripts/collect.sh" ] && echo executable > '${bin}/mode.txt'`,
+      `printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"duration_ms":10,"duration_api_ms":8,"num_turns":1,"result":"ok","stop_reason":"end_turn","total_cost_usd":0,"usage":{"input_tokens":1,"output_tokens":1,"cache_read_input_tokens":0,"cache_creation_input_tokens":0},"modelUsage":{},"session_id":"019a5b3c-7d1e-7f20-8a4b-2c6d8e0f1a3b","uuid":"u-1"}'`,
+      '',
+    ].join('\n'),
+  });
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-headless-grok-',
+    options: (paths) => ({
+      adapter: createGrokAdapter(
+        buildMockAgentEntry({ id: 'grok', kind: 'grok', bin: grok.path }),
+        join(paths.directory, 'owner-grok'),
+        join(paths.directory, 'state'),
+      ),
+    }),
+  });
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    agent: 'grok',
+    mode: 'headless',
+    prompt: 'write the notes',
+    model: 'grok-code-fast',
+    effort: 'high',
+    tools: ['read_file', 'run_terminal_cmd'],
+    permissionMode: 'acceptEdits',
+    skills: [skill],
+  });
+
+  const session = getString(getRecord(spawned, 'session'), 'id');
+
+  await waitFor(async () => {
+    const answer = await daemon.client.sendRequest('session.get', { session, turn: 1 });
+
+    expect(getRecord(answer, 'turn')['state']).toBe('ended');
+  });
+
+  expect({
+    session: getRecord(spawned, 'session'),
+    args: readFileSync(join(bin, 'args.txt'), 'utf8').trim().split('\n'),
+    skill: readFileSync(join(bin, 'skill.txt'), 'utf8'),
+    mode: readFileSync(join(bin, 'mode.txt'), 'utf8'),
+  }).toMatchObject({
+    session: { agent: 'grok', model: 'grok-code-fast', effort: 'high' },
+    args: [
+      '-m',
+      'grok-code-fast',
+      '--reasoning-effort',
+      'high',
+      '--tools',
+      'read_file,run_terminal_cmd',
+      '--permission-mode',
+      'acceptEdits',
+      '-p',
+      '--output-format',
+      'streaming-messages-json',
+    ],
+    skill: '---\nname: release-notes\n---\nWrite the notes.\n',
+    mode: 'executable\n',
   });
 });
 

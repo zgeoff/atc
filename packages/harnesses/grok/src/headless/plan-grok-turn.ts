@@ -1,5 +1,7 @@
 import { posix } from 'node:path';
 import type { TurnPlan, TurnRequest } from '@atc/plugin-api';
+import { SESSION_SKILLS_FOLDER, readSkillFiles } from '@atc/plugin-api';
+import { buildGrokOptionArgs } from '../launch-args/build-grok-option-args';
 import { GROK_HOME_LAUNCH_SCRIPT } from './grok-home-launch-script';
 
 export interface GrokTurnTarget {
@@ -33,8 +35,12 @@ export function planGrokTurn(request: TurnRequest, target: GrokTurnTarget): Turn
       'sh',
       home,
       ownerHome,
+      `${request.directory}/${SESSION_SKILLS_FOLDER}/skills`,
       target.grokBin,
-      ...target.args.filter((arg) => !TERMINAL_ONLY_FLAGS.has(arg)),
+      ...buildGrokOptionArgs(
+        target.args.filter((arg) => !TERMINAL_ONLY_FLAGS.has(arg)),
+        request,
+      ),
       '-p',
       '--output-format',
       'streaming-messages-json',
@@ -45,7 +51,7 @@ export function planGrokTurn(request: TurnRequest, target: GrokTurnTarget): Turn
     ],
     env: { ...target.env, GROK_HOME: home },
     stdin: request.prompt,
-    files: {},
+    files: readSkillFiles(request.skills ?? []),
   };
 }
 

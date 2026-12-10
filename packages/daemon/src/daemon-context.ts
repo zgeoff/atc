@@ -229,6 +229,9 @@ export interface DaemonContext {
     requested: readonly string[],
   ) => string[];
 
+  // Each skill folder on the daemon's machine, with ~/ expanded; refuses a folder with no SKILL.md.
+  readonly requireSkills: (skills: readonly string[]) => string[];
+
   readonly findSource: (id: string) => SourceProvider | null;
 
   readonly collectAlternateGitURLs: (url: string) => readonly string[];

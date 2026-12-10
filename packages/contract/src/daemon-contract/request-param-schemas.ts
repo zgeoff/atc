@@ -7,6 +7,7 @@ import { buildOptionalBoolean } from '../schema/build-optional-boolean';
 import { buildOptionalString } from '../schema/build-optional-string';
 import { GRANT_SCOPES } from '../sessions/grant-scope';
 import { OUTPUT_SCHEMA_SCHEMA } from '../sessions/json-schema';
+import { PERMISSION_MODE_SCHEMA } from '../sessions/permission-mode';
 import { COMMIT_ID_PATTERN } from '../workspaces/commit-id-pattern';
 
 const EJECT_DEFAULT_PROMPT =
@@ -284,6 +285,20 @@ export const REQUEST_PARAM_SCHEMAS = {
         )
         .max(128, 'session.spawn tools takes at most 128 tools')
         .optional(),
+
+      // Skill folders, each holding a SKILL.md, which the session gets after its agent's own.
+      skills: z
+        .array(
+          z
+            .string({ error: 'session.spawn skills must be an array of folder paths' })
+            .min(1, 'session.spawn skills must be an array of folder paths'),
+          { error: 'session.spawn skills must be an array of folder paths' },
+        )
+        .max(64, 'session.spawn skills takes at most 64 folders')
+        .optional(),
+
+      // Wins over the agent's own permission mode.
+      permissionMode: PERMISSION_MODE_SCHEMA.optional(),
     })
     .refine((params) => params.outputSchema === undefined || params.mode === 'headless', {
       message: 'session.spawn takes outputSchema only with mode headless',

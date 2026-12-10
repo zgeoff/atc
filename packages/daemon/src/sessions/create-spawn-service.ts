@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os';
 import type { GitCredentialHosts, InvalidGitTransports } from '@atc/config';
 import type { AgentID } from '@atc/core';
-import { normalizePluginDir } from '@atc/plugin-api';
+import { normalizePluginDir, readSkillFolderProblem } from '@atc/plugin-api';
 import type { DaemonAnswer } from '@atc/protocol';
 import type { StateStore } from '@atc/store';
 import type { SessionDescriptor, SessionID, SpawnWorkspaceSource } from '@atcx/contract';
@@ -81,6 +81,8 @@ export interface SpawnService {
     configured: readonly string[],
     requested: readonly string[],
   ) => string[];
+
+  readonly requireSkills: (skills: readonly string[]) => string[];
 }
 
 interface SpawnedSession {
@@ -355,6 +357,21 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
         ).provider;
 
         requirePluginDirsOnTarget(dirs, target, provider.remote);
+      }
+
+      return expanded;
+    },
+
+    requireSkills: (skills) => {
+      const home = homeDir ?? resolveHomeDir();
+      const expanded = skills.map((directory) => normalizePluginDir(directory, home));
+
+      const problem =
+        expanded.map((skill) => readSkillFolderProblem(skill)).find((found) => found !== null) ??
+        null;
+
+      if (problem !== null) {
+        throw new AtcError('bad_args', problem);
       }
 
       return expanded;

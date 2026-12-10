@@ -207,6 +207,8 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     ...(session.effort === undefined ? {} : { effort: session.effort }),
     ...(session.pluginDirs === undefined ? {} : { pluginDirs: session.pluginDirs }),
     ...(session.tools === undefined ? {} : { tools: session.tools }),
+    ...(session.skills === undefined ? {} : { skills: session.skills }),
+    ...(session.permissionMode === undefined ? {} : { permissionMode: session.permissionMode }),
     ...(session.outputSchema === undefined ? {} : { outputSchema: session.outputSchema }),
     ...(session.atcAccess === undefined ? {} : { atcMCP: true }),
     ...(session.agentHome === undefined ? {} : { agentHome: session.agentHome }),

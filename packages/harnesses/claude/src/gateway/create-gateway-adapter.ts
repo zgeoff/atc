@@ -1,6 +1,6 @@
 import { join, resolve } from 'node:path';
 import type { Config } from '@atc/config';
-import { buildTelemetryEnv, resolveAuthProfiles } from '@atc/config';
+import { buildAgentDefaults, buildTelemetryEnv, resolveAuthProfiles } from '@atc/config';
 import { resolveAgentHome } from '@atc/config/host';
 import {
   BROKER_PLACEHOLDER,
@@ -20,7 +20,6 @@ import type {
   LineInputStep,
   ProjectSettingsCheck,
   ScreenMenu,
-  SpawnOptionSpecs,
   SpawnOptions,
   TerminalInputModes,
 } from '@atc/plugin-api';
@@ -29,10 +28,11 @@ import {
   buildAuthRevisionFolder,
   findFlagValue,
   probeTranscriptResumable,
+  readSkillFiles,
 } from '@atc/plugin-api';
 import type { HookEvent } from '@atc/protocol/session';
 import type { AgentSessionID, SessionID, TranscriptRow } from '@atcx/contract';
-import { AtcError } from '@atcx/contract/light';
+import { AtcError, resolveHomeDir } from '@atcx/contract/light';
 import { buildGuestBridgeFiles } from '../bridge/build-guest-bridge-files';
 import type { ClaudeAdapterOptions } from '../claude-adapter-options';
 import type { GatewayConfig } from '../config/collect-gateways';
@@ -46,15 +46,14 @@ import { buildClaudeHeadless } from '../headless/build-claude-headless';
 import { buildClaudeHookEvent } from '../hooks/build-claude-hook-event';
 import { buildHookSettings } from '../hooks/build-hook-settings';
 import { buildClaudeArgs } from '../launch-args/build-claude-args';
-import { buildClaudeToolsOption } from '../launch-args/build-claude-tools-option';
 import { buildRestoreModeArgs } from '../launch-args/build-restore-mode-args';
-import { CLAUDE_EFFORT_LEVELS } from '../launch-args/claude-effort-levels';
 import { parseClaudeToolsFlag } from '../launch-args/parse-claude-tools-flag';
 import { resolveClaudeGlobalConfigPath } from '../local-trust/resolve-claude-global-config-path';
 import { updateClaudeProjectTrust } from '../local-trust/update-claude-project-trust';
-import { buildPluginDirsOption } from '../plugin/build-plugin-dirs-option';
+import { buildGuestSkillDirs } from '../plugin/build-guest-skill-dirs';
 import { formatPluginDirArgs } from '../plugin/format-plugin-dir-args';
 import { resolveConfiguredPluginDirs } from '../plugin/resolve-configured-plugin-dirs';
+import { writeLocalSkillPlugin } from '../plugin/write-local-skill-plugin';
 import { createLocalScratchDir } from '../scratch/create-local-scratch-dir';
 import { SESSION_SCRATCH_FOLDER } from '../scratch/session-scratch-folder';
 import { findClaudeMenu } from '../screen/find-claude-menu';
@@ -66,6 +65,7 @@ import { buildClaudeLogSpec } from '../transcript/build-claude-log-spec';
 import { loadClaudeName } from '../transcript/load-claude-name';
 import { parseClaudeTranscriptLine } from '../transcript/parse-claude-transcript-line';
 import type { ClaudeGuestCommand } from '../types';
+import { buildGatewaySpawnOptions } from './build-gateway-spawn-options';
 
 export interface GatewayAdapter extends AgentAdapter {
   readonly parseTranscriptLine: (line: string) => TranscriptRow | null;
@@ -162,11 +162,12 @@ export function createGatewayAdapter(
   );
 
   const models = pickModels(gateway.env);
+  const defaults = buildAgentDefaults(gateway, options.homeDir ?? resolveHomeDir());
 
   // A brokered session starts with a fresh Claude config, so the CLI would use its own default
   // mode instead of the one the owner's settings set.
-  const buildGuestModeArgs = (args: readonly string[]): string[] => {
-    if (findFlagValue(args, ['--permission-mode']) !== null) {
+  const buildGuestModeArgs = (args: readonly string[], opts: SpawnOptions): string[] => {
+    if (opts.permissionMode !== undefined || findFlagValue(args, ['--permission-mode']) !== null) {
       return [];
     }
 
@@ -336,10 +337,10 @@ export function createGatewayAdapter(
       command?.(paths) ?? [
         gateway.bin,
         ...buildClaudeArgs(args, opts, {
-          leadArgs: [...mcpArgs, ...buildGuestModeArgs(args)],
+          leadArgs: [...mcpArgs, ...buildGuestModeArgs(args, opts)],
           scratch: `${guest.directory}/${SESSION_SCRATCH_FOLDER}`,
           ...paths,
-          pluginDirs: [],
+          pluginDirs: buildGuestSkillDirs(guest.directory, opts),
         }),
       ],
       { refusedEnv },
@@ -349,6 +350,7 @@ export function createGatewayAdapter(
       bin: launch.bin,
       args: launch.args,
       files: {
+        ...readSkillFiles(opts.skills ?? []),
         [settingsPath]: JSON.stringify(settings, null, 2),
         ...(atcArgv === null
           ? {}
@@ -384,12 +386,15 @@ export function createGatewayAdapter(
       pluginDirs,
       settings: () => files.writeSettings(),
       tools: parseClaudeToolsFlag(gateway.args),
+      args: gateway.args,
       ...(gateway.auth?.args === undefined
         ? {}
         : {
             guestTurn: {
               permissionMode: resolveClaudePermissionMode(gateway.auth.args, gateway.settings),
               tools: parseClaudeToolsFlag(gateway.auth.args),
+              model: findFlagValue(gateway.auth.args, ['--model']),
+              effort: findFlagValue(gateway.auth.args, ['--effort']),
             },
           }),
     }),
@@ -414,7 +419,8 @@ export function createGatewayAdapter(
       kind: 'gateway',
       bin: gateway.bin,
       models,
-      spawnOptions: buildGatewaySpawnOptions(gateway.args, models),
+      spawnOptions: buildGatewaySpawnOptions(gateway.args, models, defaults),
+      defaults,
       ...(pluginDirs.length === 0 ? {} : { pluginDirs }),
     },
 
@@ -452,7 +458,9 @@ export function createGatewayAdapter(
       }
 
       const modeArgs =
-        opts.resume === false ? [] : buildRestoreModeArgs(gateway.args, gateway.settings);
+        opts.resume === false || opts.permissionMode !== undefined
+          ? []
+          : buildRestoreModeArgs(gateway.args, gateway.settings);
 
       const scratch =
         session === undefined ? null : createLocalScratchDir(session, options.stateDir);
@@ -464,7 +472,11 @@ export function createGatewayAdapter(
           scratch,
           settings: files.writeSettings(),
           pluginDir: files.writeBridge(),
-          pluginDirs: [...pluginDirs, ...(opts.pluginDirs ?? [])],
+          pluginDirs: [
+            ...pluginDirs,
+            ...(opts.pluginDirs ?? []),
+            ...writeLocalSkillPlugin(session, opts.skills ?? [], options.stateDir),
+          ],
         }),
         ...(scratch === null ? {} : { env: { TMPDIR: scratch }, scratch }),
       };
@@ -546,40 +558,6 @@ function buildSettingsWithoutHelper(
 // the CLI asks a person whether to use an api key variable unless its config approves it
 function findAPIKeyPlaceholder(env: Readonly<Record<string, string>>): string | null {
   return env[API_KEY_PAIRING.variable] ?? null;
-}
-
-const GATEWAY_TIERS = ['opus', 'sonnet', 'haiku'];
-
-function buildGatewaySpawnOptions(
-  args: readonly string[],
-  models: Readonly<Record<string, string>> | null,
-): SpawnOptionSpecs {
-  const examples = GATEWAY_TIERS.flatMap((tier) => {
-    const mapped = models?.[tier];
-
-    return mapped === undefined ? [] : [{ value: tier, resolvesTo: mapped }];
-  });
-
-  return {
-    model: {
-      supported: true,
-      values: null,
-      examples,
-      default: findFlagValue(args, ['--model']) ?? models?.['default'] ?? null,
-      backendEffect: 'applied',
-      note: "A tier alias the gateway's env maps, or a model name the provider accepts, passed as --model.",
-    },
-    effort: {
-      supported: true,
-      values: CLAUDE_EFFORT_LEVELS,
-      examples: [],
-      default: findFlagValue(args, ['--effort']),
-      backendEffect: 'unverified',
-      note: "Passed as --effort; the gateway's provider may ignore it.",
-    },
-    pluginDirs: buildPluginDirsOption(),
-    tools: buildClaudeToolsOption(args),
-  };
 }
 
 function isBrokerOnlyGateway(gateway: GatewayConfig): boolean {

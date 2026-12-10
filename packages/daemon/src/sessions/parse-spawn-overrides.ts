@@ -1,6 +1,7 @@
-import type { SpawnOverrides } from '@atc/plugin-api';
+import type { AgentDefaults, SpawnOverrides } from '@atc/plugin-api';
 import { findPluginDirProblem } from '@atc/plugin-api';
 import { CONTROL_CHARACTER } from '@atc/protocol';
+import type { PermissionMode } from '@atcx/contract';
 import type { AgentEntry, SpawnOptionEntry } from './build-agent-list';
 
 interface RequestedOverrides {
@@ -8,6 +9,8 @@ interface RequestedOverrides {
   readonly effort?: string | undefined;
   readonly pluginDirs?: readonly string[] | undefined;
   readonly tools?: readonly string[] | undefined;
+  readonly skills?: readonly string[] | undefined;
+  readonly permissionMode?: PermissionMode | undefined;
 }
 
 interface SpawnRefusal {
@@ -19,30 +22,48 @@ interface SpawnRefusal {
 
 type ParsedOverrides = { readonly ok: true; readonly overrides: SpawnOverrides } | SpawnRefusal;
 
+// The spawn's model, effort and permission mode replace the agent entry's, and the session gets
+// the entry's skills, then the spawn's. Only the spawn's own values are checked here: the daemon
+// checks the entry's when it loads the config.
 export function parseSpawnOverrides(
   agent: AgentEntry,
   requested: RequestedOverrides,
+  defaults: AgentDefaults = {},
 ): ParsedOverrides {
-  const model = requested.model;
-  const effort = requested.effort;
   const pluginDirs = requested.pluginDirs;
   const tools = requested.tools;
+  const requestedSkills = requested.skills ?? [];
 
   const refusal =
-    (model === undefined
+    (requested.model === undefined
       ? null
-      : findOptionRefusal(agent.id, 'model', agent.spawnOptions.model, model)) ??
-    (effort === undefined
+      : findOptionRefusal(agent.id, 'model', agent.spawnOptions.model, requested.model)) ??
+    (requested.effort === undefined
       ? null
-      : findOptionRefusal(agent.id, 'effort', agent.spawnOptions.effort, effort)) ??
+      : findOptionRefusal(agent.id, 'effort', agent.spawnOptions.effort, requested.effort)) ??
     (pluginDirs === undefined || pluginDirs.length === 0
       ? null
       : findPluginDirsRefusal(agent.id, agent.spawnOptions.pluginDirs, pluginDirs)) ??
-    (tools === undefined ? null : findToolsRefusal(agent.id, agent.spawnOptions.tools, tools));
+    (tools === undefined ? null : findToolsRefusal(agent.id, agent.spawnOptions.tools, tools)) ??
+    (requestedSkills.length === 0
+      ? null
+      : findSkillsRefusal(agent.id, agent.spawnOptions.skills, requestedSkills)) ??
+    (requested.permissionMode === undefined
+      ? null
+      : findPermissionModeRefusal(
+          agent.id,
+          agent.spawnOptions.permissionMode,
+          requested.permissionMode,
+        ));
 
   if (refusal !== null) {
     return refusal;
   }
+
+  const model = requested.model ?? defaults.model;
+  const effort = requested.effort ?? defaults.effort;
+  const permissionMode = requested.permissionMode ?? defaults.permissionMode;
+  const skills = [...(defaults.skills ?? []), ...requestedSkills];
 
   return {
     ok: true,
@@ -51,6 +72,8 @@ export function parseSpawnOverrides(
       ...(effort === undefined ? {} : { effort }),
       ...(pluginDirs === undefined || pluginDirs.length === 0 ? {} : { pluginDirs }),
       ...(tools === undefined ? {} : { tools }),
+      ...(skills.length === 0 ? {} : { skills }),
+      ...(permissionMode === undefined ? {} : { permissionMode }),
     },
   };
 }
@@ -88,8 +111,9 @@ function findOptionRefusal(
   if (option.values !== null && !option.values.includes(value)) {
     return {
       ok: false,
-      code: 'bad_args',
+      code: 'unsupported_operation',
       message: `agent '${agentID}' takes ${name} ${option.values.join(', ')}; got '${value}'`,
+      problem: `${name}_unsupported`,
     };
   }
 
@@ -157,4 +181,67 @@ function findToolsRefusal(
         code: 'bad_args',
         message: `tool '${invalid}' must be 1 to ${MAX_VALUE_LENGTH} characters, with no comma or control character, and must not start with '-'`,
       };
+}
+
+function findSkillsRefusal(
+  agentID: string,
+  option: SpawnOptionEntry,
+  skills: readonly string[],
+): SpawnRefusal | null {
+  if (!option.supported) {
+    return {
+      ok: false,
+      code: 'unsupported_operation',
+      message: `agent '${agentID}' reads no skills, so it takes no skills`,
+      problem: 'no_skills',
+    };
+  }
+
+  if (!option.available) {
+    return {
+      ok: false,
+      code: 'unsupported',
+      message: `agent '${agentID}' is not installed on this host`,
+    };
+  }
+
+  const invalid = skills.find((directory) => findPluginDirProblem(directory) !== null);
+
+  return invalid === undefined
+    ? null
+    : {
+        ok: false,
+        code: 'bad_args',
+        message: `skills entry '${invalid}' must be an absolute path or start with ~/, without a .. segment or control characters`,
+      };
+}
+
+function findPermissionModeRefusal(
+  agentID: string,
+  option: SpawnOptionEntry,
+  mode: PermissionMode,
+): SpawnRefusal | null {
+  if (option.supported && !option.available) {
+    return {
+      ok: false,
+      code: 'unsupported',
+      message: `agent '${agentID}' is not installed on this host`,
+    };
+  }
+
+  if (option.supported && (option.values === null || option.values.includes(mode))) {
+    return null;
+  }
+
+  const honoured =
+    option.supported && option.values !== null
+      ? `; it honours ${option.values.join(', ')}`
+      : ', since its harness has no permission modes';
+
+  return {
+    ok: false,
+    code: 'unsupported_operation',
+    message: `agent '${agentID}' can't run under permission mode ${mode}${honoured}`,
+    problem: 'permission_mode_unsupported',
+  };
 }

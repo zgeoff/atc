@@ -209,6 +209,33 @@ test('it lists an agent whose binary is missing as spawnable only on a remote ta
           note: null,
           available: false,
         },
+        skills: {
+          supported: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+          available: false,
+        },
+        permissionMode: {
+          supported: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+          available: false,
+        },
+        outputSchema: {
+          supported: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+          available: false,
+        },
       },
     },
   ]);
@@ -319,6 +346,33 @@ test('it lists an agent that takes the broker credential as spawnable once a tar
           note: null,
           available: false,
         },
+        skills: {
+          supported: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+          available: false,
+        },
+        permissionMode: {
+          supported: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+          available: false,
+        },
+        outputSchema: {
+          supported: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+          available: false,
+        },
       },
     },
   ]);
@@ -421,6 +475,33 @@ test('it lists an agent that takes the broker credential as not spawnable when n
           note: null,
           available: false,
         },
+        skills: {
+          supported: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+          available: false,
+        },
+        permissionMode: {
+          supported: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+          available: false,
+        },
+        outputSchema: {
+          supported: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+          available: false,
+        },
       },
     },
   ]);
@@ -506,6 +587,33 @@ test('it lists an agent that takes no broker credential as spawnable when no tar
           available: false,
         },
         tools: {
+          supported: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+          available: false,
+        },
+        skills: {
+          supported: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+          available: false,
+        },
+        permissionMode: {
+          supported: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+          available: false,
+        },
+        outputSchema: {
           supported: false,
           values: null,
           examples: [],
@@ -619,6 +727,33 @@ test('it lists an agent that takes the broker credential only where a broker is 
           note: null,
           available: false,
         },
+        skills: {
+          supported: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+          available: false,
+        },
+        permissionMode: {
+          supported: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+          available: false,
+        },
+        outputSchema: {
+          supported: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+          available: false,
+        },
       },
     },
   ]);
@@ -687,4 +822,29 @@ test.each([
   ]);
 
   expect(listed?.spawnTargets).toStrictEqual(['local']);
+});
+
+test('it lists outputSchema as available for an agent with headless turns', () => {
+  const adapter = buildMockAgentAdapter({
+    id: 'claude',
+    profile: buildMockAgentProfile({ label: 'Claude', kind: 'claude', bin: 'claude' }),
+    headless: {
+      planTurn: () => ({ bin: 'claude', args: [], env: {}, stdin: '', files: {} }),
+      createTurnReader: () => ({ readLine: () => [], readExit: () => null }),
+    },
+  });
+
+  const [listed] = buildAgentList([adapter], () => true, [
+    { id: 'local', remote: false, credentials: { kind: 'none' as const } },
+  ]);
+
+  expect(listed?.spawnOptions.outputSchema).toStrictEqual({
+    supported: true,
+    values: null,
+    examples: [],
+    default: null,
+    backendEffect: 'applied',
+    note: expect.any(String),
+    available: true,
+  });
 });

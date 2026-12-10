@@ -61,6 +61,7 @@ export async function setupTurnHost(deps: TurnHostDeps, session: Session): Promi
         ...(session.effort === undefined ? {} : { effort: session.effort }),
         ...(session.pluginDirs === undefined ? {} : { pluginDirs: session.pluginDirs }),
         ...(session.tools === undefined ? {} : { tools: session.tools }),
+        ...(session.permissionMode === undefined ? {} : { permissionMode: session.permissionMode }),
         ...(session.atcAccess === undefined ? {} : { atcMCP: true }),
       },
       auth,

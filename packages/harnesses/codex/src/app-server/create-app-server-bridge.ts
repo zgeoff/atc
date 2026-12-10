@@ -5,6 +5,7 @@ import type {
   MessageBridgeTap,
   UnsettledMessage,
 } from '@atc/plugin-api';
+import type { PermissionMode } from '@atcx/contract';
 import { z } from 'zod';
 import { answerToolCall } from './answer-tool-call';
 import { AppServerError } from './app-server-error';
@@ -37,6 +38,8 @@ export interface AppServerBridgeConfig {
   readonly openConnection: () => Promise<AppServerConnection>;
   readonly resumeThread: string | null;
   readonly model?: string;
+  readonly effort?: string;
+  readonly permissionMode?: PermissionMode;
 
   readonly unconfirmedFile?: string;
 
@@ -100,7 +103,11 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
 
   const sendContext: TurnSendContext = {
     host: config.host,
-    model: config.model,
+    turnSettings: {
+      ...(config.model === undefined ? {} : { model: config.model }),
+      ...(config.effort === undefined ? {} : { effort: config.effort }),
+      ...(config.permissionMode === undefined ? {} : { permissionMode: config.permissionMode }),
+    },
     unconfirmed,
     waitOutOverload: (overloaded) => waitOutOverload(overloaded),
     dropConnection: (dropped) => {

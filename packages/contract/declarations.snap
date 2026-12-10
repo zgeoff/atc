@@ -103,6 +103,51 @@ export declare const AGENT_ENTRY_SCHEMA: z.ZodObject<{
             note: z.ZodNullable<z.ZodString>;
             available: z.ZodBoolean;
         }, z.core.$strip>;
+        skills: z.ZodObject<{
+            supported: z.ZodBoolean;
+            values: z.ZodNullable<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
+            examples: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                value: z.ZodString;
+                resolvesTo: z.ZodNullable<z.ZodString>;
+            }, z.core.$strip>>>;
+            default: z.ZodNullable<z.ZodString>;
+            backendEffect: z.ZodNullable<z.ZodEnum<{
+                applied: "applied";
+                unverified: "unverified";
+            }>>;
+            note: z.ZodNullable<z.ZodString>;
+            available: z.ZodBoolean;
+        }, z.core.$strip>;
+        permissionMode: z.ZodObject<{
+            supported: z.ZodBoolean;
+            values: z.ZodNullable<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
+            examples: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                value: z.ZodString;
+                resolvesTo: z.ZodNullable<z.ZodString>;
+            }, z.core.$strip>>>;
+            default: z.ZodNullable<z.ZodString>;
+            backendEffect: z.ZodNullable<z.ZodEnum<{
+                applied: "applied";
+                unverified: "unverified";
+            }>>;
+            note: z.ZodNullable<z.ZodString>;
+            available: z.ZodBoolean;
+        }, z.core.$strip>;
+        outputSchema: z.ZodObject<{
+            supported: z.ZodBoolean;
+            values: z.ZodNullable<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
+            examples: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                value: z.ZodString;
+                resolvesTo: z.ZodNullable<z.ZodString>;
+            }, z.core.$strip>>>;
+            default: z.ZodNullable<z.ZodString>;
+            backendEffect: z.ZodNullable<z.ZodEnum<{
+                applied: "applied";
+                unverified: "unverified";
+            }>>;
+            note: z.ZodNullable<z.ZodString>;
+            available: z.ZodBoolean;
+        }, z.core.$strip>;
     }, z.core.$strip>;
 }, z.core.$strip>;
 export type AgentEntry = z.output<typeof AGENT_ENTRY_SCHEMA>;
@@ -200,6 +245,51 @@ export declare const AGENT_LIST_SCHEMA: z.ZodObject<{
                 available: z.ZodBoolean;
             }, z.core.$strip>;
             tools: z.ZodObject<{
+                supported: z.ZodBoolean;
+                values: z.ZodNullable<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
+                examples: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                    value: z.ZodString;
+                    resolvesTo: z.ZodNullable<z.ZodString>;
+                }, z.core.$strip>>>;
+                default: z.ZodNullable<z.ZodString>;
+                backendEffect: z.ZodNullable<z.ZodEnum<{
+                    applied: "applied";
+                    unverified: "unverified";
+                }>>;
+                note: z.ZodNullable<z.ZodString>;
+                available: z.ZodBoolean;
+            }, z.core.$strip>;
+            skills: z.ZodObject<{
+                supported: z.ZodBoolean;
+                values: z.ZodNullable<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
+                examples: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                    value: z.ZodString;
+                    resolvesTo: z.ZodNullable<z.ZodString>;
+                }, z.core.$strip>>>;
+                default: z.ZodNullable<z.ZodString>;
+                backendEffect: z.ZodNullable<z.ZodEnum<{
+                    applied: "applied";
+                    unverified: "unverified";
+                }>>;
+                note: z.ZodNullable<z.ZodString>;
+                available: z.ZodBoolean;
+            }, z.core.$strip>;
+            permissionMode: z.ZodObject<{
+                supported: z.ZodBoolean;
+                values: z.ZodNullable<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
+                examples: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                    value: z.ZodString;
+                    resolvesTo: z.ZodNullable<z.ZodString>;
+                }, z.core.$strip>>>;
+                default: z.ZodNullable<z.ZodString>;
+                backendEffect: z.ZodNullable<z.ZodEnum<{
+                    applied: "applied";
+                    unverified: "unverified";
+                }>>;
+                note: z.ZodNullable<z.ZodString>;
+                available: z.ZodBoolean;
+            }, z.core.$strip>;
+            outputSchema: z.ZodObject<{
                 supported: z.ZodBoolean;
                 values: z.ZodNullable<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
                 examples: z.ZodReadonly<z.ZodArray<z.ZodObject<{
@@ -466,6 +556,51 @@ export declare const DAEMON_CONTRACT: {
                         available: z.ZodBoolean;
                     }, z.core.$strip>;
                     tools: z.ZodObject<{
+                        supported: z.ZodBoolean;
+                        values: z.ZodNullable<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
+                        examples: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                            value: z.ZodString;
+                            resolvesTo: z.ZodNullable<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        default: z.ZodNullable<z.ZodString>;
+                        backendEffect: z.ZodNullable<z.ZodEnum<{
+                            applied: "applied";
+                            unverified: "unverified";
+                        }>>;
+                        note: z.ZodNullable<z.ZodString>;
+                        available: z.ZodBoolean;
+                    }, z.core.$strip>;
+                    skills: z.ZodObject<{
+                        supported: z.ZodBoolean;
+                        values: z.ZodNullable<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
+                        examples: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                            value: z.ZodString;
+                            resolvesTo: z.ZodNullable<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        default: z.ZodNullable<z.ZodString>;
+                        backendEffect: z.ZodNullable<z.ZodEnum<{
+                            applied: "applied";
+                            unverified: "unverified";
+                        }>>;
+                        note: z.ZodNullable<z.ZodString>;
+                        available: z.ZodBoolean;
+                    }, z.core.$strip>;
+                    permissionMode: z.ZodObject<{
+                        supported: z.ZodBoolean;
+                        values: z.ZodNullable<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
+                        examples: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                            value: z.ZodString;
+                            resolvesTo: z.ZodNullable<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        default: z.ZodNullable<z.ZodString>;
+                        backendEffect: z.ZodNullable<z.ZodEnum<{
+                            applied: "applied";
+                            unverified: "unverified";
+                        }>>;
+                        note: z.ZodNullable<z.ZodString>;
+                        available: z.ZodBoolean;
+                    }, z.core.$strip>;
+                    outputSchema: z.ZodObject<{
                         supported: z.ZodBoolean;
                         values: z.ZodNullable<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
                         examples: z.ZodReadonly<z.ZodArray<z.ZodObject<{
@@ -757,6 +892,15 @@ export declare const DAEMON_CONTRACT: {
                     endConfirmed: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>;
                 model: z.ZodOptional<z.ZodString>;
+                effort: z.ZodOptional<z.ZodString>;
+                permissionMode: z.ZodOptional<z.ZodEnum<{
+                    acceptEdits: "acceptEdits";
+                    auto: "auto";
+                    bypassPermissions: "bypassPermissions";
+                    default: "default";
+                    dontAsk: "dontAsk";
+                    plan: "plan";
+                }>>;
                 pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
                 host: z.ZodOptional<z.ZodObject<{
                     name: z.ZodString;
@@ -817,6 +961,15 @@ export declare const DAEMON_CONTRACT: {
             }>>;
             outputSchema: z.ZodOptional<z.ZodType<Readonly<Record<string, import("../index.js").JsonValue>>, unknown, z.core.$ZodTypeInternals<Readonly<Record<string, import("../index.js").JsonValue>>, unknown>>>;
             tools: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            skills: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            permissionMode: z.ZodOptional<z.ZodEnum<{
+                acceptEdits: "acceptEdits";
+                auto: "auto";
+                bypassPermissions: "bypassPermissions";
+                default: "default";
+                dontAsk: "dontAsk";
+                plan: "plan";
+            }>>;
         }, z.core.$strip>, z.ZodObject<{
             session: z.ZodObject<{
                 id: z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").SessionID, string>>;
@@ -912,6 +1065,15 @@ export declare const DAEMON_CONTRACT: {
                     endConfirmed: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>;
                 model: z.ZodOptional<z.ZodString>;
+                effort: z.ZodOptional<z.ZodString>;
+                permissionMode: z.ZodOptional<z.ZodEnum<{
+                    acceptEdits: "acceptEdits";
+                    auto: "auto";
+                    bypassPermissions: "bypassPermissions";
+                    default: "default";
+                    dontAsk: "dontAsk";
+                    plan: "plan";
+                }>>;
                 pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
                 host: z.ZodOptional<z.ZodObject<{
                     name: z.ZodString;
@@ -1183,6 +1345,15 @@ export declare const DAEMON_CONTRACT: {
                     endConfirmed: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strip>;
                 model: z.ZodOptional<z.ZodString>;
+                effort: z.ZodOptional<z.ZodString>;
+                permissionMode: z.ZodOptional<z.ZodEnum<{
+                    acceptEdits: "acceptEdits";
+                    auto: "auto";
+                    bypassPermissions: "bypassPermissions";
+                    default: "default";
+                    dontAsk: "dontAsk";
+                    plan: "plan";
+                }>>;
                 pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
                 host: z.ZodOptional<z.ZodObject<{
                     name: z.ZodString;
@@ -1522,6 +1693,8 @@ export declare const DAEMON_CONTRACT: {
                     endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
+                effort?: string | undefined;
+                permissionMode?: "acceptEdits" | "auto" | "bypassPermissions" | "default" | "dontAsk" | "plan" | undefined;
                 pluginDirs?: readonly string[] | undefined;
                 host?: {
                     name: string;
@@ -1584,6 +1757,8 @@ export declare const DAEMON_CONTRACT: {
                     endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
+                effort?: string | undefined;
+                permissionMode?: "acceptEdits" | "auto" | "bypassPermissions" | "default" | "dontAsk" | "plan" | undefined;
                 pluginDirs?: readonly string[] | undefined;
                 host?: {
                     name: string;
@@ -1646,6 +1821,8 @@ export declare const DAEMON_CONTRACT: {
                     endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
+                effort?: string | undefined;
+                permissionMode?: "acceptEdits" | "auto" | "bypassPermissions" | "default" | "dontAsk" | "plan" | undefined;
                 pluginDirs?: readonly string[] | undefined;
                 host?: {
                     name: string;
@@ -1708,6 +1885,8 @@ export declare const DAEMON_CONTRACT: {
                     endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
+                effort?: string | undefined;
+                permissionMode?: "acceptEdits" | "auto" | "bypassPermissions" | "default" | "dontAsk" | "plan" | undefined;
                 pluginDirs?: readonly string[] | undefined;
                 host?: {
                     name: string;
@@ -1898,6 +2077,8 @@ export declare const DAEMON_CONTRACT: {
                     endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
+                effort?: string | undefined;
+                permissionMode?: "acceptEdits" | "auto" | "bypassPermissions" | "default" | "dontAsk" | "plan" | undefined;
                 pluginDirs?: readonly string[] | undefined;
                 host?: {
                     name: string;
@@ -1960,6 +2141,8 @@ export declare const DAEMON_CONTRACT: {
                     endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
+                effort?: string | undefined;
+                permissionMode?: "acceptEdits" | "auto" | "bypassPermissions" | "default" | "dontAsk" | "plan" | undefined;
                 pluginDirs?: readonly string[] | undefined;
                 host?: {
                     name: string;
@@ -2022,6 +2205,8 @@ export declare const DAEMON_CONTRACT: {
                     endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
+                effort?: string | undefined;
+                permissionMode?: "acceptEdits" | "auto" | "bypassPermissions" | "default" | "dontAsk" | "plan" | undefined;
                 pluginDirs?: readonly string[] | undefined;
                 host?: {
                     name: string;
@@ -2084,6 +2269,8 @@ export declare const DAEMON_CONTRACT: {
                     endConfirmed?: boolean | undefined;
                 };
                 model?: string | undefined;
+                effort?: string | undefined;
+                permissionMode?: "acceptEdits" | "auto" | "bypassPermissions" | "default" | "dontAsk" | "plan" | undefined;
                 pluginDirs?: readonly string[] | undefined;
                 host?: {
                     name: string;
@@ -2368,6 +2555,15 @@ export declare const REQUEST_PARAM_SCHEMAS: {
         }>>;
         outputSchema: z.ZodOptional<z.ZodType<Readonly<Record<string, import("../index.js").JsonValue>>, unknown, z.core.$ZodTypeInternals<Readonly<Record<string, import("../index.js").JsonValue>>, unknown>>>;
         tools: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        skills: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        permissionMode: z.ZodOptional<z.ZodEnum<{
+            acceptEdits: "acceptEdits";
+            auto: "auto";
+            bypassPermissions: "bypassPermissions";
+            default: "default";
+            dontAsk: "dontAsk";
+            plan: "plan";
+        }>>;
     }, z.core.$strip>;
     readonly 'session.kill': z.ZodObject<{
         session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
@@ -2612,6 +2808,15 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
             endConfirmed: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>;
         model: z.ZodOptional<z.ZodString>;
+        effort: z.ZodOptional<z.ZodString>;
+        permissionMode: z.ZodOptional<z.ZodEnum<{
+            acceptEdits: "acceptEdits";
+            auto: "auto";
+            bypassPermissions: "bypassPermissions";
+            default: "default";
+            dontAsk: "dontAsk";
+            plan: "plan";
+        }>>;
         pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
         host: z.ZodOptional<z.ZodObject<{
             name: z.ZodString;
@@ -2720,6 +2925,15 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
             endConfirmed: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>;
         model: z.ZodOptional<z.ZodString>;
+        effort: z.ZodOptional<z.ZodString>;
+        permissionMode: z.ZodOptional<z.ZodEnum<{
+            acceptEdits: "acceptEdits";
+            auto: "auto";
+            bypassPermissions: "bypassPermissions";
+            default: "default";
+            dontAsk: "dontAsk";
+            plan: "plan";
+        }>>;
         pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
         host: z.ZodOptional<z.ZodObject<{
             name: z.ZodString;
@@ -2828,6 +3042,15 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
             endConfirmed: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>;
         model: z.ZodOptional<z.ZodString>;
+        effort: z.ZodOptional<z.ZodString>;
+        permissionMode: z.ZodOptional<z.ZodEnum<{
+            acceptEdits: "acceptEdits";
+            auto: "auto";
+            bypassPermissions: "bypassPermissions";
+            default: "default";
+            dontAsk: "dontAsk";
+            plan: "plan";
+        }>>;
         pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
         host: z.ZodOptional<z.ZodObject<{
             name: z.ZodString;
@@ -2936,6 +3159,15 @@ export declare const DAEMON_EVENT_SCHEMA: z.ZodDiscriminatedUnion<[z.ZodObject<{
             endConfirmed: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>;
         model: z.ZodOptional<z.ZodString>;
+        effort: z.ZodOptional<z.ZodString>;
+        permissionMode: z.ZodOptional<z.ZodEnum<{
+            acceptEdits: "acceptEdits";
+            auto: "auto";
+            bypassPermissions: "bypassPermissions";
+            default: "default";
+            dontAsk: "dontAsk";
+            plan: "plan";
+        }>>;
         pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
         host: z.ZodOptional<z.ZodObject<{
             name: z.ZodString;
@@ -3341,6 +3573,15 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
             }>>;
             outputSchema: z.ZodOptional<z.ZodType<Readonly<Record<string, import("../index.js").JsonValue>>, unknown, z.core.$ZodTypeInternals<Readonly<Record<string, import("../index.js").JsonValue>>, unknown>>>;
             tools: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            skills: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            permissionMode: z.ZodOptional<z.ZodEnum<{
+                acceptEdits: "acceptEdits";
+                auto: "auto";
+                bypassPermissions: "bypassPermissions";
+                default: "default";
+                dontAsk: "dontAsk";
+                plan: "plan";
+            }>>;
         } & TSpawnInput extends infer T_1 ? { -readonly [P in keyof T_1]: T_1[P]; } : never, z.core.$strip>, TSpawn, import("./fleet-error-map.js").FleetErrorMap>;
         update: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
@@ -3784,6 +4025,15 @@ export declare const DAEMON_SHAPES: {
                 endConfirmed: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>;
             model: z.ZodOptional<z.ZodString>;
+            effort: z.ZodOptional<z.ZodString>;
+            permissionMode: z.ZodOptional<z.ZodEnum<{
+                acceptEdits: "acceptEdits";
+                auto: "auto";
+                bypassPermissions: "bypassPermissions";
+                default: "default";
+                dontAsk: "dontAsk";
+                plan: "plan";
+            }>>;
             pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
             host: z.ZodOptional<z.ZodObject<{
                 name: z.ZodString;
@@ -3892,6 +4142,15 @@ export declare const DAEMON_SHAPES: {
                 endConfirmed: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>;
             model: z.ZodOptional<z.ZodString>;
+            effort: z.ZodOptional<z.ZodString>;
+            permissionMode: z.ZodOptional<z.ZodEnum<{
+                acceptEdits: "acceptEdits";
+                auto: "auto";
+                bypassPermissions: "bypassPermissions";
+                default: "default";
+                dontAsk: "dontAsk";
+                plan: "plan";
+            }>>;
             pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
             host: z.ZodOptional<z.ZodObject<{
                 name: z.ZodString;
@@ -4002,6 +4261,15 @@ export declare const DAEMON_SHAPES: {
                 endConfirmed: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>;
             model: z.ZodOptional<z.ZodString>;
+            effort: z.ZodOptional<z.ZodString>;
+            permissionMode: z.ZodOptional<z.ZodEnum<{
+                acceptEdits: "acceptEdits";
+                auto: "auto";
+                bypassPermissions: "bypassPermissions";
+                default: "default";
+                dontAsk: "dontAsk";
+                plan: "plan";
+            }>>;
             pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
             host: z.ZodOptional<z.ZodObject<{
                 name: z.ZodString;
@@ -4094,6 +4362,51 @@ export declare const DAEMON_SHAPES: {
                     available: z.ZodBoolean;
                 }, z.core.$strip>;
                 tools: z.ZodObject<{
+                    supported: z.ZodBoolean;
+                    values: z.ZodNullable<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
+                    examples: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                        value: z.ZodString;
+                        resolvesTo: z.ZodNullable<z.ZodString>;
+                    }, z.core.$strip>>>;
+                    default: z.ZodNullable<z.ZodString>;
+                    backendEffect: z.ZodNullable<z.ZodEnum<{
+                        applied: "applied";
+                        unverified: "unverified";
+                    }>>;
+                    note: z.ZodNullable<z.ZodString>;
+                    available: z.ZodBoolean;
+                }, z.core.$strip>;
+                skills: z.ZodObject<{
+                    supported: z.ZodBoolean;
+                    values: z.ZodNullable<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
+                    examples: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                        value: z.ZodString;
+                        resolvesTo: z.ZodNullable<z.ZodString>;
+                    }, z.core.$strip>>>;
+                    default: z.ZodNullable<z.ZodString>;
+                    backendEffect: z.ZodNullable<z.ZodEnum<{
+                        applied: "applied";
+                        unverified: "unverified";
+                    }>>;
+                    note: z.ZodNullable<z.ZodString>;
+                    available: z.ZodBoolean;
+                }, z.core.$strip>;
+                permissionMode: z.ZodObject<{
+                    supported: z.ZodBoolean;
+                    values: z.ZodNullable<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
+                    examples: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                        value: z.ZodString;
+                        resolvesTo: z.ZodNullable<z.ZodString>;
+                    }, z.core.$strip>>>;
+                    default: z.ZodNullable<z.ZodString>;
+                    backendEffect: z.ZodNullable<z.ZodEnum<{
+                        applied: "applied";
+                        unverified: "unverified";
+                    }>>;
+                    note: z.ZodNullable<z.ZodString>;
+                    available: z.ZodBoolean;
+                }, z.core.$strip>;
+                outputSchema: z.ZodObject<{
                     supported: z.ZodBoolean;
                     values: z.ZodNullable<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
                     examples: z.ZodReadonly<z.ZodArray<z.ZodObject<{
@@ -4376,6 +4689,51 @@ export declare const FLEET_CONTRACT: {
                             note: import("zod").ZodNullable<import("zod").ZodString>;
                             available: import("zod").ZodBoolean;
                         }, import("zod/v4/core").$strip>;
+                        skills: import("zod").ZodObject<{
+                            supported: import("zod").ZodBoolean;
+                            values: import("zod").ZodNullable<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
+                            examples: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
+                                value: import("zod").ZodString;
+                                resolvesTo: import("zod").ZodNullable<import("zod").ZodString>;
+                            }, import("zod/v4/core").$strip>>>;
+                            default: import("zod").ZodNullable<import("zod").ZodString>;
+                            backendEffect: import("zod").ZodNullable<import("zod").ZodEnum<{
+                                applied: "applied";
+                                unverified: "unverified";
+                            }>>;
+                            note: import("zod").ZodNullable<import("zod").ZodString>;
+                            available: import("zod").ZodBoolean;
+                        }, import("zod/v4/core").$strip>;
+                        permissionMode: import("zod").ZodObject<{
+                            supported: import("zod").ZodBoolean;
+                            values: import("zod").ZodNullable<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
+                            examples: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
+                                value: import("zod").ZodString;
+                                resolvesTo: import("zod").ZodNullable<import("zod").ZodString>;
+                            }, import("zod/v4/core").$strip>>>;
+                            default: import("zod").ZodNullable<import("zod").ZodString>;
+                            backendEffect: import("zod").ZodNullable<import("zod").ZodEnum<{
+                                applied: "applied";
+                                unverified: "unverified";
+                            }>>;
+                            note: import("zod").ZodNullable<import("zod").ZodString>;
+                            available: import("zod").ZodBoolean;
+                        }, import("zod/v4/core").$strip>;
+                        outputSchema: import("zod").ZodObject<{
+                            supported: import("zod").ZodBoolean;
+                            values: import("zod").ZodNullable<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
+                            examples: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
+                                value: import("zod").ZodString;
+                                resolvesTo: import("zod").ZodNullable<import("zod").ZodString>;
+                            }, import("zod/v4/core").$strip>>>;
+                            default: import("zod").ZodNullable<import("zod").ZodString>;
+                            backendEffect: import("zod").ZodNullable<import("zod").ZodEnum<{
+                                applied: "applied";
+                                unverified: "unverified";
+                            }>>;
+                            note: import("zod").ZodNullable<import("zod").ZodString>;
+                            available: import("zod").ZodBoolean;
+                        }, import("zod/v4/core").$strip>;
                     }, import("zod/v4/core").$strip>;
                 }, import("zod/v4/core").$strip>>>;
                 targets: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
@@ -4539,6 +4897,15 @@ export declare const FLEET_CONTRACT: {
                     endConfirmed: import("zod").ZodOptional<import("zod").ZodBoolean>;
                 }, import("zod/v4/core").$strip>;
                 model: import("zod").ZodOptional<import("zod").ZodString>;
+                effort: import("zod").ZodOptional<import("zod").ZodString>;
+                permissionMode: import("zod").ZodOptional<import("zod").ZodEnum<{
+                    acceptEdits: "acceptEdits";
+                    auto: "auto";
+                    bypassPermissions: "bypassPermissions";
+                    default: "default";
+                    dontAsk: "dontAsk";
+                    plan: "plan";
+                }>>;
                 pluginDirs: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
                 host: import("zod").ZodOptional<import("zod").ZodObject<{
                     name: import("zod").ZodString;
@@ -4663,6 +5030,15 @@ export declare const FLEET_CONTRACT: {
                     endConfirmed: import("zod").ZodOptional<import("zod").ZodBoolean>;
                 }, import("zod/v4/core").$strip>;
                 model: import("zod").ZodOptional<import("zod").ZodString>;
+                effort: import("zod").ZodOptional<import("zod").ZodString>;
+                permissionMode: import("zod").ZodOptional<import("zod").ZodEnum<{
+                    acceptEdits: "acceptEdits";
+                    auto: "auto";
+                    bypassPermissions: "bypassPermissions";
+                    default: "default";
+                    dontAsk: "dontAsk";
+                    plan: "plan";
+                }>>;
                 pluginDirs: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
                 host: import("zod").ZodOptional<import("zod").ZodObject<{
                     name: import("zod").ZodString;
@@ -4733,6 +5109,15 @@ export declare const FLEET_CONTRACT: {
             }>>;
             outputSchema: import("zod").ZodOptional<import("zod").ZodType<Readonly<Record<string, import("../index.js").JsonValue>>, unknown, import("zod/v4/core").$ZodTypeInternals<Readonly<Record<string, import("../index.js").JsonValue>>, unknown>>>;
             tools: import("zod").ZodOptional<import("zod").ZodArray<import("zod").ZodString>>;
+            skills: import("zod").ZodOptional<import("zod").ZodArray<import("zod").ZodString>>;
+            permissionMode: import("zod").ZodOptional<import("zod").ZodEnum<{
+                acceptEdits: "acceptEdits";
+                auto: "auto";
+                bypassPermissions: "bypassPermissions";
+                default: "default";
+                dontAsk: "dontAsk";
+                plan: "plan";
+            }>>;
             daemon: import("zod").ZodOptional<import("zod").ZodString>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
             session: import("zod").ZodObject<{
@@ -4823,6 +5208,15 @@ export declare const FLEET_CONTRACT: {
                     endConfirmed: import("zod").ZodOptional<import("zod").ZodBoolean>;
                 }, import("zod/v4/core").$strip>;
                 model: import("zod").ZodOptional<import("zod").ZodString>;
+                effort: import("zod").ZodOptional<import("zod").ZodString>;
+                permissionMode: import("zod").ZodOptional<import("zod").ZodEnum<{
+                    acceptEdits: "acceptEdits";
+                    auto: "auto";
+                    bypassPermissions: "bypassPermissions";
+                    default: "default";
+                    dontAsk: "dontAsk";
+                    plan: "plan";
+                }>>;
                 pluginDirs: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
                 host: import("zod").ZodOptional<import("zod").ZodObject<{
                     name: import("zod").ZodString;
@@ -5350,6 +5744,51 @@ export declare const LOCAL_FLEET_CONTRACT: {
                         note: import("zod").ZodNullable<import("zod").ZodString>;
                         available: import("zod").ZodBoolean;
                     }, import("zod/v4/core").$strip>;
+                    skills: import("zod").ZodObject<{
+                        supported: import("zod").ZodBoolean;
+                        values: import("zod").ZodNullable<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
+                        examples: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
+                            value: import("zod").ZodString;
+                            resolvesTo: import("zod").ZodNullable<import("zod").ZodString>;
+                        }, import("zod/v4/core").$strip>>>;
+                        default: import("zod").ZodNullable<import("zod").ZodString>;
+                        backendEffect: import("zod").ZodNullable<import("zod").ZodEnum<{
+                            applied: "applied";
+                            unverified: "unverified";
+                        }>>;
+                        note: import("zod").ZodNullable<import("zod").ZodString>;
+                        available: import("zod").ZodBoolean;
+                    }, import("zod/v4/core").$strip>;
+                    permissionMode: import("zod").ZodObject<{
+                        supported: import("zod").ZodBoolean;
+                        values: import("zod").ZodNullable<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
+                        examples: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
+                            value: import("zod").ZodString;
+                            resolvesTo: import("zod").ZodNullable<import("zod").ZodString>;
+                        }, import("zod/v4/core").$strip>>>;
+                        default: import("zod").ZodNullable<import("zod").ZodString>;
+                        backendEffect: import("zod").ZodNullable<import("zod").ZodEnum<{
+                            applied: "applied";
+                            unverified: "unverified";
+                        }>>;
+                        note: import("zod").ZodNullable<import("zod").ZodString>;
+                        available: import("zod").ZodBoolean;
+                    }, import("zod/v4/core").$strip>;
+                    outputSchema: import("zod").ZodObject<{
+                        supported: import("zod").ZodBoolean;
+                        values: import("zod").ZodNullable<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
+                        examples: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
+                            value: import("zod").ZodString;
+                            resolvesTo: import("zod").ZodNullable<import("zod").ZodString>;
+                        }, import("zod/v4/core").$strip>>>;
+                        default: import("zod").ZodNullable<import("zod").ZodString>;
+                        backendEffect: import("zod").ZodNullable<import("zod").ZodEnum<{
+                            applied: "applied";
+                            unverified: "unverified";
+                        }>>;
+                        note: import("zod").ZodNullable<import("zod").ZodString>;
+                        available: import("zod").ZodBoolean;
+                    }, import("zod/v4/core").$strip>;
                 }, import("zod/v4/core").$strip>;
             }, import("zod/v4/core").$strip>>>;
             targets: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
@@ -5507,6 +5946,15 @@ export declare const LOCAL_FLEET_CONTRACT: {
                     endConfirmed: import("zod").ZodOptional<import("zod").ZodBoolean>;
                 }, import("zod/v4/core").$strip>;
                 model: import("zod").ZodOptional<import("zod").ZodString>;
+                effort: import("zod").ZodOptional<import("zod").ZodString>;
+                permissionMode: import("zod").ZodOptional<import("zod").ZodEnum<{
+                    acceptEdits: "acceptEdits";
+                    auto: "auto";
+                    bypassPermissions: "bypassPermissions";
+                    default: "default";
+                    dontAsk: "dontAsk";
+                    plan: "plan";
+                }>>;
                 pluginDirs: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
                 host: import("zod").ZodOptional<import("zod").ZodObject<{
                     name: import("zod").ZodString;
@@ -5618,6 +6066,15 @@ export declare const LOCAL_FLEET_CONTRACT: {
                     endConfirmed: import("zod").ZodOptional<import("zod").ZodBoolean>;
                 }, import("zod/v4/core").$strip>;
                 model: import("zod").ZodOptional<import("zod").ZodString>;
+                effort: import("zod").ZodOptional<import("zod").ZodString>;
+                permissionMode: import("zod").ZodOptional<import("zod").ZodEnum<{
+                    acceptEdits: "acceptEdits";
+                    auto: "auto";
+                    bypassPermissions: "bypassPermissions";
+                    default: "default";
+                    dontAsk: "dontAsk";
+                    plan: "plan";
+                }>>;
                 pluginDirs: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
                 host: import("zod").ZodOptional<import("zod").ZodObject<{
                     name: import("zod").ZodString;
@@ -5681,6 +6138,15 @@ export declare const LOCAL_FLEET_CONTRACT: {
             }>>;
             outputSchema: import("zod").ZodOptional<import("zod").ZodType<Readonly<Record<string, import("../index.js").JsonValue>>, unknown, import("zod/v4/core").$ZodTypeInternals<Readonly<Record<string, import("../index.js").JsonValue>>, unknown>>>;
             tools: import("zod").ZodOptional<import("zod").ZodArray<import("zod").ZodString>>;
+            skills: import("zod").ZodOptional<import("zod").ZodArray<import("zod").ZodString>>;
+            permissionMode: import("zod").ZodOptional<import("zod").ZodEnum<{
+                acceptEdits: "acceptEdits";
+                auto: "auto";
+                bypassPermissions: "bypassPermissions";
+                default: "default";
+                dontAsk: "dontAsk";
+                plan: "plan";
+            }>>;
             parent: import("zod").ZodPreprocess<import("zod").ZodOptional<import("zod").ZodPipe<import("zod").ZodString, import("zod").ZodTransform<import("../index.js").SessionID, string>>>, unknown>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
             session: import("zod").ZodObject<{
@@ -5777,6 +6243,15 @@ export declare const LOCAL_FLEET_CONTRACT: {
                     endConfirmed: import("zod").ZodOptional<import("zod").ZodBoolean>;
                 }, import("zod/v4/core").$strip>;
                 model: import("zod").ZodOptional<import("zod").ZodString>;
+                effort: import("zod").ZodOptional<import("zod").ZodString>;
+                permissionMode: import("zod").ZodOptional<import("zod").ZodEnum<{
+                    acceptEdits: "acceptEdits";
+                    auto: "auto";
+                    bypassPermissions: "bypassPermissions";
+                    default: "default";
+                    dontAsk: "dontAsk";
+                    plan: "plan";
+                }>>;
                 pluginDirs: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
                 host: import("zod").ZodOptional<import("zod").ZodObject<{
                     name: import("zod").ZodString;
@@ -6373,6 +6848,15 @@ export declare const GATEWAY_SHAPES: {
                 endConfirmed: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>;
             model: z.ZodOptional<z.ZodString>;
+            effort: z.ZodOptional<z.ZodString>;
+            permissionMode: z.ZodOptional<z.ZodEnum<{
+                acceptEdits: "acceptEdits";
+                auto: "auto";
+                bypassPermissions: "bypassPermissions";
+                default: "default";
+                dontAsk: "dontAsk";
+                plan: "plan";
+            }>>;
             pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
             host: z.ZodOptional<z.ZodObject<{
                 name: z.ZodString;
@@ -6493,6 +6977,15 @@ export declare const GATEWAY_SHAPES: {
                 endConfirmed: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>;
             model: z.ZodOptional<z.ZodString>;
+            effort: z.ZodOptional<z.ZodString>;
+            permissionMode: z.ZodOptional<z.ZodEnum<{
+                acceptEdits: "acceptEdits";
+                auto: "auto";
+                bypassPermissions: "bypassPermissions";
+                default: "default";
+                dontAsk: "dontAsk";
+                plan: "plan";
+            }>>;
             pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
             host: z.ZodOptional<z.ZodObject<{
                 name: z.ZodString;
@@ -6604,6 +7097,15 @@ export declare const GATEWAY_SHAPES: {
                 endConfirmed: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>;
             model: z.ZodOptional<z.ZodString>;
+            effort: z.ZodOptional<z.ZodString>;
+            permissionMode: z.ZodOptional<z.ZodEnum<{
+                acceptEdits: "acceptEdits";
+                auto: "auto";
+                bypassPermissions: "bypassPermissions";
+                default: "default";
+                dontAsk: "dontAsk";
+                plan: "plan";
+            }>>;
             pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
             host: z.ZodOptional<z.ZodObject<{
                 name: z.ZodString;
@@ -6704,6 +7206,51 @@ export declare const GATEWAY_SHAPES: {
                         available: z.ZodBoolean;
                     }, z.core.$strip>;
                     tools: z.ZodObject<{
+                        supported: z.ZodBoolean;
+                        values: z.ZodNullable<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
+                        examples: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                            value: z.ZodString;
+                            resolvesTo: z.ZodNullable<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        default: z.ZodNullable<z.ZodString>;
+                        backendEffect: z.ZodNullable<z.ZodEnum<{
+                            applied: "applied";
+                            unverified: "unverified";
+                        }>>;
+                        note: z.ZodNullable<z.ZodString>;
+                        available: z.ZodBoolean;
+                    }, z.core.$strip>;
+                    skills: z.ZodObject<{
+                        supported: z.ZodBoolean;
+                        values: z.ZodNullable<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
+                        examples: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                            value: z.ZodString;
+                            resolvesTo: z.ZodNullable<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        default: z.ZodNullable<z.ZodString>;
+                        backendEffect: z.ZodNullable<z.ZodEnum<{
+                            applied: "applied";
+                            unverified: "unverified";
+                        }>>;
+                        note: z.ZodNullable<z.ZodString>;
+                        available: z.ZodBoolean;
+                    }, z.core.$strip>;
+                    permissionMode: z.ZodObject<{
+                        supported: z.ZodBoolean;
+                        values: z.ZodNullable<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
+                        examples: z.ZodReadonly<z.ZodArray<z.ZodObject<{
+                            value: z.ZodString;
+                            resolvesTo: z.ZodNullable<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        default: z.ZodNullable<z.ZodString>;
+                        backendEffect: z.ZodNullable<z.ZodEnum<{
+                            applied: "applied";
+                            unverified: "unverified";
+                        }>>;
+                        note: z.ZodNullable<z.ZodString>;
+                        available: z.ZodBoolean;
+                    }, z.core.$strip>;
+                    outputSchema: z.ZodObject<{
                         supported: z.ZodBoolean;
                         values: z.ZodNullable<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
                         examples: z.ZodReadonly<z.ZodArray<z.ZodObject<{
@@ -7102,6 +7649,7 @@ export type * from './ids/session-id.js';
 export * from './sessions/session-lifecycle.js';
 export * from './sessions/session-workspace.js';
 export * from './sessions/json-schema.js';
+export * from './sessions/permission-mode.js';
 export * from './sessions/turn.js';
 export * from './sessions/turn-end.js';
 export * from './sources/source-candidate.js';
@@ -7161,6 +7709,8 @@ export declare const FEATURE_INPUT_FIELDS: {
         readonly mode: 'session.headless';
         readonly outputSchema: 'session.headless';
         readonly tools: 'session.headless';
+        readonly skills: 'session.headless';
+        readonly permissionMode: 'session.headless';
     };
     readonly 'session.get': {
         readonly turn: 'session.headless';
@@ -7445,6 +7995,15 @@ export declare const SPAWN_ANSWER_SCHEMA: z.ZodObject<{
             endConfirmed: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>;
         model: z.ZodOptional<z.ZodString>;
+        effort: z.ZodOptional<z.ZodString>;
+        permissionMode: z.ZodOptional<z.ZodEnum<{
+            acceptEdits: "acceptEdits";
+            auto: "auto";
+            bypassPermissions: "bypassPermissions";
+            default: "default";
+            dontAsk: "dontAsk";
+            plan: "plan";
+        }>>;
         pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
         host: z.ZodOptional<z.ZodObject<{
             name: z.ZodString;
@@ -7535,6 +8094,19 @@ export type JsonValue = string | number | boolean | null | readonly JsonValue[] 
 };
 export type JsonSchema = Readonly<Record<string, JsonValue>>;
 export declare const OUTPUT_SCHEMA_SCHEMA: z.ZodType<JsonSchema>;
+
+// sessions/permission-mode.d.ts
+import { z } from 'zod';
+export declare const PERMISSION_MODES: readonly ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'];
+export type PermissionMode = (typeof PERMISSION_MODES)[number];
+export declare const PERMISSION_MODE_SCHEMA: z.ZodEnum<{
+    acceptEdits: "acceptEdits";
+    auto: "auto";
+    bypassPermissions: "bypassPermissions";
+    default: "default";
+    dontAsk: "dontAsk";
+    plan: "plan";
+}>;
 
 // sessions/published-record-schema.d.ts
 import { z } from 'zod';
@@ -7680,6 +8252,15 @@ export declare const SESSION_DESCRIPTOR_FIELDS_SCHEMA: z.ZodObject<{
         endConfirmed: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>;
     model: z.ZodOptional<z.ZodString>;
+    effort: z.ZodOptional<z.ZodString>;
+    permissionMode: z.ZodOptional<z.ZodEnum<{
+        acceptEdits: "acceptEdits";
+        auto: "auto";
+        bypassPermissions: "bypassPermissions";
+        default: "default";
+        dontAsk: "dontAsk";
+        plan: "plan";
+    }>>;
     pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
     host: z.ZodOptional<z.ZodObject<{
         name: z.ZodString;
@@ -7789,6 +8370,15 @@ export declare const SESSION_DESCRIPTOR_SCHEMA: z.ZodObject<{
         endConfirmed: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>;
     model: z.ZodOptional<z.ZodString>;
+    effort: z.ZodOptional<z.ZodString>;
+    permissionMode: z.ZodOptional<z.ZodEnum<{
+        acceptEdits: "acceptEdits";
+        auto: "auto";
+        bypassPermissions: "bypassPermissions";
+        default: "default";
+        dontAsk: "dontAsk";
+        plan: "plan";
+    }>>;
     pluginDirs: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
     host: z.ZodOptional<z.ZodObject<{
         name: z.ZodString;

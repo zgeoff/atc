@@ -106,6 +106,7 @@ export function buildDaemonContext(deps: DaemonContextDeps): DaemonContext {
     },
     requirePluginDirs: (target, configured, requested) =>
       spawns.requirePluginDirs(target, configured, requested),
+    requireSkills: (skills) => spawns.requireSkills(skills),
     findSource: (id) => catalog.findSource(id),
     collectAlternateGitURLs: (url) => catalog.collectAlternateGitURLs(url),
     checkRepositoryAccess: (request) => catalog.checkRepositoryAccess(request),

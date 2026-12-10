@@ -100,6 +100,8 @@ export function createSessionFleetWriter(deps: SessionFleetWriterDeps): SessionF
         ...(session.keptHeadless === true ? { mode: 'headless' as const } : {}),
         ...(session.outputSchema === undefined ? {} : { outputSchema: session.outputSchema }),
         ...(session.tools === undefined ? {} : { tools: session.tools }),
+        ...(session.skills === undefined ? {} : { skills: session.skills }),
+        ...(session.permissionMode === undefined ? {} : { permissionMode: session.permissionMode }),
       });
     }
 

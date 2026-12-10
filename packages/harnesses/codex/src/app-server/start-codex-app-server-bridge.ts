@@ -11,6 +11,12 @@ import { createAppServerConnection } from './create-app-server-connection';
 export interface CodexAppServerLaunch {
   readonly bin: string;
   readonly planTerminal: (remote: string, thread: string) => SpawnPlan;
+
+  // The command that runs the server's argv, such as one that gives it a Codex home of its own.
+  readonly planServer?: (argv: readonly string[]) => {
+    readonly bin: string;
+    readonly args: readonly string[];
+  };
   readonly listenTimeoutMs?: number;
   readonly stopGraceMs?: number;
   readonly retryMs?: { readonly first: number; readonly max: number };
@@ -44,7 +50,9 @@ export async function startCodexAppServerBridge(
     if (server === null || server.exitCode !== null || server.signalCode !== null) {
       rmSync(socket, { force: true });
 
-      server = Bun.spawn([bin, ...listenArgs], {
+      const command = launch.planServer?.([bin, ...listenArgs]) ?? { bin, args: listenArgs };
+
+      server = Bun.spawn([command.bin, ...command.args], {
         cwd: request.cwd,
         env,
         stdin: 'ignore',
@@ -80,6 +88,10 @@ export async function startCodexAppServerBridge(
     resumeThread,
     unconfirmedFile: join(request.directory, 'unconfirmed-sends.json'),
     ...(request.options.model === undefined ? {} : { model: request.options.model }),
+    ...(request.options.effort === undefined ? {} : { effort: request.options.effort }),
+    ...(request.options.permissionMode === undefined
+      ? {}
+      : { permissionMode: request.options.permissionMode }),
     ...(launch.retryMs === undefined ? {} : { retryMs: launch.retryMs }),
   });
 

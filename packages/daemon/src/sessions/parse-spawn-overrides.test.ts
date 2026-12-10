@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import invariant from 'tiny-invariant';
+import { buildMockAgentEntry } from '../test-utils/build-mock-agent-entry';
 import { buildAgentList } from './build-agent-list';
 import { parseSpawnOverrides } from './parse-spawn-overrides';
 
@@ -355,53 +356,83 @@ test.each([
 });
 
 test.each([
-  ['ultra', "agent 'claude' takes effort low, medium, high, xhigh, max; got 'ultra'"],
-  ['minimal', "agent 'claude' takes effort low, medium, high, xhigh, max; got 'minimal'"],
-  ['HIGH', "agent 'claude' takes effort low, medium, high, xhigh, max; got 'HIGH'"],
-  ['--max', "effort must not start with '-' or hold control characters"],
-])('it refuses the effort %p outside the closed set the agent takes', (effort, message) => {
-  const [claude] = buildAgentList(
-    [
-      buildMockAgentAdapter({
-        id: 'claude',
-        profile: {
-          label: 'Claude',
-          kind: 'claude',
-          bin: 'claude',
-          models: null,
-          spawnOptions: {
-            model: {
-              supported: true,
-              values: null,
-              examples: [],
-              default: null,
-              backendEffect: 'applied',
-              note: null,
-            },
-            effort: {
-              supported: true,
-              values: ['low', 'medium', 'high', 'xhigh', 'max'],
-              examples: [],
-              default: null,
-              backendEffect: 'applied',
-              note: null,
+  [
+    'ultra',
+    {
+      ok: false,
+      code: 'unsupported_operation',
+      message: "agent 'claude' takes effort low, medium, high, xhigh, max; got 'ultra'",
+      problem: 'effort_unsupported',
+    },
+  ],
+  [
+    'minimal',
+    {
+      ok: false,
+      code: 'unsupported_operation',
+      message: "agent 'claude' takes effort low, medium, high, xhigh, max; got 'minimal'",
+      problem: 'effort_unsupported',
+    },
+  ],
+  [
+    'HIGH',
+    {
+      ok: false,
+      code: 'unsupported_operation',
+      message: "agent 'claude' takes effort low, medium, high, xhigh, max; got 'HIGH'",
+      problem: 'effort_unsupported',
+    },
+  ],
+  [
+    '--max',
+    {
+      ok: false,
+      code: 'bad_args',
+      message: "effort must not start with '-' or hold control characters",
+    },
+  ],
+] as const)(
+  'it refuses the effort %p outside the closed set the agent takes',
+  (effort, refusal) => {
+    const [claude] = buildAgentList(
+      [
+        buildMockAgentAdapter({
+          id: 'claude',
+          profile: {
+            label: 'Claude',
+            kind: 'claude',
+            bin: 'claude',
+            models: null,
+            spawnOptions: {
+              model: {
+                supported: true,
+                values: null,
+                examples: [],
+                default: null,
+                backendEffect: 'applied',
+                note: null,
+              },
+              effort: {
+                supported: true,
+                values: ['low', 'medium', 'high', 'xhigh', 'max'],
+                examples: [],
+                default: null,
+                backendEffect: 'applied',
+                note: null,
+              },
             },
           },
-        },
-      }),
-    ],
-    () => true,
-    [{ id: 'local', remote: false, credentials: { kind: 'none' } }],
-  );
+        }),
+      ],
+      () => true,
+      [{ id: 'local', remote: false, credentials: { kind: 'none' } }],
+    );
 
-  invariant(claude !== undefined, 'the agent list holds no claude entry');
+    invariant(claude !== undefined, 'the agent list holds no claude entry');
 
-  expect(parseSpawnOverrides(claude, { effort })).toStrictEqual({
-    ok: false,
-    code: 'bad_args',
-    message,
-  });
-});
+    expect(parseSpawnOverrides(claude, { effort })).toStrictEqual(refusal);
+  },
+);
 
 test('it refuses an effort for an agent that takes none', () => {
   const [codex] = buildAgentList(
@@ -716,6 +747,101 @@ test.each(['', '-x', 'Read,Write', 'Read\u0007', 'r'.repeat(201)])(
     invariant(claude !== undefined, 'the agent list holds no claude entry');
 
     expect(parseSpawnOverrides(claude, { tools: ['Read', tool] })).toMatchObject({
+      ok: false,
+      code: 'bad_args',
+    });
+  },
+);
+
+test("it gives the session the spawn's model, effort and permission mode over the entry's, and the entry's skills then the spawn's", () => {
+  expect(
+    parseSpawnOverrides(
+      buildMockAgentEntry(),
+      {
+        model: 'sonnet',
+        effort: 'high',
+        permissionMode: 'default',
+        skills: ['/srv/skills/release-notes'],
+      },
+      {
+        model: 'opus',
+        effort: 'low',
+        permissionMode: 'bypassPermissions',
+        skills: ['/srv/skills/changelog'],
+      },
+    ),
+  ).toStrictEqual({
+    ok: true,
+    overrides: {
+      model: 'sonnet',
+      effort: 'high',
+      skills: ['/srv/skills/changelog', '/srv/skills/release-notes'],
+      permissionMode: 'default',
+    },
+  });
+});
+
+test("it gives a session that sets none the entry's own model, effort, permission mode and skills", () => {
+  expect(
+    parseSpawnOverrides(
+      buildMockAgentEntry(),
+      {},
+      {
+        model: 'opus',
+        effort: 'low',
+        permissionMode: 'bypassPermissions',
+        skills: ['/srv/skills/changelog'],
+      },
+    ),
+  ).toStrictEqual({
+    ok: true,
+    overrides: {
+      model: 'opus',
+      effort: 'low',
+      skills: ['/srv/skills/changelog'],
+      permissionMode: 'bypassPermissions',
+    },
+  });
+});
+
+test('it refuses a permission mode the harness does not honour as an unsupported operation', () => {
+  expect(
+    parseSpawnOverrides(buildMockAgentEntry({ id: 'codex' }), { permissionMode: 'plan' }),
+  ).toStrictEqual({
+    ok: false,
+    code: 'unsupported_operation',
+    message:
+      "agent 'codex' can't run under permission mode plan; it honours default, bypassPermissions",
+    problem: 'permission_mode_unsupported',
+  });
+});
+
+test('it refuses skills for an agent that reads none as an unsupported operation', () => {
+  const entry = buildMockAgentEntry({ id: 'codex-app' });
+
+  expect(
+    parseSpawnOverrides(
+      {
+        ...entry,
+        spawnOptions: {
+          ...entry.spawnOptions,
+          skills: { ...entry.spawnOptions.skills, supported: false, available: false },
+        },
+      },
+      { skills: ['/srv/skills/release-notes'] },
+    ),
+  ).toStrictEqual({
+    ok: false,
+    code: 'unsupported_operation',
+    message: "agent 'codex-app' reads no skills, so it takes no skills",
+    problem: 'no_skills',
+  });
+});
+
+test.each(['skills/release-notes', '/srv/../etc', '/srv/skills\u0007'])(
+  'it refuses the skill folder %p as bad args',
+  (skill) => {
+    expect(parseSpawnOverrides(buildMockAgentEntry(), { skills: [skill] })).toMatchObject({
       ok: false,
       code: 'bad_args',
     });

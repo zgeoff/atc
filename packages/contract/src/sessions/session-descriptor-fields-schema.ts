@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { toAgentSessionID } from '../ids/to-agent-session-id';
 import { toDaemonID } from '../ids/to-daemon-id';
 import { toSessionID } from '../ids/to-session-id';
+import { PERMISSION_MODE_SCHEMA } from './permission-mode';
 import { SESSION_LIFECYCLE_SCHEMA } from './session-lifecycle';
 import { SESSION_WORKSPACE_SCHEMA } from './session-workspace';
 
@@ -90,9 +91,14 @@ export const SESSION_DESCRIPTOR_FIELDS_SCHEMA = z.object({
 
   lifecycle: SESSION_LIFECYCLE_SCHEMA,
 
-  // the model the session was spawned with; absent when it runs the agent's
-  // default
+  // the model and effort the session runs, from its spawn or its agent's config; each absent
+  // when neither sets one and the agent runs its own default
   model: z.string().optional(),
+  effort: z.string().optional(),
+
+  // the permission mode the session runs under, from its spawn or its agent's config; absent when
+  // neither sets one and the agent reads its own config
+  permissionMode: PERMISSION_MODE_SCHEMA.optional(),
 
   // the plugin folders the spawn asked for, after the ones the agent's
   // config sets; absent when it asked for none

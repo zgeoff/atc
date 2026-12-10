@@ -177,12 +177,18 @@ async function applySpawn(
 
     ctx.requireAgentTarget(agent, target);
 
-    const overrides = parseSpawnOverrides(entry, {
-      model: data.model,
-      effort: data.effort,
-      pluginDirs: data.pluginDirs,
-      tools: data.tools,
-    });
+    const overrides = parseSpawnOverrides(
+      entry,
+      {
+        model: data.model,
+        effort: data.effort,
+        pluginDirs: data.pluginDirs,
+        tools: data.tools,
+        skills: data.skills,
+        permissionMode: data.permissionMode,
+      },
+      adapter.profile?.defaults,
+    );
 
     if (!overrides.ok) {
       const problem = overrides.problem === undefined ? undefined : { problem: overrides.problem };
@@ -195,6 +201,8 @@ async function applySpawn(
       adapter.profile?.pluginDirs ?? [],
       overrides.overrides.pluginDirs ?? [],
     );
+
+    const skills = ctx.requireSkills(overrides.overrides.skills ?? []);
 
     if (data.workspace !== undefined) {
       ctx.requireWorkspaceTarget(target);
@@ -261,6 +269,7 @@ async function applySpawn(
       overrides: {
         ...overrides.overrides,
         ...(pluginDirs.length === 0 ? {} : { pluginDirs }),
+        ...(skills.length === 0 ? {} : { skills }),
         ...(data.trustClonedWorkspace === undefined
           ? {}
           : { trustClonedWorkspace: data.trustClonedWorkspace }),

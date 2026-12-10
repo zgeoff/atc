@@ -1,12 +1,19 @@
-import type { HeadlessCapability, TurnPlan, TurnRequest } from '@atc/plugin-api';
+import type { GuestFile, HeadlessCapability, TurnPlan, TurnRequest } from '@atc/plugin-api';
+import { findFlagValue } from '@atc/plugin-api';
 import { AtcError } from '@atcx/contract/light';
 import type { PlanClaudeGuestLaunch } from '../types';
 import { createClaudeTurnReader } from './create-claude-turn-reader';
 import { planClaudeTurn } from './plan-claude-turn';
 import type { ClaudeTurnTarget } from './plan-claude-turn';
 
-interface ClaudeHeadlessTarget extends Omit<ClaudeTurnTarget, 'settings' | 'pluginDir'> {
+interface ClaudeHeadlessTarget extends Omit<
+  ClaudeTurnTarget,
+  'settings' | 'pluginDir' | 'model' | 'effort'
+> {
   readonly agent: string;
+
+  // The entry's own args, whose model and effort a turn takes as its terminal does.
+  readonly args: readonly string[];
 
   // Each writes its file on first use, so an adapter that runs no turn writes neither.
   readonly settings: () => string;
@@ -14,9 +21,9 @@ interface ClaudeHeadlessTarget extends Omit<ClaudeTurnTarget, 'settings' | 'plug
 
   readonly planGuestLaunch: PlanClaudeGuestLaunch;
 
-  // The permission mode and tools of the args a guest launch runs, when they differ from the
-  // entry's own.
-  readonly guestTurn?: Pick<ClaudeTurnTarget, 'permissionMode' | 'tools'>;
+  // The permission mode, tools, model and effort of the args a guest launch runs, when they
+  // differ from the entry's own.
+  readonly guestTurn?: Pick<ClaudeTurnTarget, 'permissionMode' | 'tools' | 'model' | 'effort'>;
 }
 
 export function buildClaudeHeadless(target: ClaudeHeadlessTarget): HeadlessCapability {
@@ -41,6 +48,8 @@ function buildTurnTarget(
     permissionMode: target.permissionMode,
     pluginDirs: target.pluginDirs,
     ...(target.tools === undefined ? {} : { tools: target.tools }),
+    model: findFlagValue(target.args, ['--model']),
+    effort: findFlagValue(target.args, ['--effort']),
   };
 }
 
@@ -51,6 +60,9 @@ function planGuestTurn(
   request: TurnRequest,
   guest: NonNullable<TurnRequest['guest']>,
 ): TurnPlan {
+  // The turn's own files, such as its skills, which the launch's files don't hold.
+  const turnFiles: Record<string, GuestFile> = {};
+
   const launch = target.planGuestLaunch(
     {
       prompt: request.prompt,
@@ -67,6 +79,8 @@ function planGuestTurn(
         pluginDir: paths.pluginDir,
         ...(paths.mcpConfig === null ? {} : { mcpConfig: paths.mcpConfig }),
       });
+
+      Object.assign(turnFiles, turn.files);
 
       return [turn.bin, ...turn.args];
     },
@@ -85,6 +99,6 @@ function planGuestTurn(
     args: launch.args,
     env: launch.env ?? {},
     stdin: request.prompt,
-    files: launch.files,
+    files: { ...launch.files, ...turnFiles },
   };
 }

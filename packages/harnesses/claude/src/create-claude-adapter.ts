@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AgentEntry, Config } from '@atc/config';
-import { buildTelemetryEnv } from '@atc/config';
+import { buildAgentDefaults, buildTelemetryEnv } from '@atc/config';
 import { parseClaudeStatusLine } from '@atc/config/claude-statusline';
 import { resolveAgentHome } from '@atc/config/host';
 import {
@@ -30,10 +30,11 @@ import {
   STANDARD_MENU_KEYS,
   buildAuthRevisionFolder,
   probeTranscriptResumable,
+  readSkillFiles,
 } from '@atc/plugin-api';
 import type { HookEvent } from '@atc/protocol/session';
 import type { AgentSessionID, SessionID, TranscriptRow } from '@atcx/contract';
-import { AtcError } from '@atcx/contract/light';
+import { AtcError, resolveHomeDir } from '@atcx/contract/light';
 import { buildGuestBridgeFiles } from './bridge/build-guest-bridge-files';
 import type { ClaudeAdapterOptions } from './claude-adapter-options';
 import { createClaudeLaunchFiles } from './create-claude-launch-files';
@@ -43,7 +44,7 @@ import { buildClaudeCredentialsFile } from './guest/build-claude-credentials-fil
 import { buildClaudeGuestLaunch } from './guest/build-claude-guest-launch';
 import { buildClaudeMCPConfig } from './guest/build-claude-mcp-config';
 import { buildClaudeProjectSettingsCheck } from './guest/build-claude-project-settings-check';
-import { buildGuestSettingsPath } from './guest/build-guest-settings-path';
+import { buildGuestCommandPaths } from './guest/build-guest-command-paths';
 import { CLAUDE_CONFIG_BUNDLE_FOLDER } from './guest/claude-config-bundle-folder';
 import { loadClaudeConfigBundle } from './guest/load-claude-config-bundle';
 import { parseInlineSettings } from './guest/parse-inline-settings';
@@ -60,8 +61,10 @@ import { formatShellWord } from './launch-args/format-shell-word';
 import { parseClaudeToolsFlag } from './launch-args/parse-claude-tools-flag';
 import { resolveClaudeGlobalConfigPath } from './local-trust/resolve-claude-global-config-path';
 import { updateClaudeProjectTrust } from './local-trust/update-claude-project-trust';
+import { buildGuestSkillDirs } from './plugin/build-guest-skill-dirs';
 import { formatPluginDirArgs } from './plugin/format-plugin-dir-args';
 import { resolveConfiguredPluginDirs } from './plugin/resolve-configured-plugin-dirs';
+import { writeLocalSkillPlugin } from './plugin/write-local-skill-plugin';
 import { buildScratchLaunch } from './scratch/build-scratch-launch';
 import { createLocalScratchDir } from './scratch/create-local-scratch-dir';
 import { SESSION_SCRATCH_FOLDER } from './scratch/session-scratch-folder';
@@ -73,7 +76,7 @@ import { resolveClaudePermissionMode } from './screen/resolve-claude-permission-
 import { buildClaudeLogSpec } from './transcript/build-claude-log-spec';
 import { loadClaudeName } from './transcript/load-claude-name';
 import { parseClaudeTranscriptLine } from './transcript/parse-claude-transcript-line';
-import type { ClaudeGuestCommand, ClaudeGuestCommandPaths } from './types';
+import type { ClaudeGuestCommand } from './types';
 
 const SIGN_IN_FILE = 'claude-oauth-token';
 
@@ -153,9 +156,14 @@ export function createClaudeAdapter(
   };
 
   const files = createClaudeLaunchFiles(buildSettingsProfile({}, {}), host.atcArgv, options);
+  const defaults = buildAgentDefaults(entry, options.homeDir ?? resolveHomeDir());
 
+  // A typed permission mode reaches the launch as its own flag, which wins over a resumed
+  // session's saved mode.
   const buildModeArgs = (opts: SpawnOptions): string[] =>
-    opts.resume === false ? [] : buildRestoreModeArgs(entry.args, entry.settings);
+    opts.resume === false || opts.permissionMode !== undefined
+      ? []
+      : buildRestoreModeArgs(entry.args, entry.settings);
 
   const findGuestEnvConflict = (kind: 'broker' | 'routed' | 'stored-token'): string | null => {
     if (kind === 'broker' && entry.auth === undefined) {
@@ -273,7 +281,7 @@ export function createClaudeAdapter(
           leadArgs: mcpArgs,
           scratch,
           ...paths,
-          pluginDirs: [],
+          pluginDirs: buildGuestSkillDirs(directory, opts),
         }),
       ],
       {
@@ -313,6 +321,7 @@ export function createClaudeAdapter(
       args: launch.args,
       scratch,
       files: {
+        ...readSkillFiles(opts.skills ?? []),
         [settingsPath]: JSON.stringify(settings, null, 2),
         ...(takesMCP
           ? { [mcpPath]: JSON.stringify(buildClaudeMCPConfig(mcpServers, atcArgv), null, 2) }
@@ -359,7 +368,7 @@ export function createClaudeAdapter(
           leadArgs: [...mcpArgs, ...buildModeArgs(opts)],
           scratch,
           ...paths,
-          pluginDirs: [],
+          pluginDirs: buildGuestSkillDirs(guest.directory, opts),
         }),
       ],
       { tokenFile: `${signIn}/${SIGN_IN_FILE}`, refusedEnv: [...OUTRANKING_VARIABLES] },
@@ -372,6 +381,7 @@ export function createClaudeAdapter(
       args: launch.args,
       scratch,
       files: {
+        ...readSkillFiles(opts.skills ?? []),
         'settings.json': JSON.stringify(settings, null, 2),
         ...(atcArgv === null
           ? {}
@@ -415,7 +425,7 @@ export function createClaudeAdapter(
           leadArgs: [...mcpArgs, ...buildModeArgs(opts)],
           scratch,
           ...paths,
-          pluginDirs: [],
+          pluginDirs: buildGuestSkillDirs(guest.directory, opts),
         }),
       ],
     );
@@ -427,6 +437,7 @@ export function createClaudeAdapter(
       env: { ...launch.env, ...(atcArgv === null ? {} : ATC_MCP_ENV) },
       scratch,
       files: {
+        ...readSkillFiles(opts.skills ?? []),
         'settings.json': JSON.stringify(settings, null, 2),
         ...(atcArgv === null
           ? {}
@@ -447,6 +458,7 @@ export function createClaudeAdapter(
       pluginDirs,
       settings: () => files.writeSettings(),
       tools: parseClaudeToolsFlag(entry.args),
+      args: entry.args,
     }),
 
     screenDetector: { detectAttention: pickClaudeAttention, untilAgentStart: true },
@@ -465,7 +477,8 @@ export function createClaudeAdapter(
       kind: 'claude',
       bin: entry.bin,
       models: null,
-      spawnOptions: buildClaudeSpawnOptions(entry.args),
+      spawnOptions: buildClaudeSpawnOptions(entry.args, defaults),
+      defaults,
       ...(pluginDirs.length === 0 ? {} : { pluginDirs }),
     },
     takesMessages: true,
@@ -484,7 +497,11 @@ export function createClaudeAdapter(
           scratch,
           settings: files.writeSettings(),
           pluginDir: files.writeBridge(),
-          pluginDirs: [...pluginDirs, ...(opts.pluginDirs ?? [])],
+          pluginDirs: [
+            ...pluginDirs,
+            ...(opts.pluginDirs ?? []),
+            ...writeLocalSkillPlugin(session, opts.skills ?? [], options.stateDir),
+          ],
         }),
         ...(scratch === null ? {} : { env: { TMPDIR: scratch }, scratch }),
       };
@@ -555,16 +572,5 @@ export function createClaudeAdapter(
 
       return `cd ${toShellArg(cwd)} && ${formatShellWord(entry.bin)}${mode}${settings}${plugins} --resume${resume}`;
     },
-  };
-}
-
-function buildGuestCommandPaths(
-  directory: string,
-  atcArgv: readonly string[] | null,
-): ClaudeGuestCommandPaths {
-  return {
-    settings: buildGuestSettingsPath(directory),
-    pluginDir: `${directory}/atc-bridge`,
-    mcpConfig: atcArgv === null ? null : `${directory}/mcp.json`,
   };
 }

@@ -177,6 +177,8 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
         ...(entry.mode === 'headless' ? { keptHeadless: true as const } : {}),
         ...(entry.outputSchema === undefined ? {} : { outputSchema: entry.outputSchema }),
         ...(entry.tools === undefined ? {} : { tools: entry.tools }),
+        ...(entry.skills === undefined ? {} : { skills: entry.skills }),
+        ...(entry.permissionMode === undefined ? {} : { permissionMode: entry.permissionMode }),
         ...(entry.lastTurn === undefined ? {} : { lastTurn: entry.lastTurn }),
       };
 

@@ -1,8 +1,16 @@
 import { parseJSONStrings, toAgentID } from '@atc/core';
-import type { DaemonID, GrantScope, JsonSchema, SessionWorkspace, TurnUsage } from '@atcx/contract';
+import type {
+  DaemonID,
+  GrantScope,
+  JsonSchema,
+  PermissionMode,
+  SessionWorkspace,
+  TurnUsage,
+} from '@atcx/contract';
 import {
   GRANT_SCOPES,
   OUTPUT_SCHEMA_SCHEMA,
+  PERMISSION_MODES,
   TURN_USAGE_SCHEMA,
   toAgentSessionID,
   toSessionID,
@@ -76,6 +84,8 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
           'fleet.mode',
           'fleet.output_schema',
           'fleet.tools',
+          'fleet.skills',
+          'fleet.permission_mode',
           sql`(select max(number) from turns where turns.session_id = fleet.session_id)`.as(
             'last_turn',
           ),
@@ -138,6 +148,8 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
           ...(row.mode === 'headless' ? { mode: 'headless' as const } : {}),
           ...buildOutputSchemaField(row.output_schema),
           ...buildToolsField(row.tools),
+          ...buildSkillsField(row.skills),
+          ...buildPermissionModeField(row.permission_mode),
           ...buildTurnFields(row.last_turn, row.open_turns),
         });
       }
@@ -279,6 +291,8 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
               output_schema:
                 entry.outputSchema === undefined ? null : JSON.stringify(entry.outputSchema),
               tools: entry.tools === undefined ? null : JSON.stringify(entry.tools),
+              skills: entry.skills === undefined ? null : JSON.stringify(entry.skills),
+              permission_mode: entry.permissionMode ?? null,
             })
             .execute();
 
@@ -416,6 +430,20 @@ function buildToolsField(stored: string | null): { readonly tools?: string[] } {
   const tools = stored === null ? null : parseJSONStrings(stored);
 
   return tools === null ? {} : { tools };
+}
+
+function buildSkillsField(stored: string | null): { readonly skills?: string[] } {
+  const skills = stored === null ? null : parseJSONStrings(stored);
+
+  return skills === null ? {} : { skills };
+}
+
+function buildPermissionModeField(stored: string | null): {
+  readonly permissionMode?: PermissionMode;
+} {
+  const mode = PERMISSION_MODES.find((candidate) => candidate === stored);
+
+  return mode === undefined ? {} : { permissionMode: mode };
 }
 
 // A session's highest turn number, and the turns a restart left unfinished.

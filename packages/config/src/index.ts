@@ -1,4 +1,5 @@
 export type * from './agents/agent-entry';
+export * from './agents/build-agent-defaults';
 export * from './agents/build-agent-entry-schema';
 export * from './config-file/build-current-placeholder-config';
 export * from './sources/build-legacy-sources';

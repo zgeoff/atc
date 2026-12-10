@@ -60,17 +60,41 @@ credential, a helper command or a base URL.
 
 ## Spawn options
 
-A spawn can set a model and a reasoning effort, and the daemon checks each against the options the
-agent listing advertises for that agent, so a spawn accepts exactly what the listing shows. An
-option the agent's CLI has no flag for is unsupported, and the daemon refuses a spawn that sets it
-rather than dropping the value, so a caller never believes a model was applied when it was not. A
-gateway agent marks its effort as unverified, since the backend behind the CLI may ignore it. Codex
-documents its effort levels per model with no closed list, so atc passes Codex no effort.
+A spawn through `session.spawn` can set a model, a reasoning effort, a permission mode and skill
+folders. A spawn through the `atc_session_spawn` MCP tool can set only the model and the effort. The
+daemon checks each value against the options the agent listing advertises for that agent, so a spawn
+accepts exactly what the listing shows. An agent entry can set the same four. The spawn's model,
+effort and permission mode replace the entry's, and the session gets the entry's skills, then the
+spawn's. The daemon checks an entry's values when it loads the config, and a spawn's when the spawn
+arrives. The session's descriptor shows the model, effort and permission mode it runs, and the
+listing marks `outputSchema` as supported for each agent with headless turns.
 
-Each value reaches the CLI as its own argument, never through a shell, and replaces any model or
-effort in the entry's configured arguments for that spawn alone. The fleet row stores both values,
-so a restore, an adopt and a headless turn run the session with the model it started with, and a
-session spawned without them keeps the configured behaviour.
+An option the agent's CLI has no way to take is unsupported, and the daemon refuses a spawn that
+sets it, so a caller never believes a model was applied when it was not. A permission mode or an
+effort that the harness can't honour refuses the spawn with `unsupported_operation`: Codex honours
+only `default` and `bypassPermissions`. A gateway agent marks its effort as unverified, since the
+backend behind the CLI may ignore it. Codex lists no closed set of effort levels, since each model
+advertises its own, so atc passes Codex any effort as `model_reasoning_effort`.
+
+Each value reaches the CLI as its own argument, never through a shell, and replaces any model,
+effort or permission mode in the entry's configured arguments for that session alone. When neither
+the spawn nor the entry's fields set a model or an effort, a Claude headless turn keeps the
+`--model` or `--effort` in the entry's `args`, as its terminal does. Grok lets `--yolo` or
+`--always-approve` win over a `--permission-mode`, and `--disallowed-tools` win over `--tools`, so a
+session's permission mode drops the first two from the entry's arguments, and its tools drop the
+third. A Codex App Server session gets the effort and the permission mode on each turn the bridge
+starts, since the terminal's flags reach only the turns the terminal starts.
+
+atc copies each skill folder into the session's own folder at launch. It refuses a skill folder that
+links a file or folder outside itself with `bad_args`, since a remote session would get a copy of
+what the link names. Claude loads the copies as a plugin folder of their own. A Codex or Grok
+session with skills runs under an agent home of its own, whose skills folder holds the session's
+skills, then each of the owner's that no session skill shadows. A Codex App Server session with
+skills runs its server under that home. A Codex or Grok terminal without skills runs under the
+owner's home.
+
+The fleet row stores the merged values, so a restore, an adopt and a headless turn run the session
+with the options it started with, and a session spawned without them keeps the configured behaviour.
 
 ## Plugin folders
 

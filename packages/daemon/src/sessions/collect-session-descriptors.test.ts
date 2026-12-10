@@ -423,3 +423,26 @@ test('it marks the end of an exited session outside the unconfirmed set as confi
     endConfirmed: true,
   });
 });
+
+test("it lists the session's model, effort and permission mode", () => {
+  const ctx = setupTest();
+
+  const [descriptor] = ctx.createAndCollect(
+    [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider: null })],
+    [
+      buildMockSession({
+        target: 'local',
+        targetIdentity: 'local-pty:test',
+        model: 'sonnet',
+        effort: 'high',
+        permissionMode: 'acceptEdits',
+      }),
+    ],
+  );
+
+  expect([descriptor?.model, descriptor?.effort, descriptor?.permissionMode]).toStrictEqual([
+    'sonnet',
+    'high',
+    'acceptEdits',
+  ]);
+});
