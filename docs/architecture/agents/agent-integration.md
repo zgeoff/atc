@@ -237,9 +237,9 @@ start that attaches to a process the host kept running keeps the home stored for
 
 Grok and Codex have no summary transcript reader and no headless capability, so the daemon refuses a
 summary transcript read and an eject for their sessions. A full read and an export work for Codex
-and Claude, because each adapter names its session logs; Grok has none, so the daemon answers
-`unsupported`. Grok has no message tap either, and nor does a Codex session without an App Server,
-so the daemon refuses a message for them.
+and Claude, because each adapter names its session logs. Grok names no session logs, so the daemon
+answers `unsupported`. Grok has no message tap, nor does a Codex session without an App Server, so
+the daemon refuses a message for them.
 
 ## Codex on an App Server
 

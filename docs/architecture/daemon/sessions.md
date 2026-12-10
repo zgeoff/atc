@@ -3,8 +3,9 @@
 A session is one agent CLI the daemon hosts, under an atc session id that the daemon mints at spawn
 and keeps for the session's whole life. The session core holds what every agent shares: the state,
 the name, the parent link and the lifecycle. Everything that differs between agents comes from the
-session's [adapter](../agents/adapters.md). A session's `mode` is `pty`, a terminal, or `headless`,
-with no terminal, where each turn runs the agent CLI as one process that prints structured output.
+session's [adapter](../agents/adapters.md). A session's `mode` is `pty` when it runs in a terminal,
+or `headless` when it has none and each turn runs the agent CLI as one process that prints
+structured output.
 
 [Fleet and restore](./fleet-and-restore.md) covers how a session survives a daemon restart, and
 [terminals](./terminals.md) covers its screen and input.
@@ -317,9 +318,9 @@ mistake.
 A Claude session can move between its terminal and headless turns. Ejecting kills the terminal and
 keeps the session as a headless run that works unattended. Adopting resumes the same agent session
 in a fresh terminal. The handoff works because a headless turn runs the same CLI, which resumes the
-agent session from its own session store, and it is sequential, so the two never run the same agent
-session at once. Grok and Codex have no headless capability, so the daemon refuses an eject of their
-sessions.
+agent session from its own session store. The handoff is sequential, so the terminal and the
+headless run never run the same agent session at once. Grok and Codex have no headless capability,
+so the daemon refuses an eject of their sessions.
 
 The adapter plans each headless turn, and the daemon runs it. The adapter's headless capability
 returns the command for one turn, such as `claude -p --output-format stream-json` with `--resume`
@@ -345,10 +346,10 @@ usage, or `failed`, with one of these reasons:
 - `usage_limit`: the account reached its usage limit;
 - `no_result`: the turn's process exited with status 0 and wrote no result;
 - `stopped`: a stop or a kill ended the turn;
-- `process_lost`: the turn never finished in a live process, because the turn's process exited with
-  another status or a signal and wrote no result, the daemon stopped while the turn ran or waited in
-  the queue, the daemon could not start it, such as for a session that had exited, or its line never
-  reached the terminal.
+- `process_lost`: the turn never finished in a live process. The turn's process exited with another
+  status or a signal and wrote no result; the daemon stopped while the turn ran or waited in the
+  queue; the daemon could not start the turn, such as for a session that had exited; or the turn's
+  line never reached the terminal.
 
 The daemon numbers a session's turns from 1, in the order they arrive, and stores each turn in the
 `turns` table. A submit to a headless session while a turn runs queues its own turn, and the queued
