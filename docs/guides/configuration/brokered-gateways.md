@@ -3,7 +3,8 @@
 A gateway, a Claude entry with a `baseURL`, takes `auth` to sign in through impd's credential broker
 on an imp target. See the [brokered credentials guide](./brokered-credentials.md) for the profiles
 `auth` selects, with an example of a brokered gateway, and the
-[gateways section](./agents.md#gateways) for a gateway without `auth`.
+[gateways section](./agents.md#gateways) for a gateway without `auth`. Check your entry against the
+refusal list below, then start it on an imp target whose impd has a broker.
 
 An entry's `auth.profiles` selects profiles, and atc adds each one's dependencies.
 `auth.placeholderEnv` lists the variables that stand in for the credential, each holding
