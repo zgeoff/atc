@@ -1,0 +1,232 @@
+import type { Context } from '@earendil-works/chord/context';
+import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
+import type { Models } from '@earendil-works/pi-ai';
+import type {
+  Conversation,
+  ConversationView,
+  EntryId,
+  EntryRecord,
+  Observation,
+  Harness as PiHarness,
+} from '@earendil-works/pi-durable';
+import { AssistantEntry, Harness, UsageDoc, createRegistry } from '@earendil-works/pi-durable';
+import { NodeExecutionEnv } from '@earendil-works/pi-durable/env/node';
+import { createCodingTools } from '@earendil-works/pi-durable/tools';
+import type { PiTurnInput, PiTurnLine, StorageHello } from '../types';
+import { createOutcomeExtension } from './create-outcome-extension';
+import { createSkillsExtension } from './create-skills-extension';
+import { openStorageClient } from './open-storage-client';
+import { pickPiTurnEnd } from './pick-pi-turn-end';
+import { readAssistantText } from './read-assistant-text';
+import { subtractUsage } from './subtract-usage';
+
+interface PiTurnOptions {
+  readonly input: PiTurnInput;
+  readonly hello: StorageHello;
+  readonly bridgeSocket: string;
+  readonly models: Models;
+  readonly writeLine: (line: PiTurnLine) => void;
+}
+
+const NO_USAGE = { models: {} };
+
+// One turn of a `pi` session. It throws, and prints no end, when its store fails, so the daemon
+// ends the turn by its process's exit.
+export async function runPiTurn(options: PiTurnOptions): Promise<void> {
+  const input = options.input;
+  const context = BACKGROUND_CONTEXT;
+
+  const client = await openStorageClient(options.bridgeSocket, options.hello);
+
+  const lost = waitForLoss(client.closed);
+  const outcome: { value: unknown; isSet: boolean } = { value: null, isSet: false };
+  const registry = createRegistry();
+  const codingTools = createCodingTools();
+
+  registry.install(codingTools);
+
+  if (input.outputSchema !== null) {
+    registry.install(
+      createOutcomeExtension(input.outputSchema, (value) => {
+        outcome.value = value;
+        outcome.isSet = true;
+      }),
+    );
+  }
+
+  if (input.skills.length > 0) {
+    registry.install(createSkillsExtension(input.skills, input.cwd));
+  }
+
+  const harness = await Harness.open(
+    client.storage,
+    {
+      models: options.models,
+      registry,
+      env: (request) => new NodeExecutionEnv({ cwd: request.cwd ?? input.cwd }),
+      settings: { afterFailedRun: 'continue', compaction: { enabled: true } },
+    },
+    context,
+  );
+
+  const root = await harness.root(context);
+
+  const [provider = '', ...modelParts] = input.model.split('/');
+
+  const enabled = new Set<string>(input.tools);
+
+  await root.configure(
+    {
+      model: { provider, modelId: modelParts.join('/') },
+      ...(input.thinking === null ? {} : { thinkingLevel: input.thinking }),
+      cwd: input.cwd,
+      tools: { remove: (codingTools.tools ?? []).filter((tool) => !enabled.has(tool.name)) },
+    },
+    context,
+  );
+
+  options.writeLine({ kind: 'started', conversation: String(root.id) });
+
+  if (input.abortUnfinished) {
+    await root.abort(context);
+  }
+
+  const usageBefore = await harness.snapshot(UsageDoc, root.id, context);
+  const startEntry = await readLatestEntryID(root, context);
+
+  const observation = await observeAnswers({
+    harness,
+    root,
+    startEntry,
+    writeLine: options.writeLine,
+  });
+
+  try {
+    harness.resume();
+
+    const submission = await root.submit(
+      {
+        type: 'input',
+        content: input.prompt,
+        requestId: `${options.hello.session}:${String(options.hello.turn)}`,
+      },
+      context,
+    );
+
+    const settled = await Promise.race([submission.wait(context), lost]);
+
+    if (settled === 'lost') {
+      throw new Error('the storage connection closed during the turn');
+    }
+
+    const usageAfter = await harness.snapshot(UsageDoc, root.id, context);
+    const entries = await readEntriesAfter(root, startEntry, context);
+
+    const answer = settled.status === 'done' ? (settled.answer ?? null) : null;
+
+    const answerText = await readAnswerText(root, answer);
+
+    const turns = entries.filter((entry) => AssistantEntry.is(entry)).length;
+
+    const end = pickPiTurnEnd({
+      settled,
+      answerText,
+      outcome: outcome.isSet ? { value: outcome.value } : null,
+      takesOutcome: input.outputSchema !== null,
+      usage: subtractUsage(usageAfter ?? NO_USAGE, usageBefore ?? NO_USAGE, turns),
+    });
+
+    options.writeLine({ kind: 'end', end });
+  } finally {
+    observation.detach();
+  }
+
+  await harness.close(context);
+  await client.storage.close(context);
+}
+
+async function waitForLoss(closed: Promise<void>): Promise<'lost'> {
+  await closed;
+
+  return 'lost';
+}
+
+async function readLatestEntryID(root: Conversation, context: Context): Promise<EntryId | null> {
+  const page = await root.entries({ order: 'descending' }, 1, undefined, context);
+
+  return page.items[0]?.id ?? null;
+}
+
+interface AnswerWatch {
+  readonly harness: PiHarness;
+  readonly root: Conversation;
+  readonly startEntry: EntryId | null;
+  readonly writeLine: PiTurnOptions['writeLine'];
+}
+
+// Prints each answer the turn's run stores as it lands, one output line per answer.
+function observeAnswers(watch: AnswerWatch): Promise<Observation<ConversationView>> {
+  const printed = new Set<EntryId>();
+
+  return watch.harness.observeConversation(
+    watch.root.id,
+    {
+      advance: (call) => {
+        if (call.kind !== 'value') {
+          return;
+        }
+
+        for (const entry of call.value.entries) {
+          const text = readAssistantText(entry);
+          const isNew = watch.startEntry === null || entry.id > watch.startEntry;
+
+          if (isNew && !printed.has(entry.id) && text !== null && text !== '') {
+            printed.add(entry.id);
+            watch.writeLine({ kind: 'output', text });
+          }
+        }
+      },
+      end: () => {},
+    },
+    BACKGROUND_CONTEXT,
+  );
+}
+
+const ENTRY_PAGE = 200;
+
+async function readEntriesAfter(
+  root: Conversation,
+  startEntry: EntryId | null,
+  context: Context,
+): Promise<EntryRecord[]> {
+  const entries: EntryRecord[] = [];
+  const query = startEntry === null ? {} : { minEntryId: startEntry };
+  let cursor: Parameters<Conversation['entries']>[2];
+
+  do {
+    const page = await root.entries(query, ENTRY_PAGE, cursor, context);
+
+    entries.push(...page.items.filter((entry) => startEntry === null || entry.id > startEntry));
+
+    cursor = page.next;
+  } while (cursor !== undefined);
+
+  return entries;
+}
+
+async function readAnswerText(root: Conversation, answer: EntryId | null): Promise<string> {
+  if (answer === null) {
+    return '';
+  }
+
+  const page = await root.entries(
+    { minEntryId: answer, maxEntryId: answer },
+    1,
+    undefined,
+    BACKGROUND_CONTEXT,
+  );
+
+  const [entry] = page.items;
+
+  return entry === undefined ? '' : (readAssistantText(entry) ?? '');
+}

@@ -94,6 +94,8 @@
           ],
           // the Sprites SDK's client, which only the port's adapter loads
           "sprites-sdk-files": ["packages/execution/sprites/src/port/create-sprites-api-port.ts"],
+          // the bun:sqlite driver under each pi session's store, which only the daemon opens
+          "pi-store-files": ["packages/harnesses/pi/src/store/open-bun-sqlite-database.ts"],
           // the lock library the Claude config lock is checked against
           "config-lock-check": [
             "packages/harnesses/claude/src/local-trust/with-claude-config-lock.test.ts"
@@ -334,7 +336,7 @@
           {
             "name": "confinement",
             "modules": ["bun:sqlite", "@zgeoff/kysely-bun-sqlite"],
-            "allow": ["store", "mcp", "app", "tests"]
+            "allow": ["store", "mcp", "app", "pi-store-files", "tests"]
           },
           // the authorization server queries the database the app opens for it
           {

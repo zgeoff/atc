@@ -145,6 +145,7 @@ test('it loads no harness module outside the config entries', async () => {
     expect.stringContaining('/claude/src/config/claude-config-plugin.ts'),
     expect.stringContaining('/codex/src/config/codex-config-plugin.ts'),
     expect.stringContaining('/grok/src/config/grok-config-plugin.ts'),
+    expect.stringContaining('/pi/src/config/pi-config-plugin.ts'),
   ]);
 
   expect(harnessModules).toSatisfyAll((path: string) => path.includes('/src/config/'));

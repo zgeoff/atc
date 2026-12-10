@@ -97,6 +97,13 @@
       "rules": {
         "zgeoff/no-restricted-words": ["error", { "words": ["imp", "impd", "impz"] }]
       }
+    },
+    {
+      // chord's SQLite interface, which pi-durable's store runs on, names a row read `get`
+      "files": ["packages/harnesses/pi/src/store/open-bun-sqlite-database.ts"],
+      "rules": {
+        "zgeoff/verb-contract": ["error", { "exemptNames": ["get"] }]
+      }
     }
   ],
   "ignorePatterns": [".claude/**", ".agents/skills/**", "docs/design/**", "mods/**"]

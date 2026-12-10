@@ -99,6 +99,7 @@ test('#parseConfig falls back field by field when a field is wrong-typed instead
       },
       { id: 'grok', kind: 'grok', label: 'Grok', mark: 'g', bin: 'grok', args: [], env: {} },
       { id: 'codex', kind: 'codex', label: 'Codex', mark: 'c', bin: 'codex', args: [], env: {} },
+      { id: 'pi', kind: 'pi', label: 'pi', mark: 'p', bin: 'pi', args: [], env: {} },
     ],
     agentErrors: [],
     defaultAgent: 'claude',
@@ -418,6 +419,7 @@ test('#parseConfig reads the targets and default target a config sets', () => {
       },
       { id: 'grok', kind: 'grok', label: 'Grok', mark: 'g', bin: 'grok', args: [], env: {} },
       { id: 'codex', kind: 'codex', label: 'Codex', mark: 'c', bin: 'codex', args: [], env: {} },
+      { id: 'pi', kind: 'pi', label: 'pi', mark: 'p', bin: 'pi', args: [], env: {} },
     ],
     agentErrors: [],
     defaultAgent: 'claude',
@@ -475,6 +477,7 @@ test('#parseConfig reads the principals a config sets', () => {
       },
       { id: 'grok', kind: 'grok', label: 'Grok', mark: 'g', bin: 'grok', args: [], env: {} },
       { id: 'codex', kind: 'codex', label: 'Codex', mark: 'c', bin: 'codex', args: [], env: {} },
+      { id: 'pi', kind: 'pi', label: 'pi', mark: 'p', bin: 'pi', args: [], env: {} },
     ],
     agentErrors: [],
     defaultAgent: 'claude',
@@ -652,7 +655,7 @@ test('#parseConfig reads the config a first run writes back as the defaults, wit
   });
 });
 
-test('#parseConfig gives a file with no agent keys at all the three built-in agents and no old keys', () => {
+test('#parseConfig gives a file with no agent keys at all the four built-in agents and no old keys', () => {
   const config = parseConfig(buildStubHarnessPlugins(), { leader: 'ctrl-a' });
 
   expect(config).toStrictEqual({
@@ -668,6 +671,7 @@ test('#parseConfig gives a file with no agent keys at all the three built-in age
       },
       { id: 'grok', kind: 'grok', label: 'Grok', mark: 'g', bin: 'grok', args: [], env: {} },
       { id: 'codex', kind: 'codex', label: 'Codex', mark: 'c', bin: 'codex', args: [], env: {} },
+      { id: 'pi', kind: 'pi', label: 'pi', mark: 'p', bin: 'pi', args: [], env: {} },
     ],
     agentErrors: [],
     defaultAgent: 'claude',
@@ -935,6 +939,7 @@ test('#parseConfig restores the fleet on restart by default', () => {
       },
       { id: 'grok', kind: 'grok', label: 'Grok', mark: 'g', bin: 'grok', args: [], env: {} },
       { id: 'codex', kind: 'codex', label: 'Codex', mark: 'c', bin: 'codex', args: [], env: {} },
+      { id: 'pi', kind: 'pi', label: 'pi', mark: 'p', bin: 'pi', args: [], env: {} },
     ],
     agentErrors: [],
     defaultAgent: 'claude',
@@ -1094,6 +1099,7 @@ test('#parseConfig loads a config that still sets resumeInterruptedTurns and rep
       },
       { id: 'grok', kind: 'grok', label: 'Grok', mark: 'g', bin: 'grok', args: [], env: {} },
       { id: 'codex', kind: 'codex', label: 'Codex', mark: 'c', bin: 'codex', args: [], env: {} },
+      { id: 'pi', kind: 'pi', label: 'pi', mark: 'p', bin: 'pi', args: [], env: {} },
     ],
     agentErrors: [],
     defaultAgent: 'claude',

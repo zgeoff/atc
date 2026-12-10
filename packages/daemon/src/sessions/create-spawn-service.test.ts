@@ -5,7 +5,7 @@ import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import type { CommandSpec } from '@atc/plugin-api';
 import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
-import { toSessionID } from '@atcx/contract';
+import { AtcError, toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
 import { systemClock } from '@zgeoff/std';
 import { registerTestCleanup, updateEnv } from '@zgeoff/testing';
@@ -61,6 +61,13 @@ async function setupTest(config: SetupTestConfig) {
         ...buildStubHarnessAdapter({ id: 'turner' }),
         headless: buildStubHeadlessTurns().headless,
         planSpawn: null,
+      },
+      {
+        ...buildStubHarnessAdapter({ id: 'picky' }),
+        findSpawnRefusal: (overrides) =>
+          overrides?.model === 'retired-model'
+            ? new AtcError('bad_args', 'the model is retired')
+            : null,
       },
     ],
     targets: config.targets,
@@ -281,6 +288,42 @@ test('it refuses a terminal spawn of an agent with no terminal', async () => {
     code: 'unsupported_operation',
     data: { problem: 'agent_not_terminal' },
   });
+});
+
+test("it refuses a spawn whose overrides the agent's own check refuses", async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+    defaultTarget: 'local',
+  });
+
+  const spawned = ctx.spawns.spawnSession(
+    () => ({
+      cwd: ctx.directory,
+      name: 'reviewer',
+      prompt: '',
+      cols: 100,
+      rows: 30,
+      resume: false,
+      namedBy: 'user',
+      agent: 'picky',
+      parent: null,
+      spawner: null,
+      atcAccess: null,
+      overrides: { model: 'retired-model' },
+      target: 'local',
+      workspace: null,
+      scope: null,
+      autoDir: false,
+      mode: 'pty',
+      outputSchema: null,
+    }),
+    null,
+    null,
+  );
+
+  expect(spawned).rejects.toMatchObject({ code: 'bad_args' });
 });
 
 test.each([

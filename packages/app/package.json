@@ -20,6 +20,7 @@
     "@atc/harness-claude": "workspace:*",
     "@atc/harness-codex": "workspace:*",
     "@atc/harness-grok": "workspace:*",
+    "@atc/harness-pi": "workspace:*",
     "@atc/lifecycle": "workspace:*",
     "@atc/mcp": "workspace:*",
     "@atc/plugin-api": "workspace:*",

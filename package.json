@@ -19,6 +19,10 @@
     ],
     "catalog": {
       "@commitlint/cli": "21.2.4",
+      "@earendil-works/chord": "1.8.0",
+      "@earendil-works/pi-ai": "1.8.0",
+      "@earendil-works/pi-coding-agent": "1.8.0",
+      "@earendil-works/pi-durable": "1.8.0",
       "@faker-js/faker": "10.6.0",
       "@fly/sprites": "0.2.5",
       "@impz/client": "8.25.0",

@@ -7,7 +7,7 @@ test('it labels the built-in agents by name', () => {
   const meta = resolveAgentMetadata(parseConfig(buildStubHarnessPlugins(), {}), {});
 
   expect(meta).toStrictEqual({
-    labels: { claude: 'Claude', grok: 'Grok', codex: 'Codex' },
+    labels: { claude: 'Claude', grok: 'Grok', codex: 'Codex', pi: 'pi' },
     models: {},
   });
 });
@@ -94,7 +94,7 @@ test('it reads an agents.list model alias map', () => {
   });
 
   expect(meta).toStrictEqual({
-    labels: { claude: 'Claude', grok: 'Grok', codex: 'Codex' },
+    labels: { claude: 'Claude', grok: 'Grok', codex: 'Codex', pi: 'pi' },
     models: { zai: { opus: 'glm-5.3' } },
   });
 });
@@ -105,7 +105,7 @@ test('it keeps the non-string values of an agents.list model map out', () => {
   });
 
   expect(meta).toStrictEqual({
-    labels: { claude: 'Claude', grok: 'Grok', codex: 'Codex' },
+    labels: { claude: 'Claude', grok: 'Grok', codex: 'Codex', pi: 'pi' },
     models: { zai: { sonnet: 'glm-5.2' } },
   });
 });
@@ -116,7 +116,7 @@ test('it reports no model map for an agent whose answer entry has none', () => {
   });
 
   expect(meta).toStrictEqual({
-    labels: { claude: 'Claude', grok: 'Grok', codex: 'Codex' },
+    labels: { claude: 'Claude', grok: 'Grok', codex: 'Codex', pi: 'pi' },
     models: {},
   });
 });
@@ -149,7 +149,7 @@ test('it leaves a __proto__ agent id out instead of changing the prototype', () 
   expect(Object.getPrototypeOf(meta.models)).toBe(Object.prototype);
 
   expect(meta).toStrictEqual({
-    labels: { claude: 'Claude', grok: 'Grok', codex: 'Codex' },
+    labels: { claude: 'Claude', grok: 'Grok', codex: 'Codex', pi: 'pi' },
     models: {},
   });
 });
@@ -162,7 +162,7 @@ test('it leaves a __proto__ model alias out of the map', () => {
   });
 
   expect(meta).toStrictEqual({
-    labels: { claude: 'Claude', grok: 'Grok', codex: 'Codex' },
+    labels: { claude: 'Claude', grok: 'Grok', codex: 'Codex', pi: 'pi' },
     models: { zai: { opus: 'glm-5.3' } },
   });
 });
@@ -173,7 +173,7 @@ test('it keeps an agent with the id constructor as an entry of its own', () => {
   });
 
   expect(meta).toStrictEqual({
-    labels: { claude: 'Claude', grok: 'Grok', codex: 'Codex', constructor: 'Ctor' },
+    labels: { claude: 'Claude', grok: 'Grok', codex: 'Codex', pi: 'pi', constructor: 'Ctor' },
     models: { constructor: { opus: 'ctor-model' } },
   });
 });

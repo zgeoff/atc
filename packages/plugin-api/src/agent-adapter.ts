@@ -473,7 +473,9 @@ export interface AgentAdapter {
 
   readonly signInFile?: string;
 
-  readonly findSpawnRefusal?: () => AtcError | null;
+  // Called without overrides to ask whether the entry can spawn at all, and with the spawn's
+  // overrides, the entry's defaults merged in, before a spawn starts.
+  readonly findSpawnRefusal?: (overrides?: SpawnOverrides) => AtcError | null;
 
   readonly planAuthCheck?: () => readonly string[];
 
