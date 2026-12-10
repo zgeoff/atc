@@ -864,6 +864,57 @@ test("it runs a headless turn of a gateway with auth on a guest through the gues
   });
 });
 
+test("it runs a guest headless turn of a gateway with auth under the permission mode and tools of the auth's own args", () => {
+  const adapter = createGatewayAdapter(
+    buildMockGatewayConfig({
+      id: 'glm',
+      bin: 'claude',
+      args: ['--permission-mode', 'acceptEdits'],
+      baseURL: 'https://api.z.ai/api/anthropic',
+      auth: {
+        profiles: ['glm'],
+        placeholderEnv: { ANTHROPIC_AUTH_TOKEN: 'broker-placeholder' },
+        args: ['--permission-mode', 'plan', '--tools', 'Read'],
+      },
+    }),
+    parseConfig([CLAUDE_PLUGIN], {
+      authProfiles: {
+        glm: { secret: 'glm', host: 'api.z.ai', header: 'authorization', scheme: 'bearer' },
+      },
+    }),
+    buildMockHostServices(),
+  );
+
+  const plan = adapter.headless?.planTurn({
+    cwd: '/work/widgets',
+    directory: '/tmp/atc/sessions/s1',
+    guest: {
+      atc: '/opt/atc/bin/atc',
+      directory: '/tmp/atc/sessions/s1',
+      auth: { revision: 1, env: { ANTHROPIC_AUTH_TOKEN: 'broker-placeholder' }, profileEnv: {} },
+    },
+    prompt: 'go',
+  });
+
+  invariant(plan !== undefined, 'expected a headless capability');
+
+  expect(plan.args.slice(plan.args.indexOf('claude'))).toStrictEqual([
+    'claude',
+    '-p',
+    '--output-format',
+    'stream-json',
+    '--verbose',
+    '--permission-mode',
+    'plan',
+    '--settings',
+    '/tmp/atc/sessions/s1/auth-r1/settings.json',
+    '--tools',
+    'Read',
+    '--plugin-dir',
+    '/tmp/atc/sessions/s1/atc-bridge',
+  ]);
+});
+
 test('it gives a gateway with auth no resume command', () => {
   const adapter = createGatewayAdapter(
     buildMockGatewayConfig({ id: 'glm', auth: { profiles: ['glm'], placeholderEnv: {} } }),

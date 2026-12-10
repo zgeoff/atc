@@ -28,7 +28,6 @@ import type {
 } from '@atc/plugin-api';
 import {
   STANDARD_MENU_KEYS,
-  buildArgsWithoutFlags,
   buildAuthRevisionFolder,
   probeTranscriptResumable,
 } from '@atc/plugin-api';
@@ -268,7 +267,7 @@ export function createClaudeAdapter(
       directory,
       command?.(paths) ?? [
         entry.bin,
-        ...buildClaudeArgs(buildArgsWithoutFlags(entry.args, ['--permission-mode']), opts, {
+        ...buildClaudeArgs(entry.args, opts, {
           leadArgs: mcpArgs,
           scratch,
           ...paths,

@@ -1412,7 +1412,7 @@ test("it plans a subscription guest spawn whose settings env takes the target's 
   });
 });
 
-test('it plans a subscription guest spawn with its own config folder, the placeholder, and no permission mode', () => {
+test("it plans a subscription guest spawn with its own config folder, the placeholder, and the entry's permission mode", () => {
   const ctx = setupTest();
 
   const config = parseConfig([CLAUDE_PLUGIN], {
@@ -1475,6 +1475,8 @@ test('it plans a subscription guest spawn with its own config folder, the placeh
       expect.stringMatching(/^\/tmp\/atc\/sessions\/s1\/claude-config-bundle\/[\da-f-]{36}$/u),
       '/tmp/atc/sessions/s1/scratch',
       'claude',
+      '--permission-mode',
+      'plan',
       '--verbose',
       '--add-dir',
       '/tmp/atc/sessions/s1/scratch',

@@ -382,6 +382,14 @@ export function createGatewayAdapter(
       pluginDirs,
       settings: () => files.writeSettings(),
       tools: parseClaudeToolsFlag(gateway.args),
+      ...(gateway.auth?.args === undefined
+        ? {}
+        : {
+            guestTurn: {
+              permissionMode: resolveClaudePermissionMode(gateway.auth.args, gateway.settings),
+              tools: parseClaudeToolsFlag(gateway.auth.args),
+            },
+          }),
     }),
 
     screenDetector: { detectAttention: pickClaudeAttention, untilAgentStart: true },

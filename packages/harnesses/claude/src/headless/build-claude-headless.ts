@@ -13,6 +13,10 @@ interface ClaudeHeadlessTarget extends Omit<ClaudeTurnTarget, 'settings' | 'plug
   readonly pluginDir: () => string;
 
   readonly planGuestLaunch: PlanClaudeGuestLaunch;
+
+  // The permission mode and tools of the args a guest launch runs, when they differ from the
+  // entry's own.
+  readonly guestTurn?: Pick<ClaudeTurnTarget, 'permissionMode' | 'tools'>;
 }
 
 export function buildClaudeHeadless(target: ClaudeHeadlessTarget): HeadlessCapability {
@@ -53,6 +57,7 @@ function planGuestTurn(
     (paths) => {
       const turn = planClaudeTurn(request, {
         ...buildTurnTarget(target),
+        ...target.guestTurn,
         pluginDirs: [],
         settings: paths.settings,
         pluginDir: paths.pluginDir,
