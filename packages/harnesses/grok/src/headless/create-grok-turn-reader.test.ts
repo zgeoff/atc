@@ -226,9 +226,23 @@ test('it ends a success result that is an error as an agent error with its resul
     '{"type":"result","subtype":"success","is_error":true,"num_turns":1,"result":"the model refused the request","total_cost_usd":0.0,"modelUsage":{},"session_id":"019a5b3c-7d1e-7f20-8a4b-2c6d8e0f1a3b"}',
   ]);
 
-  expect(readings.at(-1)).toMatchObject({
+  expect(readings.at(-1)).toStrictEqual({
     kind: 'end',
-    end: { kind: 'failed', reason: 'agent_error', detail: 'the model refused the request' },
+    end: {
+      kind: 'failed',
+      reason: 'agent_error',
+      detail: 'the model refused the request',
+      usage: {
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        costUsd: null,
+        turns: 1,
+        durationMs: 0,
+        models: {},
+      },
+    },
   });
 });
 
