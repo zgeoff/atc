@@ -348,12 +348,13 @@ a terminal start does. Each turn's start takes a new bridge binding, and the hos
 process's hook reports and atc MCP connections to the daemon under it.
 
 Grok's capability runs each turn as `grok -p --output-format streaming-messages-json` with the agent
-entry's args, and with `GROK_HOME` set to a home of the session's own, in the session's folder on
-its host. The turn's command makes that home and links the owner's `auth.json`, `config.toml` and
-`sessions` folder into it before it starts Grok. It makes the owner's `sessions` folder first when
-the owner has none yet, as a first Grok terminal would. The home's `skills` folder is its own, and
-links the session's skills, then each of the owner's that no session skill shadows. The turn's plan,
-the launch script and the stream reader are in the Grok adapter's
+entry's args, the session's model, effort, tools and permission mode in place of the entry's own,
+and `GROK_HOME` set to a home of the session's own, in the session's folder on its host. The turn's
+command makes that home and links the owner's `auth.json`, `config.toml` and `sessions` folder into
+it before it starts Grok. It makes the owner's `sessions` folder first when the owner has none yet,
+as a first Grok terminal would. The home's `skills` folder is its own, and links the session's
+skills, then each of the owner's that no session skill shadows. The turn's plan, the launch script
+and the stream reader are in the Grok adapter's
 [headless folder](../../../packages/harnesses/grok/src/headless/). Through the linked `sessions`
 folder, a Grok terminal and a headless turn of the same session share one agent session store, so an
 eject or an adopt resumes the same conversation.
