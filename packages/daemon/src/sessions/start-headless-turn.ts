@@ -83,6 +83,8 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   let isClosed = false;
   let isQuiet = false;
   let isReset = false;
+  let isStopped = false;
+  const finished = Promise.withResolvers<void>();
 
   // The reader's first end, which the turn records once its process exits, so the turn's duration
   // runs to the exit.
@@ -109,7 +111,20 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       runtime.headlessRun = null;
     }
 
+    // A turn submitted after a stop, while the stopped process still ran, ends stopped too, so no
+    // turn starts beside the terminal that an adopt starts.
+    if (isStopped) {
+      endQueuedTurns();
+    }
+
     options.onEnded();
+    finished.resolve();
+  };
+
+  const endQueuedTurns = (): void => {
+    for (const turn of runtime.queuedTurns.splice(0)) {
+      recordTurnEnd(options, turn.number, STOPPED_END, undefined);
+    }
   };
 
   const run = {
@@ -124,7 +139,10 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       }
 
       isQuiet = true;
+      isStopped = true;
       turnProcess?.kill();
+
+      return finished.promise;
     },
 
     abandon: () => {

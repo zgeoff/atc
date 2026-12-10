@@ -210,7 +210,7 @@ test('it queues input for a headless session behind its running turn', async () 
 
   invariant(runtime);
 
-  runtime.headlessRun = { stop: () => {}, abandon: () => {} };
+  runtime.headlessRun = { stop: () => Promise.resolve(), abandon: () => {} };
 
   const written = await ctx.input.writeSessionLine(session.id, 'run the linter', null);
 

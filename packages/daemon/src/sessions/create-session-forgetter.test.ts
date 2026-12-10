@@ -418,7 +418,7 @@ test('it stops the headless run of a session a kill ends', async () => {
 
   invariant(runtime);
 
-  const stop = mock<() => void>();
+  const stop = mock(() => Promise.resolve());
 
   runtime.headlessRun = { stop, abandon: () => {} };
 

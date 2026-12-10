@@ -210,7 +210,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
 
     // A kill of a headless session ends its running turn.
     if (session.mode === 'headless' && session.state === 'exited') {
-      runtime?.stopHeadlessRun();
+      void runtime?.stopHeadlessRun();
     }
 
     // A kill sets the session's wish to stop right after it ends the process, and an eject has

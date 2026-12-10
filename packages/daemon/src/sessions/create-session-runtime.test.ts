@@ -72,7 +72,7 @@ test('it leaves its resize and detect timers to fire when it stops only its head
 
   runtime.cancelResize = clock.schedule(resize, 20);
   runtime.cancelDetect = clock.schedule(detect, 20);
-  runtime.headlessRun = { stop: () => {}, abandon: () => {} };
+  runtime.headlessRun = { stop: () => Promise.resolve(), abandon: () => {} };
 
   runtime.stopHeadlessRun();
   clock.advance(20);
@@ -83,7 +83,7 @@ test('it leaves its resize and detect timers to fire when it stops only its head
 
 test('it abandons a live headless run on dispose, so the turn records no end', () => {
   const runtime = createSessionRuntime();
-  const stop = mock(() => {});
+  const stop = mock(() => Promise.resolve());
   const abandon = mock(() => {});
 
   runtime.headlessRun = { stop, abandon };
@@ -133,7 +133,7 @@ test('it releases each resource only once when disposed twice', () => {
   const resolveBoot = mock(() => {});
 
   runtime.screen = model;
-  runtime.headlessRun = { stop: () => {}, abandon: abandonHeadless };
+  runtime.headlessRun = { stop: () => Promise.resolve(), abandon: abandonHeadless };
   runtime.pendingEject = resolveEject;
   runtime.bootWaiter = resolveBoot;
 

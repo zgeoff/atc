@@ -125,7 +125,9 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
         requireSessionPluginDirs(manager, listed, manager.findAdapter(listed.agent));
       }
 
-      findRuntime(id)?.stopHeadlessRun();
+      // The terminal resumes the agent session that the turn's process holds, so it waits for
+      // that process to exit.
+      await findRuntime(id)?.stopHeadlessRun();
 
       const adopted = await manager.adoptTerminal(
         id,

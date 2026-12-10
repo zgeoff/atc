@@ -94,6 +94,25 @@ test('it exits a killed turn with no exit code and marks it killed', async () =>
   });
 });
 
+test('it keeps a killed turn running until the turn exits it, once killed exits are held', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.holdKilledExits();
+
+  const started = ctx.startTurn('first');
+
+  started.handle.kill();
+
+  const afterKill = await Promise.race([started.handle.exited, Promise.resolve('running')]);
+
+  ctx.stub.turns[0]?.exit(0);
+
+  expect({ afterKill, exit: await started.handle.exited }).toStrictEqual({
+    afterKill: 'running',
+    exit: { exitCode: 0 },
+  });
+});
+
 test('it throws from the next process start the error it was given', () => {
   const ctx = setupTest();
 

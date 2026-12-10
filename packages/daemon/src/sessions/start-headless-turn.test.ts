@@ -939,6 +939,75 @@ test('it ends the queued turns of a stopped session as stopped', async () => {
   });
 });
 
+test("it starts no second turn while a stopped turn's process still runs", async () => {
+  const ctx = await setupTest();
+
+  ctx.headless.holdKilledExits();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+  void runtime.stopHeadlessRun();
+  const second = ctx.startTurn(session.id, 'then this');
+
+  expect({ second, turns: ctx.headless.turns.length }).toStrictEqual({ second: false, turns: 1 });
+});
+
+test("it ends a turn queued while a stopped turn's process still runs as stopped, once the process exits", async () => {
+  const ctx = await setupTest();
+
+  ctx.headless.holdKilledExits();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const [turn] = ctx.headless.turns;
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(turn);
+  invariant(runtime);
+
+  const stopping = runtime.stopHeadlessRun();
+
+  runtime.queuedTurns.push({ number: 2, prompt: 'then this', isStored: true });
+  turn.exit(null);
+
+  await stopping;
+
+  expect({
+    last: ctx.recordTurnEvent.mock.lastCall?.[2],
+    queued: runtime.queuedTurns,
+  }).toStrictEqual({
+    last: {
+      kind: 'ended',
+      number: 2,
+      end: { kind: 'failed', reason: 'stopped', detail: 'the turn was stopped', usage: null },
+    },
+    queued: [],
+  });
+});
+
 test('it keeps a killed session exited when its turn ends after the kill', async () => {
   const ctx = await setupTest();
 

@@ -140,7 +140,7 @@ test("it runs a headless session's queued turns in order, each once the one befo
   const ends: (() => void)[] = [];
 
   ctx.startTurn.mockImplementation((_sessionID, _number, _prompt, onEnded) => {
-    runtime.headlessRun = { stop: () => {}, abandon: () => {} };
+    runtime.headlessRun = { stop: () => Promise.resolve(), abandon: () => {} };
 
     ends.push(onEnded);
 
@@ -179,7 +179,7 @@ test('it ends a headless turn that cannot start as failed, and runs the next one
 
   invariant(runtime);
 
-  runtime.headlessRun = { stop: () => {}, abandon: () => {} };
+  runtime.headlessRun = { stop: () => Promise.resolve(), abandon: () => {} };
 
   await ctx.turns.addTurn(session.id, 'first', null);
 
@@ -399,7 +399,7 @@ test("it leaves a headless session's queued turns to the stop of its own run", a
 
   invariant(runtime);
 
-  runtime.headlessRun = { stop: () => {}, abandon: () => {} };
+  runtime.headlessRun = { stop: () => Promise.resolve(), abandon: () => {} };
 
   await ctx.turns.addTurn(session.id, 'first', null);
 
@@ -461,7 +461,7 @@ test('it starts no headless turn whose store write is still pending when the tur
   const ends: (() => void)[] = [];
 
   ctx.startTurn.mockImplementation((_sessionID, _number, _prompt, onEnded) => {
-    runtime.headlessRun = { stop: () => {}, abandon: () => {} };
+    runtime.headlessRun = { stop: () => Promise.resolve(), abandon: () => {} };
 
     ends.push(onEnded);
 

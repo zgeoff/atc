@@ -36,6 +36,10 @@ interface StubHeadlessTurns {
 
   // The next turn's process start throws this error.
   readonly throwOnNextTurn: (error: Error) => void;
+
+  // A killed turn's process then runs on until its turn's exit, as a process that ignores the
+  // kill's signal does.
+  readonly holdKilledExits: () => void;
 }
 
 const READING_LINE = /^stub-reading (?<index>\d+)$/u;
@@ -47,6 +51,7 @@ export function buildStubHeadlessTurns(): StubHeadlessTurns {
   const planned: TurnRequest[] = [];
   let nextEnd: { end: TurnEnd; totals?: TurnUsage } | null = null;
   let nextError: Error | null = null;
+  let isKilledExitHeld = false;
 
   const getStarted = (index: number) => {
     started[index] ??= Promise.withResolvers<StubHeadlessTurn>();
@@ -129,7 +134,9 @@ export function buildStubHeadlessTurns(): StubHeadlessTurns {
       kill: () => {
         killed = true;
 
-        exit(null);
+        if (!isKilledExitHeld) {
+          exit(null);
+        }
       },
       exited: exited.promise,
     };
@@ -159,6 +166,9 @@ export function buildStubHeadlessTurns(): StubHeadlessTurns {
     },
     throwOnNextTurn: (error) => {
       nextError = error;
+    },
+    holdKilledExits: () => {
+      isKilledExitHeld = true;
     },
   };
 }

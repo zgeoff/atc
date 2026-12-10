@@ -270,7 +270,7 @@ test('it stops the headless run of a session it adopts', async () => {
 
   invariant(runtime);
 
-  const stop = mock<() => void>();
+  const stop = mock(() => Promise.resolve());
 
   runtime.headlessRun = { stop, abandon: () => {} };
 
@@ -489,6 +489,68 @@ test('it starts a terminal for a headless session whose turn ended, and lists it
     mode: 'pty',
     alive: true,
     state: 'working',
+  });
+});
+
+test("it plans the terminal of an adopted headless session only once its running turn's process has exited", async () => {
+  const headless = buildStubHeadlessTurns();
+  const adapter = buildStubHarnessAdapter();
+  const planSpawn = adapter.planSpawn;
+  const exitedAtTerminalPlan: boolean[] = [];
+  let isTurnExited = false;
+
+  invariant(planSpawn);
+
+  headless.holdKilledExits();
+
+  const ctx = await setupTest({
+    startProcess: headless.startProcess,
+    adapter: {
+      ...adapter,
+      headless: headless.headless,
+      planSpawn: (opts, session) => {
+        exitedAtTerminalPlan.push(isTurnExited);
+
+        return planSpawn(opts, session);
+      },
+    },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  exitedAtTerminalPlan.splice(0);
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const [run] = headless.turns;
+
+  invariant(run);
+
+  const adopting = ctx.handoff.adoptSession(session.id, 90, 28, null);
+
+  await expect(
+    waitFor(
+      () => {
+        expect(exitedAtTerminalPlan).not.toBeEmpty();
+      },
+      { timeoutMs: 200 },
+    ),
+  ).toReject();
+
+  isTurnExited = true;
+
+  run.exit(null);
+
+  expect({ adopted: await adopting, exitedAtTerminalPlan }).toStrictEqual({
+    adopted: 'ok',
+    exitedAtTerminalPlan: [true],
   });
 });
 
