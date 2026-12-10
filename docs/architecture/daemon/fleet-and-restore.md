@@ -1,11 +1,10 @@
 # Fleet and restore
 
-A session is data, not a process. Each agent CLI streams its transcript to disk as it works, so when
-the daemon stops and its local harnesses die with it, every session with a transcript can come back:
-the next daemon resumes each agent session from its transcript with the agent's own resume command.
-A headless session comes back with no terminal, and its next turn resumes the agent session. The
-fleet is the daemon's stored list of sessions that makes this possible, one row per session, and a
-restore is the step that turns those rows back into live sessions.
+Each agent CLI streams its transcript to disk as it works, so a session with a transcript outlives
+its process. When the daemon stops and its local harnesses die with it, the next daemon resumes each
+agent session from its transcript with the agent's own resume command. A headless session comes back
+with no terminal, and its next turn resumes the agent session. The fleet is the daemon's stored list
+of sessions, one row per session, and a restore turns those rows back into live sessions.
 
 [Sessions](./sessions.md) covers what a live session holds, and [restart](./restart.md) covers a
 deliberate daemon replacement that ends in a restore.
@@ -58,21 +57,21 @@ daemon first opened it, and a restore loads only this daemon's rows.
 
 A daemon restores the fleet itself once it is listening, unless the config turns that off, and a
 client can ask for a restore at any time. The daemon keeps one restore in flight: a request that
-arrives during one joins it and starts nothing. A request after the restore in flight finishes
-revives every session that died since and every session an earlier restore could not start a
-terminal for, and skips every other live one. A live session that resumed a row's agent session on
-another target does not stand for that row, because the fleet keeps a live row on each target, so
-the row still restores. A headless turn makes such a session live, so a later restore never starts a
+arrives during one joins it and starts nothing. Once that restore finishes, a later request revives
+every session that died since and every session an earlier restore could not start a terminal for.
+It skips every other live session. A live session that resumed a row's agent session on another
+target does not stand for that row, because the fleet keeps a live row on each target, so the row
+still restores. A headless turn makes such a session live, so a later restore never starts a
 terminal beside the turn.
 
 1. **Register every row.** Each row becomes a session without a terminal before any process starts,
    so every client lists the whole incoming fleet at once, marked "waiting to restore". A row whose
    session is still listed but dead revives that session in place instead of listing the id twice.
-   An exited row only registers, and stays exited until the owner revives it. Each turn of a row
-   that had no end when the daemon stopped is ended `failed` with `process_lost`. A row stored as
-   headless, because the session was spawned headless or ejected, registers headless with its output
-   schema and tools. The restore starts no turn and no terminal for that row, and its next submit
-   runs a headless turn.
+   An exited row only registers, and stays exited until the owner revives it. Each of the row's
+   turns that had not ended when the daemon stopped ends `failed` with `process_lost`. A row stored
+   as headless, because the session was spawned headless or ejected, registers headless with its
+   output schema and tools. The restore starts no turn and no terminal for that row, and the
+   session's next submit runs a headless turn.
 2. **Order the boots.** Top-level sessions boot before their sub-sessions, and within each group the
    session with the latest event in the trail boots first, so the sessions the owner was working in
    come back before long-idle ones.
@@ -109,7 +108,7 @@ terminal beside the turn.
 
      A restore that queues no terminal, such as one with only exited rows, logs the line at once,
      with the registered count alone.
-4. **Resume each agent.** The restore skips each session that step 1 registered headless. For every
+4. **Resume each agent.** The restore skips each session registered headless in step 1. For every
    other session, the adapter builds the resume command for the stored agent session id, and the
    session comes back under its stored atc session id, so a client that held the id before the
    restart reaches the same session after it. A terminal starts at a default size until the first

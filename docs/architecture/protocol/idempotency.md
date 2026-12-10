@@ -2,10 +2,9 @@
 
 A spawn, a message or a submit sent under an idempotency key takes effect at most once for that key.
 A caller whose answer never arrived, because its connection or the daemon dropped, can resend the
-request under the same key and get the first request's effect back instead of a second session or a
-second message. When the daemon cannot tell whether the first request ran, it answers
-`outcome_unknown` and never runs the request again, so a key never turns one intent into two
-effects.
+request under the same key and get the first request's effect back instead of a second session,
+message or turn. When the daemon cannot tell whether the first request ran, it answers
+`outcome_unknown` and never runs the request again.
 
 [The protocol](./protocol.md) covers the connection, and [MCP](../remote/mcp.md#reconnecting) covers
 the callers that resend under a key.
@@ -19,10 +18,10 @@ under its client id.
 
 The daemon records a key before it checks any param, together with a hash of the params as it parsed
 them, in a canonical form without the key itself, so a default spelled out or a field the daemon
-ignores leaves the hash unchanged. It also records the id it mints for the effect, the new
-session's, the new message's or the new turn's, before the effect runs. A refused request drops the
-key again, so a retry runs fresh. A key completes only after its effect is stored, so a completed
-spawn key always has a fleet row behind it.
+ignores leaves the hash unchanged. Before the effect runs, the daemon also records the id it mints
+for the new session, message or turn. A refused request drops the key again, so a retry runs fresh.
+A key completes only after its effect is stored, so a completed spawn key always has a fleet row
+behind it.
 
 A retry of a key the daemon holds is answered from the key and its params hash, without the params
 checked against the schema again:
@@ -32,7 +31,7 @@ checked against the schema again:
   descriptor the first spawn returned. A key completed after a crash has no stored descriptor
   ([After a crash](#after-a-crash)).
 - A completed message returns the message id with the message's current status.
-- A completed submit returns the number of the turn it queued, and types nothing.
+- A completed submit returns the number of the turn it queued, without typing the line again.
 - A request the daemon may or may not have run is `outcome_unknown`, with the effect's id in the
   error's data, and the daemon never runs it again under that key. The caller checks the session or
   message and retries under a new key.
@@ -55,9 +54,9 @@ error holds, kill it if it still runs, and spawn again under a new key. No atc c
 ## After a crash
 
 A daemon that stops mid-request leaves its key in progress. At start, before it serves a request,
-the next daemon marks every such key `outcome_unknown`, then completes each one whose effect it can
-see: a spawn key whose session has a fleet row, a message key whose message row exists, and a submit
-key whose turn row exists. A spawn key completed this way has no stored answer, so a retry gets
+the next daemon marks every such key `outcome_unknown`, then completes each key whose effect is
+stored: a spawn key with a fleet row for its session, a message key with a stored message, and a
+submit key with a stored turn. A spawn key completed this way has no stored answer, so a retry gets
 `no_such_session` with the effect's id until a fleet restore lists the session, and the session's
 descriptor after that.
 

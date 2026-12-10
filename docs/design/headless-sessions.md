@@ -411,8 +411,8 @@ boxxy's worker port is the case this design is built for:
 - A Claude result with subtype `success` and `is_error: true` ends the turn `failed` with
   `agent_error`.
 - The daemon refuses an `outputSchema` that is not a JSON Schema draft-07 object, with `bad_args`.
-  The CLI exits before any result on draft 2020-12 or a top-level union, so a program with a union
-  of outcomes wraps it in one property of an object, and reads `output` back through that property.
+  The CLI exits before any result on draft 2020-12 or a top-level union, so wrap a union of outcomes
+  in one property of an object, and read `output` back through that property.
 - A daemon restart ends every unfinished turn, running or queued, `process_lost`. Restore brings a
   headless session back as headless, with no terminal, and starts no turn; the next submit resumes
   the agent session.

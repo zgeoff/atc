@@ -333,23 +333,24 @@ usage, or `failed`, with one of these reasons:
 - `usage_limit`: the account reached its usage limit;
 - `no_result`: the stream stopped without a result;
 - `stopped`: a stop or a kill ended the turn;
-- `process_lost`: the turn never finished in a live process: the daemon stopped while the turn ran
-  or waited in the queue, the session could not start it, or its line never reached the terminal.
+- `process_lost`: the turn never finished in a live process, because the daemon stopped while the
+  turn ran or waited in the queue, the session could not start it, or its line never reached the
+  terminal.
 
 The daemon numbers a session's turns from 1, in the order they arrive, and stores each turn in the
 `turns` table. A submit to a headless session while a turn runs queues its own turn, and the queued
 turns run one at a time, in order. A stop or a kill ends the running turn and every queued one
-`failed` with `stopped`. A terminal session whose adapter reports turns, such as Claude Code,
-numbers its turns the same way: a submit stores its turn before it types the line, the agent's
-prompt hook starts it, and the agent's stop or failure hook ends it.
+`failed` with `stopped`. The daemon numbers a terminal session's turns the same way when its adapter
+reports turns, as Claude Code's does. A submit stores its turn before it types the line, the agent's
+prompt hook starts the turn, and the agent's stop or failure hook ends it.
 
 Each turn ends once. The store writes the turn's end, its trail event and a `turn.ended` event in
 one transaction, and writes nothing for a second end of the same turn; the daemon logs and ignores
 any later end the run reports. When the daemon dies before that transaction commits, or the
 transaction fails, the turn stays unfinished, so the next restore ends it `failed` with
-`process_lost`. A keyed submit stores its turn's number under the key's effect ref in the same write
-that queues the turn, so a resend under the key answers that turn and queues no second one. A
-resumed agent session reports usage totals that cover its earlier turns, so the daemon keeps the
-totals of the session's last result in its fleet row, and the runner subtracts them from the next
-result. After a conversation reset, such as `/clear`, the totals start again from zero, so the
-runner subtracts nothing from the next result.
+`process_lost`. A keyed submit stores its turn's number with the key, in the same write that queues
+the turn, so a resend under the key answers that turn and queues no second one. A resumed agent
+session reports usage totals that cover its earlier turns, so the daemon keeps the totals of the
+session's last result in its fleet row, and the runner subtracts them from the next result. After a
+conversation reset, such as `/clear`, the totals start again from zero, so the runner subtracts
+nothing from the next result.
