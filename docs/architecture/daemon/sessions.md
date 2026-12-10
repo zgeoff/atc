@@ -336,6 +336,9 @@ turn starts once the previous turn's process has exited. Claude's capability wri
 settings file and the `atc-bridge` mod when it plans its first local turn, through the same writers
 as Claude's terminal launch.
 
+[Agent integration](../agents/agent-integration.md) covers what each agent's turn sets up, such as
+the Codex home of a session's own.
+
 Before each turn on a remote host, the daemon readies the host through the guest setup that a
 terminal launch there uses, as an adopt does. Claude's plan for that turn wraps its command in the
 guest's terminal launch, so it signs in the same way, and carries the settings file and the mod in
