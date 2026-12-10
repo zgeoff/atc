@@ -1,8 +1,12 @@
 import { readCleanEnv } from '@atc/config';
 import type { ProcessHandle, ProcessSpec } from '@atc/plugin-api';
+import type { Clock } from '@zgeoff/std';
 import { findProgramPath } from './find-program-path';
 
-export function startLocalProcess(spec: ProcessSpec): ProcessHandle {
+export function startLocalProcess(
+  spec: ProcessSpec,
+  clock: Pick<Clock, 'schedule'>,
+): ProcessHandle {
   const env = readCleanEnv(spec.env, spec.withheldEnv);
   const bin = findProgramPath(spec.bin, env, spec.cwd);
 
@@ -49,7 +53,7 @@ export function startLocalProcess(spec: ProcessSpec): ProcessHandle {
     kill: () => {
       subprocess.kill();
     },
-    exited: waitForExit(subprocess, output, reading),
+    exited: waitForExit(subprocess, output, reading, clock),
   };
 }
 
@@ -92,16 +96,17 @@ async function waitForExit(
   subprocess: Pick<Bun.Subprocess, 'exited' | 'exitCode'>,
   output: OutputReader,
   reading: Promise<void>,
+  clock: Pick<Clock, 'schedule'>,
 ): Promise<{ exitCode: number | null }> {
   await subprocess.exited;
 
-  const drain = setTimeout(() => {
+  const cancelDrain = clock.schedule(() => {
     void output.cancel();
   }, DRAIN_AFTER_EXIT_MS);
 
   await reading;
 
-  clearTimeout(drain);
+  cancelDrain();
 
   return { exitCode: subprocess.exitCode };
 }

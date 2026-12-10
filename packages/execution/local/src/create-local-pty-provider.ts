@@ -130,7 +130,7 @@ export function createLocalPTYProvider(
       };
     },
 
-    startProcess: startLocalProcess,
+    startProcess: (spec) => startLocalProcess(spec, clock),
 
     // Options the host passes to GNU tar through `TAR_OPTIONS` are ignored,
     // since one could leave tracked files out of the unpacked checkout.
