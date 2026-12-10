@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { join } from 'node:path';
+import { PROMPT_PREVIEW_LENGTH } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
 import { createStateStore } from '@atc/store';
 import type { TurnRecord } from '@atc/store';
@@ -276,6 +277,31 @@ test("it starts a terminal's queued turn when the agent reports its prompt with 
       null,
       { kind: 'started', number: 1, prompt: 'fix the build\r\nthen run the tests  ' },
     ],
+  ]);
+});
+
+test("it starts a terminal's queued turn when the agent reports only the first characters of its long prompt", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const prompt = `rename the parser module and update every import of it ${'across the repo '.repeat(4)}`;
+
+  await ctx.turns.addTurn(session.id, prompt, null);
+
+  ctx.turns.applyTerminalEvent(session.id, {
+    kind: 'working',
+    message: prompt.slice(0, PROMPT_PREVIEW_LENGTH),
+  });
+
+  expect(ctx.recordTurn.mock.calls).toStrictEqual([
+    [session.id, null, { kind: 'started', number: 1, prompt }],
   ]);
 });
 

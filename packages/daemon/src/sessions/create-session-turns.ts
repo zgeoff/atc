@@ -1,4 +1,4 @@
-import { buildUnmarkedText } from '@atc/plugin-api';
+import { PROMPT_PREVIEW_LENGTH, buildUnmarkedText } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
 import type { StateStore, TurnRecord } from '@atc/store';
 import type { SessionID, TurnEnd } from '@atcx/contract';
@@ -116,9 +116,17 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
     }
 
     // A person can type a prompt before a submitted line reaches the agent, so only the queued
-    // turn whose prompt the agent reports starts here.
+    // turn whose prompt the agent reports starts here. The agent's hook reports a long prompt's
+    // first characters only.
     const reported = buildPromptKey(prompt);
-    const index = runtime.queuedTurns.findIndex((turn) => buildPromptKey(turn.prompt) === reported);
+    const isCut = prompt.length >= PROMPT_PREVIEW_LENGTH;
+
+    const index = runtime.queuedTurns.findIndex((turn) => {
+      const key = buildPromptKey(turn.prompt);
+
+      return key === reported || (isCut && key.startsWith(reported));
+    });
+
     const queued = index === -1 ? undefined : runtime.queuedTurns.splice(index, 1)[0];
     const number = queued?.number ?? (session.lastTurn ?? 0) + 1;
 
