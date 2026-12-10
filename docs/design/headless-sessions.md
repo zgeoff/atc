@@ -81,9 +81,9 @@ readonly turn?: number; // the turn the call started, when the adapter reports t
 - The daemon refuses `mode: 'headless'` with `unsupported_operation` when the agent's adapter has no
   headless capability or the target lacks the `headless` capability. The error's `problem` names
   which.
-- The daemon refuses `outputSchema` on a `pty` spawn with `invalid_params`. Only a headless turn
-  ends in a result a schema can check: Claude's `--json-schema` works only with `--print`, and
-  Codex's `--output-schema` only on `exec`.
+- The daemon refuses `outputSchema` on a `pty` spawn with `bad_args`, atc's code for bad params.
+  Only a headless turn ends in a result a schema can check: Claude's `--json-schema` works only with
+  `--print`, and Codex's `--output-schema` only on `exec`.
 - Each adapter maps `tools` to its harness, such as Claude's `--tools`. An adapter whose harness has
   no tool inventory, such as Codex, refuses a spawn that sets `tools`, with `unsupported_operation`.
   Tool names are the harness's own, such as Claude's `Bash` and Grok's `run_terminal_cmd`, and the
@@ -410,10 +410,9 @@ boxxy's worker port is the case this design is built for:
   pi host takes the change in `pi.usage` across the turn.
 - A Claude result with subtype `success` and `is_error: true` ends the turn `failed` with
   `agent_error`.
-- The daemon refuses an `outputSchema` that is not a JSON Schema draft-07 object, with
-  `invalid_params`. The CLI exits before any result on draft 2020-12 or a top-level union, so a
-  program with a union of outcomes wraps it in one property of an object, and reads `output` back
-  through that property.
+- The daemon refuses an `outputSchema` that is not a JSON Schema draft-07 object, with `bad_args`.
+  The CLI exits before any result on draft 2020-12 or a top-level union, so a program with a union
+  of outcomes wraps it in one property of an object, and reads `output` back through that property.
 - A daemon restart ends every unfinished turn, running or queued, `process_lost`. Restore brings a
   headless session back as headless, with no terminal, and starts no turn; the next submit resumes
   the agent session.

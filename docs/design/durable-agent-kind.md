@@ -70,9 +70,9 @@ Part 3 can ship after part 1, in either order with part 2.
   takes only `mode: 'headless'` spawns, on a target whose provider has `startProcess` and `relay`.
 - The model is `<provider>/<model id>` from pi-ai's catalog, in the entry's or the spawn's `model`,
   as [the model and effort](./headless-sessions.md#the-model-and-effort) says. pi has no default
-  model, so the `pi` adapter refuses a spawn when neither sets one, with `invalid_params`. `effort`
-  sets pi's thinking level: `off`, `low`, `medium`, `high` or `xhigh`. The agent list's
-  `spawnOptions` reports both as supported for `pi`.
+  model, so the `pi` adapter refuses a spawn when neither sets one, with `bad_args`. `effort` sets
+  pi's thinking level: `off`, `low`, `medium`, `high` or `xhigh`. The agent list's `spawnOptions`
+  reports both as supported for `pi`.
 - The host takes three providers. The `pi` adapter picks the variable from the selected profile's
   host and header, and sets its value itself, as atc does for every placeholder; an entry sets no
   `placeholderEnv`:
