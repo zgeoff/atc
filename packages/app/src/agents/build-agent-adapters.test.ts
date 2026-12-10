@@ -97,8 +97,8 @@ test('it builds two claude adapters with distinct ids and spawn plans from one r
     'expected two claude adapters',
   );
 
-  const firstPlan = first.planSpawn({ prompt: '', resume: false });
-  const secondPlan = second.planSpawn({ prompt: '', resume: false });
+  const firstPlan = first.planSpawn?.({ prompt: '', resume: false });
+  const secondPlan = second.planSpawn?.({ prompt: '', resume: false });
 
   expect(first.id).toBe('claude');
   expect(second.id).toBe('claude-b');
@@ -153,7 +153,7 @@ test('it hands a gateway entry the settings folder, home and mod folder it is gi
 
   invariant(gateway?.profile?.kind === 'gateway', 'expected a gateway adapter');
 
-  const plan = gateway.planSpawn({ prompt: '', resume: false });
+  const plan = gateway.planSpawn?.({ prompt: '', resume: false });
   const settingsPath = buildHookSettingsPath(join(ctx.directory, 'state'), 'zai');
   const settings: unknown = JSON.parse(readFileSync(settingsPath, 'utf8'));
 

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { parseConfig } from '@atc/config';
 import { getAgentEntry } from '@atc/config/test-utils/get-agent-entry';
 import { buildAgentEnvFilePath, buildHostFiles } from '@atc/plugin-api';
+import { buildMockTurnRequest } from '@atc/plugin-api/test-utils/build-mock-turn-request';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { createStubBin } from '@zgeoff/testing/bin';
@@ -479,11 +480,13 @@ test("it plans a headless turn with the entry's args, in a home that links the a
 
   invariant(adapter.headless !== null);
 
-  const plan = adapter.headless.planTurn({
-    cwd: '/work/widgets',
-    prompt: 'keep going',
-    directory: '/state/sessions/s-1',
-  });
+  const plan = adapter.headless.planTurn(
+    buildMockTurnRequest({
+      cwd: '/work/widgets',
+      prompt: 'keep going',
+      directory: '/state/sessions/s-1',
+    }),
+  );
 
   expect(plan).toStrictEqual({
     bin: 'sh',

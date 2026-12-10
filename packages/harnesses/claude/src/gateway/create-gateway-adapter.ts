@@ -10,7 +10,6 @@ import {
   toShellArg,
 } from '@atc/core';
 import type {
-  AgentAdapter,
   AgentProfile,
   AuthSelection,
   GuestPaths,
@@ -21,6 +20,7 @@ import type {
   ProjectSettingsCheck,
   ScreenMenu,
   SpawnOptions,
+  TerminalAgentAdapter,
   TerminalInputModes,
 } from '@atc/plugin-api';
 import {
@@ -67,7 +67,7 @@ import { parseClaudeTranscriptLine } from '../transcript/parse-claude-transcript
 import type { ClaudeGuestCommand } from '../types';
 import { buildGatewaySpawnOptions } from './build-gateway-spawn-options';
 
-export interface GatewayAdapter extends AgentAdapter {
+export interface GatewayAdapter extends TerminalAgentAdapter {
   readonly parseTranscriptLine: (line: string) => TranscriptRow | null;
 
   readonly planLineInput: (text: string, modes: TerminalInputModes) => readonly LineInputStep[];

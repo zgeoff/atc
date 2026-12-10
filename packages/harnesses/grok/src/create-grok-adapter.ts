@@ -4,7 +4,6 @@ import { buildAgentDefaults } from '@atc/config';
 import { resolveAgentHome, stateDir } from '@atc/config/host';
 import type { AgentID } from '@atc/core';
 import type {
-  AgentAdapter,
   AgentDefaults,
   AgentHomeLocation,
   AgentProfile,
@@ -14,6 +13,7 @@ import type {
   SpawnOptionSpecs,
   SpawnOptions,
   SpawnPlan,
+  TerminalAgentAdapter,
   TerminalInputModes,
 } from '@atc/plugin-api';
 import {
@@ -36,7 +36,7 @@ import { loadGrokName } from './load-grok-name';
 import { planGrokHookEvents } from './plan-grok-hook-events';
 import { findGrokMenu } from './screen/find-grok-menu';
 
-export interface GrokAdapter extends AgentAdapter {
+export interface GrokAdapter extends TerminalAgentAdapter {
   readonly hookAgent: AgentID;
   readonly profile: AgentProfile;
 

@@ -6,6 +6,7 @@ import { getAgentEntry } from '@atc/config/test-utils/get-agent-entry';
 import { isRecord } from '@atc/core';
 import { KEYS } from '@atc/core/test-utils/keys';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
+import { buildMockTurnRequest } from '@atc/plugin-api/test-utils/build-mock-turn-request';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { updateEnv } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -117,11 +118,13 @@ test("it runs a headless turn through the gateway's binary and settings file und
     },
   );
 
-  const plan = adapter.headless?.planTurn({
-    cwd: '/tmp',
-    directory: '/state/sessions/s1',
-    prompt: 'go',
-  });
+  const plan = adapter.headless?.planTurn(
+    buildMockTurnRequest({
+      cwd: '/tmp',
+      directory: '/state/sessions/s1',
+      prompt: 'go',
+    }),
+  );
 
   expect(plan).toStrictEqual({
     bin: '/opt/zai/bin/claude',
@@ -259,11 +262,13 @@ test("it runs a headless turn under the permission mode the gateway's settings d
     },
   );
 
-  const plan = adapter.headless?.planTurn({
-    cwd: '/tmp',
-    directory: '/state/sessions/s1',
-    prompt: 'go',
-  });
+  const plan = adapter.headless?.planTurn(
+    buildMockTurnRequest({
+      cwd: '/tmp',
+      directory: '/state/sessions/s1',
+      prompt: 'go',
+    }),
+  );
 
   expect(plan).toStrictEqual({
     bin: 'claude',
@@ -306,11 +311,13 @@ test("it runs a headless turn under a gateway's explicit permission-mode argumen
     },
   );
 
-  const plan = adapter.headless?.planTurn({
-    cwd: '/tmp',
-    directory: '/state/sessions/s1',
-    prompt: 'go',
-  });
+  const plan = adapter.headless?.planTurn(
+    buildMockTurnRequest({
+      cwd: '/tmp',
+      directory: '/state/sessions/s1',
+      prompt: 'go',
+    }),
+  );
 
   expect(plan).toStrictEqual({
     bin: 'claude',
@@ -492,12 +499,14 @@ test("it runs a headless turn with a gateway's configured plugin folders before 
     },
   );
 
-  const plan = adapter.headless?.planTurn({
-    cwd: '/tmp',
-    directory: '/state/sessions/s1',
-    prompt: 'go',
-    pluginDirs: ['/srv/plugins/extra'],
-  });
+  const plan = adapter.headless?.planTurn(
+    buildMockTurnRequest({
+      cwd: '/tmp',
+      directory: '/state/sessions/s1',
+      prompt: 'go',
+      pluginDirs: ['/srv/plugins/extra'],
+    }),
+  );
 
   expect(plan).toStrictEqual({
     bin: '/opt/zai/bin/claude',
@@ -549,11 +558,13 @@ test("it runs a headless turn with the gateway's settings file, its permission h
     },
   );
 
-  const plan = adapter.headless?.planTurn({
-    cwd: '/tmp',
-    directory: '/state/sessions/s1',
-    prompt: 'go',
-  });
+  const plan = adapter.headless?.planTurn(
+    buildMockTurnRequest({
+      cwd: '/tmp',
+      directory: '/state/sessions/s1',
+      prompt: 'go',
+    }),
+  );
 
   const settings: unknown = JSON.parse(
     readFileSync(join(ctx.directory, 'state', 'hook-settings-manual-hook.json'), 'utf8'),
@@ -827,16 +838,18 @@ test("it runs a headless turn of a gateway with auth on a guest through the gues
     buildMockHostServices(),
   );
 
-  const plan = adapter.headless?.planTurn({
-    cwd: '/work/widgets',
-    directory: '/tmp/atc/sessions/s1',
-    guest: {
-      atc: '/opt/atc/bin/atc',
+  const plan = adapter.headless?.planTurn(
+    buildMockTurnRequest({
+      cwd: '/work/widgets',
       directory: '/tmp/atc/sessions/s1',
-      auth: { revision: 1, env: { ANTHROPIC_AUTH_TOKEN: 'broker-placeholder' }, profileEnv: {} },
-    },
-    prompt: 'go',
-  });
+      guest: {
+        atc: '/opt/atc/bin/atc',
+        directory: '/tmp/atc/sessions/s1',
+        auth: { revision: 1, env: { ANTHROPIC_AUTH_TOKEN: 'broker-placeholder' }, profileEnv: {} },
+      },
+      prompt: 'go',
+    }),
+  );
 
   invariant(plan !== undefined, 'expected a headless capability');
 
@@ -902,16 +915,18 @@ test("it runs a guest headless turn of a gateway with auth under the permission 
     buildMockHostServices(),
   );
 
-  const plan = adapter.headless?.planTurn({
-    cwd: '/work/widgets',
-    directory: '/tmp/atc/sessions/s1',
-    guest: {
-      atc: '/opt/atc/bin/atc',
+  const plan = adapter.headless?.planTurn(
+    buildMockTurnRequest({
+      cwd: '/work/widgets',
       directory: '/tmp/atc/sessions/s1',
-      auth: { revision: 1, env: { ANTHROPIC_AUTH_TOKEN: 'broker-placeholder' }, profileEnv: {} },
-    },
-    prompt: 'go',
-  });
+      guest: {
+        atc: '/opt/atc/bin/atc',
+        directory: '/tmp/atc/sessions/s1',
+        auth: { revision: 1, env: { ANTHROPIC_AUTH_TOKEN: 'broker-placeholder' }, profileEnv: {} },
+      },
+      prompt: 'go',
+    }),
+  );
 
   invariant(plan !== undefined, 'expected a headless capability');
 
@@ -1146,11 +1161,13 @@ test("it runs a headless turn of a gateway with auth and a credential helper thr
     },
   );
 
-  const plan = adapter.headless?.planTurn({
-    cwd: '/tmp',
-    directory: '/state/sessions/s1',
-    prompt: 'go',
-  });
+  const plan = adapter.headless?.planTurn(
+    buildMockTurnRequest({
+      cwd: '/tmp',
+      directory: '/state/sessions/s1',
+      prompt: 'go',
+    }),
+  );
 
   expect(plan).toStrictEqual({
     bin: 'claude',

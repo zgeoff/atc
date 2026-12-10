@@ -370,6 +370,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
     revival.stop();
     manager.detachAll();
 
+    await Promise.all((opts.sessionStores ?? []).map((sessionStore) => sessionStore.close()));
+
     await Promise.all(
       targets.flatMap((target) => {
         const disposed = target.provider?.dispose();

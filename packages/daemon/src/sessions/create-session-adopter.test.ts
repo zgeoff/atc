@@ -165,6 +165,35 @@ test('it never revives a restored entry whose agent id is unregistered as anothe
   expect(adopted).toBeNull();
 });
 
+test('it refuses to adopt the session of an agent with no terminal into one', async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  ctx.registry.replaceAdapters([{ ...buildStubHarnessAdapter({ id: 'turner' }), planSpawn: null }]);
+
+  const session = buildMockSession({
+    id: toSessionID('s-t-1'),
+    name: 'turns only',
+    cwd: ctx.directory,
+    mode: 'headless',
+    state: 'idle',
+    agentSessionID: toAgentSessionID('t-1'),
+    agent: 'turner',
+    target: 'local',
+    targetIdentity: 'local-pty:test',
+  });
+
+  ctx.registry.sessions.push(session);
+
+  expect(ctx.adopter.adoptTerminal(session.id, 80, 24)).rejects.toMatchObject({
+    code: 'unsupported_operation',
+    data: { problem: 'agent_not_terminal' },
+  });
+});
+
 test("it tags the harness of a resumed local session with its ID after the daemon's resource attributes", async () => {
   updateEnv('OTEL_RESOURCE_ATTRIBUTES', 'service.namespace=lab');
 

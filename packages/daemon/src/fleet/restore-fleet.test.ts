@@ -554,7 +554,10 @@ test('it restores two crossed resumes with the earlier one top-level and the lat
 test('it starts no terminal for a session whose headless turn the restore ended as lost, and its next turn runs headless', async () => {
   const ctx = await setupTest();
 
-  const planSpawn = mock<AgentAdapter['planSpawn']>(() => ({ bin: 'sleep', args: ['30'] }));
+  const planSpawn = mock<NonNullable<AgentAdapter['planSpawn']>>(() => ({
+    bin: 'sleep',
+    args: ['30'],
+  }));
 
   const manager = createSessionManager({
     legacyBrokerPlaceholders: [],
@@ -713,7 +716,7 @@ test('it records the end of a lost headless turn once across two restarts', asyn
 test('it starts no terminal on a later restore for a session an earlier restore left without one that now runs a headless turn', async () => {
   const ctx = await setupTest();
 
-  const planSpawn = mock<AgentAdapter['planSpawn']>(() => ({
+  const planSpawn = mock<NonNullable<AgentAdapter['planSpawn']>>(() => ({
     bin: 'sleep',
     args: ['30'],
   })).mockImplementationOnce(() => {
@@ -791,7 +794,7 @@ test('it starts no terminal on a later restore for a session an earlier restore 
 test('it revives on a later restore a session an earlier restore left without a terminal whose headless turn failed to start', async () => {
   const ctx = await setupTest();
 
-  const planSpawn = mock<AgentAdapter['planSpawn']>(() => ({
+  const planSpawn = mock<NonNullable<AgentAdapter['planSpawn']>>(() => ({
     bin: 'sleep',
     args: ['30'],
   })).mockImplementationOnce(() => {
@@ -889,7 +892,7 @@ test("it keeps a session an earlier restore left without a terminal marked unres
     ],
   });
 
-  const planSpawn = mock<AgentAdapter['planSpawn']>(() => {
+  const planSpawn = mock<NonNullable<AgentAdapter['planSpawn']>>(() => {
     throw new Error('the agent CLI is missing');
   });
 
@@ -953,7 +956,7 @@ test("it keeps a session an earlier restore left without a terminal marked unres
 test('it starts no terminal for a queued session whose headless turn starts while the restore waits on an earlier session', async () => {
   const ctx = await setupTest();
 
-  const planSpawn = mock<AgentAdapter['planSpawn']>(() => ({
+  const planSpawn = mock<NonNullable<AgentAdapter['planSpawn']>>(() => ({
     bin: 'sleep',
     args: ['30'],
   }));

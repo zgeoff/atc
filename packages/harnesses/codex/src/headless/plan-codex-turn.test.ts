@@ -1,13 +1,18 @@
 import { expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { buildMockTurnRequest } from '@atc/plugin-api/test-utils/build-mock-turn-request';
 import { toAgentSessionID } from '@atcx/contract';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { planCodexTurn } from './plan-codex-turn';
 
 test('it plans a first turn as codex exec with a JSON stream, the prompt on stdin, and a home of the session its own', () => {
   const plan = planCodexTurn(
-    { cwd: '/work/widgets', directory: '/state/sessions/s1', prompt: 'Fix the parser test.' },
+    buildMockTurnRequest({
+      cwd: '/work/widgets',
+      directory: '/state/sessions/s1',
+      prompt: 'Fix the parser test.',
+    }),
     {
       codexBin: 'codex',
       args: [],
@@ -42,14 +47,14 @@ test("it plans a resumed turn with the thread, the schema file, the spawn's mode
   const schema = { type: 'object', properties: { fixed: { type: 'boolean' } } };
 
   const plan = planCodexTurn(
-    {
+    buildMockTurnRequest({
       cwd: '/work/widgets',
       directory: '/state/sessions/s1',
       prompt: 'keep going',
       resume: toAgentSessionID('0c1d2e3f-4a5b-4c6d-8e9f-a0b1c2d3e4f5'),
       outputSchema: schema,
       model: 'gpt-5.5-codex',
-    },
+    }),
     {
       codexBin: '/opt/codex/bin/codex',
       args: [],
@@ -82,7 +87,7 @@ test("it plans a resumed turn with the thread, the schema file, the spawn's mode
 
 test("it plans a turn with the entry's model and its bypass of approvals and the sandbox", () => {
   const plan = planCodexTurn(
-    { cwd: '/work/widgets', directory: '/state/sessions/s1', prompt: 'go' },
+    buildMockTurnRequest({ cwd: '/work/widgets', directory: '/state/sessions/s1', prompt: 'go' }),
     {
       codexBin: 'codex',
       args: [],
@@ -112,14 +117,14 @@ test("it plans a turn with the session's effort and its default permission mode 
   writeFileSync(join(skill, 'SKILL.md'), 'Write the notes.\n');
 
   const plan = planCodexTurn(
-    {
+    buildMockTurnRequest({
       cwd: '/work/widgets',
       directory: '/state/sessions/s1',
       prompt: 'go',
       effort: 'high',
       permissionMode: 'default',
       skills: [skill],
-    },
+    }),
     {
       codexBin: 'codex',
       args: [],

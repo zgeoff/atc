@@ -5,6 +5,7 @@ import type {
   GuestPaths,
   HarnessSpec,
   SpawnOptions,
+  SpawnPlan,
 } from '@atc/plugin-api';
 import { findHostBroker, getHostCredentials } from '@atc/plugin-api';
 import type { FleetStore, RuntimeAuthBinding } from '@atc/store';
@@ -110,6 +111,8 @@ interface AuthSetupDeps {
   readonly callbacks: Pick<SessionCallbacks, 'onEvent' | 'log' | 'findAuthBinder'>;
   readonly legacyBrokerPlaceholders: readonly string[];
 }
+
+const NO_TERMINAL_PLAN: SpawnPlan = { bin: '', args: [] };
 
 export function createAuthSetup(deps: AuthSetupDeps): AuthSetup {
   const registry = deps.registry;
@@ -341,7 +344,8 @@ export function createAuthSetup(deps: AuthSetupDeps): AuthSetup {
           timer,
         });
 
-        const local = adapter.planSpawn(options, id);
+        // A headless spawn starts no terminal, so an adapter with no terminal plans an empty one.
+        const local = adapter.planSpawn?.(options, id) ?? NO_TERMINAL_PLAN;
 
         if (local.scratch !== undefined && adapter.trustLocalScratch !== undefined) {
           const trust = adapter.trustLocalScratch.bind(adapter);

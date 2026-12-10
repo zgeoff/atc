@@ -120,6 +120,43 @@ test.each([
   },
 );
 
+test('it lists an agent with no terminal as spawnable on its targets, with no terminal spawn', () => {
+  const adapter = buildMockAgentAdapter({
+    id: 'turner',
+    planSpawn: null,
+    profile: {
+      label: 'Turner',
+      kind: 'claude',
+      bin: 'turner',
+      models: null,
+      spawnOptions: {
+        model: {
+          supported: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+        },
+        effort: {
+          supported: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+        },
+      },
+    },
+  });
+
+  const [listed] = buildAgentList([adapter], () => true, [
+    { id: 'local', remote: false, credentials: { kind: 'none' as const } },
+  ]);
+
+  expect(listed).toMatchObject({ spawnTargets: ['local'], capabilities: { spawn: false } });
+});
+
 test('it lists an agent whose binary is missing as spawnable only on a remote target', () => {
   const adapter = buildMockAgentAdapter({
     id: 'claude',

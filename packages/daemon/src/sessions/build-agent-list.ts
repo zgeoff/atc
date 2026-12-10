@@ -105,7 +105,8 @@ export function buildAgentList(
       brokerRequired,
       spawnTargets,
       capabilities: {
-        spawn: spawnable,
+        // a terminal spawn, which the TUI's picker offers
+        spawn: spawnable && adapter.planSpawn !== null,
         readTranscript: adapter.parseTranscriptLine !== undefined,
         message: adapter.takesMessages,
 

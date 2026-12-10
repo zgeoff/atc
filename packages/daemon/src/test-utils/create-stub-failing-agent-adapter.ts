@@ -1,5 +1,5 @@
 import { closeSync, constants, openSync, readSync } from 'node:fs';
-import type { AgentAdapter } from '@atc/plugin-api';
+import type { TerminalAgentAdapter } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { run } from '@zgeoff/testing/process';
 
@@ -31,7 +31,7 @@ export async function createStubFailingAgentAdapter(config: FailingAgentAdapterC
     await createPipe(config.ready.path);
   }
 
-  const adapter: AgentAdapter = {
+  const adapter: TerminalAgentAdapter = {
     ...buildMockAgentAdapter(),
     planSpawn: () => {
       planned += 1;

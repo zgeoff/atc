@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { TurnReading } from '@atc/plugin-api';
+import { buildMockTurnRequest } from '@atc/plugin-api/test-utils/build-mock-turn-request';
 import { buildStubHeadlessTurns } from './build-stub-headless-turns';
 
 function setupTest() {
@@ -8,7 +9,12 @@ function setupTest() {
   return {
     stub,
     startTurn: (prompt: string) => {
-      const request = { cwd: '/work/a', directory: '/state/sessions/s1', prompt };
+      const request = buildMockTurnRequest({
+        cwd: '/work/a',
+        directory: '/state/sessions/s1',
+        prompt,
+      });
+
       const plan = stub.headless.planTurn(request);
 
       const handle = stub.startProcess({
@@ -33,7 +39,7 @@ test('it records each turn with its request and process spec', () => {
 
   expect(ctx.stub.turns.map((turn) => [turn.request, turn.spec])).toStrictEqual([
     [
-      { cwd: '/work/a', directory: '/state/sessions/s1', prompt: 'first' },
+      buildMockTurnRequest({ cwd: '/work/a', directory: '/state/sessions/s1', prompt: 'first' }),
       {
         host: 's1',
         bin: 'stub-harness',
@@ -153,7 +159,8 @@ test('it plans each later turn with the files it was given', () => {
   ctx.stub.planFiles({ 'schema.json': '{}' });
 
   expect(
-    ctx.stub.headless.planTurn({ cwd: '/work/a', directory: '/state/sessions/s1', prompt: 'first' })
-      .files,
+    ctx.stub.headless.planTurn(
+      buildMockTurnRequest({ cwd: '/work/a', directory: '/state/sessions/s1', prompt: 'first' }),
+    ).files,
   ).toStrictEqual({ 'schema.json': '{}' });
 });

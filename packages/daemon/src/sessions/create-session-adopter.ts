@@ -228,6 +228,14 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
       return null;
     }
 
+    if (adapter.planSpawn === null) {
+      throw new AtcError(
+        'unsupported_operation',
+        `agent '${adapter.id}' has no terminal, so atc can't adopt its session into one`,
+        { agent: adapter.id, problem: 'agent_not_terminal' },
+      );
+    }
+
     const provider = registry.requireExecution(session, 'spawn').provider;
 
     // the config's folders may have changed since the spawn, so a revive

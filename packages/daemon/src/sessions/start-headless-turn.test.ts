@@ -251,6 +251,11 @@ test("it plans a turn that resumes the session's agent session, and starts its p
   ).toStrictEqual([
     {
       request: {
+        session: session.id,
+        turn: 1,
+        turnToken: expect.toBeString(),
+        previousFailure: null,
+        bridgeSocket: join(ctx.directory, 'reporter.sock'),
         cwd: ctx.directory,
         directory: join(ctx.directory, 'sessions', session.id),
         prompt: 'keep going',
@@ -292,6 +297,11 @@ test('it plans a turn with the agent home the session read at its spawn', async 
 
   expect(ctx.headless.turns.map((turn) => turn.request)).toStrictEqual([
     {
+      session: session.id,
+      turn: 1,
+      turnToken: expect.toBeString(),
+      previousFailure: null,
+      bridgeSocket: join(ctx.directory, 'reporter.sock'),
       cwd: ctx.directory,
       prompt: 'keep going',
       resume: toAgentSessionID('a-1'),
@@ -2117,4 +2127,129 @@ test("it writes only the turn plan's files to a remote host before each turn, an
   ).toStrictEqual([
     { directory: join(ctx.directory, 'guest', 'sessions', session.id), host: session.hostKey },
   ]);
+});
+
+test('it passes the failure that ended the previous turn to the next turn', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'first');
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+  void runtime.stopHeadlessRun();
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledOnce();
+  });
+
+  ctx.startTurn(session.id, 'second');
+
+  expect(ctx.headless.turns.map((turn) => turn.request.previousFailure)).toStrictEqual([
+    null,
+    'stopped',
+  ]);
+});
+
+test('it passes no failure to the turn after a finished turn, though an earlier turn failed', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'first');
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+  void runtime.stopHeadlessRun();
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledOnce();
+  });
+
+  ctx.startTurn(session.id, 'second');
+
+  const [, second] = ctx.headless.turns;
+
+  invariant(second);
+
+  second.writeReading({
+    kind: 'end',
+    end: { kind: 'result', result: 'done', output: null, usage: buildMockTurnUsage() },
+  });
+
+  second.exit(0);
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledTimes(2);
+  });
+
+  ctx.startTurn(session.id, 'third');
+
+  expect(ctx.headless.turns.at(-1)?.request.previousFailure).toBeNull();
+});
+
+test("it holds a running turn's number and token as the session's current turn", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'first');
+
+  const [first] = ctx.headless.turns;
+
+  invariant(first);
+
+  expect(ctx.runtimes.get(session.id)?.currentTurn).toStrictEqual({
+    number: 1,
+    token: first.request.turnToken,
+  });
+});
+
+test('it clears the current turn of a stopped turn at the stop', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'first');
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+  void runtime.stopHeadlessRun();
+  expect(runtime.currentTurn).toBeNull();
 });
