@@ -347,12 +347,12 @@ takes its credential from the broker, the process starts only once the host's bi
 a terminal start does. Each turn's start takes a new bridge binding, and the host relays the
 process's hook reports and atc MCP connections to the daemon under it.
 
-Grok's capability runs each turn as `grok -p --output-format streaming-messages-json` with
-`GROK_HOME` set to a home of the session's own, in the session's folder on its host. The turn's
-command makes that home and links the owner's `auth.json` and `config.toml` into it before it starts
-Grok, so a token refresh reaches the owner's file, and a resumed turn finds the agent session in the
-same home. A Grok terminal keeps its agent session in the owner's home, so the daemon ejects and
-adopts a Grok session, but the next turn or terminal finds no agent session to resume.
+Grok's capability runs each turn as `grok -p --output-format streaming-messages-json` with the agent
+entry's args, and with `GROK_HOME` set to a home of the session's own, in the session's folder on
+its host. The turn's command makes that home and links the owner's `auth.json`, `config.toml` and
+`sessions` folder into it before it starts Grok. Through the linked `sessions` folder, a Grok
+terminal and a headless turn of the same session share one agent session store, so an eject or an
+adopt resumes the same conversation.
 
 A headless run has no terminal hooks, so the daemon writes its turn events to the trail itself: a
 working event when the run starts, then a done or an error event when it ends. Hook reports that

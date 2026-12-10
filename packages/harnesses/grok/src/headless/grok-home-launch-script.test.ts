@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readlinkSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readlinkSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { GROK_HOME_LAUNCH_SCRIPT } from './grok-home-launch-script';
@@ -45,4 +45,32 @@ test("it links the owner's auth.json and config.toml into the session's home, ag
     readlinkSync(join(home, 'auth.json')),
     readlinkSync(join(home, 'config.toml')),
   ]).toStrictEqual([join(owner, 'auth.json'), join(owner, 'config.toml')]);
+});
+
+test("it links the owner's session store into the session's home, again on a later turn", async () => {
+  const ctx = setupTest();
+  const home = join(ctx.directory, 'grok-home');
+  const owner = join(ctx.directory, 'owner home');
+
+  mkdirSync(join(owner, 'sessions'), { recursive: true });
+
+  await ctx.runLaunch(home, owner, ['true']);
+  await ctx.runLaunch(home, owner, ['true']);
+
+  expect(readlinkSync(join(home, 'sessions'))).toBe(join(owner, 'sessions'));
+});
+
+test("it makes no session store in an owner's home that has none", async () => {
+  const ctx = setupTest();
+  const home = join(ctx.directory, 'grok-home');
+  const owner = join(ctx.directory, 'owner home');
+
+  mkdirSync(owner);
+
+  await ctx.runLaunch(home, owner, ['true']);
+
+  expect([existsSync(join(home, 'sessions')), existsSync(join(owner, 'sessions'))]).toStrictEqual([
+    false,
+    false,
+  ]);
 });
