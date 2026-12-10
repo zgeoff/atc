@@ -1068,6 +1068,19 @@ test('it answers a typed line with the written flag', async () => {
   expect(JSON.parse(result.text)).toStrictEqual({ written: true });
 });
 
+test('it answers a typed line with the number of the turn the daemon gave it', async () => {
+  const caller = buildStubFleetCaller({ answer: () => ({ turn: 3 }) });
+
+  const result = await runTool(
+    createTestFleetClient(caller),
+    'atc_terminal_type',
+    { session: 's1', text: 'hello' },
+    { callerSessionID: null },
+  );
+
+  expect(result.structured).toStrictEqual({ written: true, turn: 3 });
+});
+
 test('it reads the menu of a session when a choice call holds no menu token', async () => {
   const menu = {
     text: 'Do you want to proceed?',
