@@ -1,7 +1,15 @@
-// The owner's sign-in, its lock, config, instructions, rules and thread store. A linked thread
-// store lets a headless turn resume a terminal's thread, and the session's logs stay where atc
-// reads them. Codex follows a linked auth.json when it saves a refreshed token.
-const LINKED_NAMES = ['auth.json', 'auth.lock', 'config.toml', 'AGENTS.md', 'rules', 'sessions'];
+// The owner's sign-in, its lock, config, hooks, instructions, rules and thread store. A linked
+// thread store lets a headless turn resume a terminal's thread, and the session's logs stay where
+// atc reads them. Codex follows a linked auth.json when it saves a refreshed token.
+const LINKED_NAMES = [
+  'auth.json',
+  'auth.lock',
+  'config.toml',
+  'hooks.json',
+  'AGENTS.md',
+  'rules',
+  'sessions',
+];
 
 // Codex cannot make a folder through a link whose target is missing, so a fresh owner's home would
 // lose the first turn's thread. Codex makes these folders in its own home on first use anyway.

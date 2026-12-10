@@ -66,15 +66,20 @@ function readTreeFiles(
   const files: Record<string, GuestFile> = {};
 
   for (const name of readdirSync(directory).toSorted()) {
-    const path = join(directory, name);
-    const entry = readStats(path);
+    const path = readRealPath(join(directory, name));
 
-    if (entry !== null && !isInsideRoot(realpathSync(path), skillRoot.root)) {
+    if (path === null) {
+      continue;
+    }
+
+    if (!isInsideRoot(path, skillRoot.root)) {
       throw new AtcError(
         'bad_args',
         `skill folder '${skillRoot.skill}' links ${name} to a path outside the skill folder`,
       );
     }
+
+    const entry = readStats(path);
 
     if (entry?.isFile() === true) {
       const content = readFileSync(path);
@@ -91,6 +96,15 @@ function readTreeFiles(
 function readStats(path: string): Stats | null {
   try {
     return statSync(path);
+  } catch {
+    return null;
+  }
+}
+
+// A dangling link has no real path, and the copy skips it as it skips any missing file.
+function readRealPath(path: string): string | null {
+  try {
+    return realpathSync(path);
   } catch {
     return null;
   }

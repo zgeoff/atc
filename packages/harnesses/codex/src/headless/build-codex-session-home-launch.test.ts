@@ -1,5 +1,12 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, readdirSync, readlinkSync, statSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { buildCodexSessionHomeLaunch } from './build-codex-session-home-launch';
@@ -91,6 +98,17 @@ test("it makes the owner's thread store and skills folders when the owner's home
   expect(
     ['sessions', 'skills'].map((name) => statSync(join(ctx.owner, name)).isDirectory()),
   ).toStrictEqual([true, true]);
+});
+
+test("it links the owner's hooks file, so a turn runs the hooks a brokered guest seeded", async () => {
+  const ctx = setupTest();
+  const home = join(ctx.directory, 'sessions', 's1', 'codex-session-home');
+
+  writeFileSync(join(ctx.owner, 'hooks.json'), '{"hooks":{}}');
+
+  await ctx.runLaunch(home, { PATH: process.env['PATH'] ?? '', CODEX_HOME: ctx.owner });
+
+  expect(readFileSync(join(home, 'hooks.json'), 'utf8')).toBe('{"hooks":{}}');
 });
 
 test("it links each of the owner's profile files, so a turn's --profile finds its file", async () => {
