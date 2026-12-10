@@ -351,7 +351,8 @@ Grok's capability runs each turn as `grok -p --output-format streaming-messages-
 `GROK_HOME` set to a home of the session's own, in the session's folder on its host. The turn's
 command makes that home and links the owner's `auth.json` and `config.toml` into it before it starts
 Grok, so a token refresh reaches the owner's file, and a resumed turn finds the agent session in the
-same home.
+same home. A Grok terminal keeps its agent session in the owner's home, so the daemon ejects and
+adopts a Grok session, but the next turn or terminal finds no agent session to resume.
 
 A headless run has no terminal hooks, so the daemon writes its turn events to the trail itself: a
 working event when the run starts, then a done or an error event when it ends. Hook reports that
