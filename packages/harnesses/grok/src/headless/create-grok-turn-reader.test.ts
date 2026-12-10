@@ -158,35 +158,38 @@ test.each([
     `{"type":"result","subtype":"${subtype}","is_error":true,"duration_ms":900,"duration_api_ms":800,"num_turns":1,"stop_reason":null,"total_cost_usd":0.0031,"usage":{"input_tokens":120,"output_tokens":8,"cache_read_input_tokens":0,"cache_creation_input_tokens":0},"modelUsage":{"grok-4.6":{"inputTokens":120,"outputTokens":8,"cacheReadInputTokens":0,"costUSD":0.0031}},"errors":${errors},"session_id":"019a5b3c-7d1e-7f20-8a4b-2c6d8e0f1a3b","uuid":"u-1"}`,
   ]);
 
-  expect(readings.at(-1)).toStrictEqual({
-    kind: 'end',
-    end: {
-      kind: 'failed',
-      reason: 'agent_error',
-      detail,
-      usage: {
-        inputTokens: 120,
-        outputTokens: 8,
-        cacheReadTokens: 0,
-        cacheWriteTokens: 0,
-        costUsd: 0.0031,
-        turns: 1,
-        durationMs: 0,
-        models: {
-          'grok-4.6': {
-            inputTokens: 120,
-            outputTokens: 8,
-            cacheReadTokens: 0,
-            cacheWriteTokens: 0,
-            costUsd: 0.0031,
-            turns: null,
-            durationMs: 0,
-            models: {},
+  expect(readings).toStrictEqual([
+    { kind: 'output', text: `— headless turn stopped: ${subtype}\r\n` },
+    {
+      kind: 'end',
+      end: {
+        kind: 'failed',
+        reason: 'agent_error',
+        detail,
+        usage: {
+          inputTokens: 120,
+          outputTokens: 8,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          costUsd: 0.0031,
+          turns: 1,
+          durationMs: 0,
+          models: {
+            'grok-4.6': {
+              inputTokens: 120,
+              outputTokens: 8,
+              cacheReadTokens: 0,
+              cacheWriteTokens: 0,
+              costUsd: 0.0031,
+              turns: null,
+              durationMs: 0,
+              models: {},
+            },
           },
         },
       },
     },
-  });
+  ]);
 });
 
 test("it ends a success result whose structured output the turn's schema refuses as an agent error", () => {
@@ -199,24 +202,27 @@ test("it ends a success result whose structured output the turn's schema refuses
     { type: 'object', properties: { count: { type: 'number' } }, required: ['count'] },
   );
 
-  expect(readings.at(-1)).toStrictEqual({
-    kind: 'end',
-    end: {
-      kind: 'failed',
-      reason: 'agent_error',
-      detail: 'the result has no structured output that matches the outputSchema',
-      usage: {
-        inputTokens: 0,
-        outputTokens: 0,
-        cacheReadTokens: 0,
-        cacheWriteTokens: 0,
-        costUsd: null,
-        turns: 1,
-        durationMs: 0,
-        models: {},
+  expect(readings).toStrictEqual([
+    { kind: 'output', text: '— headless turn done: three\r\n' },
+    {
+      kind: 'end',
+      end: {
+        kind: 'failed',
+        reason: 'agent_error',
+        detail: 'the result has no structured output that matches the outputSchema',
+        usage: {
+          inputTokens: 0,
+          outputTokens: 0,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          costUsd: null,
+          turns: 1,
+          durationMs: 0,
+          models: {},
+        },
       },
     },
-  });
+  ]);
 });
 
 test('it ends a success result that is an error as an agent error with its result as the detail', () => {
@@ -226,24 +232,27 @@ test('it ends a success result that is an error as an agent error with its resul
     '{"type":"result","subtype":"success","is_error":true,"num_turns":1,"result":"the model refused the request","total_cost_usd":0.0,"modelUsage":{},"session_id":"019a5b3c-7d1e-7f20-8a4b-2c6d8e0f1a3b"}',
   ]);
 
-  expect(readings.at(-1)).toStrictEqual({
-    kind: 'end',
-    end: {
-      kind: 'failed',
-      reason: 'agent_error',
-      detail: 'the model refused the request',
-      usage: {
-        inputTokens: 0,
-        outputTokens: 0,
-        cacheReadTokens: 0,
-        cacheWriteTokens: 0,
-        costUsd: null,
-        turns: 1,
-        durationMs: 0,
-        models: {},
+  expect(readings).toStrictEqual([
+    { kind: 'output', text: '— headless turn stopped: the model refused the request\r\n' },
+    {
+      kind: 'end',
+      end: {
+        kind: 'failed',
+        reason: 'agent_error',
+        detail: 'the model refused the request',
+        usage: {
+          inputTokens: 0,
+          outputTokens: 0,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          costUsd: null,
+          turns: 1,
+          durationMs: 0,
+          models: {},
+        },
       },
     },
-  });
+  ]);
 });
 
 test('it reports no end for a stream that exits with no result', () => {

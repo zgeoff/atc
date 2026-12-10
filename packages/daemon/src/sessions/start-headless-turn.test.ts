@@ -290,8 +290,14 @@ test('it plans a turn with the agent home the session read at its spawn', async 
   ctx.manager.yankHeadless(session.id);
   ctx.startTurn(session.id, 'keep going');
 
-  expect(ctx.headless.turns.map((turn) => turn.request.agentHome)).toStrictEqual([
-    '/home/guest/.grok',
+  expect(ctx.headless.turns.map((turn) => turn.request)).toStrictEqual([
+    {
+      cwd: ctx.directory,
+      prompt: 'keep going',
+      resume: toAgentSessionID('a-1'),
+      sessionDirectory: join(ctx.directory, 'state', 'sessions', session.id),
+      agentHome: '/home/guest/.grok',
+    },
   ]);
 });
 
