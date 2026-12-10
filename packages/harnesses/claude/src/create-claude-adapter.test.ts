@@ -541,6 +541,157 @@ test("it runs a headless turn with the config's plugin folders and then the sess
   });
 });
 
+test("it runs a headless turn on a guest through the guest's launch, with the guest's settings file and bridge mod in its files, and no plugin folder of the daemon's host", () => {
+  const config = parseConfig([CLAUDE_PLUGIN], {
+    agents: { claude: { pluginDirs: ['/opt/plugins/shared'] } },
+  });
+
+  const adapter = createClaudeAdapter(
+    getAgentEntry(config, 'claude'),
+    config,
+    buildMockHostServices(),
+  );
+
+  const plan = adapter.headless?.planTurn({
+    cwd: '/work/widgets',
+    directory: '/tmp/atc/sessions/s1',
+    guest: { atc: '/opt/atc/bin/atc', directory: '/tmp/atc/sessions/s1' },
+    prompt: 'go',
+  });
+
+  expect(plan).toStrictEqual({
+    bin: 'sh',
+    args: [
+      '-c',
+      expect.toBeString(),
+      'sh',
+      '/tmp/atc/sessions/s1/scratch',
+      'claude',
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--permission-mode',
+      'auto',
+      '--settings',
+      '/tmp/atc/sessions/s1/settings.json',
+      '--tools',
+      'default',
+      '--plugin-dir',
+      '/tmp/atc/sessions/s1/atc-bridge',
+    ],
+    env: { TMPDIR: '/tmp/atc/sessions/s1/scratch' },
+    stdin: 'go',
+    files: expect.objectContaining({
+      'settings.json': expect.toBeString(),
+      'atc-bridge/hooks/atc-cli.ts':
+        'export const ATC_CLI: readonly string[] = ["/opt/atc/bin/atc"];\n',
+    }),
+  });
+});
+
+test("it runs a subscription headless turn on a guest through the guest's sign-in launch, with the settings of its binding revision and the placeholder", () => {
+  const ctx = setupTest();
+
+  const config = parseConfig([CLAUDE_PLUGIN], {
+    authProfiles: {
+      claude: {
+        secret: 'claude-setup-token',
+        host: 'api.anthropic.com',
+        header: 'authorization',
+        scheme: 'bearer',
+      },
+    },
+    agents: { claude: { auth: { profiles: ['claude'] } } },
+  });
+
+  const adapter = createClaudeAdapter(
+    getAgentEntry(config, 'claude'),
+    config,
+    buildMockHostServices(),
+    { homeDir: join(ctx.directory, 'home') },
+  );
+
+  const plan = adapter.headless?.planTurn({
+    cwd: '/work/widgets',
+    directory: '/tmp/atc/sessions/s1',
+    guest: {
+      atc: '/opt/atc/bin/atc',
+      directory: '/tmp/atc/sessions/s1',
+      auth: {
+        revision: 2,
+        env: { CLAUDE_CODE_OAUTH_TOKEN: 'broker-placeholder' },
+        profileEnv: {},
+      },
+    },
+    prompt: 'go',
+  });
+
+  invariant(plan !== undefined, 'expected a headless capability');
+
+  const args: readonly unknown[] = plan.args;
+  const bundle = String(args[6]).replace('/tmp/atc/sessions/s1/', '');
+
+  expect({
+    bin: plan.bin,
+    args,
+    env: plan.env,
+    files: Object.keys(plan.files).filter(
+      (path) => path === 'auth-r2/settings.json' || path === `${bundle}/.credentials.json`,
+    ),
+  }).toStrictEqual({
+    bin: 'sh',
+    args: [
+      '-c',
+      expect.any(String),
+      'sh',
+      '/tmp/atc/sessions/s1/claude-config',
+      '/tmp/atc/sessions/s1/claude-config-seed.json',
+      '/tmp/atc/sessions/s1/claude-config-bundle',
+      expect.stringMatching(/^\/tmp\/atc\/sessions\/s1\/claude-config-bundle\/[\da-f-]{36}$/u),
+      '/tmp/atc/sessions/s1/scratch',
+      'claude',
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--permission-mode',
+      'auto',
+      '--settings',
+      '/tmp/atc/sessions/s1/auth-r2/settings.json',
+      '--tools',
+      'default',
+      '--plugin-dir',
+      '/tmp/atc/sessions/s1/atc-bridge',
+    ],
+    env: {
+      CLAUDE_CONFIG_DIR: '/tmp/atc/sessions/s1/claude-config',
+      TMPDIR: '/tmp/atc/sessions/s1/scratch',
+      CLAUDE_CODE_OAUTH_TOKEN: 'broker-placeholder',
+    },
+    files: expect.toIncludeSameMembers(['auth-r2/settings.json', `${bundle}/.credentials.json`]),
+  });
+});
+
+test('it refuses a headless turn on a guest with no atc for its hooks', () => {
+  const config = parseConfig([CLAUDE_PLUGIN], {});
+
+  const adapter = createClaudeAdapter(
+    getAgentEntry(config, 'claude'),
+    config,
+    buildMockHostServices(),
+  );
+
+  expect(() =>
+    adapter.headless?.planTurn({
+      cwd: '/work/widgets',
+      directory: '/tmp/atc/sessions/s1',
+      guest: { atc: null, directory: '/tmp/atc/sessions/s1' },
+      prompt: 'go',
+    }),
+  ).toThrow(expect.objectContaining({ code: 'unsupported_operation' }));
+});
+
 test('it plans the guest bridge files a running remote session gets written again', () => {
   const config = parseConfig([CLAUDE_PLUGIN], {});
 

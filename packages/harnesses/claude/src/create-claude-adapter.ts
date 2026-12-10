@@ -74,8 +74,15 @@ import { resolveClaudePermissionMode } from './screen/resolve-claude-permission-
 import { buildClaudeLogSpec } from './transcript/build-claude-log-spec';
 import { loadClaudeName } from './transcript/load-claude-name';
 import { parseClaudeTranscriptLine } from './transcript/parse-claude-transcript-line';
+import type { ClaudeGuestCommand, ClaudeGuestCommandPaths } from './types';
 
 const SIGN_IN_FILE = 'claude-oauth-token';
+
+// The guest atc's argv, and a turn's command that the launch wraps in place of the terminal's.
+interface GuestLaunchCommand {
+  readonly argv: readonly string[];
+  readonly command: ClaudeGuestCommand | null;
+}
 
 export interface ClaudeAdapter extends AgentAdapter {
   readonly parseTranscriptLine: (line: string) => TranscriptRow | null;
@@ -222,8 +229,10 @@ export function createClaudeAdapter(
     opts: SpawnOptions,
     guest: GuestPaths,
     auth: NonNullable<GuestPaths['auth']>,
-    argv: readonly string[],
+    launchCommand: GuestLaunchCommand,
   ): GuestSpawnPlan => {
+    const argv = launchCommand.argv;
+    const command = launchCommand.command;
     const directory = guest.directory;
     const routed = planRoutedEnv(auth);
     const revisionFolder = buildAuthRevisionFolder(auth.revision);
@@ -250,15 +259,19 @@ export function createClaudeAdapter(
     const telemetryEnv =
       auth.telemetryHost === undefined ? {} : buildTelemetryEnv(auth.telemetryHost);
 
+    const paths = {
+      settings: `${directory}/${settingsPath}`,
+      pluginDir: `${directory}/atc-bridge`,
+    };
+
     const launch = buildClaudeGuestLaunch(
       directory,
-      [
+      command?.(paths) ?? [
         entry.bin,
         ...buildClaudeArgs(buildArgsWithoutFlags(entry.args, ['--permission-mode']), opts, {
           leadArgs: mcpArgs,
           scratch,
-          settings: `${directory}/${settingsPath}`,
-          pluginDir: `${directory}/atc-bridge`,
+          ...paths,
           pluginDirs: [],
         }),
       ],
@@ -328,21 +341,23 @@ export function createClaudeAdapter(
     opts: SpawnOptions,
     guest: GuestPaths,
     signIn: string,
-    argv: readonly string[],
+    launchCommand: GuestLaunchCommand,
   ): GuestSpawnPlan => {
+    const argv = launchCommand.argv;
+    const command = launchCommand.command;
     const scratch = `${guest.directory}/${SESSION_SCRATCH_FOLDER}`;
     const atcArgv = opts.atcMCP === true ? argv : null;
     const mcpArgs = atcArgv === null ? [] : ['--mcp-config', `${guest.directory}/mcp.json`];
+    const paths = buildGuestCommandPaths(guest.directory);
 
     const launch = buildClaudeGuestLaunch(
       guest.directory,
-      [
+      command?.(paths) ?? [
         entry.bin,
         ...buildClaudeArgs(entry.args, opts, {
           leadArgs: [...mcpArgs, ...buildModeArgs(opts)],
           scratch,
-          settings: buildGuestSettingsPath(guest.directory),
-          pluginDir: `${guest.directory}/atc-bridge`,
+          ...paths,
           pluginDirs: [],
         }),
       ],
@@ -367,9 +382,64 @@ export function createClaudeAdapter(
     };
   };
 
+  const planGuestLaunch = (
+    opts: SpawnOptions,
+    guest: GuestPaths,
+    command: ClaudeGuestCommand | null,
+  ): GuestSpawnPlan | null => {
+    if (guest.atc === null) {
+      return null;
+    }
+
+    const argv = [guest.atc];
+
+    if (guest.auth !== undefined) {
+      return planSubscriptionGuestSpawn(opts, guest, guest.auth, { argv, command });
+    }
+
+    if (guest.signIn !== undefined) {
+      return planStoredTokenGuestSpawn(opts, guest, guest.signIn.directory, { argv, command });
+    }
+
+    const scratch = `${guest.directory}/${SESSION_SCRATCH_FOLDER}`;
+    const atcArgv = opts.atcMCP === true ? argv : null;
+    const mcpArgs = atcArgv === null ? [] : ['--mcp-config', `${guest.directory}/mcp.json`];
+    const paths = buildGuestCommandPaths(guest.directory);
+
+    const launch = buildScratchLaunch(
+      scratch,
+      command?.(paths) ?? [
+        entry.bin,
+        ...buildClaudeArgs(entry.args, opts, {
+          leadArgs: [...mcpArgs, ...buildModeArgs(opts)],
+          scratch,
+          ...paths,
+          pluginDirs: [],
+        }),
+      ],
+    );
+
+    const settings = buildHookSettings(buildSettingsProfile(guest.sessionEnv ?? {}, {}), 0, argv);
+
+    return {
+      ...launch,
+      env: { ...launch.env, ...(atcArgv === null ? {} : ATC_MCP_ENV) },
+      scratch,
+      files: {
+        'settings.json': JSON.stringify(settings, null, 2),
+        ...(atcArgv === null
+          ? {}
+          : { 'mcp.json': JSON.stringify(buildClaudeMCPConfig([], atcArgv), null, 2) }),
+        ...buildGuestBridgeFiles(argv),
+      },
+    };
+  };
+
   return {
     id: entry.id,
     headless: buildClaudeHeadless({
+      agent: entry.id,
+      planGuestLaunch,
       claudeBin: entry.bin,
       permissionMode: resolveClaudePermissionMode(entry.args, entry.settings),
       pluginDir: () => files.writeBridge(),
@@ -447,51 +517,7 @@ export function createClaudeAdapter(
       };
     },
 
-    planGuestSpawn: (opts, guest) => {
-      if (guest.atc === null) {
-        return null;
-      }
-
-      const argv = [guest.atc];
-
-      if (guest.auth !== undefined) {
-        return planSubscriptionGuestSpawn(opts, guest, guest.auth, argv);
-      }
-
-      if (guest.signIn !== undefined) {
-        return planStoredTokenGuestSpawn(opts, guest, guest.signIn.directory, argv);
-      }
-
-      const scratch = `${guest.directory}/${SESSION_SCRATCH_FOLDER}`;
-      const atcArgv = opts.atcMCP === true ? argv : null;
-      const mcpArgs = atcArgv === null ? [] : ['--mcp-config', `${guest.directory}/mcp.json`];
-
-      const launch = buildScratchLaunch(scratch, [
-        entry.bin,
-        ...buildClaudeArgs(entry.args, opts, {
-          leadArgs: [...mcpArgs, ...buildModeArgs(opts)],
-          scratch,
-          settings: buildGuestSettingsPath(guest.directory),
-          pluginDir: `${guest.directory}/atc-bridge`,
-          pluginDirs: [],
-        }),
-      ]);
-
-      const settings = buildHookSettings(buildSettingsProfile(guest.sessionEnv ?? {}, {}), 0, argv);
-
-      return {
-        ...launch,
-        env: { ...launch.env, ...(atcArgv === null ? {} : ATC_MCP_ENV) },
-        scratch,
-        files: {
-          'settings.json': JSON.stringify(settings, null, 2),
-          ...(atcArgv === null
-            ? {}
-            : { 'mcp.json': JSON.stringify(buildClaudeMCPConfig([], atcArgv), null, 2) }),
-          ...buildGuestBridgeFiles(argv),
-        },
-      };
-    },
+    planGuestSpawn: (opts, guest) => planGuestLaunch(opts, guest, null),
 
     planGuestBridgeFiles: (atc, writtenAt) => buildGuestBridgeFiles([atc], writtenAt),
 
@@ -529,4 +555,8 @@ export function createClaudeAdapter(
       return `cd ${toShellArg(cwd)} && ${formatShellWord(entry.bin)}${mode}${settings}${plugins} --resume${resume}`;
     },
   };
+}
+
+function buildGuestCommandPaths(directory: string): ClaudeGuestCommandPaths {
+  return { settings: buildGuestSettingsPath(directory), pluginDir: `${directory}/atc-bridge` };
 }

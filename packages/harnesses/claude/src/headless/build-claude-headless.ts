@@ -1,22 +1,80 @@
-import type { HeadlessCapability } from '@atc/plugin-api';
+import type { HeadlessCapability, TurnPlan, TurnRequest } from '@atc/plugin-api';
+import { AtcError } from '@atcx/contract/light';
+import type { PlanClaudeGuestLaunch } from '../types';
 import { createClaudeTurnReader } from './create-claude-turn-reader';
 import { planClaudeTurn } from './plan-claude-turn';
 import type { ClaudeTurnTarget } from './plan-claude-turn';
 
 interface ClaudeHeadlessTarget extends Omit<ClaudeTurnTarget, 'settings' | 'pluginDir'> {
+  readonly agent: string;
+
   // Each writes its file on first use, so an adapter that runs no turn writes neither.
   readonly settings: () => string;
   readonly pluginDir: () => string;
+
+  readonly planGuestLaunch: PlanClaudeGuestLaunch;
 }
 
 export function buildClaudeHeadless(target: ClaudeHeadlessTarget): HeadlessCapability {
   return {
     planTurn: (request) =>
-      planClaudeTurn(request, {
-        ...target,
-        settings: target.settings(),
-        pluginDir: target.pluginDir(),
-      }),
+      request.guest === undefined
+        ? planClaudeTurn(request, {
+            ...buildTurnTarget(target),
+            settings: target.settings(),
+            pluginDir: target.pluginDir(),
+          })
+        : planGuestTurn(target, request, request.guest),
     createTurnReader: createClaudeTurnReader,
+  };
+}
+
+function buildTurnTarget(
+  target: ClaudeHeadlessTarget,
+): Omit<ClaudeTurnTarget, 'settings' | 'pluginDir'> {
+  return {
+    claudeBin: target.claudeBin,
+    permissionMode: target.permissionMode,
+    pluginDirs: target.pluginDirs,
+    ...(target.tools === undefined ? {} : { tools: target.tools }),
+  };
+}
+
+// A guest turn runs through its terminal's launch, so it takes the same sign-in and config folder.
+// The entry's plugin folders lie on the daemon's host, so it leaves them out, as the terminal does.
+function planGuestTurn(
+  target: ClaudeHeadlessTarget,
+  request: TurnRequest,
+  guest: NonNullable<TurnRequest['guest']>,
+): TurnPlan {
+  const launch = target.planGuestLaunch(
+    { prompt: request.prompt, resume: request.resume ?? false },
+    guest,
+    (paths) => {
+      const turn = planClaudeTurn(request, {
+        ...buildTurnTarget(target),
+        pluginDirs: [],
+        settings: paths.settings,
+        pluginDir: paths.pluginDir,
+      });
+
+      return [turn.bin, ...turn.args];
+    },
+  );
+
+  if (launch === null) {
+    throw new AtcError(
+      'unsupported_operation',
+      `agent '${target.agent}' plans no launch on this guest, so it runs no headless turn there`,
+      { agent: target.agent, problem: 'no_guest_plan' },
+    );
+  }
+
+  return {
+    bin: launch.bin,
+    args: launch.args,
+    env: launch.env ?? {},
+    stdin: request.prompt,
+    files: launch.files,
   };
 }

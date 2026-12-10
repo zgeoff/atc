@@ -23,6 +23,7 @@ import { createStubImpPort } from '@atc/execution-imp/test-utils/create-stub-imp
 import { getOnlyImpName } from '@atc/execution-imp/test-utils/get-only-imp-name';
 import { startStubCloneMirror } from '@atc/execution-imp/test-utils/start-stub-clone-mirror';
 import { createLocalPTYProvider } from '@atc/execution-local';
+import { buildRecordedClaudeStream } from '@atc/harness-claude/test-utils/build-recorded-claude-stream';
 import { createStubEchoClaude } from '@atc/harness-claude/test-utils/create-stub-echo-claude';
 import { createStubRecordingClaude } from '@atc/harness-claude/test-utils/create-stub-recording-claude';
 import { verifyRestoredFleet } from '@atc/lifecycle';
@@ -33,10 +34,13 @@ import { buildTargetIdentity, createStateStore } from '@atc/store';
 import { toSessionID } from '@atcx/contract';
 import { systemClock } from '@zgeoff/std';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
+import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { $ } from 'bun';
 import invariant from 'tiny-invariant';
 import { buildAgentAdapters } from '../agents/build-agent-adapters';
+import { createHostServices } from '../daemon/create-host-services';
+import { createStubGuestCLIs } from '../test-utils/create-stub-guest-clis';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
 import { SHIPPED_EXECUTION_PLUGINS } from './shipped-execution-plugins';
 import { SHIPPED_HARNESS_PLUGINS } from './shipped-harness-plugins';
@@ -9807,4 +9811,85 @@ test('it restarts a suspended harness under the revision a revive rebinds a chan
     '-c',
     'echo "revision 2"; exec sleep 30',
   ]);
+});
+
+test("it ends a headless Claude turn on an imp with the end its process printed, from a command that reads its settings and bridge mod from the session's guest folder", async () => {
+  const temporaryDirectory = createTempDir('atc-imp-headless-claude-');
+  const port = createStubImpPort();
+  const clis = createStubGuestCLIs(join(temporaryDirectory.path, 'guest-bin'));
+  const streamPath = join(temporaryDirectory.path, 'stream.jsonl');
+  const argvPath = join(temporaryDirectory.path, 'claude-argv.txt');
+
+  writeFileSync(streamPath, `${buildRecordedClaudeStream('result').join('\n')}\n`);
+
+  const claude = createStubBin(join(temporaryDirectory.path, 'bin'), 'claude', {
+    script: `#!/bin/sh\nprintf '%s\\n' "$@" > '${argvPath}'\ncat > /dev/null\ncat '${streamPath}'\n`,
+  });
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-imp-headless-claude-daemon-',
+    options: (paths) => ({
+      adapters: buildAgentAdapters(
+        parseConfig(SHIPPED_HARNESS_PLUGINS, { agents: { claude: { bin: claude.path } } }),
+        buildMockHostServices(),
+        {
+          stateDir: join(paths.directory, 'state'),
+          homeDir: join(paths.directory, 'home'),
+          bridgeTarget: join(paths.directory, 'atc-bridge'),
+        },
+      ),
+      targets: [
+        {
+          id: 'box',
+          kind: 'imp',
+          options: {},
+          identity: 'imp:test',
+          provider: createImpProvider(
+            port,
+            { guestDir: join(temporaryDirectory.path, 'g'), guestATC: clis.atc },
+            {
+              reconnectDelaysMs: [0, 0, 0],
+              atcBinary: null,
+              version: createHostServices().version,
+            },
+          ),
+        },
+      ],
+      defaultTarget: 'box',
+    }),
+  });
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    mode: 'headless',
+    prompt: 'what is two plus two',
+    target: 'box',
+  });
+
+  const session = String(getRecord(spawned, 'session')['id']);
+
+  const got = await waitFor(async () => {
+    const answer = await daemon.client.sendRequest('session.get', { session, turn: 1 });
+
+    expect(getRecord(answer, 'turn')['state']).toBe('ended');
+
+    return answer;
+  });
+
+  const args = readFileSync(argvPath, 'utf8').split('\n');
+  const settings = args[args.indexOf('--settings') + 1] ?? '';
+  const bridge = args[args.indexOf('--plugin-dir') + 1] ?? '';
+  const guestFolder = join(temporaryDirectory.path, 'g', 'sessions', session);
+
+  expect({
+    end: getRecord(getRecord(got, 'turn'), 'end')['kind'],
+    settings,
+    bridge,
+    written: [existsSync(settings), existsSync(join(bridge, '.claude-plugin', 'plugin.json'))],
+  }).toStrictEqual({
+    end: 'result',
+    settings: join(guestFolder, 'settings.json'),
+    bridge: join(guestFolder, 'atc-bridge'),
+    written: [true, true],
+  });
 });

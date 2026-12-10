@@ -65,6 +65,7 @@ import { resolveClaudePermissionMode } from '../screen/resolve-claude-permission
 import { buildClaudeLogSpec } from '../transcript/build-claude-log-spec';
 import { loadClaudeName } from '../transcript/load-claude-name';
 import { parseClaudeTranscriptLine } from '../transcript/parse-claude-transcript-line';
+import type { ClaudeGuestCommand } from '../types';
 
 export interface GatewayAdapter extends AgentAdapter {
   readonly parseTranscriptLine: (line: string) => TranscriptRow | null;
@@ -262,19 +263,126 @@ export function createGatewayAdapter(
       agent: gateway.id,
     });
 
+  const planGuestLaunch = (
+    opts: SpawnOptions,
+    guest: GuestPaths,
+    command: ClaudeGuestCommand | null,
+  ): GuestSpawnPlan | null => {
+    if (gateway.auth === undefined) {
+      return null;
+    }
+
+    if (guest.auth === undefined) {
+      throw buildBrokerRefusal('and this session has no broker binding');
+    }
+
+    if (guest.atc === null) {
+      return null;
+    }
+
+    const refusal =
+      findPlaceholderRefusal(guest.auth.env, gateway.auth.profiles) ?? findSettingsEnvConflict();
+
+    if (refusal !== null) {
+      throw refusal;
+    }
+
+    const argv = [guest.atc];
+    const revisionFolder = buildAuthRevisionFolder(guest.auth.revision);
+
+    const telemetryEnv =
+      guest.auth.telemetryHost === undefined ? {} : buildTelemetryEnv(guest.auth.telemetryHost);
+
+    const settingsPath = `${revisionFolder}/settings.json`;
+    const atcArgv = opts.atcMCP === true ? argv : null;
+    const mcpPath = `${revisionFolder}/mcp.json`;
+    const mcpArgs = atcArgv === null ? [] : ['--mcp-config', `${guest.directory}/${mcpPath}`];
+
+    const settings = buildHookSettings(
+      {
+        id: gateway.id,
+        env: {
+          ...gateway.env,
+          ...guest.sessionEnv,
+          ANTHROPIC_BASE_URL: gateway.baseURL,
+          ...guest.auth.profileEnv,
+          ...telemetryEnv,
+          ...guest.auth.env,
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+        },
+        ...(gateway.settings === undefined
+          ? {}
+          : { settings: buildSettingsWithoutHelper(gateway.settings) }),
+      },
+      0,
+      argv,
+    );
+
+    const args = gateway.auth.args ?? gateway.args;
+    const approvedAPIKey = findAPIKeyPlaceholder(guest.auth.env);
+
+    // A host-set bearer variable would add a second credential header beside the API key.
+    const refusedEnv = approvedAPIKey === null ? [] : [BEARER_PAIRING.variable];
+
+    const paths = {
+      settings: `${guest.directory}/${settingsPath}`,
+      pluginDir: `${guest.directory}/atc-bridge`,
+    };
+
+    const launch = buildClaudeGuestLaunch(
+      guest.directory,
+      command?.(paths) ?? [
+        gateway.bin,
+        ...buildClaudeArgs(args, opts, {
+          leadArgs: [...mcpArgs, ...buildGuestModeArgs(args)],
+          scratch: `${guest.directory}/${SESSION_SCRATCH_FOLDER}`,
+          ...paths,
+          pluginDirs: [],
+        }),
+      ],
+      { refusedEnv },
+    );
+
+    return {
+      bin: launch.bin,
+      args: launch.args,
+      files: {
+        [settingsPath]: JSON.stringify(settings, null, 2),
+        ...(atcArgv === null
+          ? {}
+          : { [mcpPath]: JSON.stringify(buildClaudeMCPConfig([], atcArgv), null, 2) }),
+        ...buildClaudeConfigSeed(
+          null,
+          approvedAPIKey,
+          `${guest.directory}/${SESSION_SCRATCH_FOLDER}`,
+        ),
+        ...buildGuestBridgeFiles(argv),
+      },
+      env: {
+        ...launch.env,
+        ...(atcArgv === null ? {} : ATC_MCP_ENV),
+        ...guest.auth.profileEnv,
+        ...telemetryEnv,
+        ...guest.auth.env,
+      },
+    };
+  };
+
   return {
     id: gateway.id,
 
-    headless: isBrokerOnlyGateway(gateway)
-      ? null
-      : buildClaudeHeadless({
-          claudeBin: gateway.bin,
-          permissionMode: resolveClaudePermissionMode(gateway.args, gateway.settings),
-          pluginDir: () => files.writeBridge(),
-          pluginDirs,
-          settings: () => files.writeSettings(),
-          tools: parseClaudeToolsFlag(gateway.args),
-        }),
+    // A gateway that takes only the broker's credential starts only on a guest, so its turns all
+    // run there.
+    headless: buildClaudeHeadless({
+      agent: gateway.id,
+      planGuestLaunch,
+      claudeBin: gateway.bin,
+      permissionMode: resolveClaudePermissionMode(gateway.args, gateway.settings),
+      pluginDir: () => files.writeBridge(),
+      pluginDirs,
+      settings: () => files.writeSettings(),
+      tools: parseClaudeToolsFlag(gateway.args),
+    }),
 
     screenDetector: { detectAttention: pickClaudeAttention, untilAgentStart: true },
 
@@ -352,102 +460,7 @@ export function createGatewayAdapter(
       };
     },
 
-    planGuestSpawn: (opts, guest) => {
-      if (gateway.auth === undefined) {
-        return null;
-      }
-
-      if (guest.auth === undefined) {
-        throw buildBrokerRefusal('and this session has no broker binding');
-      }
-
-      if (guest.atc === null) {
-        return null;
-      }
-
-      const refusal =
-        findPlaceholderRefusal(guest.auth.env, gateway.auth.profiles) ?? findSettingsEnvConflict();
-
-      if (refusal !== null) {
-        throw refusal;
-      }
-
-      const argv = [guest.atc];
-      const revisionFolder = buildAuthRevisionFolder(guest.auth.revision);
-
-      const telemetryEnv =
-        guest.auth.telemetryHost === undefined ? {} : buildTelemetryEnv(guest.auth.telemetryHost);
-
-      const settingsPath = `${revisionFolder}/settings.json`;
-      const atcArgv = opts.atcMCP === true ? argv : null;
-      const mcpPath = `${revisionFolder}/mcp.json`;
-      const mcpArgs = atcArgv === null ? [] : ['--mcp-config', `${guest.directory}/${mcpPath}`];
-
-      const settings = buildHookSettings(
-        {
-          id: gateway.id,
-          env: {
-            ...gateway.env,
-            ...guest.sessionEnv,
-            ANTHROPIC_BASE_URL: gateway.baseURL,
-            ...guest.auth.profileEnv,
-            ...telemetryEnv,
-            ...guest.auth.env,
-            CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-          },
-          ...(gateway.settings === undefined
-            ? {}
-            : { settings: buildSettingsWithoutHelper(gateway.settings) }),
-        },
-        0,
-        argv,
-      );
-
-      const args = gateway.auth.args ?? gateway.args;
-      const approvedAPIKey = findAPIKeyPlaceholder(guest.auth.env);
-
-      // A host-set bearer variable would add a second credential header beside the API key.
-      const refusedEnv = approvedAPIKey === null ? [] : [BEARER_PAIRING.variable];
-
-      const launch = buildClaudeGuestLaunch(
-        guest.directory,
-        [
-          gateway.bin,
-          ...buildClaudeArgs(args, opts, {
-            leadArgs: [...mcpArgs, ...buildGuestModeArgs(args)],
-            scratch: `${guest.directory}/${SESSION_SCRATCH_FOLDER}`,
-            settings: `${guest.directory}/${settingsPath}`,
-            pluginDir: `${guest.directory}/atc-bridge`,
-            pluginDirs: [],
-          }),
-        ],
-        { refusedEnv },
-      );
-
-      return {
-        bin: launch.bin,
-        args: launch.args,
-        files: {
-          [settingsPath]: JSON.stringify(settings, null, 2),
-          ...(atcArgv === null
-            ? {}
-            : { [mcpPath]: JSON.stringify(buildClaudeMCPConfig([], atcArgv), null, 2) }),
-          ...buildClaudeConfigSeed(
-            null,
-            approvedAPIKey,
-            `${guest.directory}/${SESSION_SCRATCH_FOLDER}`,
-          ),
-          ...buildGuestBridgeFiles(argv),
-        },
-        env: {
-          ...launch.env,
-          ...(atcArgv === null ? {} : ATC_MCP_ENV),
-          ...guest.auth.profileEnv,
-          ...telemetryEnv,
-          ...guest.auth.env,
-        },
-      };
-    },
+    planGuestSpawn: (opts, guest) => planGuestLaunch(opts, guest, null),
 
     planGuestBridgeFiles: (atc, writtenAt) => buildGuestBridgeFiles([atc], writtenAt),
 
@@ -514,8 +527,15 @@ function pickModels(
   return Object.keys(models).length === 0 ? null : models;
 }
 
-function isBrokerOnlyGateway(gateway: GatewayConfig): boolean {
-  return gateway.auth !== undefined && gateway.apiKeyHelper === undefined;
+function buildSettingsWithoutHelper(
+  settings: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> {
+  return Object.fromEntries(Object.entries(settings).filter(([key]) => key !== 'apiKeyHelper'));
+}
+
+// the CLI asks a person whether to use an api key variable unless its config approves it
+function findAPIKeyPlaceholder(env: Readonly<Record<string, string>>): string | null {
+  return env[API_KEY_PAIRING.variable] ?? null;
 }
 
 const GATEWAY_TIERS = ['opus', 'sonnet', 'haiku'];
@@ -552,13 +572,6 @@ function buildGatewaySpawnOptions(
   };
 }
 
-function buildSettingsWithoutHelper(
-  settings: Readonly<Record<string, unknown>>,
-): Readonly<Record<string, unknown>> {
-  return Object.fromEntries(Object.entries(settings).filter(([key]) => key !== 'apiKeyHelper'));
-}
-
-// the CLI asks a person whether to use an api key variable unless its config approves it
-function findAPIKeyPlaceholder(env: Readonly<Record<string, string>>): string | null {
-  return env[API_KEY_PAIRING.variable] ?? null;
+function isBrokerOnlyGateway(gateway: GatewayConfig): boolean {
+  return gateway.auth !== undefined && gateway.apiKeyHelper === undefined;
 }
