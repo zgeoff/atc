@@ -187,6 +187,54 @@ test.each([
   });
 });
 
+test("it plans a headless turn with the entry's binary, env, model and sandbox", () => {
+  const config = parseConfig([CODEX_PLUGIN], {
+    agents: {
+      codex: {
+        bin: '/opt/codex/bin/codex',
+        args: ['--no-daemon', '-m', 'gpt-a', '--sandbox', 'workspace-write'],
+        env: { OPENAI_BASE_URL: 'https://proxy.example.test' },
+      },
+    },
+  });
+
+  const adapter = createCodexAdapter(getAgentEntry(config, 'codex'));
+
+  const plan = adapter.headless?.planTurn({
+    cwd: '/work/widgets',
+    directory: '/state/sessions/s1',
+    prompt: 'go',
+  });
+
+  expect({ args: plan?.args.slice(4), env: plan?.env }).toStrictEqual({
+    args: [
+      '/opt/codex/bin/codex',
+      'exec',
+      '--json',
+      '--skip-git-repo-check',
+      '-c',
+      'sandbox_mode="workspace-write"',
+      '-m',
+      'gpt-a',
+      '-',
+    ],
+    env: { OPENAI_BASE_URL: 'https://proxy.example.test' },
+  });
+});
+
+test("it plans a headless turn that bypasses approvals and the sandbox when the entry's args do", () => {
+  const config = parseConfig([CODEX_PLUGIN], { agents: { codex: { args: ['--yolo'] } } });
+  const adapter = createCodexAdapter(getAgentEntry(config, 'codex'));
+
+  const plan = adapter.headless?.planTurn({
+    cwd: '/work/widgets',
+    directory: '/state/sessions/s1',
+    prompt: 'go',
+  });
+
+  expect(plan?.args).toContain('--dangerously-bypass-approvals-and-sandbox');
+});
+
 test('it advertises a codex model with the configured default and no effort', () => {
   const config = parseConfig([CODEX_PLUGIN], { agents: { codex: { args: ['-m', 'gpt-a'] } } });
   const adapter = createCodexAdapter(getAgentEntry(config, 'codex'));

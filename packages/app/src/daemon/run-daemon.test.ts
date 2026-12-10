@@ -20,6 +20,7 @@ import { createStubSoftKillProvider } from '@atc/execution-local/test-utils/crea
 import { createClaudeAdapter } from '@atc/harness-claude';
 import { buildRecordedClaudeStream } from '@atc/harness-claude/test-utils/build-recorded-claude-stream';
 import { createCodexAdapter } from '@atc/harness-codex';
+import { buildRecordedCodexStream } from '@atc/harness-codex/test-utils/build-recorded-codex-stream';
 import type { AgentAdapter } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
@@ -75,6 +76,48 @@ function setupTest() {
           ),
         }),
       }),
+    startCodexDaemon: (codexBin: string) =>
+      startTestDaemon({
+        prefix: 'atc-headless-codex-',
+        options: (paths) => ({
+          adapter: createCodexAdapter(
+            buildMockAgentEntry({ id: 'codex', kind: 'codex', bin: codexBin }),
+            undefined,
+            undefined,
+            join(paths.directory, 'state'),
+          ),
+        }),
+      }),
+
+    // A stand-in codex that prints a recorded stream, and keeps the Codex home and the output
+    // schema file each of its turns started with.
+    createStubCodex: (stream: readonly string[]) => {
+      const bin = createTempDir('atc-headless-codex-bin-').path;
+      const streamPath = join(bin, 'stream.jsonl');
+
+      writeFileSync(streamPath, `${stream.join('\n')}\n`);
+
+      const codex = createStubBin(bin, 'codex', {
+        script: [
+          '#!/bin/sh',
+          'cat > /dev/null',
+          `printf '%s\\n' "$CODEX_HOME" >> '${bin}/homes.txt'`,
+          'previous=""',
+          'for arg in "$@"; do',
+          `  if [ "$previous" = --output-schema ]; then cat "$arg" > '${bin}/schema.json'; fi`,
+          '  previous="$arg"',
+          'done',
+          `cat '${streamPath}'`,
+          '',
+        ].join('\n'),
+      });
+
+      return {
+        path: codex.path,
+        readHomes: () => readFileSync(join(bin, 'homes.txt'), 'utf8').trim().split('\n'),
+        readSchema: (): unknown => JSON.parse(readFileSync(join(bin, 'schema.json'), 'utf8')),
+      };
+    },
     startGrokStubDaemon: () =>
       startStubAgentDaemon({
         agents: (bins) => ({ claude: { bin: bins.claude }, grok: { bin: bins.grok } }),
@@ -3294,4 +3337,102 @@ test('it ends a headless Claude turn on the local target with the structured out
       },
     },
   });
+});
+
+test('it ends a headless Codex turn on the local target with the output and usage its process printed, after writing its schema file', async () => {
+  const ctx = setupTest();
+  const codex = ctx.createStubCodex(buildRecordedCodexStream('result'));
+
+  const daemon = await ctx.startCodexDaemon(codex.path);
+
+  const outputSchema = {
+    type: 'object',
+    properties: { answer: { type: 'string' }, count: { type: 'integer' } },
+    required: ['answer', 'count'],
+    additionalProperties: false,
+  };
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    agent: 'codex',
+    mode: 'headless',
+    prompt: 'answer hello and seven',
+    outputSchema,
+  });
+
+  const session = getString(getRecord(spawned, 'session'), 'id');
+
+  const got = await waitFor(async () => {
+    const answer = await daemon.client.sendRequest('session.get', { session, turn: 1 });
+
+    expect(getRecord(answer, 'turn')['state']).toBe('ended');
+
+    return answer;
+  });
+
+  expect({ end: getRecord(got, 'turn')['end'], schema: codex.readSchema() }).toStrictEqual({
+    end: {
+      kind: 'result',
+      result: '{"answer":"hello","count":7}',
+      output: { answer: 'hello', count: 7 },
+      usage: {
+        inputTokens: 20_139,
+        outputTokens: 19,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        costUsd: null,
+        turns: null,
+        durationMs: expect.any(Number),
+        models: {},
+      },
+    },
+    schema: outputSchema,
+  });
+});
+
+test('it runs two headless Codex sessions under two Codex homes', async () => {
+  const ctx = setupTest();
+  const codex = ctx.createStubCodex(buildRecordedCodexStream('command'));
+
+  const daemon = await ctx.startCodexDaemon(codex.path);
+
+  const sessions = await Promise.all(
+    ['read the notes', 'read the notes again'].map(async (prompt) => {
+      const spawned = await daemon.client.sendRequest('session.spawn', {
+        cwd: daemon.directory,
+        agent: 'codex',
+        mode: 'headless',
+        prompt,
+      });
+
+      return getString(getRecord(spawned, 'session'), 'id');
+    }),
+  );
+
+  await waitFor(() => {
+    expect(codex.readHomes()).toBeArrayOfSize(2);
+  });
+
+  expect(codex.readHomes().toSorted()).toStrictEqual(
+    sessions
+      .map((session) => join(daemon.directory, 'sessions', session, 'codex-session-home'))
+      .toSorted(),
+  );
+});
+
+test('it refuses a Codex spawn that sets tools as an unsupported operation', async () => {
+  const ctx = setupTest();
+  const codex = ctx.createStubCodex(buildRecordedCodexStream('result'));
+
+  const daemon = await ctx.startCodexDaemon(codex.path);
+
+  const spawned = daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    agent: 'codex',
+    mode: 'headless',
+    prompt: 'read the notes',
+    tools: ['shell'],
+  });
+
+  expect(spawned).rejects.toMatchObject({ code: 'unsupported_operation' });
 });

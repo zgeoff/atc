@@ -11,7 +11,10 @@ import {
   buildClaudeGuestLaunch,
   buildScratchLaunch,
 } from '@atc/harness-claude/guest-scripts';
-import { buildCodexGuestLaunch } from '@atc/harness-codex/guest-scripts';
+import {
+  buildCodexGuestLaunch,
+  buildCodexSessionHomeLaunch,
+} from '@atc/harness-codex/guest-scripts';
 import invariant from 'tiny-invariant';
 import { readSourceFiles } from './read-source-files';
 
@@ -105,6 +108,12 @@ function collectGuestScripts(): Record<string, string> {
     ),
     buildCodexGuestLaunch: getLaunchScript(
       buildCodexGuestLaunch('/home/u/.atc/guest', 'auth-r1', ['codex', '--yolo']).args,
+    ),
+    buildCodexSessionHomeLaunch: getLaunchScript(
+      buildCodexSessionHomeLaunch('/home/u/.atc/guest/sessions/s1/codex-session-home', [
+        'codex',
+        'exec',
+      ]).args,
     ),
     buildScratchLaunch: getLaunchScript(
       buildScratchLaunch('/tmp/atc/sessions/s1/scratch', ['claude']).args,
