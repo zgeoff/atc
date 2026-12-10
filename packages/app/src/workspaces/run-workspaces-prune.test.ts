@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { getRecord } from '@atc/core/test-utils/get-record';
+import { getString } from '@atc/core/test-utils/get-string';
 import { buildStubHeadlessTurns } from '@atc/daemon/test-utils/build-stub-headless-turns';
 import { createLocalPTYProvider } from '@atc/execution-local';
 import { createStubExecutionProvider } from '@atc/execution-local/test-utils/create-stub-execution-provider';
@@ -1050,7 +1051,7 @@ test('it keeps a headless run going when the forget of its session fails to dest
     resume: 'agent-1',
   });
 
-  const id = getRecord(spawned, 'session')['id'];
+  const id = getString(getRecord(spawned, 'session'), 'id');
 
   await daemon.client.sendRequest('session.eject', { session: id });
   await daemon.sendHookLines({ atcId: id, event: 'SessionEnd', payload: {} });
@@ -1074,6 +1075,7 @@ test('it keeps a headless run going when the forget of its session fails to dest
     {
       request: {
         cwd: daemon.directory,
+        directory: join(daemon.directory, 'sessions', id),
         prompt:
           'Continue the task autonomously. Verify your work as you go and stop when it is complete.',
         resume: 'agent-1',
