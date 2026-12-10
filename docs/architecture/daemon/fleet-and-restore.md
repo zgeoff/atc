@@ -3,8 +3,9 @@
 A session is data, not a process. Each agent CLI streams its transcript to disk as it works, so when
 the daemon stops and its local harnesses die with it, every session with a transcript can come back:
 the next daemon resumes each agent session from its transcript with the agent's own resume command.
-The fleet is the daemon's stored list of sessions that makes this possible, one row per session, and
-a restore is the step that turns those rows back into live sessions.
+A headless session comes back with no terminal, and its next turn resumes the agent session. The
+fleet is the daemon's stored list of sessions that makes this possible, one row per session, and a
+restore is the step that turns those rows back into live sessions.
 
 [Sessions](./sessions.md) covers what a live session holds, and [restart](./restart.md) covers a
 deliberate daemon replacement that ends in a restore.
@@ -59,9 +60,9 @@ A daemon restores the fleet itself once it is listening, unless the config turns
 client can ask for a restore at any time. The daemon keeps one restore in flight: a request that
 arrives during one joins it and starts nothing. A request after the restore in flight finishes
 revives every session that died since and every session an earlier restore could not start a
-terminal for, and skips every live one. A live session that resumed a row's agent session on another
-target does not stand for that row, because the fleet keeps a live row on each target, so the row
-still restores. A headless turn makes such a session live, so a later restore never starts a
+terminal for, and skips every other live one. A live session that resumed a row's agent session on
+another target does not stand for that row, because the fleet keeps a live row on each target, so
+the row still restores. A headless turn makes such a session live, so a later restore never starts a
 terminal beside the turn.
 
 1. **Register every row.** Each row becomes a session without a terminal before any process starts,

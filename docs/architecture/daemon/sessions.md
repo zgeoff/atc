@@ -333,7 +333,8 @@ usage, or `failed`, with one of these reasons:
 - `usage_limit`: the account reached its usage limit;
 - `no_result`: the stream stopped without a result;
 - `stopped`: a stop or a kill ended the turn;
-- `process_lost`: the daemon stopped while the turn ran, and the restore ended it.
+- `process_lost`: the turn never finished in a live process: the daemon stopped while the turn ran
+  or waited in the queue, the session could not start it, or its line never reached the terminal.
 
 The daemon numbers a session's turns from 1, in the order they arrive, and stores each turn in the
 `turns` table. A submit to a headless session while a turn runs queues its own turn, and the queued
