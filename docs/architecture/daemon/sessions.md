@@ -324,10 +324,10 @@ sessions.
 The adapter plans each headless turn, and the daemon runs it. The adapter's headless capability
 returns the command for one turn, such as `claude -p --output-format stream-json` with `--resume`
 for a turn after the first, and a reader that turns each line the command prints into the turn's
-agent session id, its output for the session's screen, or its end. The daemon starts the command
-through the target provider's `startProcess`, with the session's environment and the prompt on
-standard input, and feeds each output line to the reader. The next queued turn starts once the
-previous turn's process has exited.
+agent session id, its output for the session's screen, a conversation reset, or its end. The daemon
+starts the command through the target provider's `startProcess`, with the session's environment and
+the prompt on standard input, and feeds each output line to the reader. The next queued turn starts
+once the previous turn's process has exited.
 
 A headless run has no terminal hooks, so the daemon writes its turn events to the trail itself: a
 working event when the run starts, then a done or an error event when it ends. Hook reports that
