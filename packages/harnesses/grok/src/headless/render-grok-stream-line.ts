@@ -5,11 +5,15 @@ import type { GrokStreamLine } from './parse-grok-stream-line';
 export function renderGrokStreamLine(line: GrokStreamLine): string | null {
   return match(line)
     .with({ type: 'assistant' }, (assistant) => renderAssistantContent(assistant.message.content))
-    .with({ type: 'result' }, (result) =>
-      'errors' in result
-        ? `— headless turn stopped: ${result.subtype}`
-        : `— headless turn done: ${truncateSummary(result.result)}`,
-    )
+    .with({ type: 'result' }, (result) => {
+      if ('errors' in result) {
+        return `— headless turn stopped: ${result.subtype}`;
+      }
+
+      return result.is_error
+        ? `— headless turn stopped: ${truncateSummary(result.result)}`
+        : `— headless turn done: ${truncateSummary(result.result)}`;
+    })
     .otherwise(() => null);
 }
 
