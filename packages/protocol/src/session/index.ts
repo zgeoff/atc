@@ -2,6 +2,7 @@ export * from './build-session-env';
 export type * from './hook-event';
 export * from './normalize-hook-event-name';
 export * from './note-kinds';
+export * from './open-bridge-line-socket';
 export * from './open-bridge-socket';
 export * from './read-session-env';
 export * from './send-bridge-request';
