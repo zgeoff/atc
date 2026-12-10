@@ -2,7 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
-import type { CommandSpec, HeadlessRunner } from '@atc/plugin-api';
+import type { CommandSpec } from '@atc/plugin-api';
 import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { toSessionID } from '@atcx/contract';
@@ -16,6 +16,7 @@ import { buildTargetAccessFromGrants } from '../auth/build-target-access-from-gr
 import type { ExecutionTarget } from '../fleet/build-execution-targets';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
+import { buildStubHeadlessTurns } from '../test-utils/build-stub-headless-turns';
 import { buildStubLocalProvider } from '../test-utils/build-stub-local-provider';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { createIdempotencyLedger } from '../transport/create-idempotency-ledger';
@@ -55,7 +56,7 @@ async function setupTest(config: SetupTestConfig) {
     statusPath: join(temporaryDirectory.path, 'status.json'),
     adapters: [
       buildStubHarnessAdapter(),
-      { ...buildStubHarnessAdapter({ id: 'codex' }), headlessRunner: mock<HeadlessRunner>() },
+      { ...buildStubHarnessAdapter({ id: 'codex' }), headless: buildStubHeadlessTurns().headless },
     ],
     targets: config.targets,
     events: {
@@ -196,7 +197,7 @@ test('it spawns a headless session with no terminal and starts its prompt as tur
   );
 });
 
-test('it refuses a headless spawn of an agent with no headless runner', async () => {
+test('it refuses a headless spawn of an agent with no headless capability', async () => {
   const provider = buildStubMemoryProvider({ kind: 'local-pty' });
 
   const ctx = await setupTest({

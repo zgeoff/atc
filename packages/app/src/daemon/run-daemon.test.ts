@@ -9,7 +9,7 @@ import { getRecord } from '@atc/core/test-utils/get-record';
 import { getString } from '@atc/core/test-utils/get-string';
 import type { RestoreSettled } from '@atc/daemon';
 import { buildStubHarnessAdapter } from '@atc/daemon/test-utils/build-stub-harness-adapter';
-import { buildStubHeadlessRunner } from '@atc/daemon/test-utils/build-stub-headless-runner';
+import { buildStubHeadlessTurns } from '@atc/daemon/test-utils/build-stub-headless-turns';
 import type { StubMemoryHarness } from '@atc/daemon/test-utils/build-stub-memory-provider';
 import { buildStubTargets } from '@atc/daemon/test-utils/build-stub-targets';
 import { createStubFailingAgentAdapter } from '@atc/daemon/test-utils/create-stub-failing-agent-adapter';
@@ -133,13 +133,14 @@ function setupTest() {
       return { daemon, sender, recipient, inside, noteIgnored };
     },
     startHeadlessDaemon: async () => {
-      const headless = buildStubHeadlessRunner();
+      const headless = buildStubHeadlessTurns();
       const scheduler = buildStubTimeoutScheduler();
 
       const daemon = await startTestDaemon({
         prefix: 'atc-headless-',
         options: () => ({
-          adapter: buildMockAgentAdapter({ headlessRunner: headless.runner }),
+          adapter: buildMockAgentAdapter({ headless: headless.headless }),
+          startProcess: headless.startProcess,
           scheduleEjectSettle: scheduler.schedule,
         }),
       });
@@ -158,8 +159,8 @@ function setupTest() {
 
       return {
         daemon,
-        runs: headless.runs,
-        waitForRun: headless.waitForRun,
+        turns: headless.turns,
+        waitForTurn: headless.waitForTurn,
         scheduler,
         spawnTerminal,
       };
@@ -2965,14 +2966,19 @@ test("it records a headless turn's finish in the event trail", async () => {
     waitMs: 5000,
   });
 
-  const run = await ctx.waitForRun(0);
+  const run = await ctx.waitForTurn(0);
 
-  run.events.onEnd({
-    kind: 'result',
-    result: 'all green',
-    output: null,
-    usage: buildMockTurnUsage(),
+  run.writeReading({
+    kind: 'end',
+    end: {
+      kind: 'result',
+      result: 'all green',
+      output: null,
+      usage: buildMockTurnUsage(),
+    },
   });
+
+  run.exit(0);
 
   const finished = await ctx.daemon.client.sendRequest('events.read', {
     cursor: started['cursor'],
@@ -3007,7 +3013,7 @@ test('it ends the running turn of a killed headless session as stopped, and keep
     waitMs: 5000,
   });
 
-  const run = await ctx.waitForRun(0);
+  const run = await ctx.waitForTurn(0);
 
   await ctx.daemon.client.sendRequest('session.kill', { session: sessionID, stopOnly: true });
 
@@ -3018,7 +3024,7 @@ test('it ends the running turn of a killed headless session as stopped, and keep
 
   const listed = await ctx.daemon.client.sendRequest('session.list');
 
-  expect({ events: stopped['events'], runStopped: run.stopped }).toStrictEqual({
+  expect({ events: stopped['events'], killed: run.isKilled() }).toStrictEqual({
     events: [
       expect.objectContaining({
         session: sessionID,
@@ -3032,7 +3038,7 @@ test('it ends the running turn of a killed headless session as stopped, and keep
         end: { kind: 'failed', reason: 'stopped', detail: 'the turn was stopped', usage: null },
       }),
     ],
-    runStopped: true,
+    killed: true,
   });
 
   expect(listed).toMatchObject({ sessions: [{ id: sessionID, state: 'exited' }] });
@@ -3055,7 +3061,7 @@ test('it ends the running turn of a headless session that a kill removes as stop
     waitMs: 5000,
   });
 
-  const run = await ctx.waitForRun(0);
+  const run = await ctx.waitForTurn(0);
 
   await ctx.daemon.client.sendRequest('session.kill', { session: sessionID });
 
@@ -3066,7 +3072,7 @@ test('it ends the running turn of a headless session that a kill removes as stop
 
   const listed = await ctx.daemon.client.sendRequest('session.list');
 
-  expect({ events: stopped['events'], runStopped: run.stopped }).toStrictEqual({
+  expect({ events: stopped['events'], killed: run.isKilled() }).toStrictEqual({
     events: [
       expect.objectContaining({
         session: sessionID,
@@ -3080,7 +3086,7 @@ test('it ends the running turn of a headless session that a kill removes as stop
         end: { kind: 'failed', reason: 'stopped', detail: 'the turn was stopped', usage: null },
       }),
     ],
-    runStopped: true,
+    killed: true,
   });
 
   expect(listed).toMatchObject({ sessions: [] });

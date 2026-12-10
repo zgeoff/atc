@@ -162,7 +162,7 @@ test("it starts claude with each of the spawn's plugin folders, ~ expanded, afte
       adapters: buildAgentAdapters(
         parseConfig(SHIPPED_HARNESS_PLUGINS, { agents: { claude: { bin: ctx.fakeClaude } } }),
         buildMockHostServices(),
-        null,
+
         { homeDir: ctx.home },
       ),
       homeDir: ctx.home,
@@ -206,7 +206,7 @@ test("it starts a sub-session with the config's plugin folders and its own spawn
           agents: { claude: { bin: ctx.fakeClaude, pluginDirs: ['~/plugins/shared'] } },
         }),
         buildMockHostServices(),
-        null,
+
         { homeDir: ctx.home },
       ),
       homeDir: ctx.home,
@@ -262,7 +262,7 @@ test("it starts every session of a claude entry with the config's plugin folders
           agents: { claude: { bin: ctx.fakeClaude, pluginDirs: ['~/plugins/shared'] } },
         }),
         buildMockHostServices(),
-        null,
+
         { homeDir: ctx.home },
       ),
       homeDir: ctx.home,
@@ -332,7 +332,7 @@ test("it starts a Claude-compatible gateway with the config's plugin folders and
           },
         }),
         buildMockHostServices(),
-        null,
+
         { homeDir: ctx.home },
       ),
       homeDir: ctx.home,
@@ -373,7 +373,7 @@ test('it refuses a spawn whose plugin folder does not exist, naming the path, an
       adapters: buildAgentAdapters(
         parseConfig(SHIPPED_HARNESS_PLUGINS, { agents: { claude: { bin: ctx.fakeClaude } } }),
         buildMockHostServices(),
-        null,
+
         { homeDir: ctx.home },
       ),
       homeDir: ctx.home,
@@ -407,7 +407,7 @@ test('it refuses a spawn whose plugin folder is a regular file, naming the path,
       adapters: buildAgentAdapters(
         parseConfig(SHIPPED_HARNESS_PLUGINS, { agents: { claude: { bin: ctx.fakeClaude } } }),
         buildMockHostServices(),
-        null,
+
         { homeDir: ctx.home },
       ),
       homeDir: ctx.home,
@@ -445,7 +445,7 @@ test("it refuses a spawn when a plugin folder the agent's config sets is a regul
           },
         }),
         buildMockHostServices(),
-        null,
+
         { homeDir: ctx.home },
       ),
       homeDir: ctx.home,
@@ -472,7 +472,7 @@ test("it loads a folder once when the spawn names one the agent's config sets, w
           agents: { claude: { bin: ctx.fakeClaude, pluginDirs: ['~/plugins/band'] } },
         }),
         buildMockHostServices(),
-        null,
+
         { homeDir: ctx.home },
       ),
       homeDir: ctx.home,
@@ -512,7 +512,7 @@ test("it refuses a spawn when a plugin folder the agent's config sets does not e
           agents: { claude: { bin: ctx.fakeClaude, pluginDirs: ['/nonexistent/plugins/shared'] } },
         }),
         buildMockHostServices(),
-        null,
+
         { homeDir: ctx.home },
       ),
       homeDir: ctx.home,
@@ -537,7 +537,7 @@ test('it refuses to start a session again once its plugin folder is gone, naming
       adapters: buildAgentAdapters(
         parseConfig(SHIPPED_HARNESS_PLUGINS, { agents: { claude: { bin: ctx.fakeClaude } } }),
         buildMockHostServices(),
-        null,
+
         { homeDir: ctx.home },
       ),
       homeDir: ctx.home,
@@ -730,7 +730,7 @@ test('it shows the plugin folders a session was spawned with in its record', asy
       adapters: buildAgentAdapters(
         parseConfig(SHIPPED_HARNESS_PLUGINS, { agents: { claude: { bin: ctx.fakeClaude } } }),
         buildMockHostServices(),
-        null,
+
         { homeDir: ctx.home },
       ),
       homeDir: ctx.home,
@@ -764,7 +764,7 @@ test("it keeps the config's plugin folders and the session's own in the command 
           agents: { claude: { bin: ctx.fakeClaude, pluginDirs: ['~/plugins/shared'] } },
         }),
         buildMockHostServices(),
-        null,
+
         { homeDir: ctx.home },
       ),
       homeDir: ctx.home,

@@ -1,5 +1,6 @@
 import type { ExecutionCapabilities, ExecutionProvider, HarnessSpec } from '@atc/plugin-api';
 import { createLocalPTYProvider } from '../create-local-pty-provider';
+import { startLocalProcess } from '../start-local-process';
 
 interface StubExecutionProviderConfig {
   readonly kind?: string;
@@ -12,6 +13,9 @@ interface StubExecutionProviderConfig {
   readonly commandFailure?: Readonly<Error>;
 
   readonly onSpawn?: (spec: HarnessSpec) => void;
+
+  // Runs each headless turn in place of a real process.
+  readonly startProcess?: ExecutionProvider['startProcess'];
 }
 
 interface StubExecutionProvider extends ExecutionProvider {
@@ -77,6 +81,7 @@ export function createStubExecutionProvider(
 
       return Promise.resolve();
     },
+    startProcess: config.startProcess ?? startLocalProcess,
     dispose: local.dispose,
     suspended,
     destroyed,

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { parseConfig } from '@atc/config';
 import { getAgentEntry } from '@atc/config/test-utils/get-agent-entry';
 import { getRecord } from '@atc/core/test-utils/get-record';
-import { buildStubHeadlessRunner } from '@atc/daemon/test-utils/build-stub-headless-runner';
+import { buildStubHeadlessTurns } from '@atc/daemon/test-utils/build-stub-headless-turns';
 import { buildStubTargets } from '@atc/daemon/test-utils/build-stub-targets';
 import type { TestDaemonConfig } from '@atc/daemon/test-utils/start-test-daemon';
 import { createCodexAdapter } from '@atc/harness-codex';
@@ -21,16 +21,16 @@ import { SHIPPED_HARNESS_PLUGINS } from './shipped-harness-plugins';
 function setupTest() {
   const temporaryDirectory = createTempDir('atc-shipped-config-');
   const directory = temporaryDirectory.path;
-  const headless = buildStubHeadlessRunner();
+  const headless = buildStubHeadlessTurns();
   const harnesses: string[] = [];
 
   return {
     directory,
     file: join(directory, 'config.json'),
     stateDir: join(directory, 'state'),
-    claude: buildMockAgentAdapter({ headlessRunner: headless.runner }),
+    claude: buildMockAgentAdapter({ headless: headless.headless }),
     harnesses,
-    runs: headless.runs,
+    runs: headless.turns,
     startDaemon: <const Config extends TestDaemonConfig>(config: Config) =>
       startTestDaemon<Config>({ prefix: 'atc-shipped-config-daemon-', ...config }),
   };

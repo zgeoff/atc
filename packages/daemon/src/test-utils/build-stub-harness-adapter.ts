@@ -34,7 +34,7 @@ export function buildStubHarnessAdapter(config: StubHarnessAdapterConfig = {}): 
 
   return {
     id: config.id ?? 'claude',
-    headlessRunner: null,
+    headless: null,
     screenDetector: null,
     takesMessages: config.takesMessages ?? false,
     ...(config.takesSessionID === undefined ? {} : { takesSessionID: config.takesSessionID }),

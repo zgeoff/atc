@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOCAL_TARGET } from '@atc/config';
+import type { ExecutionProvider } from '@atc/plugin-api';
 import { createDaemonClient } from '@atc/protocol/client';
 import type { DaemonClient } from '@atc/protocol/client';
 import { openRawDaemonClient } from '@atc/protocol/test-utils/open-raw-daemon-client';
@@ -35,7 +36,12 @@ type TestDaemonOptions = Omit<
   | 'build'
   | 'targets'
   | 'legacyBrokerPlaceholders'
-> & { readonly targets?: DaemonOptions['targets'] };
+> & {
+  readonly targets?: DaemonOptions['targets'];
+
+  // The process start of the default local target, which runs each headless turn.
+  readonly startProcess?: ExecutionProvider['startProcess'];
+};
 
 type TestDaemonOptionsBuilder = (
   paths: TestDaemonPaths,
@@ -146,7 +152,7 @@ export async function startTestDaemon(config: TestDaemonConfig = {}): Promise<Te
   stack.defer(stop);
 
   const boot = async () => {
-    const options = await buildOptions(paths);
+    const { startProcess, ...options } = await buildOptions(paths);
 
     if (!existsSync(paths.dbPath)) {
       createMigratedStateDB(paths.dbPath);
@@ -160,8 +166,10 @@ export async function startTestDaemon(config: TestDaemonConfig = {}): Promise<Te
       legacyBrokerPlaceholders: [],
       targets:
         options.targets ??
-        config.defaultTargets?.() ??
-        buildStubTargets([LOCAL_TARGET], { spawned: [] }),
+        replaceProcessStart(
+          config.defaultTargets?.() ?? buildStubTargets([LOCAL_TARGET], { spawned: [] }),
+          startProcess,
+        ),
       socketPath: paths.socketPath,
       reporterSocketPath: paths.reporterSocketPath,
       eventsSocketPath: paths.eventsSocketPath,
@@ -268,4 +276,19 @@ export async function startTestDaemon(config: TestDaemonConfig = {}): Promise<Te
     },
     dispose,
   };
+}
+
+function replaceProcessStart(
+  targets: DaemonOptions['targets'],
+  startProcess: ExecutionProvider['startProcess'],
+): DaemonOptions['targets'] {
+  if (startProcess === undefined) {
+    return targets;
+  }
+
+  return targets.map((target) =>
+    target.provider === null
+      ? target
+      : { ...target, provider: { ...target.provider, startProcess } },
+  );
 }

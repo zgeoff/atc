@@ -59,7 +59,7 @@ test('it counts the spawns it planned', async () => {
   expect(stub.countPlans()).toBe(2);
 });
 
-test('it finds no headless runner before the first spawn is planned', async () => {
+test('it finds no headless capability before the first spawn is planned', async () => {
   const stub = await createStubFailingAgentAdapter({
     firstPlan: { bin: 'first', args: [] },
     laterPlan: { bin: 'later', args: [] },
@@ -67,10 +67,10 @@ test('it finds no headless runner before the first spawn is planned', async () =
     ready: null,
   });
 
-  expect(stub.adapter.headlessRunner).toBeNull();
+  expect(stub.adapter.headless).toBeNull();
 });
 
-test('it throws from the first headless runner read once the first spawn is planned', async () => {
+test('it throws from the first headless capability read once the first spawn is planned', async () => {
   const stub = await createStubFailingAgentAdapter({
     firstPlan: { bin: 'first', args: [] },
     laterPlan: { bin: 'later', args: [] },
@@ -80,13 +80,13 @@ test('it throws from the first headless runner read once the first spawn is plan
 
   stub.adapter.planSpawn({ prompt: '', resume: false });
 
-  expect(() => stub.adapter.headlessRunner).toThrowWithMessage(
+  expect(() => stub.adapter.headless).toThrowWithMessage(
     Error,
     'adapter failed after the process started',
   );
 });
 
-test('it throws from the second headless runner read when the config holds two', async () => {
+test('it throws from the second headless capability read when the config holds two', async () => {
   const stub = await createStubFailingAgentAdapter({
     firstPlan: { bin: 'first', args: [] },
     laterPlan: { bin: 'later', args: [] },
@@ -96,15 +96,15 @@ test('it throws from the second headless runner read when the config holds two',
 
   stub.adapter.planSpawn({ prompt: '', resume: false });
 
-  await Promise.allSettled([Promise.try(() => stub.adapter.headlessRunner)]);
+  await Promise.allSettled([Promise.try(() => stub.adapter.headless)]);
 
-  expect(() => stub.adapter.headlessRunner).toThrowWithMessage(
+  expect(() => stub.adapter.headless).toThrowWithMessage(
     Error,
     'adapter failed after the process started',
   );
 });
 
-test('it finds no headless runner once the failing reads the config holds are spent', async () => {
+test('it finds no headless capability once the failing reads the config holds are spent', async () => {
   const stub = await createStubFailingAgentAdapter({
     firstPlan: { bin: 'first', args: [] },
     laterPlan: { bin: 'later', args: [] },
@@ -114,12 +114,12 @@ test('it finds no headless runner once the failing reads the config holds are sp
 
   stub.adapter.planSpawn({ prompt: '', resume: false });
 
-  const firstRead = Promise.try(() => stub.adapter.headlessRunner);
-  const secondRead = Promise.try(() => stub.adapter.headlessRunner);
+  const firstRead = Promise.try(() => stub.adapter.headless);
+  const secondRead = Promise.try(() => stub.adapter.headless);
 
   await Promise.allSettled([firstRead, secondRead]);
 
-  const runner = stub.adapter.headlessRunner;
+  const runner = stub.adapter.headless;
 
   expect(firstRead).rejects.toThrowWithMessage(Error, 'adapter failed after the process started');
   expect(secondRead).rejects.toThrowWithMessage(Error, 'adapter failed after the process started');
@@ -145,7 +145,7 @@ test('it fails the first read only once a process has written its pid to the rea
     writer.kill();
   });
 
-  expect(() => stub.adapter.headlessRunner).toThrowWithMessage(
+  expect(() => stub.adapter.headless).toThrowWithMessage(
     Error,
     'adapter failed after the process started',
   );
@@ -166,7 +166,7 @@ test('it throws from the first read when no process writes the ready pipe in tim
 
   stub.adapter.planSpawn({ prompt: '', resume: false });
 
-  expect(() => stub.adapter.headlessRunner).toThrowWithMessage(
+  expect(() => stub.adapter.headless).toThrowWithMessage(
     Error,
     `no process wrote ${path} within 1ms`,
   );

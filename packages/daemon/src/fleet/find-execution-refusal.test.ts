@@ -7,7 +7,7 @@ import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entr
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
-import { buildStubHeadlessRunner } from '../test-utils/build-stub-headless-runner';
+import { buildStubHeadlessTurns } from '../test-utils/build-stub-headless-turns';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { buildTargetOptionsFromConfig } from '../test-utils/build-target-options-from-config';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
@@ -16,7 +16,7 @@ import { findExecutionRefusal } from './find-execution-refusal';
 
 function setupTest() {
   const harnesses: string[] = [];
-  const headless = buildStubHeadlessRunner();
+  const headless = buildStubHeadlessTurns();
 
   const providers = new Map([
     [
@@ -24,6 +24,7 @@ function setupTest() {
       (id: string) =>
         buildStubMemoryProvider({
           kind: 'local-pty',
+          startProcess: headless.startProcess,
           onSpawn: () => {
             harnesses.push(id);
           },
@@ -32,7 +33,7 @@ function setupTest() {
   ]);
 
   return {
-    adapter: buildMockAgentAdapter({ headlessRunner: headless.runner }),
+    adapter: buildMockAgentAdapter({ headless: headless.headless }),
     harnesses,
     headless,
     providers,
@@ -523,7 +524,7 @@ test.each([
     const input = daemon.client.sendRequest('session.input', { session: 's-box', data: 'go\r' });
 
     expect(input).rejects.toMatchObject({ code, data: { target: 'box' } });
-    expect(ctx.headless.runs).toStrictEqual([]);
+    expect(ctx.headless.turns).toStrictEqual([]);
     expect(ctx.harnesses).toStrictEqual([]);
   },
 );
@@ -564,7 +565,7 @@ test('it refuses input to a restored headless session on local once the targets 
   const input = daemon.client.sendRequest('session.input', { session: 's-old', data: 'go\r' });
 
   expect(input).rejects.toMatchObject({ code: 'unknown_target', data: { target: 'local' } });
-  expect(ctx.headless.runs).toStrictEqual([]);
+  expect(ctx.headless.turns).toStrictEqual([]);
   expect(ctx.harnesses).toStrictEqual([]);
 });
 
@@ -628,7 +629,7 @@ test('it refuses input to a restored headless session whose provider runs no hea
     data: { provider: 'no-headless', capability: 'headless' },
   });
 
-  expect(ctx.headless.runs).toStrictEqual([]);
+  expect(ctx.headless.turns).toStrictEqual([]);
 });
 
 test('it refuses input to a killed headless session on a working target, without running it', async () => {
@@ -665,10 +666,10 @@ test('it refuses input to a killed headless session on a working target, without
   const input = daemon.client.sendRequest('session.input', { session: 's-old', data: 'go\r' });
 
   expect(input).rejects.toMatchObject({ code: 'session_dead' });
-  expect(ctx.headless.runs).toStrictEqual([]);
+  expect(ctx.headless.turns).toStrictEqual([]);
 });
 
-test('it runs a local headless turn through the runner once per request', async () => {
+test('it runs a local headless turn through a process once per request', async () => {
   const ctx = setupTest();
 
   const daemon = await ctx.startDaemon({
@@ -689,14 +690,19 @@ test('it runs a local headless turn through the runner once per request', async 
 
   await daemon.client.sendRequest('session.eject', { session: id, prompt: 'carry on' });
 
-  const first = await ctx.headless.waitForRun(0);
+  const first = await ctx.headless.waitForTurn(0);
 
-  first.events.onEnd({
-    kind: 'result',
-    result: 'finished: carry on',
-    output: null,
-    usage: buildMockTurnUsage(),
+  first.writeReading({
+    kind: 'end',
+    end: {
+      kind: 'result',
+      result: 'finished: carry on',
+      output: null,
+      usage: buildMockTurnUsage(),
+    },
   });
+
+  first.exit(0);
 
   await waitFor(async () => {
     const listed = await daemon.client.sendRequest('session.list');
@@ -706,14 +712,19 @@ test('it runs a local headless turn through the runner once per request', async 
 
   await daemon.client.sendRequest('session.input', { session: id, data: 'next step\n' });
 
-  const second = await ctx.headless.waitForRun(1);
+  const second = await ctx.headless.waitForTurn(1);
 
-  second.events.onEnd({
-    kind: 'result',
-    result: 'finished: next step',
-    output: null,
-    usage: buildMockTurnUsage(),
+  second.writeReading({
+    kind: 'end',
+    end: {
+      kind: 'result',
+      result: 'finished: next step',
+      output: null,
+      usage: buildMockTurnUsage(),
+    },
   });
+
+  second.exit(0);
 
   await waitFor(async () => {
     const listed = await daemon.client.sendRequest('session.list');
@@ -721,7 +732,7 @@ test('it runs a local headless turn through the runner once per request', async 
     expect(listed).toMatchObject({ sessions: [{ id, lastMsg: 'finished: next step' }] });
   });
 
-  expect(ctx.headless.runs.map((run) => run.request.prompt)).toStrictEqual([
+  expect(ctx.headless.turns.map((run) => run.request.prompt)).toStrictEqual([
     'carry on',
     'next step',
   ]);
@@ -774,14 +785,19 @@ test.each([
 
     await daemon.client.sendRequest('session.eject', { session: id, prompt: 'carry on' });
 
-    const turn = await ctx.headless.waitForRun(0);
+    const turn = await ctx.headless.waitForTurn(0);
 
-    turn.events.onEnd({
-      kind: 'result',
-      result: 'finished: carry on',
-      output: null,
-      usage: buildMockTurnUsage(),
+    turn.writeReading({
+      kind: 'end',
+      end: {
+        kind: 'result',
+        result: 'finished: carry on',
+        output: null,
+        usage: buildMockTurnUsage(),
+      },
     });
+
+    turn.exit(0);
 
     await waitFor(async () => {
       const listed = await daemon.client.sendRequest('session.list');
@@ -803,7 +819,7 @@ test.each([
     const input = daemon.client.sendRequest('session.input', { session: id, data: 'go\r' });
 
     expect(input).rejects.toMatchObject({ code: 'target_changed', data: { target: 'box' } });
-    expect(ctx.headless.runs.map((run) => run.request.prompt)).toStrictEqual(['carry on']);
+    expect(ctx.headless.turns.map((run) => run.request.prompt)).toStrictEqual(['carry on']);
     expect(ctx.harnesses).toStrictEqual(['box']);
   },
 );
@@ -855,14 +871,19 @@ test.each([
 
     await daemon.client.sendRequest('session.eject', { session: id, prompt: 'carry on' });
 
-    const turn = await ctx.headless.waitForRun(0);
+    const turn = await ctx.headless.waitForTurn(0);
 
-    turn.events.onEnd({
-      kind: 'result',
-      result: 'finished: carry on',
-      output: null,
-      usage: buildMockTurnUsage(),
+    turn.writeReading({
+      kind: 'end',
+      end: {
+        kind: 'result',
+        result: 'finished: carry on',
+        output: null,
+        usage: buildMockTurnUsage(),
+      },
     });
+
+    turn.exit(0);
 
     await waitFor(async () => {
       const listed = await daemon.client.sendRequest('session.list');
@@ -935,14 +956,19 @@ test.each([
 
     await daemon.client.sendRequest('session.eject', { session: id, prompt: 'carry on' });
 
-    const turn = await ctx.headless.waitForRun(0);
+    const turn = await ctx.headless.waitForTurn(0);
 
-    turn.events.onEnd({
-      kind: 'result',
-      result: 'finished: carry on',
-      output: null,
-      usage: buildMockTurnUsage(),
+    turn.writeReading({
+      kind: 'end',
+      end: {
+        kind: 'result',
+        result: 'finished: carry on',
+        output: null,
+        usage: buildMockTurnUsage(),
+      },
     });
+
+    turn.exit(0);
 
     await waitFor(async () => {
       const listed = await daemon.client.sendRequest('session.list');

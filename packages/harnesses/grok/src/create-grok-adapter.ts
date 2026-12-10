@@ -58,7 +58,7 @@ export function createGrokAdapter(
     id: entry.id,
     hookAgent: 'grok',
 
-    headlessRunner: null,
+    headless: null,
 
     screenDetector: null,
 

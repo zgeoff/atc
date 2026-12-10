@@ -73,7 +73,7 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
 
       const adapter = manager.findSessionAdapter(session);
 
-      if (adapter === null || adapter.headlessRunner === null) {
+      if (adapter === null || adapter.headless === null) {
         return 'unsupported';
       }
 

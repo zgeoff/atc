@@ -15,7 +15,7 @@ import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
-import { buildStubHeadlessRunner } from '../test-utils/build-stub-headless-runner';
+import { buildStubHeadlessTurns } from '../test-utils/build-stub-headless-turns';
 import { buildStubHostHold } from '../test-utils/build-stub-host-hold';
 import { buildStubLocalProvider } from '../test-utils/build-stub-local-provider';
 import { buildStubLog } from '../test-utils/build-stub-log';
@@ -51,12 +51,14 @@ async function setupTest(config: SetupTestConfig) {
 
   const runtimes = new Map<SessionID, SessionRuntime>();
 
+  const headless = buildStubHeadlessTurns();
+
   const provider = buildStubLocalProvider({
     capabilities: { suspend: config.suspend ?? config.destroy, destroy: config.destroy },
+    startProcess: headless.startProcess,
   });
 
   const stopMessageBridge = mock<(id: SessionID) => Promise<void>>(() => Promise.resolve());
-  const headless = buildStubHeadlessRunner();
   const fleetWrites = buildStubHostHold();
 
   const manager = createSessionManager({
@@ -70,7 +72,7 @@ async function setupTest(config: SetupTestConfig) {
       },
     },
     statusPath: join(temporaryDirectory.path, 'status.json'),
-    adapters: [{ ...buildStubHarnessAdapter(), headlessRunner: headless.runner }],
+    adapters: [{ ...buildStubHarnessAdapter(), headless: headless.headless }],
     targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
     events: {
       stopMessageBridge,
@@ -969,14 +971,19 @@ test('it keeps the workspace of a session whose headless turn reported its resul
 
   invariant(started, 'the headless turn did not start');
 
-  const run = await ctx.headless.waitForRun(0);
+  const run = await ctx.headless.waitForTurn(0);
 
-  run.events.onEnd({
-    kind: 'result',
-    result: 'the notes are tidy',
-    output: null,
-    usage: buildMockTurnUsage(),
+  run.writeReading({
+    kind: 'end',
+    end: {
+      kind: 'result',
+      result: 'the notes are tidy',
+      output: null,
+      usage: buildMockTurnUsage(),
+    },
   });
+
+  run.exit(0);
 
   const forgotten = await ctx.forgetter.forgetSession(
     session.id,

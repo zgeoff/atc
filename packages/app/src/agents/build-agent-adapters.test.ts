@@ -86,7 +86,7 @@ test('it builds two claude adapters with distinct ids and spawn plans from one r
     },
   });
 
-  const [first, second] = buildAgentAdapters(config, buildMockHostServices(), null, {
+  const [first, second] = buildAgentAdapters(config, buildMockHostServices(), {
     stateDir: join(ctx.directory, 'state'),
     homeDir: join(ctx.directory, 'home'),
     bridgeTarget: join(ctx.directory, 'atc-bridge'),
@@ -143,7 +143,7 @@ test('it hands a gateway entry the settings folder, home and mod folder it is gi
   const [gateway] = buildAgentAdapters(
     config,
     buildMockHostServices({ atcArgv: ['/opt/atc/bin/atc'] }),
-    null,
+
     {
       stateDir: join(ctx.directory, 'state'),
       homeDir: join(ctx.directory, 'home'),
@@ -712,7 +712,7 @@ test('it spawns two claude entries each with its own args and settings file', as
       });
 
       return {
-        adapters: buildAgentAdapters(parsed, buildMockHostServices(), null, {
+        adapters: buildAgentAdapters(parsed, buildMockHostServices(), {
           stateDir: join(paths.directory, 'state'),
           homeDir: join(paths.directory, 'home'),
           bridgeTarget: join(paths.directory, 'atc-bridge'),

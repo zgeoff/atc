@@ -7,7 +7,7 @@ import { buildStubHarnessAdapter } from './build-stub-harness-adapter';
 test('it builds an adapter with no optional members by default', () => {
   expect(buildStubHarnessAdapter()).toStrictEqual({
     id: 'claude',
-    headlessRunner: null,
+    headless: null,
     screenDetector: null,
     takesMessages: false,
     spawns: [],

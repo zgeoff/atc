@@ -16,7 +16,6 @@ import { z } from 'zod';
 import { ATC_BRIDGE_FILES } from './bridge/atc-bridge-files';
 import { createClaudeAdapter } from './create-claude-adapter';
 import { CLAUDE_PLUGIN } from './plugin/claude-plugin';
-import { buildStubClaudeHeadlessRun } from './test-utils/build-stub-claude-headless-run';
 
 function setupTest() {
   const temporaryDirectory = createTempDir('atc-claude-adapter-');
@@ -54,52 +53,50 @@ test('it takes inbox messages', () => {
 
 test('it runs a headless turn through the configured claude binary under the auto permission mode with the atc-bridge mod', () => {
   const ctx = setupTest();
-  const runner = buildStubClaudeHeadlessRun();
 
   const adapter = createClaudeAdapter(
     getAgentEntry(parseConfig([CLAUDE_PLUGIN], {}), 'claude'),
     parseConfig([CLAUDE_PLUGIN], {}),
     buildMockHostServices(),
     {
-      headlessRun: runner,
       bridgeTarget: join(ctx.directory, 'atc-bridge'),
       stateDir: join(ctx.directory, 'state'),
       homeDir: join(ctx.directory, 'home'),
     },
   );
 
-  const events = { onOutput: () => {}, onEnd: () => {} };
+  const plan = adapter.headless?.planTurn({
+    cwd: '/tmp',
+    prompt: 'go',
+    model: 'opus',
+    effort: 'high',
+  });
 
-  adapter.headlessRunner?.(
-    {
-      cwd: '/tmp',
-      prompt: 'go',
-      reporterSocket: '/run/atc/atc.sock',
-      model: 'opus',
-      effort: 'high',
-    },
-    events,
-  );
-
-  expect(runner).toHaveBeenCalledExactlyOnceWith(
-    {
-      cwd: '/tmp',
-      prompt: 'go',
-      reporterSocket: '/run/atc/atc.sock',
-      model: 'opus',
-      effort: 'high',
-      claudeBin: 'claude',
-      permissionMode: 'auto',
-      pluginDir: join(ctx.directory, 'atc-bridge'),
-      settings: join(ctx.directory, 'state', 'hook-settings-claude.json'),
-    },
-    events,
-  );
+  expect(plan).toStrictEqual({
+    bin: 'claude',
+    args: [
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--model',
+      'opus',
+      '--effort',
+      'high',
+      '--permission-mode',
+      'auto',
+      '--settings',
+      join(ctx.directory, 'state', 'hook-settings-claude.json'),
+      '--plugin-dir',
+      join(ctx.directory, 'atc-bridge'),
+    ],
+    env: {},
+    stdin: 'go',
+  });
 });
 
 test("it runs a headless turn with the entry's --tools when the spawn sets no tools", () => {
   const ctx = setupTest();
-  const runner = buildStubClaudeHeadlessRun();
 
   const config = parseConfig([CLAUDE_PLUGIN], {
     agents: { claude: { args: ['--tools', 'Read'] } },
@@ -110,38 +107,37 @@ test("it runs a headless turn with the entry's --tools when the spawn sets no to
     config,
     buildMockHostServices(),
     {
-      headlessRun: runner,
       bridgeTarget: join(ctx.directory, 'atc-bridge'),
       stateDir: join(ctx.directory, 'state'),
       homeDir: join(ctx.directory, 'home'),
     },
   );
 
-  const events = { onOutput: () => {}, onEnd: () => {} };
+  const plan = adapter.headless?.planTurn({ cwd: '/tmp', prompt: 'go' });
 
-  adapter.headlessRunner?.(
-    { cwd: '/tmp', prompt: 'go', reporterSocket: '/run/atc/atc.sock' },
-    events,
-  );
-
-  expect(runner).toHaveBeenCalledExactlyOnceWith(
-    {
-      cwd: '/tmp',
-      prompt: 'go',
-      reporterSocket: '/run/atc/atc.sock',
-      tools: ['Read'],
-      claudeBin: 'claude',
-      permissionMode: 'auto',
-      pluginDir: join(ctx.directory, 'atc-bridge'),
-      settings: join(ctx.directory, 'state', 'hook-settings-claude.json'),
-    },
-    events,
-  );
+  expect(plan).toStrictEqual({
+    bin: 'claude',
+    args: [
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--permission-mode',
+      'auto',
+      '--settings',
+      join(ctx.directory, 'state', 'hook-settings-claude.json'),
+      '--tools',
+      'Read',
+      '--plugin-dir',
+      join(ctx.directory, 'atc-bridge'),
+    ],
+    env: {},
+    stdin: 'go',
+  });
 });
 
 test("it runs a headless turn with the spawn's tools over the entry's --tools", () => {
   const ctx = setupTest();
-  const runner = buildStubClaudeHeadlessRun();
 
   const config = parseConfig([CLAUDE_PLUGIN], {
     agents: { claude: { args: ['--tools', 'Read'] } },
@@ -152,19 +148,28 @@ test("it runs a headless turn with the spawn's tools over the entry's --tools", 
     config,
     buildMockHostServices(),
     {
-      headlessRun: runner,
       bridgeTarget: join(ctx.directory, 'atc-bridge'),
       stateDir: join(ctx.directory, 'state'),
       homeDir: join(ctx.directory, 'home'),
     },
   );
 
-  adapter.headlessRunner?.(
-    { cwd: '/tmp', prompt: 'go', reporterSocket: '/run/atc/atc.sock', tools: ['Bash'] },
-    { onOutput: () => {}, onEnd: () => {} },
-  );
+  const plan = adapter.headless?.planTurn({ cwd: '/tmp', prompt: 'go', tools: ['Bash'] });
 
-  expect(runner.mock.calls[0]?.[0].tools).toStrictEqual(['Bash']);
+  expect(plan?.args).toStrictEqual([
+    '-p',
+    '--output-format',
+    'stream-json',
+    '--verbose',
+    '--permission-mode',
+    'auto',
+    '--settings',
+    join(ctx.directory, 'state', 'hook-settings-claude.json'),
+    '--tools',
+    'Bash',
+    '--plugin-dir',
+    join(ctx.directory, 'atc-bridge'),
+  ]);
 });
 
 test('it advertises the documented model aliases and effort levels with the configured defaults', () => {
@@ -240,7 +245,6 @@ test('it advertises no default model or effort when the configured arguments set
 
 test('it runs a headless turn under the permission mode its configured arguments set', () => {
   const ctx = setupTest();
-  const runner = buildStubClaudeHeadlessRun();
 
   const config = parseConfig([CLAUDE_PLUGIN], {
     agents: { claude: { args: ['--permission-mode', 'plan'] } },
@@ -251,32 +255,31 @@ test('it runs a headless turn under the permission mode its configured arguments
     config,
     buildMockHostServices(),
     {
-      headlessRun: runner,
       bridgeTarget: join(ctx.directory, 'atc-bridge'),
       stateDir: join(ctx.directory, 'state'),
       homeDir: join(ctx.directory, 'home'),
     },
   );
 
-  const events = { onOutput: () => {}, onEnd: () => {} };
+  const plan = adapter.headless?.planTurn({ cwd: '/tmp', prompt: 'go' });
 
-  adapter.headlessRunner?.(
-    { cwd: '/tmp', prompt: 'go', reporterSocket: '/run/atc/atc.sock' },
-    events,
-  );
-
-  expect(runner).toHaveBeenCalledExactlyOnceWith(
-    {
-      cwd: '/tmp',
-      prompt: 'go',
-      reporterSocket: '/run/atc/atc.sock',
-      claudeBin: 'claude',
-      permissionMode: 'plan',
-      pluginDir: join(ctx.directory, 'atc-bridge'),
-      settings: join(ctx.directory, 'state', 'hook-settings-claude.json'),
-    },
-    events,
-  );
+  expect(plan).toStrictEqual({
+    bin: 'claude',
+    args: [
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--permission-mode',
+      'plan',
+      '--settings',
+      join(ctx.directory, 'state', 'hook-settings-claude.json'),
+      '--plugin-dir',
+      join(ctx.directory, 'atc-bridge'),
+    ],
+    env: {},
+    stdin: 'go',
+  });
 });
 
 test('it keeps the permission mode its configured arguments set in the command that resumes it outside atc', () => {
@@ -468,7 +471,6 @@ test("it leaves the config's and the session's plugin folders out of a remote sp
 
 test("it runs a headless turn with the config's plugin folders and then the session's own", () => {
   const ctx = setupTest();
-  const runner = buildStubClaudeHeadlessRun();
 
   const config = parseConfig([CLAUDE_PLUGIN], {
     agents: { claude: { pluginDirs: ['/opt/plugins/shared'] } },
@@ -479,38 +481,39 @@ test("it runs a headless turn with the config's plugin folders and then the sess
     config,
     buildMockHostServices(),
     {
-      headlessRun: runner,
       bridgeTarget: join(ctx.directory, 'atc-bridge'),
       stateDir: join(ctx.directory, 'state'),
       homeDir: join(ctx.directory, 'home'),
     },
   );
 
-  const events = { onOutput: () => {}, onEnd: () => {} };
+  const plan = adapter.headless?.planTurn({
+    cwd: '/tmp',
+    prompt: 'go',
+    pluginDirs: ['/srv/plugins/extra'],
+  });
 
-  adapter.headlessRunner?.(
-    {
-      cwd: '/tmp',
-      prompt: 'go',
-      reporterSocket: '/run/atc/atc.sock',
-      pluginDirs: ['/srv/plugins/extra'],
-    },
-    events,
-  );
-
-  expect(runner).toHaveBeenCalledExactlyOnceWith(
-    {
-      cwd: '/tmp',
-      prompt: 'go',
-      reporterSocket: '/run/atc/atc.sock',
-      pluginDirs: ['/opt/plugins/shared', '/srv/plugins/extra'],
-      claudeBin: 'claude',
-      permissionMode: 'auto',
-      pluginDir: join(ctx.directory, 'atc-bridge'),
-      settings: join(ctx.directory, 'state', 'hook-settings-claude.json'),
-    },
-    events,
-  );
+  expect(plan).toStrictEqual({
+    bin: 'claude',
+    args: [
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--permission-mode',
+      'auto',
+      '--settings',
+      join(ctx.directory, 'state', 'hook-settings-claude.json'),
+      '--plugin-dir',
+      join(ctx.directory, 'atc-bridge'),
+      '--plugin-dir',
+      '/opt/plugins/shared',
+      '--plugin-dir',
+      '/srv/plugins/extra',
+    ],
+    env: {},
+    stdin: 'go',
+  });
 });
 
 test('it plans the guest bridge files a running remote session gets written again', () => {

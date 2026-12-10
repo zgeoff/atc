@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CACHED_EFFECT_REF_MARK } from '@atc/core';
 import { readJSONRecord } from '@atc/core/test-utils/read-json-record';
-import { buildStubHeadlessRunner } from '@atc/daemon/test-utils/build-stub-headless-runner';
+import { buildStubHeadlessTurns } from '@atc/daemon/test-utils/build-stub-headless-turns';
 import { createFleetRouter } from '@atc/fleet-api';
 import { buildBindingPayloadHash, createGatewayStore, openGatewayCaller } from '@atc/gateway';
 import { buildMockKeyBindingClaim } from '@atc/gateway/test-utils/build-mock-key-binding-claim';
@@ -42,12 +42,13 @@ async function setupTest() {
 
   writeFileSync(join(temporaryDirectory.path, 'cloud-token'), `${daemonToken}\n`);
 
-  const headless = buildStubHeadlessRunner();
+  const headless = buildStubHeadlessTurns();
 
   const cloud = await startTestDaemon({
     prefix: 'atc-gateway-rpc-cloud-',
     options: () => ({
-      adapter: buildMockAgentAdapter({ takesMessages: true, headlessRunner: headless.runner }),
+      adapter: buildMockAgentAdapter({ takesMessages: true, headless: headless.headless }),
+      startProcess: headless.startProcess,
       principals: new Map([
         [claude.clientID, ['local']],
         ['service:ci', ['local']],
@@ -385,18 +386,23 @@ test('it spawns a headless session for a gateway client, which follows its turn 
     idempotencyKey: 'headless-spawn',
   });
 
-  const run = await ctx.headless.waitForRun(0);
+  const run = await ctx.headless.waitForTurn(0);
 
   const session = spawned.session.id;
 
   const running = await atc.session.get({ session, turn: 1 });
 
-  run.events.onEnd({
-    kind: 'result',
-    result: 'the diff looks right',
-    output: null,
-    usage: buildMockTurnUsage(),
+  run.writeReading({
+    kind: 'end',
+    end: {
+      kind: 'result',
+      result: 'the diff looks right',
+      output: null,
+      usage: buildMockTurnUsage(),
+    },
   });
+
+  run.exit(0);
 
   await waitFor(async () => {
     const got = await atc.session.get({ session, turn: 1 });
@@ -439,7 +445,7 @@ test('it answers a resent keyed submit through the gateway with the same turn, a
     idempotencyKey: 'keyed-spawn',
   });
 
-  await ctx.headless.waitForRun(0);
+  await ctx.headless.waitForTurn(0);
 
   const submit = {
     session: spawned.session.id,
@@ -450,7 +456,7 @@ test('it answers a resent keyed submit through the gateway with the same turn, a
   const first = await atc.session.submit(submit);
   const resent = await atc.session.submit(submit);
 
-  expect({ first, resent, runs: ctx.headless.runs.length }).toStrictEqual({
+  expect({ first, resent, runs: ctx.headless.turns.length }).toStrictEqual({
     first: { turn: 2 },
     resent: { turn: 2 },
     runs: 1,

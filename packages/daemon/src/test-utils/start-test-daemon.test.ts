@@ -10,6 +10,7 @@ import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entr
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
+import { buildStubHeadlessTurns } from './build-stub-headless-turns';
 import { startTestDaemon } from './start-test-daemon';
 
 test('it answers a request on the main client without another handshake', async () => {
@@ -77,6 +78,27 @@ test('it boots the daemon with the adapters the options give', async () => {
   const listed = await harness.client.sendRequest('agents.list');
 
   expect(listed['agents']).toIncludeAllPartialMembers([{ id: 'claude' }, { id: 'grok' }]);
+});
+
+test('it runs a headless turn through the process start the options give, on the default target', async () => {
+  const headless = buildStubHeadlessTurns();
+
+  const harness = await startTestDaemon({
+    options: () => ({
+      adapter: buildMockAgentAdapter({ headless: headless.headless }),
+      startProcess: headless.startProcess,
+    }),
+  });
+
+  await harness.client.sendRequest('session.spawn', {
+    cwd: harness.directory,
+    mode: 'headless',
+    prompt: 'tidy the parser',
+  });
+
+  const turn = await headless.waitForTurn(0);
+
+  expect(turn.request.prompt).toBe('tidy the parser');
 });
 
 test('it serves a TCP handshake on the listener the options ask for', async () => {

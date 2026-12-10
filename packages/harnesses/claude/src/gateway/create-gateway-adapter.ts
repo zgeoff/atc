@@ -42,7 +42,7 @@ import { buildClaudeConfigSeed } from '../guest/build-claude-config-seed';
 import { buildClaudeGuestLaunch } from '../guest/build-claude-guest-launch';
 import { buildClaudeMCPConfig } from '../guest/build-claude-mcp-config';
 import { buildClaudeProjectSettingsCheck } from '../guest/build-claude-project-settings-check';
-import { makeClaudeHeadlessRunner } from '../headless/make-claude-headless-runner';
+import { buildClaudeHeadless } from '../headless/build-claude-headless';
 import { buildClaudeHookEvent } from '../hooks/build-claude-hook-event';
 import { buildHookSettings } from '../hooks/build-hook-settings';
 import { buildClaudeArgs } from '../launch-args/build-claude-args';
@@ -134,7 +134,6 @@ export function createGatewayAdapter(
   host: Pick<HostServices, 'atcArgv'>,
   options: ClaudeAdapterOptions = {},
 ): GatewayAdapter {
-  const headlessRun = options.headlessRun ?? null;
   const pluginDirs = resolveConfiguredPluginDirs(gateway.pluginDirs, options.homeDir);
 
   // The CLI starts in the session's directory, so a relative config folder would resolve
@@ -266,17 +265,16 @@ export function createGatewayAdapter(
   return {
     id: gateway.id,
 
-    headlessRunner:
-      headlessRun === null || isBrokerOnlyGateway(gateway)
-        ? null
-        : makeClaudeHeadlessRunner(headlessRun, {
-            claudeBin: gateway.bin,
-            permissionMode: resolveClaudePermissionMode(gateway.args, gateway.settings),
-            pluginDir: () => files.writeBridge(),
-            pluginDirs,
-            settings: () => files.writeSettings(),
-            tools: parseClaudeToolsFlag(gateway.args),
-          }),
+    headless: isBrokerOnlyGateway(gateway)
+      ? null
+      : buildClaudeHeadless({
+          claudeBin: gateway.bin,
+          permissionMode: resolveClaudePermissionMode(gateway.args, gateway.settings),
+          pluginDir: () => files.writeBridge(),
+          pluginDirs,
+          settings: () => files.writeSettings(),
+          tools: parseClaudeToolsFlag(gateway.args),
+        }),
 
     screenDetector: { detectAttention: pickClaudeAttention, untilAgentStart: true },
 

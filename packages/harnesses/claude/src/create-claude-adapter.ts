@@ -50,7 +50,7 @@ import { loadClaudeConfigBundle } from './guest/load-claude-config-bundle';
 import { parseInlineSettings } from './guest/parse-inline-settings';
 import { planCodexHome } from './guest/plan-codex-home';
 import { toStringEntries } from './guest/to-string-entries';
-import { makeClaudeHeadlessRunner } from './headless/make-claude-headless-runner';
+import { buildClaudeHeadless } from './headless/build-claude-headless';
 import { buildClaudeHookEvent } from './hooks/build-claude-hook-event';
 import { buildHookSettings } from './hooks/build-hook-settings';
 import type { HookSettingsProfile } from './hooks/build-hook-settings';
@@ -123,7 +123,6 @@ export function createClaudeAdapter(
   host: Pick<HostServices, 'atcArgv'>,
   options: ClaudeAdapterOptions = {},
 ): ClaudeAdapter {
-  const headlessRun = options.headlessRun ?? null;
   const authProfiles = config.authProfiles;
   const pluginDirs = resolveConfiguredPluginDirs(entry.pluginDirs, options.homeDir);
 
@@ -370,17 +369,14 @@ export function createClaudeAdapter(
 
   return {
     id: entry.id,
-    headlessRunner:
-      headlessRun === null
-        ? null
-        : makeClaudeHeadlessRunner(headlessRun, {
-            claudeBin: entry.bin,
-            permissionMode: resolveClaudePermissionMode(entry.args, entry.settings),
-            pluginDir: () => files.writeBridge(),
-            pluginDirs,
-            settings: () => files.writeSettings(),
-            tools: parseClaudeToolsFlag(entry.args),
-          }),
+    headless: buildClaudeHeadless({
+      claudeBin: entry.bin,
+      permissionMode: resolveClaudePermissionMode(entry.args, entry.settings),
+      pluginDir: () => files.writeBridge(),
+      pluginDirs,
+      settings: () => files.writeSettings(),
+      tools: parseClaudeToolsFlag(entry.args),
+    }),
 
     screenDetector: { detectAttention: pickClaudeAttention, untilAgentStart: true },
 

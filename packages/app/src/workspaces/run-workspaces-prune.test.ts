@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { getRecord } from '@atc/core/test-utils/get-record';
-import { buildStubHeadlessRunner } from '@atc/daemon/test-utils/build-stub-headless-runner';
+import { buildStubHeadlessTurns } from '@atc/daemon/test-utils/build-stub-headless-turns';
 import { createLocalPTYProvider } from '@atc/execution-local';
 import { createStubExecutionProvider } from '@atc/execution-local/test-utils/create-stub-execution-provider';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
@@ -1019,12 +1019,13 @@ test('it refuses a pinned session on a host-destroying target before it hands ou
 });
 
 test('it keeps a headless run going when the forget of its session fails to destroy the host', async () => {
+  const headless = buildStubHeadlessTurns();
+
   const provider = createStubExecutionProvider({
     kind: 'remote-vm-like',
     capabilities: { suspend: true, destroy: true },
+    startProcess: headless.startProcess,
   });
-
-  const headless = buildStubHeadlessRunner();
 
   provider.setDestroyFailure(new Error('the remote host is unreachable'));
 
@@ -1032,7 +1033,7 @@ test('it keeps a headless run going when the forget of its session fails to dest
     prefix: 'atc-daemon-forget-',
     options: () => ({
       adapter: buildMockAgentAdapter({
-        headlessRunner: headless.runner,
+        headless: headless.headless,
 
         planHookEvents: () => ({ events: [{ kind: 'ended' }] }),
       }),
@@ -1055,7 +1056,7 @@ test('it keeps a headless run going when the forget of its session fails to dest
   await daemon.sendHookLines({ atcId: id, event: 'SessionEnd', payload: {} });
 
   await waitFor(() => {
-    expect(headless.runs).toHaveLength(1);
+    expect(headless.turns).toHaveLength(1);
   });
 
   const offered = await daemon.client.sendRequest('session.forget', { session: id });
@@ -1068,7 +1069,7 @@ test('it keeps a headless run going when the forget of its session fails to dest
   expect(forgotten).rejects.toMatchObject({ code: 'internal' });
 
   expect<readonly unknown[]>(
-    headless.runs.map((run) => ({ request: run.request, stopped: run.stopped })),
+    headless.turns.map((turn) => ({ request: turn.request, killed: turn.isKilled() })),
   ).toStrictEqual([
     {
       request: {
@@ -1076,11 +1077,8 @@ test('it keeps a headless run going when the forget of its session fails to dest
         prompt:
           'Continue the task autonomously. Verify your work as you go and stop when it is complete.',
         resume: 'agent-1',
-        sessionID: id,
-        recordPath: join(daemon.directory, 'records', `${String(id)}.json`),
-        reporterSocket: join(daemon.directory, 'reporter.sock'),
       },
-      stopped: false,
+      killed: false,
     },
   ]);
 

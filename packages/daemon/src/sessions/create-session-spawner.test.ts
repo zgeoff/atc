@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AgentAdapter, GuestPaths, HeadlessRunner } from '@atc/plugin-api';
+import type { AgentAdapter, GuestPaths } from '@atc/plugin-api';
 import { EffectRemainsError } from '@atc/plugin-api';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import { createStateStore } from '@atc/store';
@@ -20,6 +20,7 @@ import { buildStubBrokeredGatewayAdapter } from '../test-utils/build-stub-broker
 import { buildStubCredentialBroker } from '../test-utils/build-stub-credential-broker';
 import { buildStubCredentialRouter } from '../test-utils/build-stub-credential-router';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
+import { buildStubHeadlessTurns } from '../test-utils/build-stub-headless-turns';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { createHostDirClaims } from './create-host-dir-claims';
 import { createPublishedRecords } from './create-published-records';
@@ -209,7 +210,7 @@ test('it leaves the log session of a fresh headless spawn to the agent, which pi
 
   const adapter = {
     ...buildStubHarnessAdapter({ takesSessionID: true }),
-    headlessRunner: mock<HeadlessRunner>(),
+    headless: buildStubHeadlessTurns().headless,
   };
 
   const ctx = await setupTest({

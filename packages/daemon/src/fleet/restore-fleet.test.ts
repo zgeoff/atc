@@ -24,7 +24,7 @@ import type { Session } from '../sessions/session';
 import { startHeadlessTurn } from '../sessions/start-headless-turn';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
 import { buildStubBrokeredAgentAdapter } from '../test-utils/build-stub-brokered-agent-adapter';
-import { buildStubHeadlessRunner } from '../test-utils/build-stub-headless-runner';
+import { buildStubHeadlessTurns } from '../test-utils/build-stub-headless-turns';
 import { buildStubLog } from '../test-utils/build-stub-log';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { buildStubRestoreVMProvider } from '../test-utils/build-stub-restore-vm-provider';
@@ -46,6 +46,7 @@ async function setupTest(
   registerTestCleanup(() => store.stop());
 
   const vmProvider = buildStubRestoreVMProvider({ runCommand: runLocalCommand });
+  const headless = buildStubHeadlessTurns();
 
   const heldPrepares = new Map<string, PromiseWithResolvers<void>>();
 
@@ -69,7 +70,10 @@ async function setupTest(
       kind: 'local-pty',
       options: {},
       identity: buildTargetIdentity('local-pty', {}),
-      provider: buildStubMemoryProvider({ kind: 'local-pty' }),
+      provider: buildStubMemoryProvider({
+        kind: 'local-pty',
+        startProcess: headless.startProcess,
+      }),
     },
   ];
 
@@ -93,6 +97,7 @@ async function setupTest(
     statusPath,
     store,
     vmProvider,
+    headless,
     held,
     release: (host: string) => {
       heldPrepares.get(host)?.resolve();
@@ -550,11 +555,10 @@ test('it starts no terminal for a session whose headless turn the restore ended 
   const ctx = await setupTest();
 
   const planSpawn = mock<AgentAdapter['planSpawn']>(() => ({ bin: 'sleep', args: ['30'] }));
-  const headless = buildStubHeadlessRunner();
 
   const manager = createSessionManager({
     legacyBrokerPlaceholders: [],
-    fallback: buildMockAgentAdapter({ planSpawn, headlessRunner: headless.runner }),
+    fallback: buildMockAgentAdapter({ planSpawn, headless: ctx.headless.headless }),
     store: ctx.store,
     statusPath: ctx.statusPath,
     adapters: [],
@@ -619,7 +623,7 @@ test('it starts no terminal for a session whose headless turn the restore ended 
     started,
     planSpawn: planSpawn.mock.calls.length,
     sessions: manager.sessions.map((session) => [session.id, session.mode, session.pty]),
-    runs: headless.runs.length,
+    runs: ctx.headless.turns.length,
   }).toStrictEqual({
     started: true,
     planSpawn: 0,
@@ -715,11 +719,9 @@ test('it starts no terminal on a later restore for a session an earlier restore 
     throw new Error('the agent CLI is missing');
   });
 
-  const headless = buildStubHeadlessRunner();
-
   const manager = createSessionManager({
     legacyBrokerPlaceholders: [],
-    fallback: buildMockAgentAdapter({ planSpawn, headlessRunner: headless.runner }),
+    fallback: buildMockAgentAdapter({ planSpawn, headless: ctx.headless.headless }),
     store: ctx.store,
     statusPath: ctx.statusPath,
     adapters: [],
@@ -781,10 +783,10 @@ test('it starts no terminal on a later restore for a session an earlier restore 
 
   expect(planSpawn).toHaveBeenCalledOnce();
   expect(manager.sessions).toMatchObject([{ id: 's-headless', mode: 'headless', pty: null }]);
-  expect(headless.runs.map((run) => run.stopped)).toStrictEqual([false]);
+  expect(ctx.headless.turns.map((run) => run.isKilled())).toStrictEqual([false]);
 });
 
-test('it revives on a later restore a session an earlier restore left without a terminal whose headless runner threw', async () => {
+test('it revives on a later restore a session an earlier restore left without a terminal whose headless turn failed to start', async () => {
   const ctx = await setupTest();
 
   const planSpawn = mock<AgentAdapter['planSpawn']>(() => ({
@@ -798,9 +800,7 @@ test('it revives on a later restore a session an earlier restore left without a 
     legacyBrokerPlaceholders: [],
     fallback: buildMockAgentAdapter({
       planSpawn,
-      headlessRunner: () => {
-        throw new Error('the settings file cannot be written');
-      },
+      headless: ctx.headless.headless,
     }),
     store: ctx.store,
     statusPath: ctx.statusPath,
@@ -834,6 +834,8 @@ test('it revives on a later restore a session an earlier restore left without a 
   await first.settled;
 
   const runtime = createSessionRuntime();
+
+  ctx.headless.throwOnNextTurn(new Error('the settings file cannot be written'));
 
   expect(() =>
     startHeadlessTurn({
@@ -872,11 +874,9 @@ test('it starts no terminal for a queued session whose headless turn starts whil
     args: ['30'],
   }));
 
-  const headless = buildStubHeadlessRunner();
-
   const manager = createSessionManager({
     legacyBrokerPlaceholders: [],
-    fallback: buildMockAgentAdapter({ planSpawn, headlessRunner: headless.runner }),
+    fallback: buildMockAgentAdapter({ planSpawn, headless: ctx.headless.headless }),
     store: ctx.store,
     statusPath: ctx.statusPath,
     adapters: [],
@@ -943,7 +943,7 @@ test('it starts no terminal for a queued session whose headless turn starts whil
     { id: 's-second', mode: 'headless', pty: null, lastMsg: 'headless turn running' },
   ]);
 
-  expect(headless.runs.map((run) => run.stopped)).toStrictEqual([false]);
+  expect(ctx.headless.turns.map((run) => run.isKilled())).toStrictEqual([false]);
 });
 
 test('it restores sessions stored before the providers moved into packages by target id and target config revision', async () => {

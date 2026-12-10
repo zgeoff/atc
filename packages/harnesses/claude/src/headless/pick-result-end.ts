@@ -1,30 +1,9 @@
-import type { ModelUsage, SDKResultError, SDKResultSuccess } from '@anthropic-ai/claude-agent-sdk';
 import { truncateToBytes } from '@atc/core';
 import type { TurnEnd, TurnUsage } from '@atcx/contract';
 import { buildResultTotals } from './build-result-totals';
 import { buildTurnUsage } from './build-turn-usage';
+import type { ClaudeResultLine } from './parse-claude-stream-line';
 import { pickFailureReason } from './pick-failure-reason';
-
-type ResultModelUsage = Pick<
-  ModelUsage,
-  'inputTokens' | 'outputTokens' | 'cacheReadInputTokens' | 'cacheCreationInputTokens' | 'costUSD'
->;
-
-interface ResultTotals {
-  readonly modelUsage: Readonly<Record<string, ResultModelUsage>>;
-}
-
-export type ClaudeResultLine =
-  | (Pick<
-      SDKResultSuccess,
-      'type' | 'subtype' | 'is_error' | 'result' | 'num_turns' | 'total_cost_usd'
-    > &
-      ResultTotals & { readonly structured_output?: unknown })
-  | (Pick<
-      SDKResultError,
-      'type' | 'subtype' | 'is_error' | 'errors' | 'num_turns' | 'total_cost_usd'
-    > &
-      ResultTotals);
 
 export interface ResultEndContext {
   readonly priorTotals: TurnUsage | undefined;
@@ -38,7 +17,7 @@ const OUTPUT_CAP_BYTES = 1024 * 1024;
 export function pickResultEnd(line: ClaudeResultLine, ctx: ResultEndContext): TurnEnd {
   const usage = buildTurnUsage(buildResultTotals(line), ctx.priorTotals);
 
-  if (line.subtype !== 'success') {
+  if ('errors' in line) {
     const errors = line.errors.join('; ');
     const detail = errors === '' ? line.subtype : `${line.subtype}: ${errors}`;
 

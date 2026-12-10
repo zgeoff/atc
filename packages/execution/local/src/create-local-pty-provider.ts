@@ -12,8 +12,10 @@ import type {
 import { AtcError } from '@atcx/contract/light';
 import type { Clock } from '@zgeoff/std';
 import { systemClock } from '@zgeoff/std';
+import { findProgramPath } from './find-program-path';
 import { bunPTYSpawn } from './pty-library/bun-pty-spawn';
 import type { SessionScopes } from './session-scopes/create-session-scopes';
+import { startLocalProcess } from './start-local-process';
 
 export function createLocalPTYProvider(
   clock: Pick<Clock, 'now' | 'schedule'> = systemClock,
@@ -128,6 +130,8 @@ export function createLocalPTYProvider(
       };
     },
 
+    startProcess: startLocalProcess,
+
     // Options the host passes to GNU tar through `TAR_OPTIONS` are ignored,
     // since one could leave tracked files out of the unpacked checkout.
     transferArchive: async (archive: Uint8Array, directory: string): Promise<void> => {
@@ -190,7 +194,7 @@ function resolveHarnessBin(
   env: Readonly<Record<string, string>>,
   cwd: string,
 ): string {
-  const resolved = Bun.which(bin, { PATH: env['PATH'] ?? '', cwd });
+  const resolved = findProgramPath(bin, env, cwd);
 
   if (resolved === null) {
     throw new Error(`PTY spawn failed: ${bin} is not a program the harness can start`);

@@ -35,6 +35,10 @@ export interface ExecutionProvider {
 
   readonly spawnHarness: (spec: HarnessSpec) => HarnessHandle;
 
+  // A plain process with no terminal, for one headless turn. Present on a provider whose
+  // capabilities include headless.
+  readonly startProcess?: (spec: ProcessSpec) => ProcessHandle;
+
   readonly transferArchive: (
     archive: Uint8Array,
     directory: string,
@@ -219,6 +223,26 @@ export interface HarnessExit {
   readonly reason?: 'exited' | 'suspended' | 'ended';
 
   readonly detail?: string;
+}
+
+export interface ProcessSpec {
+  readonly host: string;
+  readonly bin: string;
+  readonly args: readonly string[];
+  readonly cwd: string;
+  readonly env: Readonly<Record<string, string>>;
+  readonly withheldEnv: readonly string[];
+
+  // Written to the process whole, then closed.
+  readonly stdin: string;
+}
+
+export interface ProcessHandle {
+  // Each line of the process's stdout, without its newline. A listener hears every line the
+  // process wrote before the exit settles.
+  readonly onLine: (listener: (line: string) => void) => void;
+  readonly kill: () => void;
+  readonly exited: Promise<{ readonly exitCode: number | null }>;
 }
 
 export interface CommandSpec {

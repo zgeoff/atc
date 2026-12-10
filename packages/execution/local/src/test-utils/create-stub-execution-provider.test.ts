@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import type { ExecutionProvider } from '@atc/plugin-api';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createLocalPTYProvider } from '../create-local-pty-provider';
@@ -23,6 +24,7 @@ test('it builds a provider with the capabilities of a local pseudo-terminal', ()
     runCommand: expect.toBeFunction(),
     suspendHost: expect.toBeFunction(),
     destroyHost: expect.toBeFunction(),
+    startProcess: expect.toBeFunction(),
     dispose: expect.toBeFunction(),
     suspended: [],
     destroyed: [],
@@ -45,6 +47,12 @@ test('it applies the kind and capability overrides on top of the defaults', () =
     destroy: true,
     input: false,
   });
+});
+
+test('it starts each process through the process start the config gives', () => {
+  const startProcess = mock<NonNullable<ExecutionProvider['startProcess']>>();
+
+  expect(createStubExecutionProvider({ startProcess }).startProcess).toBe(startProcess);
 });
 
 test('it reports the host as remote once the config marks it so', () => {

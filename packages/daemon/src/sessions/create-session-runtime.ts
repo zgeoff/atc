@@ -49,8 +49,8 @@ export interface SessionRuntime {
   // The number of the turn a terminal runs, from its prompt to its end; null between turns.
   typedTurn: number | null;
 
-  // The runner reports no exit, and a turn's result or stop arrives before its process ends.
-  // The process may still run in the session's folders.
+  // A stop kills a turn's process without waiting for its exit, so the process may still run in
+  // the session's folders.
   headlessStarted: boolean;
 
   pendingEject: (() => void) | null;
