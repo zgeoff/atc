@@ -4,10 +4,10 @@ import type { SessionState } from '@atc/protocol';
 import type {
   AgentSessionID,
   GrantScope,
+  JsonSchema,
   SessionID,
   SessionLifecycle,
   SessionWorkspace,
-  TurnEnd,
   TurnUsage,
 } from '@atcx/contract';
 import type { StatusRecord } from './types';
@@ -114,8 +114,17 @@ export interface Session {
   // running. A revive that starts a new agent leaves the session done.
   reattachedState?: 'working' | 'blocked' | 'done' | 'error';
 
-  // The end of the session's latest headless turn; null while that turn has no end.
-  turnEnd?: TurnEnd | null;
+  // The number of the session's latest turn; unset before its first.
+  lastTurn?: number;
+
+  // Set on a session spawned headless or ejected to headless, which a restore brings back headless
+  // with no terminal. A restored session waits as headless before its revive, so the mode alone
+  // can't tell.
+  keptHeadless?: true;
+
+  // The options each headless turn of the session runs under.
+  outputSchema?: JsonSchema;
+  tools?: readonly string[];
 
   // The usage totals of the session's previous result, which its next resumed turn subtracts.
   priorTotals?: TurnUsage;

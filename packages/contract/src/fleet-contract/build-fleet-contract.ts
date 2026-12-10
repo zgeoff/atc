@@ -105,7 +105,7 @@ export function buildFleetContract<
         .input(EMPTY)
         .output(shapes.sessionList),
       get: FLEET_BASE.meta(buildFleetMeta(DAEMON.session.get, 'session.get'))
-        .input(z.object({ ...daemon, session: SESSION.session }))
+        .input(z.object({ ...daemon, session: SESSION.session, turn: SESSION.turn }))
         .output(shapes.sessionGet),
       spawn: FLEET_BASE.meta(buildFleetMeta(DAEMON.session.spawn, 'session.spawn'))
         .input(
@@ -124,6 +124,9 @@ export function buildFleetContract<
             trustClonedWorkspace: SPAWN.trustClonedWorkspace,
             scope: SPAWN.scope,
             atcAccess: SPAWN.atcAccess,
+            mode: SPAWN.mode,
+            outputSchema: SPAWN.outputSchema,
+            tools: SPAWN.tools,
             ...shapes.spawnInput,
           }),
         )
@@ -169,9 +172,10 @@ export function buildFleetContract<
             ...daemon,
             session: PARAMS['session.submit'].shape.session,
             text: PARAMS['session.submit'].shape.text,
+            idempotencyKey: IDEMPOTENCY_KEY.optional(),
           }),
         )
-        .output(EMPTY),
+        .output(z.object({ turn: z.number().optional() })),
       screen: FLEET_BASE.meta(buildFleetMeta(DAEMON.session.screen, 'session.screen'))
         .input(z.object({ ...daemon, session: SESSION.session }))
         .output(z.object({ text: z.string(), cols: z.number(), rows: z.number() })),

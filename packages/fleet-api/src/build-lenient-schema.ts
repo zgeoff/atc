@@ -5,44 +5,44 @@ import { z } from 'zod';
 // not declare, and an enum or a string literal takes any string. Each field keeps its type, and an
 // optional field may be absent.
 export function buildLenientSchema(schema: unknown): z.ZodType {
-  if (schema instanceof z.ZodObject) {
-    const shape: Record<string, unknown> = schema.shape;
+  return buildLenientPart(schema, new Map());
+}
 
-    return z.looseObject(
-      Object.fromEntries(
-        Object.entries(shape).map(([key, field]) => [key, buildLenientSchema(field)]),
-      ),
-    );
+type LenientSchemas = Map<z.ZodObject, z.ZodType>;
+
+function buildLenientPart(schema: unknown, built: LenientSchemas): z.ZodType {
+  if (schema instanceof z.ZodObject) {
+    return buildLenientObject(schema, built);
   }
 
   if (schema instanceof z.ZodArray) {
-    return z.array(buildLenientSchema(schema.element));
+    return z.array(buildLenientPart(schema.element, built));
   }
 
   if (schema instanceof z.ZodRecord) {
-    return z.record(z.string(), buildLenientSchema(schema.valueType));
+    return z.record(z.string(), buildLenientPart(schema.valueType, built));
   }
 
   if (schema instanceof z.ZodOptional) {
-    return buildLenientSchema(schema.unwrap()).optional();
+    return buildLenientPart(schema.unwrap(), built).optional();
   }
 
   if (schema instanceof z.ZodNullable) {
-    return buildLenientSchema(schema.unwrap()).nullable();
+    return buildLenientPart(schema.unwrap(), built).nullable();
   }
 
   if (schema instanceof z.ZodReadonly) {
-    return buildLenientSchema(schema.unwrap());
+    return buildLenientPart(schema.unwrap(), built);
   }
 
   if (schema instanceof z.ZodUnion) {
-    return buildLenientUnion(schema.options);
+    return buildLenientUnion(schema.options, built);
   }
 
   if (schema instanceof z.ZodPipe) {
     const checked = schema.in instanceof z.ZodTransform ? schema.out : schema.in;
 
-    return buildLenientSchema(checked);
+    return buildLenientPart(checked, built);
   }
 
   if (schema instanceof z.ZodEnum) {
@@ -59,11 +59,38 @@ export function buildLenientSchema(schema: unknown): z.ZodType {
   return schema instanceof z.ZodType ? schema : z.unknown();
 }
 
+// An object schema that holds itself, such as a usage with a usage per model, reaches its own
+// lenient copy through a lazy reference, so the copy ends.
+function buildLenientObject(schema: z.ZodObject, built: LenientSchemas): z.ZodType {
+  const known = built.get(schema);
+
+  if (known !== undefined) {
+    return known;
+  }
+
+  const finished: { schema: z.ZodType } = { schema: z.unknown() };
+
+  built.set(
+    schema,
+    z.lazy(() => finished.schema),
+  );
+
+  const shape: Record<string, unknown> = schema.shape;
+
+  finished.schema = z.looseObject(
+    Object.fromEntries(
+      Object.entries(shape).map(([key, field]) => [key, buildLenientPart(field, built)]),
+    ),
+  );
+
+  return finished.schema;
+}
+
 // A union whose options each tag themselves with a listed string, such as a state, keeps that tag
 // exact where an option lists it: a value that carries a listed tag must pass that option's check,
 // and only a tag no option lists falls to any option.
-function buildLenientUnion(options: readonly z.core.$ZodType[]): z.ZodType {
-  const lenientOptions = options.map((option) => buildLenientSchema(option));
+function buildLenientUnion(options: readonly z.core.$ZodType[], built: LenientSchemas): z.ZodType {
+  const lenientOptions = options.map((option) => buildLenientPart(option, built));
   const union = z.union(lenientOptions);
   const key = findTagKey(options);
 

@@ -284,11 +284,8 @@ test.each([
   ).rejects.toMatchObject({ code, message });
 });
 
-test.each([
-  ['busy', 'too_slow', "session 's-12' is mid-run; wait for the turn to end"],
-  ['missing', 'no_such_session', "no session 's-12'"],
-] as const)('#session.input refuses input for a %s session as %s', (result, code, message) => {
-  const ctx = buildStubDaemonContext({ writeSessionInput: () => result });
+test('#session.input refuses input for a missing session as no_such_session', () => {
+  const ctx = buildStubDaemonContext({ writeSessionInput: () => 'missing' });
 
   expect(
     call(
@@ -296,7 +293,7 @@ test.each([
       { session: 's-12', data: 'hasty\n' },
       { context: buildMockProcedureContext({ ctx }) },
     ),
-  ).rejects.toMatchObject({ code, message });
+  ).rejects.toMatchObject({ code: 'no_such_session', message: "no session 's-12'" });
 });
 
 test.each([

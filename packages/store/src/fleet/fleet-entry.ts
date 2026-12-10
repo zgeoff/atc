@@ -5,8 +5,11 @@ import type {
   AgentSessionID,
   DaemonID,
   GrantScope,
+  JsonSchema,
   SessionID,
   SessionWorkspace,
+  Turn,
+  TurnEnd,
   TurnUsage,
 } from '@atcx/contract';
 
@@ -69,10 +72,18 @@ export interface FleetEntry {
 
   readonly trustedRoot?: string;
 
-  // Set while the session's headless turn has no end, so a restore ends it as lost.
-  readonly turnOpen?: true;
-
   readonly priorTotals?: TurnUsage;
+
+  // Set for a session that runs headless turns, so a restore brings it back with no terminal.
+  readonly mode?: 'headless';
+
+  readonly outputSchema?: JsonSchema;
+  readonly tools?: readonly string[];
+
+  // Read from the session's turns, which only the turn writes change: its highest turn number,
+  // and the turns with no end, which a restore ends as lost.
+  readonly lastTurn?: number;
+  readonly openTurns?: readonly number[];
 }
 
 export interface FleetStore {
@@ -84,24 +95,48 @@ export interface FleetStore {
   ) => Promise<void>;
   readonly updateFleetEntry: (sessionID: SessionID, fields: FleetEntryUpdate) => Promise<void>;
 
-  // Records a headless turn's start or end event and its turn fields in one transaction, so a
-  // crash keeps both or neither. A row another daemon owns keeps its fields; the event still lands.
-  readonly recordTurnEvent: (
-    hookEvent: HookEvent,
-    ev: Readonly<AdapterEvent>,
-    at: number,
-    turn: TurnRecord,
-  ) => Promise<void>;
-
   readonly readAgentSessionHolders: (
     agentSessionID: AgentSessionID,
   ) => Promise<AgentSessionHolder[]>;
 }
 
-export interface TurnRecord {
-  readonly turnOpen: boolean;
-  readonly priorTotals?: TurnUsage;
+export interface TurnStore {
+  // Queues a turn with its number, prompt and the effect ref of the keyed submit that queued it, in
+  // one write.
+  readonly addTurn: (sessionID: SessionID, turn: NewTurn) => Promise<void>;
+
+  // Records a turn's start or end, with its trail event when there is one, in one transaction, so
+  // a crash keeps both or neither. An end also writes the turn.ended event and the prior totals,
+  // and a turn that already ended gets no write. A session another daemon owns gets no write.
+  readonly recordTurnEvent: (
+    hookEvent: HookEvent,
+    ev: Readonly<AdapterEvent> | null,
+    at: number,
+    turn: TurnRecord,
+  ) => Promise<void>;
+
+  // The turn the number names, or with null the latest; null when the session has no such turn.
+  readonly readTurn: (sessionID: SessionID, number: number | null) => Promise<Turn | null>;
+
+  readonly readTurnByEffect: (
+    effectRef: string,
+  ) => Promise<{ readonly sessionID: SessionID; readonly number: number } | null>;
 }
+
+export interface NewTurn {
+  readonly number: number;
+  readonly prompt: string;
+  readonly effectRef?: string;
+}
+
+export type TurnRecord =
+  | { readonly kind: 'started'; readonly number: number; readonly prompt: string }
+  | {
+      readonly kind: 'ended';
+      readonly number: number;
+      readonly end: TurnEnd;
+      readonly priorTotals?: TurnUsage;
+    };
 
 export interface AgentSessionHolder {
   readonly sessionID: SessionID;

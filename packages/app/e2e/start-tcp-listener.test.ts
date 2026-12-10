@@ -83,6 +83,7 @@ test('it answers a hello on the daemon socket in its test directory', async () =
       'session.forget.workspace',
       'session.host',
       'full-replay',
+      'session.headless',
     ],
   });
 });

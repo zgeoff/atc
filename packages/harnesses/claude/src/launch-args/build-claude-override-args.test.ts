@@ -21,3 +21,9 @@ test('it replaces only the option a spawn overrides', () => {
     buildClaudeOverrideArgs(['--model', 'opus', '--effort', 'low'], { effort: 'high' }),
   ).toStrictEqual(['--model', 'opus', '--effort', 'high']);
 });
+
+test('it replaces a configured tool inventory with the spawn tools, comma joined', () => {
+  expect(
+    buildClaudeOverrideArgs(['--tools', 'Read', '--verbose'], { tools: ['Read', 'Edit', 'Bash'] }),
+  ).toStrictEqual(['--verbose', '--tools', 'Read,Edit,Bash']);
+});

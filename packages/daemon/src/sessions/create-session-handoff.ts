@@ -1,4 +1,4 @@
-import type { SessionID } from '@atcx/contract';
+import type { SessionID, TurnEnd } from '@atcx/contract';
 import type { TargetAccess } from '../auth/build-target-access-from-grants';
 import { isTreeInReach } from '../auth/is-tree-in-reach';
 import type { SessionManager } from './create-session-manager';
@@ -25,7 +25,10 @@ interface SessionHandoffDeps {
   readonly ejectSettleMs: number;
   readonly scheduleEjectSettle: SettleScheduler;
 
-  readonly startHeadlessTurn: (sessionID: SessionID, prompt: string) => boolean;
+  readonly queueTurn: (sessionID: SessionID, prompt: string) => void;
+
+  // Ends the terminal's running turn, since the ejected terminal reports no exit of its own.
+  readonly endOpenTurns: (sessionID: SessionID, end: TurnEnd) => void;
 
   readonly scheduleResize: (sessionID: SessionID) => void;
 }
@@ -44,12 +47,20 @@ export interface SessionHandoff {
   ) => Promise<'ok' | 'missing' | 'no_transcript'>;
 }
 
+const EJECTED_END: TurnEnd = {
+  kind: 'failed',
+  reason: 'stopped',
+  detail: 'the turn was stopped',
+  usage: null,
+};
+
 export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
   const manager = deps.manager;
   const findRuntime = deps.findRuntime;
   const ejectSettleMs = deps.ejectSettleMs;
   const scheduleEjectSettle = deps.scheduleEjectSettle;
-  const startHeadlessTurn = deps.startHeadlessTurn;
+  const queueTurn = deps.queueTurn;
+  const endOpenTurns = deps.endOpenTurns;
   const scheduleResize = deps.scheduleResize;
 
   return {
@@ -81,6 +92,8 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
         return 'missing';
       }
 
+      endOpenTurns(id, EJECTED_END);
+
       const runtime = findRuntime(id);
 
       if (runtime === undefined) {
@@ -93,7 +106,7 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
         settleMs: ejectSettleMs,
         scheduleSettle: scheduleEjectSettle,
         runtime,
-        startHeadlessTurn,
+        queueTurn,
       });
 
       return 'ok';

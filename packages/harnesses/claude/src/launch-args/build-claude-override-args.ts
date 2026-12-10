@@ -8,11 +8,13 @@ export function buildClaudeOverrideArgs(
   const replaced = [
     ...(overrides.model === undefined ? [] : ['--model']),
     ...(overrides.effort === undefined ? [] : ['--effort']),
+    ...(overrides.tools === undefined ? [] : ['--tools']),
   ];
 
   return [
     ...buildArgsWithoutFlags(configured, replaced),
     ...(overrides.model === undefined ? [] : ['--model', overrides.model]),
     ...(overrides.effort === undefined ? [] : ['--effort', overrides.effort]),
+    ...(overrides.tools === undefined ? [] : ['--tools', overrides.tools.join(',')]),
   ];
 }

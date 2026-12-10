@@ -33,6 +33,9 @@ export const AGENT_ENTRY_SCHEMA = z.object({
     model: SPAWN_OPTION_ENTRY_SCHEMA,
     effort: SPAWN_OPTION_ENTRY_SCHEMA,
     pluginDirs: SPAWN_OPTION_ENTRY_SCHEMA,
+
+    // unsupported for an agent whose harness has no tool inventory
+    tools: SPAWN_OPTION_ENTRY_SCHEMA,
   }),
 });
 

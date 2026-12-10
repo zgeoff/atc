@@ -67,6 +67,7 @@ async function setupTest(config: SetupConfig) {
     clock: systemClock,
     ledger: createIdempotencyLedger(store, 'local', () => {}, systemClock),
     findRuntime: (id) => runtimes.get(id),
+    turns: { addTurn: () => Promise.reject(new Error('a terminal spawn queues no turn')) },
     gitTransports: ['https', 'ssh'],
     gitCredentials: new Map(),
     defaults: { defaultTarget: config.target.id },

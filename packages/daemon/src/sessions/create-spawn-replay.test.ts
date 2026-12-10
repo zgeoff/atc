@@ -74,6 +74,65 @@ test('it answers with the listed session as it stands now', async () => {
   expect(answer.session).toMatchObject({ id: 's-1', name: 'renamed since' });
 });
 
+test("it answers a reconciled headless spawn with its session's first turn", async () => {
+  const ctx = await setupTest();
+
+  const entry = buildMockFleetEntry({
+    sessionID: toSessionID('s-1'),
+    target: 'local',
+    targetIdentity: 'local-pty:test',
+    mode: 'headless',
+  });
+
+  await ctx.store.writeFleet([entry]);
+  await ctx.store.addTurn(entry.sessionID, { number: 1, prompt: 'fix the build' });
+
+  ctx.manager.restore(entry);
+
+  const answer = await ctx.replay.loadReplay(
+    buildMockIdempotencyRecord({ operation: 'session.spawn', effectRef: 's-1', result: null }),
+    null,
+  );
+
+  expect(answer).toStrictEqual({
+    session: expect.objectContaining({ id: toSessionID('s-1'), mode: 'headless' }),
+    turn: 1,
+  });
+});
+
+test('it answers a reconciled spawn with its first turn after a revive into a terminal', async () => {
+  const ctx = await setupTest();
+
+  const entry = buildMockFleetEntry({
+    sessionID: toSessionID('s-1'),
+    target: 'local',
+    targetIdentity: 'local-pty:test',
+    mode: 'headless',
+  });
+
+  await ctx.store.writeFleet([entry]);
+  await ctx.store.addTurn(entry.sessionID, { number: 1, prompt: 'tidy the imports' });
+
+  ctx.manager.restore(entry);
+
+  // A revive into a terminal turns the listed session into a pty one.
+  const revived = ctx.manager.sessions.find((x) => x.id === entry.sessionID);
+
+  if (revived !== undefined) {
+    revived.mode = 'pty';
+  }
+
+  const answer = await ctx.replay.loadReplay(
+    buildMockIdempotencyRecord({ operation: 'session.spawn', effectRef: 's-1', result: null }),
+    null,
+  );
+
+  expect(answer).toStrictEqual({
+    session: expect.objectContaining({ id: toSessionID('s-1'), mode: 'pty' }),
+    turn: 1,
+  });
+});
+
 test('it answers with the stored answer when the session is not listed', async () => {
   const ctx = await setupTest();
 

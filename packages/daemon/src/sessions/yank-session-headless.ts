@@ -22,6 +22,7 @@ export function yankSessionHeadless(deps: YankSessionHeadlessDeps, id: SessionID
 
   session.pty = null;
   session.mode = 'headless';
+  session.keptHeadless = true;
 
   // A headless run has no terminal to report, so its hooks set its state again.
   delete session.isStatusReporting;

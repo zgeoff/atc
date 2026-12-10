@@ -3,7 +3,9 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { AgentAdapter } from '@atc/plugin-api';
+import type { AdapterEvent } from '@atc/protocol';
 import { createStateStore } from '@atc/store';
+import type { TurnRecord } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
@@ -18,6 +20,7 @@ import { createSessionInput } from './create-session-input';
 import { createSessionManager } from './create-session-manager';
 import { createSessionRuntime } from './create-session-runtime';
 import type { SessionRuntime } from './create-session-runtime';
+import { createSessionTurns } from './create-session-turns';
 import { MENU_TIMING } from './menu-terminal';
 
 interface SetupTestConfig {
@@ -74,22 +77,37 @@ async function setupTest(config: SetupTestConfig) {
     manager.detachAll();
   });
 
-  const startHeadlessTurn = mock<(sessionID: SessionID, prompt: string) => boolean>(() => true);
+  const startTurn = mock<
+    (sessionID: SessionID, number: number, prompt: string, onEnded: () => void) => boolean
+  >(() => true);
+
+  const recordTurn =
+    mock<(sessionID: SessionID, ev: Readonly<AdapterEvent> | null, turn: TurnRecord) => void>();
+
+  const turns = createSessionTurns({
+    manager,
+    store,
+    findRuntime: (id) => runtimes.get(id),
+    startTurn,
+    recordTurn,
+  });
 
   const input = createSessionInput({
     manager,
     clock: buildStubClock(1_000_000),
     findRuntime: (id) => runtimes.get(id),
     menuTiming: MENU_TIMING,
-    startHeadlessTurn,
+    turns,
   });
 
   return {
     directory: temporaryDirectory.path,
+    store,
     provider,
     manager,
     runtimes,
-    startHeadlessTurn,
+    startTurn,
+    recordTurn,
     input,
   };
 }
@@ -162,10 +180,18 @@ test('it starts a headless turn with the input as its prompt', async () => {
   const written = ctx.input.writeSessionInput(session.id, 'run the linter\n');
 
   expect(written).toBe('ok');
-  expect(ctx.startHeadlessTurn).toHaveBeenCalledExactlyOnceWith(session.id, 'run the linter');
+
+  await waitFor(() => {
+    expect(ctx.startTurn).toHaveBeenCalledExactlyOnceWith(
+      session.id,
+      1,
+      'run the linter',
+      expect.any(Function),
+    );
+  });
 });
 
-test('it refuses input for a headless session whose turn still runs', async () => {
+test('it queues input for a headless session behind its running turn', async () => {
   const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
 
   const session = await ctx.manager.spawn({
@@ -186,10 +212,15 @@ test('it refuses input for a headless session whose turn still runs', async () =
 
   runtime.headlessRun = { stop: () => {}, abandon: () => {} };
 
-  const written = ctx.input.writeSessionInput(session.id, 'run the linter');
+  const written = await ctx.input.writeSessionLine(session.id, 'run the linter', null);
 
-  expect(written).toBe('busy');
-  expect(ctx.startHeadlessTurn).not.toHaveBeenCalled();
+  expect(written).toStrictEqual({ turn: 1 });
+
+  expect(runtime.queuedTurns).toStrictEqual([
+    { number: 1, prompt: 'run the linter', isStored: true },
+  ]);
+
+  expect(ctx.startTurn).not.toHaveBeenCalled();
 });
 
 test('it refuses input for a headless session once its plugin folder is gone, starting no turn', async () => {
@@ -220,10 +251,10 @@ test('it refuses input for a headless session once its plugin folder is gone, st
     }),
   );
 
-  expect(ctx.startHeadlessTurn).not.toHaveBeenCalled();
+  expect(ctx.startTurn).not.toHaveBeenCalled();
 });
 
-test('it refuses input for a headless session whose turn cannot start', async () => {
+test('it ends a headless turn that cannot start as failed', async () => {
   const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
 
   const session = await ctx.manager.spawn({
@@ -237,9 +268,83 @@ test('it refuses input for a headless session whose turn cannot start', async ()
   session.agentSessionID = toAgentSessionID('a-1');
 
   ctx.manager.yankHeadless(session.id);
-  ctx.startHeadlessTurn.mockReturnValue(false);
+  ctx.startTurn.mockReturnValue(false);
 
-  expect(ctx.input.writeSessionInput(session.id, 'run the linter')).toBe('dead');
+  await ctx.input.writeSessionLine(session.id, 'run the linter', null);
+
+  expect(ctx.recordTurn).toHaveBeenCalledExactlyOnceWith(session.id, null, {
+    kind: 'ended',
+    number: 1,
+    end: {
+      kind: 'failed',
+      reason: 'process_lost',
+      detail: 'the session could not start the turn',
+      usage: null,
+    },
+  });
+});
+
+test("it stores a terminal line's turn before it types the line, for an agent that reports turns", async () => {
+  const ctx = await setupTest({ adapter: { ...buildStubHarnessAdapter(), reportsTurns: true } });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const written = await ctx.input.writeSessionLine(session.id, 'fix the build', 'turn-e1');
+
+  expect(written).toStrictEqual({ turn: 1 });
+
+  const stored = await ctx.store.readTurnByEffect('turn-e1');
+
+  expect(stored).toStrictEqual({ sessionID: session.id, number: 1 });
+});
+
+test('it ends the queued turn of a line that never reached the terminal', async () => {
+  const ctx = await setupTest({
+    adapter: {
+      ...buildStubHarnessAdapter(),
+      reportsTurns: true,
+      findMenu: () => null,
+      planLineInput: (text) => [text, { pauseMs: 50 }, '\r'],
+    },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const written = ctx.input.writeSessionLine(session.id, 'fix the build', null);
+
+  await waitFor(() => {
+    expect(ctx.provider.harnesses[0]?.written).toStrictEqual(['fix the build']);
+  });
+
+  session.state = 'blocked';
+  session.kind = 'permission';
+
+  const result = await written;
+
+  expect(result).toBe('permission_pending');
+
+  expect(ctx.recordTurn).toHaveBeenCalledExactlyOnceWith(session.id, null, {
+    kind: 'ended',
+    number: 1,
+    end: {
+      kind: 'failed',
+      reason: 'process_lost',
+      detail: 'the line never reached the terminal',
+      usage: null,
+    },
+  });
 });
 
 test('it types a line and its submit key into the terminal', async () => {
@@ -253,13 +358,13 @@ test('it types a line and its submit key into the terminal', async () => {
     rows: 24,
   });
 
-  const written = await ctx.input.writeSessionLine(session.id, 'fix the build');
+  const written = await ctx.input.writeSessionLine(session.id, 'fix the build', null);
 
   const [harness] = ctx.provider.harnesses;
 
   invariant(harness);
 
-  expect(written).toBe('ok');
+  expect(written).toStrictEqual({ turn: null });
   expect(harness.written).toStrictEqual(['fix the build\n']);
 });
 
@@ -279,7 +384,7 @@ test('it types a line as the agent plans it', async () => {
     rows: 24,
   });
 
-  await ctx.input.writeSessionLine(session.id, 'fix the build');
+  await ctx.input.writeSessionLine(session.id, 'fix the build', null);
 
   const [harness] = ctx.provider.harnesses;
 
@@ -307,7 +412,7 @@ test.each(['claude', 'codex', 'grok'])(
     session.state = 'blocked';
     session.kind = 'permission';
 
-    const written = await ctx.input.writeSessionLine(session.id, 'fix the build');
+    const written = await ctx.input.writeSessionLine(session.id, 'fix the build', null);
 
     const [harness] = ctx.provider.harnesses;
 
@@ -335,8 +440,8 @@ test('it refuses a queued line when a permission prompt opens before its turn', 
     rows: 24,
   });
 
-  const first = ctx.input.writeSessionLine(session.id, 'first line');
-  const second = ctx.input.writeSessionLine(session.id, 'second line');
+  const first = ctx.input.writeSessionLine(session.id, 'first line', null);
+  const second = ctx.input.writeSessionLine(session.id, 'second line', null);
 
   session.state = 'blocked';
   session.kind = 'permission';
@@ -371,20 +476,20 @@ test.each(['claude', 'codex', 'grok'])(
     session.state = 'blocked';
     session.kind = 'permission';
 
-    const written = await ctx.input.writeSessionLine(session.id, 'fix the build');
+    const written = await ctx.input.writeSessionLine(session.id, 'fix the build', null);
 
     const [harness] = ctx.provider.harnesses;
 
     invariant(harness);
 
-    expect(written).toBe('ok');
+    expect(written).toStrictEqual({ turn: null });
     expect(harness.written).toStrictEqual(['fix the build\n']);
   },
 );
 
 test('it refuses a line for a session the manager does not hold', async () => {
   const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
-  const written = await ctx.input.writeSessionLine(toSessionID('s-gone'), 'fix the build');
+  const written = await ctx.input.writeSessionLine(toSessionID('s-gone'), 'fix the build', null);
 
   expect(written).toBe('missing');
 });
@@ -639,4 +744,28 @@ test('it refuses a menu choice for a session whose terminal has ended', async ()
   });
 
   expect(chosen).toBe('dead');
+});
+
+test('it refuses a terminal line whose terminal exits while its turn is stored', async () => {
+  const ctx = await setupTest({ adapter: { ...buildStubHarnessAdapter(), reportsTurns: true } });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const [harness] = ctx.provider.harnesses;
+
+  invariant(harness);
+
+  const written = ctx.input.writeSessionLine(session.id, 'fix the build', null);
+
+  harness.emitExit({ exitCode: 1 });
+
+  const result = await written;
+
+  expect(result).toBe('dead');
 });

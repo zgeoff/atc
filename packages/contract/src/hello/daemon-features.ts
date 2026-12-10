@@ -7,6 +7,7 @@ export const DAEMON_FEATURES = [
   'session.forget.workspace',
   'session.host',
   'full-replay',
+  'session.headless',
 ] as const;
 
 export type DaemonFeature = (typeof DAEMON_FEATURES)[number];

@@ -1,24 +1,22 @@
 import { parseJSONStrings, toAgentID } from '@atc/core';
-import type { DaemonID, GrantScope, SessionID, SessionWorkspace, TurnUsage } from '@atcx/contract';
+import type { DaemonID, GrantScope, JsonSchema, SessionWorkspace, TurnUsage } from '@atcx/contract';
 import {
   GRANT_SCOPES,
+  OUTPUT_SCHEMA_SCHEMA,
   TURN_USAGE_SCHEMA,
   toAgentSessionID,
-  toDaemonID,
   toSessionID,
 } from '@atcx/contract';
 import { systemClock } from '@zgeoff/std';
 import { sql } from 'kysely';
-import type { Kysely, Transaction } from 'kysely';
-import { buildEventRow } from '../events/build-event-row';
+import type { Kysely } from 'kysely';
 import { buildFleetWithoutReplacedRows } from '../fleet/build-fleet-without-replaced-rows';
 import { findReplacement } from '../fleet/find-replacement';
 import type { FleetEntry, FleetStore } from '../fleet/fleet-entry';
-import { StaleOwnershipError } from '../fleet/stale-ownership-error';
+import { OWNER_EPOCH } from '../fleet/read-stale-owner';
+import { requireCurrentOwnership } from '../fleet/require-current-ownership';
 import type { StateStoreSchema } from '../sqlite/state-store-schema';
 import { parseWithheldEnv } from '../utils/parse-withheld-env';
-
-const OWNER_EPOCH = 1;
 
 export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonID): FleetStore {
   return {
@@ -74,8 +72,16 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
           'fleet.log_agent_session_id',
           'fleet.log_report_taken',
           'fleet.trusted_root',
-          'fleet.turn_open',
           'fleet.prior_totals',
+          'fleet.mode',
+          'fleet.output_schema',
+          'fleet.tools',
+          sql`(select max(number) from turns where turns.session_id = fleet.session_id)`.as(
+            'last_turn',
+          ),
+          sql`(select group_concat(number) from (select number from turns where turns.session_id = fleet.session_id and state != 'ended' order by number))`.as(
+            'open_turns',
+          ),
         ])
         .execute();
 
@@ -128,8 +134,11 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
             : { logAgentSessionID: toAgentSessionID(row.log_agent_session_id) }),
           ...(row.log_report_taken === 1 ? { logReportTaken: true as const } : {}),
           ...(row.trusted_root === null ? {} : { trustedRoot: row.trusted_root }),
-          ...(row.turn_open === 1 ? { turnOpen: true as const } : {}),
           ...buildPriorTotalsField(row.prior_totals),
+          ...(row.mode === 'headless' ? { mode: 'headless' as const } : {}),
+          ...buildOutputSchemaField(row.output_schema),
+          ...buildToolsField(row.tools),
+          ...buildTurnFields(row.last_turn, row.open_turns),
         });
       }
 
@@ -162,23 +171,6 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
                 .select(['session_id', 'agent_session_id', 'exited', 'target', 'target_identity'])
                 .where('agent_session_id', 'in', agentSessionIDs)
                 .execute();
-
-        // Only a turn's own event write opens or closes its turn, so a fleet write keeps the
-        // stored flag of a row that exists and sets it only on a new row.
-        const keptIDs = kept.map((entry) => entry.sessionID);
-
-        const turnRows =
-          keptIDs.length === 0
-            ? []
-            : await trx
-                .selectFrom('fleet')
-                .select(['session_id', 'turn_open'])
-                .where('session_id', 'in', keptIDs)
-                .execute();
-
-        const storedTurnOpen = new Map(
-          turnRows.map((row) => [toSessionID(row.session_id), row.turn_open]),
-        );
 
         const replaced = candidates.flatMap((row) => {
           const index = writtenIndex.get(toSessionID(row.session_id));
@@ -218,6 +210,21 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
               eb.selectFrom('session_owner').select('session_id').where('daemon_id', '=', daemonID),
             )
             .execute();
+
+          // A forgotten session's turns go with it, and only from the daemon that owns it.
+          if (removed.length > 0) {
+            await trx
+              .deleteFrom('turns')
+              .where('session_id', 'in', removed)
+              .where('session_id', 'in', (eb) =>
+                eb
+                  .selectFrom('session_owner')
+                  .select('session_id')
+                  .where('daemon_id', '=', daemonID)
+                  .where('owner_epoch', '=', OWNER_EPOCH),
+              )
+              .execute();
+          }
 
           await trx
             .deleteFrom('session_owner')
@@ -266,9 +273,12 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
               log_agent_session_id: entry.logAgentSessionID ?? null,
               log_report_taken: entry.logReportTaken === true ? 1 : null,
               trusted_root: entry.trustedRoot ?? null,
-              turn_open: buildTurnOpenColumn(storedTurnOpen, entry),
               prior_totals:
                 entry.priorTotals === undefined ? null : JSON.stringify(entry.priorTotals),
+              mode: entry.mode ?? null,
+              output_schema:
+                entry.outputSchema === undefined ? null : JSON.stringify(entry.outputSchema),
+              tools: entry.tools === undefined ? null : JSON.stringify(entry.tools),
             })
             .execute();
 
@@ -314,34 +324,6 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
         await requireCurrentOwnership(trx, daemonID, [sessionID]);
 
         await trx.updateTable('fleet').set(values).where('session_id', '=', sessionID).execute();
-      });
-    },
-
-    recordTurnEvent: async (hookEvent, ev, at, turn) => {
-      const sessionID = toSessionID(hookEvent.atcId);
-
-      // A daemon that no longer owns the session writes neither the event nor the flag, so the
-      // owner's own end stays the only one.
-      await db.transaction().execute(async (trx) => {
-        if ((await readStaleOwner(trx, daemonID, [sessionID])) !== undefined) {
-          return;
-        }
-
-        await trx
-          .insertInto('events')
-          .values(buildEventRow(hookEvent, ev, at))
-          .execute();
-
-        await trx
-          .updateTable('fleet')
-          .set({
-            turn_open: turn.turnOpen ? 1 : null,
-            ...(turn.priorTotals === undefined
-              ? {}
-              : { prior_totals: JSON.stringify(turn.priorTotals) }),
-          })
-          .where('session_id', '=', sessionID)
-          .execute();
       });
     },
 
@@ -420,48 +402,34 @@ function parseJSON(text: string): unknown {
   }
 }
 
-async function requireCurrentOwnership(
-  trx: Transaction<StateStoreSchema>,
-  daemonID: DaemonID,
-  sessionIDs: readonly SessionID[],
-): Promise<void> {
-  if (sessionIDs.length === 0) {
-    return;
+function buildOutputSchemaField(stored: string | null): { readonly outputSchema?: JsonSchema } {
+  if (stored === null) {
+    return {};
   }
 
-  const stale = await readStaleOwner(trx, daemonID, sessionIDs);
+  const parsed = OUTPUT_SCHEMA_SCHEMA.safeParse(parseJSON(stored));
 
-  if (stale !== undefined) {
-    throw new StaleOwnershipError({
-      sessionID: toSessionID(stale.session_id),
-      ownerDaemonID: toDaemonID(stale.daemon_id),
-      ownerEpoch: stale.owner_epoch,
-      writerDaemonID: daemonID,
-      writerEpoch: OWNER_EPOCH,
-    });
-  }
+  return parsed.success ? { outputSchema: parsed.data } : {};
 }
 
-function readStaleOwner(
-  trx: Transaction<StateStoreSchema>,
-  daemonID: DaemonID,
-  sessionIDs: readonly SessionID[],
-) {
-  return trx
-    .selectFrom('session_owner')
-    .select(['session_id', 'daemon_id', 'owner_epoch'])
-    .where('session_id', 'in', sessionIDs)
-    .where((eb) => eb.or([eb('daemon_id', '!=', daemonID), eb('owner_epoch', '!=', OWNER_EPOCH)]))
-    .executeTakeFirst();
+function buildToolsField(stored: string | null): { readonly tools?: string[] } {
+  const tools = stored === null ? null : parseJSONStrings(stored);
+
+  return tools === null ? {} : { tools };
 }
 
-function buildTurnOpenColumn(
-  storedTurnOpen: ReadonlyMap<SessionID, number | null>,
-  entry: FleetEntry,
-): number | null {
-  if (storedTurnOpen.has(entry.sessionID)) {
-    return storedTurnOpen.get(entry.sessionID) ?? null;
+// A session's highest turn number, and the turns a restart left unfinished.
+// The open turns come as a comma-separated list of numbers, oldest first.
+function buildTurnFields(
+  lastTurn: unknown,
+  openTurns: unknown,
+): Pick<FleetEntry, 'lastTurn' | 'openTurns'> {
+  if (typeof lastTurn !== 'number') {
+    return {};
   }
 
-  return entry.turnOpen === true ? 1 : null;
+  return {
+    lastTurn,
+    ...(typeof openTurns === 'string' ? { openTurns: openTurns.split(',').map(Number) } : {}),
+  };
 }

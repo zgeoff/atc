@@ -21,7 +21,7 @@ interface FleetRestorerDeps {
 
   readonly recordTurnEvent: (
     sessionID: SessionID,
-    ev: Readonly<AdapterEvent>,
+    ev: Readonly<AdapterEvent> | null,
     turn: TurnRecord,
   ) => void;
 

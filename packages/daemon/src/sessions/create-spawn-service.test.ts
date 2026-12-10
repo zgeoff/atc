@@ -1,8 +1,8 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
-import type { CommandSpec } from '@atc/plugin-api';
+import type { CommandSpec, HeadlessRunner } from '@atc/plugin-api';
 import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { toSessionID } from '@atcx/contract';
@@ -22,6 +22,7 @@ import { createIdempotencyLedger } from '../transport/create-idempotency-ledger'
 import { createSessionManager } from './create-session-manager';
 import { createSessionRuntime } from './create-session-runtime';
 import type { SessionRuntime } from './create-session-runtime';
+import { createSessionTurns } from './create-session-turns';
 import { createSpawnService } from './create-spawn-service';
 
 interface SetupTestConfig {
@@ -52,7 +53,10 @@ async function setupTest(config: SetupTestConfig) {
     fallback: null,
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),
-    adapters: [buildStubHarnessAdapter()],
+    adapters: [
+      buildStubHarnessAdapter(),
+      { ...buildStubHarnessAdapter({ id: 'codex' }), headlessRunner: mock<HeadlessRunner>() },
+    ],
     targets: config.targets,
     events: {
       onEvent: (kind, session) => {
@@ -69,12 +73,25 @@ async function setupTest(config: SetupTestConfig) {
 
   const ledger = createIdempotencyLedger(store, 'local', () => {}, systemClock);
 
+  const startTurn = mock<
+    (sessionID: SessionID, number: number, prompt: string, onEnded: () => void) => boolean
+  >(() => true);
+
+  const turns = createSessionTurns({
+    manager,
+    store,
+    findRuntime: (id) => runtimes.get(id),
+    startTurn,
+    recordTurn: () => {},
+  });
+
   const spawns = createSpawnService({
     manager,
     store,
     clock: systemClock,
     ledger,
     findRuntime: (id) => runtimes.get(id),
+    turns,
     gitTransports: config.gitTransports ?? ['https', 'ssh'],
     gitCredentials: new Map(),
     defaults: { defaultTarget: config.defaultTarget },
@@ -82,7 +99,7 @@ async function setupTest(config: SetupTestConfig) {
     homeDir: '/home/wrangler',
   });
 
-  return { directory: temporaryDirectory.path, store, manager, runtimes, spawns };
+  return { directory: temporaryDirectory.path, store, manager, runtimes, startTurn, spawns };
 }
 
 test('it spawns a session on the target given and answers with its descriptor', async () => {
@@ -111,6 +128,8 @@ test('it spawns a session on the target given and answers with its descriptor', 
       workspace: null,
       scope: null,
       autoDir: false,
+      mode: 'pty',
+      outputSchema: null,
     }),
     null,
     null,
@@ -122,6 +141,140 @@ test('it spawns a session on the target given and answers with its descriptor', 
 
   expect(answer).not.toContainKey('warnings');
   expect(provider.harnesses).toHaveLength(1);
+});
+
+test('it spawns a headless session with no terminal and starts its prompt as turn 1', async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+    defaultTarget: 'local',
+  });
+
+  const answer = await ctx.spawns.spawnSession(
+    () => ({
+      cwd: ctx.directory,
+      name: 'reviewer',
+      prompt: 'review the diff',
+      cols: 100,
+      rows: 30,
+      resume: false,
+      namedBy: 'user',
+      agent: 'codex',
+      parent: null,
+      spawner: null,
+      atcAccess: null,
+      overrides: {},
+      target: 'local',
+      workspace: null,
+      scope: null,
+      autoDir: false,
+      mode: 'headless',
+      outputSchema: { type: 'object' },
+    }),
+    null,
+    null,
+  );
+
+  const session = ctx.manager.sessions.find((x) => x.id === answer.session.id);
+
+  expect(answer).toMatchObject({ session: { name: 'reviewer' }, turn: 1 });
+  expect(provider.harnesses).toBeEmpty();
+
+  expect(session).toMatchObject({
+    mode: 'headless',
+    pty: null,
+    keptHeadless: true,
+    outputSchema: { type: 'object' },
+  });
+
+  expect(ctx.startTurn).toHaveBeenCalledExactlyOnceWith(
+    answer.session.id,
+    1,
+    'review the diff',
+    expect.any(Function),
+  );
+});
+
+test('it refuses a headless spawn of an agent with no headless runner', async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+    defaultTarget: 'local',
+  });
+
+  const spawned = ctx.spawns.spawnSession(
+    () => ({
+      cwd: ctx.directory,
+      name: 'reviewer',
+      prompt: 'review the diff',
+      cols: 100,
+      rows: 30,
+      resume: false,
+      namedBy: 'user',
+      agent: 'claude',
+      parent: null,
+      spawner: null,
+      atcAccess: null,
+      overrides: {},
+      target: 'local',
+      workspace: null,
+      scope: null,
+      autoDir: false,
+      mode: 'headless',
+      outputSchema: null,
+    }),
+    null,
+    null,
+  );
+
+  expect(spawned).rejects.toMatchObject({
+    code: 'unsupported_operation',
+    data: { problem: 'agent_not_headless' },
+  });
+});
+
+test('it refuses a headless spawn on a target that runs no headless turn', async () => {
+  const provider = buildStubMemoryProvider({
+    kind: 'local-pty',
+    capabilities: { headless: false },
+  });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+    defaultTarget: 'local',
+  });
+
+  const spawned = ctx.spawns.spawnSession(
+    () => ({
+      cwd: ctx.directory,
+      name: 'reviewer',
+      prompt: 'review the diff',
+      cols: 100,
+      rows: 30,
+      resume: false,
+      namedBy: 'user',
+      agent: 'codex',
+      parent: null,
+      spawner: null,
+      atcAccess: null,
+      overrides: {},
+      target: 'local',
+      workspace: null,
+      scope: null,
+      autoDir: false,
+      mode: 'headless',
+      outputSchema: null,
+    }),
+    null,
+    null,
+  );
+
+  expect(spawned).rejects.toMatchObject({
+    code: 'unsupported_operation',
+    data: { problem: 'target_not_headless' },
+  });
 });
 
 test('it records the directory of a spawned session in the spawn history', async () => {
@@ -154,6 +307,8 @@ test('it records the directory of a spawned session in the spawn history', async
       workspace: null,
       scope: null,
       autoDir: false,
+      mode: 'pty',
+      outputSchema: null,
     }),
     null,
     null,
@@ -196,6 +351,8 @@ test('it marks a spawned session to write the last-used agent once it starts', a
       workspace: null,
       scope: null,
       autoDir: false,
+      mode: 'pty',
+      outputSchema: null,
     }),
     null,
     null,
@@ -230,6 +387,8 @@ test('it answers a retried keyed spawn with the first session and spawns once', 
       workspace: null,
       scope: null,
       autoDir: false,
+      mode: 'pty',
+      outputSchema: null,
     }) as const;
 
   const first = await ctx.spawns.spawnSession(plan, { key: 'k-1', payloadHash: 'h-1' }, null);
@@ -265,6 +424,8 @@ test('it refuses a spawn under a parent the access does not reach as an unknown 
       workspace: null,
       scope: null,
       autoDir: false,
+      mode: 'pty',
+      outputSchema: null,
     }),
     null,
     null,
@@ -288,6 +449,8 @@ test('it refuses a spawn under a parent the access does not reach as an unknown 
       workspace: null,
       scope: null,
       autoDir: false,
+      mode: 'pty',
+      outputSchema: null,
     }),
     null,
     buildTargetAccessFromGrants([]),
@@ -395,6 +558,8 @@ test('it lands a spawn under a sub-session under the parent of that sub-session'
       workspace: null,
       scope: null,
       autoDir: false,
+      mode: 'pty',
+      outputSchema: null,
     }),
     null,
     null,
@@ -418,6 +583,8 @@ test('it lands a spawn under a sub-session under the parent of that sub-session'
       workspace: null,
       scope: null,
       autoDir: false,
+      mode: 'pty',
+      outputSchema: null,
     }),
     null,
     null,
@@ -521,6 +688,8 @@ test('it clones a workspace on the daemon side for a remote target that does not
       workspace: { kind: 'git', url: git.upstream, ref: 'main' },
       scope: null,
       autoDir: false,
+      mode: 'pty',
+      outputSchema: null,
     }),
     null,
     null,
@@ -569,6 +738,8 @@ test('it clones a workspace inside the host for a remote target that clones on i
       workspace: { kind: 'git', url: git.upstream, ref: 'main' },
       scope: null,
       autoDir: false,
+      mode: 'pty',
+      outputSchema: null,
     }),
     null,
     null,
@@ -630,6 +801,8 @@ test.each([
         workspace: { kind: 'git', url: git.upstream, ref: 'main' },
         scope: null,
         autoDir: false,
+        mode: 'pty',
+        outputSchema: null,
       }),
       null,
       null,
@@ -690,6 +863,8 @@ test('it refuses a git spawn with a credentialRef the config does not list befor
       },
       scope: null,
       autoDir: false,
+      mode: 'pty',
+      outputSchema: null,
     }),
     null,
     null,
@@ -727,6 +902,8 @@ test('it refuses a spawn to a target the config does not hold and starts no sess
       workspace: null,
       scope: null,
       autoDir: false,
+      mode: 'pty',
+      outputSchema: null,
     }),
     null,
     null,

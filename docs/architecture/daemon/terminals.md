@@ -166,7 +166,9 @@ prompt. The refusal starts only when the agent reports the prompt, which Claude 
 seconds after the prompt opens, so a line submitted inside that window is not refused.
 
 A submitted line's answer means the daemon wrote the line and its submit key, not that the agent
-took it. A headless session takes the line as the prompt of its next turn.
+took it. When the agent reports turns, the answer also holds the number of the turn the line starts,
+and you can read that turn back with `session.get`. A headless session takes the line as the prompt
+of a turn queued behind any running one.
 
 ## Answering a menu
 

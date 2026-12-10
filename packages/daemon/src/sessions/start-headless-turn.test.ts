@@ -88,11 +88,14 @@ async function setupTest() {
   const recordTurnEvent =
     mock<(sessionID: SessionID, ev: Readonly<AdapterEvent>, turn: TurnRecord) => void>();
 
+  const onEnded = mock<() => void>();
+
   return {
     directory: temporaryDirectory.path,
     manager,
     headless,
     recordTurnEvent,
+    onEnded,
     runtimes,
     output,
     logged: recorder.lines,
@@ -101,19 +104,22 @@ async function setupTest() {
         manager,
         findRuntime: (id) => runtimes.get(id),
         sessionID,
+        number: 1,
         prompt,
         recordTurnEvent,
         reporterSocket: join(temporaryDirectory.path, 'reporter.sock'),
+        onEnded,
       }),
     queries,
-    readFleet: () => store.loadFleet(),
+    readTurn: (sessionID: SessionID) => store.readTurn(sessionID, 1),
 
-    // Starts a turn whose trail events and turn fields go to the real store.
+    // Starts a turn whose trail events and turn go to the real store.
     startStoredTurn: (sessionID: SessionID, prompt: string) =>
       startHeadlessTurn({
         manager,
         findRuntime: (id) => runtimes.get(id),
         sessionID,
+        number: 1,
         prompt,
         recordTurnEvent: (turnSessionID, ev, turn) => {
           void store.recordTurnEvent(
@@ -124,6 +130,7 @@ async function setupTest() {
           );
         },
         reporterSocket: join(temporaryDirectory.path, 'reporter.sock'),
+        onEnded,
       }),
   };
 }
@@ -234,7 +241,7 @@ test('it marks the session as working and records the prompt in the event trail'
   expect(ctx.recordTurnEvent).toHaveBeenCalledExactlyOnceWith(
     session.id,
     { kind: 'working', detail: 'keep going' },
-    { turnOpen: true },
+    { kind: 'started', number: 1, prompt: 'keep going' },
   );
 
   expect({ state: session.state, lastMsg: session.lastMsg }).toStrictEqual({
@@ -268,10 +275,18 @@ test('it reports a finished turn as done with its whole final message as the res
 
   run.events.onEnd(end);
 
-  expect({ state: session.state, result: session.result, turnEnd: session.turnEnd }).toStrictEqual({
+  expect({
+    state: session.state,
+    result: session.result,
+    turn: ctx.recordTurnEvent.mock.lastCall?.[2],
+  }).toStrictEqual({
     state: 'done',
     result,
-    turnEnd: { ...end, usage: { ...end.usage, durationMs: expect.toBeNumber() } },
+    turn: {
+      kind: 'ended',
+      number: 1,
+      end: { ...end, usage: { ...end.usage, durationMs: expect.toBeNumber() } },
+    },
   });
 });
 
@@ -336,8 +351,36 @@ test('it records the finish of a turn in the event trail', async () => {
   expect(ctx.recordTurnEvent).toHaveBeenLastCalledWith(
     session.id,
     { kind: 'done', detail: 'all green' },
-    { turnOpen: false },
+    {
+      kind: 'ended',
+      number: 1,
+      end: { kind: 'result', result: 'all green', output: null, usage: expect.any(Object) },
+    },
   );
+});
+
+test("it calls the turn's end hook once its end is recorded", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const [run] = ctx.headless.runs;
+
+  invariant(run);
+
+  run.events.onEnd({ kind: 'done' });
+
+  expect(ctx.onEnded).toHaveBeenCalledOnce();
 });
 
 test('it reports a failed turn as an error with its reason and detail', async () => {
@@ -378,7 +421,16 @@ test('it reports a failed turn as an error with its reason and detail', async ()
       message: 'headless turn agent_error: error_max_turns',
       detail: 'headless turn agent_error: error_max_turns',
     },
-    { turnOpen: false },
+    {
+      kind: 'ended',
+      number: 1,
+      end: {
+        kind: 'failed',
+        reason: 'agent_error',
+        detail: 'error_max_turns',
+        usage: expect.any(Object),
+      },
+    },
   );
 });
 
@@ -519,10 +571,9 @@ test('it records one end for a turn whose runner reports a second end, and logs 
 
   run.events.onEnd({ kind: 'failed', reason: 'agent_error', detail: 'late throw', usage: null });
 
-  expect({ state: session.state, turnEnd: session.turnEnd?.kind }).toStrictEqual({
-    state: 'done',
-    turnEnd: 'result',
-  });
+  const ends = ctx.recordTurnEvent.mock.calls.filter((call) => call[2].kind === 'ended');
+
+  expect({ state: session.state, ends: ends.length }).toStrictEqual({ state: 'done', ends: 1 });
 
   expect(ctx.logged).toStrictEqual([
     `atc ignored a later end (failed) of the headless turn of session ${session.id}`,
@@ -545,9 +596,9 @@ test("it writes a turn's end event to the store before any fleet write that the 
   ctx.startStoredTurn(session.id, 'keep going');
 
   await waitFor(async () => {
-    const fleet = await ctx.readFleet();
+    const turn = await ctx.readTurn(session.id);
 
-    expect(fleet.map((entry) => entry.turnOpen)).toStrictEqual([true]);
+    expect(turn?.state).toBe('running');
   });
 
   const [run] = ctx.headless.runs;
@@ -563,12 +614,10 @@ test("it writes a turn's end event to the store before any fleet write that the 
     usage: buildMockTurnUsage(),
   });
 
-  await waitFor(async () => {
-    const fleet = await ctx.readFleet();
+  await waitFor(() => {
+    const fleetWrites = ctx.queries.slice(before).filter((sql) => sql.startsWith('update "fleet"'));
 
-    expect(fleet.map((entry) => [entry.turnOpen, entry.result])).toStrictEqual([
-      [undefined, 'all green'],
-    ]);
+    expect(fleetWrites).not.toBeEmpty();
   });
 
   const writes = ctx.queries
@@ -576,7 +625,12 @@ test("it writes a turn's end event to the store before any fleet write that the 
     .filter((sql) => /^(?:insert|update|delete)/u.test(sql))
     .map((sql) => sql.split(' ', 3).join(' '));
 
-  expect(writes.slice(0, 2)).toStrictEqual(['insert into "events"', 'update "fleet" set']);
+  expect(writes.slice(0, 4)).toStrictEqual([
+    'update "turns" set',
+    'insert into "events"',
+    'insert into "events"',
+    'update "fleet" set',
+  ]);
 });
 
 test('it writes no output that a runner reports after its turn ended, and logs it', async () => {
@@ -629,13 +683,59 @@ test('it ends a stopped turn as failed with stopped, and stops its runner', asyn
   runtime.stopHeadlessRun();
 
   expect({
-    turnEnd: session.turnEnd,
+    turn: ctx.recordTurnEvent.mock.lastCall?.[2],
     state: session.state,
     stopped: ctx.headless.runs.map((run) => run.stopped),
   }).toStrictEqual({
-    turnEnd: { kind: 'failed', reason: 'stopped', detail: 'the turn was stopped', usage: null },
+    turn: {
+      kind: 'ended',
+      number: 1,
+      end: { kind: 'failed', reason: 'stopped', detail: 'the turn was stopped', usage: null },
+    },
     state: 'error',
     stopped: [true],
+  });
+});
+
+test('it ends the queued turns of a stopped session as stopped', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+
+  runtime.queuedTurns.push({ number: 2, prompt: 'then this', isStored: true });
+  runtime.stopHeadlessRun();
+
+  const ends = ctx.recordTurnEvent.mock.calls
+    .map((call) => call[2])
+    .filter((turn) => turn.kind === 'ended');
+
+  const stopped = {
+    kind: 'failed',
+    reason: 'stopped',
+    detail: 'the turn was stopped',
+    usage: null,
+  } as const;
+
+  expect({ ends, queued: runtime.queuedTurns }).toStrictEqual({
+    ends: [
+      { kind: 'ended', number: 1, end: stopped },
+      { kind: 'ended', number: 2, end: stopped },
+    ],
+    queued: [],
   });
 });
 
@@ -662,10 +762,10 @@ test('it keeps a killed session exited when its turn ends after the kill', async
 
   runtime.stopHeadlessRun();
 
-  expect({ state: session.state, turnEnd: session.turnEnd?.kind }).toStrictEqual({
-    state: 'exited',
-    turnEnd: 'failed',
-  });
+  expect({
+    state: session.state,
+    turn: ctx.recordTurnEvent.mock.lastCall?.[2].kind,
+  }).toStrictEqual({ state: 'exited', turn: 'ended' });
 });
 
 test('it records no end for a turn whose run is abandoned', async () => {
@@ -689,11 +789,10 @@ test('it records no end for a turn whose run is abandoned', async () => {
 
   runtime.dispose();
 
-  expect({
-    turnEnd: session.turnEnd,
-    stopped: ctx.headless.runs.map((run) => run.stopped),
-  }).toStrictEqual({
-    turnEnd: null,
+  const ends = ctx.recordTurnEvent.mock.calls.filter((call) => call[2].kind === 'ended');
+
+  expect({ ends, stopped: ctx.headless.runs.map((run) => run.stopped) }).toStrictEqual({
+    ends: [],
     stopped: [true],
   });
 });
@@ -815,14 +914,18 @@ test("it reports a turn's duration as the daemon timed it, from the turn's start
     }),
   });
 
-  expect(session.turnEnd).toStrictEqual({
-    kind: 'result',
-    result: 'all green',
-    output: null,
-    usage: expect.objectContaining({
-      durationMs: 4000,
-      models: { 'model-a': expect.objectContaining({ durationMs: 4000 }) },
-    }),
+  expect(ctx.recordTurnEvent.mock.lastCall?.[2]).toStrictEqual({
+    kind: 'ended',
+    number: 1,
+    end: {
+      kind: 'result',
+      result: 'all green',
+      output: null,
+      usage: expect.objectContaining({
+        durationMs: 4000,
+        models: { 'model-a': expect.objectContaining({ durationMs: 4000 }) },
+      }),
+    },
   });
 });
 
@@ -858,14 +961,18 @@ test('it times a turn as 0 ms when the wall clock is set back during it', async 
     usage: buildMockTurnUsage({ models: { 'model-a': buildMockTurnUsage() } }),
   });
 
-  expect(session.turnEnd).toStrictEqual({
-    kind: 'result',
-    result: 'all green',
-    output: null,
-    usage: expect.objectContaining({
-      durationMs: 0,
-      models: { 'model-a': expect.objectContaining({ durationMs: 0 }) },
-    }),
+  expect(ctx.recordTurnEvent.mock.lastCall?.[2]).toStrictEqual({
+    kind: 'ended',
+    number: 1,
+    end: {
+      kind: 'result',
+      result: 'all green',
+      output: null,
+      usage: expect.objectContaining({
+        durationMs: 0,
+        models: { 'model-a': expect.objectContaining({ durationMs: 0 }) },
+      }),
+    },
   });
 });
 
@@ -889,12 +996,16 @@ test('it ends the turn of a runner that throws before it returns, and starts the
     'the settings file is gone',
   );
 
-  expect({ turnEnd: session.turnEnd, state: session.state }).toStrictEqual({
-    turnEnd: {
-      kind: 'failed',
-      reason: 'agent_error',
-      detail: 'headless run failed: the settings file is gone',
-      usage: null,
+  expect({ turn: ctx.recordTurnEvent.mock.lastCall?.[2], state: session.state }).toStrictEqual({
+    turn: {
+      kind: 'ended',
+      number: 1,
+      end: {
+        kind: 'failed',
+        reason: 'agent_error',
+        detail: 'headless run failed: the settings file is gone',
+        usage: null,
+      },
     },
     state: 'error',
   });

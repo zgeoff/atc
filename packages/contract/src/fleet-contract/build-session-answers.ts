@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PUBLISHED_RECORD_SCHEMA } from '../sessions/published-record-schema';
+import { TURN_SCHEMA } from '../sessions/turn';
 
 const PENDING_PROMPT = z.object({ message: z.string() });
 
@@ -10,6 +11,7 @@ export function buildSessionAnswers<TDescriptor extends z.ZodType>(descriptor: T
     spawn: z.object({
       session: descriptor,
       warnings: z.array(z.string()).readonly().optional(),
+      turn: z.number().optional(),
     }),
     get: z.object({
       session: descriptor,
@@ -18,6 +20,7 @@ export function buildSessionAnswers<TDescriptor extends z.ZodType>(descriptor: T
       pending: PENDING_PROMPT.nullable(),
       result: z.string().nullable(),
       sessionRecord: PUBLISHED_RECORD_SCHEMA.nullable(),
+      turn: TURN_SCHEMA.nullable(),
     }),
     list: z.array(descriptor).readonly(),
   };

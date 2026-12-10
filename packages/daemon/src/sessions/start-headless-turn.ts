@@ -12,6 +12,7 @@ interface StartHeadlessTurnOptions {
   readonly manager: SessionManager;
   readonly findRuntime: (sessionID: SessionID) => SessionRuntime | undefined;
   readonly sessionID: SessionID;
+  readonly number: number;
   readonly prompt: string;
   readonly recordTurnEvent: (
     sessionID: SessionID,
@@ -19,6 +20,9 @@ interface StartHeadlessTurnOptions {
     turn: TurnRecord,
   ) => void;
   readonly reporterSocket: string;
+
+  // Runs after the turn's end is recorded, so the session's next queued turn can start.
+  readonly onEnded: () => void;
 }
 
 const STOPPED_END: TurnEnd = {
@@ -57,12 +61,11 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   }
 
   options.manager.updateSurfaceState(options.sessionID, 'working', 'headless turn running');
-  options.manager.updateTurn(options.sessionID, null);
 
   options.recordTurnEvent(
     options.sessionID,
     { kind: 'working', detail: truncateDetail(options.prompt) },
-    { turnOpen: true },
+    { kind: 'started', number: options.number, prompt: options.prompt },
   );
 
   let handle: HeadlessRunHandle | null = null;
@@ -90,12 +93,21 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     // A wall clock set back during the turn times it as 0 ms, never as a negative duration.
     const durationMs = Math.max(0, options.manager.clock.now() - startedAtMs);
 
-    recordTurnEnd(options, buildTimedTurnEnd(end, durationMs), totals);
+    recordTurnEnd(options, options.number, buildTimedTurnEnd(end, durationMs), totals);
+
+    options.onEnded();
   };
 
   const run = {
     stop: () => {
+      // The queued turns leave the queue first, so the running turn's end starts none of them.
+      const queued = runtime.queuedTurns.splice(0);
+
       endTurn(STOPPED_END);
+
+      for (const turn of queued) {
+        recordTurnEnd(options, turn.number, STOPPED_END, undefined);
+      }
 
       // The runner's own report of the stop comes after the daemon recorded it.
       isQuiet = true;
@@ -128,6 +140,8 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     ...(session.model === undefined ? {} : { model: session.model }),
     ...(session.effort === undefined ? {} : { effort: session.effort }),
     ...(session.pluginDirs === undefined ? {} : { pluginDirs: session.pluginDirs }),
+    ...(session.tools === undefined ? {} : { tools: session.tools }),
+    ...(session.outputSchema === undefined ? {} : { outputSchema: session.outputSchema }),
     ...(session.withheldEnv.length === 0 ? {} : { withheldEnv: session.withheldEnv }),
     ...(options.manager.records === null || options.manager.findProvider(session)?.remote !== false
       ? {}
@@ -176,6 +190,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
 
 function recordTurnEnd(
   options: StartHeadlessTurnOptions,
+  number: number,
   end: TurnEnd,
   totals: TurnUsage | undefined,
 ): void {
@@ -185,14 +200,18 @@ function recordTurnEnd(
     return;
   }
 
-  options.manager.updateTurn(options.sessionID, end, totals);
+  if (totals !== undefined) {
+    options.manager.updateTurn(options.sessionID, totals);
+  }
 
   const event = buildTurnEndEvent(end);
 
-  // The end's event and the closed turn reach the store together, ahead of the fleet write that
+  // The end's events and the ended turn reach the store together, ahead of the fleet write that
   // the state change below starts.
   options.recordTurnEvent(options.sessionID, event, {
-    turnOpen: false,
+    kind: 'ended',
+    number,
+    end,
     ...(totals === undefined ? {} : { priorTotals: totals }),
   });
 

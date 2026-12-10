@@ -9,7 +9,7 @@ import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { seedReadyMaterialization } from '@atc/store/test-utils/seed-ready-materialization';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
-import type { SessionID } from '@atcx/contract';
+import type { SessionID, TurnEnd } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -65,7 +65,8 @@ async function setupTest(config: SetupTestConfig) {
     manager.detachAll();
   });
 
-  const startHeadlessTurn = mock<(sessionID: SessionID, prompt: string) => boolean>(() => true);
+  const queueTurn = mock<(sessionID: SessionID, prompt: string) => void>();
+  const endOpenTurns = mock<(sessionID: SessionID, end: TurnEnd) => void>();
   const scheduleResize = mock<(sessionID: SessionID) => void>();
 
   const handoff = createSessionHandoff({
@@ -73,7 +74,8 @@ async function setupTest(config: SetupTestConfig) {
     findRuntime: (id) => runtimes.get(id),
     ejectSettleMs: 4000,
     scheduleEjectSettle: clock.schedule,
-    startHeadlessTurn,
+    queueTurn,
+    endOpenTurns,
     scheduleResize,
   });
 
@@ -84,7 +86,8 @@ async function setupTest(config: SetupTestConfig) {
     provider,
     manager,
     runtimes,
-    startHeadlessTurn,
+    queueTurn,
+    endOpenTurns,
     scheduleResize,
     handoff,
     startTurn: (sessionID: SessionID, prompt: string) =>
@@ -92,14 +95,40 @@ async function setupTest(config: SetupTestConfig) {
         manager,
         findRuntime: (id) => runtimes.get(id),
         sessionID,
+        number: 1,
         prompt,
         recordTurnEvent: () => {},
         reporterSocket: join(temporaryDirectory.path, 'reporter.sock'),
+        onEnded: () => {},
       }),
   };
 }
 
-test('it ends the terminal of an ejected session and starts its turn once the eject settles', async () => {
+test("it ends the terminal's running turn as stopped when the session is ejected", async () => {
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headlessRunner: mock<HeadlessRunner>() },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.handoff.yankSession(session.id, 'finish the review');
+
+  expect(ctx.endOpenTurns).toHaveBeenCalledExactlyOnceWith(session.id, {
+    kind: 'failed',
+    reason: 'stopped',
+    detail: 'the turn was stopped',
+    usage: null,
+  });
+});
+
+test('it ends the terminal of an ejected session and queues its turn once the eject settles', async () => {
   const ctx = await setupTest({
     adapter: { ...buildStubHarnessAdapter(), headlessRunner: mock<HeadlessRunner>() },
   });
@@ -132,7 +161,7 @@ test('it ends the terminal of an ejected session and starts its turn once the ej
   );
 
   await waitFor(() => {
-    expect(ctx.startHeadlessTurn).toHaveBeenCalledExactlyOnceWith(session.id, 'finish the review');
+    expect(ctx.queueTurn).toHaveBeenCalledExactlyOnceWith(session.id, 'finish the review');
   });
 });
 
@@ -390,7 +419,7 @@ test('it schedules no settle for a refused eject', async () => {
   ctx.handoff.yankSession(session.id, 'finish the review');
 
   expect(ctx.clock.collectPending()).toStrictEqual([]);
-  expect(ctx.startHeadlessTurn).not.toHaveBeenCalled();
+  expect(ctx.queueTurn).not.toHaveBeenCalled();
 });
 
 test('it schedules one settle of the eject delay for an eject it accepts', async () => {

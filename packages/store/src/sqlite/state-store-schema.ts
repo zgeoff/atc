@@ -49,9 +49,13 @@ interface FleetTable {
 
   trusted_root: string | null;
 
-  turn_open: number | null;
-
   prior_totals: string | null;
+
+  mode: string | null;
+
+  output_schema: string | null;
+
+  tools: string | null;
 }
 
 interface EventsTable {
@@ -69,6 +73,21 @@ interface EventsTable {
   note_text: string | null;
 
   answer_text: string | null;
+
+  turn: number | null;
+
+  turn_end: string | null;
+}
+
+interface TurnsTable {
+  session_id: string;
+  number: number;
+  state: string;
+  prompt: string;
+
+  // the effect ref of the keyed submit that queued the turn
+  effect_ref: string | null;
+  turn_end: string | null;
 }
 
 interface SpawnHistoryTable {
@@ -205,4 +224,5 @@ export interface StateStoreSchema {
   runtime_auth_grant: RuntimeAuthGrantTable;
   published_record: PublishedRecordTable;
   restart_results: RestartResultsTable;
+  turns: TurnsTable;
 }

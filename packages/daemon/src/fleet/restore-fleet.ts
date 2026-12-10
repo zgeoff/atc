@@ -1,7 +1,7 @@
 import type { HarnessHandle } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
 import type { FleetEntry, StateStore, TurnRecord } from '@atc/store';
-import type { SessionID } from '@atcx/contract';
+import type { SessionID, TurnEnd } from '@atcx/contract';
 import type { Clock } from '@zgeoff/std';
 import { systemClock } from '@zgeoff/std';
 import { buildTurnEndEvent } from '../sessions/build-turn-end-event';
@@ -23,7 +23,7 @@ interface RestoreFleetParams {
   readonly findRuntime: (sessionID: SessionID) => SessionRuntime | undefined;
   readonly recordTurnEvent: (
     sessionID: SessionID,
-    ev: Readonly<AdapterEvent>,
+    ev: Readonly<AdapterEvent> | null,
     turn: TurnRecord,
   ) => void;
   readonly cols: number;
@@ -37,6 +37,13 @@ interface RestoreFleetParams {
 
   readonly clock?: Pick<Clock, 'now' | 'schedule'>;
 }
+
+const PROCESS_LOST_END: TurnEnd = {
+  kind: 'failed',
+  reason: 'process_lost',
+  detail: 'the daemon restarted during the turn',
+  usage: null,
+};
 
 const RESTORE_RETRY_DELAYS_MS: readonly number[] = [5000, 15_000, 45_000];
 const RESTORE_LANES: readonly RestoreLane[] = ['local', 'remote'];
@@ -157,16 +164,12 @@ export async function restoreFleet(params: RestoreFleetParams): Promise<RestoreF
 
         const restored = manager.restore(resolved, attention);
 
-        // The lost turn's end and its closed turn land together, so a second restart finds the
-        // turn closed with its end recorded once.
-        if (
-          resolved.turnOpen === true &&
-          restored.turnEnd !== undefined &&
-          restored.turnEnd !== null
-        ) {
-          params.recordTurnEvent(restored.id, buildTurnEndEvent(restored.turnEnd), {
-            turnOpen: false,
-          });
+        // Each unfinished turn's end lands with its ended row, so a second restart finds it ended
+        // with its end recorded once. Only the turn that was running gets a trail event.
+        for (const [index, number] of (resolved.openTurns ?? []).entries()) {
+          const ev = index === 0 ? buildTurnEndEvent(PROCESS_LOST_END) : null;
+
+          params.recordTurnEvent(restored.id, ev, { kind: 'ended', number, end: PROCESS_LOST_END });
         }
 
         registered.push({ session: restored, revive: false });
@@ -182,11 +185,11 @@ export async function restoreFleet(params: RestoreFleetParams): Promise<RestoreF
 
   void manager.readHarnessFates();
 
-  // A session whose headless turn the restore ended as lost stays headless, so its next turn
-  // resumes the agent session there.
+  // A headless session stays headless with no terminal, so its next turn resumes the agent session
+  // there.
   const queued = registered
     .filter((row) => row.revive || row.session.state !== 'exited')
-    .filter((row) => !isTurnLost(row.session))
+    .filter((row) => row.session.keptHeadless !== true)
     .map((row) => row.session);
 
   // A headless turn clears a session's unrestored mark. A marked session that lost the mark
@@ -499,10 +502,6 @@ export async function restoreFleet(params: RestoreFleetParams): Promise<RestoreF
   await Promise.race([firstTried.promise, settled]);
 
   return { restored: registered.length, settled };
-}
-
-function isTurnLost(session: Session): boolean {
-  return session.turnEnd?.kind === 'failed' && session.turnEnd.reason === 'process_lost';
 }
 
 function pickRestoreOutcome(ends: readonly RestoreOutcome[], failed: boolean): RestoreOutcome {

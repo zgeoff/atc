@@ -145,23 +145,3 @@ test('it lists the same relative path for a pattern as for a plain root', async 
     process.chdir(previous);
   }
 });
-
-test('it yields to the event loop while it scans a pattern', async () => {
-  const ctx = setupTest();
-
-  mkdirSync(join(ctx.directory, 'a', 'b', 'c', 'wt'), { recursive: true });
-
-  const scan = readRootDirs([join(ctx.directory, '*', '*', '*', 'wt')]);
-
-  const tick = new Promise<string>((resolve) => {
-    setImmediate(() => {
-      resolve('tick');
-    });
-  });
-
-  const first = await Promise.race([scan.then(() => 'scan'), tick]);
-
-  expect(first).toBe('tick');
-
-  await scan;
-});

@@ -165,7 +165,7 @@ test('it takes a submitted line again once the session moves on', async () => {
       text: 'go',
     });
 
-    expect(submitted).toStrictEqual({});
+    expect(submitted).toStrictEqual({ turn: expect.toBeNumber() });
   });
 });
 
@@ -179,7 +179,7 @@ test('it takes a submitted line while an idle notification is pending', async ()
     text: 'go',
   });
 
-  expect(submitted).toStrictEqual({});
+  expect(submitted).toStrictEqual({ turn: 1 });
 });
 
 test('it takes raw input while a permission prompt is pending', async () => {
@@ -275,7 +275,7 @@ test('it takes a submitted line again after an idle notice ends a dismissed prom
       text: 'go',
     });
 
-    expect(submitted).toStrictEqual({});
+    expect(submitted).toStrictEqual({ turn: expect.toBeNumber() });
   });
 });
 

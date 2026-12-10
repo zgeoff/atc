@@ -17,6 +17,7 @@ import { readHostGitIdentity } from '../workspace/read-host-git-identity';
 import { requireGitCredential } from '../workspace/require-git-credential';
 import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
+import type { SessionTurns } from './create-session-turns';
 import { createSpawnReplay } from './create-spawn-replay';
 import { mintSessionID } from './mint-session-id';
 import { requirePluginDirsOnTarget } from './require-plugin-dirs-on-target';
@@ -32,9 +33,11 @@ interface SpawnServiceDeps {
     | 'requireExecution'
     | 'findExecutionRefusal'
     | 'requireAgentTarget'
+    | 'findSessionAdapter'
     | 'log'
   >;
-  readonly store: Pick<StateStore, 'loadFleet' | 'recordSpawnDir'> &
+  readonly turns: Pick<SessionTurns, 'addTurn'>;
+  readonly store: Pick<StateStore, 'loadFleet' | 'readTurn' | 'recordSpawnDir'> &
     Parameters<typeof materializeWorkspace>[1]['store'];
   readonly clock: Pick<Clock, 'now' | 'schedule'>;
   readonly ledger: Pick<IdempotencyLedger, 'run'>;
@@ -80,6 +83,13 @@ export interface SpawnService {
   ) => string[];
 }
 
+interface SpawnedSession {
+  readonly descriptor: SessionDescriptor;
+
+  // The turn the spawn started, for a session whose agent reports turns.
+  readonly turn: number | null;
+}
+
 interface MaterializeSpawnWorkspaceOptions {
   readonly params: SpawnParams;
   readonly id: SessionID;
@@ -94,6 +104,7 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
   const clock = deps.clock;
   const ledger = deps.ledger;
   const findRuntime = deps.findRuntime;
+  const turns = deps.turns;
   const gitTransports = deps.gitTransports;
   const gitCredentials = deps.gitCredentials;
   const workspaceRoots = deps.workspaceRoots;
@@ -152,8 +163,11 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
     id: SessionID,
     materialize: SpawnMaterializer | null,
     requireInReach: () => void,
-  ): Promise<SessionDescriptor> => {
-    const answered: { descriptor: SessionDescriptor | null } = { descriptor: null };
+  ): Promise<SpawnedSession> => {
+    const answered: { descriptor: SessionDescriptor | null; reportsTurns: boolean } = {
+      descriptor: null,
+      reportsTurns: false,
+    };
 
     await manager.spawn({
       cwd: params.cwd,
@@ -175,6 +189,8 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
       requireInReach,
       autoDir: params.autoDir,
       scope: params.scope,
+      mode: params.mode,
+      outputSchema: params.outputSchema,
       answer: (session) => {
         const runtime = findRuntime(session.id);
 
@@ -189,6 +205,7 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
         );
 
         answered.descriptor = getDescriptor(session.id);
+        answered.reportsTurns = manager.findSessionAdapter(session)?.reportsTurns === true;
       },
     });
 
@@ -196,7 +213,19 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
       throw new Error(`the spawn of session ${id} returned without its answer`);
     }
 
-    return answered.descriptor;
+    // A headless session starts its first turn as soon as it exists. A terminal's first prompt is
+    // its first turn, which its agent reports as it starts.
+    if (params.mode === 'headless') {
+      return {
+        descriptor: answered.descriptor,
+        turn: await turns.addTurn(id, params.prompt, null),
+      };
+    }
+
+    return {
+      descriptor: answered.descriptor,
+      turn: answered.reportsTurns && params.prompt !== '' ? 1 : null,
+    };
   };
 
   const startSpawn = async (
@@ -228,9 +257,13 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
             return prepared;
           };
 
-    const session = await startSpawnedSession(params, id, materialize, requireInReach);
+    const spawned = await startSpawnedSession(params, id, materialize, requireInReach);
 
-    return warnings.length === 0 ? { session } : { session, warnings };
+    return {
+      session: spawned.descriptor,
+      ...(warnings.length === 0 ? {} : { warnings }),
+      ...(spawned.turn === null ? {} : { turn: spawned.turn }),
+    };
   };
 
   return {

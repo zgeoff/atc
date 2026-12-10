@@ -130,7 +130,7 @@ test('it lists every restored session under the session id its row holds', async
   expect(ctx.manager.sessions.map((session) => session.id)).toStrictEqual([toSessionID('s-kept')]);
 });
 
-test('it ends the open headless turn of a restored session as lost, and records the end once', async () => {
+test('it ends the unfinished turns of a restored session as lost, with one trail event', async () => {
   const ctx = await setupTest();
 
   await ctx.store.writeFleet([
@@ -138,12 +138,15 @@ test('it ends the open headless turn of a restored session as lost, and records 
       sessionID: toSessionID('s-lost'),
       cwd: ctx.directory,
       agentSessionID: toAgentSessionID('c-lost'),
-      turnOpen: true,
+      mode: 'headless',
     }),
   ]);
 
+  await ctx.store.addTurn(toSessionID('s-lost'), { number: 1, prompt: 'review the diff' });
+  await ctx.store.addTurn(toSessionID('s-lost'), { number: 2, prompt: 'fix what you find' });
+
   const recordTurnEvent =
-    mock<(sessionID: SessionID, ev: Readonly<AdapterEvent>, turn: TurnRecord) => void>();
+    mock<(sessionID: SessionID, ev: Readonly<AdapterEvent> | null, turn: TurnRecord) => void>();
 
   await restoreFleet({
     manager: ctx.manager,
@@ -155,14 +158,12 @@ test('it ends the open headless turn of a restored session as lost, and records 
     capMs: 0,
   });
 
-  expect(ctx.manager.sessions.map((session) => session.turnEnd)).toStrictEqual([
-    {
-      kind: 'failed',
-      reason: 'process_lost',
-      detail: 'the daemon restarted during the turn',
-      usage: null,
-    },
-  ]);
+  const end = {
+    kind: 'failed',
+    reason: 'process_lost',
+    detail: 'the daemon restarted during the turn',
+    usage: null,
+  } as const;
 
   expect(recordTurnEvent.mock.calls).toStrictEqual([
     [
@@ -172,9 +173,52 @@ test('it ends the open headless turn of a restored session as lost, and records 
         message: 'headless turn process_lost: the daemon restarted during the turn',
         detail: 'headless turn process_lost: the daemon restarted during the turn',
       },
-      { turnOpen: false },
+      { kind: 'ended', number: 1, end },
     ],
+    [toSessionID('s-lost'), null, { kind: 'ended', number: 2, end }],
   ]);
+});
+
+test('it restores a headless session headless, with no terminal and no turn started', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({
+      sessionID: toSessionID('s-quiet'),
+      cwd: ctx.directory,
+      agentSessionID: toAgentSessionID('c-quiet'),
+      mode: 'headless',
+      outputSchema: { type: 'object' },
+      tools: ['Read'],
+    }),
+  ]);
+
+  await ctx.store.addTurn(toSessionID('s-quiet'), { number: 1, prompt: 'review the diff' });
+
+  const restored = await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  const [session] = ctx.manager.sessions;
+
+  expect(restored.restored).toBe(1);
+
+  expect(session).toMatchObject({
+    mode: 'headless',
+    pty: null,
+    keptHeadless: true,
+    outputSchema: { type: 'object' },
+    tools: ['Read'],
+    lastTurn: 1,
+  });
+
+  expect(ctx.targets[0]?.provider).toMatchObject({ harnesses: [] });
 });
 
 test.each([
@@ -526,9 +570,11 @@ test('it starts no terminal for a session whose headless turn the restore ended 
       sessionID: toSessionID('s-lost'),
       cwd: ctx.directory,
       agentSessionID: toAgentSessionID('c-lost'),
-      turnOpen: true,
+      mode: 'headless',
     }),
   ]);
+
+  await ctx.store.addTurn(toSessionID('s-lost'), { number: 1, prompt: 'review the diff' });
 
   const first = await restoreFleet({
     manager,
@@ -562,9 +608,11 @@ test('it starts no terminal for a session whose headless turn the restore ended 
     manager,
     findRuntime: () => runtime,
     sessionID: toSessionID('s-lost'),
+    number: 2,
     prompt: 'keep going',
     recordTurnEvent: () => {},
     reporterSocket: join(ctx.directory, 'reporter.sock'),
+    onEnded: () => {},
   });
 
   expect({
@@ -588,11 +636,17 @@ test('it records the end of a lost headless turn once across two restarts', asyn
       sessionID: toSessionID('s-lost'),
       cwd: ctx.directory,
       agentSessionID: toAgentSessionID('c-lost'),
-      turnOpen: true,
+      mode: 'headless',
     }),
   ]);
 
-  const recordTurnEvent = (sessionID: SessionID, ev: Readonly<AdapterEvent>, turn: TurnRecord) =>
+  await ctx.store.addTurn(toSessionID('s-lost'), { number: 1, prompt: 'review the diff' });
+
+  const recordTurnEvent = (
+    sessionID: SessionID,
+    ev: Readonly<AdapterEvent> | null,
+    turn: TurnRecord,
+  ) =>
     void ctx.store.recordTurnEvent(
       { atcId: sessionID, event: 'HeadlessTurn', payload: {} },
       ev,
@@ -611,9 +665,9 @@ test('it records the end of a lost headless turn once across two restarts', asyn
   });
 
   await waitFor(async () => {
-    const fleet = await ctx.store.loadFleet();
+    const turn = await ctx.store.readTurn(toSessionID('s-lost'), 1);
 
-    expect(fleet.map((entry) => entry.turnOpen)).toStrictEqual([undefined]);
+    expect(turn?.state).toBe('ended');
   });
 
   const restarted = createSessionManager({
@@ -647,6 +701,7 @@ test('it records the end of a lost headless turn once across two restarts', asyn
       kind: 'error',
       detail: 'headless turn process_lost: the daemon restarted during the turn',
     }),
+    expect.objectContaining({ atcID: 's-lost', kind: 'turn.ended', turn: 1 }),
   ]);
 });
 
@@ -702,9 +757,11 @@ test('it starts no terminal on a later restore for a session an earlier restore 
     manager,
     findRuntime: () => runtime,
     sessionID: toSessionID('s-headless'),
+    number: 1,
     prompt: 'keep going',
     recordTurnEvent: () => {},
     reporterSocket: join(ctx.directory, 'reporter.sock'),
+    onEnded: () => {},
   });
 
   invariant(started, 'the headless turn did not start');
@@ -783,9 +840,11 @@ test('it revives on a later restore a session an earlier restore left without a 
       manager,
       findRuntime: () => runtime,
       sessionID: toSessionID('s-headless'),
+      number: 1,
       prompt: 'keep going',
       recordTurnEvent: () => {},
       reporterSocket: join(ctx.directory, 'reporter.sock'),
+      onEnded: () => {},
     }),
   ).toThrowWithMessage(Error, 'the settings file cannot be written');
 
@@ -864,9 +923,11 @@ test('it starts no terminal for a queued session whose headless turn starts whil
     manager,
     findRuntime: () => secondRuntime,
     sessionID: toSessionID('s-second'),
+    number: 1,
     prompt: 'keep going',
     recordTurnEvent: () => {},
     reporterSocket: join(ctx.directory, 'reporter.sock'),
+    onEnded: () => {},
   });
 
   invariant(started, 'the headless turn did not start');

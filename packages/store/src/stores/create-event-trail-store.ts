@@ -1,7 +1,13 @@
 import type { AdapterEvent } from '@atc/protocol';
 import type { HookEvent } from '@atc/protocol/session';
 import type { AgentSessionID, RestartResult, SessionID } from '@atcx/contract';
-import { RESTART_RESULT_SCHEMA, toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
+import {
+  RESTART_RESULT_SCHEMA,
+  TURN_END_SCHEMA,
+  toAgentSessionID,
+  toMessageID,
+  toSessionID,
+} from '@atcx/contract';
 import { sql } from 'kysely';
 import type { Expression, ExpressionBuilder, Kysely, SqlBool } from 'kysely';
 import { buildEventRow } from '../events/build-event-row';
@@ -151,6 +157,8 @@ export function createEventTrailStore(db: Kysely<StateStoreSchema>): EventTrailS
           'events.detail',
           'events.message',
           'restart_results.result',
+          'events.turn',
+          'events.turn_end',
         ])
         .where('events.id', '>', afterID)
         .where((expressionBuilder) => buildTrailFilter(expressionBuilder))
@@ -223,6 +231,8 @@ export function createEventTrailStore(db: Kysely<StateStoreSchema>): EventTrailS
           'events.detail',
           'events.message',
           'restart_results.result',
+          'events.turn',
+          'events.turn_end',
         ])
         .where((expressionBuilder) => buildTrailFilter(expressionBuilder))
         .where((eb) => buildScopeMatch(eb, scope))
@@ -356,6 +366,8 @@ interface EventRow {
   readonly detail: string | null;
   readonly message: string | null;
   readonly result: string | null;
+  readonly turn: number | null;
+  readonly turn_end: string | null;
 }
 
 function buildStoredEvents(rows: readonly EventRow[]): StoredEvent[] {
@@ -374,6 +386,7 @@ function buildStoredEvents(rows: readonly EventRow[]): StoredEvent[] {
       kind: row.kind,
       ...buildTrailFields(row.kind, row.detail, row.message),
       ...buildRestartField(row.result),
+      ...buildTurnEndField(row.turn, row.turn_end),
     });
   }
 
@@ -421,6 +434,19 @@ function parseJSON(text: string): unknown {
   } catch {
     return null;
   }
+}
+
+function buildTurnEndField(
+  turn: number | null,
+  stored: string | null,
+): Pick<StoredEvent, 'turn' | 'end'> {
+  if (turn === null || stored === null) {
+    return {};
+  }
+
+  const parsed = TURN_END_SCHEMA.safeParse(parseJSON(stored));
+
+  return parsed.success ? { turn, end: parsed.data } : { turn };
 }
 
 function buildExpiredMatch(

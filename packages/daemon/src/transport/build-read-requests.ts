@@ -47,7 +47,7 @@ export function buildReadRequests(): ReadRequests {
     applySessionGet: async (data, ctx) => {
       const id = data.session;
 
-      const record = await ctx.readSessionRecord(id, null);
+      const record = await ctx.readSessionRecord(id, null, data.turn ?? null);
 
       if (record === 'missing' || !ctx.isSessionVisible(id)) {
         throw new AtcError('no_such_session', `no session '${id}'`);

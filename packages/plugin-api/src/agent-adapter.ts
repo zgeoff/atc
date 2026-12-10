@@ -4,6 +4,7 @@ import type { HookEvent } from '@atc/protocol/session';
 import type {
   AgentSessionID,
   FullTranscriptRow,
+  JsonSchema,
   SessionID,
   SpawnOptionSpec,
   TranscriptRow,
@@ -36,6 +37,9 @@ export interface SpawnOverrides {
   readonly model?: string;
   readonly effort?: string;
   readonly pluginDirs?: readonly string[];
+
+  // The whole built-in tool inventory, in the harness's own tool names.
+  readonly tools?: readonly string[];
 }
 
 export interface SpawnPlan {
@@ -199,6 +203,10 @@ export interface HeadlessRunRequest {
   readonly model?: string;
   readonly effort?: string;
   readonly pluginDirs?: readonly string[];
+  readonly tools?: readonly string[];
+
+  // The schema the turn's structured output must match.
+  readonly outputSchema?: JsonSchema;
 
   readonly withheldEnv?: readonly string[];
 
@@ -248,6 +256,9 @@ export interface SpawnOptionSpecs {
   readonly effort: SpawnOptionSpec;
 
   readonly pluginDirs?: SpawnOptionSpec;
+
+  // Absent for a harness with no tool inventory, which refuses a spawn that sets tools.
+  readonly tools?: SpawnOptionSpec;
 }
 
 export interface TerminalInputModes {
@@ -319,6 +330,10 @@ export interface AgentAdapter {
 
   // True when the agent starts under the session id that SpawnOptions.launchSessionID carries.
   readonly takesSessionID?: boolean;
+
+  // True when the agent's hooks report where a turn in its terminal starts and ends: a 'working'
+  // event for a typed prompt, then a 'done' or an 'error' event.
+  readonly reportsTurns?: boolean;
 
   readonly startMessageBridge?: (request: MessageBridgeRequest) => Promise<MessageBridge>;
 

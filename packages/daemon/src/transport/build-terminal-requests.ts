@@ -3,6 +3,7 @@ import type { SessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { P, match } from 'ts-pattern';
 import type { DaemonContext } from '../types';
+import { buildKeyedRequest } from './build-keyed-request';
 import type { RequestDeps } from './request-deps';
 
 export interface TerminalRequests {
@@ -97,11 +98,19 @@ export function buildTerminalRequests(deps: RequestDeps): TerminalRequests {
     },
 
     applySubmit: async (data, ctx) => {
-      const result = await ctx.writeSessionLine(data.session, data.text);
+      if (data.replayOnly === true && data.idempotencyKey === undefined) {
+        throw new AtcError('bad_args', 'replayOnly needs an idempotencyKey');
+      }
 
-      requireInputResult(data.session, result);
+      const result = await ctx.writeSessionLine(data.session, data.text, buildKeyedRequest(data));
 
-      return {};
+      if (typeof result === 'string') {
+        requireInputResult(data.session, result);
+
+        return {};
+      }
+
+      return result;
     },
 
     applySessionMenu: async (data, ctx) => {
@@ -192,7 +201,7 @@ export function buildTerminalRequests(deps: RequestDeps): TerminalRequests {
 
 function requireInputResult(
   sessionID: SessionID,
-  result: 'busy' | 'ok' | 'missing' | 'dead' | 'permission_pending',
+  result: 'ok' | 'missing' | 'dead' | 'permission_pending',
 ): void {
   match(result)
     .with('ok', () => {})
@@ -207,9 +216,6 @@ function requireInputResult(
     })
     .with('dead', () => {
       throw new AtcError('session_dead', `session '${sessionID}' has no live process`);
-    })
-    .with('busy', () => {
-      throw new AtcError('too_slow', `session '${sessionID}' is mid-run; wait for the turn to end`);
     })
     .exhaustive();
 }

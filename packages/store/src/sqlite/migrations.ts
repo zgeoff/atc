@@ -6,6 +6,7 @@ import { addFleetLogAgentSessionID } from './add-fleet-log-agent-session-id';
 import { addFleetLogReportTaken } from './add-fleet-log-report-taken';
 import { addFleetSpawnerPrincipal } from './add-fleet-spawner-principal';
 import { createSessionOwners } from './create-session-owners';
+import { createSessionTurns } from './create-session-turns';
 import { readTableColumns } from './read-table-columns';
 import type { StateStoreSchema } from './state-store-schema';
 import { updateEventKindsToStateWords } from './update-event-kinds-to-state-words';
@@ -516,13 +517,10 @@ export const MIGRATIONS: Record<string, Migration> = {
       await db.schema.alterTable('fleet').addColumn('trusted_root', 'text').execute();
     },
   },
-  '044_rename_event_state_kinds': {
-    async up(db: Kysely<StateStoreSchema>) {
-      await updateEventKindsToStateWords(db);
-    },
-  },
+  '044_rename_event_state_kinds': { up: updateEventKindsToStateWords },
   '045_add_fleet_spawner_principal': addFleetSpawnerPrincipal,
   '046_add_fleet_log_agent_session_id': addFleetLogAgentSessionID,
   '047_add_fleet_log_report_taken': addFleetLogReportTaken,
   '048_add_fleet_headless_turn': addFleetHeadlessTurn,
+  '049_create_session_turns': createSessionTurns,
 };

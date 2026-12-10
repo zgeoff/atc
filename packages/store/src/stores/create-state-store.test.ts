@@ -821,7 +821,7 @@ test('it marks a fleet row whose first log report atc took through a row update'
   expect(fleet).toStrictEqual([{ ...entry, logReportTaken: true }]);
 });
 
-test('it round-trips a fleet row with an open headless turn and the totals of its last result', async () => {
+test('it round-trips a headless fleet row with its turn options and the totals of its last result', async () => {
   const ctx = await setupTest();
 
   const usage = {
@@ -835,24 +835,158 @@ test('it round-trips a fleet row with an open headless turn and the totals of it
     models: {},
   };
 
-  const open = buildMockFleetEntry({
-    turnOpen: true,
+  const headless = buildMockFleetEntry({
+    mode: 'headless',
+    outputSchema: { type: 'object', properties: { fixed: { type: 'boolean' } } },
+    tools: ['Read', 'Bash'],
     priorTotals: { ...usage, models: { 'model-a': usage } },
   });
 
   const idle = buildMockFleetEntry();
 
-  await ctx.store.writeFleet([open, idle]);
+  await ctx.store.writeFleet([headless, idle]);
 
   const fleet = await ctx.store.loadFleet();
 
-  expect(fleet).toStrictEqual([open, idle]);
+  expect(fleet).toStrictEqual([headless, idle]);
 });
 
-test("it closes a fleet row's open headless turn and keeps its totals with the turn's end event", async () => {
+test('it loads a fleet row with its latest turn number and the turns that have no end', async () => {
   const ctx = await setupTest();
 
-  const { turnOpen: _, ...closed } = buildMockFleetEntry({ turnOpen: true });
+  const entry = buildMockFleetEntry({ mode: 'headless' });
+
+  await ctx.store.writeFleet([entry]);
+  await ctx.store.addTurn(entry.sessionID, { number: 1, prompt: 'first' });
+  await ctx.store.addTurn(entry.sessionID, { number: 2, prompt: 'second' });
+  await ctx.store.addTurn(entry.sessionID, { number: 3, prompt: 'third' });
+
+  await ctx.store.recordTurnEvent(
+    { atcId: entry.sessionID, event: 'HeadlessTurn', payload: {} },
+    null,
+    1000,
+    { kind: 'ended', number: 1, end: { kind: 'done' } },
+  );
+
+  const fleet = await ctx.store.loadFleet();
+
+  expect(fleet).toStrictEqual([{ ...entry, lastTurn: 3, openTurns: [2, 3] }]);
+});
+
+test('it reads the turn a number names, or the latest, with its end', async () => {
+  const ctx = await setupTest();
+
+  const entry = buildMockFleetEntry();
+
+  await ctx.store.writeFleet([entry]);
+  await ctx.store.addTurn(entry.sessionID, { number: 1, prompt: 'first' });
+  await ctx.store.addTurn(entry.sessionID, { number: 2, prompt: 'second' });
+
+  await ctx.store.recordTurnEvent(
+    { atcId: entry.sessionID, event: 'HeadlessTurn', payload: {} },
+    null,
+    1000,
+    { kind: 'started', number: 1, prompt: 'first' },
+  );
+
+  await ctx.store.recordTurnEvent(
+    { atcId: entry.sessionID, event: 'HeadlessTurn', payload: {} },
+    null,
+    2000,
+    { kind: 'ended', number: 1, end: { kind: 'done' } },
+  );
+
+  const turns = await Promise.all([
+    ctx.store.readTurn(entry.sessionID, 1),
+    ctx.store.readTurn(entry.sessionID, null),
+    ctx.store.readTurn(entry.sessionID, 3),
+  ]);
+
+  expect(turns).toStrictEqual([
+    { number: 1, state: 'ended', end: { kind: 'done' } },
+    { number: 2, state: 'queued', end: null },
+    null,
+  ]);
+});
+
+test('it finds a turn by the effect ref of the keyed submit that queued it', async () => {
+  const ctx = await setupTest();
+
+  const entry = buildMockFleetEntry();
+
+  await ctx.store.writeFleet([entry]);
+  await ctx.store.addTurn(entry.sessionID, { number: 1, prompt: 'first' });
+  await ctx.store.addTurn(entry.sessionID, { number: 2, prompt: 'second', effectRef: 't-keyed' });
+
+  const found = await Promise.all([
+    ctx.store.readTurnByEffect('t-keyed'),
+    ctx.store.readTurnByEffect('t-other'),
+  ]);
+
+  expect(found).toStrictEqual([{ sessionID: entry.sessionID, number: 2 }, null]);
+});
+
+test('it starts a typed turn that has no row yet', async () => {
+  const ctx = await setupTest();
+
+  const entry = buildMockFleetEntry();
+
+  await ctx.store.writeFleet([entry]);
+
+  await ctx.store.recordTurnEvent(
+    { atcId: entry.sessionID, event: 'UserPromptSubmit', payload: {} },
+    null,
+    1000,
+    { kind: 'started', number: 1, prompt: 'typed' },
+  );
+
+  const turn = await ctx.store.readTurn(entry.sessionID, null);
+
+  expect(turn).toStrictEqual({ number: 1, state: 'running', end: null });
+});
+
+test("it drops a forgotten session's turns with its row", async () => {
+  const ctx = await setupTest();
+
+  const entry = buildMockFleetEntry();
+
+  await ctx.store.writeFleet([entry]);
+  await ctx.store.addTurn(entry.sessionID, { number: 1, prompt: 'first', effectRef: 't-gone' });
+  await ctx.store.writeFleet([], [entry.sessionID]);
+
+  const turn = await ctx.store.readTurnByEffect('t-gone');
+
+  expect(turn).toBeNull();
+});
+
+test("it keeps a session's turns when a daemon that no longer owns it removes it", async () => {
+  const ctx = await setupTest();
+
+  const entry = buildMockFleetEntry({ sessionID: toSessionID('s-1') });
+
+  await ctx.store.writeFleet([entry]);
+  await ctx.store.addTurn(entry.sessionID, { number: 1, prompt: 'first' });
+
+  const other = new Database(ctx.dbPath);
+
+  registerTestCleanup(() => {
+    other.close();
+  });
+
+  other.run("UPDATE session_owner SET owner_epoch = 2 WHERE session_id = 's-1'");
+  other.close();
+
+  await ctx.store.writeFleet([], [entry.sessionID]);
+
+  const turn = await ctx.store.readTurn(entry.sessionID, 1);
+
+  expect(turn).toStrictEqual({ number: 1, state: 'queued', end: null });
+});
+
+test("it ends a turn with its trail event, its turn.ended event and the session's totals", async () => {
+  const ctx = await setupTest();
+
+  const entry = buildMockFleetEntry();
 
   const totals = {
     inputTokens: 1200,
@@ -865,32 +999,72 @@ test("it closes a fleet row's open headless turn and keeps its totals with the t
     models: {},
   };
 
-  await ctx.store.writeFleet([{ ...closed, turnOpen: true }]);
+  const end = { kind: 'result' as const, result: 'all green', output: null, usage: totals };
+
+  await ctx.store.writeFleet([entry]);
+  await ctx.store.addTurn(entry.sessionID, { number: 1, prompt: 'first' });
 
   await ctx.store.recordTurnEvent(
-    { atcId: closed.sessionID, event: 'HeadlessTurn', payload: {} },
+    { atcId: entry.sessionID, event: 'HeadlessTurn', payload: {} },
     { kind: 'done', detail: 'all green' },
     1000,
-    { turnOpen: false, priorTotals: totals },
+    { kind: 'ended', number: 1, end, priorTotals: totals },
   );
 
   const fleet = await ctx.store.loadFleet();
   const events = await ctx.store.readLatestEvents(10, null);
 
   expect({ fleet, events }).toStrictEqual({
-    fleet: [{ ...closed, priorTotals: totals }],
+    fleet: [{ ...entry, priorTotals: totals, lastTurn: 1 }],
     events: [
-      expect.objectContaining({ atcID: closed.sessionID, kind: 'done', detail: 'all green' }),
+      expect.objectContaining({ atcID: entry.sessionID, kind: 'done', detail: 'all green' }),
+      expect.objectContaining({ atcID: entry.sessionID, kind: 'turn.ended', turn: 1, end }),
     ],
   });
 });
 
-test("it writes a headless turn's event and its fleet row in one transaction", async () => {
+test('it writes nothing for a second end of a turn that already ended', async () => {
   const ctx = await setupTest();
 
-  const entry = buildMockFleetEntry({ turnOpen: true });
+  const entry = buildMockFleetEntry();
 
   await ctx.store.writeFleet([entry]);
+  await ctx.store.addTurn(entry.sessionID, { number: 1, prompt: 'first' });
+
+  await ctx.store.recordTurnEvent(
+    { atcId: entry.sessionID, event: 'HeadlessTurn', payload: {} },
+    null,
+    1000,
+    { kind: 'ended', number: 1, end: { kind: 'done' } },
+  );
+
+  await ctx.store.recordTurnEvent(
+    { atcId: entry.sessionID, event: 'HeadlessTurn', payload: {} },
+    { kind: 'error', detail: 'late' },
+    2000,
+    {
+      kind: 'ended',
+      number: 1,
+      end: { kind: 'failed', reason: 'process_lost', detail: 'late', usage: null },
+    },
+  );
+
+  const turn = await ctx.store.readTurn(entry.sessionID, 1);
+  const events = await ctx.store.readLatestEvents(10, null);
+
+  expect({ turn, events }).toStrictEqual({
+    turn: { number: 1, state: 'ended', end: { kind: 'done' } },
+    events: [expect.objectContaining({ kind: 'turn.ended', turn: 1, end: { kind: 'done' } })],
+  });
+});
+
+test("it writes a turn's end, its events and the session's totals in one transaction", async () => {
+  const ctx = await setupTest();
+
+  const entry = buildMockFleetEntry();
+
+  await ctx.store.writeFleet([entry]);
+  await ctx.store.addTurn(entry.sessionID, { number: 1, prompt: 'first' });
 
   const before = ctx.queries.length;
 
@@ -898,13 +1072,29 @@ test("it writes a headless turn's event and its fleet row in one transaction", a
     { atcId: entry.sessionID, event: 'HeadlessTurn', payload: {} },
     { kind: 'error', detail: 'headless turn stopped' },
     1000,
-    { turnOpen: false },
+    {
+      kind: 'ended',
+      number: 1,
+      end: { kind: 'failed', reason: 'stopped', detail: 'stopped', usage: null },
+      priorTotals: {
+        inputTokens: 1,
+        outputTokens: 1,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        costUsd: null,
+        turns: null,
+        durationMs: 0,
+        models: {},
+      },
+    },
   );
 
   expect(ctx.queries.slice(before).map((query) => query.sql.split(' ', 3).join(' '))).toStrictEqual(
     [
       'begin',
       'select "session_id", "daemon_id",',
+      'update "turns" set',
+      'insert into "events"',
       'insert into "events"',
       'update "fleet" set',
       'commit',
@@ -912,12 +1102,13 @@ test("it writes a headless turn's event and its fleet row in one transaction", a
   );
 });
 
-test("it writes neither a headless turn's event nor its fleet row for a session another daemon owns", async () => {
+test("it writes neither a turn's events nor its end for a session another daemon owns", async () => {
   const ctx = await setupTest();
 
-  const entry = buildMockFleetEntry({ sessionID: toSessionID('s-1'), turnOpen: true });
+  const entry = buildMockFleetEntry({ sessionID: toSessionID('s-1') });
 
   await ctx.store.writeFleet([entry]);
+  await ctx.store.addTurn(entry.sessionID, { number: 1, prompt: 'first' });
 
   const other = new Database(ctx.dbPath);
 
@@ -932,27 +1123,16 @@ test("it writes neither a headless turn's event nor its fleet row for a session 
     { atcId: entry.sessionID, event: 'HeadlessTurn', payload: {} },
     { kind: 'done', detail: 'all green' },
     1000,
-    { turnOpen: false },
+    { kind: 'ended', number: 1, end: { kind: 'done' } },
   );
 
-  const fleet = await ctx.store.loadFleet();
+  const turn = await ctx.store.readTurn(entry.sessionID, 1);
   const events = await ctx.store.readLatestEvents(10, null);
 
-  expect({ fleet, events }).toStrictEqual({ fleet: [entry], events: [] });
-});
-
-test("it keeps a stored open headless turn when a fleet write carries the turn's end", async () => {
-  const ctx = await setupTest();
-
-  const open = buildMockFleetEntry({ turnOpen: true });
-  const { turnOpen: _, ...closed } = open;
-
-  await ctx.store.writeFleet([open]);
-  await ctx.store.writeFleet([closed]);
-
-  const fleet = await ctx.store.loadFleet();
-
-  expect(fleet).toStrictEqual([open]);
+  expect({ turn, events }).toStrictEqual({
+    turn: { number: 1, state: 'queued', end: null },
+    events: [],
+  });
 });
 
 test('it round-trips a fleet row with the clone root its guest config trusts', async () => {
@@ -1439,6 +1619,7 @@ test('it runs every migration once on the first open of a fresh database', async
     '046_add_fleet_log_agent_session_id',
     '047_add_fleet_log_report_taken',
     '048_add_fleet_headless_turn',
+    '049_create_session_turns',
   ]);
 });
 

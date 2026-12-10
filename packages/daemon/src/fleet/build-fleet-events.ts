@@ -1,6 +1,6 @@
 import { encodeCursor } from '@atc/protocol';
 import type { StoredEvent } from '@atc/store';
-import type { MessageID, RestartResult, SessionDescriptor } from '@atcx/contract';
+import type { MessageID, RestartResult, SessionDescriptor, TurnEnd } from '@atcx/contract';
 
 export interface FleetEvent {
   readonly cursor: string;
@@ -15,6 +15,9 @@ export interface FleetEvent {
   readonly label?: string;
 
   readonly result?: RestartResult;
+
+  readonly turn?: number;
+  readonly end?: TurnEnd;
 }
 
 export function buildFleetEvents(
@@ -41,6 +44,8 @@ export function buildFleetEvents(
       ...(row.message === undefined ? {} : { message: row.message }),
       ...(row.label === undefined ? {} : { label: row.label }),
       ...(row.result === undefined ? {} : { result: row.result }),
+      ...(row.turn === undefined ? {} : { turn: row.turn }),
+      ...(row.end === undefined ? {} : { end: row.end }),
     };
   });
 }

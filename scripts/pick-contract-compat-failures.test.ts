@@ -57,6 +57,19 @@ test('it passes a new input field that FEATURE_INPUT_FIELDS lists', () => {
   expect(failures).toStrictEqual([]);
 });
 
+test.each(['fleet:session.spawn', 'fleet-local:session.spawn'])(
+  'it passes a new input field of %s that FEATURE_INPUT_FIELDS lists for the daemon procedure',
+  (method) => {
+    const failures = pickContractCompatFailures(
+      [{ kind: 'new-input-field', method, path: 'region', message: 'new' }],
+      { features: { 'session.spawn': { region: 'session.region' } }, harmless: {} },
+      false,
+    );
+
+    expect(failures).toStrictEqual([]);
+  },
+);
+
 test('it passes a new input field that the harmless list explains', () => {
   const failures = pickContractCompatFailures(
     [{ kind: 'new-input-field', method: 'session.spawn', path: 'region', message: 'new' }],

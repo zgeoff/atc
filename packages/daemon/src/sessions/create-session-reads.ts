@@ -18,7 +18,7 @@ interface SessionReadsDeps {
     SessionManager,
     'sessions' | 'collectDescriptors' | 'findSessionAdapter' | 'findProvider' | 'requireExecution'
   >;
-  readonly store: Pick<StateStore, 'loadLastActivityAt'>;
+  readonly store: Pick<StateStore, 'loadLastActivityAt' | 'readTurn'>;
   readonly records: Pick<PublishedRecords, 'readRecord'>;
 }
 
@@ -26,6 +26,7 @@ export interface SessionReads {
   readonly readSessionRecord: (
     id: SessionID,
     access: TargetAccess | null,
+    turn: number | null,
   ) => Promise<SessionRecord | 'missing'>;
 
   readonly loadSessionTranscript: (
@@ -41,7 +42,7 @@ export function createSessionReads(deps: SessionReadsDeps): SessionReads {
   const records = deps.records;
 
   return {
-    readSessionRecord: async (id, access) => {
+    readSessionRecord: async (id, access, turn) => {
       const live = manager.sessions.find((x) => x.id === id);
 
       if (live === undefined) {
@@ -76,6 +77,7 @@ export function createSessionReads(deps: SessionReadsDeps): SessionReads {
         pending,
         result,
         sessionRecord,
+        turn: await store.readTurn(live.id, turn),
       };
     },
 

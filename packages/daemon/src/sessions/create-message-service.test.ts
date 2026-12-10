@@ -105,6 +105,7 @@ async function setupTest(config: SetupTestConfig) {
   });
 
   const hooks = createHookIntake({
+    applyTerminalEvent: () => {},
     manager,
     store,
     clock,
