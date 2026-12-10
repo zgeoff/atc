@@ -526,6 +526,8 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
     },
 
     updateAgentSession: (id, agentSessionID) => {
+      hooks.takeReportedLogSession(id, agentSessionID);
+
       updateSessionAgentSession({ registry, fleet }, id, agentSessionID);
     },
 
