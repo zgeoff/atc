@@ -458,6 +458,7 @@ export function createClaudeAdapter(
       pluginDirs,
       settings: () => files.writeSettings(),
       tools: parseClaudeToolsFlag(entry.args),
+      args: entry.args,
     }),
 
     screenDetector: { detectAttention: pickClaudeAttention, untilAgentStart: true },

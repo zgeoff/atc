@@ -386,12 +386,15 @@ export function createGatewayAdapter(
       pluginDirs,
       settings: () => files.writeSettings(),
       tools: parseClaudeToolsFlag(gateway.args),
+      args: gateway.args,
       ...(gateway.auth?.args === undefined
         ? {}
         : {
             guestTurn: {
               permissionMode: resolveClaudePermissionMode(gateway.auth.args, gateway.settings),
               tools: parseClaudeToolsFlag(gateway.auth.args),
+              model: findFlagValue(gateway.auth.args, ['--model']),
+              effort: findFlagValue(gateway.auth.args, ['--effort']),
             },
           }),
     }),

@@ -17,6 +17,10 @@ export interface ClaudeTurnTarget {
   // The entry's own tool inventory, which a spawn's tools replace.
   readonly tools?: readonly string[] | undefined;
 
+  // The model and effort the entry's own args set, which a session's values replace.
+  readonly model?: string | null;
+  readonly effort?: string | null;
+
   readonly mcpConfig?: string;
 }
 
@@ -32,6 +36,8 @@ const PERMISSION_MODES = new Set([
 export function planClaudeTurn(request: TurnRequest, target: ClaudeTurnTarget): TurnPlan {
   const tools = request.tools ?? target.tools;
   const permissionMode = request.permissionMode ?? target.permissionMode;
+  const model = request.model ?? target.model ?? null;
+  const effort = request.effort ?? target.effort ?? null;
   const skills = request.skills ?? [];
 
   // Claude has no flag that loads a skill folder, so the session's skills reach it as one plugin
@@ -57,8 +63,8 @@ export function planClaudeTurn(request: TurnRequest, target: ClaudeTurnTarget): 
       ...(request.outputSchema === undefined
         ? []
         : ['--json-schema', JSON.stringify(request.outputSchema)]),
-      ...(request.model === undefined ? [] : ['--model', request.model]),
-      ...(request.effort === undefined ? [] : ['--effort', request.effort]),
+      ...(model === null ? [] : ['--model', model]),
+      ...(effort === null ? [] : ['--effort', effort]),
       ...(PERMISSION_MODES.has(permissionMode) ? ['--permission-mode', permissionMode] : []),
       ...(target.mcpConfig === undefined ? [] : ['--mcp-config', target.mcpConfig]),
       '--settings',

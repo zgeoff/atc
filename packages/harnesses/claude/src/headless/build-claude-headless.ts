@@ -1,12 +1,19 @@
 import type { GuestFile, HeadlessCapability, TurnPlan, TurnRequest } from '@atc/plugin-api';
+import { findFlagValue } from '@atc/plugin-api';
 import { AtcError } from '@atcx/contract/light';
 import type { PlanClaudeGuestLaunch } from '../types';
 import { createClaudeTurnReader } from './create-claude-turn-reader';
 import { planClaudeTurn } from './plan-claude-turn';
 import type { ClaudeTurnTarget } from './plan-claude-turn';
 
-interface ClaudeHeadlessTarget extends Omit<ClaudeTurnTarget, 'settings' | 'pluginDir'> {
+interface ClaudeHeadlessTarget extends Omit<
+  ClaudeTurnTarget,
+  'settings' | 'pluginDir' | 'model' | 'effort'
+> {
   readonly agent: string;
+
+  // The entry's own args, whose model and effort a turn takes as its terminal does.
+  readonly args: readonly string[];
 
   // Each writes its file on first use, so an adapter that runs no turn writes neither.
   readonly settings: () => string;
@@ -14,9 +21,9 @@ interface ClaudeHeadlessTarget extends Omit<ClaudeTurnTarget, 'settings' | 'plug
 
   readonly planGuestLaunch: PlanClaudeGuestLaunch;
 
-  // The permission mode and tools of the args a guest launch runs, when they differ from the
-  // entry's own.
-  readonly guestTurn?: Pick<ClaudeTurnTarget, 'permissionMode' | 'tools'>;
+  // The permission mode, tools, model and effort of the args a guest launch runs, when they
+  // differ from the entry's own.
+  readonly guestTurn?: Pick<ClaudeTurnTarget, 'permissionMode' | 'tools' | 'model' | 'effort'>;
 }
 
 export function buildClaudeHeadless(target: ClaudeHeadlessTarget): HeadlessCapability {
@@ -41,6 +48,8 @@ function buildTurnTarget(
     permissionMode: target.permissionMode,
     pluginDirs: target.pluginDirs,
     ...(target.tools === undefined ? {} : { tools: target.tools }),
+    model: findFlagValue(target.args, ['--model']),
+    effort: findFlagValue(target.args, ['--effort']),
   };
 }
 

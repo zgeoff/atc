@@ -344,6 +344,53 @@ test('it runs a headless turn under the permission mode its configured arguments
   });
 });
 
+test.each([
+  ['separate values', ['--model', 'sonnet', '--effort', 'high']],
+  ['inline values', ['--model=sonnet', '--effort=high']],
+])(
+  'it runs a headless turn with the model and effort its configured arguments set, as %s',
+  (_form, args) => {
+    const ctx = setupTest();
+    const config = parseConfig([CLAUDE_PLUGIN], { agents: { claude: { args } } });
+
+    const adapter = createClaudeAdapter(
+      getAgentEntry(config, 'claude'),
+      config,
+      buildMockHostServices(),
+      {
+        bridgeTarget: join(ctx.directory, 'atc-bridge'),
+        stateDir: join(ctx.directory, 'state'),
+        homeDir: join(ctx.directory, 'home'),
+      },
+    );
+
+    const plan = adapter.headless?.planTurn({
+      cwd: '/tmp',
+      directory: '/state/sessions/s1',
+      prompt: 'go',
+    });
+
+    expect(plan?.args).toStrictEqual([
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--model',
+      'sonnet',
+      '--effort',
+      'high',
+      '--permission-mode',
+      'auto',
+      '--settings',
+      join(ctx.directory, 'state', 'hook-settings-claude.json'),
+      '--tools',
+      'default',
+      '--plugin-dir',
+      join(ctx.directory, 'atc-bridge'),
+    ]);
+  },
+);
+
 test('it keeps the permission mode its configured arguments set in the command that resumes it outside atc', () => {
   const config = parseConfig([CLAUDE_PLUGIN], {
     agents: { claude: { args: ['--permission-mode', 'plan'] } },
