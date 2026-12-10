@@ -35,8 +35,9 @@ error for it, so an entry selecting it is refused as well.
 A gateway with `auth` and no `apiKeyHelper` starts only on an imp target whose impd has a broker, in
 a session with a broker binding. On every other target, a spawn, a resume, a restore, and an adopt
 each fail with `auth_target_unsupported` before any workspace is materialized, any harness starts,
-or any imp is touched. The agent picker offers the gateway only on targets with a broker. A headless
-turn is refused, and the session has no resume command.
+or any imp is touched. The agent picker offers the gateway only on targets with a broker. Its
+headless turns run on the imp through the same launch as its terminal, and the session has no resume
+command.
 
 A gateway with both `auth` and `apiKeyHelper` is one entry that you can start on either kind of
 target. On a target without a broker, the helper supplies the credential on the daemon's machine,
