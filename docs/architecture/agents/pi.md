@@ -42,7 +42,7 @@ submission for a second admission of the same request ID, so a host that runs tw
 never answers its prompt twice. Before it submits, the host calls `resume()`, which carries on any
 run that a lost turn left, so the next turn finishes the cut work and then answers its own prompt.
 When the previous turn ended `stopped`, the host aborts that turn's run first, so a stop never
-resumes.
+resumes, unless the daemon restarted since the stop ([turn ends](#turn-ends)).
 
 A host that loses its storage connection, or whose hello the server refuses, prints no `end` and
 exits 1, and the daemon ends the turn `process_lost`. The host never ends such a turn itself,
@@ -151,13 +151,13 @@ the store must read one record format.
 
 ## Turn ends
 
-| What ends the turn                  | The turn's end                                              |
-| ----------------------------------- | ----------------------------------------------------------- |
-| the submission settles `done`       | `result`, with the answer and, with a schema, the outcome   |
-| the submission settles `unanswered` | `failed` with `agent_error`, and pi's failure in `detail`   |
-| the host exits with no `end`        | `failed` with `process_lost`; the next turn resumes the run |
-| a daemon restart                    | `failed` with `process_lost`; the next turn resumes the run |
-| a stop or a kill                    | `failed` with `stopped`                                     |
+| What ends the turn                   | The turn's end                                              |
+| ------------------------------------ | ----------------------------------------------------------- |
+| the submission settles `done`        | `result`, with the answer and, with a schema, the outcome   |
+| the submission settles `unanswered`  | `failed` with `agent_error`, and pi's failure in `detail`   |
+| the host exits unasked with no `end` | `failed` with `process_lost`; the next turn resumes the run |
+| a daemon restart                     | `failed` with `process_lost`; the next turn resumes the run |
+| a stop or a kill                     | `failed` with `stopped`                                     |
 
 The daemon keeps the failure of the session's last turn in memory, so the turn after a daemon
-restart resumes whatever run the store holds.
+restart resumes whatever run the store holds, a stopped run included.
