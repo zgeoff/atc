@@ -39,8 +39,8 @@ const event = DAEMON_EVENT_SCHEMA.parse({
 
 ## Features
 
-- **Daemon API.** Use `DAEMON_CONTRACT` for daemon requests. Pass the `daemon.hello` response to
-  `checkDaemon` to check the major version and compare features. See
+- **Daemon API.** Use `DAEMON_CONTRACT` for daemon requests. To check the major version and compare
+  features, pass the `daemon.hello` response to `checkDaemon`. See
   [API compatibility](../../docs/architecture/requests/api-compatibility.md#the-daemon-handshake).
 - **Gateway API.** Use `FLEET_CONTRACT` for the gateway's typed `/rpc` API. To open daemon or
   gateway connections, use [`@atcx/client`](../client/README.md).
@@ -50,13 +50,13 @@ const event = DAEMON_EVENT_SCHEMA.parse({
   from `@atcx/contract/light` to avoid loading the request schemas.
 - **Clone mirror.** Implement `cloneMirrorContract` from `@atcx/contract/clone-mirror` on the Unix
   socket you [configure for an imp target](../../docs/guides/configuration/targets.md#clone-mirror).
-  The imp provider calls its oRPC `fetch` procedure.
+  The imp provider calls the mirror's oRPC `fetch` procedure.
 
-In `fetch`, resolve the request against an up-to-date copy of the repository. If `ref` is a commit
-ID, use it. Otherwise, use the pinned `sha` when supplied or resolve `ref` to a commit. Return the
-full commit ID and a `git`, `http`, or `https` clone URL that the imp can reach. Leave credentials,
-queries, and fragments out of the URL. Return the short branch name, or `null` for a commit ID or a
-ref that resolves without a branch. If you cannot supply a clone source, return
+In `fetch`, resolve the request against an up-to-date copy of the repository. Use `ref` directly
+when it is a commit ID. For any other `ref`, use the pinned `sha` if supplied, or resolve `ref` to a
+commit. Return the full commit ID and a `git`, `http`, or `https` clone URL that the imp can reach.
+Leave credentials, queries, and fragments out of the URL. Return the short branch name, or `null`
+for a commit ID or a ref that resolves without a branch. If you cannot supply a clone source, return
 `{ ok: false, reason }`. See
 [Workspaces](../../docs/architecture/execution/workspaces.md#checkout-and-verification) for commit
 pins and fallback.

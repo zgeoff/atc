@@ -10,8 +10,8 @@ the client host.
 Send the daemon `SIGHUP` to reload `agents`, the `authProfiles` those agents use, and `hooks`. To
 change `defaultTarget` with the same signal, choose a target the daemon loaded at startup. Check the
 daemon log after sending the signal. If atc cannot read or parse the file, the daemon keeps its
-active config. An invalid agent entry can drop out of the spawn picker while valid entries take
-effect. See the [reload command](./configuration/agents.md#reloading-without-a-restart) and
+active config. The daemon can apply valid agent entries and drop an invalid entry from the spawn
+picker. See the [reload command](./configuration/agents.md#reloading-without-a-restart) and
 [daemon config reload](../architecture/execution/config-reload.md).
 
 To apply changes to `sources`, `workspaces`, `targets`, `principals`, or `restoreFleetOnRestart`,
@@ -19,22 +19,23 @@ To apply changes to `sources`, `workspaces`, `targets`, `principals`, or `restor
 client settings and restart the HTTP MCP server to apply `mcpHTTP` settings.
 
 If your config uses old agent or source keys, run `atc config migrate` to preview the conversion.
-Follow [the migration steps](./configuration/agents.md#migrating-from-the-old-keys) to save it.
+Follow [the migration steps](./configuration/agents.md#migrating-from-the-old-keys) to save the
+converted config.
 
 ## Agents and credentials
 
-Set `agents` to an object keyed by agent ID. Use a separate ID for each profile you want to pick at
-spawn, including each Claude-compatible gateway. The starter file has a `claude` entry. See
-[agents and gateways](./configuration/agents.md).
+Set `agents` to an object keyed by agent ID. Use a separate ID for each profile you want to pick
+when you start a session, including each Claude-compatible gateway. The starter file has a
+`claude` entry. See [agents and gateways](./configuration/agents.md).
 
-Set `authProfiles` to an object of named credential profiles that agent entries can select through
-`auth`. Follow the guide for your setup.
+Define named credential profiles in the `authProfiles` object. Select a profile through `auth` in
+the agent entry. Follow the guide for your setup.
 
 - [Brokered credentials](./configuration/brokered-credentials.md) for secrets supplied by impd.
 - [Brokered gateways](./configuration/brokered-gateways.md) for a Claude gateway that signs in
   through impd.
-- [Claude subscription on imps](./configuration/claude-subscription.md) for subscription sign-in and
-  carrying your Claude settings over.
+- [Claude subscription on imps](./configuration/claude-subscription.md) to sign in with your
+  subscription and use your Claude settings on the imp.
 - [Tools in a Claude subscription session](./configuration/claude-subscription.md#add-tools) for MCP
   servers and API keys.
 - [Codex subscription on imps](./configuration/codex-subscription.md) for ChatGPT sign-in on a
@@ -43,15 +44,16 @@ Set `authProfiles` to an object of named credential profiles that agent entries 
 ## Sources and workspaces
 
 Set `sources` to choose the directories, GitHub repositories, and Git URLs users can pick when they
-spawn a session. When you set the map, include each source you want to keep. See
+spawn a session. Include each source you want to keep. See
 [source setup and examples](./configuration/workspaces.md#sources).
 
 Set `workspaces` to control Git access, checkout locations, and cleanup. See
 [sources and workspaces](./configuration/workspaces.md).
 
 - Set `gitTransports` to the Git URL schemes atc can use.
-- Set `gitCredentials` to the environment variables a spawn can reference for Git credentials. Under
-  each variable, use `hosts` to list where atc can send its value.
+- In `gitCredentials`, list the environment variables you can reference for Git credentials when
+  you spawn a session. Under each variable, use `hosts` to list where atc can send that variable's
+  value.
 - Set `root` for the shared checkout directory and `targets` for checkout directory overrides keyed
   by target ID.
 - Set `cleanup.enabled` to control automatic cleanup when you forget a session. Set `cleanup.check`
@@ -65,9 +67,9 @@ settings in `options`. If you omit the map, atc supplies the built-in `local` ta
 [Docker targets](./configuration/docker-targets.md), and
 [Sprites targets](./configuration/sprites-targets.md).
 
-Set `defaultTarget` to the ID to use when a spawn request omits a target. If you omit it, atc uses
-`local` when that ID is available. For a map without `local`, set a default or name a target in each
-spawn request.
+Set `defaultTarget` to the ID to use when a spawn request omits a target. If you leave
+`defaultTarget` unset, atc uses `local` when that ID is available. If your target map has no `local`
+entry, set a default or name a target in each spawn request.
 
 Set `restoreFleetOnRestart` to `false` to skip automatic fleet restore on daemon startup. To restore
 saved sessions yourself, press `Shift+R` on the home screen. See
@@ -82,9 +84,10 @@ an optional `directory` filter, and an optional `timeout` in milliseconds. See
 
 ## Named daemons and target grants
 
-Set `daemons` on the client to reach daemons on other hosts. Plain `atc` opens them beside the local
-daemon. Run `atc --daemon studio` to open one alone or `atc mcp --daemon studio` to connect MCP to
-it. See [opening every daemon at once](./using-atc.md#opening-every-daemon-at-once).
+Set `daemons` on the client to reach daemons on other hosts. Run `atc` to open them alongside the
+local daemon. Run `atc --daemon studio` to open only `studio` or `atc mcp --daemon studio` to
+connect MCP to `studio`. See
+[opening every daemon at once](./using-atc.md#opening-every-daemon-at-once).
 
 Merge entries like these into the client's config.
 
@@ -112,7 +115,7 @@ Merge entries like these into the client's config.
 - Set `principal` to the caller ID listed on the remote daemon.
 - Set exactly one token source. Use `tokenFile` for an absolute path or a path under `~/` to a file
   containing one token accepted by the listener. Use `tokenCommand` for a program and its arguments
-  as an array. atc runs it without a shell and reads one token from stdout.
+  as an array. atc runs the program without a shell and reads one token from stdout.
 
 On the remote daemon, set `principals` to grant each caller access to named targets. For example,
 grant `review-desk` access to `local` and an existing `review` target, and give `guest-desk` an
@@ -127,7 +130,7 @@ empty grant.
 }
 ```
 
-Restart the daemon after editing its grants. For HTTP connectors, follow
+Restart the daemon after editing its grants. To grant access to an HTTP connector, follow
 [granting connector access](./remote-mcp.md#grant-connector-access-to-targets). See
 [Request authority](../architecture/access/request-authority.md#daemon-connection-and-target-grants)
 for how atc applies target grants to requests and session visibility.
@@ -149,7 +152,8 @@ logs. Use `allowedOrigins` for pages that can open the live terminal. See
 [proxy and listener setup](./remote-mcp.md#start-the-mcp-server) and
 [watching a terminal in a browser](./remote-mcp.md#watch-a-terminal-in-a-browser).
 
-For example, save the public origin for an HTTPS proxy in front of the default loopback listener.
+If you put an HTTPS proxy in front of the default loopback listener, set the proxy's public origin
+in `publicURL`.
 
 ```json
 {

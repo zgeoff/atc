@@ -10,8 +10,8 @@ follow the [Docker guide](./docker-targets.md) or the [Sprites guide](./sprites-
    For example, use `harness-` as the prefix and `harness-*` as the token's imp pattern. Put the
    token in a file the daemon can read.
 2. Merge the example into `~/.config/atc/config.json` on the daemon host. Use your impd URL
-   and the token file path. Keep the `local` entry and any other targets you use. Set
-   `defaultTarget` to `local` to run sessions on the daemon's machine when you omit a target.
+   and the token file path. Keep the `local` entry and any other targets you use. To launch on
+   the daemon's machine when no target is requested or granted, set `defaultTarget` to `local`.
 
    ```json
    {
@@ -29,35 +29,36 @@ follow the [Docker guide](./docker-targets.md) or the [Sprites guide](./sprites-
    ```
 
    If the daemon gets the token through its environment, replace `tokenFile` with
-   `"tokenEnv": "IMP_TOKEN"` and set that variable in the daemon's environment before starting it.
+   `"tokenEnv": "IMP_TOKEN"`. Set `IMP_TOKEN` in the daemon's environment before starting the daemon.
 
 3. Add any [clone trust](#clone-trust), [clone mirror](#clone-mirror), or
-   [session variables](#session-variables) settings you need. A restart interrupts running turns. To
-   load the target settings, run `atc daemon restart` for an unmanaged daemon or restart the daemon
-   through its service manager.
+   [session variables](#session-variables) settings you need. Restarting the daemon interrupts
+   running turns. To load the target settings, run `atc daemon restart` if you run the daemon
+   without a service manager. Otherwise, restart the daemon through its service manager.
 4. In atc, press `n`, choose an agent and a repository, and select `box` in the target picker.
    Finish [spawning the session](../using-atc.md#spawning-a-session). Check that the session starts
-   on `box`. If `box` is missing from the picker, check the
-   [workspace destination](./workspaces.md). If a remote client needs the target,
+   on `box`. If `box` is missing from the picker, check the agent's `spawnTargets` in `agents.list`.
+   If you want to use the target from a remote client,
    [grant the client access](../remote-mcp.md#grant-connector-access-to-targets).
 
 If you cannot start on `box`, check the daemon's startup log or `targetErrors` in `agents.list`. Fix
-the reported config problem and restart. If the token file is the problem, check that the daemon's
-user can read it and that it contains a token. If impd refuses access, check that the token covers
-the configured prefix. If impd reports no guest scratch folder, upgrade impd or set `guestDir` to a
-directory inside the guest. For a session that stopped working after a target change, or to check
-what a headless launch needs, see [Execution targets](../../architecture/execution/targets.md).
+the reported config problem and restart the daemon. If the token file is the problem, check that
+the file contains a token and that the daemon's user can read the file. If impd refuses access,
+check that the token covers the configured prefix. If impd reports no guest scratch folder, upgrade
+impd or set `guestDir` to a directory inside the guest. See
+[Execution targets](../../architecture/execution/targets.md) if a session stopped working after
+a target change or you need to check what a headless launch requires.
 
 ### Rotate an impd token under systemd
 
-1. Set `LoadCredential` in the daemon unit's service section to have systemd deliver the token.
+1. To have systemd deliver the token, set `LoadCredential` in the daemon unit's service section.
 
    ```ini
    [Service]
    LoadCredential=imp-token:/etc/atc/imp-token
    ```
 
-2. Point `tokenFile` at the copy systemd delivers to the service. For a system unit named
+2. Set `tokenFile` to the path where systemd delivers the token. For a system unit named
    `atc-daemon.service`, use `"tokenFile": "/run/credentials/atc-daemon.service/imp-token"`. Reload
    the unit definition and restart the unit to make the credential available.
 3. To rotate the token, replace the contents of `/etc/atc/imp-token` and restart the unit so systemd
@@ -75,9 +76,9 @@ what a headless launch needs, see [Execution targets](../../architecture/executi
    [brokered Codex](./codex-subscription.md) on an imp. atc trusts the verified clone root for the
    launch. For local Claude, approve the project's MCP servers separately when Claude asks.
 3. To make trust the default for a target, set `trustClonedWorkspace` to `true` in its entry.
-   Changing this setting can block operations on sessions bound to the old configuration. For an API
-   or MCP launch in an existing directory, pass `trustClonedWorkspace: false`. With trust enabled
-   and no workspace source, atc refuses the launch.
+   If you change this setting, atc can block operations on sessions bound to the old configuration.
+   For an API or MCP launch in an existing directory, pass `trustClonedWorkspace: false`. With trust
+   enabled and no workspace source, atc refuses the launch.
 
 ## Clone mirror
 
@@ -105,7 +106,7 @@ what a headless launch needs, see [Execution targets](../../architecture/executi
    ```
 
    If you also set `NOTES_DIR` in the [agent's `env`](./agents.md), atc uses the `sessionEnv` value
-   on that target. If the daemon refuses a key, use a name that atc and the broker do not reserve.
+   on that target. If the daemon refuses a key, use a name that neither atc nor the broker reserves.
    Give each variable a string value.
 
 2. Restart the daemon to load the new values. Start a session on the target to use them. Running

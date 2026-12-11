@@ -67,13 +67,14 @@ for await (const item of await fleet.events.stream({})) {
 
 - **[Daemon connections](../../docs/architecture/requests/api-compatibility.md):** If the connection
   drops, reconnect and check the `AtcError` details before resending a call.
-- **[Gateway connections](../../docs/architecture/requests/daemon-routing.md):** Use the session IDs
-  returned by the gateway in later fleet calls.
+- **[Gateway connections](../../docs/architecture/requests/daemon-routing.md):** Reuse the session
+  IDs you get from the gateway in later fleet calls.
 - **[Event delivery](../../docs/architecture/requests/event-delivery.md):** Read stored events with
   `events.read()` or follow new fleet events with `events.stream()`, which resumes after the last
-  event ID when retrying a dropped connection.
+  event ID when the client retries a dropped connection.
 - **[Gateway tokens](../../docs/guides/gateway.md#service-tokens):** If you renew access tokens,
-  pass a token callback so the client can get a fresh token for each request and stream reconnect.
+  pass a token callback so the client can get a fresh token for each request and whenever it
+  reconnects a stream.
 
 ## Documentation
 

@@ -6,11 +6,11 @@ Use a `sprites` target to run Claude on Fly.io Sprites. Give the daemon a Sprite
 
 1. In the Fly.io dashboard, select your organization and add a [Sprites connector for Anthropic](https://fly.io/sprites/ecosystem/#use-sprites-with-anthropic). Save your Anthropic API key in the connector and copy the connector ID.
 
-2. Turn off **Allow all sprites** in the connector's access settings. Set the name prefix to the `spritePrefix` you plan to use in atc, such as `atc-`. Use the name prefix alone so a sprite needs only a matching name to use the connector. Give each Sprites target a distinct prefix that does not start with another Sprites target's prefix.
+2. Turn off **Allow all sprites** in the connector's access settings. Set the name prefix to the `spritePrefix` you plan to use in atc, such as `atc-`. Use the name prefix as the only access rule so any sprite with a matching name can use the connector. Give each Sprites target a distinct prefix that does not start with another Sprites target's prefix.
 
-3. In the same organization, open **Sprites**, then **Tokens**, and create an API token. Put the complete token in `SPRITES_TOKEN` in the environment of the process that starts the daemon. If you keep the token in a private file instead, replace `tokenEnv` in the example with `tokenFile` and give its absolute path.
+3. In the same organization, open **Sprites**, then **Tokens**, and create an API token. Set `SPRITES_TOKEN` to the complete token in the environment of the process that starts the daemon. If you keep the token in a private file, replace `tokenEnv` with `tokenFile` in the example and enter the file's absolute path.
 
-4. Merge these entries into `~/.config/atc/config.json` on the daemon's machine. Put the connector ID in `secret` and keep the profile on a dedicated Claude entry. If this is your first explicit `agents` map, [add entries for the built-in agents](./agents.md#add-an-agent-profile) you still use. If this is your first explicit `targets` map, [add the local target](./targets.md) to keep it available.
+4. Merge these entries into `~/.config/atc/config.json` on the daemon's machine. Put the connector ID in `secret` and assign the profile to a dedicated Claude entry. If this is your first explicit `agents` map, [add entries for the built-in agents](./agents.md#add-an-agent-profile) you still use. If this is your first explicit `targets` map, [add the local target](./targets.md) to keep it available.
 
    ```json
    {
@@ -37,10 +37,16 @@ Use a `sprites` target to run Claude on Fly.io Sprites. Give the daemon a Sprite
 
 7. Sign in to the same organization with the [Sprites CLI](https://docs.sprites.dev/working-with-sprites/). Run `sprite list` and look for the new sprite with your prefix.
 
-If the picker marks the target unavailable, check the token source on the daemon's machine and confirm that the daemon runs an installed release. If atc refuses the route, first confirm you picked `claude-sprites`. Check that the token belongs to the connector's organization, that `secret` holds the connector ID, and that `spritePrefix` starts with the policy's name prefix. You can use a shorter policy prefix. Every sprite whose name starts with that prefix can use the connector. If the session starts and Claude cannot answer, check the API key and access settings on the connector.
+If the picker marks the target unavailable, check the token source on the daemon's machine and confirm that the daemon runs an installed release.
+
+If atc refuses the route, first confirm you picked `claude-sprites`. Check that the token belongs to the connector's organization, that `secret` holds the connector ID, and that `spritePrefix` starts with the policy's name prefix. The policy's name prefix can be shorter than `spritePrefix`. Every sprite whose name starts with the policy's prefix can use the connector.
+
+If Claude cannot answer after the session starts, check the connector's API key and access settings.
 
 ## Remove access
 
-Save any files you need before you forget a top-level session. When you forget the session, atc deletes the sprite and removes any sub-sessions on that sprite. To keep the sprites and revoke their access to the connector, edit the connector's access settings in Fly.io to exclude their names. Check which other sprites use the connector before you change the policy.
+Save any files you need before you forget a top-level session. When you forget the session, atc deletes the sprite and removes any sub-sessions on that sprite.
 
-If a [target change](../../architecture/execution/targets.md#session-binding) leaves a sprite behind, find it in the original organization with `sprite list`. After you confirm the name and save any files you need, delete the sprite with `sprite destroy -s <sprite name>`.
+To keep the sprites and revoke their access to the connector, first check which other sprites use the connector. Then open the connector's access settings in Fly.io and exclude the names of the sprites that should lose access.
+
+If a sprite remains after a [target change](../../architecture/execution/targets.md#session-binding), find the sprite in the original organization with `sprite list`. After you confirm the name and save any files you need, delete the sprite with `sprite destroy -s <sprite name>`.

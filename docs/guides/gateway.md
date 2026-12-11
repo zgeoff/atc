@@ -1,9 +1,9 @@
 # Deploying atc-gateway
 
 To reach several atc daemons through one HTTPS origin, install atc-gateway on a Linux x64 host.
-Connect the gateway to each daemon over your tailnet. Point assistant connectors at `/mcp` on the
-gateway. Give typed programs the same origin for calls to `/rpc`. See
-[daemon routing](../architecture/requests/daemon-routing.md) for how the gateway picks a daemon.
+Point assistant connectors at `/mcp` on the gateway. Give typed programs the same origin for calls
+to `/rpc`. See [daemon routing](../architecture/requests/daemon-routing.md) for how the gateway
+picks a daemon.
 
 ## The daemon listener
 
@@ -19,10 +19,10 @@ gateway. Give typed programs the same origin for calls to `/rpc`. See
    Check stderr for `atc tcp event=listening`. If the daemon refuses to start, check the file's
    owner and permissions and use an IP literal for `--listen`.
 
-   Under systemd, you can supply the file with `LoadCredential=` and pass `%d/daemon-token` as the
-   token path in `ExecStart=`. To rotate the token with `SIGHUP`, use an owner-only file that the
-   running daemon can reread after you update the file. To apply changes to a loaded credential,
-   restart the service after updating its source. See
+   Under systemd, you can use `LoadCredential=` to load the token file. Pass `%d/daemon-token` as
+   the token path in `ExecStart=`. To rotate the token with `SIGHUP`, use an owner-only file. The
+   running daemon must be able to reread the file after you update it. To apply changes to a loaded
+   credential, restart the service after updating its source. See
    [systemd credentials](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#Credentials).
 
 3. Run `atc daemon id` on each host as the daemon user, with the daemon's state directory. Keep the
@@ -48,8 +48,8 @@ gateway. Give typed programs the same origin for calls to `/rpc`. See
    replace hyphens with underscores. The gateway refuses to start if a token is missing.
 3. Keep each registry name and daemon ID with the daemon's state. If the gateway reports an identity
    mismatch, run `atc daemon id` on the intended host and check the registry address before changing
-   the recorded daemon ID. You can invalidate clients' saved session IDs if you change the registry
-   name or replace the daemon's state. See
+   the recorded daemon ID. If you change the registry name or replace the daemon's state, you can
+   invalidate clients' saved session IDs. See
    [daemon routing](../architecture/requests/daemon-routing.md#gateway-registry-and-connections).
 
 ## Start the gateway
@@ -80,11 +80,11 @@ gateway. Give typed programs the same origin for calls to `/rpc`. See
 ## Connect an assistant
 
 1. As the gateway user, run `atc-gateway clients add <client_name> --redirect-uri <redirect_uri>`
-   with the same `--state-dir` you used to start the gateway. The command prints the OAuth client
-   ID.
+   with the same `--state-dir` you used to start the gateway. Copy the OAuth client ID that the
+   command prints.
 2. Add that ID to [`principals`](./remote-mcp.md#grant-connector-access-to-targets) on each daemon
-   the connector needs to use. Restart each daemon whose config you changed. Without that entry,
-   the daemon refuses the connector's requests.
+   the connector needs to use. Restart each daemon whose config you changed. Without that entry, the
+   daemon refuses the connector's requests.
 3. Run `atc-gateway passkeys enroll` with the same state directory. Follow
    [passkey enrollment](./remote-mcp.md#enrolling-a-passkey) using the gateway origin. If you lose
    every passkey, use `atc-gateway passkeys enroll --reset` in that state directory. See
@@ -96,8 +96,8 @@ gateway. Give typed programs the same origin for calls to `/rpc`. See
 ## Service tokens
 
 1. Create a JSON file owned by the gateway user with mode `600`. Set `resource` to the gateway's
-   public MCP URL, even for a program that uses `/rpc`. Give each client the scopes it needs. Grant
-   `transcript` only when the client needs full session logs.
+   public MCP URL for every client, including programs that use `/rpc`. Give each client the scopes
+   it needs. Grant `transcript` only when the client needs full session logs.
 
    ```json
    {
@@ -118,21 +118,22 @@ gateway. Give typed programs the same origin for calls to `/rpc`. See
    restart it. The gateway refuses to start if the file is invalid or its resource differs from the
    MCP URL.
 3. Add `service:<name>` to [`principals`](./remote-mcp.md#grant-connector-access-to-targets) on each
-   daemon the service needs. Restart each daemon whose config you changed. Give the client both
-   the gateway scope for its call and the daemon's grant for the target.
+   daemon the service needs to access. Restart each daemon whose config you changed. Give the client
+   both the gateway scope for its call and the daemon's grant for the target.
 4. If you use a fixed token, send it as `Authorization: Bearer <token>`. If you use a secret,
    exchange it for an access token. Send a form POST to `https://atc.example.com/oauth2/token` with
    `grant_type=client_credentials`. Use `Authorization: Basic` with the client ID and secret. If you
    build the header yourself, form-encode both values, join them with a colon, then base64-encode
    the result. For example, form-encode `service:deploy-bot` as `service%3Adeploy-bot`. Send the
-   returned `access_token` as the bearer token and renew it before the returned `expires_in`
-   elapses.
+   returned `access_token` as the bearer token. Renew the token before the lifetime in `expires_in`
+   ends.
 5. For a typed program, call `connectGateway` from `@atcx/client/gateway` with the gateway origin
    and your bearer token. The client sends requests to `/rpc`. Use a token callback if you renew the
-   bearer token. Try `session.list({})` with `read` and check which daemons answered. For contract
-   versions and fleet events, see [API compatibility](../architecture/requests/api-compatibility.md)
-   and [event delivery](../architecture/requests/event-delivery.md). For MCP, send the bearer token
-   to `/mcp`.
+   bearer token. Call `session.list({})` with the `read` scope and check which daemons answered. For
+   contract versions and fleet events, see
+   [API compatibility](../architecture/requests/api-compatibility.md) and
+   [event delivery](../architecture/requests/event-delivery.md). For MCP, send the bearer token to
+   `/mcp`.
 
 ## Rotating a token
 

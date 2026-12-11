@@ -10,26 +10,25 @@ daemon config. See [how atc checks and forwards HTTP requests](../architecture/a
 1. Route your HTTPS hostname through a TLS-terminating proxy or tunnel to
    `http://127.0.0.1:8414`. Forward the whole origin for OAuth discovery and sign-in. For a
    client on your tailnet, you can use `tailscale serve`.
-2. Start the server on the atc host with the public origin.
+2. On the atc host, start the server and pass the public origin as `--public-url`.
 
    ```bash
    atc mcp --http --public-url https://<public_host>
    ```
 
-   Check the public MCP URL and local listener address in the serving line.
+   Find the public MCP URL and local listener address in the `atc mcp --http: serving` log line.
 3. Open `https://<public_host>/enroll` in your browser. Expect the enrollment form. If atc
    rejects the proxy's `Host` header, preserve the public host in the proxy or add the exact
    replacement header value to `mcpHTTP.allowedHosts`.
 
 To save the settings, merge an `mcpHTTP` section into `~/.config/atc/config.json` and restart
-the HTTP server. Use `publicURL`, `host` and `port` for the origin and bind address. The
-corresponding command-line flags override those values. Keep the loopback bind when the proxy
-runs on the same host. For a bind beyond loopback, atc requires an HTTPS public URL, and you
-still terminate TLS at the proxy.
+the HTTP server. Set `publicURL` for the origin and `host` and `port` for the listener address.
+The corresponding flags override these values. Keep the listener on loopback if the proxy runs
+on the same host. Beyond loopback, atc requires an HTTPS public URL. Terminate TLS at the proxy.
 
-If your proxy supplies `CF-Connecting-IP`, add its socket peer address as atc sees it to
-`mcpHTTP.trustForwardedFrom`. Do this only for a proxy you trust to set the header. atc then
-marks that forwarded address as trusted in security logs.
+If your proxy sets `CF-Connecting-IP` and you trust it to do so, add the address that atc sees for
+the proxy connection to `mcpHTTP.trustForwardedFrom`. atc then marks the forwarded address as
+trusted in security logs.
 
 ## Enrolling a passkey
 
@@ -40,7 +39,7 @@ marks that forwarded address as trusted in security logs.
    both appear.
 
 For same-machine testing, start the server with `--public-url http://localhost:8414` and open
-`http://localhost:8414/enroll`. Use `localhost` for the passkey ceremony.
+`http://localhost:8414/enroll`. Use `localhost` when you enroll the passkey.
 
 ## Adding a client
 
@@ -56,8 +55,8 @@ For same-machine testing, start the server with `--public-url http://localhost:8
    ```
 
    Enter the printed client ID and leave the secret blank. Set the server URL to
-   `https://<public_host>/mcp`. If the callback differs, register a new client with the exact URI
-   and use its ID in the connector and its target grant.
+   `https://<public_host>/mcp`. If the connector uses a different callback URI, register a new
+   client with that exact URI. Use the new client ID in the connector and its target grant.
 
 ## Grant connector access to targets
 
@@ -74,12 +73,12 @@ For same-machine testing, start the server with `--public-url http://localhost:8
    }
    ```
 
-   Keep entries for clients that still need access. Without `principals`, a valid config grants
-   the built-in local target through the local socket. With `principals`, unlisted clients get no targets.
-2. Restart the daemon to apply the grants. If the connector misses a session or gets
-   `target_forbidden` when spawning, check its targets and the daemon's default target. See
-   [daemon connection and target grants](../architecture/access/request-authority.md#daemon-connection-and-target-grants)
-   for which sessions a grant makes visible.
+   Keep entries for clients that still need access. If you omit `principals` from a valid config,
+   you can access the built-in local target through the local socket. If you set `principals`,
+   clients with no entry get no targets.
+2. Restart the daemon to apply the grants. If you can't see a session through the connector or get
+   `target_forbidden` when spawning one, check its [target grants](../architecture/access/request-authority.md#daemon-connection-and-target-grants)
+   and the daemon's default target.
 
 ### Use a daemon on another host
 
@@ -98,9 +97,9 @@ For same-machine testing, start the server with `--public-url http://localhost:8
    }
    ```
 
-   Put a listener token in the file. If you fetch it from a password manager, use
-   `tokenCommand` in place of `tokenFile`. Set it to an array containing the command and its
-   arguments that prints the token.
+   Put a listener token in the file. To fetch the token from a password manager, replace `tokenFile`
+   with `tokenCommand`. Set `tokenCommand` to an array with the command that prints the token and
+   any arguments it takes.
 2. On the daemon host, add both `mcp-forwarder` and the connector or service ID to
    `principals`, then restart the daemon. Include each intended target in both entries.
 3. Restart the HTTP server with `--daemon build-host`. If it cannot connect, check the listener
@@ -115,7 +114,8 @@ For same-machine testing, start the server with `--public-url http://localhost:8
    expires or you run out of attempts, start the connection again in the assistant.
 3. Tick the scopes you want to grant and approve the request. Grant `read` to list sessions.
    Grant `message` only if you want the connector to instruct agents that can run commands.
-4. Ask the assistant to list atc sessions. Expect the sessions on targets the connector can reach.
+4. Ask the assistant to list sessions. To see a session, you need grants for every target in
+   its tree. Check the targets of the top-level session and all its sub-sessions.
    If you need more scopes, connect again and approve them with a fresh passkey sign-in.
 
 ## Recovering from a lost passkey
@@ -130,9 +130,9 @@ For same-machine testing, start the server with `--public-url http://localhost:8
    ```
 
    Use the new token on `/enroll` and check that you can sign in.
-3. If someone else could have used the lost passkey, run `atc grants` to identify grants to
-   revoke. Run `atc grants --revoke=<grant_id>` for each one. The client loses that grant on its
-   next request, and a live terminal watch ends at its next access check.
+3. If someone else could have used the lost passkey, run `atc grants` to identify grants to revoke.
+   Run `atc grants --revoke=<grant_id>` for each one. The client loses that grant on its next
+   request. Anyone watching a terminal under that grant loses access at the next access check.
 
 ## Connect a service client
 
@@ -151,11 +151,11 @@ For same-machine testing, start the server with `--public-url http://localhost:8
 2. Start the HTTP server with `--service-token-file ~/.config/atc/service-tokens.json` and grant
    `service:ci-bot` its targets in the daemon config. If startup fails, check the file permissions
    and make sure `resource` matches the public MCP URL.
-3. Have the service POST the form field `grant_type=client_credentials` to
+3. Send a POST request from the service with the form field `grant_type=client_credentials` to
    `https://<public_host>/oauth2/token`. Use `Authorization: Basic` with the client ID
-   `service:ci-bot` and its secret. If building the header yourself, form-encode each value,
-   join them with a colon, then base64-encode the result. Send the returned access token as a
-   bearer token to `/mcp`.
+   `service:ci-bot` and its secret. If building the header yourself, form-encode each value, join
+   them with a colon, then base64-encode the result. Send the returned access token as a bearer
+   token to `/mcp`.
 
 To rotate a secret, add the new digest beside the old one and send the HTTP server `SIGHUP`.
 Switch the client to the new secret and check that it can get a token. Remove the old digest and
@@ -194,17 +194,17 @@ file's settings. See [service token file fields](./gateway.md#service-tokens).
    read-only view of the session's screen. If the socket fails to open, check the page's exact
    origin against `--allowed-origin` and check that the token and session ID match the server.
 
-For a viewer using the public proxy, use HTTPS for the page and server, allow the WebSocket
-upgrade at the proxy, and give the viewer an OAuth access token with `read` and access to the
-session. List the page's origin in `mcpHTTP.allowedOrigins` or add it with `--allowed-origin`.
-Keep the owner-token server off the proxy. See
+For a viewer behind the public proxy, use HTTPS for the page and server. Allow WebSocket upgrades
+at the proxy. Give the viewer an OAuth access token with `read` and access to the session. List the
+page's origin in `mcpHTTP.allowedOrigins` or add it with `--allowed-origin`. Keep the server that
+uses the owner token off the proxy. See
 [terminal snapshots for watchers](../architecture/sessions/terminal-attachment.md#snapshots-for-watchers).
 
 ## Running under systemd
 
 1. Put the daemon unit at `~/.config/systemd/user/atc-daemon.service`. Use the path to your
-   installed atc binary. If you run the daemon as a unit, reuse it and use its name in
-   the MCP unit. Stop any daemon you started by hand so the unit can take the state lock.
+   installed atc binary. If you run the daemon as a unit, keep it and use its name in the MCP
+   unit. Stop any daemon you started by hand so systemd can start one that takes the state lock.
 
    ```ini
    [Service]
@@ -232,12 +232,13 @@ Keep the owner-token server off the proxy. See
    WantedBy=default.target
    ```
 
-   `After=` orders startup. Use `--wait-for-daemon` to wait for the socket and let systemd retry
-   if the wait times out. Without the flag, MCP can start a daemon that takes the unit's state lock.
-   Keep `Restart=always` so systemd restarts the daemon after a clean exit outside systemd.
-   With `Requires=`, explicitly stopping or restarting the daemon does the same to MCP.
+   Use `After=` to start MCP after the daemon unit. Use `--wait-for-daemon` so MCP waits for the
+   socket and systemd retries on timeout. Without the flag, MCP can start a daemon that takes the
+   unit's state lock. Keep `Restart=always` so systemd restarts the daemon after a clean exit
+   outside systemd. Keep `Requires=` so systemd stops or restarts MCP when you do the same to the
+   daemon unit.
 3. Stop the foreground MCP server to free the port. Start the units and check the MCP journal
-   for the serving line.
+   for `atc mcp --http: serving`.
 
    ```bash
    systemctl --user daemon-reload

@@ -1,6 +1,6 @@
 # Releasing atc
 
-Merge the release pull request to ship atc, atc-gateway and the two npm packages at one version.
+Merge the release pull request to ship the atc and atc-gateway binaries and both npm packages.
 Verify the release before you announce it. If a release is incomplete,
 [recover it](#recover-a-release) from the run for the release commit or ship the next version.
 
@@ -11,15 +11,15 @@ Verify the release before you announce it. If a release is incomplete,
 2. Set the repository Actions variable `RELEASE_APP_ID` to the App's client ID. Save its private key
    in the Actions secret `RELEASE_APP_PRIVATE_KEY`. release-please uses the App to update the pull
    request and trigger its checks without manual approval.
-3. Install the App on `zgeoff/homebrew-tap` before setting the repository Actions variable
+3. Install the App on `zgeoff/homebrew-tap`. Then set the repository Actions variable
    `HOMEBREW_TAP` to `homebrew-tap` so the release workflow can update `Formula/atc.rb` for stable
    releases.
-4. In the npm settings for each of `@atcx/contract` and `@atcx/client`, add a GitHub Actions trusted
-   publisher. Set the repository to `zgeoff/atc`, the workflow to `main.yml` and the environment to
-   `release`. Allow direct publishing with `npm publish`. For a new package, publish its first
-   version by hand so npm has a package to configure.
-5. Run `npm trust list <package>` for each package. Check that both entries name `zgeoff/atc` and
-   `main.yml`.
+4. Add a GitHub Actions trusted publisher in the npm settings for each of `@atcx/contract` and
+   `@atcx/client`. Set the repository to `zgeoff/atc`, the workflow to `main.yml` and the
+   environment to `release`. Allow direct publishing with `npm publish`. For a new package,
+   publish its first version by hand so npm has a package to configure.
+5. Run `npm trust list <package>` for each package. In both entries, check for `zgeoff/atc` as the
+   repository and `main.yml` as the workflow.
 
 ## Cut a release
 
@@ -29,8 +29,8 @@ Verify the release before you announce it. If a release is incomplete,
 2. Open the release pull request from `release-please--branches--main`. Check the version and
    changelog, then wait for the checks on its latest commit to pass.
 3. Squash-merge the pull request by hand. Wait for the Main run on the merge commit to finish before
-   merging more changes. A later push can replace a waiting run, leaving the release without
-   artifacts from the merge commit.
+   merging more changes. If another push arrives while the run is waiting, GitHub can replace the
+   run and leave the release without artifacts from the merge commit.
 4. Check the [GitHub release](https://github.com/zgeoff/atc/releases) tagged `@zgeoff/atc@<version>`
    for the binaries and `SHA256SUMS`. For a stable release, check that Homebrew and both npm
    packages list the new version.
@@ -43,8 +43,8 @@ Verify the release before you announce it. If a release is incomplete,
    proposes the candidate version.
 2. [Merge and verify the release](#cut-a-release). Check that GitHub marks it as a prerelease. For
    each npm package, run `npm view <package> dist-tags`. Check that `next` points to the candidate
-   and `latest` still points to a stable version. The default install script and Homebrew install
-   stable releases.
+   and `latest` still points to a stable version. With the default install script or Homebrew, you
+   get a stable release.
 3. To ship the stable version, follow the
    [final release procedure](https://github.com/zgeoff/tools/blob/main/docs/architecture/prereleases.md#ship-the-final-version).
    Check that the release pull request proposes the version without a prerelease suffix.
@@ -61,18 +61,18 @@ Verify the release before you announce it. If a release is incomplete,
 
 1. Open the Main run for the release pull request's merge commit. If the release job failed, check
    its log and fix any release App settings that caused the failure.
-2. Rerun the failed jobs. Check that GitHub has the tag and release. If you find the tag but the
+2. Rerun the failed jobs. Check that GitHub has the tag and release. If the tag exists and the
    release is incomplete,
    [recover the missing files, formula or package](#recover-missing-release-files-a-formula-or-an-npm-package).
 
 If a later push replaced the waiting run, check the next Main run for the tag. That run can tag the
-release, and its artifacts belong to its own commit.
+release. Match the run's artifacts to the commit it built.
 
 ### Recover missing release files, a formula or an npm package
 
 1. Find the Main run for the tagged commit. If the run failed, fix any setup problem you can without
    changing the tagged commit. Rerun the failed jobs from that run. The jobs reuse the run's
-   artifacts. They skip matching files on GitHub and versions already on npm.
+   artifacts. They skip matching files on GitHub and versions published to npm.
 2. If no run built the tagged commit, or if you need to change the code or workflows, ship the next
    version. Verify its release files and packages. While a stable release is missing its files, pin
    a working version with the install script.
@@ -102,8 +102,8 @@ release, and its artifacts belong to its own commit.
 
 3. To start a local session, put your chosen agent's `claude`, `codex` or `grok` command on the
    daemon's `PATH`, or [configure pi](../guides/configuration/agents.md#run-pi-headlessly). atc runs
-   pi without a separate pi CLI. Because the release binary does not load `.env` files, export the
-   environment variables you need before starting the daemon.
+   pi without a separate pi CLI. Export the environment variables you need before starting the
+   daemon because the release binary skips `.env` files.
 
 If you installed the old npm CLI with `bun add -g @zgeoff/atc`, remove it with
 `bun remove -g @zgeoff/atc` before installing a release binary.

@@ -24,9 +24,9 @@ Read [AGENTS.md](../../AGENTS.md) for repository rules and the
 
 ## Run a branch from source
 
-On Linux, use the trial to bring your keybindings and sources. Use the isolated shell on macOS, when
-you need an empty atc config, or when the worktree has a `.env` file. The trial launcher and the
-daemon it starts can load `.env`.
+On Linux, run `bun run try` to use your keybindings and sources. Use the isolated shell on macOS or
+if you need an empty atc config. If the worktree has a `.env` file, use the isolated shell because
+`bun run try` and the daemon it starts can load `.env`.
 
 ### Try the branch with your config
 
@@ -70,26 +70,26 @@ daemon it starts can load `.env`.
 
 ## Run tests for your change
 
-1. Stage new tests before running a suite through rig so it can find them. Use
+1. Stage new tests before running a suite through rig so rig can find them. Run
    `bun run test:related <changed_file>` to check the unit tests related to one change. The unit
-   scripts run in a temporary home and leave the end-to-end suites to their own runner.
+   scripts run in a temporary home. Run the end-to-end suites with their own runner.
 2. If you change code that reads or writes a home directory, run `bun run test:isolation`. The check
    looks for access to canary files outside the test home.
-3. If you change an end-to-end flow, run the affected source suite or run
-   `bun run test:e2e --source-suites` to check all source suites locally. Pass a file under
-   `packages/app/e2e/` to run just that suite.
-4. If you change behavior covered by a compiled suite, save anything you need from `dist/` first.
-   The build replaces that directory. Run `bun run build:binaries`, then export `ATC_BIN` with the
-   absolute path of the atc binary for your host. Run `bun run ci:daemon-suites` to check the
-   compiled daemon with the same operating-system selection as CI.
+3. If you change an end-to-end flow, run the affected source suite. Pass its file under
+   `packages/app/e2e/` to run only that suite. To check all source suites locally, run
+   `bun run test:e2e --source-suites`.
+4. If you change behavior that a suite checks against a compiled binary, save anything you need from
+   `dist/` first. The build replaces that directory. Run `bun run build:binaries`, then export
+   `ATC_BIN` with the absolute path of the atc binary for your host. Run `bun run ci:daemon-suites`
+   to check the compiled daemon with the same suites that CI runs for your operating system.
 5. For Docker or gateway changes, use the Linux x64 setup from the
-   [binaries workflow](../../.github/workflows/binaries.yml). Start Docker and warm the test image
-   before running the Docker suites with `ATC_BIN`. Export `ATC_GATEWAY_BIN` with the absolute path
-   of the compiled gateway before running the gateway suites. The workflow has the exact commands
-   for both checks.
+   [binaries workflow](../../.github/workflows/binaries.yml). Start Docker and prepare the test
+   image before running the Docker suites with `ATC_BIN`. Export `ATC_GATEWAY_BIN` with the absolute
+   path of the compiled gateway before running the gateway suites. Follow the workflow for the exact
+   commands for both checks.
 
-Run `bun run test:toolchain` if your change affects the workspace tooling. If you need to refresh
-the order of the unit tests, run `bun run test:timings` to update `bun-test-timings.json`.
+Run `bun run test:toolchain` if your change affects the workspace tooling. To refresh the order of
+the unit tests, run `bun run test:timings` to update `bun-test-timings.json`.
 
 ## Check an agent integration change
 
@@ -109,8 +109,8 @@ the order of the unit tests, run `bun run test:timings` to update `bun-test-timi
 ## Refresh the README demo and hero images
 
 1. If you change the demo, put `vhs`, `ttyd`, `ffmpeg`, and `jq` on your `PATH`. Run
-   `bun run demo:record` to replace `docs/assets/demo.gif` after the new recording passes a decode
-   check. The recording uses stand-in agents.
+   `bun run demo:record` to record the demo with stand-in agents. The command replaces
+   `docs/assets/demo.gif` after the new recording passes a decode check.
 2. If you change the hero scene, run `bun run storyboard` and include both generated SVGs with the
    scene change. Run `bun run test:browser` to check the rendered frames for text overlap.
 
@@ -119,5 +119,5 @@ the order of the unit tests, run `bun run test:timings` to update `bun-test-timi
 1. If you edit docs, run `bun run check:docs`. If you edit a shell file, run `bun run lint:shell` to
    check its syntax and formatting. If you edit a shell script embedded in TypeScript, run
    `bun run check:guest-scripts` to lint the script text.
-2. Read the failing hook's output if a commit or push stops. Fix the named check and retry. If the
-   PR title check fails, rename the PR to a Conventional Commit and check the new run.
+2. If a hook stops a commit or push, read the hook's output. Fix the reported problem and retry. If
+   the PR title check fails, rename the PR to a Conventional Commit and check the new run.

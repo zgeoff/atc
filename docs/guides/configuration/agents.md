@@ -35,25 +35,25 @@ profile with different defaults. Reload the daemon and start a session with the 
 
 3. [Reload](#reloading-without-a-restart) and start a session. Pick **Claude Review** in the
    [terminal UI](../using-atc.md#spawning-a-session), or pass `"agent": "claude-review"` in a spawn
-   request. To change the defaults for a single launch, set the options on the spawn request where
-   supported. See [launch plans](../../architecture/sessions/agent-integration.md#launch-plans).
+   request. For a single launch, override defaults with the options that the spawn request supports.
+   See [launch plans](../../architecture/sessions/agent-integration.md#launch-plans).
 
 Use `env` for variables specific to an entry. See
-[session variables](./targets.md#session-variables) for variables you set on an imp target. To load
-skills, add their folders to `skills` using absolute paths or paths starting with `~/` on the
-daemon's machine. Include a `SKILL.md` in each folder.
+[session variables](./targets.md#session-variables) for variables you set on an imp target. To load a
+skill, add its folder to `skills`. Use absolute paths or paths starting with `~/` on the daemon's
+machine. Include a `SKILL.md` in each folder.
 
 ### Set the permission mode
 
-Set `permissionMode` on the entry for a default, or on `session.spawn` to override it for one
-session. For Claude, both take precedence over `--permission-mode` in `args`, which takes precedence
-over `permissions.defaultMode` in `settings`. Set a mode explicitly if you want the same mode in
-terminal and headless sessions. Local Claude headless turns default to `auto` when you leave the
-mode unset in all of these places.
+Set the default with `permissionMode` on the entry. To override the default for one session, set
+`permissionMode` on `session.spawn`. For Claude, both take precedence over `--permission-mode` in
+`args`, which takes precedence over `permissions.defaultMode` in `settings`. If you want the same
+mode in terminal and headless sessions, set it explicitly. Local Claude headless turns default to
+`auto` when you leave the mode unset in all of these places.
 
 Use `default` or `bypassPermissions` for Codex. With pi, use `plan` to enable only the read tool.
-With `dontAsk`, `bypassPermissions`, or no mode set, pi runs with the selected tools and asks for no
-approvals.
+If you use `dontAsk` or `bypassPermissions`, or leave the mode unset, pi runs with the selected tools
+and asks for no approvals.
 
 ### Codex sessions that take messages
 
@@ -143,8 +143,8 @@ Codex terminal session without App Server messaging. See
 
 ## Load a Claude Code plugin
 
-1. Add the plugin folder to `pluginDirs` on a Claude entry, including a gateway if you use one. Use
-   an absolute path or one beginning with `~/` on the daemon's machine. For one session, pass
+1. Add the plugin folder to `pluginDirs` on your Claude entry. You can use a gateway entry. Use an
+   absolute path or one beginning with `~/` on the daemon's machine. For one session, pass
    `pluginDirs` on the spawn request instead. atc loads folders from both lists if you set both.
 2. [Reload](#reloading-without-a-restart) and launch on a local target. If atc refuses the launch,
    check that every path points to a directory and that none contains a `..` segment. For a remote

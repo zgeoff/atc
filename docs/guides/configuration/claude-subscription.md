@@ -1,9 +1,9 @@
 # Claude subscription on imps
 
 Use your Claude subscription to sign in to Claude Code sessions on an
-[imp target](./targets.md#imp-targets). Choose a stock Claude entry, which has no `baseURL`, and add
-`auth` to it. Store the token in impd. You can use the same entry to give sessions an HTTP MCP
-server or an API key for a script. See
+[imp target](./targets.md#imp-targets). Add `auth` to a stock Claude entry without a `baseURL`.
+Store the token in impd. You can use the same entry to give sessions an HTTP MCP server or an API
+key for a script. See
 [Runtime credentials](../../architecture/access/runtime-credentials.md) for how atc grants access
 and checks it on later launches.
 
@@ -15,8 +15,8 @@ and checks it on later launches.
 2. Store the token in impd as a `custom` secret named `claude-setup-token`. Use `api.anthropic.com`
    as the host and a bearer `authorization` header. Follow the
    [impz secret setup steps](https://github.com/zgeoff/impz/blob/main/docs/guides/connectors.md#secrets-and-grants).
-3. Include `claude-setup-token` in the target's impd token's `--grantable` list so the daemon can
-   grant the imp access to the secret. See
+3. For the impd token you use on this target, add `claude-setup-token` to `--grantable` so the daemon
+   can grant the imp access to the secret. See
    [Granting secrets](https://github.com/zgeoff/impz/blob/main/docs/guides/tokens.md#granting-secrets).
 4. Add a profile for the secret to `~/.config/atc/config.json` on the daemon host and select it
    in the Claude entry. Keep any other profiles the entry uses.
@@ -40,26 +40,28 @@ and checks it on later launches.
    local sign-in on the local target.
 
 If the Claude entry disappears from the picker, check the daemon's config messages. If atc reports
-that a setting overrides sign-in, remove it from the reported location. The setting can be in the
-agent entry, the target environment, or the workspace's Claude settings. If atc reports that it
-cannot read or parse a project settings file, fix the file and retry the launch.
+a sign-in override in the agent entry, the target environment, or the workspace's Claude settings,
+remove the setting from that location. If atc reports that it cannot read or parse a project
+settings file, fix the file and launch again.
 
 ## Renew the subscription token
 
-1. If Claude rejects the sign-in, check the imp's grant for `claude-setup-token`. If the grant is
-   missing or atc reports `auth_grant_missing`, use the
-   [session rebind procedure](../../architecture/access/runtime-credentials.md#rebinding-a-guest).
-2. If the token has expired, run `claude setup-token` again. Replace the value of
-   `claude-setup-token` with the new token. Keep the same secret name and rules to preserve its
-   grants. Follow
-   [Rotate or rebind](https://github.com/zgeoff/impz/blob/main/docs/guides/connectors.md#rotate-or-rebind).
-3. Send another prompt in Claude to verify the renewed token.
+If Claude rejects sign-in, check whether the imp has a grant for `claude-setup-token` and whether
+the token has expired.
+
+- If the grant is missing or atc reports `auth_grant_missing`, follow the
+  [session rebind procedure](../../architecture/access/runtime-credentials.md#rebinding-a-guest).
+- If the token has expired, run `claude setup-token` again. Follow
+  [Rotate or rebind](https://github.com/zgeoff/impz/blob/main/docs/guides/connectors.md#rotate-or-rebind)
+  to replace the token. Keep the secret name and rules to preserve grants.
+
+Send a prompt to verify sign-in.
 
 ## Carry your Claude settings into the imp
 
 1. On the daemon's machine, put the files and settings you want to use in the Claude config folder.
-   Use `$CLAUDE_CONFIG_DIR` if set in the daemon's environment. Otherwise, use `~/.claude`. When
-   Claude starts, atc copies these items into the session's Claude config.
+   If `$CLAUDE_CONFIG_DIR` is set in the daemon's environment, use that folder. Otherwise, use
+   `~/.claude`. When Claude starts, atc copies these items into the session's Claude config.
 
    - `CLAUDE.md`, `statusline.sh`, files under `agents/` and `output-styles/`, and folders under
      `skills/` that contain a `SKILL.md`. atc skips names that start with a dot and can follow
@@ -87,11 +89,12 @@ the credentials in impd. Claude's tools get placeholders.
 ### Add an HTTP MCP server
 
 1. Store the server's token in impd as a `custom` secret named `records-mcp`. Use `mcp.example.com`
-   as the host and a bearer `authorization` header. Include the secret in the target token's
-   `--grantable` list so the daemon can grant its use.
+   as the host and a bearer `authorization` header. Add the secret to `--grantable` on the target's
+   impd token so the daemon can grant the imp access.
 2. Add the profile and server below to your atc config. Keep `claude` and any existing profiles in
-   `auth.profiles`. Use an HTTPS URL with the same host as the profile. impd applies that profile's
-   credential to requests to the server's host.
+   `auth.profiles`. Use an HTTPS URL on the profile's host. Claude sends a placeholder in the
+   authorization header. impd replaces the placeholder with the stored token on requests to that
+   host.
 
    ```json
    {
@@ -123,11 +126,11 @@ the credentials in impd. Claude's tools get placeholders.
 ### Give a script an API key
 
 1. Store the API key in impd as a `custom` secret named `reports-api`. Use `api.example.com` as the
-   host and a bearer `authorization` header. Include the secret in the target token's `--grantable`
-   list so the daemon can grant its use.
+   host and a bearer `authorization` header. Add the secret to `--grantable` on the target's impd
+   token so the daemon can grant the imp access.
 2. Add the profile and variable below to your atc config. If you also set up the MCP server, append
-   `reports-api` to the existing `auth.profiles` list. Choose a variable name that you have not used
-   in the agent entry or any selected profile. atc sets `REPORTS_API_KEY` to `broker-placeholder`.
+   `reports-api` to the existing `auth.profiles` list. Choose a variable name that is unused in the
+   agent entry and all selected profiles. atc sets `REPORTS_API_KEY` to `broker-placeholder`.
 
    ```json
    {

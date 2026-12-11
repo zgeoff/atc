@@ -1,10 +1,10 @@
 # Brokered credentials
 
-Use an auth profile to give a session on an imp access to a service whose credential you keep in
-impd. Add the secret to impd, include it in the target token's `--grantable` list, and select the
-profile on your agent entry. Use the same steps to give the session GitHub access, set up a tool, or
-export logs. See how atc checks and updates grants in
-[Runtime credentials](../../architecture/access/runtime-credentials.md).
+To give a session on an imp access to GitHub or another service, set up a tool, or export logs,
+use an auth profile for a credential you keep in impd. Add the secret to impd, include it in the
+target token's `--grantable` list, and select the profile on your agent entry. See
+[Runtime credentials](../../architecture/access/runtime-credentials.md) for how atc checks and
+updates grants.
 
 ## Connect a secret to an agent
 
@@ -16,24 +16,24 @@ export logs. See how atc checks and updates grants in
    `scheme` to the secret's rule in impd. Use the exact lowercase hostname without a port and the
    lowercase header name. Use `bearer` for a bearer token or `raw` for the value alone. atc uses
    `custom` when you leave out `kind`.
-3. Add the profile name to the agent entry's `auth.profiles`. If every use of that profile also
-   needs another profile, put the other profile's name in `dependencies` on the first one. atc
-   selects both for that agent. Apply the settings for your service below before you restart the
-   daemon. If the agent needs extra settings, follow its sign-in guide. See
+3. Add the profile name to the agent entry's `auth.profiles`. If you need another profile every
+   time you use this one, add the other profile's name to the first profile's `dependencies` so atc
+   selects both for the agent. Apply the settings for your service below before you restart the
+   daemon. If your agent needs extra settings, follow the sign-in instructions in
    [Brokered gateways](./brokered-gateways.md),
    [Claude subscription on imps](./claude-subscription.md), or
    [Codex subscription on imps](./codex-subscription.md).
 4. Restart the daemon and start a new session with that agent on the imp target. Try a request to
    the service from the session to check that the grant works. If the target disappears after you
-   add a profile, check the daemon log for invalid secret or header names, including in profiles
-   your agent never selects. If launch fails after you select the target, check that its token can
-   grant the named secrets and that your profiles match the rules in impd.
+   add a profile, check the daemon log for invalid secret or header names across all profiles, even
+   ones your agent never selects. If launch fails after you select the target, check that its token
+   can grant the named secrets and that your profiles match the rules in impd.
 
 ## Select a model credential for pi
 
 1. In the pi entry, name the model provider's profile directly in `auth.profiles`. Use only
-   `profiles` under `auth`. atc sets the model credential variable based on the selected profile's
-   host, header and scheme.
+   `profiles` under `auth`. Find the profile's host, header and scheme in the table to see which
+   model credential variable atc sets.
 
    | Host                | Header          | Scheme   | Variable                |
    | ------------------- | --------------- | -------- | ----------------------- |
@@ -55,10 +55,10 @@ export logs. See how atc checks and updates grants in
    `github`. For a GitHub App, register one `github-app` secret per role with that role's
    permissions and set each profile's `kind` to `github-app`. Include every secret you plan to use
    in the target token's grantable list.
-2. For a GitHub App role that needs only the workspace repo, leave `repos` at its default,
+2. For a GitHub App role that needs only the workspace repo, keep the default `repos` value of
    `session`. Choose an installation that covers the workspace's GitHub owner and repo. atc grants
-   by repo name within that installation and skips the grant for a workspace without a GitHub repo.
-   Set `repos` to `all` for a role that needs every repo covered by the installation.
+   access by repo name within that installation. atc skips the grant for a workspace without a
+   GitHub repo. Set `repos` to `all` for a role that needs every repo covered by the installation.
 3. Add one GitHub profile beside the model profile in `auth.profiles`. Start the session and check
    access with `gh` or Git over HTTPS. If GitHub returns `403` or `404` for a GitHub App role, check
    the installation, role permissions and workspace remote. If the launch reports a missing
@@ -88,9 +88,9 @@ export logs. See how atc checks and updates grants in
    ```
 
 2. Use either `broker-placeholder` or the profile's exact HTTPS origin for each profile variable.
-   Select the profile and start the agent on the imp. Run the tool in the session. The tool uses the
-   endpoint and placeholder token you set. impd supplies the real token on requests to that host. If
-   atc rejects the agent entry over a variable conflict, define the variable in one place.
+   Select the profile and start the agent on the imp. Run the tool in the session with the endpoint
+   and placeholder token you set. impd supplies the real token on requests to that host. If atc
+   rejects the agent entry because of a variable conflict, define the variable in one place.
 
 ## Profile telemetry
 
