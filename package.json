@@ -58,7 +58,7 @@
       "@zgeoff/kysely-bun-sqlite": "0.5.4",
       "@zgeoff/mcp-auth": "0.3.0",
       "@zgeoff/oxlint-config": "0.16.7",
-      "@zgeoff/rig": "0.3.3",
+      "@zgeoff/rig": "0.3.17",
       "@zgeoff/std": "0.4.5",
       "@zgeoff/storyboard": "0.2.13",
       "@zgeoff/testing": "0.5.5",
