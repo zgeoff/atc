@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { parseNormalKeys } from './parse-normal-keys';
 import type { ParsedKeys } from './parse-normal-keys';
+import { splitGraphemes } from './split-graphemes';
 
 test.each<[string, ParsedKeys]>([
   [
@@ -271,7 +272,12 @@ test.each<[string, ParsedKeys]>([
   ['3u', { kind: 'command', command: { kind: 'undo', count: 3 } }],
   ['.', { kind: 'command', command: { kind: 'repeat', count: null } }],
 ])('it reads the normal-mode keys %j as one command', (typed, expected) => {
-  expect(parseNormalKeys([...typed], false)).toStrictEqual(expected);
+  expect(
+    parseNormalKeys(
+      splitGraphemes(typed).map((part) => part.text),
+      false,
+    ),
+  ).toStrictEqual(expected);
 });
 
 test.each<[string]>([
@@ -287,13 +293,23 @@ test.each<[string]>([
   ['da'],
   ['y3'],
 ])('it waits for more keys after %j', (typed) => {
-  expect(parseNormalKeys([...typed], true)).toStrictEqual({ kind: 'more' });
+  expect(
+    parseNormalKeys(
+      splitGraphemes(typed).map((part) => part.text),
+      true,
+    ),
+  ).toStrictEqual({ kind: 'more' });
 });
 
 test.each<[string]>([['dz'], ['dj'], ['dgg'], ['diz'], ['Z'], ['q'], ['2dz'], ['cx']])(
   'it rejects the keys %j',
   (typed) => {
-    expect(parseNormalKeys([...typed], true)).toStrictEqual({ kind: 'invalid' });
+    expect(
+      parseNormalKeys(
+        splitGraphemes(typed).map((part) => part.text),
+        true,
+      ),
+    ).toStrictEqual({ kind: 'invalid' });
   },
 );
 
@@ -304,25 +320,45 @@ test.each<[string, ParsedKeys]>([
   ['gg', { kind: 'list-jump', to: 'first' }],
   ['/', { kind: 'command', command: { kind: 'clear-filter' } }],
 ])('it reads %j as a list key where the screen has a list', (typed, expected) => {
-  expect(parseNormalKeys([...typed], true)).toStrictEqual(expected);
+  expect(
+    parseNormalKeys(
+      splitGraphemes(typed).map((part) => part.text),
+      true,
+    ),
+  ).toStrictEqual(expected);
 });
 
 test.each<[string]>([['j'], ['k'], ['G'], ['gg'], ['/']])(
   'it rejects the list key %j where the screen has no list',
   (typed) => {
-    expect(parseNormalKeys([...typed], false)).toStrictEqual({ kind: 'invalid' });
+    expect(
+      parseNormalKeys(
+        splitGraphemes(typed).map((part) => part.text),
+        false,
+      ),
+    ).toStrictEqual({ kind: 'invalid' });
   },
 );
 
 test.each<[string]>([['2j'], ['3G'], ['2gg'], ['2/']])(
   'it rejects the list key %j after a count',
   (typed) => {
-    expect(parseNormalKeys([...typed], true)).toStrictEqual({ kind: 'invalid' });
+    expect(
+      parseNormalKeys(
+        splitGraphemes(typed).map((part) => part.text),
+        true,
+      ),
+    ).toStrictEqual({ kind: 'invalid' });
   },
 );
 
 test('it caps a count at a thousand', () => {
-  expect(parseNormalKeys([...'99999x'], false)).toStrictEqual({
+  expect(
+    parseNormalKeys(
+      splitGraphemes('99999x').map((part) => part.text),
+      false,
+    ),
+  ).toStrictEqual({
     kind: 'command',
     command: {
       kind: 'operate',

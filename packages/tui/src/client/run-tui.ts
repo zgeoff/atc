@@ -86,9 +86,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
 
   const screen = createTUIScreen({
     clock: systemClock,
-    write: (chunk) => {
-      stdout.write(chunk);
-    },
+    write: (chunk) => void stdout.write(chunk),
     readSize: () => ({ cols: cols(), rows: rows() }),
     env: { colorterm: process.env['COLORTERM'], term: process.env['TERM'] },
     animations: host.readConfig().animations,
@@ -128,7 +126,9 @@ export async function runTUI(host: TUIHost): Promise<void> {
     sendSessionReply: (key, bytes) => {
       void sendInput(key, bytes);
     },
-    onStatusReports: () => scheduleStatus(),
+    onStatusReports: () => {
+      scheduleStatus();
+    },
   });
 
   const statusReporter = createStatusReporter({
