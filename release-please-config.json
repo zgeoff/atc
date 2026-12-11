@@ -30,13 +30,15 @@
           "jsonpath": "$.version"
         },
         {
+          "type": "json",
+          "path": "packages/gateway/package.json",
+          "jsonpath": "$.version"
+        },
+        {
           "type": "generic",
           "path": "packages/contract/src/light/contract-version.ts"
         }
       ]
-    },
-    "packages/gateway": {
-      "component": "@atc/gateway"
     }
   }
 }
