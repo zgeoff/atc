@@ -10,9 +10,15 @@ test('it drops the remote daemons and keeps the rest of the config', () => {
   expect(JSON.parse(trial)).toStrictEqual({ leader: 'ctrl-g' });
 });
 
-test('it drops the workspace root and keeps the other workspace settings', () => {
+test('it drops the workspace roots and keeps the other workspace settings', () => {
   const trial = buildTrialConfig(
-    JSON.stringify({ workspaces: { root: '/srv/checkouts', gitTransports: ['ssh'] } }),
+    JSON.stringify({
+      workspaces: {
+        root: '/srv/checkouts',
+        targets: { local: '/home/ada/checkouts' },
+        gitTransports: ['ssh'],
+      },
+    }),
     '/home/ada',
   );
 
@@ -31,6 +37,23 @@ test.each([
   );
 
   expect(JSON.parse(trial)).toStrictEqual({ sources: { dirs: { roots: [expected] } } });
+});
+
+test('it reads a `~` root of a named directory source from the real home', () => {
+  const trial = buildTrialConfig(
+    JSON.stringify({ sources: { work: { kind: 'dirs', roots: ['~/work'] } } }),
+    '/home/ada',
+  );
+
+  expect(JSON.parse(trial)).toStrictEqual({
+    sources: { work: { kind: 'dirs', roots: ['/home/ada/work'] } },
+  });
+});
+
+test('it reads a `~` root of the top-level dirs entry from the real home', () => {
+  const trial = buildTrialConfig(JSON.stringify({ dirs: { roots: ['~/work'] } }), '/home/ada');
+
+  expect(JSON.parse(trial)).toStrictEqual({ dirs: { roots: ['/home/ada/work'] } });
 });
 
 test('it starts from an empty config when there is no config file', () => {

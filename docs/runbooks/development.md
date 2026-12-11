@@ -67,14 +67,15 @@ gets the same throwaway home and the same cleanup on exit. It copies your
 `~/.config/atc/config.json` into that home with three changes:
 
 - It drops the `daemons` entries, because a remote daemon can speak another protocol version.
-- It drops `workspaces.root`, so a clone lands in the throwaway home.
+- It drops `workspaces.root` and `workspaces.targets`, so a clone lands in the throwaway home.
 - It reads a `~` in a directory root as your real home, so the picker lists your own folders.
 
 It keeps your `gh` sign-in, so the GitHub source lists your repositories. Pass `--config <path>` to
 use another config, and pass atc's own arguments after `--`, such as `bun run try -- daemon`.
 
 Run from source, atc loads a `.env` file from its working directory, as Bun does by default. A
-release binary never reads one.
+release binary never reads one, and neither does a `bun run try` trial, so a `.env` can't point the
+trial at your installed daemon.
 
 ## Tests
 

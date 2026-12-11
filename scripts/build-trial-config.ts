@@ -10,37 +10,48 @@ export function buildTrialConfig(text: string | undefined, home: string): string
   }
 
   const { daemons: _, ...rest } = parsed;
+  const workspaces = rest['workspaces'];
+  const sources = rest['sources'];
+  const dirs = rest['dirs'];
 
   const trial = {
     ...rest,
-    ...(isRecord(rest['workspaces']) ? { workspaces: dropRoot(rest['workspaces']) } : {}),
-    ...(isRecord(rest['sources']) ? { sources: expandRoots(rest['sources'], home) } : {}),
+    ...(isRecord(workspaces) ? { workspaces: dropRoots(workspaces) } : {}),
+    ...(isRecord(sources) ? { sources: expandSourceRoots(sources, home) } : {}),
+    ...(isRecord(dirs) ? { dirs: expandRoots(dirs, home) } : {}),
   };
 
   return `${JSON.stringify(trial, null, 2)}\n`;
 }
 
-function dropRoot(workspaces: Record<string, unknown>): Record<string, unknown> {
-  const { root: _, ...rest } = workspaces;
+function dropRoots(workspaces: Record<string, unknown>): Record<string, unknown> {
+  const { root: _root, targets: _targets, ...rest } = workspaces;
 
   return rest;
 }
 
-function expandRoots(sources: Record<string, unknown>, home: string): Record<string, unknown> {
-  const dirs = sources['dirs'];
+function expandSourceRoots(
+  sources: Record<string, unknown>,
+  home: string,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(sources).map(([id, source]) => [
+      id,
+      isRecord(source) ? expandRoots(source, home) : source,
+    ]),
+  );
+}
 
-  if (!isRecord(dirs) || !Array.isArray(dirs['roots'])) {
-    return sources;
+function expandRoots(source: Record<string, unknown>, home: string): Record<string, unknown> {
+  if (!Array.isArray(source['roots'])) {
+    return source;
   }
 
-  const roots: unknown[] = dirs['roots'];
+  const roots: unknown[] = source['roots'];
 
   return {
-    ...sources,
-    dirs: {
-      ...dirs,
-      roots: roots.map((root) => (typeof root === 'string' ? expandHome(root, home) : root)),
-    },
+    ...source,
+    roots: roots.map((root) => (typeof root === 'string' ? expandHome(root, home) : root)),
   };
 }
 

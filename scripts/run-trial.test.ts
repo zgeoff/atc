@@ -15,10 +15,7 @@ test('it runs atc from the checkout with the given config minus its remote daemo
 
   await Bun.write(
     configPath,
-    JSON.stringify({
-      leader: 'ctrl-g',
-      daemons: { far: { url: 'wss://far.example:7070' } },
-    }),
+    JSON.stringify({ leader: 'ctrl-g', daemons: { far: { url: 'wss://far.example:7070' } } }),
   );
 
   const ran = await run([
@@ -37,14 +34,32 @@ test('it runs atc from the checkout with the given config minus its remote daemo
   });
 });
 
+test('it runs atc with the config file of the home when no config is given', async () => {
+  const ctx = setupTest();
+
+  await Bun.write(
+    join(ctx.directory, '.config', 'atc', 'config.json'),
+    JSON.stringify({ leader: 'ctrl-g' }),
+  );
+
+  const ran = await run(
+    [process.execPath, join(import.meta.dir, 'run-trial.ts'), '--', 'config', 'migrate'],
+    { env: { HOME: ctx.directory } },
+  );
+
+  expect({ exitCode: ran.exitCode, config: JSON.parse(ran.stdout) }).toStrictEqual({
+    exitCode: 0,
+    config: { leader: 'ctrl-g', agents: { claude: {}, grok: {}, codex: {} } },
+  });
+});
+
 test('it runs atc with an empty config when the home has no config file', async () => {
-  const ran = await run([
-    process.execPath,
-    join(import.meta.dir, 'run-trial.ts'),
-    '--',
-    'config',
-    'migrate',
-  ]);
+  const ctx = setupTest();
+
+  const ran = await run(
+    [process.execPath, join(import.meta.dir, 'run-trial.ts'), '--', 'config', 'migrate'],
+    { env: { HOME: ctx.directory } },
+  );
 
   expect({ exitCode: ran.exitCode, config: JSON.parse(ran.stdout) }).toStrictEqual({
     exitCode: 0,
@@ -52,7 +67,7 @@ test('it runs atc with an empty config when the home has no config file', async 
   });
 });
 
-test("it exits with atc's exit code", async () => {
+test("it exits with atc's exit code and passes on atc's error", async () => {
   const ran = await run([
     process.execPath,
     join(import.meta.dir, 'run-trial.ts'),
@@ -60,7 +75,10 @@ test("it exits with atc's exit code", async () => {
     'no-such-command',
   ]);
 
-  expect(ran.exitCode).not.toBe(0);
+  expect({
+    exitCode: ran.exitCode,
+    named: ran.stderr.includes('Command not found: no-such-command'),
+  }).toStrictEqual({ exitCode: 1, named: true });
 });
 
 test('it refuses a config path that names no file', async () => {
