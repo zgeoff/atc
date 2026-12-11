@@ -2,9 +2,9 @@
 
 The daemon binds brokered credentials to a guest that can host several sessions. The credential
 broker holds the secret values and grants their use to that guest. The daemon keeps a durable record
-of the binding and checks it before it admits a brokered agent start or terminal reconnect. A
-binding can block future requests while the guest may still have grants or a process may still be
-running.
+of the binding and checks it before it admits a brokered agent start or terminal reconnect. The
+daemon can use the binding to block future requests while the guest still has grants or a process is
+still running.
 
 ```mermaid
 flowchart LR
@@ -16,14 +16,14 @@ flowchart LR
     Broker[Credential broker] -->|Grants| Guest
 ```
 
-A runtime auth binding records the guest's name, its broker-assigned ID once known, the expected use
-of its secrets, and the revision of that selection. A grant lets one guest use one named broker
-secret. A launch ticket gives the execution provider permission to send one request, subject to
-withdrawal before the send.
+In the runtime auth binding, the daemon records the guest's name, its broker-assigned ID once known,
+the expected use of the guest's secrets, and the revision of that selection. A grant lets one guest
+use one named broker secret. The execution provider can send one request per launch ticket. The
+daemon can withdraw the ticket before the provider sends the request.
 
-[Execution targets](../execution/targets.md) explains how the daemon identifies the target that
-hosts the guest. [Request authority](./request-authority.md) covers who can ask the daemon to change
-the binding. [Session recovery](../sessions/recovery.md) covers when the daemon reconnects to or
+See [Execution targets](../execution/targets.md) for how the daemon identifies the target that hosts
+the guest. See [Request authority](./request-authority.md) for who can ask the daemon to change the
+binding, and [Session recovery](../sessions/recovery.md) for when the daemon reconnects to or
 resumes a session.
 
 ## Broker authority
@@ -37,73 +37,78 @@ selected secrets and compares rules for non-`github` broker kinds.
 
 The agent receives placeholders and any sign-in metadata it needs to use the broker. The daemon
 refuses launch settings that it detects would override that route, including project settings where
-the adapter checks them. If the agent drops brokered auth, a remaining binding still blocks an
-unbrokered launch because grants could survive the config change. Routed credentials, such as
-Sprites connectors, follow the provider's policy. The daemon verifies the routes and refuses
+the adapter checks them. If the agent drops brokered auth, the daemon still blocks an unbrokered
+launch while a binding remains because grants could survive the config change. The provider sets the
+policy for routed credentials such as Sprites connectors. The daemon verifies the routes and refuses
 per-guest revoke and rebind requests for those targets.
 
 ## Provisioning a guest
 
 The daemon records the provisioning attempt before creating the guest and the intended grants before
 asking the broker to add them. It refuses an existing guest under the planned name or a newly
-created guest that already holds grants. On grant failure, it waits for outstanding grant calls to
-settle before cleanup so that an add cannot race the rollback. Rollback destroys a guest only when
-the attempt recorded creating it and the broker confirms its identity. A guest that appears after an
-unanswered create can therefore leave a blocked record for the user to resolve. On startup, the
-daemon tries to roll back unfinished initial provisioning for orphaned guests on targets with a
-broker. A guest still listed in the fleet can remain in provisioning if the daemon stopped before
-marking it ready.
+created guest that already holds grants. If a grant call fails, the daemon waits for outstanding
+grant calls to finish before cleanup so that the broker cannot add a grant during rollback. During
+rollback, the daemon destroys a guest only if it recorded creating the guest during the attempt and
+the broker confirms the guest's identity. If the guest appears after an unanswered create request,
+you may have to resolve a blocked record. On startup, the daemon tries to roll back unfinished
+initial provisioning for orphaned guests on targets with a broker. A guest still listed in the fleet
+can remain in provisioning if the daemon stopped before marking it ready.
 
-The initial provisioning attempt can admit its own start. The daemon marks the matching attempt
-ready after the initial terminal starts, or after setup for a headless session. Keep the attempt
-check when marking it ready so that a late completion cannot clear a revoke or finish another
-attempt. A sub-session joining a bound guest must match its ready binding before workspace setup
-begins. Ordinary reuse checks the guest's name and ID and refuses missing or extra grants. In
-particular, `auth_grant_missing` leaves a revocation made outside atc in effect.
+The daemon can admit the start that initiated provisioning. It marks the matching attempt ready
+after the initial terminal starts, or after setup for a headless session. Check that the attempt
+matches before marking it ready so that a late completion cannot clear a revocation or finish
+another attempt. Before setting up the workspace for a sub-session joining a bound guest, the daemon
+requires the sub-session to match the guest's ready binding. During ordinary reuse, the daemon
+checks the guest's name and ID and refuses missing or extra grants. By returning
+`auth_grant_missing`, the daemon leaves a revocation made outside atc in effect.
 
 ## Launch admission
 
-Brokered terminal starts, terminal reconnects and headless turn starts use the same per-guest lock
-as binding changes. Under that lock the daemon checks the binding state and, for a start, the
-revision and hash used to plan it. An attach request can use an older revision because it rejoins an
-existing process. The Imp provider checks the ticket at its first send, outside the lock, and
-releases unused tickets when it abandons the connection. Keep the check at the send so that a
-revoke, forget or explicit rebind can stop a request while its connection opens. A request already
-sent can continue. Brokered Imp starts ask `impd` to require a ready broker, so an admitted terminal
-start can end in `broker_not_ready`.
+The daemon takes the same per-guest lock for binding changes, brokered terminal starts, terminal
+reconnects and headless turn starts. Under that lock, it checks the binding state. For a start, it
+also checks the revision and hash used to plan the start. The daemon can accept an older revision
+for an attach request because the request rejoins an existing process. The Imp provider checks the
+ticket at its first send, outside the lock, and releases unused tickets when it abandons the
+connection. Keep the check at the first send so that a revoke, forget or explicit rebind can stop a
+request while its connection opens. Once the provider sends a request, the request can continue. On
+a brokered start, the Imp provider asks `impd` to require a ready broker, so an admitted terminal
+start can still end in `broker_not_ready`.
 
 ## Rebinding a guest
 
-An explicit `atc session rebind` applies the current selection to the recorded guest. It can recover
-a revoked guest or a listed guest left in initial provisioning once the guest ID is recorded.
-Ordinary verification can update an older representation of the same selection in place, keeping the
-revision. When verifying an effective selection that differs from a ready binding, the daemon
-returns `auth_rebind_required` unless the target enables `rebindChangedAuth` and the sessions
-sharing the guest use one agent. During verification, the daemon refuses to rebind if a grant both
-selections share is missing or a grant outside the recorded selection remains. It preserves tickets
-already issued. An explicit rebind withdraws outstanding tickets.
+Run `atc session rebind` to apply the current selection to the recorded guest. Once the daemon
+records the guest ID, you can use this command to recover a revoked guest or a listed guest left in
+initial provisioning. During ordinary verification, the daemon can update an older representation of
+the same selection in place and keep the revision. When verifying an effective selection that
+differs from a ready binding, the daemon returns `auth_rebind_required` unless the target enables
+`rebindChangedAuth` and the sessions sharing the guest use one agent. During verification, the
+daemon refuses to rebind if a grant that both selections require is missing or a grant outside the
+recorded selection remains. The daemon preserves issued tickets during verification and withdraws
+outstanding tickets during an explicit rebind.
 
 The daemon stages the next revision under the admission lock and makes it ready after adding the
 required grants and removing the dropped ones. If the grant changes fail or the daemon stops
-mid-rebind, the previous revision stays recorded and the binding stays blocked for new admissions.
-Cleanup targets grants added by the failed attempt, so it can retry after a restart without removing
-grants that predated that attempt. Grants already removed stay removed. Running processes keep their
-launch settings, so a binding revision can advance while those processes still need a restart to
-pick up the new settings.
+mid-rebind, the daemon keeps the previous revision on record and keeps the binding blocked for new
+admissions. The daemon targets grants added by the failed attempt during cleanup so that it can
+retry after a restart without removing grants that predate the attempt. Grants already removed stay
+removed. Running processes keep their launch settings even after the binding revision advances.
+Restart them to pick up the new settings.
 
 ## Revocation and forget
 
-The daemon records `revocation_pending` before trying to remove the grants named by the binding or
-the grant records. This blocks admissions for the whole guest even if the broker is unreachable.
-When cleanup verifies a recorded guest ID, it checks management authority over the name before
-treating a missing guest as gone, because a token without access can get the same answer. It refuses
-a different guest ID under that name. Cleanup can proceed if the token still manages the guest but
-has lost the right to grant the original secrets.
+The daemon records `revocation_pending` before trying to remove the grants named in the binding or
+the grant records. The daemon blocks admissions for the whole guest in that state even if the broker
+is unreachable. When the daemon verifies a recorded guest ID during cleanup, it checks management
+authority over the name before treating a missing guest as gone because a token without access can
+get the same answer. The daemon refuses a different guest ID under that name. The daemon can clean
+up with a token that still grants management authority over the guest even if the token has lost the
+right to grant the original secrets.
 
-Revocation leaves the guest and its processes in place. The daemon records `revoked` when the broker
-has confirmed that the recorded grants are gone or the recorded guest is absent. If any grant
-remains unconfirmed, the daemon returns `auth_revocation_pending` and leaves the guest blocked.
-Forgetting a bound guest with a recorded ID removes the binding and grant records after confirming
-that the guest is gone. Before destroying by host key, check that the key still resolves to the
-recorded name so a prefix change cannot redirect destruction. Keep the records when destruction
-cannot be confirmed, so a retry retains the evidence needed to settle the request.
+When the daemon revokes access, it leaves the guest and its processes in place. The daemon records
+`revoked` when the broker has confirmed that the recorded grants are gone or the recorded guest is
+absent. If any grant remains unconfirmed, the daemon returns `auth_revocation_pending` and leaves
+the guest blocked. When you ask the daemon to forget a bound guest with a recorded ID, it confirms
+that the guest is gone before removing the binding and grant records. Before destroying by host key,
+check that the key still resolves to the recorded name so a prefix change cannot redirect
+destruction. Keep the records when destruction cannot be confirmed, so a retry retains the evidence
+needed to settle the request.

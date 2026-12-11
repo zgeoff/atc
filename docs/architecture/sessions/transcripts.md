@@ -1,10 +1,10 @@
 # Transcripts
 
-The daemon resolves a transcript from the atc session the caller names. For a summary, the daemon
-reads the latest path it accepted from an adapter. A full read uses the conversation the daemon
-bound to that session, or the durable conversation the daemon stores for pi. An export takes a copy
-of the session's log files so the user can retrieve the same archive across several requests while
-the agent keeps writing.
+When you request a transcript, name the atc session. For a summary, the daemon reads the latest path
+it accepted from an adapter. For a full read, the daemon uses the conversation it bound to the
+session or the durable conversation it stores for pi. When you export the session's log files, the
+daemon copies them so you can retrieve the same archive across requests while the agent keeps
+writing.
 
 ```mermaid
 flowchart LR
@@ -20,107 +20,107 @@ The log identity is the agent's conversation ID that the daemon uses to find fil
 and exports. The execution host is the machine or guest on which the daemon runs the agent. A cursor
 is the position the daemon returns for the next request.
 
-[Agent integration](./agent-integration.md) covers how reports reach the daemon.
-[Execution targets](../execution/targets.md) covers how the daemon checks that it can still run
-commands on a session's host. [Request authority](../access/request-authority.md) covers how the
-caller gets access to the session.
+See [Agent integration](./agent-integration.md) for how reports reach the daemon. See
+[Execution targets](../execution/targets.md) for how the daemon checks that it can still run
+commands on a session's host. See [Request authority](../access/request-authority.md) for how to get
+access to the session.
 
 ## Log binding
 
 Keep the reported path and the log identity separate. The daemon updates the summary path from
 accepted adapter reports, so a summary can follow a conversation change inside a running terminal.
-At spawn, the daemon binds the launch ID or explicit resume ID for an adapter that takes a session
-ID. Later reports can change the active agent conversation while full reads and exports stay bound
-to the original conversation.
+When the daemon spawns a session with an adapter that takes a session ID, it binds the launch ID or
+explicit resume ID. The agent can report a change to its active conversation. The daemon keeps full
+reads and exports bound to the original conversation.
 
-For a session eligible to report its own log identity, the first ID from a hook or headless turn
-stream is the sole candidate. The daemon marks that report as taken and starts saving the mark
-before checking live sessions and stored fleet records for another holder of the ID. It checks again
-for a competing log binding after the store answers, so two reports to the same daemon cannot both
-claim the same ID. A detected collision or a failed ownership lookup leaves the session unbound. The
-daemon restores the saved summary path, log identity and first-report mark.
+If a session can report its own log identity, consider only the first ID it reports from a hook or
+headless turn stream. The daemon records that it received the first report and starts saving that
+record before checking live sessions and stored fleet records for another session with the same ID.
+Check for a competing binding again after the store responds so two sessions on the same daemon
+cannot claim the same ID. Leave the session unbound if another session holds the ID or the lookup
+fails. The daemon restores the saved summary path, log identity and whether it received the first
+report.
 
 ## Log discovery on the execution host
 
-Resolve full reads of log files and new exports through the session's bound target and the adapter's
-log rules. Before looking for those files, the daemon checks the target binding and its run
-capability even after the session has finished. On a guest, Claude's log home comes from the session
-layout, and Codex's recorded home must agree with the home that layout assigns it. This keeps an
-agent report from choosing the log home for a full read or export.
+Use the session's bound target and the adapter's log rules for full reads of log files and new
+exports. Check the target binding and whether the daemon can run commands there before looking for
+files, even after the session has finished. On a guest, use the session layout to find Claude's log
+home and check that Codex's recorded home matches the home in the layout. That keeps an agent report
+from choosing the log home for a full read or export.
 
-The adapter defines where to search, how a file name matches the bound ID, and which files beside
-the main log belong to the session. The daemon picks the largest matching main log, with a stable
-name order for ties, so copies resolve consistently. Keep the file checks at both listing and open
-time because a path can change between them. The reader accepts safe relative names under the agent
-home and checks for regular files without additional hard links. The home itself can be a symlink.
-Directories beneath it must resolve to their expected location, and linked files are excluded.
+Use the adapter's rules to find the search directory, match file names to the bound ID and identify
+which files belong to the session alongside the main log. Pick the largest matching main log and
+break ties in a stable order by name to resolve matching copies consistently. Check files when you
+list them and again when you open them because a path can change between checks. Accept only safe
+relative names under the agent home and regular files without additional hard links. Allow a symlink
+for the home itself. Require directories beneath the home to resolve to their expected location and
+exclude linked files.
 
-Claude's subagent files contribute conversation rows. Its permitted tool-result files can fill in a
-preview when the file appears in the same listing, and the preview remains when the file is missing.
-An export takes the selected files as raw bytes and preserves their relative names. Codex supplies a
-main log, including when the selected copy is archived or compressed.
+Read conversation rows from Claude's subagent files. Fill in a tool-result preview only when the
+same listing contains the permitted file. Keep the preview if the file is missing. Export the raw
+bytes of the selected files and preserve their relative names. Use the Codex main log even when the
+selected copy is archived or compressed.
 
 ## Transcript pages
 
-`session.read` gives the summary view for adapters with a summary parser. To read a recorded path
-through a remote provider, the daemon checks the target first. The daemon opens a recorded path
-locally when it finds no remote provider. The summary cursor names that path and a byte offset. A
-changed path or a file shorter than the offset starts the read over. The cursor supplies a position
-in the daemon's chosen file, so a path in the cursor cannot select a file.
+Use `session.read` for adapters with a summary parser. The daemon checks the target before reading
+the recorded path through a remote provider. The daemon opens the recorded path locally when it
+finds no remote provider. The summary cursor contains that path and a byte offset. Restart the read
+if the path changes or the file is shorter than the offset. Use the cursor to find the position in
+the file the daemon chose. Never use the cursor's path to select a file.
 
-When reading files, `session.readFull` reads the main log first and then the subagent logs,
-preserving the order of rows within each thread. Keep a byte offset per log so reading one thread
-leaves the others' positions intact. If a log shrinks past its offset, read that log from the start.
-Full reads mark `.zst` logs and oversized lines as omitted and can mark logs beyond the cursor's
-tracking limit as omitted on the first page. Pi reads the root conversation from the daemon's
+In the file reader for `session.readFull`, read the main log first, then the subagent logs. Preserve
+the order of rows within each thread. Keep a byte offset per log so reading one thread leaves the
+others' positions intact. If a log shrinks past its offset, read that log from the start. In a full
+read, mark `.zst` logs and oversized lines as omitted. On the first page, the daemon can mark logs
+beyond the cursor's tracking limit as omitted. Pi reads the root conversation from the daemon's
 durable store by atc session ID, even if the execution host is gone. The daemon checks that the pi
-worker still owns the current turn before serving the worker's store calls. A pi cursor counts
-returned rows in the stored conversation, so keep the order of previously returned rows stable as
-the store adds entries.
+worker still owns the current turn before serving the worker's store calls. The pi cursor stores a
+count of returned rows, so keep those rows in the same order as the store adds entries.
 
-Both file readers defer an unfinished trailing line that fits in a read window. The full reader
-keeps the starting offset even for a longer unfinished line, so it can report the omission when the
-line is complete. After the first row, the reader stops before adding a row that would exceed the
-page budget. Full rows that need cutting carry a truncation mark. Pi uses that mark for an aborted
-assistant answer, so a later attempt's answer can follow as a separate row. A file page can report
-`more` when it hits its row limit exactly at the end, so a continuation can return an empty page.
-Keep the returned cursor if the caller wants to read later appends. A pi page computes `more` from
-the remaining rows.
+In both file readers, defer an unfinished trailing line that fits in a read window. In the full
+reader, keep the starting offset even for a longer unfinished line so you can report the omission
+when the line is complete. After the first row, stop before adding a row that would exceed the page
+budget. Mark rows you truncate in a full read. Pi uses that mark for an aborted assistant answer so
+a later attempt's answer can follow as a separate row. A file reader can return `more` when it hits
+the row limit exactly at the end, so a continuation can return an empty page. Keep the returned
+cursor to read rows appended later. For a pi page, compute `more` from the remaining rows.
 
 ## Export snapshots
 
-`session.export` fixes the byte count of each file from the listing, so later appends stay out of
-the archive. The daemon fails the export if it cannot read the listed bytes of a file. After the
-daemon builds the gzip-compressed tar archive, it serves base64 chunks from that copy until the
-cursor is null. A continuation needs the daemon's snapshot and access to the session. It can serve
+In `session.export`, use each file's byte count from the listing so later appends stay out of the
+archive. Fail the export if you cannot read the listed bytes of a file. After the daemon builds the
+gzip-compressed tar archive, it serves base64 chunks from that copy until the cursor is null. To
+continue an export, require the daemon's snapshot and access to the session. The daemon can serve
 the next chunk while the execution host is unavailable.
 
 The daemon rejects exports that exceed limits on bytes read, archive size, concurrent builds per
-caller or total retained snapshot size. It admits finished archives one at a time so concurrent
-builds cannot both spend the same space. A successful replacement leaves one snapshot per caller and
-session. A replacement that exceeds the storage quota leaves the earlier snapshot readable if it has
-not expired. The daemon expires snapshots based on the last read and releases their space when it
-sweeps them.
+caller or total retained snapshot size. Accept finished archives one at a time so concurrent builds
+cannot both use the same space. Keep one snapshot per caller and session after a successful
+replacement. If the replacement exceeds the storage quota and the earlier snapshot is still valid,
+keep the earlier snapshot readable. The daemon expires snapshots based on when the caller last read
+them and frees their space when it removes them.
 
 ## Access to transcript data
 
 `atc_transcript_read` sends summary requests to `session.read` and full requests to
 `session.readFull`. `atc_session_export` uses `session.export`. For fleet calls and session grants,
-the summary uses `read`, while full reads and exports require `transcript` because the log can carry
-whatever the agent read or printed. When the daemon scopes a request to a named principal, it
-restricts full reads and exports to sessions that principal spawned. It checks session access before
+require `read` for summaries. Require `transcript` for full reads and exports because the log can
+contain whatever the agent read or printed. When the daemon scopes a request to a named principal,
+allow full reads and exports only for sessions that principal spawned. Check session access before
 reading and again before returning data. The fleet router can withhold a result when the token loses
 its scope during the call. The gateway routes by atc session ID and passes transcript rows, archive
 data and cursors through unchanged.
 
 The daemon signs full-read and export cursors for one operation, session, caller and daemon run. The
-full cursor keeps offsets under hashed log names or a row count for pi. The export cursor points
-into one retained archive. Keep authority checks on continuation calls because a valid signature
-proves where to resume and access can change after the cursor was issued.
+full-read cursor stores offsets under hashed log names or a row count for pi. The export cursor
+stores a position in one retained archive. Check access again on continuation calls. A valid
+signature proves where to resume, and access can change after the daemon issues the cursor.
 
 The daemon reports a failed session lookup as `no_such_session` and a missing reader or missing log
-rules as `unsupported`. A supported read can return an empty page while the log is absent. A new
-export with log rules but no log returns `unsupported_operation` with `no_log`. Size and capacity
-refusals use the same error code with a different problem. Cursor validation returns `bad_args` for
-invalid cursors, including one for an expired or replaced archive. Keep raw host errors out of
+rules as `unsupported`. A supported read can return an empty page while the log is missing. If a new
+export has log rules but no log, return `unsupported_operation` with `no_log`. Use the same error
+code with a different problem when an export exceeds a size or capacity limit. Return `bad_args` for
+an invalid cursor, including one for an expired or replaced archive. Keep raw host errors out of
 full-read and export replies.
