@@ -3,9 +3,11 @@ import type { EntryRecord } from '@earendil-works/pi-durable';
 import { AssistantEntry, ToolResultEntry, UserEntry } from '@earendil-works/pi-durable';
 import { match } from 'ts-pattern';
 
+type StoredEntry = Pick<EntryRecord, 'kind' | 'model'>;
+
 // The rows of a pi conversation's entries: its prompts, answers and tool results. A reset or a
 // compaction also carries a user message, so each entry is matched by its kind, never its role.
-export function collectPiTranscriptRows(entries: readonly EntryRecord[]): FullTranscriptRow[] {
+export function collectPiTranscriptRows(entries: readonly StoredEntry[]): FullTranscriptRow[] {
   return entries.flatMap((entry) => {
     const row = buildEntryRow(entry);
 
@@ -15,10 +17,10 @@ export function collectPiTranscriptRows(entries: readonly EntryRecord[]): FullTr
 
 type Block = FullTranscriptRow['blocks'][number];
 
-function buildEntryRow(entry: EntryRecord): FullTranscriptRow | null {
+function buildEntryRow(entry: StoredEntry): FullTranscriptRow | null {
   const message = entry.model?.[0];
 
-  if (UserEntry.is(entry) && message?.role === 'user') {
+  if (entry.kind === UserEntry.kind && message?.role === 'user') {
     const blocks: Block[] =
       typeof message.content === 'string'
         ? [{ type: 'text', text: message.content }]
@@ -29,7 +31,7 @@ function buildEntryRow(entry: EntryRecord): FullTranscriptRow | null {
     return buildRow('user', message.timestamp, blocks, false);
   }
 
-  if (AssistantEntry.is(entry) && message?.role === 'assistant') {
+  if (entry.kind === AssistantEntry.kind && message?.role === 'assistant') {
     const blocks = message.content.map((part) =>
       match(part)
         .returnType<Block>()
@@ -48,7 +50,7 @@ function buildEntryRow(entry: EntryRecord): FullTranscriptRow | null {
     return buildRow('assistant', message.timestamp, blocks, message.stopReason === 'aborted');
   }
 
-  if (ToolResultEntry.is(entry) && message?.role === 'toolResult') {
+  if (entry.kind === ToolResultEntry.kind && message?.role === 'toolResult') {
     const text = message.content.flatMap((part) => (part.type === 'text' ? [part.text] : []));
 
     return buildRow(

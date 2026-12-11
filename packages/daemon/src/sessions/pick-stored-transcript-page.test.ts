@@ -12,7 +12,7 @@ test('it ends a page before the row that would pass its byte budget, and counts 
 
   const page = pickStoredTranscriptPage({ rows, start: 0, limit: 50, maxBytes: 1000 });
 
-  expect(page).toStrictEqual({ rows: [rows[0]], next: 1, more: true });
+  expect(page).toStrictEqual({ rows: rows.slice(0, 1), next: 1, more: true });
 });
 
 test('it returns at least one row however large, cut to fit one protocol line', () => {
