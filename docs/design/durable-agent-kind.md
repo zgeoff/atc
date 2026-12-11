@@ -39,8 +39,8 @@ flowchart LR
 | 2     | the storage route on the imp's session bridge, and a bridge for `startProcess` on the imp |
 | 3     | the transcript read from the store                                                        |
 
-All three parts are built: atc runs `pi` sessions on the local target and on imp targets, and
-reads each session's transcript from its store.
+All three parts are built: atc runs `pi` sessions on the local target and on imp targets, and reads
+each session's transcript from its store.
 
 ## Contracts
 
