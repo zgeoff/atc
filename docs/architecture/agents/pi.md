@@ -84,9 +84,10 @@ the host before it prints `end`, so the stopped request's tokens count on no tur
 
 The daemon keeps one SQLite file per session, at `pi/<session>/store.sqlite` in the state directory,
 opened through pi-durable's `SqliteStorage` over `bun:sqlite`. No process on a target opens the
-file. A forget deletes the session's `pi/<session>/` folder, which erases the conversation whole.
-The daemon closes a store that has had no connection for a while, and opens it again on the next
-hello.
+file. A forget deletes the session's `pi/<session>/` folder, which erases the conversation whole. A
+folder that fails to go is logged, and the forget still succeeds, as for the session's
+[state folder](../daemon/fleet-and-restore.md). The daemon closes a store that has had no connection
+for a while, and opens it again on the next hello.
 
 The host reaches its store over the daemon's reporter socket. The socket routes each connection by
 its first line, so a connection whose first line is the storage hello reaches the storage server,
