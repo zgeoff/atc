@@ -35,7 +35,7 @@ export async function setupGuest(deps: GuestSetupDeps, guest: GuestSetup): Promi
   await provider.prepareHost({
     host: hostKey,
     daemonID: deps.store.daemonID,
-    installATC: adapter.planGuestSpawn !== undefined,
+    installATC: adapter.planGuestSpawn !== undefined || adapter.headless?.usesBridge === true,
     log: deps.callbacks.log,
     isIdle: () => deps.harnesses.isHostIdle(hostKey, target),
     timer,

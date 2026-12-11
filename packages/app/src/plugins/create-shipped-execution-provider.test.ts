@@ -1,21 +1,28 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { LOCAL_TARGET } from '@atc/config';
+import { buildMockAgentEntry } from '@atc/config/test-utils/build-mock-agent-entry';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { getRecords } from '@atc/core/test-utils/get-records';
+import { getString } from '@atc/core/test-utils/get-string';
 import { readJSONRecord } from '@atc/core/test-utils/read-json-record';
+import { writeStubProgram } from '@atc/core/test-utils/write-stub-program';
 import { buildExecutionTargets } from '@atc/daemon';
 import { buildStubBrokeredAgentAdapter } from '@atc/daemon/test-utils/build-stub-brokered-agent-adapter';
 import type { TestDaemonConfig } from '@atc/daemon/test-utils/start-test-daemon';
-import { IMP_PLUGIN, createImpProvider } from '@atc/execution-imp';
+import { IMP_PLUGIN, buildReporterSocketBase, createImpProvider } from '@atc/execution-imp';
 import { createStubImpPort } from '@atc/execution-imp/test-utils/create-stub-imp-port';
 import { getOnlyImpName } from '@atc/execution-imp/test-utils/get-only-imp-name';
 import { LOCAL_PTY_PLUGIN, createLocalPTYProvider } from '@atc/execution-local';
 import { createStubExecutionProvider } from '@atc/execution-local/test-utils/create-stub-execution-provider';
 import { ID_RULES, collectUnruledIDPaths } from '@atc/gateway';
 import { createStubEchoClaude } from '@atc/harness-claude/test-utils/create-stub-echo-claude';
+import { createPiAdapter } from '@atc/harness-pi';
+import { PI_DURABLE_VERSION, createPiSessionStore } from '@atc/harness-pi/store';
+import { createStubPiHost } from '@atc/harness-pi/test-utils/create-stub-pi-host';
+import type { StubPiStep } from '@atc/harness-pi/test-utils/create-stub-pi-host';
 import { createTransportCaller, runTool } from '@atc/mcp';
 import { createTestFleetClient } from '@atc/mcp/test-utils/create-test-fleet-client';
 import { getHostCredentials } from '@atc/plugin-api';
@@ -23,6 +30,7 @@ import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-age
 import { buildMockAuthProfile } from '@atc/plugin-api/test-utils/build-mock-auth-profile';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
 import { createDaemonClient } from '@atc/protocol/client';
+import { openBridgeLineSocket } from '@atc/protocol/session';
 import { buildTargetIdentity, createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { toSessionID } from '@atcx/contract';
@@ -45,16 +53,21 @@ function setupTest() {
     guestDir: string,
     settings: Omit<NonNullable<Parameters<typeof createImpProvider>[2]>, 'version'> & {
       readonly rebindChangedAuth?: boolean;
+      readonly guestATC?: string;
     } = {},
   ) => {
-    const { rebindChangedAuth, ...runtime } = settings;
+    const { rebindChangedAuth, guestATC, ...runtime } = settings;
 
     const plugin = {
       ...IMP_PLUGIN,
       create: (_config: unknown, host: Parameters<typeof IMP_PLUGIN.create>[1]) =>
         createImpProvider(
           port,
-          { guestDir, ...(rebindChangedAuth === undefined ? {} : { rebindChangedAuth }) },
+          {
+            guestDir,
+            ...(rebindChangedAuth === undefined ? {} : { rebindChangedAuth }),
+            ...(guestATC === undefined ? {} : { guestATC }),
+          },
           { ...runtime, version: host.version },
         ),
     };
@@ -106,9 +119,92 @@ function setupTest() {
       },
     });
 
+  // A daemon whose pi agent runs on the imp target alone. The image's atc prints the daemon's
+  // version, and runs the stand-in pi host, with a scripted model, for `pi-host`.
+  const startPiDaemon = async (turns: Readonly<Record<number, readonly StubPiStep[]>>) => {
+    const stateDir = createTempDir('atc-pi-imp-state-').path;
+    const host = createStubPiHost(stateDir, turns);
+    const store = createPiSessionStore({ stateDir, idleMs: 60_000 });
+    const [runtime = '', hostScript = ''] = host.atcArgv;
+
+    const guestATC = writeStubProgram(
+      createTempDir('atc-pi-imp-bin-').path,
+      'atc',
+      [
+        '#!/bin/sh',
+        'if [ "$1" = --version ]; then echo 1.0.0; exit 0; fi',
+        `if [ "$1" = pi-host ]; then shift; exec "${runtime}" "${hostScript}" "$@"; fi`,
+        'exit 1',
+        '',
+      ].join('\n'),
+    );
+
+    const daemon = await startTestDaemon({
+      prefix: 'atc-pi-imp-',
+      options: (paths) => ({
+        adapter: createPiAdapter(
+          buildMockAgentEntry({
+            id: 'pi',
+            kind: 'pi',
+            args: [...host.args],
+            model: 'anthropic/claude-test',
+          }),
+          ['atc'],
+        ),
+        sessionStores: [store],
+        targets: [
+          createImpTarget(paths.directory, 'box', join(paths.directory, 'g'), {
+            guestATC,
+            atcBinary: null,
+            reconnectDelaysMs: [0, 0, 0],
+          }),
+        ],
+        defaultTarget: 'box',
+      }),
+    });
+
+    return {
+      daemon,
+      port,
+      getStoreFile: (session: string) => join(stateDir, 'pi', session, 'store.sqlite'),
+      getBridgeSocket: (session: string) =>
+        `${buildReporterSocketBase(join(daemon.directory, 'g'), session)}.sock`,
+      spawn: async (prompt: string) => {
+        const spawned = await daemon.client.sendRequest('session.spawn', {
+          cwd: daemon.directory,
+          agent: 'pi',
+          mode: 'headless',
+          prompt,
+        });
+
+        return getString(getRecord(spawned, 'session'), 'id');
+      },
+      submit: (session: string, text: string) =>
+        daemon.client.sendRequest('session.submit', { session, text }),
+      readTurn: (session: string, turn: number) =>
+        waitFor(async () => {
+          const answer = await daemon.client.sendRequest('session.get', { session, turn });
+
+          expect(getRecord(answer, 'turn')['state']).toBe('ended');
+
+          return getRecord(answer, 'turn')['end'];
+        }),
+      readConversation: async (session: string) => {
+        const answer = await daemon.client.sendRequest('session.get', { session });
+
+        return getRecord(answer, 'session')['agentSessionID'];
+      },
+      waitForHang: (turn: number) =>
+        waitFor(() => {
+          expect(host.probeHang(turn)).toBeTrue();
+        }),
+    };
+  };
+
   return {
     port,
     createImpTarget,
+    startPiDaemon,
     boxIdentity: buildTargetIdentity('imp', {}, IMP_PLUGIN.identity),
     startDaemon,
     startProviderDaemon: <const Config extends TestDaemonConfig>(config: Config) =>
@@ -2539,4 +2635,113 @@ test('it has a gateway rule for every id in a session.get answer of a session wi
 
   expect(host['id']).toMatch(/^[\da-f]{8}-/u);
   expect(collectUnruledIDPaths(got, ID_RULES['session.get'] ?? new Map())).toStrictEqual([]);
+});
+
+test("it runs a pi turn on an imp target against the store on the daemon's machine", async () => {
+  const ctx = await setupTest().startPiDaemon({
+    1: [
+      { tool: 'bash', args: { command: 'echo written >> notes.txt' } },
+      { text: 'The notes are written.' },
+    ],
+  });
+
+  const session = await ctx.spawn('Write the notes.');
+  const end = await ctx.readTurn(session, 1);
+
+  expect({
+    end,
+    notes: readFileSync(join(ctx.daemon.directory, 'notes.txt'), 'utf8'),
+    store: existsSync(ctx.getStoreFile(session)),
+  }).toStrictEqual({
+    end: expect.objectContaining({ kind: 'result', result: 'The notes are written.' }),
+    notes: 'written\n',
+    store: true,
+  });
+});
+
+test("it refuses a stale turn's storage hello on an imp's session bridge with stale_turn", async () => {
+  const ctx = await setupTest().startPiDaemon({
+    1: [{ text: 'The notes are written.' }],
+    2: [{ hang: true }],
+  });
+
+  const session = await ctx.spawn('Write the notes.');
+
+  await ctx.readTurn(session, 1);
+  await ctx.submit(session, 'Count the notes.');
+  await ctx.waitForHang(2);
+
+  const lines: string[] = [];
+
+  const socket = await openBridgeLineSocket(ctx.getBridgeSocket(session), (line) => {
+    lines.push(line);
+  });
+
+  socket.writeLine(
+    JSON.stringify({
+      kind: 'pi-storage',
+      session,
+      turn: 1,
+      token: 'an-old-token',
+      piDurable: PI_DURABLE_VERSION,
+    }),
+  );
+
+  await socket.closed;
+
+  expect(lines.map((line): unknown => JSON.parse(line))).toStrictEqual([
+    { kind: 'pi-storage-refused', reason: 'stale_turn' },
+  ]);
+});
+
+test('it carries on a pi conversation on an imp target after the imp cold-boots', async () => {
+  const ctx = await setupTest().startPiDaemon({
+    1: [{ tool: 'bash', args: { command: 'echo written >> notes.txt' } }, { exit: 1 }],
+    2: [{ text: 'The notes are written.' }, { text: 'The notes hold one line.' }],
+  });
+
+  const session = await ctx.spawn('Write the notes.');
+
+  await ctx.readTurn(session, 1);
+
+  const conversation = await ctx.readConversation(session);
+
+  ctx.port.bootImpCold(getOnlyImpName(ctx.port), 'watchdog');
+
+  await ctx.submit(session, 'Count the lines of the notes.');
+
+  const next = await ctx.readTurn(session, 2);
+
+  expect({ next, conversation: await ctx.readConversation(session) }).toStrictEqual({
+    next: expect.objectContaining({ kind: 'result', result: 'The notes hold one line.' }),
+    conversation,
+  });
+});
+
+test('it carries on a pi conversation on a new imp after the old one is destroyed', async () => {
+  const ctx = await setupTest().startPiDaemon({
+    1: [{ tool: 'bash', args: { command: 'echo written >> notes.txt' } }, { exit: 1 }],
+    2: [{ text: 'The notes are written.' }, { text: 'The notes hold one line.' }],
+  });
+
+  const session = await ctx.spawn('Write the notes.');
+
+  await ctx.readTurn(session, 1);
+
+  const conversation = await ctx.readConversation(session);
+
+  await ctx.port.destroyImp(getOnlyImpName(ctx.port));
+  await ctx.submit(session, 'Count the lines of the notes.');
+
+  const next = await ctx.readTurn(session, 2);
+
+  expect({
+    next,
+    conversation: await ctx.readConversation(session),
+    created: ctx.port.calls.filter((call) => call.startsWith('imps.create ')).length,
+  }).toStrictEqual({
+    next: expect.objectContaining({ kind: 'result', result: 'The notes hold one line.' }),
+    conversation,
+    created: 2,
+  });
 });

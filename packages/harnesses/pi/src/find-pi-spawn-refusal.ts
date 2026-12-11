@@ -11,12 +11,12 @@ export function findPiSpawnRefusal(
   entry: Pick<AgentEntry, 'id' | 'auth' | 'apiKeyHelper'>,
   overrides: SpawnOverrides | undefined,
 ): AtcError | null {
-  // A pi turn runs only on the daemon's own machine, which reaches no credential broker, so an
-  // entry that signs in only through `auth` has no key there.
+  // A pi host takes no credential from a broker, so an entry that signs in only through `auth` has
+  // no key on any target.
   if (entry.auth !== undefined && entry.apiKeyHelper === undefined) {
     return new AtcError(
       'auth_target_unsupported',
-      `agent '${entry.id}' takes its key only from a credential broker through auth, and a pi session runs only on the local target, which reaches none: set apiKeyHelper on the entry`,
+      `agent '${entry.id}' takes its key only from a credential broker through auth, and a pi session takes no key from a broker: set apiKeyHelper on the entry`,
       { agent: entry.id, problem: 'broker_required' },
     );
   }

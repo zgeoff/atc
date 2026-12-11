@@ -302,8 +302,8 @@ export interface HeadlessCapability {
   // A reader per turn, since it keeps what the turn's earlier lines said.
   readonly createTurnReader: (request: TurnRequest) => TurnReader;
 
-  // true when the turn's process reaches the daemon over the session bridge, as a pi host does for
-  // its store.
+  // true when the turn's process is atc's own and reaches the daemon over the session bridge, as a
+  // pi host does for its store, so a remote host gets atc in its guest.
   readonly usesBridge?: boolean;
 }
 
