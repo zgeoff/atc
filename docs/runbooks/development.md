@@ -61,6 +61,12 @@ stopped leaves its directory and processes behind, and the next run removes them
 persists across runs, set `HOME` and `XDG_RUNTIME_DIR` to a directory of your own instead. The agent
 CLIs read their own config from that home, so sign in to an agent there before you spawn it.
 
+To try a branch with your own keybindings and sources, run `bun run try` from its worktree. It runs
+the TUI in the same throwaway home, with a copy of your `~/.config/atc/config.json` minus its
+`daemons` entries, which run an installed release, and it keeps your `gh` sign-in so the GitHub
+source lists your repositories. Pass `--config <path>` to use another config, and pass atc's own
+arguments after `--`, such as `bun run try -- daemon`.
+
 Run from source, atc loads a `.env` file from its working directory, as Bun does by default. A
 release binary never reads one.
 

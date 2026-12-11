@@ -39,6 +39,7 @@
         "@zgeoff/format-codemod": "catalog:",
         "@zgeoff/oxlint-config": "catalog:",
         "@zgeoff/rig": "catalog:",
+        "@zgeoff/std": "catalog:",
         "@zgeoff/storyboard": "catalog:",
         "@zgeoff/testing": "catalog:",
         "bun-pty": "catalog:",
