@@ -51,7 +51,7 @@ flowchart LR
     Preflight -->|Ready| Stop["Stop old daemon"]
     Stop --> Start["Start replacement"]
     Start --> Check["Verify replacement handshake"]
-    Check --> Report["Check fleet recovery"]
+    Check --> Report["Request fleet restore and check the result"]
 ```
 
 The daemon holds a lock for its state directory and refuses a second daemon with `daemon_locked` if

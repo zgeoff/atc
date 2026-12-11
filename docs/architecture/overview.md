@@ -97,8 +97,8 @@ The daemon keeps queued messages in its inbox so it can deliver them after recov
 The daemon records each workspace checkout so it can verify the checkout before removing it. See
 [workspaces](execution/workspaces.md).
 
-The daemon records guest credential bindings so it can block a launch while the guest still holds
-grants. See [runtime credentials](access/runtime-credentials.md).
+The daemon blocks unbrokered launches while a guest has a recorded credential binding, even if the
+agent drops brokered auth. See [runtime credentials](access/runtime-credentials.md).
 
 You can use a session record to locate a transcript on its execution host. For pi, the daemon can
 read the conversation from its own store while the host is unavailable. See

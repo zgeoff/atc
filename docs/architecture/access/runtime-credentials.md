@@ -48,8 +48,7 @@ routes and refuses per-guest revoke and rebind requests for those targets.
 ```mermaid
 flowchart LR
     Attempt["Record provisioning attempt"] --> Create["Create guest"]
-    Create --> Grants["Record intended grants"]
-    Grants --> Add["Add grants"]
+    Create --> Add["Record each grant before adding it"]
     Add --> Setup["Finish initial session setup"]
     Setup --> Ready["Mark binding ready"]
     Add -->|Grant fails| Rollback["Roll back provisioning"]
