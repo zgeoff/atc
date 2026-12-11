@@ -24,8 +24,8 @@ function buildEntryRow(entry: StoredEntry): FullTranscriptRow | null {
     const blocks: Block[] =
       typeof message.content === 'string'
         ? [{ type: 'text', text: message.content }]
-        : message.content.flatMap((part) =>
-            part.type === 'text' ? [{ type: 'text', text: part.text }] : [],
+        : message.content.map((part) =>
+            part.type === 'text' ? { type: 'text', text: part.text } : buildImageBlock(part.data),
           );
 
     return buildRow('user', message.timestamp, blocks, false);
@@ -53,6 +53,10 @@ function buildEntryRow(entry: StoredEntry): FullTranscriptRow | null {
   if (entry.kind === ToolResultEntry.kind && message?.role === 'toolResult') {
     const text = message.content.flatMap((part) => (part.type === 'text' ? [part.text] : []));
 
+    const images = message.content.flatMap((part) =>
+      part.type === 'image' ? [buildImageBlock(part.data)] : [],
+    );
+
     return buildRow(
       'user',
       message.timestamp,
@@ -63,12 +67,18 @@ function buildEntryRow(entry: StoredEntry): FullTranscriptRow | null {
           text: text.join('\n'),
           isError: message.isError,
         },
+        ...images,
       ],
       false,
     );
   }
 
   return null;
+}
+
+// A row carries no image, so an image reads as an omitted part that names its size.
+function buildImageBlock(base64: string): Block {
+  return { type: 'omitted', bytes: Buffer.byteLength(base64, 'base64') };
 }
 
 function buildRow(

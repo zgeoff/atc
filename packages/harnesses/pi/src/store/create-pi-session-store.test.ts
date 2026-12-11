@@ -356,3 +356,16 @@ test('it reads no rows for a session with no store, and makes no store for it', 
     made: false,
   });
 });
+
+test('it reads no rows for a session whose host opened the store and left before its first prompt', async () => {
+  const ctx = await setupTest();
+  const host = await ctx.connect({});
+
+  await waitFor(() => {
+    expect(host.lines).toStrictEqual(['{"kind":"pi-storage-welcome"}']);
+  });
+
+  const rows = await ctx.store.readTranscript(toSessionID('s_pi'));
+
+  expect(rows).toStrictEqual([]);
+});

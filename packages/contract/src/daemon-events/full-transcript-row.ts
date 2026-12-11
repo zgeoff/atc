@@ -18,7 +18,8 @@ export const FULL_TRANSCRIPT_BLOCK_SCHEMA = z.discriminatedUnion('type', [
     isError: z.boolean(),
   }),
 
-  // A log line the read could not return in full: its bytes are in the log export.
+  // A part the read could not return: a log line too long, whose bytes are in the log export, or
+  // an image.
   z.object({ type: z.literal('omitted'), bytes: z.number() }),
 ]);
 

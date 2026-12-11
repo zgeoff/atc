@@ -207,6 +207,12 @@ async function readRootEntries(storage: SqliteStorage): Promise<EntryRecord[]> {
   const entries: EntryRecord[] = [];
   let cursor: Cursor | undefined;
 
+  // A host that left before its first prompt leaves a store with no root conversation, and the
+  // scan refuses an unknown conversation.
+  if ((await storage.conversation(ROOT_CONVERSATION_ID, BACKGROUND_CONTEXT)) === undefined) {
+    return entries;
+  }
+
   do {
     const page = await storage.scanEntries(
       { conversationId: ROOT_CONVERSATION_ID, order: 'ascending' },

@@ -15,7 +15,7 @@ test.each([
   expect(collectPiTranscriptRows([{ kind, model: [message] }])).toStrictEqual([]);
 });
 
-test('it reads the text parts of a prompt and leaves out its images', () => {
+test('it reads the text parts of a prompt and each image as an omitted part of its size', () => {
   const rows = collectPiTranscriptRows([
     {
       kind: 'pi.user',
@@ -37,7 +37,49 @@ test('it reads the text parts of a prompt and leaves out its images', () => {
       thread: 'main',
       role: 'user',
       at: 7,
-      blocks: [{ type: 'text', text: 'Read the chart.' }],
+      blocks: [
+        { type: 'text', text: 'Read the chart.' },
+        { type: 'omitted', bytes: 2 },
+      ],
+      truncated: false,
+    },
+  ]);
+});
+
+test('it reads the text of a tool result and each image as an omitted part of its size', () => {
+  const rows = collectPiTranscriptRows([
+    {
+      kind: 'pi.tool-result',
+      model: [
+        {
+          role: 'toolResult',
+          toolCallId: 'call-1',
+          toolName: 'read',
+          content: [
+            { type: 'text', text: 'Read image file [image/png].' },
+            { type: 'image', data: 'aGVsbG8=', mimeType: 'image/png' },
+          ],
+          isError: false,
+          timestamp: 9,
+        },
+      ],
+    },
+  ]);
+
+  expect(rows).toStrictEqual([
+    {
+      thread: 'main',
+      role: 'user',
+      at: 9,
+      blocks: [
+        {
+          type: 'tool_result',
+          toolUseID: 'call-1',
+          text: 'Read image file [image/png].',
+          isError: false,
+        },
+        { type: 'omitted', bytes: 5 },
+      ],
       truncated: false,
     },
   ]);
