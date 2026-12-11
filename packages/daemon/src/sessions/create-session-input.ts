@@ -25,6 +25,7 @@ interface SessionInputDeps {
     | 'findProvider'
     | 'requireExecution'
     | 'findExecutionRefusal'
+    | 'reopenHeadless'
     | 'log'
   >;
   readonly clock: Pick<Clock, 'now' | 'schedule'>;
@@ -76,15 +77,18 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
   const menuTiming = deps.menuTiming;
   const turns = deps.turns;
 
-  // A headless session runs each line as a turn of its own, queued behind the running one.
+  // A headless session runs each line as a turn of its own, queued behind the running one. A
+  // stopped one takes the line too, as the next turn of the work the stop kept.
   const requireHeadlessTurn = (session: Session): 'ok' | 'dead' => {
     manager.requireExecution(session, 'headless');
 
-    if (session.state === 'exited') {
+    if (session.state === 'exited' && session.keptHeadless !== true) {
       return 'dead';
     }
 
     requireSessionPluginDirs(manager, session, manager.findSessionAdapter(session));
+
+    manager.reopenHeadless(session.id);
 
     return 'ok';
   };

@@ -3636,6 +3636,26 @@ test('it ends a pi turn that a stop cuts as stopped', async () => {
   });
 });
 
+test('it runs the next pi turn after a stop, which aborts the run the stop cut', async () => {
+  const ctx = await setupTest().startPiDaemon({
+    1: [{ hang: true }],
+    2: [{ text: 'The notes are counted.' }],
+  });
+
+  const session = await ctx.spawn('Write the notes.');
+
+  await ctx.waitForHang(1);
+  await ctx.daemon.client.sendRequest('session.kill', { session, stopOnly: true });
+  await ctx.readTurn(session, 1);
+  await ctx.submit(session, 'Count the notes.');
+
+  const next = await ctx.readTurn(session, 2);
+
+  expect(next).toStrictEqual(
+    expect.objectContaining({ kind: 'result', result: 'The notes are counted.' }),
+  );
+});
+
 test("it deletes a pi session's store folder when a kill forgets the session", async () => {
   const ctx = await setupTest().startPiDaemon({ 1: [{ text: 'Done.' }] });
   const session = await ctx.spawn('Write the notes.');

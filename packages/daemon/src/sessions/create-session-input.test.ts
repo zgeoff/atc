@@ -191,6 +191,60 @@ test('it starts a headless turn with the input as its prompt', async () => {
   });
 });
 
+test('it starts the next turn of a stopped headless session from its line, and lists it as running again', async () => {
+  const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  session.agentSessionID = toAgentSessionID('a-1');
+
+  ctx.manager.yankHeadless(session.id);
+
+  await ctx.manager.kill(session.id, true);
+
+  const written = await ctx.input.writeSessionLine(session.id, 'count the notes', null);
+
+  expect(written).toStrictEqual({ turn: 1 });
+
+  expect({ state: session.state, desired: session.desired }).toStrictEqual({
+    state: 'done',
+    desired: 'run',
+  });
+
+  await waitFor(() => {
+    expect(ctx.startTurn).toHaveBeenCalledExactlyOnceWith(
+      session.id,
+      1,
+      'count the notes',
+      expect.any(Function),
+    );
+  });
+});
+
+test('it starts a turn for a headless session that a restart cut before its agent reported a conversation', async () => {
+  const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
+
+  const session = ctx.manager.restore({
+    sessionID: toSessionID('s-first'),
+    name: 'worker',
+    cwd: ctx.directory,
+    agent: 'claude',
+    target: 'local',
+    targetIdentity: 'local-pty:test',
+    mode: 'headless',
+  });
+
+  const written = await ctx.input.writeSessionLine(session.id, 'write the notes', null);
+
+  expect(written).toStrictEqual({ turn: 1 });
+});
+
 test('it queues input for a headless session behind its running turn', async () => {
   const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
 
