@@ -45,7 +45,7 @@ const event = DAEMON_EVENT_SCHEMA.parse({
 - **Gateway API.** Use `FLEET_CONTRACT` for the gateway's typed `/rpc` API. To open daemon or
   gateway connections, use [`@atcx/client`](../client/README.md).
 - **Schemas.** Use `DAEMON_EVENT_SCHEMA` for events, `PUBLISHED_RECORD_SCHEMA` for session records,
-  and `CONFIG_FILE_SCHEMA` for [atc configuration](../../docs/guides/configuration.md).
+  and [`CONFIG_FILE_SCHEMA`](./src/config/config-file-schema.ts) for atc configuration.
 - **Lightweight imports.** Import session environment variable names, state paths, and error codes
   from `@atcx/contract/light` to avoid loading the request schemas.
 - **Clone mirror.** Implement `cloneMirrorContract` from `@atcx/contract/clone-mirror` on the Unix

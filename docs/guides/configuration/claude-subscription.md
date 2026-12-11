@@ -18,7 +18,7 @@ and checks it on later launches.
 3. Include `claude-setup-token` in the target's impd token's `--grantable` list so the daemon can
    grant the imp access to the secret. See
    [Granting secrets](https://github.com/zgeoff/impz/blob/main/docs/guides/tokens.md#granting-secrets).
-4. In the daemon's [atc config](../configuration.md), add the profile for the secret and select it
+4. Add a profile for the secret to `~/.config/atc/config.json` on the daemon host and select it
    in the Claude entry. Keep any other profiles the entry uses.
 
    ```json

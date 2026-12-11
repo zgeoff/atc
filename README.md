@@ -12,7 +12,7 @@
   <p>
     <a href="./docs/README.md">Documentation</a> •
     <a href="./docs/guides/using-atc.md">Using atc</a> •
-    <a href="./docs/guides/configuration.md">Configuration</a>
+    <a href="./docs/README.md#configuration">Configuration</a>
   </p>
 </div>
 
@@ -35,8 +35,7 @@ curl -fsSL https://raw.githubusercontent.com/zgeoff/atc/main/install.sh | sh
 ```
 
 atc needs `claude`, `codex` or `grok` on your PATH, and Codex and Grok need
-[atc's hooks](./docs/guides/using-atc.md#grok-and-codex-hooks). The
-[install guide](./docs/guides/install.md) shows the other ways to install.
+[atc's hooks](./docs/guides/using-atc.md#grok-and-codex-hooks).
 
 ## Usage
 
@@ -129,7 +128,7 @@ for await (const event of cloud.events()) {
 - **Workspaces:** Spawn a session on a [fresh clone](./docs/guides/configuration/workspaces.md) of
   any branch. Forget the session and atc cleans up after itself.
 - **Scoped access:** Each client sees only the
-  [targets you grant it](./docs/guides/configuration/principals.md), with granular scopes.
+  [targets you grant it](./docs/guides/remote-mcp.md#grant-connector-access-to-targets), with granular scopes.
 - **Brokered credentials:** On imps and sprites,
   [credentials](./docs/guides/configuration/brokered-credentials.md) are added to each request
   outside the VM, so your agent never holds them.
@@ -137,5 +136,5 @@ for await (const event of cloud.events()) {
 ## Documentation
 
 atc creates `~/.config/atc/config.json` on first run. Read the
-[configuration guide](./docs/guides/configuration.md) for each key, and [docs/](./docs/README.md)
-for how atc works, the guides and the runbooks.
+[configuration guides](./docs/README.md#configuration) for setup steps and the
+[documentation index](./docs/README.md) for architecture, guides and runbooks.

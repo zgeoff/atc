@@ -106,5 +106,5 @@
       }
     }
   ],
-  "ignorePatterns": [".claude/**", ".agents/skills/**", "docs/design/**", "mods/**"]
+  "ignorePatterns": [".claude/**", ".agents/skills/**", "mods/**"]
 }

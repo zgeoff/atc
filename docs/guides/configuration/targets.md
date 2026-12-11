@@ -9,7 +9,7 @@ follow the [Docker guide](./docker-targets.md) or the [Sprites guide](./sprites-
 1. Choose a name prefix for this target. On a shared impd, scope the daemon's token to that prefix.
    For example, use `harness-` as the prefix and `harness-*` as the token's imp pattern. Put the
    token in a file the daemon can read.
-2. Merge the example into the daemon's [`config.json`](../configuration.md). Substitute the impd URL
+2. Merge the example into `~/.config/atc/config.json` on the daemon host. Use your impd URL
    and the token file path. Keep the `local` entry and any other targets you use. Set
    `defaultTarget` to `local` to run sessions on the daemon's machine when you omit a target.
 
@@ -38,8 +38,8 @@ follow the [Docker guide](./docker-targets.md) or the [Sprites guide](./sprites-
 4. In atc, press `n`, choose an agent and a repository, and select `box` in the target picker.
    Finish [spawning the session](../using-atc.md#spawning-a-session). Check that the session starts
    on `box`. If `box` is missing from the picker, check the
-   [workspace destination](./workspaces.md). To let a remote client use the target, check its
-   [principal](./principals.md).
+   [workspace destination](./workspaces.md). If a remote client needs the target,
+   [grant the client access](../remote-mcp.md#grant-connector-access-to-targets).
 
 If you cannot start on `box`, check the daemon's startup log or `targetErrors` in `agents.list`. Fix
 the reported config problem and restart. If the token file is the problem, check that the daemon's

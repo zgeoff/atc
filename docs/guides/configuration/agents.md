@@ -31,7 +31,7 @@ profile with different defaults. Reload the daemon and start a session with the 
 
    If the daemon can't find the Claude, Codex, or Grok executable, set `bin` to its absolute path on
    the machine where the agent runs. For Grok or Codex terminal reports, follow the
-   [hook setup](./hooks.md).
+   [hook setup](../using-atc.md#grok-and-codex-hooks).
 
 3. [Reload](#reloading-without-a-restart) and start a session. Pick **Claude Review** in the
    [terminal UI](../using-atc.md#spawning-a-session), or pass `"agent": "claude-review"` in a spawn

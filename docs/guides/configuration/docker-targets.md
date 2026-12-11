@@ -11,8 +11,8 @@ to targets.
    image's user to one with a home directory. Check that Docker can find the tag you'll put in the
    config.
 
-2. Add the target to the daemon's [config file](../configuration.md). Merge the example into your
-   config and replace the image tag with yours. Keep your existing targets.
+2. Merge the example into `~/.config/atc/config.json` on the daemon host. Keep your existing
+   targets and use your image tag.
 
    ```json
    {
@@ -55,9 +55,9 @@ to targets.
 
    The command saves `claude-oauth-token` in the volume for the image's user to read.
 
-5. Restart the daemon to load the target. [Spawn a session](../using-atc.md#spawning-a-session)
-   with Claude, choose a repository, and select `box` when asked for the target. Check that Claude
-   answers a prompt.
+5. [Restart the daemon](../using-atc.md#restarting-the-daemon) to load the target. When you
+   [spawn a session](../using-atc.md#spawning-a-session), choose Claude, a repository and the
+   `box` target. Check that Claude answers a prompt.
 
    If atc reports a missing sign-in, check that you wrote the token to the configured volume on
    the right Engine and that the image's user can read it. If Claude rejects the token, repeat

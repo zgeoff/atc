@@ -6,7 +6,7 @@ or feed its live events to a script. If your script needs to catch up after a di
 
 ## Daemon hooks
 
-1. Add a `SessionAttached` hook to the `hooks` map in your [atc config](./configuration.md). Use
+1. Add a `SessionAttached` hook to the `hooks` map in `~/.config/atc/config.json`. Use
    this example to log attachments for sessions whose repo root or working directory is at or below
    `~/projects/cedar`.
 

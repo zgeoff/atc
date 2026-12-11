@@ -82,9 +82,9 @@ gateway. Give typed programs the same origin for calls to `/rpc`. See
 1. As the gateway user, run `atc-gateway clients add <client_name> --redirect-uri <redirect_uri>`
    with the same `--state-dir` you used to start the gateway. The command prints the OAuth client
    ID.
-2. Add that ID to [`principals`](./configuration/principals.md) on each daemon the connector needs
-   to use. Restart each daemon whose config you changed. Without that entry, the daemon refuses the
-   connector's requests.
+2. Add that ID to [`principals`](./remote-mcp.md#grant-connector-access-to-targets) on each daemon
+   the connector needs to use. Restart each daemon whose config you changed. Without that entry,
+   the daemon refuses the connector's requests.
 3. Run `atc-gateway passkeys enroll` with the same state directory. Follow
    [passkey enrollment](./remote-mcp.md#enrolling-a-passkey) using the gateway origin. If you lose
    every passkey, use `atc-gateway passkeys enroll --reset` in that state directory. See
@@ -117,9 +117,9 @@ gateway. Give typed programs the same origin for calls to `/rpc`. See
 2. Add `--service-token-file <path>` to the gateway's serve command. If the gateway is running,
    restart it. The gateway refuses to start if the file is invalid or its resource differs from the
    MCP URL.
-3. Add `service:<name>` to [`principals`](./configuration/principals.md) on each daemon the service
-   needs. Restart each daemon whose config you changed. Give the client both the gateway scope for
-   its call and the daemon's grant for the target.
+3. Add `service:<name>` to [`principals`](./remote-mcp.md#grant-connector-access-to-targets) on each
+   daemon the service needs. Restart each daemon whose config you changed. Give the client both
+   the gateway scope for its call and the daemon's grant for the target.
 4. If you use a fixed token, send it as `Authorization: Bearer <token>`. If you use a secret,
    exchange it for an access token. Send a form POST to `https://atc.example.com/oauth2/token` with
    `grant_type=client_credentials`. Use `Authorization: Basic` with the client ID and secret. If you
