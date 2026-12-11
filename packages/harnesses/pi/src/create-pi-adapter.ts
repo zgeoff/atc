@@ -13,8 +13,12 @@ export interface PiAdapter extends AgentAdapter {
 }
 
 // pi has no terminal: each turn runs the pi host under atc's own command, against the session's
-// store on the daemon's machine.
-export function createPiAdapter(entry: AgentEntry, atcArgv: readonly string[]): PiAdapter {
+// store on the daemon's machine, which also holds the transcript.
+export function createPiAdapter(
+  entry: AgentEntry,
+  atcArgv: readonly string[],
+  readTranscript?: AgentAdapter['readTranscript'],
+): PiAdapter {
   const defaults = buildAgentDefaults(entry, resolveHomeDir());
 
   return {
@@ -54,6 +58,8 @@ export function createPiAdapter(entry: AgentEntry, atcArgv: readonly string[]): 
     // The root conversation lives in the daemon's store, so every turn carries on the session.
     canResume: () => true,
     planResumeCommand: () => null,
+
+    ...(readTranscript === undefined ? {} : { readTranscript }),
   };
 }
 

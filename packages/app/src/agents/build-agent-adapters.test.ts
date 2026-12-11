@@ -2377,3 +2377,27 @@ test('it restores a local session of a gateway with auth without starting its ha
   expect(ctx.settles).toStrictEqual([{ restored: 1, outcome: 'finished' }]);
   expect(existsSync(ctx.marker)).toBeFalse();
 });
+
+test("it gives a pi agent the store's transcript read", () => {
+  const config = parseConfig(SHIPPED_HARNESS_PLUGINS, {
+    agents: { pi: { kind: 'pi', model: 'anthropic/claude-test' } },
+  });
+
+  const row = {
+    thread: 'main',
+    role: 'user' as const,
+    at: 7,
+    blocks: [{ type: 'text' as const, text: 'Write the notes.' }],
+    truncated: false,
+  };
+
+  const [pi] = buildAgentAdapters(config, buildMockHostServices(), {
+    readPiTranscript: (session) => {
+      const rows = session === toSessionID('s-pi') ? [row] : [];
+
+      return Promise.resolve(rows);
+    },
+  });
+
+  expect(pi?.readTranscript?.(toSessionID('s-pi'))).resolves.toStrictEqual([row]);
+});

@@ -503,6 +503,9 @@ export interface AgentAdapter {
 
   readonly logFiles?: SessionLogSpec;
 
+  // For an adapter whose transcript is a store the daemon holds, not log files on the host.
+  readonly readTranscript?: (session: SessionID) => Promise<readonly FullTranscriptRow[]>;
+
   readonly planLineInput?: (text: string, modes: TerminalInputModes) => readonly LineInputStep[];
 
   readonly findMenu?: (screen: string, rows?: number) => ScreenMenu | null;

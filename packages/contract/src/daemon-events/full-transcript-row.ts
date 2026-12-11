@@ -18,7 +18,8 @@ export const FULL_TRANSCRIPT_BLOCK_SCHEMA = z.discriminatedUnion('type', [
     isError: z.boolean(),
   }),
 
-  // A log line the read could not return in full: its bytes are in the log export.
+  // A part the read could not return: a log line too long, whose bytes are in the log export, or
+  // an image.
   z.object({ type: z.literal('omitted'), bytes: z.number() }),
 ]);
 
@@ -29,7 +30,8 @@ export const FULL_TRANSCRIPT_ROW_SCHEMA = z.object({
   at: z.number().nullable(),
   blocks: z.array(FULL_TRANSCRIPT_BLOCK_SCHEMA).readonly(),
 
-  // True when a block was cut to keep the row within a protocol line.
+  // True when a block was cut to keep the row within a protocol line, or when the row is an answer
+  // that a lost turn cut off before it ended.
   truncated: z.boolean(),
 });
 

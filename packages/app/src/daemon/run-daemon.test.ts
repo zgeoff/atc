@@ -251,6 +251,7 @@ function setupTest() {
               apiKeyHelper: "printf 'sk-ant-api03-%s' helper-key",
             }),
             host.atcArgv,
+            store.readTranscript,
           ),
           sessionStores: [store],
         }),
@@ -280,6 +281,8 @@ function setupTest() {
         },
         submit: (session: string, text: string) =>
           daemon.client.sendRequest('session.submit', { session, text }),
+        readTranscript: (session: string) =>
+          daemon.client.sendRequest('session.readFull', { session, limit: 100 }),
         readTurn,
         waitForHang: (turn: number) =>
           waitFor(() => {
@@ -3713,4 +3716,36 @@ test("it keeps the turn's token and the helper's key out of a pi tool's commands
     token: listed.includes('ATC_PI_TOKEN='),
     key: listed.includes('sk-ant-api03-helper-key'),
   }).toStrictEqual({ token: false, key: false });
+});
+
+test("it reads a pi session's transcript from the store the daemon keeps for it", async () => {
+  const ctx = await setupTest().startPiDaemon({
+    1: [{ text: 'The notes are written.' }],
+    2: [{ text: 'The notes hold one line.' }],
+  });
+
+  const session = await ctx.spawn('Write the notes.');
+
+  await ctx.readTurn(session, 1);
+  await ctx.submit(session, 'Count the lines of the notes.');
+  await ctx.readTurn(session, 2);
+
+  const read = await ctx.readTranscript(session);
+
+  expect(read).toStrictEqual({
+    rows: [
+      ['user', 'Write the notes.'],
+      ['assistant', 'The notes are written.'],
+      ['user', 'Count the lines of the notes.'],
+      ['assistant', 'The notes hold one line.'],
+    ].map(([role, text]) => ({
+      thread: 'main',
+      role,
+      at: expect.any(Number),
+      blocks: [{ type: 'text', text }],
+      truncated: false,
+    })),
+    cursor: expect.any(String),
+    more: false,
+  });
 });

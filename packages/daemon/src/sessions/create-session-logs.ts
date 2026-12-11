@@ -11,6 +11,7 @@ import type { SessionManager } from './create-session-manager';
 import { loadFullTranscriptPage } from './load-full-transcript-page';
 import { makeStoredOutputExpander } from './make-stored-output-expander';
 import { parseLogCursor } from './parse-log-cursor';
+import { pickStoredTranscriptPage } from './pick-stored-transcript-page';
 import { readGuestLayout } from './read-guest-layout';
 import { isLogSessionID, readSessionLogFiles } from './read-session-log-files';
 import type { SessionLogFile } from './read-session-log-files';
@@ -19,6 +20,9 @@ import type { Session } from './session';
 // A page stays far under the protocol's 1 MiB line cap.
 const FULL_PAGE_MAX_BYTES = 262_144;
 const EXPORT_MAX_BYTES = 67_108_864;
+
+// The key of a full cursor's count of the rows a store's transcript has returned.
+const STORED_ROWS_KEY = 'rows';
 
 interface SessionLogsDeps {
   readonly manager: Pick<
@@ -145,7 +149,28 @@ export function createSessionLogs(deps: SessionLogsDeps): SessionLogs {
           return 'missing';
         }
 
-        const spec = manager.findSessionAdapter(session)?.logFiles;
+        const adapter = manager.findSessionAdapter(session);
+
+        // A transcript the daemon holds reads without the session's target, which may be asleep or
+        // gone.
+        if (adapter?.readTranscript !== undefined) {
+          const start = readFullOffsets(deps.secret, cursor, id, caller)[STORED_ROWS_KEY] ?? 0;
+
+          const page = pickStoredTranscriptPage({
+            rows: await adapter.readTranscript(id),
+            start,
+            limit,
+            maxBytes: FULL_PAGE_MAX_BYTES,
+          });
+
+          return {
+            rows: page.rows,
+            cursor: sealFullCursor(deps.secret, id, caller, { [STORED_ROWS_KEY]: page.next }),
+            more: page.more,
+          };
+        }
+
+        const spec = adapter?.logFiles;
 
         if (spec === undefined) {
           return 'unsupported';
