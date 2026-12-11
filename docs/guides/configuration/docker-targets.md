@@ -11,8 +11,8 @@ to targets.
    image to run as a user with a home directory. Check that Docker can find the image by the tag
    you'll use in the config.
 
-2. Merge the example into `~/.config/atc/config.json` on the daemon host. Keep your existing
-   targets and use your image tag.
+2. Merge the example into `~/.config/atc/config.json` on the daemon host. Keep your existing targets
+   and use your image tag.
 
    ```json
    {

@@ -11,15 +11,15 @@ Verify the release before you announce it. If a release is incomplete,
 2. Set the repository Actions variable `RELEASE_APP_ID` to the App's client ID. Save its private key
    in the Actions secret `RELEASE_APP_PRIVATE_KEY`. release-please uses the App to update the pull
    request and trigger its checks without manual approval.
-3. Install the App on `zgeoff/homebrew-tap`. Then set the repository Actions variable
-   `HOMEBREW_TAP` to `homebrew-tap` so the release workflow can update `Formula/atc.rb` for stable
-   releases.
+3. Install the App on `zgeoff/homebrew-tap`. Then set the repository Actions variable `HOMEBREW_TAP`
+   to `homebrew-tap` so the release workflow can update `Formula/atc.rb` for stable releases.
 4. Add a GitHub Actions trusted publisher in the npm settings for each of `@atcx/contract` and
    `@atcx/client`. Set the repository to `zgeoff/atc`, the workflow to `main.yml` and the
-   environment to `release`. Allow direct publishing with `npm publish`. For a new package,
-   publish its first version by hand so npm has a package to configure.
-5. Check the [npm trust prerequisites](https://docs.npmjs.com/cli/v11/commands/npm-trust/#prerequisites),
-   then run `npm trust list <package>` for each package. Expect repository `zgeoff/atc`, workflow
+   environment to `release`. Allow direct publishing with `npm publish`. For a new package, publish
+   its first version by hand so npm has a package to configure.
+5. Check the
+   [npm trust prerequisites](https://docs.npmjs.com/cli/v11/commands/npm-trust/#prerequisites), then
+   run `npm trust list <package>` for each package. Expect repository `zgeoff/atc`, workflow
    `main.yml` and environment `release`.
 
 ## Cut a release

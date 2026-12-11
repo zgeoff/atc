@@ -1,8 +1,8 @@
 # Codex subscription on imps
 
-To run Codex on an [imp target](./targets.md#imp-targets) with your ChatGPT sign-in, give the refresh
-token to impd and select its credential profile in atc. Your local sign-in stops working when
-ChatGPT rotates the token on impd's first refresh. See
+To run Codex on an [imp target](./targets.md#imp-targets) with your ChatGPT sign-in, give the
+refresh token to impd and select its credential profile in atc. Your local sign-in stops working
+when ChatGPT rotates the token on impd's first refresh. See
 [Runtime credentials](../../architecture/access/runtime-credentials.md) for how atc grants access to
 the secret.
 
@@ -18,8 +18,8 @@ the secret.
    impd shows the secret as `ready`. If you use Codex locally, sign in again then.
 3. Include `codex-chatgpt` in the `--grantable` list for the target's impd token so atc can grant an
    imp access to the secret.
-4. Add the credential profile to `authProfiles` in your atc config. Add `codex` to your Codex entry's
-   `auth.profiles` alongside any profiles you already use.
+4. Add the credential profile to `authProfiles` in your atc config. Add `codex` to your Codex
+   entry's `auth.profiles` alongside any profiles you already use.
 
    ```json
    {
@@ -68,6 +68,6 @@ your sign-in lacks a ChatGPT account ID, renew the sign-in.
 2. Restart the daemon and start a new Claude session on the imp target. Ask Claude to run Codex.
    Codex uses the home directory that atc prepares for the brokered sign-in. Codex starts without
    the image's Codex settings, including the model and MCP servers.
-3. If Codex uses the image's sign-in or settings, check the secret in impd. If atc cannot sign
-   Codex in with the secret, Claude can still start with the image's Codex sign-in and settings.
-   Renew the secret if needed and start a new Claude session to check the sign-in again.
+3. If Codex uses the image's sign-in or settings, check the secret in impd. If atc cannot sign Codex
+   in with the secret, Claude can still start with the image's Codex sign-in and settings. Renew the
+   secret if needed and start a new Claude session to check the sign-in again.

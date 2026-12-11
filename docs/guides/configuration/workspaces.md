@@ -38,8 +38,8 @@ any work you need from that host before you confirm.
 
 To clone a repository by URL, use HTTPS or SSH with the default settings. If you need to clone a
 repository on the daemon's machine by `file://` URL, add `file` to `workspaces.gitTransports` and
-restart the daemon. Clients that can request a clone can then access Git repositories the daemon
-can read. Leave `http` out when you need encryption. See
+restart the daemon. Clients that can request a clone can then access Git repositories the daemon can
+read. Leave `http` out when you need encryption. See
 [Sources and destinations](../../architecture/execution/workspaces.md#sources-and-destinations).
 
 ## Git credentials
@@ -90,13 +90,13 @@ can read. Leave `http` out when you need encryption. See
    path. atc uses the target override, shared root, or default root, in that order. Omit `cwd` in an
    `atc_session_spawn` Git workspace request to use the same roots.
 3. To choose the path yourself, enter an unused absolute path on the target. If atc reports that the
-   path exists, choose another path. After launch, check the session's working directory for
-   the path atc used.
+   path exists, choose another path. After launch, check the session's working directory for the
+   path atc used.
 
 ## Cleanup when you forget a session
 
-1. Before you confirm that you want to forget a session, check whether atc will destroy its host.
-   If atc will destroy the host, push your commits and copy out any other files you need, including
+1. Before you confirm that you want to forget a session, check whether atc will destroy its host. If
+   atc will destroy the host, push your commits and copy out any other files you need, including
    work from other sessions on that host. atc destroys the host without checking its checkouts for
    unpushed work, even with `workspaces.cleanup.enabled` set to `false`.
 2. If the host will stay and you want to keep the checkout and session state folder, set
@@ -129,8 +129,8 @@ can read. Leave `http` out when you need encryption. See
 
 2. Save the work you need from any checkout you plan to remove. If atc reports local work in a
    checkout you want to remove, commit and push the work you want to keep, then preview again. atc
-   applies `workspaces.cleanup.check` when you run prune, even if you disabled automatic cleanup.
-   If you set the check to `"none"`, atc can remove a checkout that still holds local work.
+   applies `workspaces.cleanup.check` when you run prune, even if you disabled automatic cleanup. If
+   you set the check to `"none"`, atc can remove a checkout that still holds local work.
 3. When you are ready to delete the eligible checkouts and state folders, run prune with `--yes`.
    atc checks again and reports each checkout it removed.
 

@@ -44,14 +44,16 @@ See examples for the [daemon contract](../client/src/connection/start-connection
 
 ## Features
 
-- Check [daemon compatibility](../../docs/architecture/requests/api-compatibility.md#the-daemon-handshake)
+- Check
+  [daemon compatibility](../../docs/architecture/requests/api-compatibility.md#the-daemon-handshake)
   with `checkDaemon` and the `daemon.hello` response.
-- Use the [fleet contract](../../docs/architecture/requests/daemon-routing.md) for typed `/rpc` calls
-  and [`@atcx/client`](../client/README.md) to connect.
+- Use the [fleet contract](../../docs/architecture/requests/daemon-routing.md) for typed `/rpc`
+  calls and [`@atcx/client`](../client/README.md) to connect.
 - Parse events and session records with `DAEMON_EVENT_SCHEMA` and `PUBLISHED_RECORD_SCHEMA`.
-- Import session environment variable names, state paths, and error codes from `@atcx/contract/light`
-  without loading the request schemas.
-- Implement `cloneMirrorContract` on the [Unix socket for an imp target](../../docs/guides/configuration/targets.md#clone-mirror).
+- Import session environment variable names, state paths, and error codes from
+  `@atcx/contract/light` without loading the request schemas.
+- Implement `cloneMirrorContract` on the
+  [Unix socket for an imp target](../../docs/guides/configuration/targets.md#clone-mirror).
 
 In `fetch`, resolve the request against an up-to-date copy of the repository. Use `ref` directly
 when it is a commit ID. For any other `ref`, use the pinned `sha` if supplied, or resolve `ref` to a

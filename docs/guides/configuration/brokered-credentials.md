@@ -1,8 +1,8 @@
 # Brokered credentials
 
-To give a session on an imp access to GitHub or another service, set up a tool, or export logs,
-use an auth profile for a credential you keep in impd. Add the secret to impd, include it in the
-target token's `--grantable` list, and select the profile on your agent entry. See
+To give a session on an imp access to GitHub or another service, set up a tool, or export logs, use
+an auth profile for a credential you keep in impd. Add the secret to impd, include it in the target
+token's `--grantable` list, and select the profile on your agent entry. See
 [Runtime credentials](../../architecture/access/runtime-credentials.md) for how atc checks and
 updates grants.
 
@@ -16,8 +16,8 @@ updates grants.
    `scheme` to the secret's rule in impd. Use the exact lowercase hostname without a port and the
    lowercase header name. Use `bearer` for a bearer token or `raw` for the value alone. atc uses
    `custom` when you leave out `kind`.
-3. Add the profile name to the agent entry's `auth.profiles`. If you need another profile every
-   time you use this one, add the other profile's name to the first profile's `dependencies` so atc
+3. Add the profile name to the agent entry's `auth.profiles`. If you need another profile every time
+   you use this one, add the other profile's name to the first profile's `dependencies` so atc
    selects both for the agent. Apply the settings for your service below before you restart the
    daemon. If your agent needs extra settings, follow the sign-in instructions in
    [Brokered gateways](./brokered-gateways.md),
@@ -97,7 +97,7 @@ updates grants.
 1. Register the log collector's credential in impd and add a profile for the collector's host. Set
    `"telemetry": { "logs": true }` on that profile and select it alongside the agent's sign-in
    profiles. Enable log export on only one selected profile.
-2. Start the agent on the imp. Check that the collector received logs at `/v1/logs`.
-   atc sets exporter variables for Claude Code and writes exporter config for brokered Codex.
-   If atc reports an [exporter conflict](../../../packages/config/src/auth/resolve-auth-profiles.ts),
-   remove the duplicate setting named in the error message from your config.
+2. Start the agent on the imp. Check that the collector received logs at `/v1/logs`. atc sets
+   exporter variables for Claude Code and writes exporter config for brokered Codex. If atc reports
+   an [exporter conflict](../../../packages/config/src/auth/resolve-auth-profiles.ts), remove the
+   duplicate setting named in the error message from your config.

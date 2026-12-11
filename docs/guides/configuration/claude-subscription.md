@@ -3,9 +3,8 @@
 Use your Claude subscription to sign in to Claude Code sessions on an
 [imp target](./targets.md#imp-targets). Add `auth` to a stock Claude entry without a `baseURL`.
 Store the token in impd. You can use the same entry to give sessions an HTTP MCP server or an API
-key for a script. See
-[Runtime credentials](../../architecture/access/runtime-credentials.md) for how atc grants access
-and checks it on later launches.
+key for a script. See [Runtime credentials](../../architecture/access/runtime-credentials.md) for
+how atc grants access and checks it on later launches.
 
 ## Set up subscription sign-in
 
@@ -15,11 +14,11 @@ and checks it on later launches.
 2. Store the token in impd as a `custom` secret named `claude-setup-token`. Use `api.anthropic.com`
    as the host and a bearer `authorization` header. Follow the
    [impz secret setup steps](https://github.com/zgeoff/impz/blob/main/docs/guides/connectors.md#secrets-and-grants).
-3. For the impd token you use on this target, add `claude-setup-token` to `--grantable` so the daemon
-   can grant the imp access to the secret. See
+3. For the impd token you use on this target, add `claude-setup-token` to `--grantable` so the
+   daemon can grant the imp access to the secret. See
    [Granting secrets](https://github.com/zgeoff/impz/blob/main/docs/guides/tokens.md#granting-secrets).
-4. Add a profile for the secret to `~/.config/atc/config.json` on the daemon host and select it
-   in the Claude entry. Keep any other profiles the entry uses.
+4. Add a profile for the secret to `~/.config/atc/config.json` on the daemon host and select it in
+   the Claude entry. Keep any other profiles the entry uses.
 
    ```json
    {
@@ -39,8 +38,8 @@ and checks it on later launches.
    session on the imp target. Send a prompt to verify subscription sign-in. Claude still uses your
    local sign-in on the local target.
 
-If the Claude entry disappears from the picker, check the daemon's config messages. If atc reports
-a sign-in override in the agent entry, the target environment, or the workspace's Claude settings,
+If the Claude entry disappears from the picker, check the daemon's config messages. If atc reports a
+sign-in override in the agent entry, the target environment, or the workspace's Claude settings,
 remove the setting from that location. If atc reports that it cannot read or parse a project
 settings file, fix the file and launch again.
 
@@ -49,8 +48,8 @@ settings file, fix the file and launch again.
 If Claude rejects sign-in, check whether the imp has a grant for `claude-setup-token` and whether
 the token has expired.
 
-- If the grant is missing or atc reports `auth_grant_missing`, run
-  `atc session rebind <session_id>` as the daemon owner and retry.
+- If the grant is missing or atc reports `auth_grant_missing`, run `atc session rebind <session_id>`
+  as the daemon owner and retry.
 - If the token has expired, run `claude setup-token` again. Follow
   [Rotate or rebind](https://github.com/zgeoff/impz/blob/main/docs/guides/connectors.md#rotate-or-rebind)
   to replace the token. Keep the secret name and rules to preserve grants.

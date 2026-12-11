@@ -39,8 +39,8 @@ profile with different defaults. Reload the daemon and start a session with the 
    See [launch plans](../../architecture/sessions/agent-integration.md#launch-plans).
 
 Use `env` for variables specific to an entry. See
-[session variables](./targets.md#session-variables) for variables you set on an imp target. To load a
-skill, add its folder to `skills`. Use absolute paths or paths starting with `~/` on the daemon's
+[session variables](./targets.md#session-variables) for variables you set on an imp target. To load
+a skill, add its folder to `skills`. Use absolute paths or paths starting with `~/` on the daemon's
 machine. Include a `SKILL.md` in each folder.
 
 ### Set the permission mode
@@ -51,8 +51,8 @@ Set the default with `permissionMode` on the entry. To override the default for 
 mode in terminal and headless sessions, set it explicitly. Local Claude headless turns default to
 `auto` when you leave the mode unset in all of these places.
 
-Use `default` or `bypassPermissions` for Codex. With pi, use `plan` to enable only the read tool.
-If you use `dontAsk` or `bypassPermissions`, or leave the mode unset, pi runs with the selected tools
+Use `default` or `bypassPermissions` for Codex. With pi, use `plan` to enable only the read tool. If
+you use `dontAsk` or `bypassPermissions`, or leave the mode unset, pi runs with the selected tools
 and asks for no approvals.
 
 ### Codex sessions that take messages
@@ -111,11 +111,12 @@ Codex terminal session without App Server messaging. See
    ```
 
    To use a broker on an imp, follow [brokered gateways](./brokered-gateways.md). For GitHub access,
-   select a [`github` or `github-app` profile](./brokered-credentials.md#give-a-session-github-access).
+   select a
+   [`github` or `github-app` profile](./brokered-credentials.md#give-a-session-github-access).
    Choose the GitHub credential for the whole imp. atc limits `github-app` grants to the workspace
-   repo by default. Use the same credential binding for any sub-session
-   that shares the imp. Configure GitHub access and the agent's
-   [permission mode](#set-the-permission-mode) separately. See
+   repo by default. Use the same credential binding for any sub-session that shares the imp.
+   Configure GitHub access and the agent's [permission mode](#set-the-permission-mode) separately.
+   See
    [Provisioning a guest](../../architecture/access/runtime-credentials.md#provisioning-a-guest).
 
 2. If you use a hook to answer Claude Code permission prompts, put this object in `settings` on the
@@ -173,6 +174,6 @@ Codex terminal session without App Server messaging. See
 2. To apply the previewed migration, run `atc config migrate --write`. The command backs up the
    original next to the config file before it rewrites the file. Use `--file <path>` with either
    command to work on a different file.
-3. If you migrated sources, [restart the daemon](../using-atc.md#restarting-the-daemon).
-   If you migrated only agents, [reload](#reloading-without-a-restart). Start a session with a
-   migrated agent to check the migration.
+3. If you migrated sources, [restart the daemon](../using-atc.md#restarting-the-daemon). If you
+   migrated only agents, [reload](#reloading-without-a-restart). Start a session with a migrated
+   agent to check the migration.

@@ -24,7 +24,8 @@ or feed its live events to a script. If your script needs to catch up after a di
    ```
 
 2. If the daemon is running, send it `SIGHUP` to reload the config. Otherwise, start it. If reload
-   fails, check the daemon log. See [daemon config reload](../architecture/execution/config-reload.md).
+   fails, check the daemon log. See
+   [daemon config reload](../architecture/execution/config-reload.md).
 3. Attach to a session in the directory and check `~/atc-attachments.jsonl` for a new
    `SessionAttached` record. When you replace `cat` with your own command, read the event JSON from
    stdin and the event name from `$ATC_EVENT`. The command runs on the daemon host, and atc discards

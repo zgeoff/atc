@@ -128,7 +128,8 @@ for await (const event of cloud.events()) {
 - **Workspaces:** Spawn a session on a [fresh clone](./docs/guides/configuration/workspaces.md) of
   any branch. Forget the session and atc cleans up after itself.
 - **Scoped access:** Each client sees only the
-  [targets you grant it](./docs/guides/remote-mcp.md#grant-connector-access-to-targets), with granular scopes.
+  [targets you grant it](./docs/guides/remote-mcp.md#grant-connector-access-to-targets), with
+  granular scopes.
 - **Brokered credentials:** On imps and sprites,
   [credentials](./docs/guides/configuration/brokered-credentials.md) are added to each request
   outside the VM, so your agent never holds them.

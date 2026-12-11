@@ -19,8 +19,8 @@ converted config.
 ## Agents and credentials
 
 Set `agents` to an object keyed by agent ID. Use a separate ID for each profile you want to pick
-when you start a session, including each Claude-compatible gateway. The starter file has a
-`claude` entry. See [agents and gateways](./configuration/agents.md).
+when you start a session, including each Claude-compatible gateway. The starter file has a `claude`
+entry. See [agents and gateways](./configuration/agents.md).
 
 Define named credential profiles in the `authProfiles` object. Select a profile through `auth` in
 the agent entry. Follow the guide for your setup.
@@ -45,8 +45,8 @@ Set `workspaces` to control Git access, checkout locations, and cleanup. See
 [sources and workspaces](./configuration/workspaces.md).
 
 - Set `gitTransports` to the Git URL schemes atc can use.
-- In `gitCredentials`, list the environment variables you can reference for Git credentials when
-  you spawn a session. Under each variable, use `hosts` to list where atc can send that variable's
+- In `gitCredentials`, list the environment variables you can reference for Git credentials when you
+  spawn a session. Under each variable, use `hosts` to list where atc can send that variable's
   value.
 - Set `root` for the shared checkout directory and `targets` for checkout directory overrides keyed
   by target ID.
@@ -55,8 +55,8 @@ Set `workspaces` to control Git access, checkout locations, and cleanup. See
 
 ## Targets and fleet restore
 
-Set `targets` to an object keyed by target ID. Put settings such as `image` beside `provider`.
-If you omit the map, atc supplies the built-in `local` target. See
+Set `targets` to an object keyed by target ID. Put settings such as `image` beside `provider`. If
+you omit the map, atc supplies the built-in `local` target. See
 [targets and imp setup](./configuration/targets.md),
 [Docker targets](./configuration/docker-targets.md), and
 [Sprites targets](./configuration/sprites-targets.md).
@@ -77,8 +77,8 @@ Set `hooks` to [run commands on daemon events](./events.md#daemon-hooks). For ag
 ## Named daemons and target grants
 
 Set `daemons` to [connect to remote daemons](./using-atc.md#opening-every-daemon-at-once) and
-`principals` to [grant access to targets](./remote-mcp.md#grant-connector-access-to-targets).
-Use `atc mcp --daemon <name>` for stdio MCP on a named daemon.
+`principals` to [grant access to targets](./remote-mcp.md#grant-connector-access-to-targets). Use
+`atc mcp --daemon <name>` for stdio MCP on a named daemon.
 
 ## Terminal client
 

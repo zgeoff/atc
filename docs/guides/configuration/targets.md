@@ -9,9 +9,9 @@ follow the [Docker guide](./docker-targets.md) or the [Sprites guide](./sprites-
 1. Choose a name prefix for this target. On a shared impd, scope the daemon's token to that prefix.
    For example, use `harness-` as the prefix and `harness-*` as the token's imp pattern. Put the
    token in a file the daemon can read.
-2. Merge the example into `~/.config/atc/config.json` on the daemon host. Use your impd URL
-   and the token file path. Keep the `local` entry and any other targets you use. To launch on
-   the daemon's machine when no target is requested or granted, set `defaultTarget` to `local`.
+2. Merge the example into `~/.config/atc/config.json` on the daemon host. Use your impd URL and the
+   token file path. Keep the `local` entry and any other targets you use. To launch on the daemon's
+   machine when no target is requested or granted, set `defaultTarget` to `local`.
 
    ```json
    {
@@ -29,7 +29,8 @@ follow the [Docker guide](./docker-targets.md) or the [Sprites guide](./sprites-
    ```
 
    If the daemon gets the token through its environment, replace `tokenFile` with
-   `"tokenEnv": "IMP_TOKEN"`. Set `IMP_TOKEN` in the daemon's environment before starting the daemon.
+   `"tokenEnv": "IMP_TOKEN"`. Set `IMP_TOKEN` in the daemon's environment before starting the
+   daemon.
 
 3. Add any [clone trust](#clone-trust), [clone mirror](#clone-mirror), or
    [session variables](#session-variables) settings you need. Restarting the daemon can interrupt
@@ -42,12 +43,12 @@ follow the [Docker guide](./docker-targets.md) or the [Sprites guide](./sprites-
    [grant the client access](../remote-mcp.md#grant-connector-access-to-targets).
 
 If you cannot start on `box`, check the daemon's startup log or `targetErrors` in `agents.list`. Fix
-the reported config problem and restart the daemon. If the token file is the problem, check that
-the file contains a token and that the daemon's user can read the file. If impd refuses access,
-check that the token covers the configured prefix. If impd reports no guest scratch folder, upgrade
-impd or set `guestDir` to a directory inside the guest. See
-[Execution targets](../../architecture/execution/targets.md) if a session stopped working after
-a target change or you need to check what a headless launch requires.
+the reported config problem and restart the daemon. If the token file is the problem, check that the
+file contains a token and that the daemon's user can read the file. If impd refuses access, check
+that the token covers the configured prefix. If impd reports no guest scratch folder, upgrade impd
+or set `guestDir` to a directory inside the guest. See
+[Execution targets](../../architecture/execution/targets.md) if a session stopped working after a
+target change or you need to check what a headless launch requires.
 
 ### Rotate an impd token under systemd
 
@@ -75,9 +76,9 @@ a target change or you need to check what a headless launch requires.
    [brokered Claude or a Claude gateway](./brokered-credentials.md) or
    [brokered Codex](./codex-subscription.md) on an imp. atc trusts the verified clone root for the
    launch. For local Claude, approve the project's MCP servers separately when Claude asks.
-3. To make trust the default for a target, set `trustClonedWorkspace` to `true` in its entry.
-   If you change this setting, atc can block operations on sessions bound to the old configuration.
-   For an API or MCP launch in an existing directory, pass `trustClonedWorkspace: false`. With trust
+3. To make trust the default for a target, set `trustClonedWorkspace` to `true` in its entry. If you
+   change this setting, atc can block operations on sessions bound to the old configuration. For an
+   API or MCP launch in an existing directory, pass `trustClonedWorkspace: false`. With trust
    enabled and no workspace source, atc refuses the launch.
 
 ## Clone mirror
@@ -92,7 +93,8 @@ a target change or you need to check what a headless launch requires.
    and the service because atc sends the request without credentials.
 
 2. Restart the daemon. Spawn a session on the target from a Git source without a clone credential.
-   If atc [clones without the mirror](../../architecture/execution/workspaces.md#checkout-and-verification),
+   If atc
+   [clones without the mirror](../../architecture/execution/workspaces.md#checkout-and-verification),
    check the daemon log.
 
 ## Session variables
