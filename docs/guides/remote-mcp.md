@@ -1,254 +1,248 @@
 # Remote MCP
 
-`atc mcp --http` serves atc's MCP tools over HTTP behind OAuth, so a hosted assistant such as
-ChatGPT or Claude.ai can reach your sessions with the grant scopes you approve. Nothing listens on
-HTTP unless you run it, and stopping the server, with Ctrl-C or with its service, ends remote
-access. See
-[request authority](../architecture/access/request-authority.md#http-grants-and-forwarding) for how
-the server checks and forwards requests.
+Connect a hosted assistant such as ChatGPT or Claude to your atc sessions with `atc mcp --http`.
+Put the HTTP server behind an HTTPS proxy or tunnel. Enroll a passkey, then choose the connector's
+OAuth scopes and approve the connection in your browser. Set the connector's allowed targets in the
+daemon config. See [how atc checks and forwards HTTP requests](../architecture/access/request-authority.md#http-grants-and-forwarding).
 
-## Starting the server
+## Start the MCP server
 
-```bash
-atc mcp --http --public-url https://<public_host>
-```
+1. Route your HTTPS hostname through a TLS-terminating proxy or tunnel to
+   `http://127.0.0.1:8414`. Forward the whole origin for OAuth discovery and sign-in. For a
+   client on your tailnet, you can use `tailscale serve`.
+2. Start the server on the atc host with the public origin.
 
-The server binds `127.0.0.1:8414` unless `--host`, `--port` or the config's `mcpHTTP` block sets
-another address, and `--port 0` takes a free port. Once it accepts requests, it prints its startup
-line as the first line on stdout:
+   ```bash
+   atc mcp --http --public-url https://<public_host>
+   ```
 
-```text
-atc mcp --http: serving <origin>/mcp, listening on http://<host>:<port>
-```
+   Check the public MCP URL and local listener address in the serving line.
+3. Open `https://<public_host>/enroll` in your browser. Expect the enrollment form. If atc
+   rejects the proxy's `Host` header, preserve the public host in the proxy or add the exact
+   replacement header value to `mcpHTTP.allowedHosts`.
 
-atc speaks plain HTTP. Put the server behind a TLS-terminating proxy or tunnel, or reach it only
-over an encrypted network. A server bound beyond loopback refuses to start without an https public
-URL. To serve a tailnet, keep the loopback bind and let the tailnet's own TLS front end, such as
-`tailscale serve`, carry the https origin.
+To save the settings, merge an `mcpHTTP` section into `~/.config/atc/config.json` and restart
+the HTTP server. Use `publicURL`, `host` and `port` for the origin and bind address. The
+corresponding command-line flags override those values. Keep the loopback bind when the proxy
+runs on the same host. For a bind beyond loopback, atc requires an HTTPS public URL, and you
+still terminate TLS at the proxy.
 
-Add `--daemon <name>` to serve a daemon from the config's
-[`daemons` key](./configuration.md#remote-daemons) instead of your local one. Then list every client
-you add in that daemon's own `principals` key, or the daemon refuses the client's calls with an
-error that holds the client's principal and the daemon's name
-([remote callers](../architecture/access/request-authority.md#http-grants-and-forwarding)).
-
-## Adding a client
-
-Add each assistant once, with the redirect URI its connector uses:
-
-```bash
-atc clients add ChatGPT --redirect-uri https://chatgpt.com/connector_platform_oauth_redirect
-atc clients add Claude --redirect-uri https://claude.ai/api/mcp/auth_callback --redirect-uri https://claude.com/api/mcp/auth_callback
-```
-
-Each command prints the client ID. Enter it in the connector's OAuth settings with no secret.
-`atc clients` lists the clients, and `atc clients remove <client_id>` removes one with every token
-and consent it holds. `remove` also takes a client's name. When two clients have names that clean to
-the same text, it lists their IDs and removes neither, so pass the ID of the one to remove.
+If your proxy supplies `CF-Connecting-IP`, add its socket peer address as atc sees it to
+`mcpHTTP.trustForwardedFrom`. Do this only for a proxy you trust to set the header. atc then
+marks that forwarded address as trusted in security logs.
 
 ## Enrolling a passkey
 
-You sign in to approve each connection with a passkey, so enroll one before you connect an
-assistant. On the host that runs the server, print a one-time enrollment token:
+1. On the HTTP server's host, run `atc passkeys enroll` as the server account to get a token.
+2. Open `/enroll` on the public origin and enter the token. Create the passkey when prompted.
+   Expect **Passkey enrolled.** If the token expires, run the command again.
+3. Repeat on a second device if you want a backup passkey. Run `atc passkeys` to check that
+   both appear.
 
-```bash
-atc passkeys enroll
-```
+For same-machine testing, start the server with `--public-url http://localhost:8414` and open
+`http://localhost:8414/enroll`. Use `localhost` for the passkey ceremony.
 
-1. Open `<origin>/enroll` in your browser and type the token. The token enrolls one passkey and
-   expires after 15 minutes.
-2. Create the passkey when the browser asks. Your device asks you to verify yourself with a PIN,
-   fingerprint or face.
+## Adding a client
 
-Expect: `Passkey enrolled.` Run `atc passkeys enroll` again to enroll a second passkey on another
-device, so losing one device never locks you out. `atc passkeys` lists the enrolled passkeys with
-their last use, and `atc passkeys remove <passkey_id>` removes one, such as a lost one.
+1. In ChatGPT, copy the redirect URI shown for your connection in the MCP server's management
+   page. See the [ChatGPT redirect URL instructions](https://developers.openai.com/plugins/build/auth#redirect-url).
+   In Claude, choose **Your own OAuth client** and use `https://claude.ai/api/mcp/auth_callback`.
+   See [Claude's connector setup](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
+2. On the server host, register the connector. Repeat `--redirect-uri` if the same client
+   uses more than one redirect URI.
 
-Browsers refuse passkeys on an IP address. A server with no public URL serves `127.0.0.1`, so give
-it `--public-url http://localhost:<port>` to sign in from a browser on the same machine.
+   ```bash
+   atc clients add "<connector_name>" --redirect-uri "<redirect_uri>"
+   ```
+
+   Enter the printed client ID and leave the secret blank. Set the server URL to
+   `https://<public_host>/mcp`. If the callback differs, register a new client with the exact URI
+   and use its ID in the connector and its target grant.
+
+## Grant connector access to targets
+
+1. On the daemon host, add the client ID to `principals` in `~/.config/atc/config.json`. Replace
+   `<connector_id>` with the ID from `atc clients add` and `build-box` with a target you have
+   configured. Use `service:<name>` for a service client.
+
+   ```json
+   {
+     "principals": {
+       "<connector_id>": { "targets": ["local", "build-box"] },
+       "service:ci-bot": { "targets": ["local"] }
+     }
+   }
+   ```
+
+   Keep entries for clients that still need access. Without `principals`, a valid config grants
+   the built-in local target through the local socket. With `principals`, unlisted clients get no targets.
+2. Restart the daemon to apply the grants. If the connector misses a session or gets
+   `target_forbidden` when spawning, check its targets and the daemon's default target. See
+   [daemon connection and target grants](../architecture/access/request-authority.md#daemon-connection-and-target-grants)
+   for which sessions a grant makes visible.
+
+### Use a daemon on another host
+
+1. Set up the [daemon's TCP listener and token file](./gateway.md#the-daemon-listener). On the HTTP
+   server host, add a named entry to `daemons` in `~/.config/atc/config.json`.
+
+   ```json
+   {
+     "daemons": {
+       "build-host": {
+         "address": "build.example.net:8415",
+         "principal": "mcp-forwarder",
+         "tokenFile": "~/.config/atc/build-host-token"
+       }
+     }
+   }
+   ```
+
+   Put a listener token in the file. If you fetch it from a password manager, use
+   `tokenCommand` in place of `tokenFile`. Set it to an array containing the command and its
+   arguments that prints the token.
+2. On the daemon host, add both `mcp-forwarder` and the connector or service ID to
+   `principals`, then restart the daemon. Include each intended target in both entries.
+3. Restart the HTTP server with `--daemon build-host`. If it cannot connect, check the listener
+   address, token and connection principal. If the daemon refuses a connector ID, check that ID
+   in the daemon config.
 
 ## Approving a connection
 
-1. Connect the assistant. The browser shows the sign-in page with the client's name and the full
-   address it returns to.
-2. Check the client and the return address. An approval you did not start is someone else's: do not
-   sign in.
-3. Select **Sign in with a passkey** and verify yourself. Five failed sign-ins end the request, and
-   a request expires after 10 minutes.
-4. Tick the scopes to grant on the consent page. The page starts with no scope ticked. `message`
-   lets the client instruct your agents, which can run commands. It also lets the client rename, pin
-   and mark your sessions read.
-
-The client then holds a grant. To widen it, connect again and approve the larger set. Each
-connection needs a fresh sign-in, so a browser that signed in before approves nothing by itself.
+1. Start the connection from the assistant. On the sign-in page, check the client name and full
+   return address. Close the page if you did not start the request.
+2. Select **Sign in with a passkey** and verify yourself. Expect the consent page. If the sign-in
+   expires or you run out of attempts, start the connection again in the assistant.
+3. Tick the scopes you want to grant and approve the request. Grant `read` to list sessions.
+   Grant `message` only if you want the connector to instruct agents that can run commands.
+4. Ask the assistant to list atc sessions. Expect the sessions on targets the connector can reach.
+   If you need more scopes, connect again and approve them with a fresh passkey sign-in.
 
 ## Recovering from a lost passkey
 
-With another passkey enrolled, remove the lost one with `atc passkeys remove <passkey_id>` and keep
-signing in with the other. With none left, reset the passkeys on the host:
-
-```bash
-atc passkeys enroll --reset
-```
-
-The reset removes every passkey, every unused enrollment token and every browser sign-in, then
-prints a new token to enroll with. Grants stay through a removal and a reset. If someone else may
-hold the lost passkey, revoke the grants made since you lost it with `atc grants`.
-
-No recovery path runs over the network: no log line, email or link signs you in. Recovery needs a
-shell on the host as the user who owns `mcp-auth.db`, so whoever has that shell can enroll a passkey
-and approve connections. Guard that account as you guard the grants.
-
-## Grants
-
-```bash
-atc grants
-atc grants --revoke=<grant_id>
-```
-
-`atc grants` lists the live grants with their client, grant scopes and last use. `--revoke` deletes
-a grant's tokens and the consent its client holds, and the client loses access on its next request.
-A live terminal the client has open ends at the server's next access check. A grant ID can start
-with a dash, which the `=` form always passes as the value.
-
-## Service clients
-
-An agent with no person present signs in with the OAuth `client_credentials` grant. It needs no
-browser, passkey or approved connection.
-
-1. Make a secret and its digest. The secret prints once, to stdout, and no file holds it:
+1. On the server host, run `atc passkeys` to find the lost passkey's ID. If you still have
+   another passkey, run `atc passkeys remove <passkey_id>`. Sign in again with the one you kept.
+2. If you have no usable passkey, reset enrollment from the server account's shell. This removes
+   every passkey and unused enrollment token and ends browser sign-ins. Existing grants stay active.
 
    ```bash
-   atc mcp service-secret
+   atc passkeys enroll --reset
    ```
 
-2. Write a file that only you can read, with the digest under the client's name:
+   Use the new token on `/enroll` and check that you can sign in.
+3. If someone else could have used the lost passkey, run `atc grants` to identify grants to
+   revoke. Run `atc grants --revoke=<grant_id>` for each one. The client loses that grant on its
+   next request, and a live terminal watch ends at its next access check.
+
+## Connect a service client
+
+1. Run `atc mcp service-secret` to generate a secret and digest. Store the secret for the client
+   when atc prints it. Put the digest in a file owned by the server account with mode `600`.
 
    ```json
    {
      "resource": "https://<public_host>/mcp",
-     "clients": { "ci-bot": { "scopes": ["read"], "secretDigests": ["<digest>"] } }
+     "clients": {
+       "ci-bot": { "scopes": ["read"], "secretDigests": ["<digest>"] }
+     }
    }
    ```
 
-3. Start the server with the file:
+2. Start the HTTP server with `--service-token-file ~/.config/atc/service-tokens.json` and grant
+   `service:ci-bot` its targets in the daemon config. If startup fails, check the file permissions
+   and make sure `resource` matches the public MCP URL.
+3. Have the service POST the form field `grant_type=client_credentials` to
+   `https://<public_host>/oauth2/token`. Use `Authorization: Basic` with the client ID
+   `service:ci-bot` and its secret. If building the header yourself, form-encode each value,
+   join them with a colon, then base64-encode the result. Send the returned access token as a
+   bearer token to `/mcp`.
+
+To rotate a secret, add the new digest beside the old one and send the HTTP server `SIGHUP`.
+Switch the client to the new secret and check that it can get a token. Remove the old digest and
+send `SIGHUP` again. If atc rejects the new file, it logs the reason and keeps using the previous
+file's settings. See [service token file fields](./gateway.md#service-tokens).
+
+## Watch a terminal in a browser
+
+1. On your own machine, create a token file for a loopback-only server. Use a fresh path.
 
    ```bash
-   atc mcp --http --public-url https://<public_host> --service-token-file ~/.config/atc/service-tokens.json
+   mkdir -p ~/.config/atc
+   (umask 077; set -C; openssl rand -hex 32 > ~/.config/atc/viewer-token)
    ```
 
-   Expect: a bad file stops the server with `atc mcp --http: --service-token-file: <reason>` and
-   nothing started.
-
-4. The client sends its client ID `service:ci-bot` and the secret in a `client_secret_basic` header,
-   with `grant_type=client_credentials`, to `<origin>/oauth2/token`. It sends the access token it
-   gets as the bearer on `/mcp`.
-
-To change the file with no restart, edit it and send the server SIGHUP. A client whose digest the
-new file drops gets `invalid_client` on its next token request, or `400 unsupported_grant_type` when
-the new file holds no digest at all. When the new file fails to load, the server prints
-`atc mcp --http: --service-token-file: <reason>` to stderr and keeps the old one. To rotate a
-secret, add its new digest beside the old one, send SIGHUP, move the client to the new secret, then
-drop the old digest and send SIGHUP again.
-
-A client's `scopes` limit its tools: a client without `spawn` cannot call `atc_session_spawn`. For
-every field of the file, read [the gateway guide](./gateway.md#service-tokens). For how the server
-uses the grant, read
-[HTTP grants and forwarding](../architecture/access/request-authority.md#http-grants-and-forwarding).
-
-## Watching a terminal in a browser
-
-The server streams a session's live terminal to a web page over a WebSocket, read-only. See
-[terminal attachment](../architecture/sessions/terminal-attachment.md#snapshots-for-watchers) for
-the endpoint, access checks and frame types. A page you host reaches it with an OAuth token that has
-the `read` scope, or, from a server bound to loopback on your own machine, with an owner token from
-a file. These steps run the example page with an owner token:
-
-1. Make a token file that only you can read:
+2. Start a loopback server with the token file. If `8414` is in use, substitute a free port
+   throughout the example.
 
    ```bash
-   openssl rand -hex 32 > ~/.config/atc/viewer-token
-   chmod 600 ~/.config/atc/viewer-token
+   atc mcp --http --host 127.0.0.1 --port 8414 --public-url http://localhost:8414 \
+     --token-file ~/.config/atc/viewer-token --allowed-origin http://127.0.0.1:8000
    ```
 
-2. Start the server with the token file and the origin the page loads from:
-
-   ```bash
-   atc mcp --http --token-file ~/.config/atc/viewer-token --allowed-origin http://127.0.0.1:8000
-   ```
-
-   Expect the startup line. The server refuses to start with
-   `atc mcp --http: --token-file: other users can open <token_file> (mode <mode>); run chmod 600 <token_file>`
-   when the file is not yours alone, and refuses an owner token file on any `--host` beyond
-   loopback.
-
-3. Save [`live-terminal.html`](./live-terminal.html) in a folder of its own and serve that folder:
+3. Save [live-terminal.html](./live-terminal.html) in a folder of its own and serve it. Open
+   the viewer URL with the session ID and token.
 
    ```bash
    python3 -m http.server 8000 --bind 127.0.0.1 --directory <page_folder>
    ```
 
-4. Open the page with the server, the session and the token in its fragment:
-
    ```text
    http://127.0.0.1:8000/live-terminal.html#server=http://127.0.0.1:8414&session=<session_id>&token=<token>
    ```
 
-   Expect the session's screen, followed by its state, such as `working`. A session's ID is
-   `$ATC_SESSION_ID` inside the session, and the `atc_sessions_list` tool lists every one.
+   Use `atc_sessions_list` or the session's `ATC_SESSION_ID` to find the ID. Expect a
+   read-only view of the session's screen. If the socket fails to open, check the page's exact
+   origin against `--allowed-origin` and check that the token and session ID match the server.
 
-The browser never sends a fragment to a server, so the token stays out of the page server's log. The
-page connects when its origin is on the allowed list and its token suits the server's bind address.
-The page's host sets its origin. Add `--allowed-origin` once per origin, or list the origins in the
-config's `mcpHTTP.allowedOrigins`. A server bound to loopback takes an owner token, even from a page
-hosted elsewhere, and a server bound beyond loopback refuses an owner token file, so a page that
-watches it takes an OAuth token.
+For a viewer using the public proxy, use HTTPS for the page and server, allow the WebSocket
+upgrade at the proxy, and give the viewer an OAuth access token with `read` and access to the
+session. List the page's origin in `mcpHTTP.allowedOrigins` or add it with `--allowed-origin`.
+Keep the owner-token server off the proxy. See
+[terminal snapshots for watchers](../architecture/sessions/terminal-attachment.md#snapshots-for-watchers).
 
 ## Running under systemd
 
-Run the daemon and `atc mcp --http` as two user units, with the MCP unit ordered after the daemon
-unit. Replace `<public_host>` with your own value:
+1. Put the daemon unit at `~/.config/systemd/user/atc-daemon.service`. Use the path to your
+   installed atc binary. If you run the daemon as a unit, reuse it and use its name in
+   the MCP unit. Stop any daemon you started by hand so the unit can take the state lock.
 
-```ini
-# ~/.config/systemd/user/atc-daemon.service
-[Unit]
-Description=atc daemon
+   ```ini
+   [Service]
+   ExecStart=%h/.local/bin/atc daemon
+   Restart=always
 
-[Service]
-ExecStart=%h/.local/bin/atc daemon
-Restart=always
-RestartSec=10
+   [Install]
+   WantedBy=default.target
+   ```
 
-[Install]
-WantedBy=default.target
-```
+2. Put the HTTP server unit at `~/.config/systemd/user/atc-mcp-http.service`. Replace
+   `<public_host>` with the proxy hostname and add any flags you used to set up the server.
 
-```ini
-# ~/.config/systemd/user/atc-mcp-http.service
-[Unit]
-Description=atc mcp --http
-After=atc-daemon.service
-Requires=atc-daemon.service
+   ```ini
+   [Unit]
+   After=atc-daemon.service
+   Requires=atc-daemon.service
 
-[Service]
-Type=exec
-ExecStart=%h/.local/bin/atc mcp --http --wait-for-daemon --public-url https://<public_host>
-Restart=always
-RestartSec=5
+   [Service]
+   ExecStart=%h/.local/bin/atc mcp --http --wait-for-daemon --public-url https://<public_host>
+   Restart=always
+   RestartSec=5
 
-[Install]
-WantedBy=default.target
-```
+   [Install]
+   WantedBy=default.target
+   ```
 
-A daemon that atc-gateway reaches also takes `--listen` and `--token-file` in its `ExecStart`, as
-the [gateway guide](./gateway.md#the-daemon-listener) describes. `--wait-for-daemon` stops the MCP
-server from booting a daemon of its own. Without it, an MCP unit that finds no daemon boots one
-outside the daemon unit, which takes the state lock, so the daemon unit fails on every restart and
-its flags never apply. With it, the server waits up to 30 s for a daemon, then exits 1, and
-`Restart=always` starts it again.
+   `After=` orders startup. Use `--wait-for-daemon` to wait for the socket and let systemd retry
+   if the wait times out. Without the flag, MCP can start a daemon that takes the unit's state lock.
+   Keep `Restart=always` so systemd restarts the daemon after a clean exit outside systemd.
+   With `Requires=`, explicitly stopping or restarting the daemon does the same to MCP.
+3. Stop the foreground MCP server to free the port. Start the units and check the MCP journal
+   for the serving line.
 
-`After=` orders the MCP unit after the daemon process starts, not after its socket accepts
-connections, which is the gap the wait covers. `Requires=` makes a stop or restart of the daemon
-unit stop or restart the MCP unit too, which ends sign-ins in progress and keeps grants.
-`atc daemon` exits 0 on SIGTERM, so the daemon unit takes `Restart=always`: under
-`Restart=on-failure`, a daemon that something outside systemd stopped stays down.
+   ```bash
+   systemctl --user daemon-reload
+   systemctl --user enable --now atc-daemon.service atc-mcp-http.service
+   journalctl --user -u atc-mcp-http.service -n 30
+   ```
+
+   Check the daemon journal if MCP keeps waiting. After a restart, retry any pending approval.

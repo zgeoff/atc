@@ -1,66 +1,64 @@
-# Docker targets
+# Run Claude on a Docker target
 
-A `docker` target runs each session in containers on the Docker Engine of the machine the daemon
-runs on. Every session signs in with one Claude token that you store in a Docker volume, once a
-year.
+Use a compiled atc release on a Linux machine with a local Docker Engine of the same architecture.
+Run the Docker commands on the daemon's machine against the socket you configure for the target.
+Before you start a session, prepare the image and store a Claude token in the target's sign-in
+volume. See [Execution targets](../../architecture/execution/targets.md) for how atc binds sessions
+to targets.
 
-The daemon must be a compiled release binary, because each container runs it. A daemon run from
-source lists the target as unavailable with the problem `compiled_binary_required`. The Engine must
-be a Linux Engine on the same machine, and its architecture must match the binary.
+1. Pull or build your image on the daemon's Docker Engine. Use a Linux image with glibc that matches
+   the daemon's architecture. Include `sh`, `tar`, `git`, and the Claude CLI on `PATH`. Set the
+   image's user to one with a home directory. Check that Docker can find the tag you'll put in the
+   config.
 
-## Configure the target
+2. Add the target to the daemon's [config file](../configuration.md). Merge the example into your
+   config and replace the image tag with yours. Keep your existing targets.
 
-```json
-{
-  "targets": {
-    "box": { "provider": "docker", "image": "ghcr.io/example/agents:1.4.0" }
-  }
-}
-```
-
-| Key            | Default                | What it does                                                |
-| -------------- | ---------------------- | ----------------------------------------------------------- |
-| `image`        | required               | the image every container runs                              |
-| `socket`       | `/var/run/docker.sock` | the Engine's unix socket on the daemon's machine            |
-| `namePrefix`   | `atc-`                 | the start of every container and volume name                |
-| `signInVolume` | `<namePrefix>sign-in`  | the volume that holds the target's Claude token             |
-| `guestDir`     | `/atc`                 | the folder inside each container that atc's mounts go under |
-
-Use an image that holds the Claude CLI, `sh`, `tar` and glibc and runs as a user with a home folder
-of its own. atc never pulls the image, so pull it first. A change to `socket`, `namePrefix`,
-`signInVolume` or `guestDir` makes a new target, and the old target's containers and volumes stay
-until you remove them with `docker`. A change to `image` reaches each container atc creates after
-it.
-
-## Store the Claude token
-
-1. Run `claude setup-token` in a container of the image, with the sign-in volume mounted. Replace
-   `<image>` with the target's image and `<sign-in volume>` with its `signInVolume`, which is
-   `atc-sign-in` by default:
-
-   ```bash
-   docker run --rm -it --volume <sign-in volume>:/sign-in <image> claude setup-token
+   ```json
+   {
+     "targets": {
+       "local": { "provider": "local-pty" },
+       "box": { "provider": "docker", "image": "ghcr.io/example/agents:1.4.0" }
+     }
+   }
    ```
 
-   Expect: a sign-in link, and after you approve it, a token that starts with `sk-ant-`.
+   Keep the `local` target to run local sessions. If Docker uses a socket other than
+   `/var/run/docker.sock`, set `socket` to its absolute path.
 
-2. Write the token into the volume. The command reads the token from your terminal until you press
-   Ctrl-D:
+3. Create the sign-in volume and get a token. In Bash, set the image and socket to match your config.
+   For the volume name, use the value of `signInVolume` if you set one. Otherwise, append `sign-in`
+   to `namePrefix`, which defaults to `atc-`.
 
    ```bash
-   docker run --rm -i --user root --volume <sign-in volume>:/sign-in --entrypoint sh <image> \
-     -c 'umask 022 && tr -d "\n" > /sign-in/claude-oauth-token'
+   image=ghcr.io/example/agents:1.4.0
+   socket=/var/run/docker.sock
+   volume=atc-sign-in
+   docker --host "unix://$socket" volume create "$volume"
+   docker --host "unix://$socket" run --rm -it --entrypoint claude "$image" setup-token
    ```
 
-   Paste only the token, then press Ctrl-D. Expect: the command prints nothing and exits 0.
+   Follow the sign-in link and copy the token Claude shows you.
 
-The token bills against your Claude subscription and lasts one year. Run both steps again to replace
-it. A spawn on the target fails with the problem `sign_in_missing` while the volume is missing or
-holds no `claude-oauth-token`.
+4. The following command replaces any token in the volume. Run it in the same shell. When prompted,
+   paste the token and press Enter. The terminal hides what you paste.
 
-## What a kill and a forget do
+   ```bash
+   (
+     read -rs -p 'Claude token: ' atc_claude_token && test -n "$atc_claude_token" &&
+       printf '%s' "$atc_claude_token" |
+       docker --host "unix://$socket" run --rm -i --user root --entrypoint sh \
+         --volume "$volume:/sign-in" "$image" \
+         -c 'umask 022 && cat > /sign-in/claude-oauth-token'
+   )
+   ```
 
-A kill pauses the session's containers, and a revive unpauses them. A forget removes the session's
-containers, its volumes and its records folder, and keeps the sign-in volume. After a reboot, a
-sleeping session lists as exited with the message `host lost the process`, and a revive starts the
-resume command in a new container.
+   The command saves `claude-oauth-token` in the volume for the image's user to read.
+
+5. Restart the daemon to load the target. [Spawn a session](../using-atc.md#spawning-a-session)
+   with Claude, choose a repository, and select `box` when asked for the target. Check that Claude
+   answers a prompt.
+
+   If atc reports a missing sign-in, check that you wrote the token to the configured volume on
+   the right Engine and that the image's user can read it. If Claude rejects the token, repeat
+   steps 3 and 4, then start a fresh session.

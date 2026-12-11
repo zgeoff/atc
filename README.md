@@ -27,7 +27,11 @@ from a TUI, script them from a shell or the client, and let them work together o
 ## Install
 
 ```sh
+# macOS
 brew install zgeoff/tap/atc
+
+# Linux
+curl -fsSL https://raw.githubusercontent.com/zgeoff/atc/main/install.sh | sh
 ```
 
 atc needs `claude`, `codex` or `grok` on your PATH, and Codex and Grok need

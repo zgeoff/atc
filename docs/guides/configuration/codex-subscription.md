@@ -1,24 +1,26 @@
 # Codex subscription on imps
 
-`auth` on a Codex entry signs it in on an imp target with the ChatGPT sign-in that impd holds as an
-[oauth secret](https://github.com/zgeoff/impz/blob/main/docs/guides/connectors.md#oauth-secrets).
-impd renews the access token from the refresh token and sets it on each request to `chatgpt.com`, so
-no token enters the imp. On the local target, Codex keeps the sign-in of your own Codex config. See
-the [targets guide](./targets.md#imp-targets) for the oldest impd an imp target takes, and the
-[brokered credentials guide](./brokered-credentials.md) for the profiles `auth` selects.
+Use your ChatGPT sign-in to run Codex on an [imp target](./targets.md#imp-targets). Give the refresh
+token to impd and select its credential profile in atc. Expect your local copy to stop working when
+ChatGPT rotates the token on impd's first refresh. See
+[Runtime credentials](../../architecture/access/runtime-credentials.md) for how atc grants access to
+the secret.
 
-1. Sign Codex in with your ChatGPT account on your machine, so `~/.codex/auth.json` holds a refresh
-   token.
-2. Add that refresh token to impd as an `oauth` secret named `codex-chatgpt` on the host
-   `chatgpt.com`, with the Codex command in impz's oauth secret section. The Codex client id is
-   `app_EMoamEEZ73f0CkXaXp7hrann`.
+## Start a Codex session
 
-   impd rotates the refresh token on its first refresh, so the sign-in in `~/.codex/auth.json` stops
-   working. Sign in again on your machine if you still need Codex there.
-
-3. List the secret in the `--grantable` secrets of the target's impd token.
-4. Add an `oauth` profile for the secret and select it in the entry's `auth`, beside any other
-   profile the session needs:
+1. Sign in to Codex with ChatGPT on your machine. Use
+   `codex -c 'cli_auth_credentials_store="file"' login` to save the sign-in in `~/.codex/auth.json`
+   (or `auth.json` under your `CODEX_HOME`).
+2. Add the refresh token from the file to impd as the `oauth` secret `codex-chatgpt`. Use the
+   `impz secret add` command in the
+   [impz Codex example](https://github.com/zgeoff/impz/blob/main/docs/guides/connectors.md#oauth-secrets)
+   with the secret name `codex-chatgpt` and the client ID `app_EMoamEEZ73f0CkXaXp7hrann`. Wait for
+   the secret to show `ready`. If you use Codex locally, sign in again after the secret shows
+   `ready`.
+3. Include `codex-chatgpt` in the `--grantable` list for the target's impd token so atc can grant an
+   imp access to the secret.
+4. Merge the profile and its selection into your atc config. Keep the other profiles you use in your
+   Codex entry.
 
    ```json
    {
@@ -29,76 +31,44 @@ the [targets guide](./targets.md#imp-targets) for the oldest impd an imp target 
          "host": "chatgpt.com",
          "header": "authorization",
          "scheme": "bearer"
-       },
-       "github": { "secret": "github-imp-agents", "kind": "github" }
+       }
      },
-     "agents": { "codex": { "auth": { "profiles": ["codex", "github"] } } }
+     "agents": {
+       "codex": { "auth": { "profiles": ["codex"] } }
+     }
    }
    ```
 
-The daemon starts without a Codex entry that has one of these faults, and prints why at startup,
-such as
-`agents.codex: env must not set HTTPS_PROXY, which would override or route around the subscription sign-in`:
+5. [Restart the daemon](../using-atc.md#restarting-the-daemon) and
+   [start a Codex session](../using-atc.md#spawning-a-session) on the imp target. Send a prompt to
+   check that Codex can answer with your ChatGPT sign-in. If the Codex entry disappears after
+   restart, check the daemon's startup output for the config error.
 
-- The entry's `auth` is not an object with a non-empty `profiles` array.
-- The entry's `auth` sets a key other than `profiles`.
-- A selected profile does not resolve.
-- The selected profiles hold no `oauth` profile with a bearer `authorization` header for
-  `chatgpt.com`.
-- The entry's `env` sets `OPENAI_API_KEY`, `CODEX_API_KEY` or `CODEX_ACCESS_TOKEN`.
-- The entry's `env` sets a proxy or CA variable that the
-  [brokered gateways guide](./brokered-gateways.md) lists, which would route Codex around impd's
-  broker.
-- The entry's `env` sets a variable that a selected profile's `env` sets, as
-  [profile variables](./brokered-credentials.md#profile-variables) describes.
-- The entry's `env` sets a variable that a selected profile's `telemetry` sets, or two selected
-  profiles turn telemetry on, as [profile telemetry](./brokered-credentials.md#profile-telemetry)
-  describes.
+Enable [clone trust](./targets.md#clone-trust) only for repositories whose Codex hooks you trust to
+run without approval. Set folder trust in the target or launch settings to use it across launches.
+If you approve folder trust in the Codex TUI, atc discards that approval on the next launch.
 
-On an imp target, each session gets a Codex home of its own, `codex-home` in its guest folder,
-passed as `CODEX_HOME`. Before each launch, atc copies three files into it:
+## Renew the sign-in
 
-- `auth.json`, a ChatGPT sign-in that holds no credential. Its access and refresh tokens are
-  `broker-placeholder`, and its ID token is an unsigned copy of the email and the
-  `https://api.openai.com/auth` claims that impd lists for the secret. Codex sends the account id
-  from those claims with each request, so the claims must carry the real account id.
-- `config.toml`, which keeps the sign-in in that file and turns off the update check. With a
-  selected profile that turns [telemetry](./brokered-credentials.md#profile-telemetry) on, it also
-  holds a log exporter to that profile's host. With [clone trust](./targets.md#clone-trust), it also
-  trusts the clone root.
-- `hooks.json`, the hook entries `atc codex-hooks` prints, run through the atc inside the imp.
+If atc reports `auth_signin_needed`, check the secret in impd. If the secret shows `pending`, check
+the first refresh error and wait for `ready` before you retry the session. Renew the sign-in if impd
+requires a new login or if the sign-in lacks a ChatGPT account ID.
 
-Codex starts with `--dangerously-bypass-hook-trust`, the Codex flag for automation that writes its
-own hooks, since no person is there to approve them in the Codex TUI. The flag runs every hook Codex
-loads, so with clone trust the hooks in the repository's own `.codex` folder run without review too.
-`OPENAI_API_KEY`, `CODEX_API_KEY`, and `CODEX_ACCESS_TOKEN` are unset in the launch, since each
-would sign Codex in another way. Codex records its sessions in the same folder, so a resume finds
-them. Each launch replaces `config.toml`, so a folder trust a person accepts in the Codex TUI lasts
-until the session restarts.
+1. Sign in to Codex with ChatGPT again to get a fresh refresh token.
+2. Use `--replace` to update the same impd secret with the new token. Follow the
+   [impz renewal steps](https://github.com/zgeoff/impz/blob/main/docs/guides/connectors.md#refresh-schedule-and-states)
+   and check for `ready`.
+3. Retry the session. If you use Codex locally, sign in again there after impd refreshes the
+   replacement token.
 
-A spawn, resume, or adopt fails with `auth_signin_needed` before the imp is touched when impd lists
-the secret as `pending` or `needs_login`, or when its ID token holds no ChatGPT account id. impd
-marks the secret `needs_login` when the token endpoint refuses the refresh token. To renew the
-sign-in, sign Codex in again on your machine and replace the secret's value with the new refresh
-token, as impz's
-[refresh schedule and states](https://github.com/zgeoff/impz/blob/main/docs/guides/connectors.md#refresh-schedule-and-states)
-section describes.
+## Use the same sign-in for Codex tools in Claude
 
-A Claude entry signs in the Codex CLI it runs as a tool, such as `codex review`, when its `auth`
-selects the same `oauth` profile beside its own:
-
-```json
-{ "agents": { "claude": { "auth": { "profiles": ["claude", "codex", "github"] } } } }
-```
-
-On an imp target, each launch of such a session writes a Codex home into the folder of its auth
-binding's revision, `auth-r<revision>/codex-home`, and passes it as `CODEX_HOME`. The home holds the
-`auth.json` that a Codex session gets and the same `config.toml` without clone trust. It holds no
-hook file, since the Codex run belongs to the Claude session. Because `CODEX_HOME` moves Codex to
-that home, none of the host image's own Codex settings apply, such as its model or MCP servers. The
-launch unsets `OPENAI_API_KEY`, `CODEX_API_KEY`, and `CODEX_ACCESS_TOKEN`, since each would sign
-Codex in another way. A variable that the entry's `env` sets reaches the session after that, so
-leave those three out of it. A sign-in that impd lists as `pending` or `needs_login`, or one whose
-ID token holds no ChatGPT account id, does not stop the Claude session: atc writes no Codex home,
-and Codex keeps the sign-in and settings of the host's image. Codex then gets no log exporter from a
-profile's telemetry, since atc writes that exporter only into the `config.toml` of this home.
+1. Add `codex` to your Claude entry's `auth.profiles` beside its existing profiles. Leave
+   `OPENAI_API_KEY`, `CODEX_API_KEY`, and `CODEX_ACCESS_TOKEN` out of the entry's `env` and
+   `settings.env` so they cannot override the sign-in.
+2. Restart the daemon and start a new Claude session on the imp target. Ask Claude to run Codex.
+   Codex uses the home directory that atc prepares for the brokered sign-in. Codex starts without
+   the image's Codex settings, including the model and MCP servers.
+3. If Codex uses the image's sign-in or settings, check the secret in impd. Claude can still start
+   with the image's Codex setup if atc cannot sign Codex in with the secret. Renew the secret if
+   needed and start a new Claude session to check the sign-in again.

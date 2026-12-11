@@ -1,129 +1,109 @@
-# Releasing
+# Releasing atc
 
-A release happens when someone merges the release PR by hand. release-please keeps one release PR
-open on `main`, and each releasable commit that lands updates its version bump and changelog. Each
-release has one version, tag (`@zgeoff/atc@<version>`) and changelog (`CHANGELOG.md`), and
-release-please writes that version into the root and each package its `extra-files` list names, the
-gateway's included. The gateway binary ships with the atc release, since it builds from the same
-commit.
+Merge the release pull request to ship atc, atc-gateway and the two npm packages at one version.
+Verify the release before you announce it. If a release is incomplete,
+[recover it](#recover-a-release) from the run for the release commit or ship the next version.
 
-The `release` job in `main.yml` calls the shared release-please workflow of `zgeoff/tools`, with its
-merge input off, so no workflow merges the release PR. The main run that follows the merge tags the
-release. Once the checks and the binaries job pass, that run's `release-assets` job calls the shared
-release-assets workflow of `zgeoff/tools`. The shared workflow attaches the binaries that this run
-built and tested, with their `SHA256SUMS`, to the release whose `@zgeoff/atc@` tag points at the
-run's commit. The
-[release-assets doc](https://github.com/zgeoff/tools/blob/main/docs/architecture/release-assets.md)
-in zgeoff/tools describes how it checks the files. The `homebrew-formula` job then pushes the
-Homebrew formula of that release's version. The `publish` job sends `@atcx/contract` and
-`@atcx/client` to npm, from tarballs that the binaries job packed with no credential. No job builds
-the binaries or the tarballs again, so a release ships the bytes the tests passed.
+## Set up release access
 
-When merges land together, a later push's run can replace the waiting run of the release merge. The
-later run then tags the merge commit, which is older than the commit it tested, and attaches no
-binaries. A release either gets all its files or the main run goes red, and the fix is to ship the
-next release, as the steps in [Recovering a release](#recovering-a-release) describe.
+1. Create or reuse a GitHub App with webhooks disabled. Give it read and write access to Contents
+   and Pull requests, then install it on `zgeoff/atc`.
+2. Set the repository Actions variable `RELEASE_APP_ID` to the App's client ID. Save its private key
+   in the Actions secret `RELEASE_APP_PRIVATE_KEY`. release-please uses the App to update the pull
+   request and trigger its checks without manual approval.
+3. Install the App on `zgeoff/homebrew-tap` before setting the repository Actions variable
+   `HOMEBREW_TAP` to `homebrew-tap` so the release workflow can update `Formula/atc.rb` for stable
+   releases.
+4. In the npm settings for each of `@atcx/contract` and `@atcx/client`, add a GitHub Actions trusted
+   publisher. Set the repository to `zgeoff/atc`, the workflow to `main.yml` and the environment to
+   `release`. Allow direct publishing with `npm publish`. For a new package, publish its first
+   version by hand so npm has a package to configure.
+5. Run `npm trust list <package>` for each package. Check that both entries name `zgeoff/atc` and
+   `main.yml`.
 
-Read on for what the automation does not do: the one-time setup, cutting a release, and recovering a
-failed one.
+## Cut a release
 
-## One-time setup
+1. If you need an exact version, put `Release-As: <version>` in the footer of a commit on `main`.
+   For a squash merge, put the footer in the squash commit body. Check that the release pull request
+   proposes the requested version.
+2. Open the release pull request from `release-please--branches--main`. Check the version and
+   changelog, then wait for the checks on its latest commit to pass.
+3. Squash-merge the pull request by hand. Wait for the Main run on the merge commit to finish before
+   merging more changes. A later push can replace a waiting run, leaving the release without
+   artifacts from the merge commit.
+4. Check the [GitHub release](https://github.com/zgeoff/atc/releases) tagged `@zgeoff/atc@<version>`
+   for the binaries and `SHA256SUMS`. For a stable release, check that Homebrew and both npm
+   packages list the new version.
 
-### The release App
+## Cut a prerelease
 
-A pull request that `GITHUB_TOKEN` creates or pushes to starts no workflow, so a release PR it
-opened would get no CI. The workflow therefore uses a GitHub App token.
+1. Follow the
+   [prerelease setup](https://github.com/zgeoff/tools/blob/main/docs/architecture/prereleases.md)
+   for the root component in `release-please-config.json`. Check that the release pull request
+   proposes the candidate version.
+2. [Merge and verify the release](#cut-a-release). Check that GitHub marks it as a prerelease. For
+   each npm package, run `npm view <package> dist-tags`. Check that `next` points to the candidate
+   and `latest` still points to a stable version. The default install script and Homebrew install
+   stable releases.
+3. To ship the stable version, follow the
+   [final release procedure](https://github.com/zgeoff/tools/blob/main/docs/architecture/prereleases.md#ship-the-final-version).
+   Check that the release pull request proposes the version without a prerelease suffix.
 
-1. Create a GitHub App, or reuse `zgeoff-release`, with any homepage URL and the webhook off.
-2. Give it read and write access to Contents and to Pull requests, then install it on `zgeoff/atc`.
-3. Generate a private key, and add it to the repo settings:
-   - the Actions variable `RELEASE_APP_ID`, set to the App's client ID, which the variable keeps
-     under its old name
-   - the Actions secret `RELEASE_APP_PRIVATE_KEY`, set to the `.pem` contents
-4. In the repo's Actions settings, allow GitHub Actions to create and approve pull requests.
+## Recover a release
 
-Without the App, the release PR still opens, but no CI runs on it.
+### Start missing pull request checks
 
-### The Homebrew tap
+1. Check the release App settings. If GitHub shows **Approve workflows to run**, approve the run.
+2. If GitHub queues no checks after you fix the App settings, close and reopen the release pull
+   request to trigger them. Wait for the checks on its latest commit before merging.
 
-The formula lives in a second repository, `<owner>/homebrew-tap`, under `Formula/atc.rb`.
+### Recover a missing tag
 
-1. Create the `homebrew-tap` repository, and install the release App on it.
-2. Add the Actions variable `HOMEBREW_TAP`, set to `homebrew-tap`, the repository name alone.
+1. Open the Main run for the release pull request's merge commit. If the release job failed, check
+   its log and fix any release App settings that caused the failure.
+2. Rerun the failed jobs. Check that GitHub has the tag and release. If you find the tag but the
+   release is incomplete,
+   [recover the missing files, formula or package](#recover-missing-release-files-a-formula-or-an-npm-package).
 
-Install the App on the tap before you set the variable, because with the variable set and the App
-missing there, the `homebrew-formula` job fails when it mints the tap token. With the variable
-unset, that job leaves the formula alone and runs every other step.
+If a later push replaced the waiting run, check the next Main run for the tag. That run can tag the
+release, and its artifacts belong to its own commit.
 
-### The npm trusted publisher
+### Recover missing release files, a formula or an npm package
 
-The `publish` job of `main.yml` publishes `@atcx/contract` and `@atcx/client` through npm's trusted
-publishing, so no npm token exists. npm takes the job's GitHub identity in place of one, and records
-where the package was built.
+1. Find the Main run for the tagged commit. If the run failed, fix any setup problem you can without
+   changing the tagged commit. Rerun the failed jobs from that run. The jobs reuse the run's
+   artifacts. They skip matching files on GitHub and versions already on npm.
+2. If no run built the tagged commit, or if you need to change the code or workflows, ship the next
+   version. Verify its release files and packages. While a stable release is missing its files, pin
+   a working version with the install script.
 
-For each of `@atcx/contract` and `@atcx/client`:
+## Install a release to check it
 
-1. On npmjs.com, open the package's settings.
-2. Add a trusted publisher of type GitHub Actions, with the repository `zgeoff/atc`, the workflow
-   file `main.yml` and the environment `release`.
-3. Run `npm trust list <package>`. Expect one entry for `zgeoff/atc` and `main.yml`.
+1. On macOS or Linux (arm64 or x64), install the latest stable release. With Homebrew, run
+   `brew install zgeoff/tap/atc`. Otherwise, run the install script.
 
-Without the entry on `@atcx/client`, the publish of the client fails after the contract's goes out.
-For a new package, publish it by hand once before you follow these steps, because npm sets a trusted
-publisher only on a package that exists.
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/zgeoff/atc/main/install.sh | sh
+   ```
 
-## Cutting a release
+   The script installs to `~/.local/bin` after checking `SHA256SUMS`. If you are logged in to GitHub
+   with `gh`, the script also checks build provenance before it installs.
 
-1. Open the release PR, the one release-please opened from the `release-please--branches--main`
-   branch, and wait for its checks to pass.
-2. Squash-merge it. The merge starts the release run on `main`.
+2. To check a candidate or use an earlier release, set `ATC_INSTALL_VERSION` on the `sh` command.
+   Set `ATC_INSTALL_DIR` if you want to keep your current binary in place.
 
-## Prereleases
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/zgeoff/atc/main/install.sh |
+     ATC_INSTALL_VERSION=9.4.0-rc.1 ATC_INSTALL_DIR=./release-check sh
+   ```
 
-While `release-please-config.json` sets prerelease mode on the root component, the release PR
-proposes a release candidate of the pending atc version, such as `10.0.0-rc` and then `10.0.0-rc.1`,
-for the gateway too. Merge the release PR to ship that candidate, as in
-[Cutting a release](#cutting-a-release). The release run ships it like any atc release, with the
-candidate's binaries and npm packages, and moves no `latest`:
+   Replace the example version with a published version. Run `./release-check/atc --version` and
+   check that atc reports that version.
 
-- The run publishes `@atcx/contract` and `@atcx/client` under the `next` dist-tag.
-- GitHub marks the release as a prerelease. `install.sh` and the `latest-release` job read only full
-  releases, so the install script keeps installing the last full release.
-- The `homebrew-formula` job skips a version with a hyphen, so the formula stays on the last full
-  release.
+3. To start a local session, put your chosen agent's `claude`, `codex` or `grok` command on the
+   daemon's `PATH`, or [configure pi](../guides/configuration/agents.md#run-pi-headlessly). atc runs
+   pi without a separate pi CLI. Because the release binary does not load `.env` files, export the
+   environment variables you need before starting the daemon.
 
-After a candidate ships, check that `npm view @atcx/client dist-tags` shows it under `next` and the
-last full release under `latest`.
-
-To turn prerelease mode on or off, or to ship the full release, follow
-[Prereleases](https://github.com/zgeoff/tools/blob/main/docs/architecture/prereleases.md) in
-zgeoff/tools.
-
-## Recovering a release
-
-- **The release PR has no checks.** `RELEASE_APP_ID` is unset, so the release job skipped the App
-  token step, and release-please opened the PR with `GITHUB_TOKEN`, which starts no workflow. Set up
-  the App, then close and reopen the PR to start its checks.
-- **The release job fails before release-please runs, and its error holds a release PR and the
-  workflow files changed since its merge.** The release App's token has no Workflows permission, so
-  GitHub refuses it a tag on a merge commit that a change to `.github/workflows/` has left behind
-  the head of `main`. The job fails on every later run until you recover:
-  1. On the merged release PR, replace the label `autorelease: pending` with `autorelease: tagged`.
-     release-please then skips that version.
-  2. Merge a commit with the footer `Release-As: <next patch version>`.
-  3. Merge no pull request that changes `.github/workflows/` until the new release PR has merged and
-     its run has tagged it.
-- **The release is tagged, but its formula or npm package is missing.** Re-run the failed jobs of
-  the run that tagged it: that run holds the tarballs it built, so the release ships the bytes its
-  tests passed. A re-run of a failed job uses the workflow file of the original commit, so it cannot
-  help when the failure is deterministic. Fix the failure, then ship the next release.
-- **The main run is red because the newest release lacks its binaries or `SHA256SUMS`.** A release
-  either gets all its files or the main run goes red. Merge the next release: the run that tags it
-  attaches its files, and the red clears. The install script fails on the stranded release until
-  then, so name a version with `ATC_INSTALL_VERSION`.
-- **A release needs a specific version.** Put `Release-As: <version>` in the footer of a commit that
-  lands on `main`. A squash merge takes the footer from the squash body, so pass it there:
-
-  ```bash
-  gh pr merge <pr_number> --squash --body 'Release-As: <version>'
-  ```
+If you installed the old npm CLI with `bun add -g @zgeoff/atc`, remove it with
+`bun remove -g @zgeoff/atc` before installing a release binary.

@@ -1,185 +1,160 @@
-# Running atc-gateway
+# Deploying atc-gateway
 
-atc-gateway serves atc's MCP tools for several daemons through one OAuth connector. Each daemon runs
-a TCP listener for the gateway, and the gateway routes each tool call to one of them. For how it
-routes, see [daemon routing](../architecture/requests/daemon-routing.md).
+To reach several atc daemons through one HTTPS origin, install atc-gateway on a Linux x64 host.
+Connect the gateway to each daemon over your tailnet. Point assistant connectors at `/mcp` on the
+gateway. Give typed programs the same origin for calls to `/rpc`. See
+[daemon routing](../architecture/requests/daemon-routing.md) for how the gateway picks a daemon.
 
 ## The daemon listener
 
-Start each daemon the gateway reaches with a listener and a token file:
+1. On each daemon host, create a token file owned by the daemon user with mode `600`. Start with one
+   random token of at least 32 bytes on its own line. Keep a copy in the gateway's secret store.
+2. Add the listener and token file to the command that starts the daemon. Use the host's tailnet IP
+   for a gateway on another machine, or a loopback IP on the same machine.
 
-```bash
-atc daemon --listen <tailnet_address>:8415 --token-file ~/.config/atc/daemon-token
-```
+   ```bash
+   atc daemon --listen 100.64.0.7:8415 --token-file ~/.config/atc/daemon-token
+   ```
 
-`--listen` takes only a loopback address or a tailnet address, written as an IP literal, such as
-`100.64.0.7:8415` or `[fd7a:115c:a1e4::7]:8415`. Port `0` takes a free port, and `daemon.json` in
-the state directory holds the port the listener bound. The token file holds one or two tokens, one
-per line, each at least 32 bytes. Make the file yours and private with `chmod 600 <token_file>`: the
-daemon refuses to start with a file that its group or any other user can open. Under systemd, supply
-the file with `LoadCredential=` and point `--token-file` at
-`$CREDENTIALS_DIRECTORY/<credential_name>`.
+   Check stderr for `atc tcp event=listening`. If the daemon refuses to start, check the file's
+   owner and permissions and use an IP literal for `--listen`.
 
-Run `atc daemon id` on the daemon's host to print its daemon ID for the registry.
+   Under systemd, you can supply the file with `LoadCredential=` and pass `%d/daemon-token` as the
+   token path in `ExecStart=`. To rotate the token with `SIGHUP`, use an owner-only file that the
+   running daemon can reread after you update the file. To apply changes to a loaded credential,
+   restart the service after updating its source. See
+   [systemd credentials](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#Credentials).
 
-### Rotating a token
-
-1. Add the new token as a second line, then send the daemon `SIGHUP`.
-2. Give the gateway the new token and restart it.
-3. Remove the old token from the file.
-4. Send `SIGHUP` again. The daemon closes every connection that used the old token.
-
-When a reload finds an invalid file, the daemon refuses every handshake until a reload succeeds, and
-logs the reason to stderr.
-
-### Listener log lines
-
-The listener logs to stderr, one `key=value` line per event, for a journal alert to match:
-
-```text
-atc tcp event=listening host=127.0.0.1 port=8415
-atc tcp event=handshake_refused peer=100.64.0.7 reason=unauthorized count=1
-atc tcp event=principal_refused peer=100.64.0.7 principal=unlisted count=1
-atc tcp event=refused peer=overflow count=1
-atc log dropped=212
-```
-
-The `reason` is one of `missing_token`, `unauthorized`, `delay_cap_full`, `closed_during_delay`,
-`unexpected_line` and `line_too_long`. The first refusal of one kind from one peer logs at once, and
-later ones within a minute are counted onto the next line, so the counts sum to every refusal. Past
-the number of peers the daemon tracks, refusals count as `peer=overflow`. `atc log dropped=N` counts
-the lines lost while stderr took no more.
+3. Run `atc daemon id` on each host as the daemon user, with the daemon's state directory. Keep the
+   IDs for the registry.
 
 ## The registry
 
-In the registry file, list each daemon by name with its TCP address and its daemon ID, and name the
-daemon that gets a spawn without one:
+1. On the gateway host, write `/etc/atc-gateway/registry.json`. Replace the address and ID with
+   those of your daemon and add an entry for each other daemon. Set `defaultDaemon` to the daemon to
+   use when a client spawns a session without naming a daemon.
 
-```json
-{
-  "daemons": { "cloud": { "address": "100.64.0.7:8415", "daemonID": "<daemon_id>" } },
-  "defaultDaemon": "cloud"
-}
-```
+   ```json
+   {
+     "daemons": {
+       "cloud": { "address": "100.64.0.7:8415", "daemonID": "<daemon_id>" }
+     },
+     "defaultDaemon": "cloud"
+   }
+   ```
 
-`GATEWAY_REGISTRY_SCHEMA` in [`@atcx/contract`](../../packages/contract/README.md) holds the file's
-rules: the form of a daemon name, an address and a daemon ID, and the most daemons a registry lists.
-A deploy tool can check a registry against it before the gateway starts.
+2. Set `ATC_GATEWAY_TOKEN_CLOUD` in the gateway process's environment to the listener token for
+   `cloud`. Set one variable per entry. In the variable name, uppercase the registry name and
+   replace hyphens with underscores. The gateway refuses to start if a token is missing.
+3. Keep each registry name and daemon ID with the daemon's state. If the gateway reports an identity
+   mismatch, run `atc daemon id` on the intended host and check the registry address before changing
+   the recorded daemon ID. You can invalidate clients' saved session IDs if you change the registry
+   name or replace the daemon's state. See
+   [daemon routing](../architecture/requests/daemon-routing.md#gateway-registry-and-connections).
 
-The gateway reads each daemon's token from `ATC_GATEWAY_TOKEN_<NAME>`, the name upper-cased with `-`
-as `_`, such as `ATC_GATEWAY_TOKEN_CLOUD`. A registry that cannot be read or parsed, or a daemon
-without its token, makes the gateway print each problem and exit 1.
+## Start the gateway
 
-Give each daemon a `principals` entry for every OAuth client the gateway serves, with the targets
-that client may use ([configuration](./configuration/principals.md)).
+1. Download `atc-gateway-linux-x64` and `SHA256SUMS` from the same atc release. Check the binary
+   against its entry in `SHA256SUMS` and install it as `atc-gateway`.
+2. Choose the HTTPS origin clients will use. Set up a TLS-terminating proxy or tunnel to forward to
+   the gateway's plain HTTP listener and preserve the public `Host` header.
+3. Start the gateway behind that proxy. Use a persistent state directory owned by the gateway user.
 
-## Serving
+   ```bash
+   atc-gateway serve \
+     --host 127.0.0.1 --port 8414 \
+     --public-url https://atc.example.com \
+     --registry /etc/atc-gateway/registry.json \
+     --state-dir /var/lib/atc-gateway
+   ```
 
-```bash
-atc-gateway serve --host 0.0.0.0 --port 8414 --public-url https://atc.example.com --registry /etc/atc-gateway/registry.json --state-dir /var/lib/atc-gateway
-```
+   Check the gateway's output for the public MCP URL and the address the gateway listens on.
 
-| Flag                     | Value                                                                                           | Default                  |
-| ------------------------ | ----------------------------------------------------------------------------------------------- | ------------------------ |
-| `--host`                 | the address to bind                                                                             | `127.0.0.1`              |
-| `--port`                 | the port to listen on; `0` for a free port                                                      | `8414`                   |
-| `--public-url`           | the origin clients reach; the resource is `<origin>/mcp`                                        | required                 |
-| `--registry`             | the registry file                                                                               | required                 |
-| `--state-dir`            | the directory for `gateway.db` and `mcp-auth.db`                                                | `$ATC_GATEWAY_STATE_DIR` |
-| `--trust-forwarded-from` | a proxy address whose `CF-Connecting-IP` header security events mark `trusted`; repeat for more | none                     |
-| `--service-token-file`   | a [service token file](#service-tokens) that `/mcp` accepts beside OAuth tokens                 | none                     |
+4. Request `https://atc.example.com/readyz` through the proxy. Expect HTTP 200 once the HTTP server
+   is ready. For direct GET or HEAD probes to `/healthz` or `/readyz`, send the public URL's host in
+   the `Host` header. The gateway returns 403 for a different host. After you connect a client, list
+   sessions to check which daemons answered. If a daemon fails to answer, check its listener from
+   the gateway host and compare the registry address, daemon ID, and token with the daemon's
+   settings.
 
-The gateway speaks plain HTTP: set `--public-url` to the https origin clients use, and it enables no
-TLS. A host other than loopback, as in this example, needs an https public URL and a TLS-terminating
-proxy or tunnel in front of the gateway. The gateway prints the same startup line as
-`atc mcp --http`, with `atc-gateway:` in place of `atc mcp --http:`. Without a state directory it
-exits 1, since it has no default under a home directory. It also exits 1 before it opens a database
-when two `--state-dir` flags disagree, when a flag it does not know appears, or when a flag's
-separate value is missing or starts with `-`; write such a value as `--<flag>=<value>`.
+## Connect an assistant
 
-`/healthz` and `/readyz` return 200 for a request whose `Host` header is the public URL's host, and
-403 for any other host, so an orchestrator's probe sets that header. Request lines and
-`atc security` events for sign-ins and refused tokens go to stderr. Match the events by their prefix
-in a log shipper. No line holds a value that signs in. SIGTERM stops the gateway and exits 0.
+1. As the gateway user, run `atc-gateway clients add <client_name> --redirect-uri <redirect_uri>`
+   with the same `--state-dir` you used to start the gateway. The command prints the OAuth client
+   ID.
+2. Add that ID to [`principals`](./configuration/principals.md) on each daemon the connector needs
+   to use. Restart each daemon whose config you changed. Without that entry, the daemon refuses the
+   connector's requests.
+3. Run `atc-gateway passkeys enroll` with the same state directory. Follow
+   [passkey enrollment](./remote-mcp.md#enrolling-a-passkey) using the gateway origin. If you lose
+   every passkey, use `atc-gateway passkeys enroll --reset` in that state directory. See
+   [passkey recovery](./remote-mcp.md#recovering-from-a-lost-passkey).
+4. Set the connector URL to `https://atc.example.com/mcp` and use the registered client ID. Use your
+   passkey to [approve the connection](./remote-mcp.md#approving-a-connection). Keep the grant with
+   the connector because a session holding the token can act under the connector's name.
 
 ## Service tokens
 
-A service in the same cluster that cannot sign in with a browser calls `/mcp` with a fixed bearer
-token. Write the tokens to a JSON file and pass it with `--service-token-file`:
+1. Create a JSON file owned by the gateway user with mode `600`. Set `resource` to the gateway's
+   public MCP URL, even for a program that uses `/rpc`. Give each client the scopes it needs. Grant
+   `transcript` only when the client needs full session logs.
 
-```json
-{
-  "resource": "https://atc.example.com/mcp",
-  "clients": {
-    "ci-bot": { "scopes": ["read", "message"], "tokens": ["atcs_<32 or more characters>"] },
-    "deploy-bot": { "scopes": ["read"], "secretDigests": ["<64 lowercase hex characters>"] }
-  }
-}
-```
+   ```json
+   {
+     "resource": "https://atc.example.com/mcp",
+     "clients": {
+       "ci-bot": { "scopes": ["read"], "tokens": ["<atcs_token>"] },
+       "deploy-bot": { "scopes": ["read"], "secretDigests": ["<sha256_digest>"] }
+     }
+   }
+   ```
 
-- `resource` is `<public URL>/mcp`. The gateway exits 1 at start when it differs from the resource
-  it serves.
-- Each client name matches `[a-z][a-z0-9-]{0,31}`. Give `scopes` at least one of `read`, `message`,
-  `spawn`, `kill` and `transcript`. Grant `transcript` only to a client that needs whole session
-  logs, since a log holds whatever the agent read or printed.
-- `tokens` holds one or two tokens. Each is `atcs_` followed by 32 or more of `A-Z`, `a-z`, `0-9`,
-  `_` and `-`. A token appears once in the file.
-- `secretDigests` holds one or two digests. A client with a digest signs in with the OAuth
-  `client_credentials` grant, described below.
-- Each client holds `tokens`, `secretDigests`, or both.
-- The file belongs to the user who runs the gateway, with mode 600.
+   For a fixed bearer token, use a unique token with the prefix `atcs_` followed by at least 32
+   random characters from letters, digits, `_` and `-`. For short-lived access tokens, run
+   `atc mcp service-secret`, save the secret in the client's secret store, and put the printed
+   digest in `secretDigests`.
 
-The gateway exits 1 at start for any fault, and the message names the fault and never prints a
-token.
+2. Add `--service-token-file <path>` to the gateway's serve command. If the gateway is running,
+   restart it. The gateway refuses to start if the file is invalid or its resource differs from the
+   MCP URL.
+3. Add `service:<name>` to [`principals`](./configuration/principals.md) on each daemon the service
+   needs. Restart each daemon whose config you changed. Give the client both the gateway scope for
+   its call and the daemon's grant for the target.
+4. If you use a fixed token, send it as `Authorization: Bearer <token>`. If you use a secret,
+   exchange it for an access token. Send a form POST to `https://atc.example.com/oauth2/token` with
+   `grant_type=client_credentials`. Use `Authorization: Basic` with the client ID and secret. If you
+   build the header yourself, form-encode both values, join them with a colon, then base64-encode
+   the result. For example, form-encode `service:deploy-bot` as `service%3Adeploy-bot`. Send the
+   returned `access_token` as the bearer token and renew it before the returned `expires_in`
+   elapses.
+5. For a typed program, call `connectGateway` from `@atcx/client/gateway` with the gateway origin
+   and your bearer token. The client sends requests to `/rpc`. Use a token callback if you renew the
+   bearer token. Try `session.list({})` with `read` and check which daemons answered. For contract
+   versions and fleet events, see [API compatibility](../architecture/requests/api-compatibility.md)
+   and [event delivery](../architecture/requests/event-delivery.md). For MCP, send the bearer token
+   to `/mcp`.
 
-To reload the file with no restart, send the gateway SIGHUP. When the file fails to load, the
-gateway prints `atc-gateway: --service-token-file: <reason>` to stderr and keeps the file it had. To
-rotate a token or a digest, add the new one beside the old, send SIGHUP, move the service to the new
-one, then remove the old one and send SIGHUP again.
+## Rotating a token
 
-### Secrets for client_credentials
+Rotate a daemon listener token on both hosts before you remove the old one.
 
-Run `atc mcp service-secret` to print a new secret and its digest. The secret goes to stdout and
-appears only then, so copy it to the service's own secret store. Put the digest in the client's
-`secretDigests`, then send SIGHUP. Have the service send its client ID `service:<name>` and the
-secret in a `client_secret_basic` header, with `grant_type=client_credentials`, to
-`<public URL>/oauth2/token`. It gets an access token that lasts 600 seconds and holds the client's
-scopes, and it sends that token as the bearer on `/mcp`. A digest that a SIGHUP dropped gets
-`invalid_client` on the next token request. When the new file holds no digest at all, the token
-endpoint answers `400 unsupported_grant_type` instead, because the server then has no service client
-with a secret.
+1. Add the new token as a second line in the daemon's token file. Send the daemon `SIGHUP` so it
+   accepts both tokens. If the daemon reports an invalid token file, fix the file and reload again.
+   The daemon closes authenticated TCP connections and refuses new handshakes until a reload
+   succeeds.
+2. Set the gateway's environment variable to the new token and restart the gateway. Verify that an
+   authorized client can reach that daemon before removing the old token.
+3. Remove the old line and send the daemon `SIGHUP` again. The daemon closes connections that used
+   the retired token.
 
-Have the service send the header `Authorization: Bearer <token>` and the public `Host` header. Its
-principal ID is `service:<name>`; list that ID under the daemon's
-[`principals`](./configuration/principals.md) key to give it targets. See
-[HTTP grants and forwarding](../architecture/access/request-authority.md#http-grants-and-forwarding)
-for how the gateway uses the grant.
+Rotate a client credential on the gateway separately.
 
-## Clients
-
-Manage the gateway's clients with the same binary, in the same state directory, while it runs:
-
-```bash
-atc-gateway clients add Claude --redirect-uri https://claude.ai/api/mcp/auth_callback --state-dir /var/lib/atc-gateway
-atc-gateway clients list --state-dir /var/lib/atc-gateway
-atc-gateway clients remove <client_id> --state-dir /var/lib/atc-gateway
-```
-
-Enroll and manage your passkeys the same way, then approve each connection as the
-[remote MCP guide](./remote-mcp.md#approving-a-connection) describes:
-
-```bash
-atc-gateway passkeys enroll --state-dir /var/lib/atc-gateway
-atc-gateway passkeys list --state-dir /var/lib/atc-gateway
-atc-gateway passkeys remove <passkey_id> --state-dir /var/lib/atc-gateway
-atc-gateway passkeys enroll --reset --state-dir /var/lib/atc-gateway
-```
-
-Run these as the user that owns the state directory. `--reset` is the recovery after losing every
-passkey, as the [remote MCP guide](./remote-mcp.md#recovering-from-a-lost-passkey) describes.
-
-Give each grant to a connector, never to a session: approve a connection only for an app you
-connected yourself, such as a chat client, and never for a token an atc session asks for. Each grant
-needs your passkey sign-in in a browser, so a session cannot get one by itself, and atc does not
-check this rule in code. A session that holds a connector's token acts with that connector's reach
-and sends messages under its name.
+1. Add a second token or digest alongside the old one in the service token file. Send the gateway
+   `SIGHUP`. If the gateway reports an invalid service token file, fix the file and reload again.
+   The gateway keeps using the last valid file until the reload succeeds.
+2. Switch the service to the new credential. If you use a fixed token, make a request with the new
+   token. If you use a secret, request an access token with the new secret and make a request with
+   that access token.
+3. Remove the old token or digest and send the gateway `SIGHUP` again. The gateway refuses the
+   retired fixed token. If you removed only the old digest, the gateway stops issuing access tokens
+   for that secret. Access tokens issued before rotation can work until expiry.
