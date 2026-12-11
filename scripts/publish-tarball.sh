@@ -3,7 +3,8 @@
 #   publish-tarball.sh [--dry-run] <tarball>
 # A version npm holds already is skipped, so a re-run of the release job passes, and so does a dry
 # run on any commit between releases, which npm refuses for a published version. --dry-run runs
-# npm's publish as a dry run, without provenance.
+# npm's publish as a dry run, without provenance. A release candidate such as 10.0.0-rc.1 goes out
+# under the next dist-tag, so it never moves latest.
 set -euo pipefail
 
 usage='usage: publish-tarball.sh [--dry-run] <tarball>'
@@ -34,4 +35,8 @@ if [[ $(npm view "$name@$version" version 2> /dev/null) == "$version" ]]; then
   echo "$name@$version is on npm already"
   exit 0
 fi
-npm publish "$tarball" --access public "$mode"
+tag_args=()
+if [[ $version == *-* ]]; then
+  tag_args=(--tag next)
+fi
+npm publish "$tarball" --access public "$mode" "${tag_args[@]}"

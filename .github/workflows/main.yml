@@ -106,7 +106,8 @@ jobs:
 
   # Writes the Homebrew formula of the version the release-assets job attached to, from the
   # SHA256SUMS that job attached. It runs only when that job found a release, so a gateway-only
-  # release or a run whose commit no atc tag names leaves the formula alone. A newer run's formula
+  # release or a run whose commit no atc tag names leaves the formula alone, and so does a
+  # prerelease such as 10.0.0-rc.1, whose version holds a hyphen. A newer run's formula
   # waits for this one to end, and queue: max keeps every waiting run, where the default would
   # replace a waiting one.
   homebrew-formula:
@@ -114,7 +115,8 @@ jobs:
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
       !contains(needs.*.result, 'cancelled') && needs.release-assets.result == 'success' &&
-      needs.release-assets.outputs.version != '' }}
+      needs.release-assets.outputs.version != '' && !contains(needs.release-assets.outputs.version,
+      '-') }}
     environment: release
     concurrency:
       group: main-release
