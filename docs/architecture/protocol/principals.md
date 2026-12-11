@@ -117,14 +117,14 @@ sub-sessions, and of no other session, even on a target other principals share. 
 recorded principal, such as one from before the daemon kept the record, is out of reach of every
 principal, and the owner reaches all.
 
-For an agent with log files, a full read or an export finds the log from the one agent session id
-atc stores for the session, as
-[full transcripts](./events.md#full-transcripts-and-the-session-export) says. A session with no
-stored id has no log to read yet: its full read returns an empty page, and its export fails with
-`unsupported_operation` and `problem` `no_log`. An agent with no log files and no store answers
-`unsupported`. A call that waited asks again for the caller's own grant, by its bearer, before it
-returns data, so a grant revoked during the call stops the data, a summary read included. Every call
-asks before it runs, and an event stream asks before each item it sends.
+For an agent with log files, atc finds the log for a full read or an export from the one agent
+session id it stores for the session; see
+[full transcripts](./events.md#full-transcripts-and-the-session-export). A session with no stored id
+has no log to read yet: its full read returns an empty page, and its export fails with
+`unsupported_operation` and `problem` `no_log`. For an agent with no log files and no store, atc
+answers `unsupported`. Before a call that waited returns data, atc checks the caller's own grant
+again, by its bearer, so a grant revoked during the call stops the data, a summary read included.
+atc checks the grant before every call runs, and before each item an event stream sends.
 
 A session's atc access holds `transcript` only when its spawner holds it, so a session never grants
 more than it has. The scope is checked in the MCP tools, on the `/rpc` route and in the daemon's own

@@ -92,15 +92,15 @@ reads the root conversation's entries in order and gives a row for each prompt, 
 result. It gives no row for pi-durable's other entries, such as a system prompt change, a reset or a
 compaction summary.
 
-A turn lost while the model streamed its answer leaves the part of the answer that pi-durable had
-stored. The transcript holds the cut answer, marked `truncated`. When a later try of the request
-finishes, its answer follows as its own row. After the fourth lost try the run ends `interrupted`
-without another try, and no answer follows the cut one. A session that has run no turn yet reads as
-an empty page. An image in a prompt or a tool result reads as an `omitted` part that names its size.
+When a turn is lost while the model streams its answer, the transcript holds the part of the answer
+that pi-durable had stored, marked `truncated`. When a later try of the request finishes, its answer
+follows as its own row. After the fourth lost try the run ends `interrupted` without another try,
+and no answer follows the cut one. A session that has run no turn yet reads as an empty page. An
+image in a prompt or a tool result reads as an `omitted` part with the image's size.
 
-A `pi` session has no log files, so `session.export` answers `unsupported` for it, and the summary
-transcript read refuses it as it does for every agent but Claude. For the page and cursor of a full
-read, see [full transcripts](../protocol/events.md#full-transcripts-and-the-session-export).
+A `pi` session has no log files, so `session.export` answers `unsupported` for it. The daemon
+refuses a summary transcript read for it, as for every agent but Claude. For the page and cursor of
+a full read, see [full transcripts](../protocol/events.md#full-transcripts-and-the-session-export).
 
 ## The storage server
 

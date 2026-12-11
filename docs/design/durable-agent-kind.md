@@ -40,7 +40,7 @@ flowchart LR
 | 3     | the transcript read from the store                                                        |
 
 Parts 1 and 3 are built: atc runs `pi` sessions on the local target, and reads each session's
-transcript from its store. Part 2 turns them on for imp targets.
+transcript from its store. Part 2 will run them on imp targets.
 
 ## Contracts
 
