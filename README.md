@@ -135,7 +135,7 @@ for await (const event of cloud.events()) {
 
 ## Documentation
 
-[TypeScript packages and examples](./docs/guides/typescript.md).
+[Use atc from TypeScript](./docs/guides/typescript.md).
 
 atc creates `~/.config/atc/config.json` on first run. Read the
 [configuration guide](./docs/guides/configuration.md) for each key, and [docs/](./docs/README.md)

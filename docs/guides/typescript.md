@@ -1,16 +1,17 @@
 # Use atc from TypeScript
 
-Use [`@atcx/client`](../../packages/client/README.md) to connect to a daemon or gateway. Use
-[`@atcx/contract`](../../packages/contract/README.md) to parse their data or implement a clone
-mirror. Start atc before running the daemon examples.
+Connect to a daemon or gateway with [`@atcx/client`](../../packages/client/README.md). Parse
+data from either one or implement a clone mirror with
+[`@atcx/contract`](../../packages/contract/README.md). Start atc before running the daemon examples.
 
 ## Client
 
-To connect and stream events, follow the [client README](../../packages/client/README.md#usage).
+Connect and stream events with the [examples in the client README](../../packages/client/README.md#usage).
 
 ### Find the socket and open it directly
 
-Use `connect()` for automatic discovery. To call procedures by name, open a direct connection.
+Use `connect()` to find the daemon socket automatically. To call procedures by name, open a direct
+connection.
 
 ```ts
 import { readDaemonSocketPaths } from '@atcx/client';
@@ -85,13 +86,14 @@ if (sessionID !== undefined) {
 }
 ```
 
-Use the same schema methods for [config](../../packages/contract/src/config/config-file-schema.ts),
+Use the same schema methods to parse
+[config](../../packages/contract/src/config/config-file-schema.ts),
 [requests](../../packages/contract/src/daemon-contract/request-param-schemas.ts) and
-[events](../../packages/contract/src/daemon-events/daemon-event.ts). See how atc wires the
-[daemon contract](../../packages/client/src/connection/start-connection.ts) and
-[fleet contract](../../packages/app/src/gateway/run-gateway.ts). Follow the
-[contract definitions](../../packages/contract/src/fleet-contract/fleet-contract.ts) to build a
-fleet contract. Find the other schemas, ID constructors, constants and types in the
+[events](../../packages/contract/src/daemon-events/daemon-event.ts). See how atc uses the
+[daemon contract](../../packages/client/src/connection/start-connection.ts) and the
+[fleet contract](../../packages/app/src/gateway/run-gateway.ts). To build a fleet contract, follow
+the [contract definitions](../../packages/contract/src/fleet-contract/fleet-contract.ts). Find
+the other schemas, ID constructors, constants and types in the
 [contract exports](../../packages/contract/src/index.ts).
 
 ### Resolve paths and read session variables
@@ -133,7 +135,8 @@ console.log({ animations, profile, prefix, labels });
 
 ### Implement a clone mirror
 
-Follow the [clone mirror setup](./configuration/targets.md#clone-mirror) and use
-[`cloneMirrorContract` in the example server](../../packages/execution/imp/src/test-utils/start-stub-clone-mirror.ts).
-Use [the clone mirror types](../../packages/contract/src/clone-mirror/clone-mirror-contract.ts) for
-the client and the `fetch` input and output.
+Follow the [clone mirror setup](./configuration/targets.md#clone-mirror). Use
+`cloneMirrorContract` as shown in the
+[example server](../../packages/execution/imp/src/test-utils/start-stub-clone-mirror.ts). Use the
+[clone mirror types](../../packages/contract/src/clone-mirror/clone-mirror-contract.ts) for the
+client and for the input and output of `fetch`.

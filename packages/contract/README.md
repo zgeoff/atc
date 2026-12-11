@@ -37,18 +37,20 @@ const event = DAEMON_EVENT_SCHEMA.parse({
 });
 ```
 
-See [contract examples](../../docs/guides/typescript.md#contract) for the other entry points.
+For examples of the other entry points, see the
+[TypeScript guide](../../docs/guides/typescript.md#contract).
 
 ## Features
 
 - **[Daemon compatibility](../../docs/architecture/requests/api-compatibility.md#the-daemon-handshake):**
   Check the `daemon.hello` response with `checkDaemon`.
-- **[Fleet calls](../../docs/architecture/requests/daemon-routing.md):** Use the fleet contract for
-  typed `/rpc` calls.
+- **[Gateway requests](../../docs/architecture/requests/daemon-routing.md):** Use the fleet contract
+  for typed `/rpc` calls.
 - **[Events and session records](../../docs/guides/typescript.md#parse-daemon-data):** Parse data
   with `DAEMON_EVENT_SCHEMA` and `PUBLISHED_RECORD_SCHEMA`.
 - **[Light imports](../../docs/guides/typescript.md#resolve-paths-and-read-session-variables):**
-  Import session environment names, state paths and error codes without loading request schemas.
+  Import session environment variable names, state paths and error codes without loading request
+  schemas.
 - **[Clone mirrors](../../docs/guides/configuration/targets.md#clone-mirror):** Implement
   `cloneMirrorContract` on a Unix socket for an imp target.
 

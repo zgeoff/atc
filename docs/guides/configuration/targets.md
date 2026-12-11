@@ -92,7 +92,8 @@ a target change or you need to check what a headless launch requires.
    and the service because atc sends the request without credentials.
 
 2. Restart the daemon. Spawn a session on the target from a Git source without a clone credential.
-   Check the daemon log if atc [falls back from the mirror](../../architecture/execution/workspaces.md#checkout-and-verification).
+   If atc [clones without the mirror](../../architecture/execution/workspaces.md#checkout-and-verification),
+   check the daemon log.
 
 ## Session variables
 

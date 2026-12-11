@@ -59,8 +59,8 @@ for await (const item of await fleet.events.stream({})) {
 }
 ```
 
-See [client examples](../../docs/guides/typescript.md#client) for socket discovery, direct
-connections and errors.
+Find examples of socket discovery, direct connections and error handling in the
+[TypeScript guide](../../docs/guides/typescript.md#client).
 
 ## Features
 

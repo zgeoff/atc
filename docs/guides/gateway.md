@@ -72,10 +72,10 @@ picks a daemon.
 
 4. Request `https://atc.example.com/readyz` through the proxy. Expect HTTP 200 once the HTTP server
    is ready. For direct GET or HEAD probes to `/healthz` or `/readyz`, send the public URL's host in
-   the `Host` header. The gateway returns 403 for a host outside its accepted list. After you
-   connect a client, list sessions to check which daemons answered. If a daemon fails to answer,
-   check its listener from the gateway host and compare the registry address, daemon ID, and token
-   with the daemon's settings.
+   the `Host` header. Expect HTTP 403 if you send a host the gateway does not accept. Connect a
+   client and list sessions to see which daemons answered. If a daemon fails to answer, check its
+   listener from the gateway host and compare the registry address, daemon ID and token with the
+   daemon's settings.
 
 ## Connect an assistant
 

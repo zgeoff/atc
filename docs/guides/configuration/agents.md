@@ -174,5 +174,5 @@ Codex terminal session without App Server messaging. See
    original next to the config file before it rewrites the file. Use `--file <path>` with either
    command to work on a different file.
 3. If you migrated sources, [restart the daemon](../using-atc.md#restarting-the-daemon).
-   If you migrated only agents, [reload](#reloading-without-a-restart). Check the migration by
-   starting a session with a migrated agent.
+   If you migrated only agents, [reload](#reloading-without-a-restart). Start a session with a
+   migrated agent to check the migration.

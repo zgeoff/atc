@@ -90,5 +90,5 @@ shortcut and [text field keys](./using-atc.md#vim-keys-in-a-text-field) for the 
 
 ## HTTP MCP server
 
-Set `mcpHTTP` to configure the [HTTP listener and proxy](./remote-mcp.md#start-the-mcp-server) or
-[allow browser terminal access](./remote-mcp.md#watch-a-terminal-in-a-browser).
+Set `mcpHTTP` to [configure the HTTP listener and proxy](./remote-mcp.md#start-the-mcp-server) or
+[allow access to the terminal from a browser](./remote-mcp.md#watch-a-terminal-in-a-browser).

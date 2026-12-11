@@ -95,7 +95,7 @@ For a client that connects over HTTP, follow [Remote MCP](./remote-mcp.md).
 atc configures reporting for Claude Code. For
 [brokered Codex on an imp](./configuration/codex-subscription.md), atc writes the hooks into the
 session's Codex home. For Grok and other Codex terminal sessions, install the hooks in the agent
-home on the machine where the session runs. The hooks supply terminal reports.
+home on the machine where the session runs to enable terminal reports.
 
 1. For Grok, the second command below overwrites any existing `atc-reporter.json`. When the session
    uses `GROK_HOME`, use that directory in place of `~/.grok`. Create the hooks directory and write

@@ -77,8 +77,9 @@ For same-machine testing, start the server with `--public-url http://localhost:8
    ```
 
    Keep entries for clients that still need access. If you omit `principals` from a valid config,
-   named principals on the Unix socket can use the built-in local target. If you set `principals`,
-   unlisted Unix socket principals get no targets. Add an entry for every TCP principal.
+   named principals can use the built-in local target over the Unix socket. If you set
+   `principals`, only listed Unix socket principals can access targets. Add an entry for every TCP
+   principal.
 2. Restart the daemon to apply the grants. If you can't see a session through the connector or get
    `target_forbidden` when spawning one, check its [target grants](../architecture/access/request-authority.md#daemon-connection-and-target-grants)
    and the daemon's default target.
