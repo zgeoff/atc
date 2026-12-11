@@ -92,8 +92,9 @@ have it. A session that has no log id yet returns an empty page, and an agent wi
 no store answers `unsupported`.
 
 A `pi` session has no log files: the daemon reads its rows from the session's store, and its cursor
-counts the rows already read. An answer that a lost turn cut off also says `truncated`, and the full
-answer follows it. See [the pi agent](../agents/pi.md#the-transcript).
+counts the rows already read. An answer that a lost turn cut off also says `truncated`, and the
+answer of the request's next try, when one finished, follows it. See
+[the pi agent](../agents/pi.md#the-transcript).
 
 `session.export` returns the session's raw log files as one `tar.gz`, in chunks that stay under the
 protocol's line limit once base64 encodes them, each with its offset, the archive's whole size and
