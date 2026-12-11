@@ -10,6 +10,9 @@
   "packages": {
     ".": {
       "component": "@zgeoff/atc",
+      "versioning": "prerelease",
+      "prerelease": true,
+      "prerelease-type": "rc",
       "extra-files": [
         {
           "type": "json",

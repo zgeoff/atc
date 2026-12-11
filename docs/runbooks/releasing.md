@@ -83,6 +83,23 @@ publisher only on a package that exists.
    branch, and wait for its checks to pass.
 2. Squash-merge it. The merge starts the release run on `main`.
 
+## Prereleases
+
+While `release-please-config.json` sets prerelease mode on the root component, the release PR
+proposes a release candidate of the pending atc version, such as `10.0.0-rc` and then `10.0.0-rc.1`,
+and the gateway keeps its plain releases. Merge the release PR to ship that candidate, as in
+[Cutting a release](#cutting-a-release). The release run ships it like any atc release, with the
+candidate's binaries and npm packages, and moves no `latest`:
+
+- npm gets `@atcx/contract` and `@atcx/client` under the `next` dist-tag.
+- GitHub marks the release as a prerelease. `install.sh` and the `latest-release` job read only full
+  releases, so the install script keeps installing the last full release.
+- The `homebrew-formula` job skips a version with a hyphen, so the formula stays on the last full
+  release.
+
+To ship the full release, follow
+[Ship the final version](https://github.com/zgeoff/tools/blob/main/docs/architecture/prereleases.md#ship-the-final-version).
+
 ## Recovering a release
 
 - **The release PR has no checks.** `RELEASE_APP_ID` is unset, so the release job skipped the App
