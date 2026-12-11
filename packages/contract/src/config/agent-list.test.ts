@@ -16,6 +16,7 @@ test('it accepts an agent list whose agent holds every spawn option', () => {
         spawnTargets: ['local'],
         capabilities: {
           spawn: true,
+          headless: true,
           readTranscript: true,
           message: true,
           attach: true,
@@ -114,6 +115,7 @@ test('it rejects an agent list whose agent holds no plugin folder option', () =>
         spawnTargets: ['local'],
         capabilities: {
           spawn: true,
+          headless: true,
           readTranscript: true,
           message: true,
           attach: true,

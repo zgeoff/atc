@@ -545,6 +545,7 @@ test('it lists an agent whose binary is missing here as spawnable only on the im
       spawnTargets: ['box'],
       capabilities: {
         spawn: true,
+        headless: false,
         readTranscript: false,
         message: false,
         attach: true,

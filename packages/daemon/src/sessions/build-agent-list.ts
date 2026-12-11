@@ -5,6 +5,7 @@ import { isBridgeReachable } from './is-bridge-reachable';
 
 interface AgentCapabilities {
   readonly spawn: boolean;
+  readonly headless: boolean;
   readonly readTranscript: boolean;
 
   readonly message: boolean;
@@ -109,6 +110,7 @@ export function buildAgentList(
       capabilities: {
         // a terminal spawn, which the TUI's picker offers
         spawn: spawnable && adapter.planSpawn !== null,
+        headless: spawnable && adapter.headless !== null,
         readTranscript: adapter.parseTranscriptLine !== undefined,
         message: adapter.takesMessages,
 

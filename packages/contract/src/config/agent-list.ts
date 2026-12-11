@@ -19,7 +19,11 @@ export const AGENT_ENTRY_SCHEMA = z.object({
 
   spawnTargets: z.array(z.string()).readonly(),
   capabilities: z.object({
+    // a terminal spawn
     spawn: z.boolean(),
+
+    // a spawn with mode 'headless'
+    headless: z.boolean(),
     readTranscript: z.boolean(),
 
     // whether a session takes inbox messages through a tap

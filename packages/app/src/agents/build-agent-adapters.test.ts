@@ -532,6 +532,7 @@ test('it lists an agent atc has no code for with the kind and label its adapter 
       spawnTargets: ['local'],
       capabilities: {
         spawn: true,
+        headless: false,
         readTranscript: false,
         message: false,
         attach: true,
@@ -628,6 +629,7 @@ test('it lists an adapter without a profile under its own id as its kind', async
       spawnTargets: [],
       capabilities: {
         spawn: false,
+        headless: false,
         readTranscript: false,
         message: false,
         attach: true,
@@ -966,6 +968,7 @@ test('it lists each registered agent with what it can do and the host it runs on
         spawnTargets: ['local'],
         capabilities: {
           spawn: true,
+          headless: true,
           readTranscript: true,
           message: true,
           attach: true,
@@ -1062,6 +1065,7 @@ test('it lists each registered agent with what it can do and the host it runs on
         spawnTargets: ['local'],
         capabilities: {
           spawn: true,
+          headless: true,
           readTranscript: false,
           message: false,
           attach: true,
@@ -1149,6 +1153,7 @@ test('it lists each registered agent with what it can do and the host it runs on
         spawnTargets: [],
         capabilities: {
           spawn: false,
+          headless: false,
           readTranscript: false,
           message: false,
           attach: true,
@@ -1236,6 +1241,7 @@ test('it lists each registered agent with what it can do and the host it runs on
         spawnTargets: ['local'],
         capabilities: {
           spawn: true,
+          headless: true,
           readTranscript: true,
           message: true,
           attach: true,

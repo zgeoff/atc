@@ -177,6 +177,33 @@ test('it lists an agent whose turns use the session bridge as spawnable only on 
   expect(listed?.spawnTargets).toStrictEqual(['local']);
 });
 
+test.each([
+  ['a terminal and headless turns', true, true],
+  ['only headless turns', false, true],
+  ['only a terminal', true, false],
+])('it lists which spawn modes an agent with %s takes', (_label, terminal, headless) => {
+  const adapter = buildMockAgentAdapter({
+    id: 'turner',
+    profile: buildMockAgentProfile({ label: 'Turner', kind: 'claude', bin: 'turner' }),
+    ...(terminal ? {} : { planSpawn: null }),
+    headless: headless
+      ? {
+          planTurn: () => ({ bin: 'turner', args: [], env: {}, stdin: '', files: {} }),
+          createTurnReader: () => ({ readLine: () => [], readExit: () => null }),
+        }
+      : null,
+  });
+
+  const [listed] = buildAgentList([adapter], () => true, [
+    { id: 'local', remote: false, credentials: { kind: 'none' as const } },
+  ]);
+
+  expect({
+    spawn: listed?.capabilities.spawn,
+    headless: listed?.capabilities.headless,
+  }).toStrictEqual({ spawn: terminal, headless });
+});
+
 test('it lists an agent whose binary is missing as spawnable only on a remote target', () => {
   const adapter = buildMockAgentAdapter({
     id: 'claude',
@@ -222,6 +249,7 @@ test('it lists an agent whose binary is missing as spawnable only on a remote ta
       spawnTargets: ['box'],
       capabilities: {
         spawn: true,
+        headless: false,
         readTranscript: false,
         message: false,
         attach: true,
@@ -359,6 +387,7 @@ test('it lists an agent that takes the broker credential as spawnable once a tar
       spawnTargets: ['box'],
       capabilities: {
         spawn: true,
+        headless: false,
         readTranscript: false,
         message: false,
         attach: true,
@@ -488,6 +517,7 @@ test('it lists an agent that takes the broker credential as not spawnable when n
       spawnTargets: [],
       capabilities: {
         spawn: false,
+        headless: false,
         readTranscript: false,
         message: false,
         attach: true,
@@ -608,6 +638,7 @@ test('it lists an agent that takes no broker credential as spawnable when no tar
       spawnTargets: ['local'],
       capabilities: {
         spawn: true,
+        headless: false,
         readTranscript: false,
         message: false,
         attach: true,
@@ -740,6 +771,7 @@ test('it lists an agent that takes the broker credential only where a broker is 
       spawnTargets: ['local'],
       capabilities: {
         spawn: true,
+        headless: false,
         readTranscript: false,
         message: false,
         attach: true,

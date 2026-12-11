@@ -103,7 +103,14 @@ const AGENTS_OUTPUT: Readonly<Record<string, unknown>> = {
             type: 'object',
             description: 'what atc can do with the agent',
             properties: {
-              spawn: { type: 'boolean', description: 'atc can start a session of the agent' },
+              spawn: {
+                type: 'boolean',
+                description: 'atc can start a session of the agent in a terminal',
+              },
+              headless: {
+                type: 'boolean',
+                description: "atc can start a session of the agent with mode 'headless'",
+              },
               readTranscript: {
                 type: 'boolean',
                 description: "atc_transcript_read can read the agent's conversation log",
@@ -119,7 +126,15 @@ const AGENTS_OUTPUT: Readonly<Record<string, unknown>> = {
                 description: 'atc_terminal_type can type into its terminal',
               },
             },
-            required: ['spawn', 'readTranscript', 'message', 'attach', 'screen', 'input'],
+            required: [
+              'spawn',
+              'headless',
+              'readTranscript',
+              'message',
+              'attach',
+              'screen',
+              'input',
+            ],
           },
           models: {
             type: ['object', 'null'],

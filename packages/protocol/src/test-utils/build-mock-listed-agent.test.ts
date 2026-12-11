@@ -12,6 +12,7 @@ test('it builds a default listed agent', () => {
     spawnTargets: ['local', 'box'],
     capabilities: {
       spawn: false,
+      headless: false,
       readTranscript: false,
       message: false,
       attach: true,

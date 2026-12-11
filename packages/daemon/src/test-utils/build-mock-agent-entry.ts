@@ -11,6 +11,7 @@ export function buildMockAgentEntry(overrides: Partial<AgentEntry> = {}): AgentE
     spawnTargets: ['local'],
     capabilities: {
       spawn: true,
+      headless: false,
       readTranscript: true,
       message: true,
       attach: true,
