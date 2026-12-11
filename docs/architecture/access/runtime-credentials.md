@@ -46,14 +46,16 @@ session that readied the host, read from its workspace's remote URL, so every se
 shares one scope. A session whose workspace has no GitHub repo gets no grant from a `session`
 profile, and its binding leaves that secret out, so the daemon expects no such grant on its guest.
 
-A guest holds one scope per secret, so a sub-session with a `session` profile joins its parent's
-guest only when its repo, owner included, is the guest's repo, and takes a guest of its own
-otherwise. A sub-session spawned with no workspace source takes the repo of its parent's guest and
-joins it. Before the daemon provisions, verifies or rebinds a binding that selects a `github-app`
-profile, it requires the broker's `grantScopes` feature, even when the binding carries no scope
-because the workspace has no GitHub repo. An impd without it drops a grant's scope unread and grants
-every repo of the installation, so the launch fails naming the feature. Each scoped grant goes with
-an empty filter, which clears a filter an earlier grant left.
+A guest holds one scope per secret. A sub-session with a `session` profile joins its parent's guest
+only when its repo, owner included, is the guest's repo, and takes a guest of its own otherwise. A
+sub-session spawned with no workspace source takes the repo of its parent's guest and joins it.
+Before the daemon provisions, verifies or rebinds a binding that selects a `github-app` profile, it
+requires the broker's `grantScopes` feature, even when the binding carries no scope because the
+workspace has no GitHub repo. An impd without it drops a grant's scope unread and grants every repo
+of the installation, so the launch fails with `host_unavailable`, naming the feature. Each scoped
+grant goes with an empty filter, which clears a filter an earlier grant left. See the
+[brokered credentials guide](../../guides/configuration/brokered-credentials.md) for a `github-app`
+profile's config.
 
 The agent receives placeholders and any sign-in metadata it needs to use the broker. The daemon
 refuses launch settings that it detects would override that route, including project settings where
@@ -127,18 +129,21 @@ explicit rebind.
 The daemon stages the next revision under the admission lock. If the grant changes fail or the
 daemon stops during a rebind, the daemon keeps the previous revision on record. A rebind reads each
 held grant's scope and filter. It grants a scoped secret again when the held scope differs from the
-binding's or the grant holds a filter, and leaves a matching grant alone. Granting again replaces
-the old scope, so the daemon records that grant as one the guest held before the attempt.
+binding's or the grant holds a filter, and leaves a matching grant alone. Because granting again
+replaces the old scope, the daemon records that grant as one the guest held before the attempt.
 
-During cleanup, the daemon removes only the grants it added in the failed attempt, so it can retry
-after a restart and preserve grants that predate the attempt. It also grants each scoped secret that
-the attempt granted again under the previous revision's scope, and leaves a grant the attempt kept
-as it was. When the broker refuses that grant, the guest keeps the attempt's scope until the next
-rebind's cleanup grants it again, and the failed rebind blocks every launch until then. A filter
-that the attempt cleared stays cleared. A launch refuses a guest that holds a scoped grant under
-another scope than its binding gives, with `auth_grants_mismatch`, until a rebind sets it. Grants
-removed during the attempt stay removed. Running processes keep their launch settings. Restart them
-to pick up the changed settings.
+During cleanup, the daemon removes only the grants it added in the failed attempt. That keeps the
+grants that predate the attempt, and lets the cleanup run again after a restart. It also grants each
+scoped secret that the attempt granted again under the previous revision's scope, and leaves a grant
+the attempt kept as it was. When the broker refuses that restore, the guest keeps the attempt's
+scope, and the failed rebind blocks every launch until the next rebind. That rebind's cleanup tries
+the restore again before it starts. A filter that the attempt cleared stays cleared. Grants removed
+during the attempt stay removed.
+
+A launch refuses a guest that holds a scoped grant under another scope than its binding gives, with
+`auth_grants_mismatch`. A rebind that succeeds grants the binding's scope, and the launch then
+proceeds. Running processes keep their launch settings. Restart them to pick up the changed
+settings.
 
 ## Revocation and forget
 
