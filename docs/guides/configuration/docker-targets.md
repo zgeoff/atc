@@ -63,5 +63,4 @@ holds no `claude-oauth-token`.
 A kill pauses the session's containers, and a revive unpauses them. A forget removes the session's
 containers, its volumes and its records folder, and keeps the sign-in volume. After a reboot, a
 sleeping session lists as exited with the message `host lost the process`, and a revive starts the
-resume command in a new container. For the objects and the refusals, read the
-[architecture doc](../../architecture/execution/docker-provider.md).
+resume command in a new container.

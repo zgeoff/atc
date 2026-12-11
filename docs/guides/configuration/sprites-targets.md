@@ -110,6 +110,4 @@ org. List them with `sprite list`, and delete each with `sprite destroy -s <spri
 
 To cut one session's access, forget the session. To cut every session's access at once, change or
 delete the connector's access policy in Sprites. That cuts each session on each target whose
-`spritePrefix` starts with the policy's prefix. The
-[architecture doc](../../architecture/execution/sprites-provider.md) covers the files in a sprite
-and each refusal.
+`spritePrefix` starts with the policy's prefix.

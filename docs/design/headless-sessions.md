@@ -15,7 +15,7 @@ typed permission mode, in either mode. A session on an imp gets a token for its 
 [a GitHub App token per imp session](./imp-github-app.md).
 
 [A durable agent kind](./durable-agent-kind.md) builds on this design. Once the owner approves it,
-build each part below from it. Read [sessions](../architecture/daemon/sessions.md#headless-handoff)
+build each part below from it. Read [mode handoffs](../architecture/sessions/turns.md#mode-handoffs)
 for today's headless handoff, which this design changes, and
 [decision 0004](../decisions/0004-programs-reach-the-gateway-through-a-typed-api.md) for why a
 program calls the fleet contract and not the MCP tools.

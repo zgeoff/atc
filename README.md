@@ -120,8 +120,8 @@ for await (const event of cloud.events()) {
 - **Events:** Every state change, message and note streams to
   [`atc events`, a socket and your daemon hooks](./docs/guides/events.md). Add `--pretty` to
   `atc events` for one readable line per event. A hosted assistant can subscribe by
-  [webhook](./docs/architecture/remote/mcp-events.md) and resume from the
-  [event trail](./docs/architecture/protocol/events.md#the-event-trail).
+  [webhook](./docs/architecture/requests/event-delivery.md#webhook-subscriptions) and resume from
+  the [event trail](./docs/architecture/requests/event-delivery.md#the-daemon-event-trail).
 - **Workspaces:** Spawn a session on a [fresh clone](./docs/guides/configuration/workspaces.md) of
   any branch. Forget the session and atc cleans up after itself.
 - **Scoped access:** Each client sees only the

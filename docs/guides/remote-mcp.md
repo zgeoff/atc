@@ -3,7 +3,9 @@
 `atc mcp --http` serves atc's MCP tools over HTTP behind OAuth, so a hosted assistant such as
 ChatGPT or Claude.ai can reach your sessions with the grant scopes you approve. Nothing listens on
 HTTP unless you run it, and stopping the server, with Ctrl-C or with its service, ends remote
-access. For how the server works, read [OAuth](../architecture/remote/oauth.md).
+access. See
+[request authority](../architecture/access/request-authority.md#http-grants-and-forwarding) for how
+the server checks and forwards requests.
 
 ## Starting the server
 
@@ -28,7 +30,7 @@ Add `--daemon <name>` to serve a daemon from the config's
 [`daemons` key](./configuration.md#remote-daemons) instead of your local one. Then list every client
 you add in that daemon's own `principals` key, or the daemon refuses the client's calls with an
 error that holds the client's principal and the daemon's name
-([remote callers](../architecture/remote/mcp.md#remote-callers)).
+([remote callers](../architecture/access/request-authority.md#http-grants-and-forwarding)).
 
 ## Adding a client
 
@@ -75,8 +77,7 @@ it `--public-url http://localhost:<port>` to sign in from a browser on the same 
    a request expires after 10 minutes.
 4. Tick the scopes to grant on the consent page. The page starts with no scope ticked. `message`
    lets the client instruct your agents, which can run commands. It also lets the client rename, pin
-   and mark your sessions read. For the tools each scope allows, read
-   [Scopes](../architecture/remote/mcp.md#scopes).
+   and mark your sessions read.
 
 The client then holds a grant. To widen it, connect again and approve the larger set. Each
 connection needs a fresh sign-in, so a browser that signed in before approves nothing by itself.
@@ -152,15 +153,16 @@ drop the old digest and send SIGHUP again.
 
 A client's `scopes` limit its tools: a client without `spawn` cannot call `atc_session_spawn`. For
 every field of the file, read [the gateway guide](./gateway.md#service-tokens). For how the server
-checks it, read the [architecture doc](../architecture/remote/oauth.md#service-tokens).
+uses the grant, read
+[HTTP grants and forwarding](../architecture/access/request-authority.md#http-grants-and-forwarding).
 
 ## Watching a terminal in a browser
 
-The server streams a session's live terminal to a web page over a WebSocket, read-only. For the URL,
-the token step and every frame, read [Live terminals](../architecture/remote/live-terminal.md). A
-page you host reaches it with an OAuth token that has the `read` scope, or, from a server bound to
-loopback on your own machine, with an owner token from a file. These steps run the example page with
-an owner token:
+The server streams a session's live terminal to a web page over a WebSocket, read-only. See
+[terminal attachment](../architecture/sessions/terminal-attachment.md#snapshots-for-watchers) for
+the endpoint, access checks and frame types. A page you host reaches it with an OAuth token that has
+the `read` scope, or, from a server bound to loopback on your own machine, with an owner token from
+a file. These steps run the example page with an owner token:
 
 1. Make a token file that only you can read:
 

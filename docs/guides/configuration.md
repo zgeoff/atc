@@ -123,7 +123,7 @@ under `token`, so the config file never holds a credential. The remote daemon se
 only as a principal its config lists, and atc sees the sessions on the targets that principal may
 use. Under `atc mcp --http --daemon <name>`, each OAuth client acts as its own principal as well, so
 the remote daemon's `principals` key must list every client that connects
-([remote callers](../architecture/remote/mcp.md#remote-callers)).
+([remote callers](../architecture/access/request-authority.md#http-grants-and-forwarding)).
 [Principals](./configuration/principals.md) covers what a principal may do, and
 [the daemon listener](./gateway.md#the-daemon-listener) covers starting the remote daemon with a
 listener and a token file.
@@ -147,14 +147,14 @@ over it: `--host` over `host`, `--port` over `port`, `--public-url` over `public
 }
 ```
 
-| Field                | Default     | Meaning                                                                                                                                                                                                                     |
-| -------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `publicURL`          | none        | the origin clients reach the server at; https unless the host is loopback, with no path. Without it, the origin is `http://127.0.0.1:<port>`                                                                                |
-| `host`               | `127.0.0.1` | the address the server binds; an address beyond loopback needs an https `publicURL`, since atc does not terminate TLS                                                                                                       |
-| `port`               | `8414`      | the port the server binds, from 1 to 65535                                                                                                                                                                                  |
-| `allowedHosts`       | `[]`        | further `Host` header values to accept, for a proxy that rewrites `Host`                                                                                                                                                    |
-| `trustForwardedFrom` | `[]`        | the proxy addresses whose `CF-Connecting-IP` header security events mark `trusted`, each written as the socket reports the proxy's address ([the forwarded address](../architecture/remote/oauth.md#the-forwarded-address)) |
-| `allowedOrigins`     | `[]`        | the origins whose pages may open a session's [live terminal](../architecture/remote/live-terminal.md)                                                                                                                       |
+| Field                | Default     | Meaning                                                                                                                                      |
+| -------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `publicURL`          | none        | the origin clients reach the server at; https unless the host is loopback, with no path. Without it, the origin is `http://127.0.0.1:<port>` |
+| `host`               | `127.0.0.1` | the address the server binds; an address beyond loopback needs an https `publicURL`, since atc does not terminate TLS                        |
+| `port`               | `8414`      | the port the server binds, from 1 to 65535                                                                                                   |
+| `allowedHosts`       | `[]`        | further `Host` header values to accept, for a proxy that rewrites `Host`                                                                     |
+| `trustForwardedFrom` | `[]`        | the proxy addresses whose `CF-Connecting-IP` header security events mark `trusted`, each written as the socket reports the proxy's address   |
+| `allowedOrigins`     | `[]`        | the origins whose pages may open a session's [live terminal](../architecture/sessions/terminal-attachment.md#snapshots-for-watchers)         |
 
 Clients are not config: add each one with `atc clients add`, which prints the client ID the
 connector needs, and list that client ID in the [principals](./configuration/principals.md) key.
@@ -165,9 +165,9 @@ ChatGPT returns to `https://chatgpt.com/connector_platform_oauth_redirect`, and 
 ## State locations
 
 Daemon state lives in `~/.local/state/atc/` — the
-[architecture overview](../architecture/overview.md#data) covers the files. The daemon's sockets and
-pid file sit in `$XDG_RUNTIME_DIR`, and `daemon.json` in the state directory holds their paths for a
-client whose environment lacks that variable.
+[architecture overview](../architecture/overview.md#state-and-stores) covers the files. The daemon's
+sockets and pid file sit in `$XDG_RUNTIME_DIR`, and `daemon.json` in the state directory holds their
+paths for a client whose environment lacks that variable.
 
 ## Environment
 

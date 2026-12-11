@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { join } from 'node:path';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { createFleetClient, createFleetRouter } from '@atc/fleet-api';
 import { buildStubFleetCaller } from '@atc/fleet-api/test-utils/build-stub-fleet-caller';
@@ -306,20 +305,6 @@ test('it marks no tool outside the read and transcript scopes read-only', () => 
   expect(
     MCP_TOOLS.filter((tool) => tool.scope !== 'read' && tool.scope !== 'transcript'),
   ).toSatisfyAll((tool: (typeof MCP_TOOLS)[number]) => !tool.annotations.readOnlyHint);
-});
-
-test('it gives each tool the scope the MCP architecture doc lists for it', async () => {
-  const doc = await Bun.file(
-    join(import.meta.dir, '../../../../docs/architecture/remote/mcp.md'),
-  ).text();
-
-  const rows = doc.matchAll(/^\| `(?<tool>atc_[a-z_]+)` +\| `(?<scope>[a-z]+)` +\|$/gmu);
-
-  expect(
-    Object.fromEntries(
-      [...rows].map((row) => [row.groups?.['tool'] ?? '', row.groups?.['scope']] as const),
-    ),
-  ).toStrictEqual(Object.fromEntries(MCP_TOOLS.map((tool) => [tool.name, tool.scope])));
 });
 
 test('it names every tool once', () => {

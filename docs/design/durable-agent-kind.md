@@ -101,35 +101,29 @@ each session's transcript from its store.
 
 ### The pi host
 
-This part is built. See [the pi host](../architecture/agents/pi.md#the-pi-host) in the pi agent's
-architecture doc.
+This part is built.
 
 ### The tools
 
-This part is built. See
-[tools and the permission mode](../architecture/agents/pi.md#tools-and-the-permission-mode) in the
-pi agent's architecture doc.
+This part is built.
 
 ### The permission mode
 
-This part is built. See
-[tools and the permission mode](../architecture/agents/pi.md#tools-and-the-permission-mode) in the
-pi agent's architecture doc.
+This part is built.
 
 ### Usage
 
-This part is built. See [usage](../architecture/agents/pi.md#usage) in the pi agent's architecture
-doc.
+pi [calculates usage for a turn](../../packages/harnesses/pi/src/host/subtract-usage.ts#L16).
 
 ### The storage server
 
-This part is built. See [the storage server](../architecture/agents/pi.md#the-storage-server) in the
-pi agent's architecture doc.
+This part is built. See
+[how the daemon checks the pi worker's store calls](../architecture/sessions/transcripts.md#transcript-pages).
 
 ### The transcript
 
-This part is built. See [the transcript](../architecture/agents/pi.md#the-transcript) in the pi
-agent's architecture doc.
+This part is built. See
+[how the daemon reads pi transcripts](../architecture/sessions/transcripts.md#transcript-pages).
 
 ## Constraints
 

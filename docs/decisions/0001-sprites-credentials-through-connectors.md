@@ -25,8 +25,7 @@ it, and Sprites adds it to each request outside the sprite.
 ## Why
 
 - atc keeps one rule on every remote host: nothing from the daemon's environment reaches it, a
-  credential included
-  ([Execution targets](../architecture/execution/targets.md#starting-a-harness)).
+  credential included.
 - A sprite keeps its disk across sleeps, and any process in the sprite can read a file or an
   environment variable that holds a token.
 - A check by hand on 2026-11-19 ran Claude Code 2.1.319 in a sprite through a Custom API connector,
@@ -36,12 +35,12 @@ it, and Sprites adds it to each request outside the sprite.
 
 ## Rejected alternatives
 
-| Option                                                                                                                                                                              | Why not                                                                                                                                                                                                          |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| atc passes the token in the environment of the command that starts the agent                                                                                                        | the token sits in the sprite, readable by any process there, for as long as the agent runs                                                                                                                       |
-| the user signs in inside each sprite                                                                                                                                                | each session gets a new sprite, so each session needs its own sign-in, and the token sits on the sprite's disk                                                                                                   |
-| atc forwards the agent's API traffic through its own connection to the sprite                                                                                                       | every model response streams through the daemon's machine, and a daemon restart stalls the agent's requests                                                                                                      |
-| atc drives Sprites through its [broker contract](../architecture/execution/runtime-auth.md#revoke-and-rebind), which grants a secret to one host and revokes it when a session ends | Sprites lets every sprite whose name starts with the prefix use a connector, and cannot take a connector from one sprite. atc's revoke waits until the host no longer holds the grant, so it would wait for ever |
+| Option                                                                                                                                                                                      | Why not                                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| atc passes the token in the environment of the command that starts the agent                                                                                                                | the token sits in the sprite, readable by any process there, for as long as the agent runs                                                                                                                       |
+| the user signs in inside each sprite                                                                                                                                                        | each session gets a new sprite, so each session needs its own sign-in, and the token sits on the sprite's disk                                                                                                   |
+| atc forwards the agent's API traffic through its own connection to the sprite                                                                                                               | every model response streams through the daemon's machine, and a daemon restart stalls the agent's requests                                                                                                      |
+| atc drives Sprites through its [broker contract](../architecture/access/runtime-credentials.md#revocation-and-forget), which grants a secret to one host and revokes it when a session ends | Sprites lets every sprite whose name starts with the prefix use a connector, and cannot take a connector from one sprite. atc's revoke waits until the host no longer holds the grant, so it would wait for ever |
 
 ## Consequences
 
