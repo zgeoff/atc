@@ -23,7 +23,12 @@ export function openRelay(accept: RelayAccept): ImpRelayConnection {
   let closing = false;
 
   const relay = accept({
+    // A closed relay hears nothing more, though its last answers may still be draining.
     onData: (data) => {
+      if (closing) {
+        return;
+      }
+
       for (const listener of dataListeners) {
         listener(data);
       }
@@ -72,10 +77,10 @@ export function openRelay(accept: RelayAccept): ImpRelayConnection {
 
     // A close waits for the bytes already written, so a last answer reaches the guest.
     close: () => {
+      closing = true;
+
       if (pending === 0) {
         relay.close();
-      } else {
-        closing = true;
       }
     },
   };
