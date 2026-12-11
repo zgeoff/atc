@@ -17,9 +17,9 @@ flowchart LR
   host -->|"turn lines on stdout"| daemon
 ```
 
-[Headless sessions](../../design/headless-sessions.md) owns the turn rules every headless adapter
-shares, and [adapters](./adapters.md) owns the registry and the spawn options.
-[A durable agent kind](../../design/durable-agent-kind.md) holds the parts not yet built: `pi`
+See [headless sessions](../../design/headless-sessions.md) for the turn rules every headless adapter
+shares, and [adapters](./adapters.md) for the registry and the spawn options. See
+[a durable agent kind](../../design/durable-agent-kind.md) for the parts not yet built: `pi`
 sessions on imp targets, auth profiles through a broker, and the transcript read from the store.
 
 ## The pi host
@@ -41,9 +41,9 @@ resumes.
 
 A host that loses its storage connection, or whose hello the server refuses, prints no `end` and
 exits 1, and the daemon ends the turn `process_lost`. The host never ends such a turn itself,
-because pi-durable reads a call with no answer as an unknown outcome and closes the Harness. An
-error that the store answers with, such as a failed read, takes another path, which
-[the storage server](#the-storage-server) describes.
+because pi-durable reads a call with no answer as an unknown outcome and closes the Harness. For an
+error that the store answers with, such as a failed read, see
+[the storage server](#the-storage-server).
 
 On the local target, the host runs on the daemon's machine, so it runs the entry's `apiKeyHelper`
 itself and hands its output to pi-ai as the model's provider's variable: `ANTHROPIC_OAUTH_TOKEN` for

@@ -101,24 +101,25 @@ Part 3 can ship after part 1, in either order with part 2.
 
 ### The pi host
 
-Built: see [the pi host](../architecture/agents/pi.md#the-pi-host) in the pi agent's architecture
-doc.
+This part is built. See [the pi host](../architecture/agents/pi.md#the-pi-host) in the pi agent's
+architecture doc.
 
 ### The tools
 
-Built: see
+This part is built. See
 [tools and the permission mode](../architecture/agents/pi.md#tools-and-the-permission-mode) in the
 pi agent's architecture doc.
 
 ### The permission mode
 
-Built: see
+This part is built. See
 [tools and the permission mode](../architecture/agents/pi.md#tools-and-the-permission-mode) in the
 pi agent's architecture doc.
 
 ### Usage
 
-Built: see [usage](../architecture/agents/pi.md#usage) in the pi agent's architecture doc.
+This part is built. See [usage](../architecture/agents/pi.md#usage) in the pi agent's architecture
+doc.
 
 ### The storage server
 
