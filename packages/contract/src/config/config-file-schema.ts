@@ -18,6 +18,7 @@ export const CONFIG_FILE_SCHEMA = z.object({
   daemons: z.unknown().optional(),
   restoreFleetOnRestart: buildOptionalBoolean(),
   animations: buildOptionalBoolean(),
+  keymap: z.unknown().optional(),
   list: z.unknown().optional(),
 });
 

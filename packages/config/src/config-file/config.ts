@@ -68,6 +68,10 @@ export interface Config {
   // false turns off the TUI's decorative motion; spinners keep turning
   animations: boolean;
 
+  // the keys the TUI's text fields and picker lists take
+  keymap: Keymap;
+  keymapErrors: readonly string[];
+
   // where the session list's `g` key starts
   list: { readonly grouping: 'flat' | 'repo' | 'place' };
 
@@ -77,6 +81,8 @@ export interface Config {
 
   deprecations: readonly string[];
 }
+
+export type Keymap = 'vim' | 'standard';
 
 interface LeaderKey {
   readonly code: number;
@@ -108,6 +114,8 @@ const DEFAULTS: Omit<
   daemonErrors: [],
   restoreFleetOnRestart: true,
   animations: true,
+  keymap: 'vim',
+  keymapErrors: [],
   list: { grouping: 'flat' },
   removedKeys: [],
   deprecations: [],
@@ -226,6 +234,7 @@ export function renderDefaultConfig(): string {
     workspaceErrors: _workspaceErrors,
     daemons: _daemons,
     daemonErrors: _daemonErrors,
+    keymapErrors: _keymapErrors,
     removedKeys: _removedKeys,
     deprecations: _deprecations,
     workspaces,
@@ -341,12 +350,28 @@ export function parseConfig(
     daemonErrors: daemons.errors,
     restoreFleetOnRestart: parsed.data.restoreFleetOnRestart ?? DEFAULTS.restoreFleetOnRestart,
     animations: parsed.data.animations ?? DEFAULTS.animations,
+    ...collectKeymap(parsed.data.keymap),
     list: { grouping: pickListGrouping(parsed.data.list) },
     removedKeys: REMOVED_CONFIG_KEYS.filter((key) => Object.hasOwn(raw, key)),
     deprecations: [
       ...(replacement.warning === null ? [] : [replacement.warning]),
       ...(legacy.keys.length === 0 ? [] : [formatLegacySourceKeys(legacy.keys)]),
     ],
+  };
+}
+
+function collectKeymap(keymap: unknown): Pick<Config, 'keymap' | 'keymapErrors'> {
+  if (keymap === undefined) {
+    return { keymap: DEFAULTS.keymap, keymapErrors: [] };
+  }
+
+  if (keymap === 'vim' || keymap === 'standard') {
+    return { keymap, keymapErrors: [] };
+  }
+
+  return {
+    keymap: DEFAULTS.keymap,
+    keymapErrors: ['keymap must be "vim" or "standard"; the TUI uses "vim"'],
   };
 }
 
