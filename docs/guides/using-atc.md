@@ -38,9 +38,54 @@ A word ends at a space or a `/`, so `Ctrl-W` on `~/repos/atc/` leaves `~/repos/`
 
 The [`keymap` setting](./configuration.md) picks how `Esc` and the other keys work. With
 `"keymap": "standard"`, the keys above are all a field takes, and `Esc` goes back a step. With the
-default, `"keymap": "vim"`, a field starts in insert mode and takes the keys above as well, except
-that `Esc` moves it to normal mode, as the next section describes. Set `"keymap": "standard"` to
-keep one `Esc` per step.
+default, `"keymap": "vim"`, a field starts in insert mode, which takes the keys above except `Esc`.
+`Esc` moves the field to normal mode, where keys such as `Ctrl-U` act as
+[Vim keys in a text field](#vim-keys-in-a-text-field) describes. Set `"keymap": "standard"` to keep
+one `Esc` per step.
+
+The agent picker lists each agent that some target can start, either because the daemon finds its
+binary or because a remote target runs it. The picker opens only when it lists more than one agent.
+
+After the agent, the picker shows one list that holds every directory and repository the daemon's
+sources offer, grouped by source in the order of the `sources` map in `config.json`. The directories
+come first in their group: the directory you ran `atc` from, then atc's spawn history, every project
+under the roots in `config.json`, and your [zoxide](https://github.com/ajeetdsouza/zoxide) list when
+zoxide is installed. A repository row starts with its source id, such as `github:acme/app`. While a
+source lists, the list shows the grey row `<source id>: listing…` in place of its rows, where
+`<source id>` is the source's key in `sources`, and a failed listing shows its error in that row. A
+daemon that offers no source gets a refusal in place of a list, as the
+[sources guide](./configuration/workspaces.md#sources) describes.
+
+Typed text fuzzy-matches every row of the list, the source name in a repository row included. Type
+`github` to narrow the list to the GitHub rows and any local directory whose path also matches. No
+key jumps between sources. A typed path, one that starts with `/`, `~` or `.`, lists only the
+directories it completes to, as a shell does. Press `Tab` on a directory row to put that directory
+in the input with a `/` at the end, so the list shows what is inside it. On the folder you typed,
+which heads the list, `Tab` does nothing. It does nothing on any other row either, and neither does
+`Shift+Tab`, which the agents use to change their own mode. Enter on a directory opens the name
+step. Enter on a repository opens the target step when more than one target takes a workspace, and
+then the ref step. Esc on the target step returns to the list with the repository still selected.
+
+The GitHub rows hold up to 500 repositories that your `gh` account can access, the most recently
+pushed first: your own repositories, and the ones you reach as a collaborator or an organization
+member. They show at once from the copy atc kept the last time it listed them, with its age in the
+list's title, and atc lists them again in the background and swaps the fresh rows in when they
+arrive. atc keeps that copy for a day, across client restarts; an older copy is dropped, and the
+list shows the `github: listing…` row until a fresh list arrives. Press `Ctrl-R` to list every
+repository source again, for example after you create a repository.
+
+Three typed forms reach past the listed rows when you press Enter:
+
+- An account or organization name and a slash, such as `acme/`, lists that account's repositories in
+  place of the GitHub rows.
+- `owner/repo` or `github:owner/repo` picks that repository, even when the list holds only a
+  repository whose name starts with the same text.
+- A git URL, such as `https://example.com/acme/tool.git`, picks the repository at that URL.
+
+A typed path always opens a directory. To spawn a repository on the daemon's host from its path,
+type it as a `file://` URL, which works when `workspaces.gitTransports` holds `file`. The
+[sources section](../architecture/execution/workspaces.md#sources) gives the order in which the
+sources read typed text.
 
 ### Vim keys in a text field
 
@@ -97,50 +142,6 @@ Insert mode filters the directory list as you type, and the target step takes no
 
 The other normal-mode keys edit the text of the field. `Tab` completes a directory row in both
 modes, and `Ctrl-R` refreshes the listings when there is no change to redo.
-
-The agent picker lists each agent that some target can start, either because the daemon finds its
-binary or because a remote target runs it. The picker opens only when it lists more than one agent.
-
-After the agent, the picker shows one list that holds every directory and repository the daemon's
-sources offer, grouped by source in the order of the `sources` map in `config.json`. The directories
-come first in their group: the directory you ran `atc` from, then atc's spawn history, every project
-under the roots in `config.json`, and your [zoxide](https://github.com/ajeetdsouza/zoxide) list when
-zoxide is installed. A repository row starts with its source id, such as `github:acme/app`. While a
-source lists, the list shows the grey row `<source id>: listing…` in place of its rows, where
-`<source id>` is the source's key in `sources`, and a failed listing shows its error in that row. A
-daemon that offers no source gets a refusal in place of a list, as the
-[sources guide](./configuration/workspaces.md#sources) describes.
-
-Typed text fuzzy-matches every row of the list, the source name in a repository row included. Type
-`github` to narrow the list to the GitHub rows and any local directory whose path also matches. No
-key jumps between sources. A typed path, one that starts with `/`, `~` or `.`, lists only the
-directories it completes to, as a shell does. Press `Tab` on a directory row to put that directory
-in the input with a `/` at the end, so the list shows what is inside it. On the folder you typed,
-which heads the list, `Tab` does nothing. It does nothing on any other row either, and neither does
-`Shift+Tab`, which the agents use to change their own mode. Enter on a directory opens the name
-step. Enter on a repository opens the target step when more than one target takes a workspace, and
-then the ref step. Esc on the target step returns to the list with the repository still selected.
-
-The GitHub rows hold up to 500 repositories that your `gh` account can access, the most recently
-pushed first: your own repositories, and the ones you reach as a collaborator or an organization
-member. They show at once from the copy atc kept the last time it listed them, with its age in the
-list's title, and atc lists them again in the background and swaps the fresh rows in when they
-arrive. atc keeps that copy for a day, across client restarts; an older copy is dropped, and the
-list shows the `github: listing…` row until a fresh list arrives. Press `Ctrl-R` to list every
-repository source again, for example after you create a repository.
-
-Three typed forms reach past the listed rows when you press Enter:
-
-- An account or organization name and a slash, such as `acme/`, lists that account's repositories in
-  place of the GitHub rows.
-- `owner/repo` or `github:owner/repo` picks that repository, even when the list holds only a
-  repository whose name starts with the same text.
-- A git URL, such as `https://example.com/acme/tool.git`, picks the repository at that URL.
-
-A typed path always opens a directory. To spawn a repository on the daemon's host from its path,
-type it as a `file://` URL, which works when `workspaces.gitTransports` holds `file`. The
-[sources section](../architecture/execution/workspaces.md#sources) gives the order in which the
-sources read typed text.
 
 ## The session list
 

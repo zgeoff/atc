@@ -58,6 +58,11 @@ selection. Read the stored pin before and after `p`:
 bun verify db query "select name, pinned from fleet where name like 'wv-list-%'"
 ```
 
+Send `G` with `terminal type --text G`, and `Ctrl-D` and `Ctrl-U` with `terminal press`, then read
+which row the screen marks. To check that the `standard` keymap has none of the three, set
+`"keymap": "standard"` as the [spawn-session](feature-spawn-session.md) map says, and start a new
+terminal.
+
 ## Gotchas
 
 - `ctrl+space` opens and closes the list, so press it once, then wait for `sessions`.

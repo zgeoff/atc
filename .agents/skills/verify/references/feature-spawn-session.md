@@ -16,7 +16,7 @@ daemon.
 - Workspace list: the TUI's own folder first, shown as `~`, then folders the daemon's sources offer.
   Typed text filters the list, and a typed path lists the folders it completes to. `Tab` on a row
   fills its path into the input, such as `~/`, `Shift+Tab` changes nothing, and `Ctrl-U` clears the
-  input.
+  input in insert mode. In normal mode, `Ctrl-U` moves the selection up half a window.
 - Vim keys: in normal mode the hint starts with `NORMAL ·`. Motions, operators, `.` and `u` edit the
   field's text, and on the workspace list `j`, `k`, `gg` and `G` move the selection.
 - Caret: in the workspace and name fields, the left and right arrows move the caret, so typed text
@@ -69,14 +69,16 @@ bun verify db query "select name, agent, exited from fleet where name = 'wv-spaw
 
 Edit the name in normal mode. After the name step opens, type `wv foo bar`, press Esc, and wait for
 `NORMAL ·`. Type `0dw` and expect `> foo bar`, type `u` to get the name back, and type `wciwQQ` to
-get `wv QQ bar`. A second Esc goes back to the workspace list. To read the list's selection, type
-`/tmp/` plus a folder you made, press Esc, type `jj`, and press Enter: the name step's hint names
-the folder the selection was on. `G` selects the last row and `gg` the first.
+get `wv QQ bar`. `c` leaves the field in insert mode, so press Esc twice more to go back to the
+workspace list. To read the list's selection, type `/tmp/` plus a folder you made, press Esc, type
+`jj`, and press Enter: the name step's hint names the folder the selection was on. `G` selects the
+last row and `gg` the first.
 
 To drive the `standard` keymap, add `"keymap": "standard"` to the file that
 `bun verify status --get endpoints.config` prints, then start a new terminal, since the TUI reads
 the keymap as it starts. In the name step, `j` and `k` type as letters, the hint has no `NORMAL`,
-and one Esc goes back.
+and one Esc goes back. Take `keymap` out of the file again when you are done, so the next feature
+runs under the default.
 
 ## Gotchas
 
