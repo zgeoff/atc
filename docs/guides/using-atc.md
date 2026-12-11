@@ -4,6 +4,9 @@ Run `atc` to open the terminal UI. Press `n` to start an agent in a project, the
 list to switch between agents. You can close the UI and return later because the daemon keeps your
 sessions running. To reach a session from a script or another agent, send it a message.
 
+Install the matching CLI where you run Claude Code, Codex or Grok. atc runs pi through its own
+headless host.
+
 ## Spawning a session
 
 1. Press `n` on the home screen or in the session list to start a terminal session. Choose a daemon
@@ -92,7 +95,7 @@ For a client that connects over HTTP, follow [Remote MCP](./remote-mcp.md).
 atc configures reporting for Claude Code. For
 [brokered Codex on an imp](./configuration/codex-subscription.md), atc writes the hooks into the
 session's Codex home. For Grok and other Codex terminal sessions, install the hooks in the agent
-home on the machine where the session runs so atc can show when the agent needs you.
+home on the machine where the session runs. The hooks supply terminal reports.
 
 1. For Grok, the second command below overwrites any existing `atc-reporter.json`. When the session
    uses `GROK_HOME`, use that directory in place of `~/.grok`. Create the hooks directory and write

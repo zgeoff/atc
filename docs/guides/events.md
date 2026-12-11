@@ -38,10 +38,10 @@ milliseconds.
 
 ## Watch events from a shell
 
-1. Run `atc events --pretty` as the daemon owner on the daemon host. The command prints the current
-   sessions. If the fleet is empty, expect output only when activity starts. If the command cannot
-   connect, check that the daemon is running and that your shell uses the daemon's runtime
-   directory.
+1. Run `atc events --pretty` as the daemon owner on the daemon host. The command prints readable
+   activity lines, starting with the current sessions. If the fleet is empty, expect output only
+   when activity starts. If the command cannot connect, check that the daemon is running and that
+   your shell uses the daemon's runtime directory.
 2. In a second terminal, filter the event stream for state changes. Change a session's state to
    check that your filter prints its name and state.
 

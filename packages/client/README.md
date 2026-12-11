@@ -59,7 +59,8 @@ for await (const item of await fleet.events.stream({})) {
 }
 ```
 
-See [how `connect` uses `readDaemonSocketPaths` and `openDaemonConnection`](./src/connect.ts).
+See [client examples](../../docs/guides/typescript.md#client) for socket discovery, direct
+connections and errors.
 
 ## Features
 

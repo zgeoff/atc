@@ -37,21 +37,20 @@ const event = DAEMON_EVENT_SCHEMA.parse({
 });
 ```
 
-See examples for the [daemon contract](../client/src/connection/start-connection.ts),
-[fleet contract](../app/src/gateway/run-gateway.ts), [light imports](../client/src/connect.ts),
-[schema helpers](../config/src/hooks/collect-hooks.ts), and
-[clone mirror](../execution/imp/src/test-utils/start-stub-clone-mirror.ts).
+See [contract examples](../../docs/guides/typescript.md#contract) for the other entry points.
 
 ## Features
 
-- Check [daemon compatibility](../../docs/architecture/requests/api-compatibility.md#the-daemon-handshake)
-  with `checkDaemon` and the `daemon.hello` response.
-- Use the [fleet contract](../../docs/architecture/requests/daemon-routing.md) for typed `/rpc` calls
-  and [`@atcx/client`](../client/README.md) to connect.
-- Parse events and session records with `DAEMON_EVENT_SCHEMA` and `PUBLISHED_RECORD_SCHEMA`.
-- Import session environment variable names, state paths, and error codes from `@atcx/contract/light`
-  without loading the request schemas.
-- Implement `cloneMirrorContract` on the [Unix socket for an imp target](../../docs/guides/configuration/targets.md#clone-mirror).
+- **[Daemon compatibility](../../docs/architecture/requests/api-compatibility.md#the-daemon-handshake):**
+  Check the `daemon.hello` response with `checkDaemon`.
+- **[Fleet calls](../../docs/architecture/requests/daemon-routing.md):** Use the fleet contract for
+  typed `/rpc` calls.
+- **[Events and session records](../../docs/guides/typescript.md#parse-daemon-data):** Parse data
+  with `DAEMON_EVENT_SCHEMA` and `PUBLISHED_RECORD_SCHEMA`.
+- **[Light imports](../../docs/guides/typescript.md#resolve-paths-and-read-session-variables):**
+  Import session environment names, state paths and error codes without loading request schemas.
+- **[Clone mirrors](../../docs/guides/configuration/targets.md#clone-mirror):** Implement
+  `cloneMirrorContract` on a Unix socket for an imp target.
 
 In `fetch`, resolve the request against an up-to-date copy of the repository. Use `ref` directly
 when it is a commit ID. For any other `ref`, use the pinned `sha` if supplied, or resolve `ref` to a
