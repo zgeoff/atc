@@ -1,4 +1,4 @@
-import type { WorkspacesConfig } from '@atc/config';
+import type { Config, WorkspacesConfig } from '@atc/config';
 import { DEFAULT_GIT_TRANSPORTS } from '@atc/config';
 import type { AgentID } from '@atc/core';
 import type { DaemonName } from '../fleet/session-key';
@@ -13,11 +13,16 @@ const NO_WORKSPACES: WorkspacesConfig = {
   gitCredentials: new Map(),
 };
 
+const NO_SETTINGS: Pick<Config, 'keymap' | 'workspaces'> = {
+  workspaces: NO_WORKSPACES,
+  keymap: 'vim',
+};
+
 export function buildPickerContext(
   resume: boolean,
   agent: AgentID,
   daemon: DaemonName,
-  workspaces: WorkspacesConfig = NO_WORKSPACES,
+  settings: Pick<Config, 'keymap' | 'workspaces'> = NO_SETTINGS,
 ): PickerContext {
   return {
     step: 'agent',
@@ -38,7 +43,8 @@ export function buildPickerContext(
     completed: null,
     held: { rows: [], selected: -1 },
     completion: null,
-    workspaces,
+    workspaces: settings.workspaces,
+    keymap: settings.keymap,
     directory: '',
     targets: [],
     target: null,

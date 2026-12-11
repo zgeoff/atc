@@ -15,6 +15,7 @@ atc reads `~/.config/atc/config.json` and creates it with defaults on first run:
   "leader": "ctrl-space",
   "restoreFleetOnRestart": true,
   "animations": true,
+  "keymap": "vim",
   "list": { "grouping": "flat" }
 }
 ```
@@ -31,6 +32,7 @@ atc reads `~/.config/atc/config.json` and creates it with defaults on first run:
 | `workspaces`            | see above              | Where workspaces land. `workspaces.targets` sets a root per target, apart from `targets`. The [workspaces guide](./configuration/workspaces.md) covers it. |
 | `restoreFleetOnRestart` | `true`                 | Whether the daemon restores the fleet by itself after a restart. The [fleet restore](#fleet-restore) section covers it.                                    |
 | `animations`            | `true`                 | Whether the TUI animates its transitions. `false` makes each one instant. A spinner shows state, so it keeps turning.                                      |
+| `keymap`                | `"vim"`                | The keys of the TUI's text fields, picker lists and session list: `vim` or `standard`. The [keymap](#keymap) section covers it.                            |
 | `list`                  | `{ grouping: "flat" }` | How the session list starts: `grouping` is `flat`, `repo` or `place`. `g` in the list cycles through them until the TUI exits.                             |
 | `daemons`               | unset                  | Daemons on other hosts that `atc`, `atc --daemon <name>` and `atc mcp --daemon <name>` reach. The [remote daemons](#remote-daemons) section covers it.     |
 
@@ -67,6 +69,19 @@ This guide covers the keys that stand alone. One guide covers each other task:
 Pick a different leader when `Ctrl-Space` is taken on your machine — Raycast on macOS claims it, and
 `ctrl-]` is a replacement that no common terminal, multiplexer, or OS shortcut wants. An unknown or
 reserved value falls back to the default.
+
+## Keymap
+
+Set `keymap` to pick the keys of every text field in the TUI, of the picker's lists, and of the
+session list. With `"vim"`, the default, a field starts in insert mode, and `Esc` moves it to normal
+mode, where the vim motions, operators and `u` work. A value other than `"vim"` or `"standard"`
+leaves the TUI on `"vim"`, and the daemon logs the problem at start-up. Restart `atc` after you
+change the setting.
+
+With `"vim"`, `Esc` on a picker step takes two presses to go back: the first leaves insert mode, and
+the hint then starts with `NORMAL`. Set `"keymap": "standard"` for readline keys and one press per
+step. For the keys of each keymap, see the
+[using atc guide](./using-atc.md#vim-keys-in-a-text-field).
 
 ## Fleet restore
 

@@ -37,6 +37,7 @@ function setupTest() {
     cwd: '/srv/atc-picker-machine/client',
     home: resolveHomeDir(),
     readConfig: () => parseConfig(buildStubHarnessPlugins(), {}),
+    keymap: 'standard' as const,
     onDropAnswer: host.onDropAnswer,
     clock,
   });

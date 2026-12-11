@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { buildStubHarnessPlugins } from '../test-utils/build-stub-harness-plugins';
 import { loadConfig, parseConfig, renderDefaultConfig } from './config';
+import type { Keymap } from './config';
 
 function setupTest() {
   const temporaryDirectory = createTempDir('atc-config-');
@@ -62,6 +63,8 @@ test('#parseConfig leaves every target unusable, local included, and grants no p
     daemonErrors: [],
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
+    keymapErrors: [],
     list: { grouping: 'flat' },
     removedKeys: [],
     deprecations: [],
@@ -130,6 +133,8 @@ test('#parseConfig falls back field by field when a field is wrong-typed instead
     daemonErrors: [],
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
+    keymapErrors: [],
     list: { grouping: 'flat' },
     removedKeys: [],
     deprecations: ["config.json uses dirs; run 'atc config migrate' to move it into sources"],
@@ -147,6 +152,22 @@ test('#parseConfig falls back to the default leader key for an unknown one', () 
   expect(parseConfig(buildStubHarnessPlugins(), { leader: 'ctrl-nope' }).leader).toStrictEqual({
     code: 0,
     label: '^Space',
+  });
+});
+
+test.each<[unknown, Keymap, string[]]>([
+  [undefined, 'vim', []],
+  ['vim', 'vim', []],
+  ['standard', 'standard', []],
+  ['emacs', 'vim', ['keymap must be "vim" or "standard"; the TUI uses "vim"']],
+  [3, 'vim', ['keymap must be "vim" or "standard"; the TUI uses "vim"']],
+])('#parseConfig reads the keymap %j as %s', (keymap, expected, errors) => {
+  const raw = keymap === undefined ? {} : { keymap };
+  const config = parseConfig(buildStubHarnessPlugins(), raw);
+
+  expect({ keymap: config.keymap, keymapErrors: config.keymapErrors }).toStrictEqual({
+    keymap: expected,
+    keymapErrors: errors,
   });
 });
 
@@ -210,6 +231,8 @@ test('#parseConfig leaves every target unusable and names the migrate command fo
     daemonErrors: [],
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
+    keymapErrors: [],
     list: { grouping: 'flat' },
     removedKeys: [],
     deprecations: [],
@@ -453,6 +476,8 @@ test('#parseConfig reads the targets and default target a config sets', () => {
     daemonErrors: [],
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
+    keymapErrors: [],
     list: { grouping: 'flat' },
     removedKeys: [],
     deprecations: [],
@@ -508,6 +533,8 @@ test('#parseConfig reads the principals a config sets', () => {
     daemonErrors: [],
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
+    keymapErrors: [],
     list: { grouping: 'flat' },
     removedKeys: [],
     deprecations: [],
@@ -599,6 +626,8 @@ test('#parseConfig holds no targets and an error instead of throwing for a malfo
     daemonErrors: [],
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
+    keymapErrors: [],
     list: { grouping: 'flat' },
     removedKeys: [],
     deprecations: [],
@@ -649,6 +678,8 @@ test('#parseConfig reads the config a first run writes back as the defaults, wit
     daemonErrors: [],
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
+    keymapErrors: [],
     list: { grouping: 'flat' },
     removedKeys: [],
     deprecations: [],
@@ -702,6 +733,8 @@ test('#parseConfig gives a file with no agent keys at all the four built-in agen
     daemonErrors: [],
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
+    keymapErrors: [],
     list: { grouping: 'flat' },
     removedKeys: [],
     deprecations: [],
@@ -755,6 +788,8 @@ test('#parseConfig loads exactly the agents an agents map holds and records no o
     daemonErrors: [],
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
+    keymapErrors: [],
     list: { grouping: 'flat' },
     removedKeys: [],
     deprecations: [],
@@ -801,6 +836,8 @@ test('#parseConfig keeps reporting claude as the default agent for an empty regi
     daemonErrors: [],
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
+    keymapErrors: [],
     list: { grouping: 'flat' },
     removedKeys: [],
     deprecations: [],
@@ -841,6 +878,8 @@ test('#parseConfig leaves the registry empty with one error when agents is not a
     daemonErrors: [],
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
+    keymapErrors: [],
     list: { grouping: 'flat' },
     removedKeys: [],
     deprecations: [],
@@ -899,6 +938,8 @@ test('#parseConfig refuses a config that sets agents beside an old agent key', (
     daemonErrors: [],
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
+    keymapErrors: [],
     list: { grouping: 'flat' },
     removedKeys: [],
     deprecations: [],
@@ -970,6 +1011,8 @@ test('#parseConfig restores the fleet on restart by default', () => {
     daemonErrors: [],
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
+    keymapErrors: [],
     list: { grouping: 'flat' },
     removedKeys: [],
     deprecations: [],
@@ -1130,6 +1173,8 @@ test('#parseConfig loads a config that still sets resumeInterruptedTurns and rep
     daemonErrors: [],
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
+    keymapErrors: [],
     list: { grouping: 'flat' },
     removedKeys: ['resumeInterruptedTurns'],
     deprecations: [],
@@ -1144,6 +1189,7 @@ test('#renderDefaultConfig writes an agents map with the claude entry, a sources
     leader: { code: 0, label: '^Space' },
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
     list: { grouping: 'flat' },
     workspaces: {
       gitTransports: ['https', 'ssh'],
@@ -1171,6 +1217,7 @@ test('#loadConfig writes the default config when the file is missing', () => {
     leader: { code: 0, label: '^Space' },
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
     list: { grouping: 'flat' },
     workspaces: {
       gitTransports: ['https', 'ssh'],
@@ -1243,6 +1290,8 @@ test('#loadConfig returns the defaults when the file is missing', () => {
     daemonErrors: [],
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
+    keymapErrors: [],
     list: { grouping: 'flat' },
     removedKeys: [],
     deprecations: [],
@@ -1304,6 +1353,8 @@ test('#loadConfig reads an existing file against the home it is given', () => {
     daemonErrors: [],
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
+    keymapErrors: [],
     list: { grouping: 'flat' },
     removedKeys: [],
     deprecations: [],
@@ -1391,6 +1442,8 @@ test('#loadConfig leaves every target unusable when the file cannot be read', ()
     daemonErrors: [],
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
+    keymapErrors: [],
     list: { grouping: 'flat' },
     removedKeys: [],
     deprecations: [],
@@ -1457,6 +1510,8 @@ test('#loadConfig leaves every target unusable when the file is not valid JSON',
     daemonErrors: [],
     restoreFleetOnRestart: true,
     animations: true,
+    keymap: 'vim',
+    keymapErrors: [],
     list: { grouping: 'flat' },
     removedKeys: [],
     deprecations: [],

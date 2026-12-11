@@ -66,7 +66,6 @@ export async function runTUI(host: TUIHost): Promise<void> {
             new Error(`daemon '${primary.name}' runs on another host; restart it on that host`),
           );
 
-  const logClientEvent = host.logEvent;
   const mirror = createFleetMirror(primaryName);
   let focusedKey: SessionKey | null = null;
   let lastUsedAgent: AgentID = host.readConfig().defaultAgent;
@@ -81,14 +80,13 @@ export async function runTUI(host: TUIHost): Promise<void> {
 
   const stdout = process.stdout;
   const leader = host.readConfig().leader;
+  const keymap = host.readConfig().keymap;
   const isShowingSession = () => isOverSession(getMode(), findRestartConsent(), findFocused());
   const isSessionFocused = (): boolean => getMode() === 'attached' && findRestartConsent() === null;
 
   const screen = createTUIScreen({
     clock: systemClock,
-    write: (chunk) => {
-      stdout.write(chunk);
-    },
+    write: (chunk) => void stdout.write(chunk),
     readSize: () => ({ cols: cols(), rows: rows() }),
     env: { colorterm: process.env['COLORTERM'], term: process.env['TERM'] },
     animations: host.readConfig().animations,
@@ -134,9 +132,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
   });
 
   const statusReporter = createStatusReporter({
-    write: (chunk) => {
-      stdout.write(chunk);
-    },
+    write: (chunk) => void stdout.write(chunk),
     isSupported: () => screen.hasStatusReports(),
     readSessions: () => mirror.sessions,
   });
@@ -302,7 +298,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
       handleDaemonEvent(daemon, event);
     },
     readAgents: (daemon, client) => overlay.readAgents(daemon, client),
-    logEvent: logClientEvent,
+    logEvent: host.logEvent,
   });
 
   const picker = createSpawnPicker<MirrorSession>({
@@ -328,10 +324,11 @@ export async function runTUI(host: TUIHost): Promise<void> {
     cwd: process.cwd(),
     home: resolveHomeDir(),
     readConfig: host.readConfig,
+    keymap,
     onDropAnswer: (kind) => {
-      logClientEvent(`dropped ${kind} answer`);
+      host.logEvent(`dropped ${kind} answer`);
     },
-    log: logClientEvent,
+    log: host.logEvent,
     getListingCache: (daemon) => host.daemons.find((entry) => entry.name === daemon)?.listingCache,
     getDaemonSocketPath: (daemon) => (daemon === primaryName ? getBoot().socketPath : ''),
     clock: systemClock,
@@ -358,6 +355,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     mirror,
     bootMetadata: resolveAgentMetadata(host.readConfig(), {}),
     readConfig: host.readConfig,
+    keymap,
     links,
     findFocusedKey,
     getMode,
@@ -388,6 +386,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     actions,
     links,
     isLeaderKey,
+    keymap,
     showBase,
     scheduleStatus,
   });
@@ -432,7 +431,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     sendQuiet,
     ptyRows,
     quit,
-    logClientEvent,
+    logClientEvent: host.logEvent,
     onEvent: (raw) => {
       handleDaemonEvent(primaryName, raw);
     },
@@ -495,7 +494,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     readConfig: host.readConfig,
     primary: primaryName,
     sendQuiet,
-    logClientEvent,
+    logClientEvent: host.logEvent,
     scheduleStatus,
     ptyRows,
   });
@@ -527,7 +526,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     restoreFleet,
     paste: { isOpen: false },
     restartDaemonOnce,
-    logClientEvent,
+    logClientEvent: host.logEvent,
     quit,
   };
 

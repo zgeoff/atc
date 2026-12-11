@@ -36,6 +36,13 @@ Each text field of the picker, such as the name or the first prompt, takes these
 
 A word ends at a space or a `/`, so `Ctrl-W` on `~/repos/atc/` leaves `~/repos/`.
 
+Use the [`keymap` setting](./configuration.md#keymap) to pick how `Esc` and the other keys work.
+With `"keymap": "standard"`, the keys above are all a field takes, and `Esc` goes back a step. With
+the default, `"keymap": "vim"`, a field starts in insert mode, which takes the keys above except
+`Esc`. `Esc` moves the field to normal mode. For what `Ctrl-U` and the other keys do there, see
+[Vim keys in a text field](#vim-keys-in-a-text-field). Set `"keymap": "standard"` to keep one `Esc`
+per step.
+
 The agent picker lists each agent that some target can start, either because the daemon finds its
 binary or because a remote target runs it. The picker opens only when it lists more than one agent.
 
@@ -80,6 +87,61 @@ type it as a `file://` URL, which works when `workspaces.gitTransports` holds `f
 [sources and destinations](../architecture/execution/workspaces.md#sources-and-destinations) for how
 the daemon uses a path as a workspace source.
 
+### Vim keys in a text field
+
+In insert mode, you type text into the field. Press `Esc` to enter normal mode, which steps the
+cursor back one character and shows `NORMAL ·` at the start of the hint line. In normal mode, `Esc`
+goes back a step or cancels the picker, as it does under `standard`. `Enter` submits in both modes.
+A key with no command does nothing.
+
+In normal mode, type a count before most keys: `3w` moves three words, and `2dw` deletes two. A
+count may also come after an operator: `d3w`. A count before `i`, `a`, `I` or `A` types the text you
+enter that many times, unless you move the caret with an arrow key before `Esc`. A count before `.`
+replaces the count of the change it repeats. A counted insert or a paste adds whole copies only
+while the field stays within 100,000 characters.
+
+| Keys                      | Action                                                                  |
+| ------------------------- | ----------------------------------------------------------------------- |
+| `h`, `l`, `←`, `→`        | move one character                                                      |
+| `w`, `b`, `e`             | move to the next word, the previous word, or the end of the word        |
+| `W`, `B`, `E`             | the same, where a word is any run without whitespace                    |
+| `0`, `^`, `$`             | move to the start, the first non-blank character, or the end            |
+| `f`, `t`, `F`, `T` + char | move onto, or up to, the next or previous occurrence of the character   |
+| `;`, `,`                  | repeat the last `f`, `t`, `F` or `T`, in the same or the opposite way   |
+| `d`, `c`, `y` + motion    | delete, change or yank the text the motion covers                       |
+| `dd`, `cc`, `yy`          | delete, change or yank the whole text                                   |
+| `iw`, `aw`, `iW`, `aW`    | after `d`, `c` or `y`: the word under the cursor, without or with space |
+| `i"`, `a"`, `i'`, `a'`    | after `d`, `c` or `y`: the text inside, or around, the quotes           |
+| `x`, `X`                  | delete the character under the cursor, or before it                     |
+| `s`, `S`                  | change the character under the cursor, or the whole text                |
+| `D`, `C`                  | delete or change to the end                                             |
+| `r` + char                | replace the character under the cursor                                  |
+| `~`                       | swap the case of the character under the cursor                         |
+| `p`, `P`                  | paste the last deleted or yanked text after, or before, the cursor      |
+| `i`, `a`, `I`, `A`        | enter insert mode at the cursor, after it, at the start, or at the end  |
+| `u`, `Ctrl-R`             | undo or redo a change                                                   |
+| `.`                       | repeat the last change, including the text you typed in insert mode     |
+
+Each field has its own register, which `d`, `c`, `x`, `s` and `y` fill. A word in `w`, `b` and `e`
+is a run of letters, digits and underscores, or a run of other punctuation. In insert mode, a space
+or a `/` still ends a word, as above. One `u` undoes one change made in normal mode, or one visit to
+insert mode. A text field has no visual mode, named registers, marks, macros or `:` commands.
+
+In insert mode, the text you type filters the directory list, and the target step takes no text. In
+normal mode, a step with a list, such as the directory list or the target step, takes these keys:
+
+| Key                | Action                                      |
+| ------------------ | ------------------------------------------- |
+| `j`, `k`, `↓`, `↑` | move the selection                          |
+| `gg`, `G`          | select the first or the last row            |
+| `Ctrl-D`, `Ctrl-U` | move the selection half a window down or up |
+| `Enter`            | select the row                              |
+| `/`                | clear the filter and enter insert mode      |
+| `i`, `a`, `I`, `A` | enter insert mode on the field's text       |
+
+The other normal-mode keys edit the text of the field. `Tab` completes a directory row in both
+modes, and `Ctrl-R` refreshes the listings when there is no change to redo.
+
 ## The session list
 
 `Ctrl-Space`, the leader key, opens the session list as a panel over the session you are attached
@@ -111,6 +173,10 @@ you sort to the top:
 | `y`, `Y`     | copy a command that resumes the session outside atc           |
 | `q`          | quit the client; sessions keep running                        |
 | `?`          | show help with every other key                                |
+
+With `"keymap": "vim"`, the default, press `G` to select the last row, and `Ctrl-D` or `Ctrl-U` to
+move the selection by half the session rows the list shows. The list has no `gg`, because `g` cycles
+the grouping. The filter you open with `/` takes text only: `Esc` closes it.
 
 Each row shows, after its mark, the session's name, its place, its repository, its agent, its
 message (the last status the agent reported) and how long it has been in its state. A place is the

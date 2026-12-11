@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { KEYS } from '@atc/core/test-utils/keys';
 import { KEY, buildTextField, planTextEdit } from './key';
-import type { TextEdit, TextField } from './key';
+import type { TextEdit } from './key';
+import type { TextField } from './text-field';
 
 test.each<[string, string, number]>([
   ['ctrlC', KEYS.ctrlC, KEY.ctrlC],
@@ -23,7 +24,7 @@ test.each<[string, string, TextEdit]>([
     planTextEdit(
       Buffer.from(key),
       { value: 'typed', caret: 5, scroll: 0 },
-      { isLeaderKey: () => false, moves: true, width: 80 },
+      { isLeaderKey: () => false, keymap: 'standard', moves: true, width: 80 },
     ),
   ).toStrictEqual(expected);
 });
@@ -34,6 +35,7 @@ test('it submits the whole pasted line when the paste ends in a newline', () => 
     { value: '', caret: 0, scroll: 0 },
     {
       isLeaderKey: () => false,
+      keymap: 'standard',
       moves: false,
       width: 80,
     },
@@ -48,6 +50,7 @@ test('it submits the text already typed when enter arrives alone', () => {
     { value: 'fleettest', caret: 9, scroll: 0 },
     {
       isLeaderKey: () => false,
+      keymap: 'standard',
       moves: false,
       width: 80,
     },
@@ -62,6 +65,7 @@ test('it appends a paste that carries no newline', () => {
     { value: 'one ', caret: 4, scroll: 0 },
     {
       isLeaderKey: () => false,
+      keymap: 'standard',
       moves: false,
       width: 80,
     },
@@ -76,6 +80,7 @@ test('it cancels on a bare escape', () => {
     { value: 'typed', caret: 5, scroll: 0 },
     {
       isLeaderKey: () => false,
+      keymap: 'standard',
       moves: false,
       width: 80,
     },
@@ -90,6 +95,7 @@ test('it reports the leader key ahead of any text it could be', () => {
     { value: 'typed', caret: 5, scroll: 0 },
     {
       isLeaderKey: (buf) => buf.toString() === KEYS.ctrlSpace,
+      keymap: 'standard',
       moves: false,
       width: 80,
     },
@@ -104,6 +110,7 @@ test('it drops the last character on backspace', () => {
     { value: 'typed', caret: 5, scroll: 0 },
     {
       isLeaderKey: () => false,
+      keymap: 'standard',
       moves: false,
       width: 80,
     },
@@ -118,6 +125,7 @@ test('it clears the whole line on ctrl-u', () => {
     { value: 'typed', caret: 5, scroll: 0 },
     {
       isLeaderKey: () => false,
+      keymap: 'standard',
       moves: false,
       width: 80,
     },
@@ -132,6 +140,7 @@ test('it moves the selection down on an arrow when the screen has a list', () =>
     { value: '', caret: 0, scroll: 0 },
     {
       isLeaderKey: () => false,
+      keymap: 'standard',
       moves: true,
       width: 80,
     },
@@ -146,6 +155,7 @@ test('it ignores an arrow on a screen without a list', () => {
     { value: '', caret: 0, scroll: 0 },
     {
       isLeaderKey: () => false,
+      keymap: 'standard',
       moves: false,
       width: 80,
     },
@@ -160,6 +170,7 @@ test('it ignores a chunk that carries no printable character', () => {
     { value: 'typed', caret: 5, scroll: 0 },
     {
       isLeaderKey: () => false,
+      keymap: 'standard',
       moves: false,
       width: 80,
     },
@@ -174,6 +185,7 @@ test('it deletes the word before the caret and the spaces after it on ctrl-w', (
     { value: 'fix the picker  ', caret: 16, scroll: 0 },
     {
       isLeaderKey: () => false,
+      keymap: 'standard',
       moves: false,
       width: 80,
     },
@@ -193,6 +205,7 @@ test.each<[string, string]>([
     { value, caret: value.length, scroll: 0 },
     {
       isLeaderKey: () => false,
+      keymap: 'standard',
       moves: false,
       width: 80,
     },
@@ -219,6 +232,7 @@ test.each<[string, string, number, number]>([
       { value: '~/repos/atc/', caret: from, scroll: 0 },
       {
         isLeaderKey: () => false,
+        keymap: 'standard',
         moves: true,
         width: 80,
       },
@@ -234,6 +248,7 @@ test('it keeps the text after the caret on ctrl-w', () => {
     { value: 'one two three', caret: 7, scroll: 0 },
     {
       isLeaderKey: () => false,
+      keymap: 'standard',
       moves: false,
       width: 80,
     },
@@ -254,6 +269,7 @@ test.each<[string, string]>([
       { value: 'one two three', caret: 9, scroll: 0 },
       {
         isLeaderKey: () => false,
+        keymap: 'standard',
         moves: true,
         width: 80,
       },
@@ -275,6 +291,7 @@ test.each<[string, string]>([
       { value: 'one two three', caret: 3, scroll: 0 },
       {
         isLeaderKey: () => false,
+        keymap: 'standard',
         moves: true,
         width: 80,
       },
@@ -290,6 +307,7 @@ test('it moves the caret one character back on the left arrow', () => {
     { value: 'typed', caret: 5, scroll: 0 },
     {
       isLeaderKey: () => false,
+      keymap: 'standard',
       moves: true,
       width: 80,
     },
@@ -304,6 +322,7 @@ test('it moves the caret one character on along the right arrow', () => {
     { value: 'typed', caret: 2, scroll: 0 },
     {
       isLeaderKey: () => false,
+      keymap: 'standard',
       moves: true,
       width: 80,
     },
@@ -318,6 +337,7 @@ test('it reads no edit for the left arrow when the caret is already at the start
     { value: 'typed', caret: 0, scroll: 0 },
     {
       isLeaderKey: () => false,
+      keymap: 'standard',
       moves: true,
       width: 80,
     },
@@ -332,6 +352,7 @@ test('it steps over a whole emoji on the left arrow', () => {
     { value: 'go 🚀', caret: 5, scroll: 0 },
     {
       isLeaderKey: () => false,
+      keymap: 'standard',
       moves: false,
       width: 80,
     },
@@ -346,6 +367,7 @@ test('it inserts typed text at the caret', () => {
     { value: 'fix the bug', caret: 8, scroll: 0 },
     {
       isLeaderKey: () => false,
+      keymap: 'standard',
       moves: false,
       width: 80,
     },
@@ -360,6 +382,7 @@ test('it deletes the character before the caret on backspace', () => {
     { value: 'typxed', caret: 4, scroll: 0 },
     {
       isLeaderKey: () => false,
+      keymap: 'standard',
       moves: false,
       width: 80,
     },
@@ -374,6 +397,7 @@ test('it applies a word move and the text typed after it when both arrive in one
     { value: 'one two', caret: 7, scroll: 0 },
     {
       isLeaderKey: () => false,
+      keymap: 'standard',
       moves: false,
       width: 80,
     },
@@ -421,7 +445,12 @@ test.each<[string, string, TextField, TextEdit]>([
   ],
 ])('it scrolls a long field in a box 10 wide for %s', (_name, keys, field, expected) => {
   expect(
-    planTextEdit(Buffer.from(keys), field, { isLeaderKey: () => false, moves: true, width: 10 }),
+    planTextEdit(Buffer.from(keys), field, {
+      isLeaderKey: () => false,
+      keymap: 'standard',
+      moves: true,
+      width: 10,
+    }),
   ).toStrictEqual(expected);
 });
 
@@ -437,7 +466,7 @@ test.each([
   const edit = planTextEdit(
     Buffer.from(sequence),
     { value: 'one', caret: 3, scroll: 0 },
-    { isLeaderKey: () => false, moves: true, width: 80 },
+    { isLeaderKey: () => false, keymap: 'standard', moves: true, width: 80 },
   );
 
   expect(edit).toStrictEqual({ kind: 'none' });

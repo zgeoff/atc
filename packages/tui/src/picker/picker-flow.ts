@@ -1,11 +1,11 @@
-import type { Config, WorkspacesConfig } from '@atc/config';
+import type { Config, Keymap, WorkspacesConfig } from '@atc/config';
 import type { AgentID } from '@atc/core';
 import type { AgentEntry, GitRef, SourceEntry, SourcePick } from '@atcx/contract';
 import type { Clock } from '@zgeoff/std';
 import type { ListingCache } from '../client/listing-cache';
 import type { DaemonName } from '../fleet/session-key';
 import type { TargetPick } from '../overlay/collect-target-picks';
-import type { TextField } from '../terminal/key';
+import type { TextField } from '../terminal/text-field';
 
 type PickerStep =
   | 'daemon'
@@ -52,6 +52,9 @@ export interface SpawnPickerDeps<TMirror> {
   readonly home: string;
 
   readonly readConfig: () => Config;
+
+  // the keymap as the TUI started, which every screen of one client shares
+  readonly keymap: Keymap;
 
   readonly onDropAnswer?: (kind: DroppedAnswer) => void;
 
@@ -166,6 +169,9 @@ export interface PickerContext {
   readonly held: ShownList;
 
   readonly workspaces: WorkspacesConfig;
+
+  // the keys of the text field, read from the config as the picker opens
+  readonly keymap: Keymap;
   readonly directory: string;
 
   readonly targets: readonly TargetPick[];

@@ -544,6 +544,7 @@ test('it writes a first-run config with the three built-in sources and no old so
   expect(JSON.parse(readFileSync(ctx.file, 'utf8'))).toStrictEqual({
     agents: { claude: {} },
     animations: true,
+    keymap: 'vim',
     list: { grouping: 'flat' },
     sources: { dirs: { roots: [] }, github: {}, git: {} },
     hooks: {},

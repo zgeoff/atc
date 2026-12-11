@@ -77,6 +77,10 @@ export function startTUIHarness(options: TUIHarnessOptions) {
     // The fixture repositories are local paths and loopback HTTP, which the
     // default transports refuse.
     workspaces: { gitTransports: ['https', 'ssh', 'http', 'file'] },
+
+    // The journeys press Esc once to go back a step, as the standard keymap has it. A journey of
+    // the vim keymap writes its own.
+    keymap: 'standard',
   };
 
   const writeConfig = (fields: Readonly<Record<string, unknown>> = {}) => {

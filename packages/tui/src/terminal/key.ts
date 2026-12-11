@@ -1,9 +1,18 @@
+import type { Keymap } from '@atc/config';
+import { applyTextAction, applyVimAction } from './apply-text-action';
+import { clampNormalCaret } from './get-char-before';
+import type { Key, OuterEdit } from './key-plan';
 import { planInputScroll } from './plan-input-scroll';
+import { planStandardKey } from './plan-standard-key';
+import { planVimKey } from './plan-vim-key';
+import { pushSnapshot } from './push-snapshot';
 import { splitKeys } from './split-keys';
+import type { TextField } from './text-field';
 
 export const KEY = {
   tab: 0x09,
   ctrlC: 0x03,
+  ctrlD: 0x04,
   ctrlR: 0x12,
   ctrlU: 0x15,
   ctrlW: 0x17,
@@ -31,34 +40,25 @@ const CHAR_RIGHT_KEYS = new Set(['\u001B[C', '\u001BOC']);
 export interface TextEditOptions {
   readonly isLeaderKey: (buf: Buffer) => boolean;
 
+  // which keys the field reads: the readline keys, or vim's insert and normal modes
+  readonly keymap: Keymap;
+
   readonly moves: boolean;
   readonly width: number;
 }
 
-// The text a field holds, where its caret sits, and the first character the input box shows, each
-// a UTF-16 index into the text. The scroll lives with the field so the view moves only when the
-// caret would leave it.
-export interface TextField {
-  readonly value: string;
-  readonly caret: number;
-  readonly scroll: number;
-}
-
-export type TextEdit =
-  | { readonly kind: 'none' }
-  | { readonly kind: 'submit'; readonly value: string }
-  | { readonly kind: 'cancel' }
-  | { readonly kind: 'leader' }
-  | { readonly kind: 'move'; readonly delta: 1 | -1 }
-  | ({ readonly kind: 'input' } & TextField);
-
-type KeyEdit =
-  | Exclude<TextEdit, { readonly kind: 'input' }>
-  | { readonly kind: 'input'; readonly value: string; readonly caret: number };
+export type TextEdit = OuterEdit | ({ readonly kind: 'input' } & TextField);
 
 // A scroll past the end shows the tail, so a filled value opens with its end in view.
 export function buildTextField(value: string): TextField {
   return { value, caret: value.length, scroll: value.length };
+}
+
+// The field of an input edit, without its kind.
+export function toTextField(edit: Extract<TextEdit, { readonly kind: 'input' }>): TextField {
+  const field: TextField = { value: edit.value, caret: edit.caret, scroll: edit.scroll };
+
+  return edit.vim === undefined ? field : { ...field, vim: edit.vim };
 }
 
 export function planTextEdit(
@@ -70,106 +70,171 @@ export function planTextEdit(
   // newline still submits and the view scrolls as if each key came alone. The scroll starts from
   // the window the box drew, which a resize may have moved.
   const drawn = planInputScroll(field.value, field.caret, field.scroll, opts.width);
-  let current: TextField = { value: field.value, caret: field.caret, scroll: drawn };
+  const start: TextField = { ...field, scroll: drawn };
+  let current = start;
+  const raws = opts.keymap === 'vim' ? splitVimKeys(buf) : splitKeys(buf);
 
-  for (const key of splitKeys(buf)) {
-    const edit = planKeyEdit(key, current, opts);
+  for (const raw of raws) {
+    const key = readKey(raw, opts.isLeaderKey);
 
-    if (edit.kind === 'input') {
-      current = {
-        value: edit.value,
-        caret: edit.caret,
-        scroll: planInputScroll(edit.value, edit.caret, current.scroll, opts.width),
-      };
+    const plan =
+      opts.keymap === 'vim'
+        ? planVimKey(key, current, opts)
+        : planStandardKey(key, current.value, opts);
+
+    if (plan.kind === 'action') {
+      const next =
+        opts.keymap === 'vim'
+          ? applyVimAction(current, plan.action)
+          : applyTextAction(current, plan.action);
+
+      if (next !== current) {
+        current = {
+          ...next,
+          scroll: planInputScroll(next.value, next.caret, current.scroll, opts.width),
+        };
+      }
 
       continue;
     }
 
-    if (edit.kind !== 'none') {
-      return edit;
+    if (plan.kind !== 'none') {
+      return plan;
     }
   }
 
-  if (current.value === field.value && current.caret === field.caret && current.scroll === drawn) {
+  if (
+    current.value === start.value &&
+    current.caret === start.caret &&
+    current.scroll === drawn &&
+    current.vim === start.vim
+  ) {
     return { kind: 'none' };
   }
 
   return { kind: 'input', ...current };
 }
 
-function planKeyEdit(
-  buf: Buffer,
-  field: Pick<TextField, 'caret' | 'value'>,
-  opts: Readonly<TextEditOptions>,
-): KeyEdit {
-  const value = field.value;
-  const caret = field.caret;
+// The key presses of a chunk as the vim keymap reads them.
+export function splitVimKeys(buf: Buffer): Buffer[] {
+  return splitKeys(buf).flatMap((raw) => splitEscape(raw));
+}
 
-  if (buf[0] === KEY.esc && buf.length === 1) {
-    return { kind: 'cancel' };
+// Esc and the keys after it can arrive in one chunk, which a terminal sends for Alt with a letter.
+// Under vim, Esc leaves insert mode, so a printable character after it is its own key. The
+// readline word keys stay one key.
+function splitEscape(raw: Buffer): Buffer[] {
+  const [, second] = raw;
+
+  if (
+    raw[0] !== KEY.esc ||
+    second === undefined ||
+    second < 0x20 ||
+    second === 0x7f ||
+    second === 0x5b ||
+    second === 0x4f ||
+    second === 0x5d ||
+    second === 0x50 ||
+    second === 0x5f ||
+    WORD_LEFT_KEYS.has(raw.toString()) ||
+    WORD_RIGHT_KEYS.has(raw.toString())
+  ) {
+    return [raw];
   }
 
-  if (opts.isLeaderKey(buf)) {
-    return { kind: 'leader' };
+  return [raw.subarray(0, 1), raw.subarray(1)];
+}
+
+// The field for text that replaces the whole value, as a completion does. A vim field keeps its
+// mode, register and history, and a normal-mode field takes the change as an undo step.
+export function replaceTextField(field: TextField, value: string): TextField {
+  const fresh = buildTextField(value);
+  const vim = field.vim;
+
+  if (vim === undefined) {
+    return fresh;
   }
 
-  if (buf[0] === KEY.enter) {
-    return { kind: 'submit', value };
-  }
+  if (vim.mode === 'insert') {
+    const visit = vim.visit === null ? null : { ...vim.visit, typed: '' };
 
-  if (buf[0] === KEY.backspace) {
-    const start = getCharBefore(value, caret);
-
-    return { kind: 'input', value: value.slice(0, start) + value.slice(caret), caret: start };
-  }
-
-  if (buf[0] === KEY.ctrlU) {
-    return { kind: 'input', value: '', caret: 0 };
-  }
-
-  if (buf[0] === KEY.ctrlW) {
-    const start = getWordBefore(value, caret);
-
-    return { kind: 'input', value: value.slice(0, start) + value.slice(caret), caret: start };
-  }
-
-  const key = buf.toString();
-
-  if (WORD_LEFT_KEYS.has(key)) {
-    return { kind: 'input', value, caret: getWordBefore(value, caret) };
-  }
-
-  if (WORD_RIGHT_KEYS.has(key)) {
-    return { kind: 'input', value, caret: getWordAfter(value, caret) };
-  }
-
-  if (CHAR_LEFT_KEYS.has(key)) {
-    return { kind: 'input', value, caret: getCharBefore(value, caret) };
-  }
-
-  if (CHAR_RIGHT_KEYS.has(key)) {
-    return { kind: 'input', value, caret: getCharAfter(value, caret) };
-  }
-
-  if (opts.moves) {
-    if (isDown(buf)) {
-      return { kind: 'move', delta: 1 };
-    }
-
-    if (isUp(buf)) {
-      return { kind: 'move', delta: -1 };
-    }
-  }
-
-  if (!isPrintable(key)) {
-    return { kind: 'none' };
+    return { ...fresh, vim: { ...vim, pending: [], visit } };
   }
 
   return {
-    kind: 'input',
-    value: value.slice(0, caret) + key + value.slice(caret),
-    caret: caret + key.length,
+    ...fresh,
+    caret: clampNormalCaret(value, value.length),
+    vim: {
+      ...vim,
+      pending: [],
+      undo: pushSnapshot(vim.undo, { value: field.value, caret: field.caret }),
+      redo: [],
+    },
   };
+}
+
+function readKey(buf: Buffer, isLeaderKey: (buf: Buffer) => boolean): Key {
+  const [first] = buf;
+
+  if (first === KEY.esc && buf.length === 1) {
+    return { name: 'esc' };
+  }
+
+  if (isLeaderKey(buf)) {
+    return { name: 'leader' };
+  }
+
+  if (first === KEY.enter) {
+    return { name: 'enter' };
+  }
+
+  if (first === KEY.backspace) {
+    return { name: 'backspace' };
+  }
+
+  if (first === KEY.ctrlU) {
+    return { name: 'ctrl-u' };
+  }
+
+  if (first === KEY.ctrlW) {
+    return { name: 'ctrl-w' };
+  }
+
+  const text = buf.toString();
+
+  if (WORD_LEFT_KEYS.has(text)) {
+    return { name: 'word-left' };
+  }
+
+  if (WORD_RIGHT_KEYS.has(text)) {
+    return { name: 'word-right' };
+  }
+
+  if (CHAR_LEFT_KEYS.has(text)) {
+    return { name: 'left' };
+  }
+
+  if (CHAR_RIGHT_KEYS.has(text)) {
+    return { name: 'right' };
+  }
+
+  if (isDown(buf)) {
+    return { name: 'down' };
+  }
+
+  if (isUp(buf)) {
+    return { name: 'up' };
+  }
+
+  if (isPrintable(text)) {
+    return { name: 'text', text };
+  }
+
+  if (first === KEY.ctrlR && buf.length === 1) {
+    return { name: 'ctrl-r' };
+  }
+
+  return first === KEY.ctrlD && buf.length === 1 ? { name: 'ctrl-d' } : { name: 'other' };
 }
 
 function isPrintable(text: string): boolean {
@@ -180,56 +245,4 @@ function isPrintable(text: string): boolean {
   }
 
   return true;
-}
-
-// A slash ends a word as whitespace does, as fish's ctrl-w reads a path, because most of what the
-// picker takes is a path, and readline's whitespace-only word would make the whole path one word.
-function getWordBefore(value: string, caret: number): number {
-  let index = caret;
-
-  while (index > 0 && isWordBreak(value[index - 1])) {
-    index -= 1;
-  }
-
-  while (index > 0 && !isWordBreak(value[index - 1])) {
-    index -= 1;
-  }
-
-  return index;
-}
-
-function getWordAfter(value: string, caret: number): number {
-  let index = caret;
-
-  while (index < value.length && isWordBreak(value[index])) {
-    index += 1;
-  }
-
-  while (index < value.length && !isWordBreak(value[index])) {
-    index += 1;
-  }
-
-  return index;
-}
-
-function isWordBreak(character: string | undefined): boolean {
-  return character !== undefined && /[\s/]/u.test(character);
-}
-
-// Steps over a whole character outside the BMP, which takes two UTF-16 units, so the caret never
-// splits it.
-function getCharBefore(value: string, caret: number): number {
-  if (caret <= 0) {
-    return 0;
-  }
-
-  return caret >= 2 && (value.codePointAt(caret - 2) ?? 0) > 0xff_ff ? caret - 2 : caret - 1;
-}
-
-function getCharAfter(value: string, caret: number): number {
-  if (caret >= value.length) {
-    return value.length;
-  }
-
-  return (value.codePointAt(caret) ?? 0) > 0xff_ff ? caret + 2 : caret + 1;
 }

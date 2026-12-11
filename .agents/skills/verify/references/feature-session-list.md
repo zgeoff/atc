@@ -15,6 +15,9 @@ session. A person reads each session's state there, finds a session, and attache
 - Jump: `f`, then a letter of a name. One match attaches at once. With several, the letter after
   each match turns into its own label, such as `wv-last-a` and `wv-lsst-b` after `l`, and pressing a
   label attaches its row. A letter that is no label shows `no match`.
+- Vim keys: under the default `vim` keymap, `G` selects the last row, and `Ctrl-D` and `Ctrl-U` move
+  the selection by half the session rows the list shows. The list has no `gg`, because `g` cycles
+  the grouping. The `standard` keymap has none of the three.
 - Pin: `p` pins or unpins the selected row, and a pinned row stays on top.
 - Attach and leave: Enter attaches the selected row, Tab the one that needs you most, `i` goes home,
   `q` quits the TUI and leaves every session running, and `?` shows every key.
@@ -54,6 +57,11 @@ selection. Read the stored pin before and after `p`:
 ```wringer
 bun verify db query "select name, pinned from fleet where name like 'wv-list-%'"
 ```
+
+Send `G` with `terminal type --text G`, and `Ctrl-D` and `Ctrl-U` with `terminal press`, then read
+which row the screen marks. To check that the `standard` keymap has none of the three, set
+`"keymap": "standard"` by following the [spawn-session](feature-spawn-session.md) map, and start a
+new terminal.
 
 ## Gotchas
 
