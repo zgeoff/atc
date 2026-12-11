@@ -1,6 +1,6 @@
 import { match } from 'ts-pattern';
 import type { Key, KeyPlan, KeyPlanOptions } from './key-plan';
-import { parseNormalKeys } from './parse-normal-keys';
+import { isAwaitingChar, parseNormalKeys } from './parse-normal-keys';
 import { planStandardKey } from './plan-standard-key';
 import { readVimState } from './read-vim-state';
 import type { TextField } from './text-field';
@@ -26,8 +26,8 @@ export function planVimKey(key: Key, field: TextField, opts: Readonly<KeyPlanOpt
     .with({ name: 'esc' }, () =>
       pending.length === 0 ? ({ kind: 'cancel' } as const) : planClearPending(),
     )
-    .with({ name: 'left' }, () => planCommandKey('h', field, opts))
-    .with({ name: 'right' }, () => planCommandKey('l', field, opts))
+    .with({ name: 'left' }, () => planArrowKey('h', field, opts))
+    .with({ name: 'right' }, () => planArrowKey('l', field, opts))
     .with({ name: 'down' }, () => (pending.length > 0 ? planClearPending() : down))
     .with({ name: 'up' }, () => (pending.length > 0 ? planClearPending() : up))
     .with({ name: 'ctrl-r' }, () => planRedo(field))
@@ -40,13 +40,20 @@ export function planVimKey(key: Key, field: TextField, opts: Readonly<KeyPlanOpt
       { name: 'word-left' },
       { name: 'word-right' },
       { name: 'other' },
-      () => IDLE,
+      () => (pending.length > 0 ? planClearPending() : IDLE),
     )
     .exhaustive();
 }
 
 function planClearPending(): KeyPlan {
   return { kind: 'action', action: { type: 'set-pending', pending: [] } };
+}
+
+// An arrow key moves like `h` or `l`, but it cannot stand for the character that `r` or `f` wait for.
+function planArrowKey(text: string, field: TextField, opts: Readonly<KeyPlanOptions>): KeyPlan {
+  return isAwaitingChar(readVimState(field).pending)
+    ? planClearPending()
+    : planCommandKey(text, field, opts);
 }
 
 function planCommandKey(text: string, field: TextField, opts: Readonly<KeyPlanOptions>): KeyPlan {
@@ -61,13 +68,13 @@ function planCommandKey(text: string, field: TextField, opts: Readonly<KeyPlanOp
       action: { type: 'set-pending' as const, pending: keys },
     }))
     .with({ kind: 'invalid' }, () => clear)
-    .with({ kind: 'command', command: { kind: 'list-move' } }, (list) => ({
+    .with({ kind: 'list-move' }, (list) => ({
       kind: 'move' as const,
-      delta: list.command.delta,
+      delta: list.delta,
     }))
-    .with({ kind: 'command', command: { kind: 'list-jump' } }, (list) => ({
+    .with({ kind: 'list-jump' }, (list) => ({
       kind: 'jump' as const,
-      to: list.command.to,
+      to: list.to,
       field: { ...field, vim: { ...readVimState(field), pending: [] } },
     }))
     .with({ kind: 'command' }, (command) => ({

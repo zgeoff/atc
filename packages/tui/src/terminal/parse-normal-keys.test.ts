@@ -264,12 +264,12 @@ test.each<[string, ParsedKeys]>([
   ['~', { kind: 'command', command: { kind: 'toggle-case', count: 1 } }],
   ['2p', { kind: 'command', command: { kind: 'paste', before: false, count: 2 } }],
   ['P', { kind: 'command', command: { kind: 'paste', before: true, count: 1 } }],
-  ['i', { kind: 'command', command: { kind: 'insert', at: 'caret' } }],
-  ['a', { kind: 'command', command: { kind: 'insert', at: 'after' } }],
-  ['I', { kind: 'command', command: { kind: 'insert', at: 'start' } }],
-  ['A', { kind: 'command', command: { kind: 'insert', at: 'end' } }],
+  ['i', { kind: 'command', command: { kind: 'insert', at: 'caret', count: 1 } }],
+  ['a', { kind: 'command', command: { kind: 'insert', at: 'after', count: 1 } }],
+  ['I', { kind: 'command', command: { kind: 'insert', at: 'start', count: 1 } }],
+  ['A', { kind: 'command', command: { kind: 'insert', at: 'end', count: 1 } }],
   ['3u', { kind: 'command', command: { kind: 'undo', count: 3 } }],
-  ['.', { kind: 'command', command: { kind: 'repeat' } }],
+  ['.', { kind: 'command', command: { kind: 'repeat', count: null } }],
 ])('it reads the normal-mode keys %j as one command', (typed, expected) => {
   expect(parseNormalKeys([...typed], false)).toStrictEqual(expected);
 });
@@ -298,10 +298,10 @@ test.each<[string]>([['dz'], ['dj'], ['dgg'], ['diz'], ['Z'], ['q'], ['2dz'], ['
 );
 
 test.each<[string, ParsedKeys]>([
-  ['j', { kind: 'command', command: { kind: 'list-move', delta: 1 } }],
-  ['k', { kind: 'command', command: { kind: 'list-move', delta: -1 } }],
-  ['G', { kind: 'command', command: { kind: 'list-jump', to: 'last' } }],
-  ['gg', { kind: 'command', command: { kind: 'list-jump', to: 'first' } }],
+  ['j', { kind: 'list-move', delta: 1 }],
+  ['k', { kind: 'list-move', delta: -1 }],
+  ['G', { kind: 'list-jump', to: 'last' }],
+  ['gg', { kind: 'list-jump', to: 'first' }],
   ['/', { kind: 'command', command: { kind: 'clear-filter' } }],
 ])('it reads %j as a list key where the screen has a list', (typed, expected) => {
   expect(parseNormalKeys([...typed], true)).toStrictEqual(expected);

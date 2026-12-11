@@ -1,11 +1,12 @@
 import { commitChange } from './commit-change';
+import { fitRepeat } from './fit-repeat';
 import { getCharAfter, getCharBefore } from './get-char-before';
 import type { NormalCommand } from './normal-command';
 import { settleField } from './settle-field';
 import type { TextField, VimState } from './text-field';
 
-// Runs `p` and `P`: puts the register in the text count times, and leaves the caret on its last
-// character.
+// Runs `p` and `P`: puts the register in the text count times, fewer when the field would pass its
+// limit, and leaves the caret on its last character.
 export function applyPaste(
   field: TextField,
   idle: VimState,
@@ -18,7 +19,7 @@ export function applyPaste(
     return settleField(field, idle, value, caret);
   }
 
-  const text = idle.register.repeat(command.count);
+  const text = idle.register.repeat(fitRepeat(value.length, idle.register, command.count));
   const position = command.before || value === '' ? caret : getCharAfter(value, caret);
 
   return commitChange(

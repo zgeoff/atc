@@ -3,22 +3,52 @@ import { getCharClass, skipClass, skipClassBack } from './get-char-class';
 import type { TextObject } from './normal-command';
 import type { TextRange } from './types';
 
-// The stretch a text object names around the caret, or null when there is none.
+// The stretch a text object names around the caret, or null when there is none. A count takes
+// that many words, each run of spaces counting as one.
 export function findTextObject(
   value: string,
   caret: number,
   textObject: TextObject,
+  count: number,
 ): TextRange | null {
   if (value === '') {
     return null;
   }
 
   return match(textObject.object)
-    .with('word', () => findWordObject(value, caret, false, textObject.around))
-    .with('WORD', () => findWordObject(value, caret, true, textObject.around))
+    .with('word', 'WORD', () => findWordObjects(value, caret, textObject, count))
     .with('"', () => findQuoteObject(value, caret, '"', textObject.around))
     .with("'", () => findQuoteObject(value, caret, "'", textObject.around))
     .exhaustive();
+}
+
+function findWordObjects(
+  value: string,
+  caret: number,
+  textObject: TextObject,
+  count: number,
+): TextRange | null {
+  const big = textObject.object === 'WORD';
+  const around = textObject.around;
+  const first = findWordObject(value, caret, big, around);
+
+  if (first === null) {
+    return null;
+  }
+
+  let end = first.end;
+
+  for (let taken = 1; taken < count; taken += 1) {
+    const next = findWordObject(value, end, big, around);
+
+    if (next === null) {
+      break;
+    }
+
+    end = next.end;
+  }
+
+  return { start: first.start, end };
 }
 
 function findWordObject(

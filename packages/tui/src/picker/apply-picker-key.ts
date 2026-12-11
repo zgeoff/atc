@@ -172,12 +172,15 @@ function applyEdit(flow: PickerFlow, edit: TextEdit) {
       quitFlow(flow);
     })
     .with({ kind: 'submit' }, (submit) => {
-      ctx.input = buildTextField(submit.value);
+      ctx.input =
+        ctx.input.vim !== undefined && ctx.input.value === submit.value
+          ? ctx.input
+          : buildTextField(submit.value);
 
       applySubmit(flow);
     })
     .with({ kind: 'move' }, (move) => {
-      ctx.selected = Math.max(0, ctx.selected + move.delta);
+      ctx.selected = pickMoveTarget(ctx, move.delta);
 
       renderFlow(flow);
     })
@@ -257,6 +260,14 @@ function applySubmit(flow: PickerFlow) {
       applyPromptSubmit(flow);
     })
     .exhaustive();
+}
+
+// The row a move lands on, one step from the row shown and never past either end of the list.
+function pickMoveTarget(ctx: PickerContext, delta: number): number {
+  const shown = Math.max(0, getSelectedIndex(ctx));
+  const last = Math.max(0, getSelectedIndex({ ...ctx, selected: Number.MAX_SAFE_INTEGER }));
+
+  return Math.max(0, Math.min(last, shown + delta));
 }
 
 // The row a vim jump lands on, kept inside the list so the next move starts from a shown row.

@@ -46,7 +46,8 @@ function setupTest() {
     write: terminal.write,
     cwd,
     home: resolveHomeDir(),
-    readConfig: () => parseConfig(buildStubHarnessPlugins(), { keymap: 'standard' }),
+    readConfig: () => parseConfig(buildStubHarnessPlugins(), {}),
+    keymap: 'standard' as const,
     onDropAnswer: host.onDropAnswer,
     clock,
   };
@@ -6459,12 +6460,14 @@ test.each<[string, string]>([
   ['Ggg', '/srv/atc-spawn-picker/client'],
   ['\u0004', '/srv/c'],
   ['G\u0015', '/srv/atc-spawn-picker/client'],
+  ['Gjk', '/srv/b'],
+  ['Gjjk', '/srv/b'],
 ])('it moves the selection of a vim list with %j to the row %j', async (keys, row) => {
   const ctx = setupTest();
 
   const picker = createSpawnPicker({
     ...ctx.deps,
-    readConfig: () => parseConfig(buildStubHarnessPlugins(), { keymap: 'vim' }),
+    keymap: 'vim' as const,
     ptyRows: () => 24,
     getLastUsedAgent: () => 'claude',
   });
@@ -6507,7 +6510,9 @@ test.each<[string, string]>([
     picker.applyKey(Buffer.from(key));
   }
 
-  expect(ctx.terminal.getTextSince(mark)).toInclude(`${KEYS.esc}[7m${row}`);
+  const lit = ctx.terminal.getTextSince(mark).split(`${KEYS.esc}[7m`).at(-1);
+
+  expect(lit?.split(KEYS.esc)[0]?.trimEnd()).toBe(row);
 });
 
 test('it applies each key of a chunk of normal-mode keys under the vim keymap', async () => {
@@ -6515,7 +6520,7 @@ test('it applies each key of a chunk of normal-mode keys under the vim keymap', 
 
   const picker = createSpawnPicker({
     ...ctx.deps,
-    readConfig: () => parseConfig(buildStubHarnessPlugins(), { keymap: 'vim' }),
+    keymap: 'vim' as const,
     ptyRows: () => 24,
     getLastUsedAgent: () => 'claude',
   });
@@ -6564,7 +6569,7 @@ test('it leaves the list on the second esc under the vim keymap', async () => {
 
   const picker = createSpawnPicker({
     ...ctx.deps,
-    readConfig: () => parseConfig(buildStubHarnessPlugins(), { keymap: 'vim' }),
+    keymap: 'vim' as const,
     ptyRows: () => 24,
     getLastUsedAgent: () => 'claude',
   });
@@ -6609,7 +6614,7 @@ test('it shows the mode in the hint after the first esc under the vim keymap', a
 
   const picker = createSpawnPicker({
     ...ctx.deps,
-    readConfig: () => parseConfig(buildStubHarnessPlugins(), { keymap: 'vim' }),
+    keymap: 'vim' as const,
     ptyRows: () => 24,
     getLastUsedAgent: () => 'claude',
   });
@@ -6652,7 +6657,7 @@ test('it types into the filter again after i in normal mode under the vim keymap
 
   const picker = createSpawnPicker({
     ...ctx.deps,
-    readConfig: () => parseConfig(buildStubHarnessPlugins(), { keymap: 'vim' }),
+    keymap: 'vim' as const,
     ptyRows: () => 24,
     getLastUsedAgent: () => 'claude',
   });
@@ -6698,7 +6703,7 @@ test('it clears the filter and types again on slash in normal mode under the vim
 
   const picker = createSpawnPicker({
     ...ctx.deps,
-    readConfig: () => parseConfig(buildStubHarnessPlugins(), { keymap: 'vim' }),
+    keymap: 'vim' as const,
     ptyRows: () => 24,
     getLastUsedAgent: () => 'claude',
   });
@@ -6745,7 +6750,7 @@ test('it edits the filter text in normal mode under the vim keymap', async () =>
 
   const picker = createSpawnPicker({
     ...ctx.deps,
-    readConfig: () => parseConfig(buildStubHarnessPlugins(), { keymap: 'vim' }),
+    keymap: 'vim' as const,
     ptyRows: () => 24,
     getLastUsedAgent: () => 'claude',
   });
@@ -6792,7 +6797,7 @@ test('it cancels a request that waits on the daemon with one esc under the vim k
 
   const picker = createSpawnPicker({
     ...ctx.deps,
-    readConfig: () => parseConfig(buildStubHarnessPlugins(), { keymap: 'vim' }),
+    keymap: 'vim' as const,
     ptyRows: () => 24,
     getLastUsedAgent: () => 'claude',
   });
@@ -6829,4 +6834,179 @@ test('it cancels a request that waits on the daemon with one esc under the vim k
   picker.applyKey(Buffer.from(KEYS.esc));
 
   expect(ctx.counts.exits).toBe(1);
+});
+
+test('it keeps normal mode and its text after a tab completion under the vim keymap', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    keymap: 'vim' as const,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    candidates: [
+      {
+        label: '~/code/widgets',
+        pick: { kind: 'path', directory: '/home/ada/code/widgets' },
+      },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('widg'));
+  picker.applyKey(Buffer.from(KEYS.esc));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(KEYS.tab));
+  ctx.clock.advance(120);
+
+  expect(stripVTControlCharacters(ctx.terminal.getTextSince(mark))).toIncludeMultiple([
+    '> ~/code/widgets/',
+    'NORMAL',
+  ]);
+});
+
+test('it keeps normal mode when enter on a short commit id is refused under the vim keymap', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    keymap: 'vim' as const,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'box',
+        provider: 'remote-vm',
+        available: true,
+        default: false,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'fake', label: 'fake repository', kind: 'git' }],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    source: 'fake',
+    scope: null,
+    candidates: [],
+  });
+
+  picker.applyKey(Buffer.from('https://example.com/app.git'));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  await ctx.daemon.answer('sources.interpret', {
+    kind: 'git',
+    url: 'https://example.com/app.git',
+  });
+
+  await ctx.daemon.answer('git.probe', {
+    url: 'https://example.com/app.git',
+    head: 'release-1',
+    refs: [{ name: 'release-1', kind: 'branch', sha: '1'.padStart(40, '0') }],
+    resolved: null,
+  });
+
+  picker.applyKey(Buffer.from('abc1234'));
+  picker.applyKey(Buffer.from(KEYS.esc));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(stripVTControlCharacters(ctx.terminal.getTextSince(mark))).toIncludeMultiple([
+    'full commit id required',
+    'NORMAL',
+  ]);
+});
+
+test('it keeps the selection one row from the end after G, j and k under the vim keymap', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    keymap: 'vim' as const,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Alpha',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({
+        id: 'grok',
+        label: 'Beta',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  picker.applyKey(Buffer.from(KEYS.esc));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from('Gjk'));
+
+  const lit = ctx.terminal.getTextSince(mark).split(`${KEYS.esc}[7m`).at(-1);
+
+  expect(lit?.split(KEYS.esc)[0]?.trim()).toBe('Alpha');
 });

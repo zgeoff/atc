@@ -15,8 +15,8 @@ import { settleField } from './settle-field';
 import { startInsert } from './start-insert';
 import type { TextField, VimState } from './text-field';
 
-// Runs one normal-mode command on a field. A change in the text is one undo step, and a command
-// that starts an insert visit leaves its undo step to the end of the visit.
+// A change in the text is one undo step, and a command that starts an insert visit leaves its undo
+// step to the end of the visit.
 export function applyNormalCommand(field: TextField, command: NormalCommand): TextField {
   const vim = readVimState(field);
   const idle: VimState = vim.pending.length === 0 ? vim : { ...vim, pending: [] };
@@ -30,12 +30,9 @@ export function applyNormalCommand(field: TextField, command: NormalCommand): Te
     .with({ kind: 'insert' }, (insert) => applyInsert(field, idle, insert))
     .with({ kind: 'undo' }, (undo) => applyUndo(field, idle, undo.count))
     .with({ kind: 'redo' }, (redo) => applyRedo(field, idle, redo.count))
-    .with({ kind: 'repeat' }, () => applyRepeat(field, idle))
+    .with({ kind: 'repeat' }, (repeat) => applyRepeat(field, idle, repeat))
     .with({ kind: 'clear-filter' }, () =>
       startInsert(field, idle, { value: '', caret: 0, start: 0 }, command),
-    )
-    .with({ kind: 'list-move' }, { kind: 'list-jump' }, () =>
-      settleField(field, idle, field.value, field.caret),
     )
     .exhaustive();
 }
@@ -83,15 +80,24 @@ function pickInsertCaret(field: TextField, at: 'caret' | 'after' | 'start' | 'en
     .exhaustive();
 }
 
-// Runs the last change again, with the text its insert visit typed, as one undo step.
-function applyRepeat(field: TextField, idle: VimState): TextField {
+// Runs the last change again, with the text its insert visit typed, as one undo step. A count on
+// the `.` takes the place of the change's own count.
+function applyRepeat(
+  field: TextField,
+  idle: VimState,
+  command: Extract<NormalCommand, { readonly kind: 'repeat' }>,
+): TextField {
   const last = idle.lastChange;
 
   if (last === null) {
     return settleField(field, idle, field.value, field.caret);
   }
 
-  const started = applyNormalCommand({ ...field, vim: idle }, last.command);
+  const started = applyNormalCommand(
+    { ...field, vim: idle },
+    replaceCount(last.command, command.count),
+  );
+
   const vim = started.vim;
 
   if (vim?.mode !== 'insert') {
@@ -108,4 +114,21 @@ function applyRepeat(field: TextField, idle: VimState): TextField {
     caret: started.caret + last.typed.length,
     vim: { ...vim, visit },
   });
+}
+
+function replaceCount(command: NormalCommand, count: number | null): NormalCommand {
+  if (count === null) {
+    return command;
+  }
+
+  return match(command)
+    .with(
+      { kind: 'operate' },
+      { kind: 'replace' },
+      { kind: 'toggle-case' },
+      { kind: 'paste' },
+      { kind: 'insert' },
+      (counted) => ({ ...counted, count }),
+    )
+    .otherwise(() => command);
 }

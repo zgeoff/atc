@@ -75,7 +75,10 @@ function pickOperateRange(
   }
 
   if (target.kind === 'object') {
-    return { range: findTextObject(value, caret, target.textObject), lastFind: idle.lastFind };
+    return {
+      range: findTextObject(value, caret, target.textObject, command.count),
+      lastFind: idle.lastFind,
+    };
   }
 
   const motion = target.motion;

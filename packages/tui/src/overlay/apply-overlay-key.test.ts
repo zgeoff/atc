@@ -511,7 +511,7 @@ test('it attaches no session for the label a row outside the window would have h
 
 test.each<[Keymap, string, number]>([
   ['vim', 'G', 11],
-  ['vim', KEYS.ctrlD, 5],
+  ['vim', KEYS.ctrlD, 6],
   ['standard', 'G', 0],
   ['standard', KEYS.ctrlD, 0],
 ])(
@@ -553,8 +553,39 @@ test('it moves the selection back half a window with ctrl-u under the vim keymap
   ctx.overlay.select(8);
   ctx.press(KEYS.ctrlU);
 
-  expect(ctx.overlay.selected).toBe(3);
+  expect(ctx.overlay.selected).toBe(2);
 });
+
+test.each<[number]>([[16], [32]])(
+  'it pages the list by half the rows shown at %i terminal lines under the vim keymap',
+  (lines) => {
+    const ctx = setupTest();
+
+    for (const index of Array.from({ length: 30 }, (_, at) => at)) {
+      ctx.mirror.upsert(
+        buildMockMirrorSession({
+          id: `s-${index}`,
+          name: `s-${index}`,
+          lastAttachedAt: 100 - index,
+        }),
+      );
+    }
+
+    ctx.state.size = { cols: 120, rows: lines };
+    ctx.overlay.keymap = 'vim';
+
+    ctx.overlay.syncSelection();
+
+    const shown = ctx.overlay.readShownSessions().filter(Boolean).length;
+
+    ctx.press(KEYS.ctrlD);
+
+    expect({ shown, selected: ctx.overlay.selected }).toStrictEqual({
+      shown,
+      selected: Math.floor(shown / 2),
+    });
+  },
+);
 
 test('it keeps g cycling the grouping under the vim keymap', () => {
   const ctx = setupTest();

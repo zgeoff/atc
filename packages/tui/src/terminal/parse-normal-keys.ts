@@ -11,7 +11,9 @@ import type {
 export type ParsedKeys =
   | { readonly kind: 'more' }
   | { readonly kind: 'invalid' }
-  | { readonly kind: 'command'; readonly command: NormalCommand };
+  | { readonly kind: 'command'; readonly command: NormalCommand }
+  | { readonly kind: 'list-move'; readonly delta: 1 | -1 }
+  | { readonly kind: 'list-jump'; readonly to: 'first' | 'last' };
 
 const MORE: ParsedKeys = { kind: 'more' };
 const INVALID: ParsedKeys = { kind: 'invalid' };
@@ -59,35 +61,33 @@ export function parseNormalKeys(keys: readonly string[], moves: boolean): Parsed
     .with('~', () => buildCommand({ kind: 'toggle-case', count }))
     .with('p', () => buildCommand({ kind: 'paste', before: false, count }))
     .with('P', () => buildCommand({ kind: 'paste', before: true, count }))
-    .with('i', () => buildCommand({ kind: 'insert', at: 'caret' }))
-    .with('a', () => buildCommand({ kind: 'insert', at: 'after' }))
-    .with('I', () => buildCommand({ kind: 'insert', at: 'start' }))
-    .with('A', () => buildCommand({ kind: 'insert', at: 'end' }))
+    .with('i', () => buildCommand({ kind: 'insert', at: 'caret', count }))
+    .with('a', () => buildCommand({ kind: 'insert', at: 'after', count }))
+    .with('I', () => buildCommand({ kind: 'insert', at: 'start', count }))
+    .with('A', () => buildCommand({ kind: 'insert', at: 'end', count }))
     .with('u', () => buildCommand({ kind: 'undo', count }))
-    .with('.', () => buildCommand({ kind: 'repeat' }))
+    .with('.', () => buildCommand({ kind: 'repeat', count: hasCount ? count : null }))
     .with('r', () => {
       const char = keys[counted.next + 1];
 
       return char === undefined ? MORE : buildCommand({ kind: 'replace', char, count });
     })
     .with('g', () => {
+      if (!moves || hasCount) {
+        return INVALID;
+      }
+
       const second = keys[counted.next + 1];
 
       if (second === undefined) {
         return MORE;
       }
 
-      return second === 'g' && moves && !hasCount
-        ? buildCommand({ kind: 'list-jump', to: 'first' })
-        : INVALID;
+      return second === 'g' ? ({ kind: 'list-jump', to: 'first' } as const) : INVALID;
     })
-    .with('G', () =>
-      moves && !hasCount ? buildCommand({ kind: 'list-jump', to: 'last' }) : INVALID,
-    )
-    .with('j', () => (moves && !hasCount ? buildCommand({ kind: 'list-move', delta: 1 }) : INVALID))
-    .with('k', () =>
-      moves && !hasCount ? buildCommand({ kind: 'list-move', delta: -1 }) : INVALID,
-    )
+    .with('G', () => (moves && !hasCount ? ({ kind: 'list-jump', to: 'last' } as const) : INVALID))
+    .with('j', () => (moves && !hasCount ? ({ kind: 'list-move', delta: 1 } as const) : INVALID))
+    .with('k', () => (moves && !hasCount ? ({ kind: 'list-move', delta: -1 } as const) : INVALID))
     .with('/', () => (moves && !hasCount ? buildCommand({ kind: 'clear-filter' }) : INVALID))
     .otherwise(() => INVALID);
 }
@@ -218,4 +218,22 @@ function pickMotion(key: string): Motion | null {
     .with(';', () => ({ kind: 'find-repeat', reverse: false }) as const)
     .with(',', () => ({ kind: 'find-repeat', reverse: true }) as const)
     .otherwise(() => null);
+}
+
+// The keys wait for a character that they take as typed, so an arrow key must not stand for one.
+export function isAwaitingChar(keys: readonly string[]): boolean {
+  const counted = parseCount(keys, 0);
+  const key = keys[counted.next];
+
+  if (key === 'r' || FIND_KEYS.has(key ?? '')) {
+    return keys.length === counted.next + 1;
+  }
+
+  if (key !== 'd' && key !== 'c' && key !== 'y') {
+    return false;
+  }
+
+  const inner = parseCount(keys, counted.next + 1);
+
+  return FIND_KEYS.has(keys[inner.next] ?? '') && keys.length === inner.next + 1;
 }

@@ -21,7 +21,7 @@ test.each<[string, number, TextObject, [number, number] | null]>([
   ["'a' 'b'", 5, { object: "'", around: false }, [5, 6]],
   ['"a" "b"', 5, { object: '"', around: false }, [5, 6]],
 ])('it finds the text object in %j at %i (%j) as %j', (value, caret, textObject, expected) => {
-  const found = findTextObject(value, caret, textObject);
+  const found = findTextObject(value, caret, textObject, 1);
   const range = found === null ? null : [found.start, found.end];
 
   expect(range).toStrictEqual(expected);

@@ -8,7 +8,6 @@ import { toSessionKey } from '../fleet/session-key';
 import type { SessionKey } from '../fleet/session-key';
 import type { Grouping } from '../session-list/types';
 import { KEY, isDown, isUp } from '../terminal/key';
-import { PICKER_HALF_WINDOW_ROWS } from '../terminal/picker-window-rows';
 import { applyJumpKey } from './apply-jump-key';
 import { applyPromptKey } from './apply-prompt-key';
 import type { OverlayConfirm, OverlayScreen } from './create-overlay-screen';
@@ -266,15 +265,16 @@ function applyListKey(buf: Buffer, deps: OverlayKeyDeps) {
 }
 
 // The list keys that only the vim keymap adds: `G` for the last row, and Ctrl-D and Ctrl-U for
-// half a window. `gg` stays out, because `g` already cycles the grouping.
+// half the session rows the panel shows. `gg` stays out, because `g` already cycles the grouping.
 function applyVimListKey(buf: Buffer, deps: OverlayKeyDeps, count: number): boolean {
   const overlay = deps.overlay;
   const ch = buf.toString();
+  const half = Math.max(1, Math.floor(overlay.readShownSessions().filter(Boolean).length / 2));
 
   const target = match({ ch, first: buf[0], length: buf.length })
     .with({ ch: 'G' }, () => count - 1)
-    .with({ first: KEY.ctrlD, length: 1 }, () => overlay.selected + PICKER_HALF_WINDOW_ROWS)
-    .with({ first: KEY.ctrlU, length: 1 }, () => overlay.selected - PICKER_HALF_WINDOW_ROWS)
+    .with({ first: KEY.ctrlD, length: 1 }, () => overlay.selected + half)
+    .with({ first: KEY.ctrlU, length: 1 }, () => overlay.selected - half)
     .otherwise(() => null);
 
   if (target === null) {

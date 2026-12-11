@@ -1,9 +1,11 @@
 import type { Keymap } from '@atc/config';
 import { applyTextAction, applyVimAction } from './apply-text-action';
+import { clampNormalCaret } from './get-char-before';
 import type { Key, OuterEdit } from './key-plan';
 import { planInputScroll } from './plan-input-scroll';
 import { planStandardKey } from './plan-standard-key';
 import { planVimKey } from './plan-vim-key';
+import { pushSnapshot } from './push-snapshot';
 import { splitKeys } from './split-keys';
 import type { TextField } from './text-field';
 
@@ -70,8 +72,9 @@ export function planTextEdit(
   const drawn = planInputScroll(field.value, field.caret, field.scroll, opts.width);
   const start: TextField = { ...field, scroll: drawn };
   let current = start;
+  const raws = splitKeys(buf).flatMap((raw) => (opts.keymap === 'vim' ? splitEscape(raw) : [raw]));
 
-  for (const raw of splitKeys(buf)) {
+  for (const raw of raws) {
     const key = readKey(raw, opts.isLeaderKey);
 
     const plan =
@@ -110,6 +113,59 @@ export function planTextEdit(
   }
 
   return { kind: 'input', ...current };
+}
+
+// Esc and the keys after it can arrive in one chunk, which a terminal sends for Alt with a letter.
+// Under vim, Esc leaves insert mode, so a printable character after it is its own key. The
+// readline word keys stay one key.
+function splitEscape(raw: Buffer): Buffer[] {
+  const [, second] = raw;
+
+  if (
+    raw[0] !== KEY.esc ||
+    second === undefined ||
+    second < 0x20 ||
+    second === 0x7f ||
+    second === 0x5b ||
+    second === 0x4f ||
+    second === 0x5d ||
+    second === 0x50 ||
+    second === 0x5f ||
+    WORD_LEFT_KEYS.has(raw.toString()) ||
+    WORD_RIGHT_KEYS.has(raw.toString())
+  ) {
+    return [raw];
+  }
+
+  return [raw.subarray(0, 1), raw.subarray(1)];
+}
+
+// The field for text that replaces the whole value, as a completion does. A vim field keeps its
+// mode, register and history, and a normal-mode field takes the change as an undo step.
+export function replaceTextField(field: TextField, value: string): TextField {
+  const fresh = buildTextField(value);
+  const vim = field.vim;
+
+  if (vim === undefined) {
+    return fresh;
+  }
+
+  if (vim.mode === 'insert') {
+    const visit = vim.visit === null ? null : { ...vim.visit, typed: '' };
+
+    return { ...fresh, vim: { ...vim, pending: [], visit } };
+  }
+
+  return {
+    ...fresh,
+    caret: clampNormalCaret(value, value.length),
+    vim: {
+      ...vim,
+      pending: [],
+      undo: pushSnapshot(vim.undo, { value: field.value, caret: field.caret }),
+      redo: [],
+    },
+  };
 }
 
 function readKey(buf: Buffer, isLeaderKey: (buf: Buffer) => boolean): Key {

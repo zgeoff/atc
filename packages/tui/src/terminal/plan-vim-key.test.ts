@@ -135,6 +135,9 @@ test.each<[string, string, string, number]>([
   ['<esc>diw', 'foo bar baz', 'foo bar ', 7],
   ['<esc>0lllldiw', 'foo bar baz', 'foo  baz', 4],
   ['<esc>0lllldaw', 'foo bar baz', 'foo baz', 4],
+  ['<esc>0d2iw', 'one two three', 'two three', 0],
+  ['<esc>02diw', 'one two three', 'two three', 0],
+  ['<esc>0d3aw', 'one two three four', 'four', 0],
   ['<esc>0diW', 'a.b c', ' c', 0],
   ['<esc>0daW', 'a.b c', 'c', 0],
   ['<esc>0diw', 'a.b c', '.b c', 0],
@@ -274,6 +277,14 @@ test.each<[string, string, string]>([
   ['<esc>0cwa<bs>b<esc>w.', 'foo bar', 'b b'],
   ['<esc>0ddp0.', 'foo', 'ffoooo'],
   ['<esc>0dwu.', 'foo bar baz', 'bar baz'],
+  ['<esc>02x1.', 'abcdef', 'def'],
+  ['<esc>02x3.', 'abcdefgh', 'fgh'],
+  ['<esc>03iZ<esc>', 'abc', 'ZZZabc'],
+  ['<esc>03ixy<esc>', 'abc', 'xyxyxyabc'],
+  ['<esc>02iZ<esc>w.', 'a b', 'ZZa ZZb'],
+  ['<esc>0iXYZ<c-u>Q<esc>.', 'a', 'QQ'],
+  ['<esc>0iXY<left>Z<esc>.', 'a', 'XZZYa'],
+  ['<esc>0ahi<esc>2.', 'ab', 'ahihihib'],
 ])('it repeats the last change with %j on %j to leave %j', (script, value, expected) => {
   const ctx = setupTest();
   const field = ctx.run(value, script).field;
@@ -294,6 +305,11 @@ test.each<[string, string]>([
   ['<esc>0gg', 'foo'],
   ['<esc>0Z', 'foo'],
   ['<esc>0q', 'foo'],
+  ['<esc>0d<bs>w', 'foo'],
+  ['<esc>0d<c-w>w', 'foo'],
+  ['<esc>0d<a-left>w', 'foo'],
+  ['<esc>0r<right>', 'foo'],
+  ['<esc>0f<right>', 'foo'],
   ['<esc>0<bs>', 'foo'],
   ['<esc>0<c-w>', 'foo'],
   ['<esc>0<c-u>', 'foo'],
@@ -478,4 +494,31 @@ test('it keeps the unnamed register per field', () => {
   const second = ctx.run('bar', '<esc>0p').field;
 
   expect([first.vim?.register, second.value]).toStrictEqual(['foo', 'bar']);
+});
+
+test('it lets x act after a g on a step with no list', () => {
+  const ctx = setupTest();
+
+  expect(ctx.run('abc', '<esc>0gx').field.value).toBe('bc');
+});
+
+test('it reads the keys after an esc in the same chunk as typed keys', () => {
+  const edit = planTextEdit(Buffer.from(`${KEYS.esc}0x`), buildTextField('abc'), {
+    isLeaderKey: () => false,
+    keymap: 'vim',
+    moves: false,
+    width: 80,
+  });
+
+  const result = edit.kind === 'input' ? [edit.value, edit.vim?.mode] : edit.kind;
+
+  expect(result).toStrictEqual(['bc', 'normal']);
+});
+
+test('it keeps a counted paste inside the size limit of a field', () => {
+  const ctx = setupTest();
+  const big = 'x'.repeat(1000);
+  const field = ctx.run(big, '<esc>0yy1000p1000p').field;
+
+  expect(field.value.length).toBeLessThanOrEqual(100_000 + big.length);
 });

@@ -90,11 +90,13 @@ function trackTyped(
     return { ...visit, typed: visit.typed + action.text };
   }
 
-  if (
-    action.type === 'delete-char-before' &&
-    edit[0].value !== edit[1].value &&
-    visit.typed !== ''
-  ) {
+  // A caret move or a bulk delete cuts the typed text off from the caret, so what `.` types again
+  // starts anew, as vim starts a new insert after an arrow key.
+  if (action.type !== 'delete-char-before') {
+    return { ...visit, typed: '' };
+  }
+
+  if (edit[0].value !== edit[1].value && visit.typed !== '') {
     const keep = getCharBefore(visit.typed, visit.typed.length);
 
     return { ...visit, typed: visit.typed.slice(0, keep) };

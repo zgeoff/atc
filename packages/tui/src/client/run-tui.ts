@@ -327,6 +327,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     cwd: process.cwd(),
     home: resolveHomeDir(),
     readConfig: host.readConfig,
+    keymap: host.readConfig().keymap,
     onDropAnswer: (kind) => {
       host.logEvent(`dropped ${kind} answer`);
     },

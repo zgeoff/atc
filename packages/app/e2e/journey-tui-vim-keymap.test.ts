@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { test } from 'bun:test';
 import { KEYS } from '@atc/core/test-utils/keys';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { startTUIHarness } from '../src/test-utils/start-tui-harness';
@@ -50,8 +50,11 @@ test('it edits the name in normal mode and goes back on the second esc', async (
 
   await ctx.waitFor('spawn: workspace');
 
-  expect(ctx.read()).not.toInclude('NORMAL');
-}, 15_000);
+  ctx.reset();
+  ctx.write('jk');
+
+  await ctx.waitFor('> jk');
+});
 
 test('it types j and k into the name in insert mode', async () => {
   const ctx = setupTest();
@@ -71,4 +74,4 @@ test('it types j and k into the name in insert mode', async () => {
   ctx.write('jk');
 
   await ctx.waitFor('> jk');
-}, 15_000);
+});

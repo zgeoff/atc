@@ -50,7 +50,8 @@ what it does under `standard`: it goes back a step, or cancels the picker. `Ente
 modes. A key that names no command does nothing.
 
 Normal mode takes a count before most keys, so `3w` moves three words and `2dw` deletes two. A count
-may also come after an operator: `d3w`.
+may also come after an operator: `d3w`. A count before `i`, `a`, `I` or `A` types the text you enter
+that many times, and a count before `.` replaces the count of the change it repeats.
 
 | Keys                      | Action                                                                  |
 | ------------------------- | ----------------------------------------------------------------------- |
@@ -80,8 +81,8 @@ rule above, where a space or `/` ends a word. One `u` undoes one change made in 
 visit to insert mode. A text field has no visual mode, named registers, marks, macros or `:`
 commands.
 
-On a step with a list, such as the directory list or the target step, insert mode filters the list
-as you type. In normal mode:
+On a step with a list, such as the directory list or the target step, normal mode takes these keys.
+Insert mode filters the directory list as you type, and the target step takes no text:
 
 | Key                | Action                                      |
 | ------------------ | ------------------------------------------- |
@@ -90,10 +91,10 @@ as you type. In normal mode:
 | `Ctrl-D`, `Ctrl-U` | move the selection half a window down or up |
 | `Enter`            | select the row                              |
 | `/`                | clear the filter and enter insert mode      |
-| `i`, `a`, `I`, `A` | enter insert mode on the filter text        |
+| `i`, `a`, `I`, `A` | enter insert mode on the field's text       |
 
-The other normal-mode keys edit the filter text. `Tab` completes a directory row in both modes, and
-`Ctrl-R` refreshes the listings when there is no change to redo.
+The other normal-mode keys edit the text of the field. `Tab` completes a directory row in both
+modes, and `Ctrl-R` refreshes the listings when there is no change to redo.
 
 The agent picker lists each agent that some target can start, either because the daemon finds its
 binary or because a remote target runs it. The picker opens only when it lists more than one agent.
@@ -172,8 +173,8 @@ you sort to the top:
 | `?`          | show help with every other key                                |
 
 With `"keymap": "vim"`, which is the default, the list also takes `G` to select the last row, and
-`Ctrl-D` and `Ctrl-U` to move the selection half a window. It has no `gg`, because `g` cycles the
-grouping.
+`Ctrl-D` and `Ctrl-U` to move the selection half the session rows the list shows. It has no `gg`,
+because `g` cycles the grouping. The filter you open with `/` takes text only: `Esc` closes it.
 
 Each row shows, after its mark, the session's name, its place, its repository, its agent, its
 message (the last status the agent reported) and how long it has been in its state. A place is the

@@ -37,10 +37,14 @@ export type NormalCommand =
   | { readonly kind: 'replace'; readonly char: string; readonly count: number }
   | { readonly kind: 'toggle-case'; readonly count: number }
   | { readonly kind: 'paste'; readonly before: boolean; readonly count: number }
-  | { readonly kind: 'insert'; readonly at: 'caret' | 'after' | 'start' | 'end' }
+  | {
+      readonly kind: 'insert';
+      readonly at: 'caret' | 'after' | 'start' | 'end';
+      readonly count: number;
+    }
   | { readonly kind: 'undo'; readonly count: number }
   | { readonly kind: 'redo'; readonly count: number }
-  | { readonly kind: 'repeat' }
-  | { readonly kind: 'clear-filter' }
-  | { readonly kind: 'list-move'; readonly delta: 1 | -1 }
-  | { readonly kind: 'list-jump'; readonly to: 'first' | 'last' };
+
+  // a count replaces the count of the change it repeats
+  | { readonly kind: 'repeat'; readonly count: number | null }
+  | { readonly kind: 'clear-filter' };

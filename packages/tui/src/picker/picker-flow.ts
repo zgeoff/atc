@@ -53,6 +53,9 @@ export interface SpawnPickerDeps<TMirror> {
 
   readonly readConfig: () => Config;
 
+  // the keymap as the TUI started, which every screen of one client shares
+  readonly keymap: Keymap;
+
   readonly onDropAnswer?: (kind: DroppedAnswer) => void;
 
   readonly log?: (line: string) => void;
