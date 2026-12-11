@@ -1,17 +1,20 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { resolveHomeDir } from '@atcx/contract/light';
 import { readOptionalText } from '@zgeoff/std';
 import { buildTrialConfig } from './build-trial-config';
 
-const INSTALL_SCRIPT =
-  'mkdir -p "$HOME/.config/atc" && cp "$0" "$HOME/.config/atc/config.json" && exec bun "$ATC_CLI_ENTRY" "$@"';
+// The config travels in a variable, so no file of it outlives an interrupted run, and the variable
+// is unset before atc starts. The unit path keeps atc from finding a system-wide atc unit and
+// waiting on a daemon that never starts in the throwaway home.
+const INSTALL_SCRIPT = [
+  'mkdir -p "$HOME/.config/atc"',
+  'printf "%s" "$ATC_TRIAL_CONFIG" > "$HOME/.config/atc/config.json"',
+  'unset ATC_TRIAL_CONFIG',
+  'export SYSTEMD_UNIT_PATH="$HOME/.config/systemd/user"',
+  'exec bun "$ATC_CLI_ENTRY" "$@"',
+].join(' && ');
 
-// Runs atc from this checkout in a throwaway home, with a copy of a config minus its remote
-// daemons, and passes the arguments after `--` to atc. The home, its daemon and its sessions go
-// when atc exits.
 export async function runTrial(argv: readonly string[]): Promise<number> {
   const parsed = parseArgs({
     args: [...argv],
@@ -30,11 +33,7 @@ export async function runTrial(argv: readonly string[]): Promise<number> {
     return 1;
   }
 
-  const staging = await mkdtemp(join(tmpdir(), 'atc-trial-config-'));
-
-  const stagedConfig = join(staging, 'config.json');
-
-  await writeFile(stagedConfig, buildTrialConfig(text ?? '{}'), { mode: 0o600 });
+  const config = buildTrialConfig(text, home);
 
   const child = Bun.spawn(
     [
@@ -43,26 +42,24 @@ export async function runTrial(argv: readonly string[]): Promise<number> {
       'bash',
       '-c',
       INSTALL_SCRIPT,
-      stagedConfig,
+      'run-trial',
       ...parsed.positionals,
     ],
     {
       stdio: ['inherit', 'inherit', 'inherit'],
-
-      // The test home moves the gh config too, and the GitHub source then lists nothing, so the
-      // trial keeps your own gh sign-in.
       env: {
         ...process.env,
-        GH_CONFIG_DIR: process.env['GH_CONFIG_DIR'] ?? join(home, '.config', 'gh'),
+        ATC_TRIAL_CONFIG: config,
+
+        // The test home moves the gh config too, and the GitHub source then lists nothing.
+        GH_CONFIG_DIR:
+          process.env['GH_CONFIG_DIR'] ??
+          join(process.env['XDG_CONFIG_HOME'] ?? join(home, '.config'), 'gh'),
       },
     },
   );
 
-  const exitCode = await child.exited;
-
-  await rm(staging, { recursive: true, force: true });
-
-  return exitCode;
+  return await child.exited;
 }
 
 if (import.meta.main) {

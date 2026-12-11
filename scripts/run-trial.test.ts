@@ -15,7 +15,10 @@ test('it runs atc from the checkout with the given config minus its remote daemo
 
   await Bun.write(
     configPath,
-    JSON.stringify({ leader: 'ctrl+b', daemons: { far: { url: 'wss://far.example:7070' } } }),
+    JSON.stringify({
+      leader: 'ctrl-g',
+      daemons: { far: { url: 'wss://far.example:7070' } },
+    }),
   );
 
   const ran = await run([
@@ -30,8 +33,34 @@ test('it runs atc from the checkout with the given config minus its remote daemo
 
   expect({ exitCode: ran.exitCode, config: JSON.parse(ran.stdout) }).toStrictEqual({
     exitCode: 0,
-    config: { leader: 'ctrl+b', agents: { claude: {}, grok: {}, codex: {} } },
+    config: { leader: 'ctrl-g', agents: { claude: {}, grok: {}, codex: {} } },
   });
+});
+
+test('it runs atc with an empty config when the home has no config file', async () => {
+  const ran = await run([
+    process.execPath,
+    join(import.meta.dir, 'run-trial.ts'),
+    '--',
+    'config',
+    'migrate',
+  ]);
+
+  expect({ exitCode: ran.exitCode, config: JSON.parse(ran.stdout) }).toStrictEqual({
+    exitCode: 0,
+    config: { agents: { claude: {}, grok: {}, codex: {} } },
+  });
+});
+
+test("it exits with atc's exit code", async () => {
+  const ran = await run([
+    process.execPath,
+    join(import.meta.dir, 'run-trial.ts'),
+    '--',
+    'no-such-command',
+  ]);
+
+  expect(ran.exitCode).not.toBe(0);
 });
 
 test('it refuses a config path that names no file', async () => {

@@ -1,9 +1,9 @@
 import { isRecord } from '@zgeoff/std';
 
-// A trial build speaks the protocol of its own commit, so it drops the remote daemons, which run an
-// installed release, and keeps everything else, such as the keybindings and the sources.
-export function buildTrialConfig(text: string): string {
-  const parsed: unknown = JSON.parse(text);
+// Remote daemons speak an installed release's protocol, and a configured workspace root would put
+// a trial clone among the installed daemon's checkouts. A `~` root would read the throwaway home.
+export function buildTrialConfig(text: string | undefined, home: string): string {
+  const parsed: unknown = JSON.parse(text ?? '{}');
 
   if (!isRecord(parsed)) {
     throw new Error('the config file holds no JSON object');
@@ -11,5 +11,43 @@ export function buildTrialConfig(text: string): string {
 
   const { daemons: _, ...rest } = parsed;
 
-  return `${JSON.stringify(rest, null, 2)}\n`;
+  const trial = {
+    ...rest,
+    ...(isRecord(rest['workspaces']) ? { workspaces: dropRoot(rest['workspaces']) } : {}),
+    ...(isRecord(rest['sources']) ? { sources: expandRoots(rest['sources'], home) } : {}),
+  };
+
+  return `${JSON.stringify(trial, null, 2)}\n`;
+}
+
+function dropRoot(workspaces: Record<string, unknown>): Record<string, unknown> {
+  const { root: _, ...rest } = workspaces;
+
+  return rest;
+}
+
+function expandRoots(sources: Record<string, unknown>, home: string): Record<string, unknown> {
+  const dirs = sources['dirs'];
+
+  if (!isRecord(dirs) || !Array.isArray(dirs['roots'])) {
+    return sources;
+  }
+
+  const roots: unknown[] = dirs['roots'];
+
+  return {
+    ...sources,
+    dirs: {
+      ...dirs,
+      roots: roots.map((root) => (typeof root === 'string' ? expandHome(root, home) : root)),
+    },
+  };
+}
+
+function expandHome(path: string, home: string): string {
+  if (path === '~') {
+    return home;
+  }
+
+  return path.startsWith('~/') ? `${home}${path.slice(1)}` : path;
 }
