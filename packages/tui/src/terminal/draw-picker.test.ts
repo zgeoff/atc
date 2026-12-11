@@ -3,6 +3,7 @@ import { KEYS } from '@atc/core/test-utils/keys';
 import { buildStubTerminal } from '../test-utils/build-stub-terminal';
 import { drawPicker } from './draw-picker';
 import { buildTextField } from './key';
+import { buildVimState } from './text-field';
 
 test('#drawPicker scrolls to the selected row without highlighting it when highlighted is false', () => {
   const terminal = buildStubTerminal();
@@ -262,4 +263,65 @@ test('#drawPicker opens a long prefilled text with its end in view', () => {
   );
 
   expect(terminal.getText()).toMatch(new RegExp(`> …x+ end${KEYS.esc}\\[93m█`, 'u'));
+});
+
+test('#drawPicker draws a bold block over the character under the caret of a normal-mode field', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: name',
+      items: [],
+      selected: -1,
+      input: {
+        value: 'abc',
+        caret: 1,
+        scroll: 0,
+        vim: { ...buildVimState({ value: 'abc', caret: 1 }), mode: 'normal' },
+      },
+      hint: '⏎ next · esc back',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toInclude(`> a${KEYS.esc}[1;7;93mb${KEYS.esc}[0mc`);
+});
+
+test('#drawPicker draws the caret of an insert-mode field as it always did', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: name',
+      items: [],
+      selected: -1,
+      input: { value: 'abc', caret: 1, scroll: 0, vim: buildVimState({ value: 'abc', caret: 1 }) },
+      hint: '⏎ next · esc back',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toInclude(`> a${KEYS.esc}[7;93mb${KEYS.esc}[0mc`);
+});
+
+test('#drawPicker starts the hint of a normal-mode field with the mode', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: name',
+      items: [],
+      selected: -1,
+      input: {
+        value: 'abc',
+        caret: 1,
+        scroll: 0,
+        vim: { ...buildVimState({ value: 'abc', caret: 1 }), mode: 'normal' },
+      },
+      hint: '⏎ next · esc back',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toInclude('NORMAL · ⏎ next · esc back');
 });

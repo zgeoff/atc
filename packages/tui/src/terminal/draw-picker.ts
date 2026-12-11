@@ -1,7 +1,9 @@
 import { cols } from './cols';
 import { boxBottom, boxDivider, boxRow, boxTop, dimRow, drawBox } from './draw-box';
-import type { TextField } from './key';
+import { formatModeHint } from './format-mode-hint';
+import { PICKER_WINDOW_ROWS } from './picker-window-rows';
 import { planInputScroll } from './plan-input-scroll';
+import type { TextField } from './text-field';
 import { truncate } from './truncate';
 import type { Row } from './types';
 import { writeOut } from './write-out';
@@ -55,7 +57,8 @@ export function drawPicker(view: PickerView, write: (chunk: string) => void = wr
     rowsList.push(dimRow(width, `↓ ${view.items.length - visible.end} more`));
   }
 
-  const shown = planInputWindow(view.input, getPickerInputWidth());
+  const field = view.input;
+  const shown = planInputWindow(field, getPickerInputWidth());
   let inputStyled: string;
   let inputLen: number;
 
@@ -75,14 +78,17 @@ export function drawPicker(view: PickerView, write: (chunk: string) => void = wr
     const under = shown.text.slice(shown.caret, shown.caret + units);
     const after = shown.text.slice(shown.caret + units);
 
-    inputStyled = `> ${before}${ESC}[7;93m${under}${ESC}[0m${after}`;
+    // normal mode draws a bold block, which tells it from the insert caret
+    const caretStyle = field.vim?.mode === 'normal' ? `${ESC}[1;7;93m` : `${ESC}[7;93m`;
+
+    inputStyled = `> ${before}${caretStyle}${under}${ESC}[0m${after}`;
     inputLen = 2 + shown.text.length;
   }
 
   rowsList.push(
     boxRow(width, inputStyled, inputLen),
     boxDivider(width),
-    dimRow(width, view.hint),
+    dimRow(width, formatModeHint(view.hint, view.input)),
     boxBottom(width),
   );
 
@@ -93,8 +99,6 @@ interface PickerWindow {
   readonly start: number;
   readonly end: number;
 }
-
-const PICKER_WINDOW_ROWS = 10;
 
 function planPickerWindow(count: number, selected: number): PickerWindow {
   if (count <= PICKER_WINDOW_ROWS) {

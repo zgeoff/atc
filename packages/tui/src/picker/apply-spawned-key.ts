@@ -8,6 +8,7 @@ export function applySpawnedKey(flow: PickerFlow, buf: Buffer) {
 
   const edit = planTextEdit(buf, buildTextField(''), {
     isLeaderKey: deps.isLeaderKey,
+    keymap: 'standard',
     moves: false,
     width: getPickerInputWidth(),
   });

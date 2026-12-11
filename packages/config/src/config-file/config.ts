@@ -350,7 +350,7 @@ export function parseConfig(
     daemonErrors: daemons.errors,
     restoreFleetOnRestart: parsed.data.restoreFleetOnRestart ?? DEFAULTS.restoreFleetOnRestart,
     animations: parsed.data.animations ?? DEFAULTS.animations,
-    ...collectKeymap(parsed.data.keymap),
+    ...collectKeymap(raw['keymap']),
     list: { grouping: pickListGrouping(parsed.data.list) },
     removedKeys: REMOVED_CONFIG_KEYS.filter((key) => Object.hasOwn(raw, key)),
     deprecations: [

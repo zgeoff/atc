@@ -66,7 +66,6 @@ export async function runTUI(host: TUIHost): Promise<void> {
             new Error(`daemon '${primary.name}' runs on another host; restart it on that host`),
           );
 
-  const logClientEvent = host.logEvent;
   const mirror = createFleetMirror(primaryName);
   let focusedKey: SessionKey | null = null;
   let lastUsedAgent: AgentID = host.readConfig().defaultAgent;
@@ -302,7 +301,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
       handleDaemonEvent(daemon, event);
     },
     readAgents: (daemon, client) => overlay.readAgents(daemon, client),
-    logEvent: logClientEvent,
+    logEvent: host.logEvent,
   });
 
   const picker = createSpawnPicker<MirrorSession>({
@@ -329,9 +328,9 @@ export async function runTUI(host: TUIHost): Promise<void> {
     home: resolveHomeDir(),
     readConfig: host.readConfig,
     onDropAnswer: (kind) => {
-      logClientEvent(`dropped ${kind} answer`);
+      host.logEvent(`dropped ${kind} answer`);
     },
-    log: logClientEvent,
+    log: host.logEvent,
     getListingCache: (daemon) => host.daemons.find((entry) => entry.name === daemon)?.listingCache,
     getDaemonSocketPath: (daemon) => (daemon === primaryName ? getBoot().socketPath : ''),
     clock: systemClock,
@@ -388,6 +387,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     actions,
     links,
     isLeaderKey,
+    readKeymap: overlay.readKeymap,
     showBase,
     scheduleStatus,
   });
@@ -432,7 +432,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     sendQuiet,
     ptyRows,
     quit,
-    logClientEvent,
+    logClientEvent: host.logEvent,
     onEvent: (raw) => {
       handleDaemonEvent(primaryName, raw);
     },
@@ -495,7 +495,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     readConfig: host.readConfig,
     primary: primaryName,
     sendQuiet,
-    logClientEvent,
+    logClientEvent: host.logEvent,
     scheduleStatus,
     ptyRows,
   });
@@ -527,7 +527,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     restoreFleet,
     paste: { isOpen: false },
     restartDaemonOnce,
-    logClientEvent,
+    logClientEvent: host.logEvent,
     quit,
   };
 

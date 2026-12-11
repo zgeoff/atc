@@ -1,9 +1,11 @@
 import { isPathInput } from '@atc/core';
 import { match } from 'ts-pattern';
 import { getPickerInputWidth } from '../terminal/draw-picker';
-import { KEY, buildTextField, planTextEdit } from '../terminal/key';
-import type { TextEdit, TextField } from '../terminal/key';
+import { KEY, buildTextField, planTextEdit, toTextField } from '../terminal/key';
+import type { TextEdit } from '../terminal/key';
+import { PICKER_HALF_WINDOW_ROWS } from '../terminal/picker-window-rows';
 import { splitKeys } from '../terminal/split-keys';
+import type { TextField } from '../terminal/text-field';
 import { applyConfirmCancel, applyConfirmSubmit } from './apply-confirm-submit';
 import { applyAgentCancel, applyDaemonCancel, applyDaemonSubmit } from './apply-daemon-submit';
 import {
@@ -17,10 +19,10 @@ import { applyPromptCancel, applyPromptSubmit } from './apply-prompt-submit';
 import { applyRefCancel, applyRefSubmit } from './apply-ref-submit';
 import { applySpawnedKey } from './apply-spawned-key';
 import { applyTargetCancel, applyTargetSubmit } from './apply-target-submit';
-import { collectListItems, collectShownList } from './collect-list-items';
+import { collectListItems, collectShownList, getSelectedIndex } from './collect-list-items';
 import { applyAgentSubmit } from './open-agent-menu';
 import { quitFlow, refreshListings, renderFlow } from './open-list';
-import type { PickerFlow } from './picker-flow';
+import type { PickerContext, PickerFlow } from './picker-flow';
 
 // Keys typed fast arrive as one chunk. A tab inside it still completes, after the keys before it
 // and before the keys after it.
@@ -64,8 +66,9 @@ function applyPickerChunk(flow: PickerFlow, buf: Buffer) {
     return;
   }
 
-  const edit = planTextEdit(buf, ctx.input, {
+  const planned = planTextEdit(buf, ctx.input, {
     isLeaderKey: deps.isLeaderKey,
+    keymap: flow.deps.readConfig().keymap,
     moves:
       ctx.step === 'daemon' ||
       ctx.step === 'agent' ||
@@ -74,6 +77,12 @@ function applyPickerChunk(flow: PickerFlow, buf: Buffer) {
       ctx.step === 'target',
     width: getPickerInputWidth(),
   });
+
+  // Esc cancels a request that waits on the daemon, in either mode, because the hint says it does.
+  const edit =
+    isEscape(buf) && isWaiting(ctx) && planned.kind !== 'leader'
+      ? { kind: 'cancel' as const }
+      : planned;
 
   // A key that changes nothing leaves a failure message on screen.
   if (edit.kind === 'none' && !isTab(buf)) {
@@ -107,7 +116,7 @@ function applyPickerChunk(flow: PickerFlow, buf: Buffer) {
     return;
   }
 
-  if (ctx.step === 'list' && edit.kind !== 'leader' && buf.length === 1 && buf[0] === KEY.ctrlR) {
+  if (ctx.step === 'list' && edit.kind === 'none' && buf.length === 1 && buf[0] === KEY.ctrlR) {
     ctx.refusal = null;
 
     refreshListings(flow);
@@ -116,6 +125,14 @@ function applyPickerChunk(flow: PickerFlow, buf: Buffer) {
   }
 
   applyEdit(flow, edit);
+}
+
+function isEscape(buf: Buffer): boolean {
+  return buf.length === 1 && buf[0] === KEY.esc;
+}
+
+function isWaiting(ctx: PickerContext): boolean {
+  return ctx.pending !== null || (ctx.step === 'agent' && ctx.agentStepWait !== null);
 }
 
 // A spawn goes on on the daemon, which lists the session once it starts, so
@@ -155,12 +172,18 @@ function applyEdit(flow: PickerFlow, edit: TextEdit) {
       applySubmit(flow);
     })
     .with({ kind: 'move' }, (move) => {
-      ctx.selected = move.delta === 1 ? ctx.selected + 1 : Math.max(0, ctx.selected - 1);
+      ctx.selected = Math.max(0, ctx.selected + move.delta);
+
+      renderFlow(flow);
+    })
+    .with({ kind: 'jump' }, (jump) => {
+      ctx.input = jump.field;
+      ctx.selected = pickJumpTarget(ctx, jump.to);
 
       renderFlow(flow);
     })
     .with({ kind: 'input' }, (input) => {
-      applyInput(flow, { value: input.value, caret: input.caret, scroll: input.scroll });
+      applyInput(flow, toTextField(input));
     })
     .exhaustive();
 }
@@ -231,11 +254,36 @@ function applySubmit(flow: PickerFlow) {
     .exhaustive();
 }
 
+// The row a vim jump lands on, kept inside the list so the next move starts from a shown row.
+function pickJumpTarget(
+  ctx: PickerContext,
+  to: 'first' | 'last' | 'page-down' | 'page-up',
+): number {
+  const shown = Math.max(0, getSelectedIndex(ctx));
+  const last = Math.max(0, getSelectedIndex({ ...ctx, selected: Number.MAX_SAFE_INTEGER }));
+
+  return match(to)
+    .with('first', () => 0)
+    .with('last', () => last)
+    .with('page-down', () => Math.min(last, shown + PICKER_HALF_WINDOW_ROWS))
+    .with('page-up', () => Math.max(0, shown - PICKER_HALF_WINDOW_ROWS))
+    .exhaustive();
+}
+
 function applyInput(flow: PickerFlow, field: TextField) {
   const ctx = flow.ctx;
   const value = field.value;
 
   if (ctx.step === 'target') {
+    // The step takes no text, but the vim keymap still changes the field's mode on it.
+    if (value === ctx.input.value) {
+      ctx.input = field;
+
+      renderFlow(flow);
+
+      return;
+    }
+
     flow.effects.push({ kind: 'log', line: 'ignored text on the target step' });
 
     return;

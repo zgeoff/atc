@@ -1,4 +1,5 @@
 import type { DaemonBoot } from '@atc/protocol';
+import { match } from 'ts-pattern';
 import type { ClientActor } from '../client/build-client-machine';
 import type { SessionActions } from '../client/create-session-actions';
 import type { DaemonLinks } from '../daemon-link/create-daemon-links';
@@ -7,6 +8,7 @@ import { toSessionKey } from '../fleet/session-key';
 import type { SessionKey } from '../fleet/session-key';
 import type { Grouping } from '../session-list/types';
 import { KEY, isDown, isUp } from '../terminal/key';
+import { PICKER_HALF_WINDOW_ROWS } from '../terminal/picker-window-rows';
 import { applyJumpKey } from './apply-jump-key';
 import { applyPromptKey } from './apply-prompt-key';
 import type { OverlayConfirm, OverlayScreen } from './create-overlay-screen';
@@ -22,6 +24,7 @@ export interface OverlayKeyDeps {
     | 'render'
     | 'pickSessions'
     | 'listVisible'
+    | 'readKeymap'
     | 'selected'
     | 'select'
     | 'syncSelection'
@@ -193,6 +196,10 @@ function applyListKey(buf: Buffer, deps: OverlayKeyDeps) {
     return;
   }
 
+  if (deps.overlay.readKeymap() === 'vim' && applyVimListKey(buf, deps, filtered.length)) {
+    return;
+  }
+
   if (buf[0] === KEY.tab) {
     const target = pickTabTarget(overlay.listVisible(), (key) => deps.mirror.doneAt.get(key));
 
@@ -256,6 +263,28 @@ function applyListKey(buf: Buffer, deps: OverlayKeyDeps) {
   }
 
   applyActionKey(buf, deps);
+}
+
+// The list keys that only the vim keymap adds: `G` for the last row, and Ctrl-D and Ctrl-U for
+// half a window. `gg` stays out, because `g` already cycles the grouping.
+function applyVimListKey(buf: Buffer, deps: OverlayKeyDeps, count: number): boolean {
+  const overlay = deps.overlay;
+  const ch = buf.toString();
+
+  const target = match({ ch, first: buf[0], length: buf.length })
+    .with({ ch: 'G' }, () => count - 1)
+    .with({ first: KEY.ctrlD, length: 1 }, () => overlay.selected + PICKER_HALF_WINDOW_ROWS)
+    .with({ first: KEY.ctrlU, length: 1 }, () => overlay.selected - PICKER_HALF_WINDOW_ROWS)
+    .otherwise(() => null);
+
+  if (target === null) {
+    return false;
+  }
+
+  overlay.select(Math.max(0, Math.min(count - 1, target)));
+  overlay.render();
+
+  return true;
 }
 
 // the keys that act on the session or the daemon without changing the list

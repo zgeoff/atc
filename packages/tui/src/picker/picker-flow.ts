@@ -5,7 +5,7 @@ import type { Clock } from '@zgeoff/std';
 import type { ListingCache } from '../client/listing-cache';
 import type { DaemonName } from '../fleet/session-key';
 import type { TargetPick } from '../overlay/collect-target-picks';
-import type { TextField } from '../terminal/key';
+import type { TextField } from '../terminal/text-field';
 
 type PickerStep =
   | 'daemon'

@@ -1,4 +1,4 @@
-import type { Config } from '@atc/config';
+import type { Config, Keymap } from '@atc/config';
 import type { AgentID } from '@atc/core';
 import type { DaemonClient } from '@atc/protocol/client';
 import type { ClientMode } from '../client/build-client-machine';
@@ -60,6 +60,9 @@ export interface OverlayScreen {
   agentLabels: Readonly<Record<AgentID, string>>;
 
   readonly remoteAgents: Map<string, AgentMetadata>;
+
+  // the keymap of the config now, which a change to the file reaches without a restart
+  readonly readKeymap: () => Keymap;
 
   // the session rows the list shows, after the filter
   readonly pickSessions: () => MirrorSession[];
@@ -197,6 +200,8 @@ export function createOverlayScreen(deps: OverlayScreenDeps): OverlayScreen {
     notice: null,
     agentLabels: deps.bootMetadata.labels,
     remoteAgents: new Map<string, AgentMetadata>(),
+
+    readKeymap: () => deps.readConfig().keymap,
 
     listVisible: () => deps.mirror.sessions.filter((session) => isShown(session.daemon)),
 

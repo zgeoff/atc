@@ -1,3 +1,4 @@
+import type { Keymap } from '@atc/config';
 import { ansi } from '@atc/core';
 import { match } from 'ts-pattern';
 import type { ClientActor } from '../client/build-client-machine';
@@ -6,8 +7,8 @@ import { sendToDaemon } from '../daemon-link/send-to-daemon';
 import type { RequestLinks } from '../daemon-link/send-to-daemon';
 import type { SessionKey } from '../fleet/session-key';
 import { drawPicker, getPickerInputWidth } from '../terminal/draw-picker';
-import { buildTextField, planTextEdit } from '../terminal/key';
-import type { TextField } from '../terminal/key';
+import { buildTextField, planTextEdit, toTextField } from '../terminal/key';
+import type { TextField } from '../terminal/text-field';
 import { writeOut } from '../terminal/write-out';
 
 export interface EjectScreenDeps {
@@ -15,6 +16,7 @@ export interface EjectScreenDeps {
   readonly actions: SessionActions;
   readonly links: RequestLinks;
   readonly isLeaderKey: (buf: Buffer) => boolean;
+  readonly readKeymap: () => Keymap;
   readonly showBase: () => void;
   readonly scheduleStatus: () => void;
 }
@@ -78,12 +80,13 @@ export function createEjectScreen(deps: EjectScreenDeps): EjectScreen {
     applyKey: (buf) => {
       const edit = planTextEdit(buf, field, {
         isLeaderKey: deps.isLeaderKey,
+        keymap: deps.readKeymap(),
         moves: false,
         width: getPickerInputWidth(),
       });
 
       match(edit)
-        .with({ kind: 'none' }, { kind: 'move' }, () => {})
+        .with({ kind: 'none' }, { kind: 'move' }, { kind: 'jump' }, () => {})
         .with({ kind: 'cancel' }, () => {
           deps.service.send({ type: 'OVERLAY' });
         })
@@ -95,7 +98,7 @@ export function createEjectScreen(deps: EjectScreenDeps): EjectScreen {
           void yankToHeadless(submit.value.trim());
         })
         .with({ kind: 'input' }, (inputEdit) => {
-          field = { value: inputEdit.value, caret: inputEdit.caret, scroll: inputEdit.scroll };
+          field = toTextField(inputEdit);
 
           render();
         })
