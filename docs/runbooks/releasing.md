@@ -3,8 +3,9 @@
 A release happens when someone merges the release PR by hand. release-please keeps one release PR
 open on `main`, and each releasable commit that lands updates its version bump and changelog. Each
 release has one version, tag (`@zgeoff/atc@<version>`) and changelog (`CHANGELOG.md`), and
-release-please writes that version into every package, the gateway's included. The gateway binary
-ships with the atc release, since it builds from the same commit.
+release-please writes that version into the root and each package its `extra-files` list names, the
+gateway's included. The gateway binary ships with the atc release, since it builds from the same
+commit.
 
 The `release` job in `main.yml` calls the shared release-please workflow of `zgeoff/tools`, with its
 merge input off, so no workflow merges the release PR. The main run that follows the merge tags the
@@ -81,7 +82,7 @@ publisher only on a package that exists.
 
 While `release-please-config.json` sets prerelease mode on the root component, the release PR
 proposes a release candidate of the pending atc version, such as `10.0.0-rc` and then `10.0.0-rc.1`,
-for every package. Merge the release PR to ship that candidate, as in
+for the gateway too. Merge the release PR to ship that candidate, as in
 [Cutting a release](#cutting-a-release). The release run ships it like any atc release, with the
 candidate's binaries and npm packages, and moves no `latest`:
 
