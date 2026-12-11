@@ -1,3 +1,4 @@
+import type { BrokerGrant } from '@atc/plugin-api';
 import { isHostNameAllowed } from '@atc/plugin-api';
 import { toImpIdentity } from '../client/to-imp-identity';
 import { toImpSecret } from '../client/to-imp-secret';
@@ -14,6 +15,7 @@ export interface StubImpSecrets {
   readonly readIdentity: () => Promise<ImpIdentity>;
   readonly readSecrets: () => Promise<readonly ImpSecret[]>;
   readonly readGrants: (name: string) => Promise<readonly string[]>;
+  readonly readGrantDetails: (name: string) => Promise<readonly BrokerGrant[]>;
   readonly createGrant: (name: string, secret: string) => Promise<void>;
   readonly removeGrant: (name: string, secret: string) => Promise<boolean>;
 
@@ -70,6 +72,7 @@ export function createStubImpSecrets(deps: StubImpSecretsOptions): StubImpSecret
           code: 'FORBIDDEN',
           data: {
             reason: 'scope',
+            closest: null,
           },
         },
         'the caller cannot manage grants',
@@ -79,7 +82,7 @@ export function createStubImpSecrets(deps: StubImpSecretsOptions): StubImpSecret
     if (patterns !== null && !isHostNameAllowed(patterns, name)) {
       return buildImpdRefusal(
         'grants.add',
-        { code: 'FORBIDDEN', data: { reason: 'imp_out_of_scope' } },
+        { code: 'FORBIDDEN', data: { reason: 'imp_out_of_scope', closest: null } },
         `imp ${name} is outside the caller's patterns`,
       );
     }
@@ -91,6 +94,7 @@ export function createStubImpSecrets(deps: StubImpSecretsOptions): StubImpSecret
           code: 'FORBIDDEN',
           data: {
             reason: 'not_grantable',
+            closest: null,
           },
         },
         `the caller cannot grant ${secret}`,
@@ -180,6 +184,20 @@ export function createStubImpSecrets(deps: StubImpSecretsOptions): StubImpSecret
       const grants: ImpdOutput<'grants.list'> = [...imp.grants];
 
       return Promise.resolve(grants);
+    },
+
+    readGrantDetails: (name) => {
+      calls.push(`grants.details ${name}`);
+
+      const imp = fleet.imps.get(name);
+
+      if (imp === undefined) {
+        return Promise.reject(buildNotFound('grants.details', name));
+      }
+
+      return Promise.resolve(
+        [...imp.grants].map((secret) => ({ secret, scope: null, filter: null })),
+      );
     },
 
     createGrant: (name, secret) => {

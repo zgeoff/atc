@@ -11,8 +11,11 @@ export interface ResolvedAuthSecret {
   readonly secret: string;
   readonly kind: AuthProfile['kind'];
 
-  // empty for a github secret, whose rules the broker holds.
+  // empty for a github or github-app secret, whose rules the broker holds.
   readonly rules: readonly AuthRule[];
+
+  // set only for a github-app secret
+  readonly repos?: 'session' | 'all';
 }
 
 interface ResolvedTelemetry {
@@ -72,7 +75,11 @@ export function resolveAuthProfiles(
   let telemetry: ResolvedTelemetry | null = null;
 
   for (const profile of ordered) {
-    if (profile.kind !== 'github' && profile.telemetry?.logs === true) {
+    if (
+      profile.kind !== 'github' &&
+      profile.kind !== 'github-app' &&
+      profile.telemetry?.logs === true
+    ) {
       if (telemetry !== null) {
         return {
           problem: {
@@ -94,6 +101,13 @@ export function resolveAuthProfiles(
         problem: {
           code: 'auth_collision',
           message: `profiles ${kindOwner.name} and ${profile.name} bind secret ${profile.secret} as different kinds`,
+        },
+      };
+    } else if (findRepos(kindOwner) !== findRepos(profile)) {
+      return {
+        problem: {
+          code: 'auth_collision',
+          message: `profiles ${kindOwner.name} and ${profile.name} grant secret ${profile.secret} for different repos`,
         },
       };
     }
@@ -219,9 +233,13 @@ function isAuthProfileProblem(
   return 'code' in value;
 }
 
+function findRepos(profile: AuthProfile): 'session' | 'all' | null {
+  return profile.kind === 'github-app' ? profile.repos : null;
+}
+
 // GitHub profiles get no rules here because the broker's GitHub secret brings its own.
 function getProfileRules(profile: AuthProfile): readonly AuthRule[] {
-  if (profile.kind === 'github') {
+  if (profile.kind === 'github' || profile.kind === 'github-app') {
     return [];
   }
 
@@ -241,8 +259,14 @@ function buildSecrets(
   profiles: readonly AuthProfile[],
   entries: readonly ProfileRule[],
 ): ResolvedAuthSecret[] {
-  const bySecret = new Map<string, { kind: AuthProfile['kind']; rules: AuthRule[] }>(
-    profiles.map((profile) => [profile.secret, { kind: profile.kind, rules: [] }]),
+  const bySecret = new Map<
+    string,
+    { kind: AuthProfile['kind']; rules: AuthRule[]; repos: 'session' | 'all' | null }
+  >(
+    profiles.map((profile) => [
+      profile.secret,
+      { kind: profile.kind, rules: [], repos: findRepos(profile) },
+    ]),
   );
 
   for (const item of entries) {
@@ -251,11 +275,13 @@ function buildSecrets(
 
   return [...bySecret.entries()]
     .toSorted(([leftSecret], [rightSecret]) => (leftSecret < rightSecret ? -1 : 1))
-    .map(([secret, entry]) => ({
-      secret,
-      kind: entry.kind,
-      rules: entry.rules.toSorted((leftRule, rightRule) =>
+    .map(([secret, entry]) => {
+      const rules = entry.rules.toSorted((leftRule, rightRule) =>
         leftRule.host < rightRule.host ? -1 : 1,
-      ),
-    }));
+      );
+
+      return entry.repos === null
+        ? { secret, kind: entry.kind, rules }
+        : { secret, kind: entry.kind, rules, repos: entry.repos };
+    });
 }

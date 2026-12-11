@@ -19,6 +19,7 @@ import { openCommandInChunks } from './open-command-in-chunks';
 import { openGatedSocket } from './open-gated-socket';
 import { openRelay } from './open-relay';
 import { requireGuestScratchDir } from './require-guest-scratch-dir';
+import { toBrokerGrant } from './to-broker-grant';
 import { toCommandError } from './to-command-error';
 import { toImpIdentity } from './to-imp-identity';
 import { toImpLease } from './to-imp-lease';
@@ -26,7 +27,7 @@ import { toImpSecret } from './to-imp-secret';
 import { toImpView } from './to-imp-view';
 import { watchSocketLiveness } from './watch-socket-liveness';
 
-type ImpdInfo = Pick<ImpdOutput<'system.info'>, 'version' | 'guest' | 'identity'>;
+type ImpdInfo = Pick<ImpdOutput<'system.info'>, 'version' | 'guest' | 'identity' | 'features'>;
 
 interface ImpClientPortOptions {
   readonly url: string;
@@ -141,14 +142,46 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
       return secrets.map((secret) => toImpSecret(secret));
     },
 
+    verifyGrantScopes: async () => {
+      const read = await readInfo();
+
+      if (read.features?.grantScopes !== true) {
+        throw new ImpPortError(
+          'IMPD_OUTDATED',
+          `impd ${read.version} lacks the grantScopes feature, so it would grant a github-app secret for every repo the installation covers`,
+          { version: read.version, feature: 'grantScopes' },
+        );
+      }
+    },
+
     readGrants: async (name) => {
       const grants = await tryCall((impClient) => impClient.grants.list({ name }));
 
       return [...grants];
     },
 
-    createGrant: async (name, secret) => {
-      await tryCall((impClient) => impClient.grants.add({ name, secret }));
+    readGrantDetails: async (name) => {
+      const grants = await tryCall((impClient) => impClient.grants.details({ name }));
+
+      return grants.map((grant) => toBrokerGrant(grant));
+    },
+
+    // A scope goes with filter null when no filter is given, so a grant made again drops any
+    // filter an earlier grant left.
+    createGrant: async (name, secret, scope, filter) => {
+      const input =
+        scope === undefined && filter === undefined
+          ? { name, secret }
+          : {
+              name,
+              secret,
+              ...(scope === undefined
+                ? {}
+                : { scope: { kind: scope.kind, repositories: scope.repositories } }),
+              filter: filter ?? null,
+            };
+
+      await tryCall((impClient) => impClient.grants.add(input));
     },
 
     // impd answers NOT_FOUND for a missing imp or secret as well as a missing grant, so only a

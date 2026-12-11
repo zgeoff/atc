@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { toAgentID } from '@atc/core';
 import type { AgentAdapter, GuestPaths } from '@atc/plugin-api';
 import { EffectRemainsError } from '@atc/plugin-api';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
@@ -1242,3 +1243,93 @@ test('it stops the unwind at an undo that fails and throws that the spawn may st
 
   expect(ctx.registry.sessions).toStrictEqual([]);
 });
+
+test.each([
+  ['another repo', 'acme/gadgets', { message: 'the spawn steps started' }],
+  ['a same-named repo of another owner', 'other/widgets', { message: 'the spawn steps started' }],
+  ['the same repo', 'acme/widgets', { code: 'auth_binding_mismatch' }],
+  ['no workspace source', undefined, { code: 'auth_binding_mismatch' }],
+])(
+  "it gives a sub-session whose github-app profile takes its session's repo its parent's host only for %s",
+  async (_label, repo, refusal) => {
+    const provider = buildStubMemoryProvider({
+      kind: 'remote-vm',
+      remote: true,
+      capabilities: { suspend: true, destroy: true },
+      credentials: {
+        kind: 'broker',
+        broker: buildStubCredentialBroker(),
+        rebindChangedAuth: false,
+      },
+    });
+
+    const adapter = {
+      ...buildStubBrokeredGatewayAdapter(),
+      findAuthSelection: () => ({
+        brokerRequired: true,
+        gateway: {
+          id: toAgentID('glm'),
+          baseURL: 'https://api.z.ai/api/anthropic',
+          auth: { profiles: ['github-build'], placeholderEnv: {} },
+        },
+        profiles: new Map([
+          [
+            'github-build',
+            {
+              name: 'github-build',
+              secret: 'gh-build',
+              kind: 'github-app',
+              repos: 'session',
+              env: {},
+              dependencies: [],
+            } as const,
+          ],
+        ]),
+      }),
+    };
+
+    const ctx = await setupTest({
+      adapters: [adapter],
+      targets: [
+        buildMockExecutionTarget({
+          id: 'remote-vm',
+          kind: 'remote-vm',
+          identity: 'remote-vm:test',
+          provider,
+        }),
+      ],
+      runSteps: () => Promise.reject(new Error('the spawn steps started')),
+    });
+
+    ctx.registry.sessions.push(
+      buildMockSession({
+        id: toSessionID('s-parent'),
+        state: 'working',
+        agent: 'glm',
+        target: 'remote-vm',
+        targetIdentity: 'remote-vm:test',
+        hostKey: toSessionID('s-parent'),
+        workspace: {
+          repoURL: 'https://github.com/acme/widgets.git',
+          sha: 'a'.repeat(40),
+          materializedAt: 1,
+        },
+      }),
+    );
+
+    const spawned = ctx.spawner.spawn({
+      cwd: ctx.directory,
+      name: 'child',
+      prompt: '',
+      cols: 80,
+      rows: 24,
+      agent: 'glm',
+      parent: toSessionID('s-parent'),
+      id: toSessionID('s-child'),
+      target: 'remote-vm',
+      repo,
+    });
+
+    expect(spawned).rejects.toMatchObject(refusal);
+  },
+);

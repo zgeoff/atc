@@ -12,7 +12,7 @@ The headless capability returns the command that runs one turn, and a reader for
 output stream. The daemon starts the command through the execution provider, on any target, imps
 included, and keeps each turn and its typed end. Each session's agent also gets its skills and a
 typed permission mode, in either mode. A session on an imp gets a token for its own repo from
-[a GitHub App token per imp session](./imp-github-app.md).
+[a scoped GitHub App grant](../architecture/access/runtime-credentials.md#scoped-github-app-grants).
 
 [A durable agent kind](./durable-agent-kind.md) builds on this design. Once the owner approves it,
 build each part below from it. Read [mode handoffs](../architecture/sessions/turns.md#mode-handoffs)

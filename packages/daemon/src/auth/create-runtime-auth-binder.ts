@@ -11,13 +11,16 @@ import { BrokerAuthorityError } from './broker-authority-error';
 import type { AuthBinding } from './build-auth-binding';
 import { buildRevocationPending } from './build-revocation-pending';
 import { buildStoredBindingHash } from './build-stored-binding-hash';
+import { collectRescopedSecrets } from './collect-rescoped-secrets';
 import { createHostAndGrants } from './create-host-and-grants';
 import { createLaunchAdmissions } from './create-launch-admissions';
+import { isScopedBinding } from './is-scoped-binding';
 import { parseBoundSecrets } from './parse-bound-secrets';
 import { planBindingReconcile } from './plan-binding-reconcile';
 import { planBindingVerify } from './plan-binding-verify';
 import { planLaunchAdmission } from './plan-launch-admission';
 import { planReadyUpdate } from './plan-ready-update';
+import { readHeldGrants } from './read-held-grants';
 import { removeAttemptLocked } from './remove-attempt-locked';
 import { removeRebindGrants } from './remove-rebind-grants';
 import { revokeGrants } from './revoke-grants';
@@ -336,10 +339,26 @@ export function createRuntimeAuthBinder(
           );
         }
 
+        const gated = verifyGate(host, row.hostName, binding);
+
+        // A scoped binding reads grant details, which a broker without grant scopes cannot
+        // answer, so it waits for the gate; any other binding reads its grants beside the gate.
+        const readHeld = async () => {
+          if (isScopedBinding(binding)) {
+            await gated;
+          }
+
+          try {
+            return await readHeldGrants(host, row.hostName, binding);
+          } catch (error) {
+            throw toAuthRefusal(error, host);
+          }
+        };
+
         const [gate, hostRead, grantsRead] = await Promise.allSettled([
-          verifyGate(host, row.hostName, binding),
+          gated,
           tryReadHost(host, row.hostName),
-          tryReadGrants(host, row.hostName),
+          readHeld(),
         ]);
 
         try {
@@ -367,7 +386,8 @@ export function createRuntimeAuthBinder(
           );
         }
 
-        const held = getSettledValue(grantsRead);
+        const heldGrants = getSettledValue(grantsRead);
+        const held = heldGrants.map((grant) => grant.secret);
         const bound = binding.secrets.map((secret) => secret.secret);
         const missing = bound.filter((secret) => !held.includes(secret));
         const extra = held.filter((secret) => !bound.includes(secret));
@@ -385,6 +405,16 @@ export function createRuntimeAuthBinder(
             'auth_grants_mismatch',
             `host ${row.hostName} holds ${extra.join(', ')}, which its binding does not grant`,
             { host: hostKey, extra },
+          );
+        }
+
+        const rescoped = collectRescopedSecrets(binding.secrets, heldGrants);
+
+        if (rescoped.length > 0) {
+          throw new AtcError(
+            'auth_grants_mismatch',
+            `host ${row.hostName} holds ${rescoped.join(', ')} for other repos than its binding grants; rebind the host`,
+            { host: hostKey, rescoped },
           );
         }
 

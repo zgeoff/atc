@@ -35,6 +35,7 @@ test('it hashes a binding that holds the old imp placeholder as the binding that
       ],
     ]),
     legacyBrokerPlaceholders,
+    null,
   );
 
   const current = buildAuthBinding(
@@ -51,6 +52,7 @@ test('it hashes a binding that holds the old imp placeholder as the binding that
       ],
     ]),
     legacyBrokerPlaceholders,
+    null,
   );
 
   invariant('binding' in legacy && 'binding' in current, 'expected both selections to resolve');

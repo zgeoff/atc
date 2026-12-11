@@ -46,7 +46,7 @@ export function collectSecretRuleMismatches(
         expected: want.kind,
         actual: actual.kind,
       });
-    } else if (actual.kind !== 'github' && !hasSameRules(toExpectedRules(want), actual.rules)) {
+    } else if (!hasBrokerRules(actual.kind) && !hasSameRules(toExpectedRules(want), actual.rules)) {
       mismatches.push({
         secret: want.secret,
         reason: 'rules',
@@ -76,8 +76,14 @@ function hasKind(expected: BrokerSecretKind, actual: BrokerSecretKind): boolean 
   return match(expected)
     .returnType<boolean>()
     .with('anthropic', 'custom', 'github', 'npm', (kind) => actual === kind || actual === 'static')
-    .with('oauth', 'static', (kind) => actual === kind)
+    .with('github-app', 'oauth', 'static', (kind) => actual === kind)
     .exhaustive();
+}
+
+// The broker holds the rules of a github or github-app secret, so the binding carries none to
+// compare.
+function hasBrokerRules(kind: BrokerSecretKind): boolean {
+  return kind === 'github' || kind === 'github-app';
 }
 
 function hasSameRules(
@@ -102,6 +108,6 @@ function toExpectedRules(want: ExpectedSecret): readonly BrokerSecretRule[] {
   return match(want.kind)
     .returnType<readonly BrokerSecretRule[]>()
     .with('github', () => GITHUB_SECRET_RULES)
-    .with('anthropic', 'custom', 'npm', 'oauth', 'static', () => want.rules)
+    .with('anthropic', 'custom', 'github-app', 'npm', 'oauth', 'static', () => want.rules)
     .exhaustive();
 }

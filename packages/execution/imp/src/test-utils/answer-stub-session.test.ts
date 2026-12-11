@@ -165,7 +165,7 @@ test('it refuses the next request with the failure a test set, once', async () =
   const ctx = await setupTest({ continuity: 'offsets', resumeOverlap: 0 });
 
   ctx.faults.nextFailure = {
-    refusal: { code: 'FORBIDDEN', data: { reason: 'scope' } },
+    refusal: { code: 'FORBIDDEN', data: { reason: 'scope', closest: null } },
     message: 'no',
   };
 
@@ -173,7 +173,14 @@ test('it refuses the next request with the failure a test set, once', async () =
   const second = ctx.answer(ctx.buildStart());
 
   expect({ first: first.outcomes, secondStarted: second.started.length }).toStrictEqual({
-    first: [{ kind: 'failed', message: 'no', code: 'FORBIDDEN', data: { reason: 'scope' } }],
+    first: [
+      {
+        kind: 'failed',
+        message: 'no',
+        code: 'FORBIDDEN',
+        data: { reason: 'scope', closest: null },
+      },
+    ],
     secondStarted: 1,
   });
 });

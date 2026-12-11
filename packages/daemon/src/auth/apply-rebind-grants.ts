@@ -1,7 +1,10 @@
 import type { CredentialBroker } from '@atc/plugin-api';
 import type { RuntimeAuthBinding } from '@atc/store';
 import { AtcError } from '@atcx/contract/light';
+import { match } from 'ts-pattern';
 import type { AuthBinding } from './build-auth-binding';
+import { planRebindGrants } from './plan-rebind-grants';
+import { readHeldGrants } from './read-held-grants';
 import type { RuntimeAuthLedger } from './runtime-auth-ledger';
 import { tryRevokeGrant } from './try-revoke-grant';
 
@@ -18,58 +21,71 @@ export async function applyRebindGrants(
   attempt: RebindAttempt,
 ): Promise<void> {
   const row = attempt.row;
-  const binding = attempt.binding;
   const revision = attempt.revision;
   const attemptID = attempt.attemptID;
 
-  const held = await host.readGrants(row.hostName);
+  const held = await readHeldGrants(host, row.hostName, attempt.binding);
 
-  const bound = binding.secrets.map((secret) => secret.secret);
+  for (const step of planRebindGrants(attempt.binding.secrets, held)) {
+    await match(step)
+      .with({ kind: 'keep' }, () => Promise.resolve())
+      .with({ kind: 'grant' }, async (granted) => {
+        const secret = granted.secret;
 
-  for (const secret of bound) {
-    const grant = { hostKey: row.hostKey, secret, revision, attemptID };
+        const grant = {
+          hostKey: row.hostKey,
+          secret: secret.secret,
+          revision,
+          attemptID,
+          preexisting: false,
+        };
 
-    if (held.includes(secret)) {
-      await ledger.store.upsertAuthGrant(
-        { ...grant, preexisting: true, phase: 'granted' },
-        ledger.now(),
-      );
-    } else {
-      await ledger.store.upsertAuthGrant(
-        { ...grant, preexisting: false, phase: 'granting' },
-        ledger.now(),
-      );
+        await ledger.store.upsertAuthGrant({ ...grant, phase: 'granting' }, ledger.now());
+        await host.createGrant(row.hostName, secret.secret, secret.scope);
+        await ledger.store.upsertAuthGrant({ ...grant, phase: 'granted' }, ledger.now());
+      })
+      .with({ kind: 'regrant' }, async (regranted) => {
+        const secret = regranted.secret;
 
-      await host.createGrant(row.hostName, secret);
+        // A failed attempt grants the held scope and filter back, after a restart too, so the row
+        // records them before the grant replaces them.
+        const grant = {
+          hostKey: row.hostKey,
+          secret: secret.secret,
+          revision,
+          attemptID,
+          preexisting: true,
+          heldGrant: JSON.stringify({
+            scope: regranted.held.scope,
+            filter: regranted.held.filter,
+          }),
+        };
 
-      await ledger.store.upsertAuthGrant(
-        { ...grant, preexisting: false, phase: 'granted' },
-        ledger.now(),
-      );
-    }
-  }
+        await ledger.store.upsertAuthGrant({ ...grant, phase: 'granting' }, ledger.now());
+        await host.createGrant(row.hostName, secret.secret, secret.scope);
+        await ledger.store.upsertAuthGrant({ ...grant, phase: 'granted' }, ledger.now());
+      })
+      .with({ kind: 'revoke' }, async (revoked) => {
+        const secret = revoked.secret;
+        const grant = { hostKey: row.hostKey, secret, revision, attemptID, preexisting: true };
 
-  for (const secret of held.filter((name) => !bound.includes(name))) {
-    const grant = {
-      hostKey: row.hostKey,
-      secret,
-      revision,
-      attemptID,
-      preexisting: true,
-    };
+        await ledger.store.upsertAuthGrant({ ...grant, phase: 'revoking' }, ledger.now());
 
-    await ledger.store.upsertAuthGrant({ ...grant, phase: 'revoking' }, ledger.now());
+        if (!(await tryRevokeGrant(host, row.hostName, secret))) {
+          await ledger.store.upsertAuthGrant(
+            { ...grant, phase: 'revocation_pending' },
+            ledger.now(),
+          );
 
-    if (!(await tryRevokeGrant(host, row.hostName, secret))) {
-      await ledger.store.upsertAuthGrant({ ...grant, phase: 'revocation_pending' }, ledger.now());
+          throw new AtcError(
+            'auth_revocation_pending',
+            `host ${row.hostName} may still hold ${secret}, which the new binding drops`,
+            { host: row.hostKey, pending: [secret] },
+          );
+        }
 
-      throw new AtcError(
-        'auth_revocation_pending',
-        `host ${row.hostName} may still hold ${secret}, which the new binding drops`,
-        { host: row.hostKey, pending: [secret] },
-      );
-    }
-
-    await ledger.store.upsertAuthGrant({ ...grant, phase: 'revoked' }, ledger.now());
+        await ledger.store.upsertAuthGrant({ ...grant, phase: 'revoked' }, ledger.now());
+      })
+      .exhaustive();
   }
 }

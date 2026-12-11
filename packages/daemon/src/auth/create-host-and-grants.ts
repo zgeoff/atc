@@ -77,7 +77,7 @@ export async function createHostAndGrants(
       };
 
       await ledger.store.upsertAuthGrant({ ...grant, phase: 'granting' }, ledger.now());
-      await host.createGrant(hostName, secret.secret);
+      await host.createGrant(hostName, secret.secret, secret.scope);
       await ledger.store.upsertAuthGrant({ ...grant, phase: 'granted' }, ledger.now());
     }),
   );

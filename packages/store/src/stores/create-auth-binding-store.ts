@@ -131,6 +131,7 @@ export function createAuthBindingStore(db: Kysely<StateStoreSchema>): AuthBindin
           preexisting: grant.preexisting ? 1 : 0,
           phase: grant.phase,
           updated_at: at,
+          held_grant: grant.heldGrant ?? null,
         })
         .onConflict((oc) =>
           oc.columns(['host_key', 'secret']).doUpdateSet((eb) => ({
@@ -139,6 +140,7 @@ export function createAuthBindingStore(db: Kysely<StateStoreSchema>): AuthBindin
             preexisting: eb.ref('excluded.preexisting'),
             phase: eb.ref('excluded.phase'),
             updated_at: eb.ref('excluded.updated_at'),
+            held_grant: eb.ref('excluded.held_grant'),
           })),
         )
         .execute();
@@ -152,15 +154,7 @@ export function createAuthBindingStore(db: Kysely<StateStoreSchema>): AuthBindin
         .orderBy('secret')
         .execute();
 
-      return rows.map((row) => ({
-        hostKey: toSessionID(row.host_key),
-        secret: row.secret,
-        revision: row.revision,
-        attemptID: row.attempt_id,
-        preexisting: row.preexisting === 1,
-        phase: row.phase,
-        updatedAt: row.updated_at,
-      }));
+      return rows.map((row) => toRuntimeAuthGrant(row));
     },
 
     removeAuthBinding: async (hostKey) => {
@@ -211,4 +205,20 @@ function toRuntimeAuthBinding(
     updatedAt: row.updated_at,
     revokedAt: row.revoked_at,
   };
+}
+
+function toRuntimeAuthGrant(
+  row: Readonly<StateStoreSchema['runtime_auth_grant']>,
+): RuntimeAuthGrant {
+  const grant = {
+    hostKey: toSessionID(row.host_key),
+    secret: row.secret,
+    revision: row.revision,
+    attemptID: row.attempt_id,
+    preexisting: row.preexisting === 1,
+    phase: row.phase,
+    updatedAt: row.updated_at,
+  };
+
+  return row.held_grant === null ? grant : { ...grant, heldGrant: row.held_grant };
 }

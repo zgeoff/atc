@@ -2,6 +2,7 @@ import { createStepTimer } from '@atc/core';
 import type { GuestPaths, HarnessSpec, ProcessSpec } from '@atc/plugin-api';
 import { AtcError } from '@atcx/contract/light';
 import type { AuthSetup } from '../auth/create-auth-setup';
+import { findHostRepo } from '../auth/find-host-repo';
 import type { HarnessAuthSetup } from '../auth/types';
 import type { SessionHarnesses } from './create-session-harnesses';
 import type { SessionRegistry } from './create-session-registry';
@@ -9,7 +10,7 @@ import type { Session } from './session';
 import type { SessionCallbacks } from './session-callbacks';
 
 interface TurnHostDeps {
-  readonly registry: Pick<SessionRegistry, 'findSessionAdapter' | 'requireExecution'>;
+  readonly registry: Pick<SessionRegistry, 'sessions' | 'findSessionAdapter' | 'requireExecution'>;
   readonly harnesses: Pick<SessionHarnesses, 'withHostReadying' | 'mintBridgeBinding'>;
   readonly auth: Pick<AuthSetup, 'buildBrokerSpec' | 'resolveHarnessAuth' | 'setupHarnessOnHost'>;
   readonly callbacks: Pick<SessionCallbacks, 'now' | 'onRelay'>;
@@ -40,7 +41,13 @@ export async function setupTurnHost(deps: TurnHostDeps, session: Session): Promi
   }
 
   const provider = deps.registry.requireExecution(session, 'headless').provider;
-  const harnessAuth = deps.auth.resolveHarnessAuth(adapter, provider, session.target);
+
+  const harnessAuth = deps.auth.resolveHarnessAuth(
+    adapter,
+    provider,
+    session.target,
+    findHostRepo(deps.registry.sessions, session),
+  );
 
   const auth: HarnessAuthSetup | null =
     harnessAuth === null

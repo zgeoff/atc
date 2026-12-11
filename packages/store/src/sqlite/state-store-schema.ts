@@ -174,6 +174,7 @@ interface RuntimeAuthGrantTable {
   preexisting: number;
   phase: RuntimeAuthGrantPhase;
   updated_at: number;
+  held_grant: string | null;
 }
 
 interface PublishedRecordTable {

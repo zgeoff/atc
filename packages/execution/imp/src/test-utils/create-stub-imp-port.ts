@@ -239,6 +239,8 @@ export function createStubImpPort(
     readIdentity: secrets.readIdentity,
     readSecrets: secrets.readSecrets,
     readGrants: secrets.readGrants,
+    readGrantDetails: secrets.readGrantDetails,
+    verifyGrantScopes: () => Promise.resolve(),
     createGrant: secrets.createGrant,
     removeGrant: secrets.removeGrant,
     readImp: fleet.readImp,

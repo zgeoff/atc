@@ -1,0 +1,45 @@
+import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { z } from 'zod';
+import { startStubGitHub } from './start-stub-github';
+
+async function setupTest() {
+  const github = await startStubGitHub();
+
+  const text = readFileSync(github.upstreamsPath, 'utf8');
+
+  const upstreams = z
+    .object({ ca: z.string(), upstreams: z.object({ 'api.github.com': z.string() }) })
+    .parse(JSON.parse(text));
+
+  return { origin: upstreams.upstreams['api.github.com'], ca: upstreams.ca };
+}
+
+test('it mints an installation token for the repos a request names, at the upstream its file gives', async () => {
+  const ctx = await setupTest();
+
+  const response = await fetch(`${ctx.origin}/app/installations/42/access_tokens`, {
+    method: 'POST',
+    body: JSON.stringify({ repositories: ['widgets'] }),
+    tls: { ca: ctx.ca },
+  });
+
+  expect({ status: response.status, body: await response.json() }).toStrictEqual({
+    status: 201,
+    body: {
+      token: 'ghs_stub',
+      expires_at: expect.any(String),
+      repositories: [{ name: 'widgets', id: 1 }],
+    },
+  });
+});
+
+test('it answers 404 for any other GitHub call', async () => {
+  const ctx = await setupTest();
+
+  const response = await fetch(`${ctx.origin}/user`, {
+    tls: { ca: ctx.ca },
+  });
+
+  expect(response.status).toBe(404);
+});

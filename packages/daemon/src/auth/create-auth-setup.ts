@@ -26,6 +26,7 @@ import { buildHarnessAuthDecision } from './build-harness-auth-decision';
 import { buildHarnessAuthRefusal } from './build-harness-auth-refusal';
 import type { RuntimeAuthBinder } from './create-runtime-auth-binder';
 import type { HarnessAuthDecision } from './decide-harness-auth';
+import { findHostRepo } from './find-host-repo';
 import { formatAuthNotice } from './format-auth-notice';
 import { planGuestAuth } from './plan-guest-auth';
 import { planHarnessOnGuest } from './plan-harness-on-guest';
@@ -69,10 +70,13 @@ interface SetupHarnessOnHostParams {
 export interface AuthSetup {
   readonly requireAgentTarget: (agent: AgentID, target: string) => void;
 
+  // `repo` is the host's GitHub repo as `owner/name`, which a profile scoped to the session's repo
+  // grants.
   readonly resolveHarnessAuth: (
     adapter: AgentAdapter,
     provider: ExecutionProvider,
     target: string,
+    repo: string | null,
   ) => HarnessAuth | null;
 
   readonly requireSharedBinding: (hostKey: SessionID, binding: AuthBinding | null) => Promise<void>;
@@ -163,6 +167,7 @@ export function createAuthSetup(deps: AuthSetupDeps): AuthSetup {
     adapter: AgentAdapter,
     provider: ExecutionProvider,
     target: string,
+    repo: string | null,
   ): HarnessAuth | null => {
     const decision = requireAuthDecision(adapter, provider, target);
 
@@ -184,6 +189,7 @@ export function createAuthSetup(deps: AuthSetupDeps): AuthSetup {
       selection.gateway,
       selection.profiles,
       deps.legacyBrokerPlaceholders,
+      repo,
     );
 
     if ('problem' in planned) {
@@ -539,7 +545,12 @@ export function createAuthSetup(deps: AuthSetupDeps): AuthSetup {
 
       requireNotRouted(provider);
 
-      const auth = resolveHarnessAuth(adapter, provider, session.target);
+      const auth = resolveHarnessAuth(
+        adapter,
+        provider,
+        session.target,
+        findHostRepo(registry.sessions, session),
+      );
 
       if (auth?.kind !== 'broker') {
         throw new AtcError(

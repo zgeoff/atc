@@ -134,6 +134,10 @@ export function buildStubCredentialBroker(hostPrefix = 'atc-'): StubFailingCrede
           );
         }
       }),
+    verifyGrantScopes: () =>
+      answerCall(() => {
+        calls.push('verifyGrantScopes');
+      }),
     readIdentity: () =>
       answerCall(() => {
         calls.push('readIdentity');
@@ -151,6 +155,14 @@ export function buildStubCredentialBroker(hostPrefix = 'atc-'): StubFailingCrede
         calls.push(`readGrants ${hostName}`);
 
         return [...getHost(hostName).grants].toSorted();
+      }),
+    readGrantDetails: (hostName) =>
+      answerCall(() => {
+        calls.push(`readGrantDetails ${hostName}`);
+
+        return [...getHost(hostName).grants]
+          .toSorted()
+          .map((secret) => ({ secret, scope: null, filter: null }));
       }),
     createGrant: (hostName, secret) =>
       answerCall(() => {
