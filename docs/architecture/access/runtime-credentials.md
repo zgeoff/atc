@@ -128,15 +128,16 @@ The daemon stages the next revision under the admission lock. If the grant chang
 daemon stops during a rebind, the daemon keeps the previous revision on record. A rebind reads each
 held grant's scope and filter. It grants a scoped secret again when the held scope differs from the
 binding's or the grant holds a filter, and leaves a matching grant alone. Granting again replaces
-the old scope, so the daemon records that grant as one the guest held before the attempt. During
-cleanup, the daemon removes only the grants it added in the failed attempt, so it can retry after a
-restart and preserve grants that predate the attempt. It also grants each scoped secret again under
-the previous revision's scope. When the broker refuses that grant, the guest keeps the attempt's
-scope until the next rebind's cleanup grants it again, and the failed rebind blocks every launch
-until then. A filter that the attempt cleared stays cleared. A launch refuses a guest that holds a
-scoped grant under another scope than its binding gives, with `auth_grants_mismatch`, until a rebind
-sets it. Grants removed during the attempt stay removed. Running processes keep their launch
-settings. Restart them to pick up the changed settings.
+the old scope, so the daemon records that grant as one the guest held before the attempt.
+
+During cleanup, the daemon removes only the grants it added in the failed attempt, so it can retry
+after a restart and preserve grants that predate the attempt. It also grants each scoped secret
+again under the previous revision's scope. When the broker refuses that grant, the guest keeps the
+attempt's scope until the next rebind's cleanup grants it again, and the failed rebind blocks every
+launch until then. A filter that the attempt cleared stays cleared. A launch refuses a guest that
+holds a scoped grant under another scope than its binding gives, with `auth_grants_mismatch`, until
+a rebind sets it. Grants removed during the attempt stay removed. Running processes keep their
+launch settings. Restart them to pick up the changed settings.
 
 ## Revocation and forget
 
