@@ -1,5 +1,5 @@
 import type { AgentID } from '@atc/core';
-import type { AgentAdapter, SpawnOptions } from '@atc/plugin-api';
+import type { SpawnOptions, TerminalAgentAdapter } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
 import type { HookEvent } from '@atc/protocol/session';
 import type { SessionID } from '@atcx/contract';
@@ -21,7 +21,7 @@ interface StubHookRead {
   readonly previous: unknown;
 }
 
-export interface StubHarnessAdapter extends AgentAdapter {
+export interface StubHarnessAdapter extends TerminalAgentAdapter {
   readonly spawns: { readonly opts: SpawnOptions; readonly session?: SessionID }[];
 
   readonly hookReads: StubHookRead[];

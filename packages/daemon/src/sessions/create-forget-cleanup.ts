@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { WorkspaceCleanupConfig } from '@atc/config';
 import { formatError } from '@atc/core';
+import type { SessionStore } from '@atc/plugin-api';
 import type { StateStore } from '@atc/store';
 import type { SessionID, WorkspaceCleanup } from '@atcx/contract';
 import { match } from 'ts-pattern';
@@ -30,6 +31,8 @@ interface ForgetCleanupDeps {
   readonly stateDir: string;
 
   readonly removeDir: (directory: string) => Promise<void>;
+
+  readonly sessionStores: readonly SessionStore[];
 
   readonly settings: WorkspaceCleanupConfig;
 }
@@ -75,6 +78,19 @@ export function createForgetCleanup(deps: ForgetCleanupDeps): ForgetCleanup {
       manager.log(
         `atc: left ${directory} after session ${id} was forgotten, since removing it failed: ${formatError(error)}`,
       );
+    }
+  };
+
+  // A store holds the session's conversation, which a forget erases whatever the cleanup settings.
+  const removeStores = async (id: SessionID): Promise<void> => {
+    for (const store of deps.sessionStores) {
+      try {
+        await store.removeStore(id);
+      } catch (error) {
+        manager.log(
+          `atc: left a store of session ${id} after it was forgotten, since removing it failed: ${formatError(error)}`,
+        );
+      }
     }
   };
 
@@ -171,6 +187,8 @@ export function createForgetCleanup(deps: ForgetCleanupDeps): ForgetCleanup {
       if (state.harnessEnded) {
         state.hold.release([session]);
       }
+
+      await removeStores(session.id);
 
       if (!settings.enabled) {
         return NO_WORKSPACE;

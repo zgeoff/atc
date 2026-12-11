@@ -596,6 +596,37 @@ test('it stops the headless run of a session whose adopt is refused while its te
   expect(session.mode).toBe('headless');
 });
 
+test('it keeps the headless run of a session whose agent has no terminal, and refuses its adopt', async () => {
+  const headless = buildStubHeadlessTurns();
+  const adapter = { ...buildStubHarnessAdapter(), headless: headless.headless };
+
+  const ctx = await setupTest({ startProcess: headless.startProcess, adapter });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.manager.replaceAdapters([{ ...adapter, planSpawn: null }]);
+  ctx.startTurn(session.id, 'keep going');
+
+  const adopted = ctx.handoff.adoptSession(session.id, 80, 24, null);
+
+  expect(adopted).rejects.toMatchObject({
+    code: 'unsupported_operation',
+    data: { problem: 'agent_not_terminal' },
+  });
+
+  await adopted.catch(() => null);
+
+  expect(headless.turns.map((run) => run.isKilled())).toStrictEqual([false]);
+});
+
 test('it keeps the headless run of a session whose adopt is refused for a plugin folder that is gone', async () => {
   const headless = buildStubHeadlessTurns();
 

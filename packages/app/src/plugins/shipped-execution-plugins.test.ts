@@ -5490,6 +5490,7 @@ test('it lists a gateway with auth as able to spawn, since a target with a broke
       spawnTargets: ['local', 'box'],
       capabilities: {
         spawn: true,
+        headless: true,
         readTranscript: true,
         message: true,
         attach: true,
@@ -5586,6 +5587,7 @@ test('it lists a gateway with auth as able to spawn, since a target with a broke
       spawnTargets: ['box'],
       capabilities: {
         spawn: true,
+        headless: true,
         readTranscript: true,
         message: true,
         attach: true,
@@ -5673,6 +5675,7 @@ test('it lists a gateway with auth as able to spawn, since a target with a broke
       spawnTargets: ['local', 'box'],
       capabilities: {
         spawn: true,
+        headless: true,
         readTranscript: true,
         message: true,
         attach: true,
@@ -5904,6 +5907,7 @@ test('it lists an agent that takes the broker credential as spawnable on a daemo
       spawnTargets: ['box'],
       capabilities: {
         spawn: true,
+        headless: false,
         readTranscript: false,
         message: false,
         attach: true,
@@ -5987,6 +5991,7 @@ test('it lists an agent that takes the broker credential as spawnable on a daemo
       spawnTargets: ['box'],
       capabilities: {
         spawn: true,
+        headless: false,
         readTranscript: false,
         message: false,
         attach: true,
@@ -6070,6 +6075,7 @@ test('it lists an agent that takes the broker credential as spawnable on a daemo
       spawnTargets: ['local', 'box'],
       capabilities: {
         spawn: true,
+        headless: false,
         readTranscript: false,
         message: false,
         attach: true,

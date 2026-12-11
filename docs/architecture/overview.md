@@ -112,6 +112,8 @@ The state directory holds these entries beside `atc.db` and its SQLite WAL files
   scope file beside it.
 - The `sessions/` folder holds one folder per session, with its scratch folder and, for a Codex
   session, the folder of its message bridge.
+- The `pi/` folder holds one folder per `pi` session, with the SQLite store of its conversation,
+  which only the daemon opens ([the pi agent](./agents/pi.md)).
 - Each `hook-settings-<agent_id>.json` is the generated Claude `--settings` file of one agent entry,
   and the `atc-bridge/` folder holds the copy of the mod that Claude sessions load
   ([agent integration](./agents/agent-integration.md)).

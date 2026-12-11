@@ -35,6 +35,7 @@ export declare const AGENT_ENTRY_SCHEMA: z.ZodObject<{
     spawnTargets: z.ZodReadonly<z.ZodArray<z.ZodString>>;
     capabilities: z.ZodObject<{
         spawn: z.ZodBoolean;
+        headless: z.ZodBoolean;
         readTranscript: z.ZodBoolean;
         message: z.ZodBoolean;
         attach: z.ZodBoolean;
@@ -191,6 +192,7 @@ export declare const AGENT_LIST_SCHEMA: z.ZodObject<{
         spawnTargets: z.ZodReadonly<z.ZodArray<z.ZodString>>;
         capabilities: z.ZodObject<{
             spawn: z.ZodBoolean;
+            headless: z.ZodBoolean;
             readTranscript: z.ZodBoolean;
             message: z.ZodBoolean;
             attach: z.ZodBoolean;
@@ -502,6 +504,7 @@ export declare const DAEMON_CONTRACT: {
                 spawnTargets: z.ZodReadonly<z.ZodArray<z.ZodString>>;
                 capabilities: z.ZodObject<{
                     spawn: z.ZodBoolean;
+                    headless: z.ZodBoolean;
                     readTranscript: z.ZodBoolean;
                     message: z.ZodBoolean;
                     attach: z.ZodBoolean;
@@ -4308,6 +4311,7 @@ export declare const DAEMON_SHAPES: {
             spawnTargets: z.ZodReadonly<z.ZodArray<z.ZodString>>;
             capabilities: z.ZodObject<{
                 spawn: z.ZodBoolean;
+                headless: z.ZodBoolean;
                 readTranscript: z.ZodBoolean;
                 message: z.ZodBoolean;
                 attach: z.ZodBoolean;
@@ -4621,6 +4625,7 @@ export declare const FLEET_CONTRACT: {
                     spawnTargets: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>;
                     capabilities: import("zod").ZodObject<{
                         spawn: import("zod").ZodBoolean;
+                        headless: import("zod").ZodBoolean;
                         readTranscript: import("zod").ZodBoolean;
                         message: import("zod").ZodBoolean;
                         attach: import("zod").ZodBoolean;
@@ -5676,6 +5681,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                 spawnTargets: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>;
                 capabilities: import("zod").ZodObject<{
                     spawn: import("zod").ZodBoolean;
+                    headless: import("zod").ZodBoolean;
                     readTranscript: import("zod").ZodBoolean;
                     message: import("zod").ZodBoolean;
                     attach: import("zod").ZodBoolean;
@@ -7152,6 +7158,7 @@ export declare const GATEWAY_SHAPES: {
                 spawnTargets: z.ZodReadonly<z.ZodArray<z.ZodString>>;
                 capabilities: z.ZodObject<{
                     spawn: z.ZodBoolean;
+                    headless: z.ZodBoolean;
                     readTranscript: z.ZodBoolean;
                     message: z.ZodBoolean;
                     attach: z.ZodBoolean;

@@ -40,3 +40,7 @@ export type StatusMessage =
   | { readonly kind: 'query' }
   | { readonly kind: 'clear'; readonly id: string }
   | { readonly kind: 'report'; readonly record: StatusRecord };
+
+// What a headless stop does with a turn submitted while the stopped process still runs: 'end' ends
+// it as stopped, for a stop that a terminal follows; 'start' starts it once the process exits.
+export type LaterTurns = 'end' | 'start';

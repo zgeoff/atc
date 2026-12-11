@@ -103,6 +103,7 @@ async function setupTest(config: SetupTestConfig) {
       store,
       stateDir,
       removeDir: (directory) => rm(directory, { recursive: true, force: true }),
+      sessionStores: [],
       settings: { enabled: config.cleanupEnabled !== false, check: 'unpushed' },
     }),
   });
@@ -908,7 +909,7 @@ test('it keeps the workspace of a session whose headless turn a stop aborted bef
   });
 
   invariant(started, 'the headless turn did not start');
-  void runtime.stopHeadlessRun();
+  void runtime.stopHeadlessRun('end');
 
   const forgotten = await ctx.forgetter.forgetSession(
     session.id,

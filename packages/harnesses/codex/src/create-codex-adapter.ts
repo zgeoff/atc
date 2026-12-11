@@ -4,7 +4,6 @@ import { buildAgentDefaults, resolveAuthProfiles } from '@atc/config';
 import { resolveAgentHome, stateDir } from '@atc/config/host';
 import type { AgentID } from '@atc/core';
 import type {
-  AgentAdapter,
   AgentDefaults,
   AgentHomeLocation,
   AgentProfile,
@@ -18,6 +17,7 @@ import type {
   SpawnOptionSpecs,
   SpawnOptions,
   SpawnPlan,
+  TerminalAgentAdapter,
   TerminalInputModes,
   TurnPlan,
   TurnRequest,
@@ -54,7 +54,7 @@ import { findCodexMenu } from './screen/find-codex-menu';
 import { buildCodexLogSpec } from './transcript/build-codex-log-spec';
 import { buildCodexTrustSeed } from './trust-seed/build-codex-trust-seed';
 
-export interface CodexAdapter extends AgentAdapter {
+export interface CodexAdapter extends TerminalAgentAdapter {
   readonly hookAgent: AgentID;
   readonly profile: AgentProfile;
 

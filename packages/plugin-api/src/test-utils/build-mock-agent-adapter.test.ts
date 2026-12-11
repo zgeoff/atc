@@ -51,7 +51,7 @@ test('it sets exactly the members the adapter interface requires', () => {
 });
 
 test('it plans every spawn as a sleep that outlives the test', () => {
-  expect(buildMockAgentAdapter().planSpawn({ prompt: 'hi', resume: true })).toStrictEqual({
+  expect(buildMockAgentAdapter().planSpawn?.({ prompt: 'hi', resume: true })).toStrictEqual({
     bin: 'sleep',
     args: ['30'],
   });

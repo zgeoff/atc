@@ -13,7 +13,8 @@ export function planHarnessOnGuest(
       return adapter.planGuestSpawn(options, paths);
     }
 
-    const local = adapter.planSpawn(options);
+    // A headless spawn starts no terminal, so an adapter with no terminal plans an empty one.
+    const local = adapter.planSpawn?.(options) ?? { bin: '', args: [] };
 
     return { ...local, env: { ...local.env, ...paths.sessionEnv }, files: {} };
   } catch (error) {

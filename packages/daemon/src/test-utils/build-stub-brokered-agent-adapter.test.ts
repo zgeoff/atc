@@ -182,7 +182,7 @@ test('it sleeps on a local spawn', () => {
     isSelected: () => true,
   });
 
-  expect(adapter.planSpawn({ prompt: '', resume: false })).toStrictEqual({
+  expect(adapter.planSpawn?.({ prompt: '', resume: false })).toStrictEqual({
     bin: 'sleep',
     args: ['30'],
   });

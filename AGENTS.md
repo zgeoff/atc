@@ -1,9 +1,9 @@
 # Agent Guidelines
 
-atc is a terminal control tower for coding-agent sessions (Claude Code, Grok Build, and Codex CLI):
-a daemon (`atc daemon`) hosts stock agent CLIs in PTYs, and thin TUI clients drive them over oRPC
-peer messages, one JSON message per line. `docs/README.md` indexes the docs, and
-`docs/architecture/overview.md` covers how the pieces fit.
+atc is a terminal control tower for coding-agent sessions (Claude Code, Grok Build, Codex CLI and
+pi): a daemon (`atc daemon`) hosts stock agent CLIs in PTYs and runs headless turns, the only kind a
+pi session takes. Thin TUI clients drive them over oRPC peer messages, one JSON message per line.
+`docs/README.md` indexes the docs, and `docs/architecture/overview.md` covers how the pieces fit.
 
 ## Vision
 
@@ -68,7 +68,7 @@ packages/
   contract/      @atcx/contract, the other package npm publishes: the request contract, the public
                  schemas, the error codes, the session env names and the state paths
   plugin-api/    the contracts a plugin implements, among them the AgentAdapter interface
-  harnesses/     one package per agent CLI: claude, codex, grok
+  harnesses/     one package per agent CLI: claude, codex, grok, pi
   execution/     one package per execution provider: local, imp
   sources/       one package per discovery source: dirs, git, github
   config/ core/ lifecycle/ protocol/ store/

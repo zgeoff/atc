@@ -24,10 +24,12 @@ import { createTransportCaller } from './create-transport-caller';
 import { runTool } from './run-tool';
 
 async function setupTest() {
-  const planSpawn = mock<ReturnType<typeof buildMockAgentAdapter>['planSpawn']>(() => ({
-    bin: 'sleep',
-    args: ['30'],
-  }));
+  const planSpawn = mock<NonNullable<ReturnType<typeof buildMockAgentAdapter>['planSpawn']>>(
+    () => ({
+      bin: 'sleep',
+      args: ['30'],
+    }),
+  );
 
   const boxProvider = buildStubMemoryProvider({
     kind: 'host-like',

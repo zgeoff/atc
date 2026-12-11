@@ -7,12 +7,12 @@ import { buildAgentList } from './build-agent-list';
 test.each([
   [
     'a target on the daemon machine',
-    [{ id: 'local', remote: false, credentials: { kind: 'none' as const } }],
+    [{ id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } }],
     true,
   ],
   [
     'only a remote target',
-    [{ id: 'box', remote: true, credentials: { kind: 'none' as const } }],
+    [{ id: 'box', remote: true, headless: true, credentials: { kind: 'none' as const } }],
     false,
   ],
 ])('it lists plugin folders as available with %s: %p', (_label, targets, available) => {
@@ -69,14 +69,14 @@ test.each([
   [
     'a target on the daemon machine and a remote one',
     [
-      { id: 'local', remote: false, credentials: { kind: 'none' as const } },
-      { id: 'box', remote: true, credentials: { kind: 'none' as const } },
+      { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
+      { id: 'box', remote: true, headless: true, credentials: { kind: 'none' as const } },
     ],
     ['local'],
   ],
   [
     'only a remote target',
-    [{ id: 'box', remote: true, credentials: { kind: 'none' as const } }],
+    [{ id: 'box', remote: true, headless: true, credentials: { kind: 'none' as const } }],
     [],
   ],
 ])(
@@ -120,6 +120,111 @@ test.each([
   },
 );
 
+test('it lists an agent with no terminal as spawnable on its targets, with no terminal spawn', () => {
+  const adapter = buildMockAgentAdapter({
+    id: 'turner',
+    planSpawn: null,
+    profile: {
+      label: 'Turner',
+      kind: 'claude',
+      bin: 'turner',
+      models: null,
+      spawnOptions: {
+        model: {
+          supported: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+        },
+        effort: {
+          supported: false,
+          values: null,
+          examples: [],
+          default: null,
+          backendEffect: null,
+          note: null,
+        },
+      },
+    },
+  });
+
+  const [listed] = buildAgentList([adapter], () => true, [
+    { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
+  ]);
+
+  expect(listed).toMatchObject({ spawnTargets: ['local'], capabilities: { spawn: false } });
+});
+
+test('it lists an agent whose turns use the session bridge as spawnable only on a local target', () => {
+  const adapter = buildMockAgentAdapter({
+    id: 'turner',
+    planSpawn: null,
+    profile: buildMockAgentProfile({ label: 'Turner', kind: 'pi', bin: 'atc' }),
+    headless: {
+      planTurn: () => ({ bin: 'atc', args: [], env: {}, stdin: '', files: {} }),
+      createTurnReader: () => ({ readLine: () => [], readExit: () => null }),
+      usesBridge: true,
+    },
+  });
+
+  const [listed] = buildAgentList([adapter], () => true, [
+    { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
+    { id: 'box', remote: true, headless: true, credentials: { kind: 'none' as const } },
+  ]);
+
+  expect(listed?.spawnTargets).toStrictEqual(['local']);
+});
+
+test.each([
+  ['a terminal and headless turns', true, true],
+  ['only headless turns', false, true],
+  ['only a terminal', true, false],
+])('it lists which spawn modes an agent with %s takes', (_label, terminal, headless) => {
+  const adapter = buildMockAgentAdapter({
+    id: 'turner',
+    profile: buildMockAgentProfile({ label: 'Turner', kind: 'claude', bin: 'turner' }),
+    ...(terminal ? {} : { planSpawn: null }),
+    headless: headless
+      ? {
+          planTurn: () => ({ bin: 'turner', args: [], env: {}, stdin: '', files: {} }),
+          createTurnReader: () => ({ readLine: () => [], readExit: () => null }),
+        }
+      : null,
+  });
+
+  const [listed] = buildAgentList([adapter], () => true, [
+    { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
+  ]);
+
+  expect({
+    spawn: listed?.capabilities.spawn,
+    headless: listed?.capabilities.headless,
+  }).toStrictEqual({ spawn: terminal, headless });
+});
+
+test('it lists a headless-only agent on no target that runs headless turns', () => {
+  const adapter = buildMockAgentAdapter({
+    id: 'turner',
+    planSpawn: null,
+    profile: buildMockAgentProfile({ label: 'Turner', kind: 'pi', bin: 'turner' }),
+    headless: {
+      planTurn: () => ({ bin: 'turner', args: [], env: {}, stdin: '', files: {} }),
+      createTurnReader: () => ({ readLine: () => [], readExit: () => null }),
+    },
+  });
+
+  const [listed] = buildAgentList([adapter], () => true, [
+    { id: 'local', remote: false, headless: false, credentials: { kind: 'none' as const } },
+  ]);
+
+  expect({
+    spawnTargets: listed?.spawnTargets,
+    headless: listed?.capabilities.headless,
+  }).toStrictEqual({ spawnTargets: [], headless: false });
+});
+
 test('it lists an agent whose binary is missing as spawnable only on a remote target', () => {
   const adapter = buildMockAgentAdapter({
     id: 'claude',
@@ -151,8 +256,8 @@ test('it lists an agent whose binary is missing as spawnable only on a remote ta
 
   expect(
     buildAgentList([adapter], () => false, [
-      { id: 'local', remote: false, credentials: { kind: 'none' as const } },
-      { id: 'box', remote: true, credentials: { kind: 'none' as const } },
+      { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
+      { id: 'box', remote: true, headless: true, credentials: { kind: 'none' as const } },
     ]),
   ).toStrictEqual([
     {
@@ -165,6 +270,7 @@ test('it lists an agent whose binary is missing as spawnable only on a remote ta
       spawnTargets: ['box'],
       capabilities: {
         spawn: true,
+        headless: false,
         readTranscript: false,
         message: false,
         attach: true,
@@ -284,6 +390,7 @@ test('it lists an agent that takes the broker credential as spawnable once a tar
       {
         id: 'box',
         remote: true,
+        headless: true,
         credentials: {
           kind: 'broker',
           broker: buildStubCredentialBroker(),
@@ -302,6 +409,7 @@ test('it lists an agent that takes the broker credential as spawnable once a tar
       spawnTargets: ['box'],
       capabilities: {
         spawn: true,
+        headless: false,
         readTranscript: false,
         message: false,
         attach: true,
@@ -418,7 +526,7 @@ test('it lists an agent that takes the broker credential as not spawnable when n
 
   expect(
     buildAgentList([adapter], () => true, [
-      { id: 'local', remote: false, credentials: { kind: 'none' as const } },
+      { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
     ]),
   ).toStrictEqual([
     {
@@ -431,6 +539,7 @@ test('it lists an agent that takes the broker credential as not spawnable when n
       spawnTargets: [],
       capabilities: {
         spawn: false,
+        headless: false,
         readTranscript: false,
         message: false,
         attach: true,
@@ -538,7 +647,7 @@ test('it lists an agent that takes no broker credential as spawnable when no tar
 
   expect(
     buildAgentList([adapter], () => true, [
-      { id: 'local', remote: false, credentials: { kind: 'none' as const } },
+      { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
     ]),
   ).toStrictEqual([
     {
@@ -551,6 +660,7 @@ test('it lists an agent that takes no broker credential as spawnable when no tar
       spawnTargets: ['local'],
       capabilities: {
         spawn: true,
+        headless: false,
         readTranscript: false,
         message: false,
         attach: true,
@@ -670,7 +780,7 @@ test('it lists an agent that takes the broker credential only where a broker is 
 
   expect(
     buildAgentList([adapter], () => true, [
-      { id: 'local', remote: false, credentials: { kind: 'none' as const } },
+      { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
     ]),
   ).toStrictEqual([
     {
@@ -683,6 +793,7 @@ test('it lists an agent that takes the broker credential only where a broker is 
       spawnTargets: ['local'],
       capabilities: {
         spawn: true,
+        headless: false,
         readTranscript: false,
         message: false,
         attach: true,
@@ -817,8 +928,8 @@ test.each([
       : { kind: 'stored-token' as const };
 
   const [listed] = buildAgentList([adapter], () => true, [
-    { id: 'box', remote: true, credentials },
-    { id: 'local', remote: false, credentials: { kind: 'none' as const } },
+    { id: 'box', remote: true, headless: true, credentials },
+    { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
   ]);
 
   expect(listed?.spawnTargets).toStrictEqual(['local']);
@@ -835,7 +946,7 @@ test('it lists outputSchema as available for an agent with headless turns', () =
   });
 
   const [listed] = buildAgentList([adapter], () => true, [
-    { id: 'local', remote: false, credentials: { kind: 'none' as const } },
+    { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
   ]);
 
   expect(listed?.spawnOptions.outputSchema).toStrictEqual({

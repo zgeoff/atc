@@ -1,4 +1,5 @@
 import type { ScreenMenu } from '@atc/plugin-api';
+import type { TurnFailure } from '@atcx/contract';
 import type { Dims } from './create-attach-registry';
 import type { ScreenModel } from './create-screen-model';
 import { createSessionInputQueue } from './create-session-input-queue';
@@ -7,13 +8,19 @@ import { createStatusRecords } from './create-status-records';
 import type { StatusRecords } from './create-status-records';
 import { createStatusScanner } from './create-status-scanner';
 import type { StatusScanner } from './create-status-scanner';
+import type { LaterTurns } from './types';
 
 interface HeadlessTurnRun {
   // Ends the turn and every queued turn as stopped, and resolves once the turn's process exits.
-  readonly stop: () => Promise<void>;
+  readonly stop: (laterTurns: LaterTurns) => Promise<void>;
 
   // Ends the run and records no end, so a daemon restart finds the turn and the queued ones open.
   readonly abandon: () => void;
+}
+
+interface CurrentTurn {
+  readonly number: number;
+  readonly token: string;
 }
 
 interface QueuedTurn {
@@ -42,6 +49,14 @@ export interface SessionRuntime {
   cancelDetect: (() => void) | undefined;
 
   headlessRun: HeadlessTurnRun | null;
+
+  // The running headless turn and the token minted for it alone; null between turns, so a
+  // process that outlived its turn reaches no session store.
+  currentTurn: CurrentTurn | null;
+
+  // The failure that ended the session's last headless turn; null after any other end. It lives
+  // only in memory, so a restart forgets it.
+  lastTurnFailure: TurnFailure | null;
 
   // The turns submitted while a turn runs, in the order they run.
   readonly queuedTurns: QueuedTurn[];
@@ -88,7 +103,7 @@ export interface SessionRuntime {
   readonly dispose: () => void;
 
   // The run stays until its process exits, so no other turn starts while the process runs.
-  readonly stopHeadlessRun: () => Promise<void>;
+  readonly stopHeadlessRun: (laterTurns: LaterTurns) => Promise<void>;
 }
 
 export function createSessionRuntime(): SessionRuntime {
@@ -110,6 +125,10 @@ export function createSessionRuntime(): SessionRuntime {
     cancelDetect: undefined,
 
     headlessRun: null,
+
+    currentTurn: null,
+
+    lastTurnFailure: null,
 
     queuedTurns: [],
 
@@ -176,7 +195,7 @@ export function createSessionRuntime(): SessionRuntime {
       runtime.bootWaiter = null;
     },
 
-    stopHeadlessRun: () => runtime.headlessRun?.stop() ?? Promise.resolve(),
+    stopHeadlessRun: (laterTurns) => runtime.headlessRun?.stop(laterTurns) ?? Promise.resolve(),
   };
 
   return runtime;

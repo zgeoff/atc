@@ -10,11 +10,13 @@ import type {
   SpawnOptionSpec,
   TranscriptRow,
   TurnEnd,
+  TurnFailure,
   TurnUsage,
 } from '@atcx/contract';
 import type { AtcError } from '@atcx/contract/light';
 import type { AuthProfile } from './credentials/auth-profile';
 import type { GatewayAuth } from './credentials/gateway-auth';
+import type { HarnessRelay } from './execution/execution-provider';
 import type { MessageBridge, MessageBridgeRequest } from './plugin/message-bridge';
 
 export interface SpawnOptions {
@@ -209,6 +211,19 @@ export interface ResumeCheck {
 
 // One headless turn, as the daemon asks the adapter for it.
 export interface TurnRequest {
+  readonly session: SessionID;
+  readonly turn: number;
+
+  // Minted by the daemon for this turn alone; a session store serves a connection only while it is
+  // the session's current one.
+  readonly turnToken: string;
+
+  // The session's previous turn's failure; null after a result, a done turn, or none.
+  readonly previousFailure: TurnFailure | null;
+
+  // The session bridge's path on the host the turn runs on.
+  readonly bridgeSocket: string;
+
   readonly cwd: string;
 
   // The session's own folder on the turn's host. The daemon writes the plan's files into it, and
@@ -289,6 +304,30 @@ export interface HeadlessCapability {
 
   // A reader per turn, since it keeps what the turn's earlier lines said.
   readonly createTurnReader: (request: TurnRequest) => TurnReader;
+
+  // true when the turn's process reaches the daemon over the session bridge, as a pi host does for
+  // its store.
+  readonly usesBridge?: boolean;
+}
+
+// The turn the daemon runs for each session, which a session store checks on every call.
+export interface CurrentTurns {
+  readonly isCurrent: (session: SessionID, turn: number, token: string) => boolean;
+}
+
+// A store the daemon keeps on its own machine for each session that uses it, which a turn's
+// process reaches over the session bridge. The app builds each one once and hands it to the daemon,
+// so a config reload that rebuilds the adapters never opens a session's store twice.
+export interface SessionStore {
+  // Takes a bridge connection whose first line is this store's hello, and serves it; false for a
+  // connection that sent another first line, which the daemon routes elsewhere.
+  readonly openConnection: (firstLine: string, relay: HarnessRelay, turns: CurrentTurns) => boolean;
+
+  // Closes the session's connections and its store, and deletes the store's folder; does nothing
+  // for a session with no store.
+  readonly removeStore: (session: SessionID) => Promise<void>;
+
+  readonly close: () => Promise<void>;
 }
 
 export interface AgentProfile {
@@ -411,7 +450,8 @@ export interface AgentAdapter {
 
   readonly profile?: AgentProfile;
 
-  readonly planSpawn: (opts: SpawnOptions, session?: SessionID) => SpawnPlan;
+  // null for an adapter with no terminal, whose sessions run only headless turns.
+  readonly planSpawn: ((opts: SpawnOptions, session?: SessionID) => SpawnPlan) | null;
 
   readonly planGuestSpawn?: (opts: SpawnOptions, guest: GuestPaths) => GuestSpawnPlan | null;
 
@@ -437,7 +477,9 @@ export interface AgentAdapter {
 
   readonly signInFile?: string;
 
-  readonly findSpawnRefusal?: () => AtcError | null;
+  // Called without overrides to ask whether the entry can spawn at all, and with the spawn's
+  // overrides, the entry's defaults merged in, before a spawn starts.
+  readonly findSpawnRefusal?: (overrides?: SpawnOverrides) => AtcError | null;
 
   readonly planAuthCheck?: () => readonly string[];
 
@@ -471,4 +513,8 @@ export interface AgentAdapter {
   readonly promptsReportBlocked?: boolean;
 
   readonly menuKeys?: MenuKeys;
+}
+
+export interface TerminalAgentAdapter extends AgentAdapter {
+  readonly planSpawn: NonNullable<AgentAdapter['planSpawn']>;
 }

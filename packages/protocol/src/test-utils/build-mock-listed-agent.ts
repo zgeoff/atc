@@ -17,6 +17,7 @@ export function buildMockListedAgent(overrides: ListedAgentOverrides = {}): Agen
       spawnTargets: ['local', 'box'],
       capabilities: {
         spawn: false,
+        headless: false,
         readTranscript: false,
         message: false,
         attach: true,

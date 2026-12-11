@@ -1,0 +1,31 @@
+{
+  "name": "@atc/harness-pi",
+  "private": true,
+  "description": "The pi harness: the adapter, the pi host that runs pi-durable for each turn, and the daemon's store for each session",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./config": "./src/config/index.ts",
+    "./host": "./src/host/index.ts",
+    "./store": "./src/store/index.ts",
+    "./test-utils/*": "./src/test-utils/*.ts"
+  },
+  "dependencies": {
+    "@atc/config": "workspace:*",
+    "@atc/core": "workspace:*",
+    "@atc/plugin-api": "workspace:*",
+    "@atc/protocol": "workspace:*",
+    "@atcx/contract": "workspace:*",
+    "@earendil-works/chord": "catalog:",
+    "@earendil-works/pi-ai": "catalog:",
+    "@earendil-works/pi-coding-agent": "catalog:",
+    "@earendil-works/pi-durable": "catalog:",
+    "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

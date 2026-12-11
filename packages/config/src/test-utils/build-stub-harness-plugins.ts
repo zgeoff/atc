@@ -57,5 +57,22 @@ export function buildStubHarnessPlugins(): AgentConfigPlugin[] {
           context,
         ),
     },
+    {
+      id: 'pi',
+      configFields: ['auth', 'apiKeyHelper'],
+      configSchema: (context) =>
+        buildAgentEntrySchema(
+          {
+            kind: 'pi',
+            fields: ['auth', 'apiKeyHelper'],
+            defaultLabel: 'pi',
+            optionValues: {
+              permissionModes: ['dontAsk', 'bypassPermissions', 'plan'],
+              effortLevels: ['off', 'low', 'medium', 'high', 'xhigh'],
+            },
+          },
+          context,
+        ),
+    },
   ];
 }

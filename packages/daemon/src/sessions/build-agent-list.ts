@@ -1,9 +1,11 @@
 import type { AgentAdapter, HostCredentials } from '@atc/plugin-api';
 import type { SpawnOptionSpec } from '@atcx/contract';
 import { buildHarnessAuthDecision } from '../auth/build-harness-auth-decision';
+import { isBridgeReachable } from './is-bridge-reachable';
 
 interface AgentCapabilities {
   readonly spawn: boolean;
+  readonly headless: boolean;
   readonly readTranscript: boolean;
 
   readonly message: boolean;
@@ -48,6 +50,9 @@ export interface AgentListTarget {
 
   readonly remote: boolean;
 
+  // whether the target's provider runs a headless turn's process
+  readonly headless: boolean;
+
   readonly credentials: HostCredentials;
 }
 
@@ -84,6 +89,8 @@ export function buildAgentList(
             (target) => buildHarnessAuthDecision(adapter, target.credentials).kind !== 'refused',
           )
           .filter((target) => !configuresPluginDirs || !target.remote)
+          .filter((target) => isBridgeReachable(adapter, target.remote))
+          .filter((target) => adapter.planSpawn !== null || target.headless)
           .map((target) => target.id);
 
     const spawnable = spawnTargets.length > 0;
@@ -105,7 +112,11 @@ export function buildAgentList(
       brokerRequired,
       spawnTargets,
       capabilities: {
-        spawn: spawnable,
+        // a terminal spawn, which the TUI's picker offers
+        spawn: spawnable && adapter.planSpawn !== null,
+        headless:
+          adapter.headless !== null &&
+          targets.some((target) => target.headless && spawnTargets.includes(target.id)),
         readTranscript: adapter.parseTranscriptLine !== undefined,
         message: adapter.takesMessages,
 

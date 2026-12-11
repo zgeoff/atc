@@ -210,7 +210,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
 
     // A kill of a headless session ends its running turn.
     if (session.mode === 'headless' && session.state === 'exited') {
-      void runtime?.stopHeadlessRun();
+      void runtime?.stopHeadlessRun('start');
     }
 
     // A kill sets the session's wish to stop right after it ends the process, and an eject has
@@ -369,6 +369,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
     reporter.stop(true);
     revival.stop();
     manager.detachAll();
+
+    await Promise.all((opts.sessionStores ?? []).map((sessionStore) => sessionStore.close()));
 
     await Promise.all(
       targets.flatMap((target) => {
@@ -600,6 +602,9 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
     protocol: PROTOCOL_V,
     major: CONTRACT_MAJOR,
   });
+
+  // Unawaited, as it calls brokers; started late, so a refused start never closes the store under it.
+  void services.reconcileAuthBindings();
 
   await updateEndedFleetMessages({ manager, store, messages });
 

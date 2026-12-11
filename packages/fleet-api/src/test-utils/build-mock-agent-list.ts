@@ -28,6 +28,7 @@ export function buildMockAgentList(
       spawnTargets: [],
       capabilities: {
         spawn: true,
+        headless: false,
         readTranscript: false,
         message: false,
         attach: true,

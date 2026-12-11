@@ -14,6 +14,7 @@ import type { SessionRegistry } from './create-session-registry';
 import type { SpawnRollback } from './create-spawn-rollback';
 import { pickAdoptedAgentHome } from './pick-adopted-agent-home';
 import { requirePluginDirsOnTarget } from './require-plugin-dirs-on-target';
+import { requireTerminalAgent } from './require-terminal-agent';
 import type { Session } from './session';
 import type { SessionCallbacks } from './session-callbacks';
 import { startReviveHarness } from './start-revive-harness';
@@ -227,6 +228,8 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
     if (adapter === null) {
       return null;
     }
+
+    requireTerminalAgent(adapter);
 
     const provider = registry.requireExecution(session, 'spawn').provider;
 

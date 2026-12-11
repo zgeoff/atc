@@ -6,7 +6,7 @@ test('it finds no problem when the files that open a socket are the listed ones'
     'packages/client/src/connection/open-daemon-connection.ts',
     'packages/app/src/events/run-events.ts',
     'packages/reporters/src/send-report.ts',
-    'packages/protocol/src/session/open-bridge-socket.ts',
+    'packages/protocol/src/session/open-bridge-line-socket.ts',
     'packages/execution/docker/src/engine/open-hijacked-stream.ts',
   ]);
 
@@ -18,7 +18,7 @@ test('it names a file that opens a socket without being listed', () => {
     'packages/client/src/connection/open-daemon-connection.ts',
     'packages/app/src/events/run-events.ts',
     'packages/reporters/src/send-report.ts',
-    'packages/protocol/src/session/open-bridge-socket.ts',
+    'packages/protocol/src/session/open-bridge-line-socket.ts',
     'packages/execution/docker/src/engine/open-hijacked-stream.ts',
     'packages/tui/src/daemon-link/open-own-socket.ts',
   ]);

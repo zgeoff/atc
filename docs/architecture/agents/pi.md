@@ -1,0 +1,125 @@
+# The pi agent
+
+A `pi` session runs [pi-durable](https://www.npmjs.com/package/@earendil-works/pi-durable), an agent
+harness that commits each step of a run as it goes: each model request, and each tool call's intent
+and result. A process that dies mid-run leaves its run in the store, and the next process that opens
+the store carries the run on from its last commit. atc keeps that store on the daemon's machine and
+lets only the daemon write it, so the conversation outlives the turn's process and every target the
+session runs on. The `pi` adapter has a headless capability and no terminal, so a `pi` session takes
+only headless spawns.
+
+```mermaid
+flowchart LR
+  daemon[daemon] -->|"each turn: atc pi-host"| host[pi host]
+  host -->|"coding tools"| files[(the session's files)]
+  host -->|"storage calls on the reporter socket"| server[the daemon's storage server]
+  server --> store[(the session's store file)]
+  host -->|"turn lines on stdout"| daemon
+```
+
+See [headless sessions](../../design/headless-sessions.md) for the turn rules every headless adapter
+shares, and [adapters](./adapters.md) for the registry and the spawn options. See
+[a durable agent kind](../../design/durable-agent-kind.md) for the parts not yet built: `pi`
+sessions on imp targets, auth profiles through a broker, and the transcript read from the store.
+
+## The pi host
+
+Each turn runs `atc pi-host`, a command of the atc binary, so the host always runs the daemon's own
+pi-durable version. The adapter passes the turn's options as one JSON line on stdin, and the
+session, the turn number, the turn token and the bridge socket in the environment. The host prints a
+`started` line with the root conversation's ID, `output` lines with each answer's text as it
+streams, and an `end` line that carries the turn's typed end. The host reads the streamed text from
+the partial answer that pi-durable commits while the model answers, and ends an answer's line once
+the whole answer is stored.
+
+The host submits each prompt with the request ID `<session>:<turn>`. pi-durable returns the first
+submission for a second admission of the same request ID, so a host that runs twice for one turn
+never answers its prompt twice. Before it submits, the host calls `resume()`, which carries on any
+run that a lost turn left, so the next turn finishes the cut work and then answers its own prompt.
+When the previous turn ended `stopped`, the host aborts that turn's run first, so a stop never
+resumes.
+
+A host that loses its storage connection, or whose hello the server refuses, prints no `end` and
+exits 1, and the daemon ends the turn `process_lost`. The host never ends such a turn itself,
+because pi-durable reads a call with no answer as an unknown outcome and closes the Harness. For an
+error that the store answers with, such as a failed read, see
+[the storage server](#the-storage-server).
+
+On the local target, the host runs on the daemon's machine, so it runs the entry's `apiKeyHelper`
+itself and hands its output to pi-ai as the model's provider's variable: `ANTHROPIC_OAUTH_TOKEN` for
+a subscription token, `ANTHROPIC_API_KEY` for another Anthropic key, and `OPENAI_API_KEY` for an
+OpenAI model. The key never reaches a file, and neither the key nor the turn token reaches a tool's
+command: the host takes both out of the environment its commands inherit. pi-durable starts each
+tool command in a process group of its own, so the host kills the commands still running before it
+exits, a stop's SIGTERM included.
+
+An entry can also name its broker's `auth` profiles, for the targets that reach a broker. The local
+target reaches none, so atc refuses an entry with `auth` and no `apiKeyHelper` with
+`auth_target_unsupported`.
+
+## Tools and the permission mode
+
+The host enables pi-durable's own `read`, `write`, `edit` and `bash` tools, and enforces the
+permission mode by the tools it enables: `plan` enables `read` alone, and `dontAsk` and
+`bypassPermissions` enable the turn's tools. The adapter refuses `default`, `acceptEdits` and `auto`
+with `unsupported_operation`, because pi never stops to ask a person. Keep the mode in the tool
+list, never in a `beforeTool` hook: pi-durable can call that hook twice for one execution, and once
+for two.
+
+The tools keep the replay declarations pi-durable ships. A call that a lost turn cut off runs again
+only when its tool declares `replay: "safe"`. For any other tool, the model reads an `interrupted`
+result and decides itself whether to run the call again, so a tool with an outside effect can repeat
+it.
+
+A turn with an `outputSchema` gets one more tool, `report_outcome`, whose parameters are the schema
+and whose call ends the run. A run that answers without calling it ends the turn `failed` with
+`agent_error`. The host lists the turn's skills in one prompt section that renders the same on every
+turn, so the provider's prompt cache holds.
+
+## Usage
+
+pi-durable keeps the conversation's usage totals per model in a `pi.usage` document, failed and
+aborted requests included. The host reads the totals before and after the turn and reports the
+difference, so a turn's usage covers the cut work a resumed run finished in that turn. A stop kills
+the host before it prints `end`, so the stopped request's tokens count on no turn.
+
+## The storage server
+
+The daemon keeps one SQLite file per session, at `pi/<session>/store.sqlite` in the state directory,
+opened through pi-durable's `SqliteStorage` over `bun:sqlite`. No process on a target opens the
+file. A forget deletes the session's `pi/<session>/` folder, which erases the conversation whole. A
+folder that fails to go is logged, and the forget still succeeds, as for the session's
+[state folder](../daemon/fleet-and-restore.md). The daemon closes a store that has had no connection
+for a while, and opens it again on the next hello.
+
+The host reaches its store over the daemon's reporter socket. The socket routes each connection by
+its first line, so a connection whose first line is the storage hello reaches the storage server,
+and any other reaches the hook reporters. Each later line is one part of a frame: a slice of a
+structured clone value in base64, cut short enough to pass the relay's line limit. Structured clone
+keeps `undefined`, bigints and byte arrays, which pi-durable's records hold and JSON loses.
+
+The daemon mints a token for each turn and passes it only in that turn's process environment. The
+storage server serves a connection only while its hello's turn number and token match the session's
+running turn, and checks again before each call. The daemon drops the token when it records the
+turn's end, before the process is gone. A host that outlived its turn therefore reaches no store:
+pi-durable commits a tool call's intent before the tool runs, and that commit fails on the closed
+connection. A second connection with the current token closes the first.
+
+The storage server answers only the methods of pi-durable's `Storage` interface, and answers any
+other name with an error. An error from the store keeps its name in the answer, so the host's client
+throws it as the same error, and pi-durable fails only that read. A hello from another pi-durable
+version gets `pi-storage-refused` with `version`, because the host and the store must read one
+record format.
+
+## Turn ends
+
+| What ends the turn                  | The turn's end                                              |
+| ----------------------------------- | ----------------------------------------------------------- |
+| the submission settles `done`       | `result`, with the answer and, with a schema, the outcome   |
+| the submission settles `unanswered` | `failed` with `agent_error`, and pi's failure in `detail`   |
+| the host exits with no `end`        | `failed` with `process_lost`; the next turn resumes the run |
+| a daemon restart                    | `failed` with `process_lost`; the next turn resumes the run |
+| a stop or a kill                    | `failed` with `stopped`                                     |
+
+The daemon keeps the failure of the session's last turn in memory, so the turn after a daemon
+restart resumes whatever run the store holds.

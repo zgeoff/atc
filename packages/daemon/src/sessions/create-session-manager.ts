@@ -48,6 +48,7 @@ import type { SessionSpawner, SpawnSessionOptions } from './create-session-spawn
 import { createSpawnRollback } from './create-spawn-rollback';
 import { planResumeCommand } from './plan-resume-command';
 import type { ResumeCommand } from './plan-resume-command';
+import { reopenSessionHeadless } from './reopen-session-headless';
 import type { Session } from './session';
 import type { MessageBridgeLaunch, SessionCallbacks } from './session-callbacks';
 import type { SessionChanges } from './session-changes';
@@ -179,6 +180,7 @@ export interface SessionManager {
   readonly writeFleet: () => Promise<void>;
 
   readonly yankHeadless: (id: SessionID) => Session | null;
+  readonly reopenHeadless: (id: SessionID) => void;
 
   readonly setupTurnHost: (session: Session) => Promise<TurnHost>;
 
@@ -518,6 +520,10 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
     writeFleet: () => fleet.writeFleet(),
 
     yankHeadless: (id) => yankSessionHeadless({ registry, fleet, callbacks }, id),
+
+    reopenHeadless: (id) => {
+      reopenSessionHeadless({ registry, fleet, callbacks }, id);
+    },
 
     setupTurnHost: (session) => setupTurnHost({ registry, harnesses, auth, callbacks }, session),
 

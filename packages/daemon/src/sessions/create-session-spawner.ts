@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AgentID } from '@atc/core';
 import { createStepTimer } from '@atc/core';
-import type { AgentAdapter, ExecutionProvider, SpawnOverrides } from '@atc/plugin-api';
+import type { SpawnOverrides } from '@atc/plugin-api';
 import { EffectRemainsError } from '@atc/plugin-api';
 import type { DeclaredScope } from '@atc/protocol';
 import type { AgentSessionID, GrantScope, JsonSchema, SessionID } from '@atcx/contract';
@@ -19,6 +19,7 @@ import type { SpawnRollback } from './create-spawn-rollback';
 import { decideSpawnGrant } from './decide-spawn-grant';
 import { mintSessionID } from './mint-session-id';
 import { pickSpawnName } from './pick-spawn-name';
+import { requireSpawnMode } from './require-spawn-mode';
 import { resolveRepoRoot } from './resolve-repo-root';
 import { runSpawnSteps } from './run-spawn-steps';
 import type { SpawnStepRunner, SpawnSteps } from './run-spawn-steps';
@@ -470,7 +471,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
         await authSetup.requireSharedBinding(hostKey, heldBinding);
       }
 
-      const refusal = adapter.findSpawnRefusal?.() ?? null;
+      const refusal = adapter.findSpawnRefusal?.(overrides) ?? null;
 
       if (refusal !== null) {
         throw refusal;
@@ -478,9 +479,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
 
       const mode = options.mode ?? 'pty';
 
-      if (mode === 'headless') {
-        requireHeadlessSpawn(agent, adapter, provider);
-      }
+      requireSpawnMode(mode, agent, adapter, provider);
 
       spawning.add(id);
 
@@ -535,26 +534,4 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
 
     spawning,
   };
-}
-
-function requireHeadlessSpawn(
-  agent: AgentID,
-  adapter: AgentAdapter,
-  provider: ExecutionProvider,
-): void {
-  if (adapter.headless === null) {
-    throw new AtcError(
-      'unsupported_operation',
-      `agent '${agent}' has no headless capability, so it runs only in a terminal; spawn it with mode 'pty'`,
-      { agent, problem: 'agent_not_headless' },
-    );
-  }
-
-  if (!provider.capabilities.headless || provider.startProcess === undefined) {
-    throw new AtcError(
-      'unsupported_operation',
-      `the ${provider.kind} execution provider runs no headless turn; spawn the session on a target that does, or with mode 'pty'`,
-      { provider: provider.kind, problem: 'target_not_headless' },
-    );
-  }
 }

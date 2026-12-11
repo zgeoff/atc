@@ -2,6 +2,7 @@ import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { InvalidGitTransports, TargetConfigError, WorkspaceCleanupConfig } from '@atc/config';
 import { parseRestoreBootTimeoutMs } from '@atc/config';
+import type { CurrentTurns } from '@atc/plugin-api';
 import type { EventMsg } from '@atc/protocol/wire';
 import type { StateStore } from '@atc/store';
 import type { SessionID } from '@atcx/contract';
@@ -113,6 +114,8 @@ export interface SessionServices {
   readonly catalog: SpawnCatalog;
   readonly restorer: FleetRestorer;
   readonly turns: SessionTurns;
+
+  readonly reconcileAuthBindings: () => Promise<boolean>;
 }
 
 const TAP_GRACE_MS = 15_000;
@@ -155,9 +158,6 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
   );
 
   manager.authBinder = authBinder;
-
-  // Reconciling calls each target's broker over the network, so startup does not wait for it.
-  void tryReconcileAuthBindings(authBinder, store, targetsByID, manager.log);
 
   const ledger = createIdempotencyLedger(
     store,
@@ -329,9 +329,26 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     },
   });
 
-  const reporter = startHookServer((hookEvent) => {
-    void hooks.applyHookEvent(hookEvent);
-  }, opts.reporterSocketPath);
+  const sessionStores = opts.sessionStores ?? [];
+
+  const currentTurns: CurrentTurns = {
+    isCurrent: (sessionID, turn, token) => {
+      const current = findRuntime(sessionID)?.currentTurn ?? null;
+
+      return current !== null && current.number === turn && current.token === token;
+    },
+  };
+
+  const reporter = startHookServer(
+    (hookEvent) => {
+      void hooks.applyHookEvent(hookEvent);
+    },
+    opts.reporterSocketPath,
+    (firstLine, relay) =>
+      sessionStores.some((sessionStore) =>
+        sessionStore.openConnection(firstLine, relay, currentTurns),
+      ),
+  );
 
   const spawns = createSpawnService({
     manager,
@@ -364,6 +381,7 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
       store,
       stateDir,
       removeDir,
+      sessionStores,
       settings: cleanupSettings,
     }),
   });
@@ -411,6 +429,8 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
   return {
     records,
     authBinder,
+    reconcileAuthBindings: () =>
+      tryReconcileAuthBindings(authBinder, store, targetsByID, manager.log),
     ledger,
     messages,
     hooks,

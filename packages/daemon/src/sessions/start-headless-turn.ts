@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { buildTarArchive, truncateDetail, truncateSummary } from '@atc/core';
 import type {
@@ -16,6 +17,7 @@ import { buildTurnEndEvent } from './build-turn-end-event';
 import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
 import type { TurnHost } from './setup-turn-host';
+import type { LaterTurns } from './types';
 
 interface StartHeadlessTurnOptions {
   readonly manager: SessionManager;
@@ -91,11 +93,20 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     { kind: 'started', number: options.number, prompt: options.prompt },
   );
 
+  const currentTurn = { number: options.number, token: randomUUID() };
+
+  // The turn's token stops working the moment its end is recorded, before its process is gone.
+  const releaseTurn = (): void => {
+    if (runtime.currentTurn === currentTurn) {
+      runtime.currentTurn = null;
+    }
+  };
+
   let turnProcess: ProcessHandle | null = null;
   let isClosed = false;
   let isQuiet = false;
   let isReset = false;
-  let isStopped = false;
+  let laterTurnsAfterStop: LaterTurns | null = null;
   const finished = Promise.withResolvers<void>();
 
   // The reader's first end, which the turn records once its process exits, so the turn's duration
@@ -110,6 +121,8 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
 
     isClosed = true;
 
+    releaseTurn();
+
     // A wall clock set back during the turn times it as 0 ms, never as a negative duration.
     const durationMs = Math.max(0, options.manager.clock.now() - startedAtMs);
     const keptTotals = totals ?? (isReset ? RESET_TOTALS : undefined);
@@ -123,9 +136,9 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       runtime.headlessRun = null;
     }
 
-    // A turn submitted after a stop, while the stopped process still ran, ends stopped too, so no
-    // turn starts beside the terminal that an adopt starts.
-    if (isStopped) {
+    // A turn submitted while the stopped process still ran ends stopped too when a terminal follows
+    // the stop, so no turn starts beside the terminal that an adopt starts.
+    if (laterTurnsAfterStop === 'end') {
       endQueuedTurns();
     }
 
@@ -140,7 +153,12 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   };
 
   const run = {
-    stop: () => {
+    stop: (laterTurns: LaterTurns) => {
+      // A kill stops the run twice, and the second stop would end a turn submitted since the first.
+      if (laterTurnsAfterStop !== null) {
+        return finished.promise;
+      }
+
       // The queued turns leave the queue first, so the running turn's end starts none of them.
       const queued = runtime.queuedTurns.splice(0);
 
@@ -151,7 +169,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       }
 
       isQuiet = true;
-      isStopped = true;
+      laterTurnsAfterStop = laterTurns;
       turnProcess?.kill();
 
       return finished.promise;
@@ -160,6 +178,8 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     abandon: () => {
       isClosed = true;
       isQuiet = true;
+
+      releaseTurn();
 
       if (runtime.headlessRun === run) {
         runtime.headlessRun = null;
@@ -198,8 +218,14 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
 
   runtime.headlessRun = run;
   runtime.headlessStarted = true;
+  runtime.currentTurn = currentTurn;
 
   const fields: Omit<TurnRequest, 'directory'> = {
+    session: options.sessionID,
+    turn: options.number,
+    turnToken: currentTurn.token,
+    previousFailure: runtime.lastTurnFailure,
+    bridgeSocket: options.reporterSocket,
     cwd: session.cwd,
     prompt: options.prompt,
     ...(session.agentSessionID === undefined ? {} : { resume: session.agentSessionID }),
@@ -387,6 +413,12 @@ function recordTurnEnd(
 
   if (totals !== undefined) {
     options.manager.updateTurn(options.sessionID, totals);
+  }
+
+  const runtime = options.findRuntime(options.sessionID);
+
+  if (runtime !== undefined) {
+    runtime.lastTurnFailure = end.kind === 'failed' ? end.reason : null;
   }
 
   const event = buildTurnEndEvent(end);

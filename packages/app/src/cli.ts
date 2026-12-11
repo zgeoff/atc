@@ -260,6 +260,12 @@ const ATC_CLI_IO: ATCCLIIO = {
 
     await mux.runRelayMux(socket);
   },
+  runPiHost: async () => {
+    const host = await import('@atc/harness-pi/host');
+    const code = await host.startPiHost();
+
+    process.exit(code);
+  },
   runNote: async (kind, options) => {
     const reporters = await import('@atc/reporters');
 

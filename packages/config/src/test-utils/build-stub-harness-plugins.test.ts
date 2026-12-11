@@ -2,11 +2,12 @@ import { expect, test } from 'bun:test';
 import { collectAgents } from '../index';
 import { buildStubHarnessPlugins } from './build-stub-harness-plugins';
 
-test('it builds stand-ins for claude, grok, and codex in that order', () => {
+test('it builds stand-ins for claude, grok, codex, and pi in that order', () => {
   expect(buildStubHarnessPlugins().map((plugin) => plugin.id)).toStrictEqual([
     'claude',
     'grok',
     'codex',
+    'pi',
   ]);
 });
 

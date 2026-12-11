@@ -5,6 +5,7 @@ import { parseConfig } from '@atc/config';
 import { getAgentEntry } from '@atc/config/test-utils/get-agent-entry';
 import { writeStubProgram } from '@atc/core/test-utils/write-stub-program';
 import { buildAgentEnvFilePath, buildHostFiles } from '@atc/plugin-api';
+import { buildMockTurnRequest } from '@atc/plugin-api/test-utils/build-mock-turn-request';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { updateEnv } from '@zgeoff/testing';
@@ -201,11 +202,13 @@ test("it plans a headless turn with the entry's binary, env, model and sandbox",
 
   const adapter = createCodexAdapter(getAgentEntry(config, 'codex'));
 
-  const plan = adapter.headless?.planTurn({
-    cwd: '/work/widgets',
-    directory: '/state/sessions/s1',
-    prompt: 'go',
-  });
+  const plan = adapter.headless?.planTurn(
+    buildMockTurnRequest({
+      cwd: '/work/widgets',
+      directory: '/state/sessions/s1',
+      prompt: 'go',
+    }),
+  );
 
   expect({ args: plan?.args.slice(5), env: plan?.env }).toStrictEqual({
     args: [
@@ -244,12 +247,14 @@ test("it plans a headless turn with the entry's profile and config overrides bef
 
   const adapter = createCodexAdapter(getAgentEntry(config, 'codex'));
 
-  const plan = adapter.headless?.planTurn({
-    cwd: '/work/widgets',
-    directory: '/state/sessions/s1',
-    prompt: 'go',
-    resume: toAgentSessionID('0c1d2e3f-4a5b-4c6d-8e9f-a0b1c2d3e4f5'),
-  });
+  const plan = adapter.headless?.planTurn(
+    buildMockTurnRequest({
+      cwd: '/work/widgets',
+      directory: '/state/sessions/s1',
+      prompt: 'go',
+      resume: toAgentSessionID('0c1d2e3f-4a5b-4c6d-8e9f-a0b1c2d3e4f5'),
+    }),
+  );
 
   expect(plan?.args.slice(5)).toStrictEqual([
     'codex',
@@ -273,11 +278,13 @@ test("it plans a headless turn that bypasses approvals and the sandbox when the 
   const config = parseConfig([CODEX_PLUGIN], { agents: { codex: { args: ['--yolo'] } } });
   const adapter = createCodexAdapter(getAgentEntry(config, 'codex'));
 
-  const plan = adapter.headless?.planTurn({
-    cwd: '/work/widgets',
-    directory: '/state/sessions/s1',
-    prompt: 'go',
-  });
+  const plan = adapter.headless?.planTurn(
+    buildMockTurnRequest({
+      cwd: '/work/widgets',
+      directory: '/state/sessions/s1',
+      prompt: 'go',
+    }),
+  );
 
   expect(plan?.args).toContain('--dangerously-bypass-approvals-and-sandbox');
 });
@@ -1334,30 +1341,32 @@ test("it plans a brokered guest's headless turn to seed the guest's Codex home w
 
   const adapter = createCodexAdapter(getAgentEntry(config, 'codex'), config);
 
-  const plan = adapter.headless?.planTurn({
-    cwd: '/work/widgets',
-    directory: '/work/sessions/s1',
-    prompt: 'go',
-    guest: {
-      atc: '/opt/atc',
+  const plan = adapter.headless?.planTurn(
+    buildMockTurnRequest({
+      cwd: '/work/widgets',
       directory: '/work/sessions/s1',
-      auth: {
-        revision: 2,
-        env: {},
-        profileEnv: {},
-        oauth: {
-          'codex-chatgpt': {
-            status: 'ready',
-            idClaims: {
-              'https://api.openai.com/auth': {
-                chatgpt_account_id: '5f0c1d7e-0000-4000-8000-00000000c0de',
+      prompt: 'go',
+      guest: {
+        atc: '/opt/atc',
+        directory: '/work/sessions/s1',
+        auth: {
+          revision: 2,
+          env: {},
+          profileEnv: {},
+          oauth: {
+            'codex-chatgpt': {
+              status: 'ready',
+              idClaims: {
+                'https://api.openai.com/auth': {
+                  chatgpt_account_id: '5f0c1d7e-0000-4000-8000-00000000c0de',
+                },
               },
             },
           },
         },
       },
-    },
-  });
+    }),
+  );
 
   expect({
     bin: plan?.bin,

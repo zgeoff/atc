@@ -6,7 +6,7 @@ import type {
   WorkspaceCleanupConfig,
 } from '@atc/config';
 import type { AgentID } from '@atc/core';
-import type { AgentAdapter, SourceProvider } from '@atc/plugin-api';
+import type { AgentAdapter, SessionStore, SourceProvider } from '@atc/plugin-api';
 import type { SessionID } from '@atcx/contract';
 import type { Clock } from '@zgeoff/std';
 import type { ExecutionTarget } from './fleet/build-execution-targets';
@@ -23,6 +23,9 @@ export interface DaemonOptions {
   readonly adapter?: AgentAdapter | null;
 
   readonly adapters?: readonly AgentAdapter[];
+
+  // The stores a headless turn's process reaches over the session bridge, such as pi's.
+  readonly sessionStores?: readonly SessionStore[];
 
   readonly defaultAgent?: AgentID;
 

@@ -8,7 +8,7 @@ const SOCKET_OPENERS: ReadonlyMap<string, string> = new Map([
   ['packages/client/src/connection/open-daemon-connection.ts', 'the client itself'],
   ['packages/app/src/events/run-events.ts', 'the events socket, which carries lines, not calls'],
   ['packages/reporters/src/send-report.ts', 'the reporter socket'],
-  ['packages/protocol/src/session/open-bridge-socket.ts', 'the bridge socket of a session'],
+  ['packages/protocol/src/session/open-bridge-line-socket.ts', 'the bridge socket of a session'],
   ['packages/execution/docker/src/engine/open-hijacked-stream.ts', 'the Docker engine'],
 ]);
 

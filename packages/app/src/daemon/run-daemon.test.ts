@@ -22,6 +22,10 @@ import { buildRecordedClaudeStream } from '@atc/harness-claude/test-utils/build-
 import { createCodexAdapter } from '@atc/harness-codex';
 import { buildRecordedCodexStream } from '@atc/harness-codex/test-utils/build-recorded-codex-stream';
 import { createGrokAdapter } from '@atc/harness-grok';
+import { createPiAdapter } from '@atc/harness-pi';
+import { createPiSessionStore } from '@atc/harness-pi/store';
+import { createStubPiHost } from '@atc/harness-pi/test-utils/create-stub-pi-host';
+import type { StubPiStep } from '@atc/harness-pi/test-utils/create-stub-pi-host';
 import type { AgentAdapter } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
@@ -225,6 +229,62 @@ function setupTest() {
         waitForTurn: headless.waitForTurn,
         scheduler,
         spawnTerminal,
+      };
+    },
+
+    // A daemon whose pi agent runs a stand-in pi host, with a scripted model, against the store
+    // the daemon serves for each session.
+    startPiDaemon: async (turns: Readonly<Record<number, readonly StubPiStep[]>>) => {
+      const stateDir = createTempDir('atc-pi-state-').path;
+      const host = createStubPiHost(stateDir, turns);
+      const store = createPiSessionStore({ stateDir, idleMs: 60_000 });
+
+      const daemon = await startTestDaemon({
+        prefix: 'atc-pi-',
+        options: () => ({
+          adapter: createPiAdapter(
+            buildMockAgentEntry({
+              id: 'pi',
+              kind: 'pi',
+              args: [...host.args],
+              model: 'anthropic/claude-test',
+              apiKeyHelper: "printf 'sk-ant-api03-%s' helper-key",
+            }),
+            host.atcArgv,
+          ),
+          sessionStores: [store],
+        }),
+      });
+
+      const readTurn = (session: string, turn: number) =>
+        waitFor(async () => {
+          const answer = await daemon.client.sendRequest('session.get', { session, turn });
+
+          expect(getRecord(answer, 'turn')['state']).toBe('ended');
+
+          return getRecord(answer, 'turn')['end'];
+        });
+
+      return {
+        daemon,
+        getStoreFolder: (session: string) => join(stateDir, 'pi', session),
+        spawn: async (prompt: string) => {
+          const spawned = await daemon.client.sendRequest('session.spawn', {
+            cwd: daemon.directory,
+            agent: 'pi',
+            mode: 'headless',
+            prompt,
+          });
+
+          return getString(getRecord(spawned, 'session'), 'id');
+        },
+        submit: (session: string, text: string) =>
+          daemon.client.sendRequest('session.submit', { session, text }),
+        readTurn,
+        waitForHang: (turn: number) =>
+          waitFor(() => {
+            expect(host.probeHang(turn)).toBeTrue();
+          }),
       };
     },
   };
@@ -3512,4 +3572,145 @@ test('it refuses a Codex spawn that sets tools as an unsupported operation', asy
   });
 
   expect(spawned).rejects.toMatchObject({ code: 'unsupported_operation' });
+});
+
+test('it runs a pi turn on the local target to a result with its usage', async () => {
+  const ctx = await setupTest().startPiDaemon({ 1: [{ text: 'The parser test passes.' }] });
+  const session = await ctx.spawn('Fix the parser test.');
+  const end = await ctx.readTurn(session, 1);
+
+  expect(end).toStrictEqual({
+    kind: 'result',
+    result: 'The parser test passes.',
+    output: null,
+    usage: {
+      inputTokens: expect.any(Number),
+      outputTokens: expect.any(Number),
+      cacheReadTokens: expect.any(Number),
+      cacheWriteTokens: expect.any(Number),
+      costUsd: expect.any(Number),
+      turns: 1,
+      durationMs: expect.any(Number),
+      models: { 'anthropic/claude-test': expect.any(Object) },
+    },
+  });
+});
+
+test('it carries on a pi run whose host died mid-run on the next turn, from its last commit', async () => {
+  const ctx = await setupTest().startPiDaemon({
+    1: [{ tool: 'bash', args: { command: 'echo written >> notes.txt' } }, { exit: 1 }],
+    2: [{ text: 'The notes are written.' }, { text: 'The notes hold one line.' }],
+  });
+
+  const session = await ctx.spawn('Write the notes.');
+  const cut = await ctx.readTurn(session, 1);
+
+  await ctx.submit(session, 'Count the lines of the notes.');
+
+  const next = await ctx.readTurn(session, 2);
+
+  expect({
+    cut,
+    next,
+    notes: readFileSync(join(ctx.daemon.directory, 'notes.txt'), 'utf8'),
+  }).toStrictEqual({
+    cut: expect.objectContaining({ kind: 'failed', reason: 'process_lost' }),
+    next: expect.objectContaining({ kind: 'result', result: 'The notes hold one line.' }),
+    notes: 'written\n',
+  });
+});
+
+test('it ends a pi turn that a stop cuts as stopped', async () => {
+  const ctx = await setupTest().startPiDaemon({ 1: [{ hang: true }] });
+  const session = await ctx.spawn('Write the notes.');
+
+  await ctx.waitForHang(1);
+  await ctx.daemon.client.sendRequest('session.kill', { session, stopOnly: true });
+
+  const end = await ctx.readTurn(session, 1);
+
+  expect(end).toStrictEqual({
+    kind: 'failed',
+    reason: 'stopped',
+    detail: 'the turn was stopped',
+    usage: null,
+  });
+});
+
+test('it runs the next pi turn after a stop, which aborts the run the stop cut', async () => {
+  const ctx = await setupTest().startPiDaemon({
+    1: [{ hang: true }],
+    2: [{ text: 'The notes are counted.' }],
+  });
+
+  const session = await ctx.spawn('Write the notes.');
+
+  await ctx.waitForHang(1);
+  await ctx.daemon.client.sendRequest('session.kill', { session, stopOnly: true });
+  await ctx.readTurn(session, 1);
+  await ctx.submit(session, 'Count the notes.');
+
+  const next = await ctx.readTurn(session, 2);
+
+  expect(next).toStrictEqual(
+    expect.objectContaining({ kind: 'result', result: 'The notes are counted.' }),
+  );
+});
+
+test("it deletes a pi session's store folder when a kill forgets the session", async () => {
+  const ctx = await setupTest().startPiDaemon({ 1: [{ text: 'Done.' }] });
+  const session = await ctx.spawn('Write the notes.');
+
+  await ctx.readTurn(session, 1);
+  await ctx.daemon.client.sendRequest('session.kill', { session });
+
+  await waitFor(() => {
+    expect(existsSync(ctx.getStoreFolder(session))).toBeFalse();
+  });
+});
+
+test("it ends a pi tool's running command when a stop ends the turn", async () => {
+  const ctx = await setupTest().startPiDaemon({
+    1: [{ tool: 'bash', args: { command: 'echo $$ > command.pid; exec sleep 30' } }],
+  });
+
+  const session = await ctx.spawn('Wait for the build.');
+
+  const pidPath = join(ctx.daemon.directory, 'command.pid');
+
+  await waitFor(() => {
+    expect(readFileSync(pidPath, 'utf8')).toEndWith('\n');
+  });
+
+  const pid = readFileSync(pidPath, 'utf8').trim();
+
+  await ctx.daemon.client.sendRequest('session.kill', { session, stopOnly: true });
+  await ctx.readTurn(session, 1);
+
+  await waitFor(async () => {
+    const ps = Bun.spawn(['ps', '-o', 'stat=', '-p', pid], { stdout: 'pipe' });
+
+    const output = await new Response(ps.stdout).text();
+
+    const listed = output.trim();
+
+    expect(listed === '' || listed.startsWith('Z')).toBeTrue();
+  });
+});
+
+test("it keeps the turn's token and the helper's key out of a pi tool's commands", async () => {
+  const ctx = await setupTest().startPiDaemon({
+    1: [{ tool: 'bash', args: { command: 'env > command.env' } }, { text: 'Listed.' }],
+  });
+
+  const session = await ctx.spawn('List the environment.');
+
+  await ctx.readTurn(session, 1);
+
+  const listed = readFileSync(join(ctx.daemon.directory, 'command.env'), 'utf8');
+
+  expect({
+    token: listed.includes('ATC_PI_TOKEN='),
+    key: listed.includes('sk-ant-api03-helper-key'),
+  }).toStrictEqual({ token: false, key: false });
 });

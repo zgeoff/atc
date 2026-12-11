@@ -1,4 +1,4 @@
-import { createLineDecoder } from '../wire/create-line-decoder';
+import { openBridgeLineSocket } from './open-bridge-line-socket';
 
 export interface BridgeSocket {
   readonly writeLine: (value: Readonly<Record<string, unknown>>) => void;
@@ -7,56 +7,25 @@ export interface BridgeSocket {
   readonly closed: Promise<void>;
 }
 
+// A session bridge connection that carries one JSON object per line, and skips any other line.
 export async function openBridgeSocket(
   path: string,
   onLine: (line: Readonly<Record<string, unknown>>) => void,
 ): Promise<BridgeSocket> {
-  const encoder = new TextEncoder();
+  const socket = await openBridgeLineSocket(path, (line) => {
+    const parsed = parseLine(line);
 
-  const decoder = createLineDecoder();
-  const closed = Promise.withResolvers<void>();
-
-  let unsent = new Uint8Array(0);
-
-  const socket = await Bun.connect({
-    unix: path,
-    socket: {
-      data(_socket, buf) {
-        for (const line of decoder.splitChunk(buf)) {
-          const parsed = parseLine(line);
-
-          if (parsed !== null) {
-            onLine(parsed);
-          }
-        }
-      },
-      drain(bridgeSocket) {
-        unsent = unsent.subarray(bridgeSocket.write(unsent));
-      },
-      close() {
-        closed.resolve();
-      },
-      error() {
-        closed.resolve();
-      },
-    },
+    if (parsed !== null) {
+      onLine(parsed);
+    }
   });
 
   return {
     writeLine: (value) => {
-      const bytes = encoder.encode(`${JSON.stringify(value)}\n`);
-
-      const joined = new Uint8Array(unsent.length + bytes.length);
-
-      joined.set(unsent, 0);
-      joined.set(bytes, unsent.length);
-
-      unsent = joined.subarray(socket.write(joined));
+      socket.writeLine(JSON.stringify(value));
     },
-    end: () => {
-      socket.end();
-    },
-    closed: closed.promise,
+    end: socket.end,
+    closed: socket.closed,
   };
 }
 

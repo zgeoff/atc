@@ -2,7 +2,7 @@ import type { AgentID } from '@atc/core';
 import type { GatewayAuth, PluginDefinition } from '@atc/plugin-api';
 import type { PermissionMode } from '@atcx/contract';
 
-export type AgentKind = 'claude' | 'codex' | 'grok';
+export type AgentKind = 'claude' | 'codex' | 'grok' | 'pi';
 
 export interface ClaudeMCPServer {
   readonly name: string;

@@ -225,7 +225,10 @@ test('it completes an interrupted spawn whose session reached the fleet and repl
 });
 
 test('it refuses a keyed spawn whose agent fails to start as internal', async () => {
-  const planSpawn = mock<AgentAdapter['planSpawn']>(() => ({ bin: 'sleep', args: ['30'] }));
+  const planSpawn = mock<NonNullable<AgentAdapter['planSpawn']>>(() => ({
+    bin: 'sleep',
+    args: ['30'],
+  }));
 
   planSpawn.mockImplementationOnce(() => {
     throw new Error('no binary');
@@ -246,7 +249,10 @@ test('it refuses a keyed spawn whose agent fails to start as internal', async ()
 });
 
 test('it drops the claim of a spawn that failed to start so a retry spawns', async () => {
-  const planSpawn = mock<AgentAdapter['planSpawn']>(() => ({ bin: 'sleep', args: ['30'] }));
+  const planSpawn = mock<NonNullable<AgentAdapter['planSpawn']>>(() => ({
+    bin: 'sleep',
+    args: ['30'],
+  }));
 
   planSpawn.mockImplementationOnce(() => {
     throw new Error('no binary');
@@ -495,7 +501,11 @@ test('it answers outcome_unknown with the session id when the fleet write after 
 });
 
 test('it keeps the key as outcome_unknown when the fleet write after a successful spawn fails, so a retry spawns nothing', async () => {
-  const planSpawn = mock<AgentAdapter['planSpawn']>(() => ({ bin: 'sleep', args: ['30'] }));
+  const planSpawn = mock<NonNullable<AgentAdapter['planSpawn']>>(() => ({
+    bin: 'sleep',
+    args: ['30'],
+  }));
+
   const ctx = setupTest();
 
   const daemon = await ctx.startDaemon(buildMockAgentAdapter({ planSpawn }));
@@ -576,7 +586,11 @@ test('it answers outcome_unknown with the session id when completing the key fai
 });
 
 test('it keeps the key in progress when completing it fails, so a retry spawns nothing', async () => {
-  const planSpawn = mock<AgentAdapter['planSpawn']>(() => ({ bin: 'sleep', args: ['30'] }));
+  const planSpawn = mock<NonNullable<AgentAdapter['planSpawn']>>(() => ({
+    bin: 'sleep',
+    args: ['30'],
+  }));
+
   const ctx = setupTest();
 
   const daemon = await ctx.startDaemon(buildMockAgentAdapter({ planSpawn }));
@@ -661,7 +675,11 @@ test('it answers outcome_unknown with the session id when the fleet write and th
 });
 
 test('it keeps the key in progress when the fleet write and the key update both fail after a successful spawn, so a retry spawns nothing', async () => {
-  const planSpawn = mock<AgentAdapter['planSpawn']>(() => ({ bin: 'sleep', args: ['30'] }));
+  const planSpawn = mock<NonNullable<AgentAdapter['planSpawn']>>(() => ({
+    bin: 'sleep',
+    args: ['30'],
+  }));
+
   const ctx = setupTest();
 
   const daemon = await ctx.startDaemon(buildMockAgentAdapter({ planSpawn }));

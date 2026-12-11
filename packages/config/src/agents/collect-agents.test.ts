@@ -387,7 +387,7 @@ test('it refuses an entry with no kind on a custom id and reports it alone', () 
         env: {},
       },
     ],
-    errors: ['agents.fast: kind is required for an id other than claude, codex, or grok'],
+    errors: ['agents.fast: kind is required for an id other than claude, codex, grok, or pi'],
   });
 });
 
@@ -410,7 +410,7 @@ test('it refuses an entry with an unknown kind and reports it alone', () => {
         env: {},
       },
     ],
-    errors: ['agents.fast: kind must be claude, codex, or grok'],
+    errors: ['agents.fast: kind must be claude, codex, grok, or pi'],
   });
 });
 
@@ -418,7 +418,7 @@ test('it lists two plugin ids without a comma in the kind problem', () => {
   const result = collectAgents(
     { fast: { kind: 'vim' } },
     new Map(),
-    buildStubHarnessPlugins().filter((plugin) => plugin.id !== 'codex'),
+    buildStubHarnessPlugins().filter((plugin) => plugin.id === 'claude' || plugin.id === 'grok'),
   );
 
   expect(result).toStrictEqual({

@@ -27,6 +27,7 @@ test('it declares an agents result whose kind can be any string an adapter decla
         brokerRequired: false,
         capabilities: {
           spawn: true,
+          headless: false,
           readTranscript: false,
           message: false,
           attach: true,
@@ -94,6 +95,7 @@ test('it rejects an agents result whose installed flag is not a boolean', () => 
         brokerRequired: false,
         capabilities: {
           spawn: true,
+          headless: false,
           readTranscript: false,
           message: false,
           attach: true,

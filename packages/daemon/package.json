@@ -27,13 +27,13 @@
     "@xterm/headless": "catalog:",
     "@zgeoff/std": "catalog:",
     "lru-cache": "catalog:",
+    "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "xstate": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@faker-js/faker": "catalog:",
-    "@zgeoff/testing": "catalog:",
-    "tiny-invariant": "catalog:"
+    "@zgeoff/testing": "catalog:"
   }
 }
