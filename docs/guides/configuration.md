@@ -72,15 +72,16 @@ reserved value falls back to the default.
 
 ## Keymap
 
-`keymap` picks the keys of every text field in the TUI, of the picker's lists, and of the session
-list. With `"vim"`, the default, a field starts in insert mode, and `Esc` moves it to normal mode,
-where the vim motions, operators and `u` work. A value other than `"vim"` or `"standard"` leaves the
-TUI on `"vim"`, and the daemon logs the problem at start-up. Restart `atc` after you change the
-setting.
+Set `keymap` to pick the keys of every text field in the TUI, of the picker's lists, and of the
+session list. With `"vim"`, the default, a field starts in insert mode, and `Esc` moves it to normal
+mode, where the vim motions, operators and `u` work. A value other than `"vim"` or `"standard"`
+leaves the TUI on `"vim"`, and the daemon logs the problem at start-up. Restart `atc` after you
+change the setting.
 
 With `"vim"`, `Esc` on a picker step takes two presses to go back: the first leaves insert mode, and
 the hint then starts with `NORMAL`. Set `"keymap": "standard"` for readline keys and one press per
-step. The [using atc guide](./using-atc.md#vim-keys-in-a-text-field) lists the keys of each keymap.
+step. For the keys of each keymap, see the
+[using atc guide](./using-atc.md#vim-keys-in-a-text-field).
 
 ## Fleet restore
 

@@ -36,12 +36,12 @@ Each text field of the picker, such as the name or the first prompt, takes these
 
 A word ends at a space or a `/`, so `Ctrl-W` on `~/repos/atc/` leaves `~/repos/`.
 
-The [`keymap` setting](./configuration.md) picks how `Esc` and the other keys work. With
-`"keymap": "standard"`, the keys above are all a field takes, and `Esc` goes back a step. With the
-default, `"keymap": "vim"`, a field starts in insert mode, which takes the keys above except `Esc`.
-`Esc` moves the field to normal mode, where keys such as `Ctrl-U` act as
-[Vim keys in a text field](#vim-keys-in-a-text-field) describes. Set `"keymap": "standard"` to keep
-one `Esc` per step.
+Use the [`keymap` setting](./configuration.md#keymap) to pick how `Esc` and the other keys work.
+With `"keymap": "standard"`, the keys above are all a field takes, and `Esc` goes back a step. With
+the default, `"keymap": "vim"`, a field starts in insert mode, which takes the keys above except
+`Esc`. `Esc` moves the field to normal mode. For what `Ctrl-U` and the other keys do there, see
+[Vim keys in a text field](#vim-keys-in-a-text-field). Set `"keymap": "standard"` to keep one `Esc`
+per step.
 
 The agent picker lists each agent that some target can start, either because the daemon finds its
 binary or because a remote target runs it. The picker opens only when it lists more than one agent.
@@ -89,14 +89,14 @@ sources read typed text.
 
 ### Vim keys in a text field
 
-A text field in insert mode types text. Press `Esc` to enter normal mode, which steps the cursor
-back one character and shows `NORMAL ·` at the start of the hint line. In normal mode, `Esc` does
-what it does under `standard`: it goes back a step, or cancels the picker. `Enter` submits in both
-modes. A key that names no command does nothing.
+In insert mode, you type text into the field. Press `Esc` to enter normal mode, which steps the
+cursor back one character and shows `NORMAL ·` at the start of the hint line. In normal mode, `Esc`
+goes back a step or cancels the picker, as it does under `standard`. `Enter` submits in both modes.
+A key with no command does nothing.
 
-Normal mode takes a count before most keys, so `3w` moves three words and `2dw` deletes two. A count
-may also come after an operator: `d3w`. A count before `i`, `a`, `I` or `A` types the text you enter
-that many times, unless you move the caret with an arrow key before `Esc`. A count before `.`
+In normal mode, type a count before most keys: `3w` moves three words, and `2dw` deletes two. A
+count may also come after an operator: `d3w`. A count before `i`, `a`, `I` or `A` types the text you
+enter that many times, unless you move the caret with an arrow key before `Esc`. A count before `.`
 replaces the count of the change it repeats. A counted insert or a paste adds whole copies only
 while the field stays within 100,000 characters.
 
@@ -123,13 +123,12 @@ while the field stays within 100,000 characters.
 | `.`                       | repeat the last change, including the text you typed in insert mode     |
 
 Each field has its own register, which `d`, `c`, `x`, `s` and `y` fill. A word in `w`, `b` and `e`
-is a run of letters, digits and underscores, or a run of other punctuation. Insert mode keeps the
-rule above, where a space or `/` ends a word. One `u` undoes one change made in normal mode, or one
-visit to insert mode. A text field has no visual mode, named registers, marks, macros or `:`
-commands.
+is a run of letters, digits and underscores, or a run of other punctuation. In insert mode, a space
+or a `/` still ends a word, as above. One `u` undoes one change made in normal mode, or one visit to
+insert mode. A text field has no visual mode, named registers, marks, macros or `:` commands.
 
-On a step with a list, such as the directory list or the target step, normal mode takes these keys.
-Insert mode filters the directory list as you type, and the target step takes no text:
+In insert mode, the text you type filters the directory list, and the target step takes no text. In
+normal mode, a step with a list, such as the directory list or the target step, takes these keys:
 
 | Key                | Action                                      |
 | ------------------ | ------------------------------------------- |
@@ -175,9 +174,9 @@ you sort to the top:
 | `q`          | quit the client; sessions keep running                        |
 | `?`          | show help with every other key                                |
 
-With `"keymap": "vim"`, which is the default, the list also takes `G` to select the last row, and
-`Ctrl-D` and `Ctrl-U` to move the selection half the session rows the list shows. It has no `gg`,
-because `g` cycles the grouping. The filter you open with `/` takes text only: `Esc` closes it.
+With `"keymap": "vim"`, the default, press `G` to select the last row, and `Ctrl-D` or `Ctrl-U` to
+move the selection by half the session rows the list shows. The list has no `gg`, because `g` cycles
+the grouping. The filter you open with `/` takes text only: `Esc` closes it.
 
 Each row shows, after its mark, the session's name, its place, its repository, its agent, its
 message (the last status the agent reported) and how long it has been in its state. A place is the
