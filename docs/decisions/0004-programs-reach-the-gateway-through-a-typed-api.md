@@ -14,11 +14,13 @@ interfaces, the same fleet router runs each operation and applies its permission
 - Use the published contract to catch calls with the wrong procedure or fields at build time.
 - In a program, you can use service tokens, identify the host daemon from the session ID, and read
   one event stream across the fleet.
+- The MCP tools shared one caller interface, so they could delegate to the router and keep shaping
+  replies for models.
 
 ## Rejected alternatives
 
-| Option                                       | Why not                                                                             |
-| -------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Use MCP alone.                               | Programs have to unpack tool results shaped for models.                             |
-| Connect directly to each daemon over TCP.    | Programs have to manage access to each daemon and combine events themselves.        |
-| Give the typed API its own fleet operations. | Maintainers have to keep two sets of operation rules and permission checks in sync. |
+| Option                                       | Why not                                                                                                        |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Use MCP alone.                               | Programs would unpack tool results, poll for events, and discover version mismatches at runtime.               |
+| Connect directly to each daemon over TCP.    | Programs would manage access per daemon, merge events, and lose gateway-issued session IDs and service tokens. |
+| Give the typed API its own fleet operations. | Maintainers have to keep two sets of operation rules and permission checks in sync.                            |
