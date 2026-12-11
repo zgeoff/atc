@@ -1269,7 +1269,7 @@ test('it lists the fleet tools', async () => {
                             "type": "boolean",
                           },
                           "readTranscript": {
-                            "description": "atc_transcript_read can read the agent's conversation log",
+                            "description": "atc_transcript_read can read the agent's conversation log with detail summary, the default; false for an agent such as pi or Codex that takes only detail full",
                             "type": "boolean",
                           },
                           "screen": {
@@ -1996,7 +1996,7 @@ test('it lists the fleet tools', async () => {
               "openWorldHint": false,
               "readOnlyHint": true,
             },
-            "description": "Read a session's conversation log a page at a time, oldest first. Detail summary, the default, returns user and assistant messages with tool uses summarised, for Claude and Claude-compatible agents only. Detail full needs the transcript scope and returns every message whole, with each tool use and its full input, each tool result, the thinking and the content of each edit or write, for every agent whose log atc can find, and for pi from the store the daemon keeps for the session, which reads while the session's target is asleep or gone; a subagent's conversation comes in the same read, and each row names its thread. A secret that the agent read or printed is in a full read. Pass the returned cursor to continue; more is true when the page stopped at limit or at its size cap, even when the log ends there, so a page with no rows ends the read. A summary cursor from before the session moved to a new log file reads the new log from its start, and a summary read skips a line over 1 MiB. A full read returns such a line as an omitted part, and a part too long for one response is cut and the row says truncated; for an agent with log files, atc_session_export holds the whole log. A pi answer that a lost turn cut off also says truncated, and the full answer follows as its own row. Other agents return unsupported, a session out of your reach returns no_such_session, and a cursor from another caller, another session or another daemon returns bad_args.",
+            "description": "Read a session's conversation log a page at a time, oldest first. Detail summary, the default, returns user and assistant messages with tool uses summarised, for Claude and Claude-compatible agents only. Detail full needs the transcript scope and returns every message whole, with each tool use and its full input, each tool result, the thinking and the content of each edit or write, for every agent whose log atc can find, and for pi from the store the daemon keeps for the session, which reads while the session's target is asleep or gone; a subagent's conversation comes in the same read, and each row names its thread. A secret that the agent read or printed is in a full read. Pass the returned cursor to continue; for pi, more is true when rows remain; for an agent with log files, more is true when the page stopped at limit or at its size cap, even when the log ends there, so a page with no rows also ends the read. A summary cursor from before the session moved to a new log file reads the new log from its start, and a summary read skips a line over 1 MiB. A full read returns such a line as an omitted part, and for pi each image too, and a part too long for one response is cut and the row says truncated; for an agent with log files, atc_session_export holds the whole log. A pi answer that a lost turn cut off also says truncated; the answer of the request's next try, when one finished, follows as its own row. Other agents return unsupported, a session out of your reach returns no_such_session, and a cursor from another caller, another session or another daemon returns bad_args.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -2037,7 +2037,7 @@ test('it lists the fleet tools', async () => {
                   "type": "string",
                 },
                 "more": {
-                  "description": "true when the page stopped at limit or at its size cap, even when the log ends there; false at the end of the log",
+                  "description": "for pi, true when rows remain and false otherwise; for an agent with log files, true when the page stopped at limit or at its size cap, even when the log ends there, and false when the page reached the end of the log first",
                   "type": "boolean",
                 },
                 "rows": {
@@ -2052,7 +2052,7 @@ test('it lists the fleet tools', async () => {
                         ],
                       },
                       "blocks": {
-                        "description": "full detail only, in place of text and tools: the row's parts in order, each with a type of text, thinking, tool_use (id, name, input as JSON text), tool_result (toolUseID, text, isError) or omitted (bytes, for a log line too long to return)",
+                        "description": "full detail only, in place of text and tools: the row's parts in order, each with a type of text, thinking, tool_use (id, name, input as JSON text), tool_result (toolUseID, text, isError) or omitted (bytes, for a log line too long to return or a pi image)",
                         "type": "array",
                       },
                       "role": {

@@ -93,10 +93,10 @@ result. It gives no row for pi-durable's other entries, such as a system prompt 
 compaction summary.
 
 A turn lost while the model streamed its answer leaves the part of the answer that pi-durable had
-stored. The next turn sends the request again, so the transcript holds the cut answer, marked
-`truncated`, and then the answer of the next try. After four lost tries the run ends `interrupted`,
-and no answer follows the cut one. A session that has run no turn yet reads as an empty page. An
-image in a prompt or a tool result reads as an `omitted` part that names its size.
+stored. The transcript holds the cut answer, marked `truncated`. When a later try of the request
+finishes, its answer follows as its own row. After the fourth lost try the run ends `interrupted`
+without another try, and no answer follows the cut one. A session that has run no turn yet reads as
+an empty page. An image in a prompt or a tool result reads as an `omitted` part that names its size.
 
 A `pi` session has no log files, so `session.export` answers `unsupported` for it, and the summary
 transcript read refuses it as it does for every agent but Claude.
