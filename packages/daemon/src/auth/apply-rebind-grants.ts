@@ -1,10 +1,10 @@
-import type { BrokerGrant, CredentialBroker } from '@atc/plugin-api';
+import type { CredentialBroker } from '@atc/plugin-api';
 import type { RuntimeAuthBinding } from '@atc/store';
 import { AtcError } from '@atcx/contract/light';
 import { match } from 'ts-pattern';
 import type { AuthBinding } from './build-auth-binding';
-import { isScopedBinding } from './is-scoped-binding';
 import { planRebindGrants } from './plan-rebind-grants';
+import { readHeldGrants } from './read-held-grants';
 import type { RuntimeAuthLedger } from './runtime-auth-ledger';
 import { tryRevokeGrant } from './try-revoke-grant';
 
@@ -81,20 +81,4 @@ export async function applyRebindGrants(
       })
       .exhaustive();
   }
-}
-
-// Only a scoped binding passed the broker's grant scope check, and a broker without that feature
-// answers no scope for a grant.
-async function readHeldGrants(
-  host: CredentialBroker,
-  hostName: string,
-  binding: AuthBinding,
-): Promise<readonly BrokerGrant[]> {
-  if (isScopedBinding(binding)) {
-    return host.readGrantDetails(hostName);
-  }
-
-  const names = await host.readGrants(hostName);
-
-  return names.map((secret) => ({ secret, scope: null, isFiltered: false }));
 }

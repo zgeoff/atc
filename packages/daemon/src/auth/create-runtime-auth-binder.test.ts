@@ -4014,3 +4014,81 @@ test('it rebinds a host bound to no github-app secret on a broker without grant 
   expect(revision).toBe(2);
   expect(grants).toStrictEqual(['glm', 'judge']);
 });
+
+test('it refuses a launch on a host that holds a github-app grant under another scope than its binding', async () => {
+  const ctx = await setupTest();
+
+  await ctx.createScopedHost(['widgets']);
+  await ctx.host.createGrant('atc-s1', 'gh-build', { kind: 'github-app', repositories: 'all' });
+
+  const verified = ctx.binder.verifyBinding(
+    ctx.host,
+    toSessionID('s1'),
+    buildMockAuthBinding({
+      profiles: ['github-build'],
+      secrets: [
+        {
+          secret: 'gh-build',
+          kind: 'github-app',
+          rules: [],
+          scope: { kind: 'github-app', repositories: ['widgets'] },
+        },
+      ],
+      hash: 'h1',
+    }),
+  );
+
+  expect(verified).rejects.toMatchObject({
+    code: 'auth_grants_mismatch',
+    data: { host: 's1', rescoped: ['gh-build'] },
+  });
+});
+
+test('it puts back the scope of a github-app grant a failed rebind widened', async () => {
+  const ctx = await setupTest();
+
+  await ctx.createScopedHost(['widgets']);
+
+  ctx.host.setIdentity({
+    name: 'atc-runtime',
+    scope: 'manage',
+    hosts: ['atc-*'],
+    grantable: ['gh-build', 'zeta'],
+  });
+
+  // Recreated after the token was made, so the token's list no longer covers it and the VM host
+  // refuses its grant.
+  ctx.host.createSecret('zeta', 'custom', []);
+  ctx.host.removeSecret('zeta');
+  ctx.host.createSecret('zeta', 'custom', []);
+
+  await ctx.binder
+    .updateBinding(
+      ctx.host,
+      toSessionID('s1'),
+      buildMockAuthBinding({
+        profiles: ['github-build', 'zeta'],
+        secrets: [
+          {
+            secret: 'gh-build',
+            kind: 'github-app',
+            rules: [],
+            scope: { kind: 'github-app', repositories: 'all' },
+          },
+          { secret: 'zeta', kind: 'custom', rules: [] },
+        ],
+        hash: 'h2',
+      }),
+    )
+    .catch(() => null);
+
+  const grants = await ctx.host.readGrantDetails('atc-s1');
+
+  expect(grants).toStrictEqual([
+    {
+      secret: 'gh-build',
+      scope: { kind: 'github-app', repositories: ['widgets'] },
+      isFiltered: false,
+    },
+  ]);
+});
