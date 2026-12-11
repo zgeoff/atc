@@ -59,8 +59,7 @@ for await (const item of await fleet.events.stream({})) {
 }
 ```
 
-Find examples of socket discovery, direct connections and error handling in the
-[TypeScript guide](../../docs/guides/typescript.md#client).
+See [how `connect` uses `readDaemonSocketPaths` and `openDaemonConnection`](./src/connect.ts).
 
 ## Features
 

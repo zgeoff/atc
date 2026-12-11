@@ -50,7 +50,6 @@
 - [Deploy atc-gateway](guides/gateway.md) to connect daemons and grant clients access.
 - [Watch a session in a browser](guides/live-terminal.html).
 - [Start a remote MCP server](guides/remote-mcp.md), connect clients and grant access to targets.
-- [Use the atc TypeScript packages](guides/typescript.md).
 - [Start and manage sessions](guides/using-atc.md), set up agent hooks and restart the daemon.
 
 ### Configuration
