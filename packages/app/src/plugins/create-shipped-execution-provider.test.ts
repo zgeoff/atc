@@ -2803,3 +2803,48 @@ test("it runs a pi turn on an imp target under the broker's credential for the e
     grants: ['claude'],
   });
 });
+
+test("it carries on a pi conversation under the broker's credential after the imp cold-boots", async () => {
+  const ctx = await setupTest().startPiDaemon(
+    {
+      1: [{ tool: 'bash', args: { command: 'echo written >> notes.txt' } }, { exit: 1 }],
+      2: [{ text: 'The notes are written.' }, { text: 'The notes hold one line.' }],
+    },
+    { auth: { profiles: ['claude'], placeholderEnv: {} } },
+  );
+
+  ctx.port.setIdentity({
+    kind: 'token',
+    name: 'atc-runtime',
+    scope: 'manage',
+    imps: ['atc-*'],
+    grantable: ['claude'],
+  });
+
+  ctx.port.createSecret('claude', 'custom', [
+    { host: 'api.anthropic.com', header: 'authorization', scheme: 'bearer' },
+  ]);
+
+  const session = await ctx.spawn('Write the notes.');
+
+  await ctx.readTurn(session, 1);
+
+  const conversation = await ctx.readConversation(session);
+
+  ctx.port.bootImpCold(getOnlyImpName(ctx.port), 'watchdog');
+  ctx.clearGuest();
+
+  await ctx.submit(session, 'Count the lines of the notes.');
+
+  const next = await ctx.readTurn(session, 2);
+
+  expect({
+    next,
+    conversation: await ctx.readConversation(session),
+    credential: ctx.readHostCredential(),
+  }).toStrictEqual({
+    next: expect.objectContaining({ kind: 'result', result: 'The notes hold one line.' }),
+    conversation,
+    credential: 'sk-ant-oat01-broker-placeholder',
+  });
+});
