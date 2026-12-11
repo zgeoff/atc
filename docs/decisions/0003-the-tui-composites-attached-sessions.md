@@ -19,10 +19,10 @@ title.
 
 ## Rejected alternatives
 
-| Option                                                                                      | Why not                                                                                                  |
-| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Send session output straight to the terminal and draw the list as an opaque panel.          | The TUI cannot dim the session behind the list. Session output can still overwrite the last row.         |
-| Send session output straight to the terminal and reserve the last row with a scroll region. | An agent can set its own scroll region and scroll the last row.                                          |
-| Request each frame from the daemon's emulator.                                              | The TUI would make a round trip per frame. The daemon would send both the screen and the session output. |
+| Option                                                                                      | Why not                                                                                                                 |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Send session output straight to the terminal and draw the list as an opaque panel.          | The TUI cannot dim the session behind the list. Session output can still overwrite the last row.                        |
+| Send session output straight to the terminal and reserve the last row with a scroll region. | An agent can set its own scroll region and scroll the last row.                                                         |
+| Request each frame from the daemon's emulator.                                              | The TUI would make a round trip to the daemon for each frame. The daemon would send both the screen and session output. |
 
 See [The TUI compositor](../architecture/tui/compositor.md).

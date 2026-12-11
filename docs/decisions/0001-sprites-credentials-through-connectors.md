@@ -24,9 +24,9 @@ See
 
 ## Rejected alternatives
 
-| Option                                                                 | Why not                                                                                                                               |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Pass the API credential when atc starts Claude                         | Processes in the sprite could read the credential while Claude runs.                                                                  |
-| Sign in inside the sprite                                              | Each session gets a fresh sprite, so you would sign in again and leave credentials on its disk.                                       |
-| Proxy API requests through the atc daemon                              | Every reply would stream through the daemon, and a daemon restart would interrupt requests.                                           |
-| Use atc's credential broker to grant and revoke access for each sprite | In November 2026, Sprites granted access by name prefix and could not revoke one sprite's access. The broker would wait indefinitely. |
+| Option                                                                 | Why not                                                                                                                                             |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pass the API credential when atc starts Claude                         | Processes in the sprite could read the credential while Claude runs.                                                                                |
+| Sign in inside the sprite                                              | You would sign in again for each session's fresh sprite and leave credentials on its disk.                                                          |
+| Proxy API requests through the atc daemon                              | Every reply would stream through the daemon, and a daemon restart would interrupt requests.                                                         |
+| Use atc's credential broker to grant and revoke access for each sprite | In November 2026, Sprites granted access by name prefix. The broker would wait indefinitely because Sprites could not revoke access for one sprite. |

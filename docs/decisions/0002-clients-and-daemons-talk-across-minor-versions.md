@@ -19,8 +19,8 @@ checks.
   machine on its own schedule.
 - If you build your own clients against the published contract, you can release them independently
   of atc.
-- Additive changes work across builds because daemons ignore unknown input fields and clients ignore
-  unknown reply fields.
+- You can mix builds with additive changes because daemons ignore unknown input fields and clients
+  ignore unknown reply fields.
 
 ## Rejected alternatives
 
