@@ -70,6 +70,7 @@ export function createStubImpSecrets(deps: StubImpSecretsOptions): StubImpSecret
           code: 'FORBIDDEN',
           data: {
             reason: 'scope',
+            closest: null,
           },
         },
         'the caller cannot manage grants',
@@ -79,7 +80,7 @@ export function createStubImpSecrets(deps: StubImpSecretsOptions): StubImpSecret
     if (patterns !== null && !isHostNameAllowed(patterns, name)) {
       return buildImpdRefusal(
         'grants.add',
-        { code: 'FORBIDDEN', data: { reason: 'imp_out_of_scope' } },
+        { code: 'FORBIDDEN', data: { reason: 'imp_out_of_scope', closest: null } },
         `imp ${name} is outside the caller's patterns`,
       );
     }
@@ -91,6 +92,7 @@ export function createStubImpSecrets(deps: StubImpSecretsOptions): StubImpSecret
           code: 'FORBIDDEN',
           data: {
             reason: 'not_grantable',
+            closest: null,
           },
         },
         `the caller cannot grant ${secret}`,

@@ -45,7 +45,14 @@ export interface BrokerSecret {
   readonly oauth?: BrokerOAuthState;
 }
 
-export type BrokerSecretKind = 'anthropic' | 'custom' | 'github' | 'npm' | 'oauth' | 'static';
+export type BrokerSecretKind =
+  | 'anthropic'
+  | 'custom'
+  | 'github'
+  | 'github-app'
+  | 'npm'
+  | 'oauth'
+  | 'static';
 
 export interface BrokerSecretRule {
   readonly host: string;

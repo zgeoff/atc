@@ -1,3 +1,4 @@
+import type { BrokerSecretKind } from '@atc/plugin-api';
 import type { ImpPortError } from './imp-port-error';
 
 export interface ImpPort {
@@ -79,7 +80,7 @@ type ImpExecRequirement = 'broker';
 type ImpScope = 'read' | 'exec' | 'manage';
 
 export interface ImpIdentity {
-  readonly kind: 'token' | 'ssh' | 'tailnet' | 'dashboard' | 'oauth' | 'service';
+  readonly kind: 'token' | 'ssh' | 'tailnet' | 'dashboard' | 'oauth' | 'service' | 'host';
   readonly name: string;
   readonly scope: ImpScope;
 
@@ -90,7 +91,7 @@ export interface ImpIdentity {
 
 export interface ImpSecret {
   readonly name: string;
-  readonly kind: 'anthropic' | 'custom' | 'github' | 'npm' | 'oauth' | 'static';
+  readonly kind: BrokerSecretKind;
   readonly rules: readonly ImpSecretRule[];
 
   readonly imps: readonly string[];
