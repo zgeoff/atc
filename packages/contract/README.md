@@ -7,8 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/protocol/contract.md">The published contract</a> •
-    <a href="../../docs/architecture/protocol/protocol.md">The client protocol</a>
+    <a href="../../docs/architecture/requests/api-compatibility.md">API compatibility</a>
   </p>
 </div>
 
@@ -80,5 +79,6 @@ const event = DAEMON_EVENT_SCHEMA.parse(raw);
 
 ## Documentation
 
-Read [the published contract](../../docs/architecture/protocol/contract.md) for what the package
-holds and how its version moves with atc's.
+Read
+[API compatibility](../../docs/architecture/requests/api-compatibility.md#published-contract-changes)
+for how the published contract changes across releases.

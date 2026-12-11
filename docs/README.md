@@ -13,96 +13,40 @@
 
 ## Architecture
 
-How atc is built: the parts, what each one owns, and what holds whatever a caller does.
-
-- [Architecture overview](architecture/overview.md) — the path of a keystroke, the topology, the
-  data and the cross-cutting rules, on one page
-
-### Daemon
-
-- [The daemon](architecture/daemon/daemon.md) — one daemon per state directory, startup, who boots
-  it, protocol mismatches, the listeners and stopping
-- [Restarting the daemon](architecture/daemon/restart.md) — the restart worker, the unit path and
-  the plain path, verifying the fleet, and one restart at a time
-- [Sessions](architecture/daemon/sessions.md) — state from hooks and status reports, names, the
-  lifecycle layers, sub-sessions, ending a session and the headless handoff
-- [Fleet and restore](architecture/daemon/fleet-and-restore.md) — the state store, the fleet rows,
-  the staggered restore and what each failure costs
-- [Terminals](architecture/daemon/terminals.md) — the screen model, attaching, backpressure, several
-  clients on one session and submitting a line
-
-### TUI
-
-- [The TUI and its daemons](architecture/tui/daemon-links.md) — one link per daemon, the primary
-  daemon, link states and retries, session keys, and confirmations that hold their key
-- [The compositor](architecture/tui/compositor.md) — the session emulator, layers and frames,
-  colour, mirrored input modes, status reports and the last row
-- [Home](architecture/tui/home.md) — the screen with no session attached: the wordmark, the fleet
-  line, the keys, and where the notices of the old status bar went
-- [The session list](architecture/tui/session-list.md) — the panel over home or the attached
-  session, grouping, jump mode, ending a session, and how the attachment outlives the list
-- [The fleet bar](architecture/tui/fleet-bar.md) — the bar on the last row while attached, places
-  and their labels and colours, layout levels, and Claude Code's status line
-
-### Protocol
-
-- [The client protocol](architecture/protocol/protocol.md) — JSON lines, errors, the handshake,
-  versions, events and the connection lifecycle
-- [Principals](architecture/protocol/principals.md) — acting as a principal, reach, and the TCP
-  listener with its bearer tokens
-- [Idempotent requests](architecture/protocol/idempotency.md) — keys, unknown outcomes, recovery
-  after a crash and replay-only resends
-- [Messages](architecture/protocol/messages.md) — the inbox, the tap, answers by turn, notes, and
-  remote sessions' outboxes
-- [Events](architecture/protocol/events.md) — the consumers, the event trail and its cursors, the
-  events socket and user hooks
-- [The published contract](architecture/protocol/contract.md) — what `@atcx/contract` holds, its
-  light entry, checking a daemon, and its version
-- [The published client](architecture/protocol/client.md) — what `@atcx/client` holds, how a
-  connection behaves, its errors, and how atc uses and publishes it
-
-### Agents
-
-- [Adapters](architecture/agents/adapters.md) — the adapter interface, the registry, gateway agents,
-  the agent picker and spawn options
-- [Agent integration](architecture/agents/agent-integration.md) — session helpers, Claude Code's
-  settings and statusline, the atc-bridge mod, and Grok and Codex hooks
-- [The pi agent](architecture/agents/pi.md) — the pi host each turn runs, its tools and usage, and
-  the daemon's store for each `pi` session with its turn tokens
-
-### Execution
-
-- [Execution targets](architecture/execution/targets.md) — providers and capabilities, binding to a
-  target, the one check and the environment a harness gets
-- [The imp provider](architecture/execution/imp-provider.md) — leases, the guest folder, the session
-  bridge and reconnecting to a harness
-- [The docker provider](architecture/execution/docker-provider.md) — the objects on the Engine, the
-  lifecycle, the token launch and the refusals
-- [The sprites provider](architecture/execution/sprites-provider.md) — the sprite and its execs, the
-  relay, the connector routes and the refusals
-- [Runtime auth](architecture/execution/runtime-auth.md) — broker bindings, spawn checks, admission,
-  revoke and rebind
-- [Workspaces](architecture/execution/workspaces.md) — sources, the materialization phases, claims
-  and rollback, and the spawn picker's sources
-- [Workspace cleanup](architecture/execution/workspace-cleanup.md) — the checks and removal of a
-  forget, and `atc workspaces prune`
-- [Session record](architecture/execution/session-record.md) — the record's format, declaring record
-  scope, delivery and who may change it
-
-### Remote access
-
-- [The MCP servers](architecture/remote/mcp.md) — tools and grant scopes, the stdio server, remote
-  callers, reconnecting and reading notes
-- [MCP Events](architecture/remote/mcp-events.md) — the two protocol revisions, the event types,
-  subscribing a webhook, delivery from the trail, and what a subscriber does
-- [OAuth](architecture/remote/oauth.md) — the authorization server, connecting a client, grants and
-  tokens, and the request checks
-- [Live terminals](architecture/remote/live-terminal.md) — the WebSocket that streams a session's
-  terminal to a browser, its tokens and checks, the frames, and slow viewers
-- [The gateway](architecture/remote/gateway.md) — the gateway binary, ids and routing across
-  daemons, and lost answers
-- [The typed fleet API](architecture/remote/fleet-api.md) — the fleet router behind `/mcp` and
-  `/rpc`, its two contracts and scopes, the `/rpc` route and the event stream
+- [Architecture overview](architecture/overview.md) — Follow a request through atc's processes and
+  hosts, and see where atc stores state.
+- [Session recovery](architecture/sessions/recovery.md) — The daemon saves the fleet, replaces
+  itself and restores sessions.
+- [Agent integration](architecture/sessions/agent-integration.md) — Adapters launch and instrument
+  agents, and the daemon handles hook reports, terminal status and session names.
+- [Session turns](architecture/sessions/turns.md) — The daemon queues, starts and settles terminal
+  and headless turns, and switches between modes.
+- [Terminal attachment](architecture/sessions/terminal-attachment.md) — Clients share a terminal
+  size, attach or watch, and recover missed output.
+- [Message delivery](architecture/sessions/message-delivery.md) — Follow a message from the durable
+  inbox through an agent bridge to acknowledgement and settlement.
+- [Transcripts](architecture/sessions/transcripts.md) — The daemon matches sessions to logs, reads
+  pages from the execution host or its own store, and exports logs.
+- [Execution targets](architecture/execution/targets.md) — The daemon binds each session to a target
+  and checks the target's identity and capabilities.
+- [Workspaces](architecture/execution/workspaces.md) — The daemon creates and verifies a working
+  directory, records its path and checks it before removal.
+- [Daemon config reload](architecture/execution/config-reload.md) — Check which settings the daemon
+  can reload, when sessions pick up new adapters and which changes need a restart.
+- [Request authority](architecture/access/request-authority.md) — Trace caller identity and grants
+  through sockets, HTTP, the gateway and session bridges.
+- [Runtime credentials](architecture/access/runtime-credentials.md) — The daemon provisions, rebinds
+  and revokes brokered credentials for guests. It checks the binding before launch.
+- [API compatibility](architecture/requests/api-compatibility.md) — Clients and servers check
+  versions and features across releases.
+- [Daemon routing](architecture/requests/daemon-routing.md) — The TUI and gateway find a session's
+  daemon, and the gateway reports partial fleet results.
+- [Request idempotency](architecture/requests/idempotency.md) — The gateway binds a key to one
+  daemon. A retry can recover the answer once that daemon records completion.
+- [Event delivery](architecture/requests/event-delivery.md) — Follow durable events through reads,
+  streams and webhooks, and see how cursors advance after failures.
+- [The TUI compositor](architecture/tui/compositor.md) — The TUI layers views, diffs frames,
+  reserves rows and switches colour and input modes.
 
 ## Design
 

@@ -197,5 +197,4 @@ the profile's `env`, and the other three in the entry's `env`. Claude Code then 
 records, and Codex sends none, because atc writes no exporter into its `config.toml`.
 
 A change to a profile's `telemetry` gives the session's binding a new revision, as a change to its
-`env` does. atc also adds the session's id to every record, as
-[Session telemetry](../../architecture/agents/agent-integration.md#session-telemetry) describes.
+`env` does. atc also adds the session's id to every record.

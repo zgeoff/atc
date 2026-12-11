@@ -2,7 +2,7 @@
 
 atc-gateway serves atc's MCP tools for several daemons through one OAuth connector. Each daemon runs
 a TCP listener for the gateway, and the gateway routes each tool call to one of them. For how it
-routes, see [the gateway](../architecture/remote/gateway.md).
+routes, see [daemon routing](../architecture/requests/daemon-routing.md).
 
 ## The daemon listener
 
@@ -100,8 +100,7 @@ separate value is missing or starts with `-`; write such a value as `--<flag>=<v
 `/healthz` and `/readyz` return 200 for a request whose `Host` header is the public URL's host, and
 403 for any other host, so an orchestrator's probe sets that header. Request lines and
 `atc security` events for sign-ins and refused tokens go to stderr. Match the events by their prefix
-in a log shipper ([security events](../architecture/remote/oauth.md#security-events)). No line holds
-a value that signs in. SIGTERM stops the gateway and exits 0.
+in a log shipper. No line holds a value that signs in. SIGTERM stops the gateway and exits 0.
 
 ## Service tokens
 
@@ -152,8 +151,9 @@ with a secret.
 
 Have the service send the header `Authorization: Bearer <token>` and the public `Host` header. Its
 principal ID is `service:<name>`; list that ID under the daemon's
-[`principals`](./configuration/principals.md) key to give it targets. For how the gateway checks the
-token, see the [architecture doc](../architecture/remote/oauth.md#service-tokens).
+[`principals`](./configuration/principals.md) key to give it targets. See
+[HTTP grants and forwarding](../architecture/access/request-authority.md#http-grants-and-forwarding)
+for how the gateway uses the grant.
 
 ## Clients
 

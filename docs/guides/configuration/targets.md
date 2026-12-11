@@ -21,8 +21,7 @@ your own:
   target's sessions run in. Without it, clients show the target id. You can add or change a label at
   any time: atc leaves it out when it decides whether a session still matches its target, so no
   session is refused for it. Clients group sessions by place, and two targets that reach the same
-  imp service share a place regardless of their labels. For places, see
-  [the session descriptor](../../architecture/daemon/sessions.md#the-place-a-session-runs-in).
+  imp service share a place regardless of their labels.
 - Every other key in the entry is an option for that provider.
 - A target whose provider kind this atc does not have still lists, as unavailable, and a spawn to it
   fails with `target_unavailable`.
@@ -51,7 +50,7 @@ current credentials. It accepts the connection identity only when the existing i
 the credentials permit execution on it. A missing or unreachable imp stays refused; this check
 creates no imp. An unconfirmed binding lists as `target '<target_id>' binding unverified`; check
 impd access and retry fleet restore. The identity format is in the
-[protocol](../../architecture/execution/targets.md#the-one-check).
+[session binding rules](../../architecture/execution/targets.md#session-binding).
 
 ## Clone trust
 
@@ -101,8 +100,9 @@ identity, so existing sessions remain bound to the previous target configuration
 
 An `imp` target runs each top-level session in an imp of its own, a VM that impd hosts, and keeps
 each sub-session in its parent's imp. A kill of the top-level session puts its imp to sleep, and
-`session.forget` destroys it. For the lifecycle, see the
-[daemon architecture](../../architecture/execution/imp-provider.md).
+`session.forget` destroys it. See
+[session binding](../../architecture/execution/targets.md#session-binding) for when a child shares
+its parent's host and which session can destroy it.
 
 An imp target needs impd 2.2.0 or later, the first release that reports every capability atc uses.
 atc checks impd's version before it readies an imp, and refuses an older impd, or one whose version
@@ -178,8 +178,7 @@ A Claude session on an imp target reports through an atc inside the imp. With `g
 daemon uses the image's atc when it prints the daemon's version, and otherwise a compiled atc daemon
 on Linux copies itself in, so a new atc release works on imps before you rebuild the image. A daemon
 run from source has no binary to copy: it refuses the spawn when `guestATC` is unset, missing, or
-prints another version. For how the daemon readies that atc, see the
-[imp provider](../../architecture/execution/imp-provider.md).
+prints another version.
 
 A target config that is set but wrong fails closed. atc keeps running, the targets it can read keep
 working, and every spawn that resolves through the problem fails with `target_config_invalid`, whose

@@ -7,8 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/protocol/client.md">The published client</a> •
-    <a href="../../docs/architecture/protocol/contract.md">The published contract</a>
+    <a href="../../docs/architecture/requests/api-compatibility.md">API compatibility</a>
   </p>
 </div>
 
@@ -73,6 +72,5 @@ for await (const event of atc.events()) {
 
 ## Documentation
 
-Read [the published client](../../docs/architecture/protocol/client.md) for how the connection
-works, and [the published contract](../../docs/architecture/protocol/contract.md) for the schemas
-and the versions.
+Read [API compatibility](../../docs/architecture/requests/api-compatibility.md) for how the client
+checks the daemon's version and features.

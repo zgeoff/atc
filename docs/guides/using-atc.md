@@ -76,9 +76,9 @@ Three typed forms reach past the listed rows when you press Enter:
 - A git URL, such as `https://example.com/acme/tool.git`, picks the repository at that URL.
 
 A typed path always opens a directory. To spawn a repository on the daemon's host from its path,
-type it as a `file://` URL, which works when `workspaces.gitTransports` holds `file`. The
-[sources section](../architecture/execution/workspaces.md#sources) gives the order in which the
-sources read typed text.
+type it as a `file://` URL, which works when `workspaces.gitTransports` holds `file`. See
+[sources and destinations](../architecture/execution/workspaces.md#sources-and-destinations) for how
+the daemon uses a path as a workspace source.
 
 ## The session list
 
@@ -203,7 +203,7 @@ A Claude Code session on an imp reaches no daemon socket, so it gets atc only wh
 it. Pass `atcAccess` to `atc_session_spawn` with the scopes the session needs, such as
 `["read", "message", "spawn", "kill"]`. The session then reaches itself, the sessions it spawns, and
 its parent for messages alone, and it can grant a sub-session no scope it lacks itself
-([a session's atc access](../architecture/protocol/principals.md#a-sessions-atc-access)).
+([a session's atc access](../architecture/access/request-authority.md#remote-session-grants)).
 
 `atc_message_send` queues a message for a Claude Code session, or for a Codex session on an
 [App Server](./configuration/agents.md#codex-sessions-that-take-messages), which reads it in a new
@@ -305,8 +305,9 @@ on the new build, and 1 otherwise.
 - `--timeout <seconds>` caps the wait for the restored fleet.
 - `--listen` and `--token-file` override the listener flags the new daemon takes from the old one.
 
-A session that is mid-turn loses that turn.
-[Restarting the daemon](../architecture/daemon/restart.md) covers how the restart works.
+A session that is mid-turn loses that turn. See
+[daemon replacement](../architecture/sessions/recovery.md#daemon-replacement) for how the restart
+works.
 
 ## Opening a remote daemon
 
@@ -344,9 +345,9 @@ every 30 seconds, so fixing the token or upgrading the daemon heals the link. A 
 ends atc.
 
 Each action on a row goes to the daemon that holds the session. When that daemon is not up, atc
-sends nothing and shows a notice with its name and state.
-[The TUI and its daemons](../architecture/tui/daemon-links.md) covers refusals, confirmations and
-reattaching.
+sends nothing and shows a notice with its name and state. See
+[TUI session keys](../architecture/requests/daemon-routing.md#tui-session-keys) for how the TUI
+routes actions.
 
 `n` asks which daemon to spawn on when a remote daemon is up beside the local one. The later steps
 list that daemon's directories, agents and targets. A remote daemon leaves out the directory you ran

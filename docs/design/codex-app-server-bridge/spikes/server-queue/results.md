@@ -9,8 +9,8 @@ turn completes. atc delivers a message into the running turn and settles a messa
 interrupted turn as unanswered, so the queue would hold back messages that atc delivers at once.
 
 The recommendation: atc keeps its own hold for Codex sessions, and the bridge keeps `turn/start`.
-[Codex on an App Server](../../../../architecture/agents/agent-integration.md#codex-on-an-app-server)
-covers how the bridge delivers and recovers.
+[Codex on an App Server](../../../../architecture/sessions/message-delivery.md#agent-bridges) covers
+how the bridge delivers and recovers.
 
 ## Setup
 

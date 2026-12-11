@@ -255,8 +255,7 @@ kept shop-main-4: 2 unpushed commits on fix-cart
 When the daemon refuses the forget, atc writes the daemon's error on the hint line instead. Either
 message stays until you press the next key.
 
-[Workspace cleanup](../../architecture/execution/workspace-cleanup.md#cleanup-on-forget) gives the
-checks in full.
+[Workspace removal](../../architecture/execution/workspaces.md#removal) gives the checks in full.
 
 ## Removing leftover folders
 

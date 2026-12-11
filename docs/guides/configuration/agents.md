@@ -160,8 +160,7 @@ or is not a folder. A different entry without `pluginDirs` starts sessions on su
 
 A [reload](#reloading-without-a-restart) applies a changed `pluginDirs` list to every session the
 daemon starts, restores, or wakes after it. A session that is already running keeps the list it
-started with. [Adapters](../../architecture/agents/adapters.md#plugin-folders) covers the full path
-rules.
+started with.
 
 ## Reloading without a restart
 
@@ -233,10 +232,10 @@ backend, under its own agent id. Claude and GLM sessions then sit side by side i
 ```
 
 A spawn through `atc_session_spawn` or `session.spawn` can pick a model and an effort per session,
-and a spawn through `session.spawn` can also pick a permission mode and skills; see the
-[protocol](../../architecture/agents/adapters.md#spawn-options) for what each agent takes. A gateway
-offers each tier its `env` maps as a model, and passes an effort on to the CLI, which its provider
-may ignore.
+and a spawn through `session.spawn` can also pick a permission mode and skills. See
+[launch plans](../../architecture/sessions/agent-integration.md#launch-plans) for how the daemon
+checks spawn options. A gateway offers each tier its `env` maps as a model, and passes an effort on
+to the CLI, which its provider may ignore.
 
 atc writes one settings file per id and passes it as `--settings`, on the terminal spawn and on a
 headless turn alike, so a gateway session reaches its own backend whatever the terminal exported.

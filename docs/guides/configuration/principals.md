@@ -5,7 +5,7 @@ that signs in through OAuth is the principal of its client ID, the one `atc clie
 a gateway service client is `service:<name>`, covered after the example config. The `principals` key
 sets which targets each principal may use. The daemon's owner, which is every connection on the
 local socket that gives no principal, may use every target and is never limited by this key. The
-[principals architecture](../../architecture/protocol/principals.md) covers how the daemon tells
+[request authority doc](../../architecture/access/request-authority.md) covers how the daemon tells
 callers apart.
 
 A principal reaches a session only on a target it may use, and only while that target holds the
@@ -29,9 +29,9 @@ Without a `principals` key, every principal may use the implicit `local` target 
 named `local` whose provider is `local-pty` with no options. Such a principal never reaches another
 target, nor a `local` that now holds another provider or other options. Its spawn without a target
 fails with `target_forbidden` when `defaultTarget` is another target. A request over the daemon's
-[TCP listener](../../architecture/protocol/principals.md#the-tcp-listener) never gets these rights:
-it may act only as a principal the `principals` key lists, so a config without the key admits no TCP
-request.
+[TCP listener](../../architecture/access/request-authority.md#daemon-connection-and-target-grants)
+never gets these rights: it may act only as a principal the `principals` key lists, so a config
+without the key admits no TCP request.
 
 These legacy rights need a config that atc can read, or no config file at all. An existing
 config.json that atc cannot use, because it is not valid JSON, its root is not an object, or atc
