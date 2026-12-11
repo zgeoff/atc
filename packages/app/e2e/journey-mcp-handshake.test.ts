@@ -644,7 +644,7 @@ test('it lists the fleet tools', async () => {
               "openWorldHint": true,
               "readOnlyHint": false,
             },
-            "description": "Type a line into a session's terminal and press Enter, as a person at the keyboard would. This tool cannot answer a menu: on a menu with a cursor, such as a permission prompt, Enter picks the highlighted option and the text is dropped, and a menu with no cursor, such as an agent's folder-trust dialog, takes only the key letter printed beside an option. atc_terminal_choose answers a menu, and a person answers a menu it cannot read in the TUI. A session whose menus atc_terminal_choose reads refuses the line with permission_pending while atc has the session blocked on a permission prompt, which starts when the agent reports the prompt, so a prompt that has just opened can still take the line; a session whose menus it cannot read takes the line. A folder-trust dialog is refused the same way when the agent reports it as a permission prompt, and taken when the agent does not, so read it with atc_terminal_choose before you type into a session that has just started. Use it for a plain-text prompt, or for an agent that takes no messages. When the agent takes messages (capabilities.message true in atc_spawn_options_get), use atc_message_send instead: atc tracks the message, stores the answer, and puts the outcome into a sending session's conversation as an <atc-answer> notice. Returns { written: true } once the line reaches the terminal; that does not show the agent took it, so check with atc_terminal_read or atc_events_read. On a headless session the line becomes the prompt of a headless turn and returns the same result; a line sent while a turn runs waits for that turn, and the turns run in the order they arrive. A session with no terminal refuses it with session_dead. The text goes in as one paste, newlines included, whenever the agent's terminal takes pastes, so the agent's input box and atc_terminal_read can show a placeholder such as [Pasted text #1] instead of the text. Empty text presses Enter alone, which submits what the input box already holds. A retry types the line again.",
+            "description": "Type a line into a session's terminal and press Enter, as a person at the keyboard would. This tool cannot answer a menu: on a menu with a cursor, such as a permission prompt, Enter picks the highlighted option and the text is dropped, and a menu with no cursor, such as an agent's folder-trust dialog, takes only the key letter printed beside an option. atc_terminal_choose answers a menu, and a person answers a menu it cannot read in the TUI. A session whose menus atc_terminal_choose reads refuses the line with permission_pending while atc has the session blocked on a permission prompt, which starts when the agent reports the prompt, so a prompt that has just opened can still take the line; a session whose menus it cannot read takes the line. A folder-trust dialog is refused the same way when the agent reports it as a permission prompt, and taken when the agent does not, so read it with atc_terminal_choose before you type into a session that has just started. Use it for a plain-text prompt, or for an agent that takes no messages. When the agent takes messages (capabilities.message true in atc_spawn_options_get), use atc_message_send instead: atc tracks the message, stores the answer, and puts the outcome into a sending session's conversation as an <atc-answer> notice. Returns { written: true } once the line reaches the terminal; that does not show the agent took it, so check with atc_terminal_read or atc_events_read. On a headless session the line becomes the prompt of a headless turn, and the result's turn gives that turn's number; a line sent while a turn runs waits for that turn, and the turns run in the order they arrive. A session with no terminal refuses it with session_dead. The text goes in as one paste, newlines included, whenever the agent's terminal takes pastes, so the agent's input box and atc_terminal_read can show a placeholder such as [Pasted text #1] instead of the text. Empty text presses Enter alone, which submits what the input box already holds. A retry types the line again.",
             "inputSchema": {
               "additionalProperties": false,
               "properties": {
@@ -666,6 +666,10 @@ test('it lists the fleet tools', async () => {
             "name": "atc_terminal_type",
             "outputSchema": {
               "properties": {
+                "turn": {
+                  "description": "the number of the turn the line started or queued; absent when the session's agent reports no turns",
+                  "type": "number",
+                },
                 "written": {
                   "description": "true once the line reached the terminal, or started a headless turn; it does not show the agent took it",
                   "type": "boolean",
@@ -1252,6 +1256,10 @@ test('it lists the fleet tools', async () => {
                             "description": "a person can attach to its terminal",
                             "type": "boolean",
                           },
+                          "headless": {
+                            "description": "atc can start a session of the agent with mode 'headless'",
+                            "type": "boolean",
+                          },
                           "input": {
                             "description": "atc_terminal_type can type into its terminal",
                             "type": "boolean",
@@ -1269,12 +1277,13 @@ test('it lists the fleet tools', async () => {
                             "type": "boolean",
                           },
                           "spawn": {
-                            "description": "atc can start a session of the agent",
+                            "description": "atc can start a session of the agent in a terminal",
                             "type": "boolean",
                           },
                         },
                         "required": [
                           "spawn",
+                          "headless",
                           "readTranscript",
                           "message",
                           "attach",
@@ -1755,7 +1764,7 @@ test('it lists the fleet tools', async () => {
               "openWorldHint": false,
               "readOnlyHint": true,
             },
-            "description": "Read one session: its entry as atc_sessions_list shows it (lifecycle.endConfirmed is false when the harness is exited and atc did not see the agent exit, so the agent may still run on its host), the prompt it was spawned with, when atc last recorded activity for it, pending (an object with the agent's notification text while it is blocked, such as "Claude needs your permission"; never a menu's options), result (the final reply of its latest finished turn) and sessionRecord (the scope atc recorded for it). atc_terminal_choose reads and answers the menu of a session, such as a permission prompt; a person answers a menu it cannot read in the TUI. An unknown session, or one a remote client cannot reach, is refused with no_such_session.",
+            "description": "Read one session: its entry as atc_sessions_list shows it (lifecycle.endConfirmed is false when the harness is exited and atc did not see the agent exit, so the agent may still run on its host), the prompt it was spawned with, when atc last recorded activity for it, pending (an object with the agent's notification text while it is blocked, such as "Claude needs your permission"; never a menu's options), result (the final reply of its latest finished turn), turn (its latest turn with its state and end, for an agent that reports turns) and sessionRecord (the scope atc recorded for it). atc_terminal_choose reads and answers the menu of a session, such as a permission prompt; a person answers a menu it cannot read in the TUI. An unknown session, or one a remote client cannot reach, is refused with no_such_session.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -1967,6 +1976,13 @@ test('it lists the fleet tools', async () => {
                     "null",
                   ],
                 },
+                "turn": {
+                  "description": "the session's latest turn: its number, state (running, queued or ended) and end, shaped as the end of an atc_events_read turn.ended event and null until the turn ends; null before the first turn and when the agent reports no turns",
+                  "type": [
+                    "object",
+                    "null",
+                  ],
+                },
               },
               "required": [
                 "session",
@@ -1980,7 +1996,7 @@ test('it lists the fleet tools', async () => {
               "openWorldHint": false,
               "readOnlyHint": true,
             },
-            "description": "Read a session's conversation log a page at a time, oldest first. Detail summary, the default, returns user and assistant messages with tool uses summarised, for Claude and Claude-compatible agents only. Detail full needs the transcript scope and returns every message whole, with each tool use and its full input, each tool result, the thinking and the content of each edit or write, for every agent whose log atc can find; a subagent's conversation comes in the same read, and each row names its thread. A secret that the agent read or printed is in a full read. Pass the returned cursor to continue; more is true when the page stopped at limit or at its size cap, even when the log ends there, so a page with no rows ends the read. A summary cursor from before the session moved to a new log file reads the new log from its start, and a summary read skips a line over 1 MiB. A full read returns such a line as an omitted part, and a part too long for one response is cut and the row says truncated; atc_session_export holds the whole log. Other agents return unsupported, a session out of your reach returns no_such_session, and a cursor from another caller, another session or another daemon returns bad_args.",
+            "description": "Read a session's conversation log a page at a time, oldest first. Detail summary, the default, returns user and assistant messages with tool uses summarised, for Claude and Claude-compatible agents only. Detail full needs the transcript scope and returns every message whole, with each tool use and its full input, each tool result, the thinking and the content of each edit or write, for every agent whose log atc can find, and for pi from the store the daemon keeps for the session, which reads while the session's target is asleep or gone; a subagent's conversation comes in the same read, and each row names its thread. A secret that the agent read or printed is in a full read. Pass the returned cursor to continue; more is true when the page stopped at limit or at its size cap, even when the log ends there, so a page with no rows ends the read. A summary cursor from before the session moved to a new log file reads the new log from its start, and a summary read skips a line over 1 MiB. A full read returns such a line as an omitted part, and a part too long for one response is cut and the row says truncated; atc_session_export holds the whole log. A pi answer that a lost turn cut off also says truncated, and the full answer follows as its own row. Other agents return unsupported, a session out of your reach returns no_such_session, and a cursor from another caller, another session or another daemon returns bad_args.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -2056,7 +2072,7 @@ test('it lists the fleet tools', async () => {
                         "type": "array",
                       },
                       "truncated": {
-                        "description": "full detail only: true when a part was cut to fit one response; atc_session_export holds the whole log",
+                        "description": "full detail only: true when a part was cut to fit one response, and atc_session_export holds the whole log; for pi, also true on an answer that a lost turn cut off",
                         "type": "boolean",
                       },
                     },
@@ -2135,7 +2151,7 @@ test('it lists the fleet tools', async () => {
               "openWorldHint": false,
               "readOnlyHint": true,
             },
-            "description": "Read the fleet's event feed: the one call to catch up on session state changes, the notes sessions send, and the progress of messages you sent, oldest first. To wait on one message, use atc_message_get; for a session's conversation itself, use atc_transcript_read. It holds session events (started, working, blocked, done, error, ended), message events (message-queued, message-delivered, message-answered with the full answer, cut at 64 KiB, message-unanswered, each with the message id), answer notice events under the sending session (notice-queued, notice-delivered, with the message id), notes (note, with its label and full text, cut at 64 KiB) and daemon restarts (daemon-restarted, with the restart's result). Only a local caller reading the whole fleet gets daemon restarts: a remote client, a read under the gateway and a read limited to one session never do. Pass the returned cursor on the next call; more true means the page stopped early, so read again at once. Without a cursor it returns the latest events, and more never counts the older ones. waitMs holds the call until an event arrives, up to 30000; use it instead of polling. session limits the read to one session; previewOnly true returns 600-character previews of notes and answers instead. atc deletes events older than 30 days, except the newest event of each session. A partial read says so: complete false or textError on a note or an answer, and, under the gateway, unavailable, started or truncated, with their meanings in the output schema.",
+            "description": "Read the fleet's event feed: the one call to catch up on session state changes, the notes sessions send, and the progress of messages you sent, oldest first. To wait on one message, use atc_message_get; for a session's conversation itself, use atc_transcript_read. It holds session events (started, working, blocked, done, error, ended), message events (message-queued, message-delivered, message-answered with the full answer, cut at 64 KiB, message-unanswered, each with the message id), answer notice events under the sending session (notice-queued, notice-delivered, with the message id), notes (note, with its label and full text, cut at 64 KiB), turn ends (turn.ended, once per turn, with the turn's number and its end) and daemon restarts (daemon-restarted, with the restart's result). Only a local caller reading the whole fleet gets daemon restarts: a remote client, a read under the gateway and a read limited to one session never do. Pass the returned cursor on the next call; more true means the page stopped early, so read again at once. Without a cursor it returns the latest events, and more never counts the older ones. waitMs holds the call until an event arrives, up to 30000; use it instead of polling. session limits the read to one session; previewOnly true returns 600-character previews of notes and answers instead. atc deletes events older than 30 days, except the newest event of each session. A partial read says so: complete false or textError on a note or an answer, and, under the gateway, unavailable, started or truncated, with their meanings in the output schema.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -2196,6 +2212,10 @@ test('it lists the fleet tools', async () => {
                           "null",
                         ],
                       },
+                      "end": {
+                        "description": "on a turn.ended event, how the turn ended: kind done (a terminal's agent stopped and waits), result (with result, the agent's final reply, output, the value its output schema asked for, and usage, its tokens, list price and duration) or failed (with reason, such as stopped or process_lost, detail and usage, or null)",
+                        "type": "object",
+                      },
                       "kind": {
                         "description": "the event kind; the tool description lists them",
                         "type": "string",
@@ -2230,6 +2250,10 @@ test('it lists the fleet tools', async () => {
                       "textError": {
                         "description": "the text of the note or answer did not load: its read failed, or the 10 seconds every text read on the page shares ran out; detail holds the preview",
                         "type": "string",
+                      },
+                      "turn": {
+                        "description": "on a turn.ended event, the turn's number; a session numbers its turns from 1",
+                        "type": "number",
                       },
                     },
                     "required": [

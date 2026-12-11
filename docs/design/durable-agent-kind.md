@@ -39,8 +39,8 @@ flowchart LR
 | 2     | the storage route on the imp's session bridge, and a bridge for `startProcess` on the imp |
 | 3     | the transcript read from the store                                                        |
 
-Part 1 is built, and runs `pi` sessions on the local target. Part 2 turns them on for imp targets.
-Part 3 can ship after part 1, in either order with part 2.
+Parts 1 and 3 are built: atc runs `pi` sessions on the local target, and reads each session's
+transcript from its store. Part 2 turns them on for imp targets.
 
 ## Contracts
 
@@ -183,18 +183,8 @@ interface ProcessSpec {
 
 ### The transcript
 
-```ts
-// @atc/plugin-api, AgentAdapter. …existing fields
-// For an adapter whose transcript is a store the daemon holds, not log files on the host.
-readonly readTranscript?: (session: SessionID) => Promise<readonly FullTranscriptRow[]>;
-```
-
-- The `pi` adapter reads the root conversation's entries from the session's store, and maps
-  `pi.user`, `pi.assistant` and `pi.tool-result` to rows. Every other entry kind gives no row.
-- An assistant entry whose stop reason is `aborted` gives a row marked as cut off, so a request that
-  a lost turn sent twice reads as a cut-off answer, then the full answer.
-- The daemon calls `readTranscript` when the adapter has it, and reads `logFiles` otherwise. A
-  transcript read of a `pi` session works with the session's target asleep or gone.
+This part is built. See [the transcript](../architecture/agents/pi.md#the-transcript) in the pi
+agent's architecture doc.
 
 ## Constraints
 

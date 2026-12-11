@@ -15,12 +15,13 @@ flowchart LR
   host -->|"storage calls on the reporter socket"| server[the daemon's storage server]
   server --> store[(the session's store file)]
   host -->|"turn lines on stdout"| daemon
+  daemon -->|"transcript reads"| store
 ```
 
 See [headless sessions](../../design/headless-sessions.md) for the turn rules every headless adapter
 shares, and [adapters](./adapters.md) for the registry and the spawn options. See
 [a durable agent kind](../../design/durable-agent-kind.md) for the parts not yet built: `pi`
-sessions on imp targets, auth profiles through a broker, and the transcript read from the store.
+sessions on imp targets, and auth profiles through a broker.
 
 ## The pi host
 
@@ -83,6 +84,21 @@ aborted requests included. The host reads the totals before and after the turn a
 difference, so a turn's usage covers the cut work a resumed run finished in that turn. A stop kills
 the host before it prints `end`, so the stopped request's tokens count on no turn.
 
+## The transcript
+
+The daemon reads a `pi` session's transcript from the session's store, never from a file on the
+target, so a full read works the same while the target is asleep or after it is gone. The adapter
+reads the root conversation's entries in order and gives a row for each prompt, answer and tool
+result. It gives no row for pi-durable's other entries, such as a system prompt change, a reset or a
+compaction summary.
+
+A turn lost while the model streamed its answer leaves the part of the answer that pi-durable had
+stored. The next turn sends the request again, so the transcript holds the cut answer, marked
+`truncated`, and then the full answer. A session that has run no turn yet reads as an empty page.
+
+A `pi` session has no log files, so `session.export` answers `unsupported` for it, and the summary
+transcript read refuses it as it does for every agent but Claude.
+
 ## The storage server
 
 The daemon keeps one SQLite file per session, at `pi/<session>/store.sqlite` in the state directory,
@@ -90,7 +106,7 @@ opened through pi-durable's `SqliteStorage` over `bun:sqlite`. No process on a t
 file. A forget deletes the session's `pi/<session>/` folder, which erases the conversation whole. A
 folder that fails to go is logged, and the forget still succeeds, as for the session's
 [state folder](../daemon/fleet-and-restore.md). The daemon closes a store that has had no connection
-for a while, and opens it again on the next hello.
+and no transcript read for a while, and opens it again on the next hello or read.
 
 The host reaches its store over the daemon's reporter socket. The socket routes each connection by
 its first line, so a connection whose first line is the storage hello reaches the storage server,

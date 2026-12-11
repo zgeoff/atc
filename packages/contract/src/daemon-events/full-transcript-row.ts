@@ -29,7 +29,8 @@ export const FULL_TRANSCRIPT_ROW_SCHEMA = z.object({
   at: z.number().nullable(),
   blocks: z.array(FULL_TRANSCRIPT_BLOCK_SCHEMA).readonly(),
 
-  // True when a block was cut to keep the row within a protocol line.
+  // True when a block was cut to keep the row within a protocol line, or when the row is an answer
+  // that a lost turn cut off before it ended.
   truncated: z.boolean(),
 });
 

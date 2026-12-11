@@ -88,8 +88,12 @@ The cursor holds a position in each log file and no path, and is bound to the se
 caller. It tracks at most 10,000 log files, and when a session has more, the first page says in an
 `omitted` part how many bytes the rest hold. A log that ends in a line the agent is still writing
 gives that line to the first page after the agent finishes it. Claude sessions and Codex sessions
-have it. A session that has no log id yet returns an empty page, and an agent with no log files
-answers `unsupported`.
+have it. A session that has no log id yet returns an empty page, and an agent with no log files and
+no store answers `unsupported`.
+
+A `pi` session has no log files: the daemon reads its rows from the session's store, and its cursor
+counts the rows already read. An answer that a lost turn cut off also says `truncated`, and the full
+answer follows it. See [the pi agent](../agents/pi.md#the-transcript).
 
 `session.export` returns the session's raw log files as one `tar.gz`, in chunks that stay under the
 protocol's line limit once base64 encodes them, each with its offset, the archive's whole size and
