@@ -3940,3 +3940,30 @@ test('it grants a github-app secret again on a rebind when the held grant carrie
     },
   ]);
 });
+
+test('it refuses to provision a host for a session-scoped github-app profile on a broker without grant scopes, even when the workspace gave it no repo', async () => {
+  const ctx = await setupTest();
+
+  ctx.host.setGrantScopes(false);
+
+  const failure = await ctx.binder
+    .createBinding(ctx.host, {
+      hostKey: toSessionID('s1'),
+      target: 'box',
+      targetIdentity: 'remote-vm:test',
+      binding: buildMockAuthBinding({
+        profiles: ['github-build'],
+        secrets: [],
+        takesSessionRepo: true,
+        hash: 'h1',
+      }),
+    })
+    .catch((error: unknown) => error);
+
+  expect(failure).toMatchObject({
+    code: 'host_unavailable',
+    message: expect.stringContaining('lacks the grantScopes feature'),
+  });
+
+  expect(ctx.host.collectHostNames()).toStrictEqual([]);
+});
