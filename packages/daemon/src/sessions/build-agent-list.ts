@@ -50,6 +50,9 @@ export interface AgentListTarget {
 
   readonly remote: boolean;
 
+  // whether the target's provider runs a headless turn's process
+  readonly headless: boolean;
+
   readonly credentials: HostCredentials;
 }
 
@@ -87,6 +90,7 @@ export function buildAgentList(
           )
           .filter((target) => !configuresPluginDirs || !target.remote)
           .filter((target) => isBridgeReachable(adapter, target.remote))
+          .filter((target) => adapter.planSpawn !== null || target.headless)
           .map((target) => target.id);
 
     const spawnable = spawnTargets.length > 0;
@@ -110,7 +114,9 @@ export function buildAgentList(
       capabilities: {
         // a terminal spawn, which the TUI's picker offers
         spawn: spawnable && adapter.planSpawn !== null,
-        headless: spawnable && adapter.headless !== null,
+        headless:
+          adapter.headless !== null &&
+          targets.some((target) => target.headless && spawnTargets.includes(target.id)),
         readTranscript: adapter.parseTranscriptLine !== undefined,
         message: adapter.takesMessages,
 

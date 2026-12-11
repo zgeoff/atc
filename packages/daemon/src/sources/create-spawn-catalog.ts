@@ -68,6 +68,9 @@ export function createSpawnCatalog(deps: SpawnCatalogDeps): SpawnCatalog {
                 {
                   id: target.id,
                   remote: target.provider.remote,
+                  headless:
+                    target.provider.capabilities.headless &&
+                    target.provider.startProcess !== undefined,
                   credentials: getHostCredentials(target.provider),
                 },
               ],

@@ -7,12 +7,12 @@ import { buildAgentList } from './build-agent-list';
 test.each([
   [
     'a target on the daemon machine',
-    [{ id: 'local', remote: false, credentials: { kind: 'none' as const } }],
+    [{ id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } }],
     true,
   ],
   [
     'only a remote target',
-    [{ id: 'box', remote: true, credentials: { kind: 'none' as const } }],
+    [{ id: 'box', remote: true, headless: true, credentials: { kind: 'none' as const } }],
     false,
   ],
 ])('it lists plugin folders as available with %s: %p', (_label, targets, available) => {
@@ -69,14 +69,14 @@ test.each([
   [
     'a target on the daemon machine and a remote one',
     [
-      { id: 'local', remote: false, credentials: { kind: 'none' as const } },
-      { id: 'box', remote: true, credentials: { kind: 'none' as const } },
+      { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
+      { id: 'box', remote: true, headless: true, credentials: { kind: 'none' as const } },
     ],
     ['local'],
   ],
   [
     'only a remote target',
-    [{ id: 'box', remote: true, credentials: { kind: 'none' as const } }],
+    [{ id: 'box', remote: true, headless: true, credentials: { kind: 'none' as const } }],
     [],
   ],
 ])(
@@ -151,7 +151,7 @@ test('it lists an agent with no terminal as spawnable on its targets, with no te
   });
 
   const [listed] = buildAgentList([adapter], () => true, [
-    { id: 'local', remote: false, credentials: { kind: 'none' as const } },
+    { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
   ]);
 
   expect(listed).toMatchObject({ spawnTargets: ['local'], capabilities: { spawn: false } });
@@ -170,8 +170,8 @@ test('it lists an agent whose turns use the session bridge as spawnable only on 
   });
 
   const [listed] = buildAgentList([adapter], () => true, [
-    { id: 'local', remote: false, credentials: { kind: 'none' as const } },
-    { id: 'box', remote: true, credentials: { kind: 'none' as const } },
+    { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
+    { id: 'box', remote: true, headless: true, credentials: { kind: 'none' as const } },
   ]);
 
   expect(listed?.spawnTargets).toStrictEqual(['local']);
@@ -195,13 +195,34 @@ test.each([
   });
 
   const [listed] = buildAgentList([adapter], () => true, [
-    { id: 'local', remote: false, credentials: { kind: 'none' as const } },
+    { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
   ]);
 
   expect({
     spawn: listed?.capabilities.spawn,
     headless: listed?.capabilities.headless,
   }).toStrictEqual({ spawn: terminal, headless });
+});
+
+test('it lists a headless-only agent on no target that runs headless turns', () => {
+  const adapter = buildMockAgentAdapter({
+    id: 'turner',
+    planSpawn: null,
+    profile: buildMockAgentProfile({ label: 'Turner', kind: 'pi', bin: 'turner' }),
+    headless: {
+      planTurn: () => ({ bin: 'turner', args: [], env: {}, stdin: '', files: {} }),
+      createTurnReader: () => ({ readLine: () => [], readExit: () => null }),
+    },
+  });
+
+  const [listed] = buildAgentList([adapter], () => true, [
+    { id: 'local', remote: false, headless: false, credentials: { kind: 'none' as const } },
+  ]);
+
+  expect({
+    spawnTargets: listed?.spawnTargets,
+    headless: listed?.capabilities.headless,
+  }).toStrictEqual({ spawnTargets: [], headless: false });
 });
 
 test('it lists an agent whose binary is missing as spawnable only on a remote target', () => {
@@ -235,8 +256,8 @@ test('it lists an agent whose binary is missing as spawnable only on a remote ta
 
   expect(
     buildAgentList([adapter], () => false, [
-      { id: 'local', remote: false, credentials: { kind: 'none' as const } },
-      { id: 'box', remote: true, credentials: { kind: 'none' as const } },
+      { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
+      { id: 'box', remote: true, headless: true, credentials: { kind: 'none' as const } },
     ]),
   ).toStrictEqual([
     {
@@ -369,6 +390,7 @@ test('it lists an agent that takes the broker credential as spawnable once a tar
       {
         id: 'box',
         remote: true,
+        headless: true,
         credentials: {
           kind: 'broker',
           broker: buildStubCredentialBroker(),
@@ -504,7 +526,7 @@ test('it lists an agent that takes the broker credential as not spawnable when n
 
   expect(
     buildAgentList([adapter], () => true, [
-      { id: 'local', remote: false, credentials: { kind: 'none' as const } },
+      { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
     ]),
   ).toStrictEqual([
     {
@@ -625,7 +647,7 @@ test('it lists an agent that takes no broker credential as spawnable when no tar
 
   expect(
     buildAgentList([adapter], () => true, [
-      { id: 'local', remote: false, credentials: { kind: 'none' as const } },
+      { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
     ]),
   ).toStrictEqual([
     {
@@ -758,7 +780,7 @@ test('it lists an agent that takes the broker credential only where a broker is 
 
   expect(
     buildAgentList([adapter], () => true, [
-      { id: 'local', remote: false, credentials: { kind: 'none' as const } },
+      { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
     ]),
   ).toStrictEqual([
     {
@@ -906,8 +928,8 @@ test.each([
       : { kind: 'stored-token' as const };
 
   const [listed] = buildAgentList([adapter], () => true, [
-    { id: 'box', remote: true, credentials },
-    { id: 'local', remote: false, credentials: { kind: 'none' as const } },
+    { id: 'box', remote: true, headless: true, credentials },
+    { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
   ]);
 
   expect(listed?.spawnTargets).toStrictEqual(['local']);
@@ -924,7 +946,7 @@ test('it lists outputSchema as available for an agent with headless turns', () =
   });
 
   const [listed] = buildAgentList([adapter], () => true, [
-    { id: 'local', remote: false, credentials: { kind: 'none' as const } },
+    { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
   ]);
 
   expect(listed?.spawnOptions.outputSchema).toStrictEqual({
