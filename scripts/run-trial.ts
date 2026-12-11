@@ -57,7 +57,7 @@ export async function runTrial(argv: readonly string[]): Promise<number> {
     },
   );
 
-  return await child.exited;
+  return child.exited;
 }
 
 // gh treats an empty variable as unset.

@@ -28,7 +28,9 @@ test('it runs atc from the checkout with the given config minus its remote daemo
     'migrate',
   ]);
 
-  expect({ exitCode: ran.exitCode, config: JSON.parse(ran.stdout) }).toStrictEqual({
+  const config: unknown = JSON.parse(ran.stdout);
+
+  expect({ exitCode: ran.exitCode, config }).toStrictEqual({
     exitCode: 0,
     config: { leader: 'ctrl-g', agents: { claude: {}, grok: {}, codex: {} } },
   });
@@ -47,7 +49,9 @@ test('it runs atc with the config file of the home when no config is given', asy
     { env: { HOME: ctx.directory } },
   );
 
-  expect({ exitCode: ran.exitCode, config: JSON.parse(ran.stdout) }).toStrictEqual({
+  const config: unknown = JSON.parse(ran.stdout);
+
+  expect({ exitCode: ran.exitCode, config }).toStrictEqual({
     exitCode: 0,
     config: { leader: 'ctrl-g', agents: { claude: {}, grok: {}, codex: {} } },
   });
@@ -61,7 +65,9 @@ test('it runs atc with an empty config when the home has no config file', async 
     { env: { HOME: ctx.directory } },
   );
 
-  expect({ exitCode: ran.exitCode, config: JSON.parse(ran.stdout) }).toStrictEqual({
+  const config: unknown = JSON.parse(ran.stdout);
+
+  expect({ exitCode: ran.exitCode, config }).toStrictEqual({
     exitCode: 0,
     config: { agents: { claude: {}, grok: {}, codex: {} } },
   });
