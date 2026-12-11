@@ -22,11 +22,11 @@ export function planInputScroll(
     return start;
   }
 
-  if (caret < width - 1) {
-    return 0;
-  }
+  const next = Math.min(tail, caret - width + 3);
 
-  return Math.min(tail, caret - width + 3);
+  // A start on the second half of a surrogate pair would draw half a character, and the caret
+  // always sits past it.
+  return next < tail && isLowSurrogate(value.codePointAt(next) ?? 0) ? next + 1 : next;
 }
 
 // A caret at the window's end would sit on the `…` that hides the rest of the value.
@@ -36,4 +36,8 @@ function getWindowEnd(start: number, tail: number, length: number, width: number
   }
 
   return start === tail ? length + 1 : start + width - 2;
+}
+
+function isLowSurrogate(code: number): boolean {
+  return code >= 0xdc_00 && code <= 0xdf_ff;
 }

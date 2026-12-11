@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { KEYS } from '@atc/core/test-utils/keys';
 import { KEY, buildTextField, planTextEdit } from './key';
-import type { TextEdit } from './key';
+import type { TextEdit, TextField } from './key';
 
 test.each<[string, string, number]>([
   ['ctrlC', KEYS.ctrlC, KEY.ctrlC],
@@ -382,42 +382,41 @@ test('it applies a word move and the text typed after it when both arrive in one
   expect(edit).toStrictEqual({ kind: 'input', value: 'one new two', caret: 8, scroll: 0 });
 });
 
-test('it keeps the scroll of a long field while the left arrow stays inside the box', () => {
-  const edit = planTextEdit(
-    Buffer.from(KEYS.left),
+test.each<[string, string, TextField, TextEdit]>([
+  [
+    'a left arrow that stays inside the box',
+    KEYS.left,
     { value: 'abcdefghijklmnopqrstuvwxyz', caret: 26, scroll: 17 },
-    {
-      isLeaderKey: () => false,
-      moves: true,
-      width: 10,
-    },
-  );
-
-  expect(edit).toStrictEqual({
-    kind: 'input',
-    value: 'abcdefghijklmnopqrstuvwxyz',
-    caret: 25,
-    scroll: 17,
-  });
-});
-
-test('it scrolls a long field back when the left arrow leaves the box', () => {
-  const edit = planTextEdit(
-    Buffer.from(KEYS.left),
+    { kind: 'input', value: 'abcdefghijklmnopqrstuvwxyz', caret: 25, scroll: 17 },
+  ],
+  [
+    'a left arrow that leaves the box',
+    KEYS.left,
     { value: 'abcdefghijklmnopqrstuvwxyz', caret: 17, scroll: 17 },
-    {
-      isLeaderKey: () => false,
-      moves: true,
-      width: 10,
-    },
-  );
-
-  expect(edit).toStrictEqual({
-    kind: 'input',
-    value: 'abcdefghijklmnopqrstuvwxyz',
-    caret: 16,
-    scroll: 16,
-  });
+    { kind: 'input', value: 'abcdefghijklmnopqrstuvwxyz', caret: 16, scroll: 16 },
+  ],
+  [
+    'a left arrow after a resize moved the drawn window',
+    KEYS.left,
+    { value: 'abcdefghijklmnopqrstuvwxyz', caret: 12, scroll: 0 },
+    { kind: 'input', value: 'abcdefghijklmnopqrstuvwxyz', caret: 11, scroll: 5 },
+  ],
+  [
+    'a left and a right arrow in one chunk at the left edge',
+    `${KEYS.left}${KEYS.right}`,
+    { value: 'abcdefghijklmnopqrstuvwxyz', caret: 8, scroll: 8 },
+    { kind: 'input', value: 'abcdefghijklmnopqrstuvwxyz', caret: 8, scroll: 7 },
+  ],
+  [
+    'ctrl-u and new text in one chunk',
+    `${KEYS.ctrlU}abc`,
+    { value: 'abcdefghijklmnopqrstuvwxyz', caret: 26, scroll: 17 },
+    { kind: 'input', value: 'abc', caret: 3, scroll: 0 },
+  ],
+])('it scrolls a long field in a box 10 wide for %s', (_name, keys, field, expected) => {
+  expect(
+    planTextEdit(Buffer.from(keys), field, { isLeaderKey: () => false, moves: true, width: 10 }),
+  ).toStrictEqual(expected);
 });
 
 test('#buildTextField puts the caret at the end of the text and scrolls to it', () => {

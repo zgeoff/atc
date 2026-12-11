@@ -59,6 +59,11 @@ test.each([
     { value: 'abcdefghijklmnopqrstuvwxyz', caret: 26, scroll: 26 },
     17,
   ],
+  [
+    'a caret leaving the head past an emoji, which the window keeps whole',
+    { value: 'a😀bcdefghijklmnopqrstuvwxyz', caret: 9, scroll: 0 },
+    3,
+  ],
 ])('it scrolls a box 10 wide for %s', (_, field, expected) => {
-  expect(planInputScroll(field.value, field.caret, field.scroll, 10)).toBe(expected);
+  expect(planInputScroll(field.value, field.caret, field.scroll, 10)).toStrictEqual(expected);
 });

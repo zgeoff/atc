@@ -32,8 +32,6 @@ export interface TextEditOptions {
   readonly isLeaderKey: (buf: Buffer) => boolean;
 
   readonly moves: boolean;
-
-  // The characters the input box shows, which decide where the field scrolls.
   readonly width: number;
 }
 
@@ -68,15 +66,22 @@ export function planTextEdit(
   field: TextField,
   opts: Readonly<TextEditOptions>,
 ): TextEdit {
-  // Pasted text and keys typed fast arrive as one buffer: apply it key by key so a trailing
-  // newline still submits.
-  let current = { value: field.value, caret: field.caret };
+  // Pasted text and keys typed fast arrive as one buffer: apply it key by key, so a trailing
+  // newline still submits and the view scrolls as if each key came alone. The scroll starts from
+  // the window the box drew, which a resize may have moved.
+  const drawn = planInputScroll(field.value, field.caret, field.scroll, opts.width);
+  let current: TextField = { value: field.value, caret: field.caret, scroll: drawn };
 
   for (const key of splitKeys(buf)) {
     const edit = planKeyEdit(key, current, opts);
 
     if (edit.kind === 'input') {
-      current = edit;
+      current = {
+        value: edit.value,
+        caret: edit.caret,
+        scroll: planInputScroll(edit.value, edit.caret, current.scroll, opts.width),
+      };
+
       continue;
     }
 
@@ -85,16 +90,11 @@ export function planTextEdit(
     }
   }
 
-  if (current.value === field.value && current.caret === field.caret) {
+  if (current.value === field.value && current.caret === field.caret && current.scroll === drawn) {
     return { kind: 'none' };
   }
 
-  return {
-    kind: 'input',
-    value: current.value,
-    caret: current.caret,
-    scroll: planInputScroll(current.value, current.caret, field.scroll, opts.width),
-  };
+  return { kind: 'input', ...current };
 }
 
 function planKeyEdit(

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { KEYS } from '@atc/core/test-utils/keys';
 import { buildStubTerminal } from '../test-utils/build-stub-terminal';
 import { drawPicker } from './draw-picker';
+import { buildTextField } from './key';
 
 test('#drawPicker scrolls to the selected row without highlighting it when highlighted is false', () => {
   const terminal = buildStubTerminal();
@@ -213,5 +214,24 @@ test('#drawPicker draws a long text from the field scroll with the caret inside 
     terminal.write,
   );
 
-  expect(terminal.getText()).toContain(`> …aaaaa${KEYS.esc}[7;93mZ${KEYS.esc}[0mbbb`);
+  expect(terminal.getText()).toMatch(
+    new RegExp(`> …aaaaa${KEYS.esc}\\[7;93mZ${KEYS.esc}\\[0mb+… `, 'u'),
+  );
+});
+
+test('#drawPicker opens a long prefilled text with its end in view', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: name',
+      items: [],
+      selected: -1,
+      input: buildTextField(`start ${'x'.repeat(200)} end`),
+      hint: '⏎ next · esc back',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toMatch(new RegExp(`> …x+ end${KEYS.esc}\\[93m█`, 'u'));
 });
