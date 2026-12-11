@@ -2,7 +2,7 @@ import { createStepTimer } from '@atc/core';
 import type { GuestPaths, HarnessSpec, ProcessSpec } from '@atc/plugin-api';
 import { AtcError } from '@atcx/contract/light';
 import type { AuthSetup } from '../auth/create-auth-setup';
-import { findHostRepoName } from '../auth/find-host-repo-name';
+import { findHostRepo } from '../auth/find-host-repo';
 import type { HarnessAuthSetup } from '../auth/types';
 import type { SessionHarnesses } from './create-session-harnesses';
 import type { SessionRegistry } from './create-session-registry';
@@ -46,7 +46,7 @@ export async function setupTurnHost(deps: TurnHostDeps, session: Session): Promi
     adapter,
     provider,
     session.target,
-    findHostRepoName(deps.registry.sessions, session),
+    findHostRepo(deps.registry.sessions, session),
   );
 
   const auth: HarnessAuthSetup | null =

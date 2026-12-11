@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { toSessionID } from '@atcx/contract';
-import { findHostRepoName } from './find-host-repo-name';
+import { findHostRepo } from './find-host-repo';
 
 test('it names the repo of the session that readied the host, for a child on that host', () => {
   const host = {
@@ -15,7 +15,7 @@ test('it names the repo of the session that readied the host, for a child on tha
 
   const child = { id: toSessionID('s2'), hostKey: toSessionID('s1') };
 
-  expect(findHostRepoName([host, child], child)).toBe('widgets');
+  expect(findHostRepo([host, child], child)).toBe('acme/widgets');
 });
 
 test('it names the repo of the session asking when the host session is gone', () => {
@@ -29,11 +29,11 @@ test('it names the repo of the session asking when the host session is gone', ()
     },
   };
 
-  expect(findHostRepoName([child], child)).toBe('gadgets');
+  expect(findHostRepo([child], child)).toBe('acme/gadgets');
 });
 
 test('it names no repo for a host whose session has no workspace', () => {
   const host = { id: toSessionID('s1'), hostKey: toSessionID('s1') };
 
-  expect(findHostRepoName([host], host)).toBeNull();
+  expect(findHostRepo([host], host)).toBeNull();
 });

@@ -498,8 +498,8 @@ test('it binds the host of the profile that turns telemetry on, under a hash apa
 });
 
 test.each([
-  ['session', 'widgets', { kind: 'github-app', repositories: ['widgets'] }],
-  ['all', 'widgets', { kind: 'github-app', repositories: 'all' }],
+  ['session', 'acme/widgets', { kind: 'github-app', repositories: ['widgets'] }],
+  ['all', 'acme/widgets', { kind: 'github-app', repositories: 'all' }],
   ['all', null, { kind: 'github-app', repositories: 'all' }],
 ] as const)(
   'it scopes the secret of a github-app profile whose repos is %s, for a host of repo %s',
@@ -580,8 +580,8 @@ test('it hashes the bindings of two repos apart', () => {
     auth: { profiles: ['github-build'], placeholderEnv: {} },
   };
 
-  const widgets = buildAuthBinding(gateway, profiles, [], 'widgets');
-  const gadgets = buildAuthBinding(gateway, profiles, [], 'gadgets');
+  const widgets = buildAuthBinding(gateway, profiles, [], 'acme/widgets');
+  const gadgets = buildAuthBinding(gateway, profiles, [], 'acme/gadgets');
 
   invariant('binding' in widgets && 'binding' in gadgets, 'expected the selections to resolve');
 

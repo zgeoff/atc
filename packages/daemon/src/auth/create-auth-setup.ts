@@ -26,7 +26,7 @@ import { buildHarnessAuthDecision } from './build-harness-auth-decision';
 import { buildHarnessAuthRefusal } from './build-harness-auth-refusal';
 import type { RuntimeAuthBinder } from './create-runtime-auth-binder';
 import type { HarnessAuthDecision } from './decide-harness-auth';
-import { findHostRepoName } from './find-host-repo-name';
+import { findHostRepo } from './find-host-repo';
 import { formatAuthNotice } from './format-auth-notice';
 import { planGuestAuth } from './plan-guest-auth';
 import { planHarnessOnGuest } from './plan-harness-on-guest';
@@ -70,8 +70,8 @@ interface SetupHarnessOnHostParams {
 export interface AuthSetup {
   readonly requireAgentTarget: (agent: AgentID, target: string) => void;
 
-  // `repo` is the bare name of the host's GitHub repo, which a profile scoped to the session's
-  // repo grants.
+  // `repo` is the host's GitHub repo as `owner/name`, which a profile scoped to the session's repo
+  // grants.
   readonly resolveHarnessAuth: (
     adapter: AgentAdapter,
     provider: ExecutionProvider,
@@ -549,7 +549,7 @@ export function createAuthSetup(deps: AuthSetupDeps): AuthSetup {
         adapter,
         provider,
         session.target,
-        findHostRepoName(registry.sessions, session),
+        findHostRepo(registry.sessions, session),
       );
 
       if (auth?.kind !== 'broker') {

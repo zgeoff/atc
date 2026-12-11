@@ -47,12 +47,13 @@ shares one scope. A session whose workspace has no GitHub repo gets no grant fro
 profile, and its binding leaves that secret out, so the daemon expects no such grant on its guest.
 
 A guest holds one scope per secret, so a sub-session with a `session` profile joins its parent's
-guest only when its repo is the guest's repo, and takes a guest of its own otherwise. Before the
-daemon provisions, verifies or rebinds a binding that selects a `github-app` profile, it requires
-the broker's `grantScopes` feature, even when the binding carries no scope because the workspace has
-no GitHub repo. An impd without it drops a grant's scope unread and grants every repo of the
-installation, so the launch fails naming the feature. Each scoped grant goes with an empty filter,
-which clears a filter an earlier grant left.
+guest only when its repo, owner included, is the guest's repo, and takes a guest of its own
+otherwise. A sub-session spawned with no workspace source takes the repo of its parent's guest and
+joins it. Before the daemon provisions, verifies or rebinds a binding that selects a `github-app`
+profile, it requires the broker's `grantScopes` feature, even when the binding carries no scope
+because the workspace has no GitHub repo. An impd without it drops a grant's scope unread and grants
+every repo of the installation, so the launch fails naming the feature. Each scoped grant goes with
+an empty filter, which clears a filter an earlier grant left.
 
 The agent receives placeholders and any sign-in metadata it needs to use the broker. The daemon
 refuses launch settings that it detects would override that route, including project settings where

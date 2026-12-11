@@ -14,7 +14,7 @@ import type { LiveDefaults, SpawnParams } from '../types';
 import { buildDefaultWorkspaceDir } from '../workspace/build-default-workspace-dir';
 import { materializeWorkspace } from '../workspace/materialize-workspace';
 import { readHostGitIdentity } from '../workspace/read-host-git-identity';
-import { readSourceRepoName } from '../workspace/read-source-repo-name';
+import { readSourceRepo } from '../workspace/read-source-repo';
 import { requireGitCredential } from '../workspace/require-git-credential';
 import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
@@ -96,8 +96,9 @@ interface SpawnedSession {
 interface SpawnedWorkspace {
   readonly materialize: SpawnMaterializer | null;
 
-  // The bare name of the GitHub repo the workspace comes from, or null when it comes from none.
-  readonly repo: string | null;
+  // The workspace's GitHub repo as `owner/name`, or null when it has none; undefined when the spawn
+  // names no workspace source.
+  readonly repo: string | null | undefined;
 }
 
 interface MaterializeSpawnWorkspaceOptions {
@@ -122,12 +123,12 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
   const replay = createSpawnReplay({ manager: deps.manager, store: deps.store });
 
   // Only a remote target's broker grants a repo, so a path on the local target reads no origin.
-  const readSpawnRepoName = (
+  const readSpawnRepo = (
     params: SpawnParams,
     source: SpawnWorkspaceSource | null,
-  ): Promise<string | null> => {
+  ): Promise<string | null | undefined> => {
     if (source === null) {
-      return Promise.resolve(null);
+      return Promise.resolve(undefined);
     }
 
     const binding = { target: params.target, targetIdentity: null };
@@ -136,7 +137,7 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
       return Promise.resolve(null);
     }
 
-    return readSourceRepoName(source);
+    return readSourceRepo(source);
   };
 
   const materializeSpawnWorkspace = async (options: MaterializeSpawnWorkspaceOptions) => {
@@ -286,7 +287,7 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
             return prepared;
           };
 
-    const repo = await readSpawnRepoName(params, source);
+    const repo = await readSpawnRepo(params, source);
     const spawned = await startSpawnedSession(params, id, { materialize, repo }, requireInReach);
 
     return {

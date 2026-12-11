@@ -31,8 +31,9 @@ interface AuthGateway {
   readonly auth: GatewayAuth;
 }
 
-// `repo` is the bare name of the host's GitHub repo, or null when its workspace has none. A
-// profile scoped to the session's repo grants nothing without one.
+// `repo` is the host's GitHub repo as `owner/name`, or null when its workspace has none. A profile
+// scoped to the session's repo grants nothing without one, and names the repo without its owner,
+// which the installation fixes.
 export function buildAuthBinding(
   gateway: AuthGateway,
   profiles: ReadonlyMap<string, AuthProfile>,
@@ -76,5 +77,11 @@ function collectBoundSecret(secret: ResolvedAuthSecret, repo: string | null): Bo
     return [{ ...bound, scope: { kind: 'github-app', repositories: 'all' } }];
   }
 
-  return repo === null ? [] : [{ ...bound, scope: { kind: 'github-app', repositories: [repo] } }];
+  if (repo === null) {
+    return [];
+  }
+
+  const name = repo.slice(repo.indexOf('/') + 1);
+
+  return [{ ...bound, scope: { kind: 'github-app', repositories: [name] } }];
 }

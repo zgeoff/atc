@@ -3,7 +3,7 @@ import type { HarnessHandle, HarnessStart } from '@atc/plugin-api';
 import type { SessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import type { AuthSetup } from '../auth/create-auth-setup';
-import { findHostRepoName } from '../auth/find-host-repo-name';
+import { findHostRepo } from '../auth/find-host-repo';
 import type { HarnessAuthSetup, HarnessPlan } from '../auth/types';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
 import { applySessionState } from './apply-session-state';
@@ -246,7 +246,7 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
       adapter,
       provider,
       session.target,
-      findHostRepoName(registry.sessions, session),
+      findHostRepo(registry.sessions, session),
     );
 
     const timer = createStepTimer(callbacks.now);
