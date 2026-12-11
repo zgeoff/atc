@@ -1112,7 +1112,7 @@ test('it ends a stopped turn as failed with stopped, and kills its process', asy
   const runtime = ctx.runtimes.get(session.id);
 
   invariant(runtime);
-  void runtime.stopHeadlessRun();
+  void runtime.stopHeadlessRun('start');
 
   expect({
     turn: ctx.recordTurnEvent.mock.lastCall?.[2],
@@ -1149,7 +1149,7 @@ test('it ends the queued turns of a stopped session as stopped', async () => {
   invariant(runtime);
 
   runtime.queuedTurns.push({ number: 2, prompt: 'then this', isStored: true });
-  void runtime.stopHeadlessRun();
+  void runtime.stopHeadlessRun('start');
 
   const ends = ctx.recordTurnEvent.mock.calls
     .map((call) => call[2])
@@ -1191,13 +1191,13 @@ test("it starts no second turn while a stopped turn's process still runs", async
   const runtime = ctx.runtimes.get(session.id);
 
   invariant(runtime);
-  void runtime.stopHeadlessRun();
+  void runtime.stopHeadlessRun('start');
   const second = ctx.startTurn(session.id, 'then this');
 
   expect({ second, turns: ctx.headless.turns.length }).toStrictEqual({ second: false, turns: 1 });
 });
 
-test("it ends a turn queued while a stopped turn's process still runs as stopped, once the process exits", async () => {
+test("it keeps a turn queued while a stopped turn's process still runs, for a stop that starts later turns", async () => {
   const ctx = await setupTest();
 
   ctx.headless.holdKilledExits();
@@ -1220,7 +1220,40 @@ test("it ends a turn queued while a stopped turn's process still runs as stopped
   invariant(turn);
   invariant(runtime);
 
-  const stopping = runtime.stopHeadlessRun();
+  const stopping = runtime.stopHeadlessRun('start');
+
+  runtime.queuedTurns.push({ number: 2, prompt: 'then this', isStored: true });
+  turn.exit(null);
+
+  await stopping;
+
+  expect(runtime.queuedTurns).toStrictEqual([{ number: 2, prompt: 'then this', isStored: true }]);
+});
+
+test("it ends a turn queued while a stopped turn's process still runs as stopped, for a stop a terminal follows", async () => {
+  const ctx = await setupTest();
+
+  ctx.headless.holdKilledExits();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const [turn] = ctx.headless.turns;
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(turn);
+  invariant(runtime);
+
+  const stopping = runtime.stopHeadlessRun('end');
 
   runtime.queuedTurns.push({ number: 2, prompt: 'then this', isStored: true });
   turn.exit(null);
@@ -1260,7 +1293,7 @@ test('it keeps a killed session exited when its turn ends after the kill', async
   const runtime = ctx.runtimes.get(session.id);
 
   invariant(runtime);
-  void runtime.stopHeadlessRun();
+  void runtime.stopHeadlessRun('start');
 
   expect({
     state: session.state,
@@ -1502,7 +1535,7 @@ test('it passes zeroed totals to the next turn after a stopped turn whose conver
   invariant(runtime);
 
   second.writeReading({ kind: 'reset' });
-  void runtime.stopHeadlessRun();
+  void runtime.stopHeadlessRun('start');
 
   await waitFor(() => {
     expect(ctx.onEnded).toHaveBeenCalledTimes(2);
@@ -1580,7 +1613,7 @@ test("it records the end a turn's process wrote when a stop comes before the pro
   const end = { kind: 'done' as const };
 
   turn.writeReading({ kind: 'end', end });
-  void runtime.stopHeadlessRun();
+  void runtime.stopHeadlessRun('start');
   expect(ctx.recordTurnEvent.mock.lastCall?.[2]).toStrictEqual({ kind: 'ended', number: 1, end });
 });
 
@@ -1842,7 +1875,7 @@ test('it starts no process for a turn stopped while its files are written, and t
 
   invariant(runtime);
 
-  const stopped = runtime.stopHeadlessRun();
+  const stopped = runtime.stopHeadlessRun('start');
 
   held.resolve();
 
@@ -2065,7 +2098,7 @@ test("it keeps the session's bridge binding for a remote turn stopped before its
 
   ctx.startTurn(session.id, 'keep going');
 
-  const stopped = runtime.stopHeadlessRun();
+  const stopped = runtime.stopHeadlessRun('start');
 
   held.resolve();
 
@@ -2147,7 +2180,7 @@ test('it passes the failure that ended the previous turn to the next turn', asyn
   const runtime = ctx.runtimes.get(session.id);
 
   invariant(runtime);
-  void runtime.stopHeadlessRun();
+  void runtime.stopHeadlessRun('start');
 
   await waitFor(() => {
     expect(ctx.onEnded).toHaveBeenCalledOnce();
@@ -2179,7 +2212,7 @@ test('it passes no failure to the turn after a finished turn, though an earlier 
   const runtime = ctx.runtimes.get(session.id);
 
   invariant(runtime);
-  void runtime.stopHeadlessRun();
+  void runtime.stopHeadlessRun('start');
 
   await waitFor(() => {
     expect(ctx.onEnded).toHaveBeenCalledOnce();
@@ -2250,6 +2283,6 @@ test('it clears the current turn of a stopped turn at the stop', async () => {
   const runtime = ctx.runtimes.get(session.id);
 
   invariant(runtime);
-  void runtime.stopHeadlessRun();
+  void runtime.stopHeadlessRun('start');
   expect(runtime.currentTurn).toBeNull();
 });

@@ -134,7 +134,7 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
 
       // The terminal resumes the agent session that the turn's process holds, so it waits for
       // that process to exit.
-      await findRuntime(id)?.stopHeadlessRun();
+      await findRuntime(id)?.stopHeadlessRun('end');
 
       const adopted = await manager.adoptTerminal(
         id,

@@ -8,10 +8,11 @@ import { createStatusRecords } from './create-status-records';
 import type { StatusRecords } from './create-status-records';
 import { createStatusScanner } from './create-status-scanner';
 import type { StatusScanner } from './create-status-scanner';
+import type { LaterTurns } from './types';
 
 interface HeadlessTurnRun {
   // Ends the turn and every queued turn as stopped, and resolves once the turn's process exits.
-  readonly stop: () => Promise<void>;
+  readonly stop: (laterTurns: LaterTurns) => Promise<void>;
 
   // Ends the run and records no end, so a daemon restart finds the turn and the queued ones open.
   readonly abandon: () => void;
@@ -102,7 +103,7 @@ export interface SessionRuntime {
   readonly dispose: () => void;
 
   // The run stays until its process exits, so no other turn starts while the process runs.
-  readonly stopHeadlessRun: () => Promise<void>;
+  readonly stopHeadlessRun: (laterTurns: LaterTurns) => Promise<void>;
 }
 
 export function createSessionRuntime(): SessionRuntime {
@@ -194,7 +195,7 @@ export function createSessionRuntime(): SessionRuntime {
       runtime.bootWaiter = null;
     },
 
-    stopHeadlessRun: () => runtime.headlessRun?.stop() ?? Promise.resolve(),
+    stopHeadlessRun: (laterTurns) => runtime.headlessRun?.stop(laterTurns) ?? Promise.resolve(),
   };
 
   return runtime;

@@ -17,6 +17,7 @@ import { buildTurnEndEvent } from './build-turn-end-event';
 import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
 import type { TurnHost } from './setup-turn-host';
+import type { LaterTurns } from './types';
 
 interface StartHeadlessTurnOptions {
   readonly manager: SessionManager;
@@ -105,7 +106,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   let isClosed = false;
   let isQuiet = false;
   let isReset = false;
-  let isStopped = false;
+  let laterTurnsAfterStop: LaterTurns | null = null;
   const finished = Promise.withResolvers<void>();
 
   // The reader's first end, which the turn records once its process exits, so the turn's duration
@@ -135,9 +136,9 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       runtime.headlessRun = null;
     }
 
-    // A turn submitted after a stop, while the stopped process still ran, ends stopped too, so no
-    // turn starts beside the terminal that an adopt starts.
-    if (isStopped) {
+    // A turn submitted while the stopped process still ran ends stopped too when a terminal follows
+    // the stop, so no turn starts beside the terminal that an adopt starts.
+    if (laterTurnsAfterStop === 'end') {
       endQueuedTurns();
     }
 
@@ -152,7 +153,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   };
 
   const run = {
-    stop: () => {
+    stop: (laterTurns: LaterTurns) => {
       // The queued turns leave the queue first, so the running turn's end starts none of them.
       const queued = runtime.queuedTurns.splice(0);
 
@@ -163,7 +164,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       }
 
       isQuiet = true;
-      isStopped = true;
+      laterTurnsAfterStop = laterTurns;
       turnProcess?.kill();
 
       return finished.promise;

@@ -58,7 +58,7 @@ export function createSessionForgetter(deps: SessionForgetterDeps): SessionForge
   const stopEndedHeadlessRuns = (set: readonly Session[]): void => {
     for (const session of set) {
       if (session.state === 'exited') {
-        void findRuntime(session.id)?.stopHeadlessRun();
+        void findRuntime(session.id)?.stopHeadlessRun('end');
       }
     }
   };

@@ -909,7 +909,7 @@ test('it keeps the workspace of a session whose headless turn a stop aborted bef
   });
 
   invariant(started, 'the headless turn did not start');
-  void runtime.stopHeadlessRun();
+  void runtime.stopHeadlessRun('end');
 
   const forgotten = await ctx.forgetter.forgetSession(
     session.id,

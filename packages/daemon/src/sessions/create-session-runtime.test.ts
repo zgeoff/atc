@@ -73,7 +73,7 @@ test('it leaves its resize and detect timers to fire when it stops only its head
   runtime.cancelResize = clock.schedule(resize, 20);
   runtime.cancelDetect = clock.schedule(detect, 20);
   runtime.headlessRun = { stop: () => Promise.resolve(), abandon: () => {} };
-  void runtime.stopHeadlessRun();
+  void runtime.stopHeadlessRun('start');
   clock.advance(20);
 
   expect(resize).toHaveBeenCalledOnce();
