@@ -1,18 +1,14 @@
 import type { Config } from '@atc/config';
-import type { ClaudeHostPaths } from '@atc/harness-claude';
 import type { AgentAdapter, HostServices } from '@atc/plugin-api';
 import { buildHarnessPlugins } from '../plugins/build-harness-plugins';
-
-interface AgentAdapterPaths extends ClaudeHostPaths {
-  readonly bridgeTarget?: string;
-}
+import type { HarnessPluginOptions } from '../plugins/build-harness-plugins';
 
 export function buildAgentAdapters(
   config: Config,
   host: HostServices,
-  paths: AgentAdapterPaths = {},
+  options: HarnessPluginOptions = {},
 ): AgentAdapter[] {
-  const plugins = buildHarnessPlugins(paths);
+  const plugins = buildHarnessPlugins(options);
   const context = { authProfiles: config.authProfiles };
 
   return config.agents.map((entry): AgentAdapter => {

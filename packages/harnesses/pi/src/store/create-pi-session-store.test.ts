@@ -3,12 +3,22 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { openBridgeLineSocket } from '@atc/protocol/session';
 import { toSessionID } from '@atcx/contract';
+import type { FauxResponseStep } from '@earendil-works/pi-ai/providers/faux';
+import {
+  fauxAssistantMessage,
+  fauxProvider,
+  fauxToolCall,
+} from '@earendil-works/pi-ai/providers/faux';
+import { NodeExecutionEnv } from '@earendil-works/pi-durable/env/node';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createFrameDecoder } from '../frames/create-frame-decoder';
 import { encodeFrameParts } from '../frames/encode-frame-parts';
+import { buildPiModels } from '../host/build-pi-models';
+import { runPiTurn } from '../host/run-pi-turn';
 import { PI_DURABLE_VERSION } from '../storage/pi-durable-version';
 import { startStubStorageBridge } from '../test-utils/start-stub-storage-bridge';
+import type { PiTurnLine } from '../types';
 import { createPiSessionStore } from './create-pi-session-store';
 
 async function setupTest() {
@@ -33,6 +43,57 @@ async function setupTest() {
     endTurn: () => {
       current.turn += 1;
       current.token = `token-${current.turn}`;
+    },
+    dropConnections: bridge.dropConnections,
+
+    // Runs one turn of the pi host against the store, with a scripted model that streams at the
+    // given pace, and passes each line the host prints to onLine.
+    runTurn: (
+      turn: number,
+      prompt: string,
+      responses: FauxResponseStep[],
+      options: {
+        readonly tokensPerSecond?: number;
+        readonly onLine?: (line: PiTurnLine) => void;
+      } = {},
+    ): Promise<void> => {
+      current.turn = turn;
+      current.token = `token-${turn}`;
+
+      const faux = fauxProvider({
+        provider: 'anthropic',
+        models: [{ id: 'claude-test' }],
+        tokenSize: { min: 4, max: 4 },
+        ...(options.tokensPerSecond === undefined
+          ? {}
+          : { tokensPerSecond: options.tokensPerSecond }),
+      });
+
+      faux.setResponses(responses);
+
+      return runPiTurn({
+        input: {
+          prompt,
+          cwd: directory.path,
+          model: 'anthropic/claude-test',
+          thinking: null,
+          tools: ['read', 'write', 'edit', 'bash'],
+          skills: [],
+          outputSchema: null,
+          abortUnfinished: false,
+        },
+        hello: {
+          kind: 'pi-storage',
+          session: 's_pi',
+          turn,
+          token: `token-${turn}`,
+          piDurable: PI_DURABLE_VERSION,
+        },
+        bridgeSocket,
+        models: buildPiModels([faux.provider], {}),
+        createEnv: (cwd) => new NodeExecutionEnv({ cwd }),
+        writeLine: options.onLine ?? (() => {}),
+      });
     },
     connect: async (hello: Readonly<Record<string, unknown>>) => {
       const decoder = createFrameDecoder();
@@ -189,4 +250,109 @@ test('it ignores a first line that is no storage hello', async () => {
       { isCurrent: () => true },
     ),
   ).toBeFalse();
+});
+
+test("it reads the root conversation's prompts, answers and tool results in order, and no other entry", async () => {
+  const ctx = await setupTest();
+
+  await ctx.runTurn(1, 'Write the notes.', [
+    fauxAssistantMessage(fauxToolCall('bash', { command: 'echo written' }, { id: 'call-1' }), {
+      stopReason: 'toolUse',
+    }),
+    fauxAssistantMessage('The notes are written.'),
+  ]);
+
+  const rows = await ctx.store.readTranscript(toSessionID('s_pi'));
+
+  expect(rows).toStrictEqual([
+    {
+      thread: 'main',
+      role: 'user',
+      at: expect.any(Number),
+      blocks: [{ type: 'text', text: 'Write the notes.' }],
+      truncated: false,
+    },
+    {
+      thread: 'main',
+      role: 'assistant',
+      at: expect.any(Number),
+      blocks: [
+        { type: 'tool_use', id: 'call-1', name: 'bash', input: '{"command":"echo written"}' },
+      ],
+      truncated: false,
+    },
+    {
+      thread: 'main',
+      role: 'user',
+      at: expect.any(Number),
+      blocks: [
+        {
+          type: 'tool_result',
+          toolUseID: 'call-1',
+          text: expect.stringContaining('written'),
+          isError: false,
+        },
+      ],
+      truncated: false,
+    },
+    {
+      thread: 'main',
+      role: 'assistant',
+      at: expect.any(Number),
+      blocks: [{ type: 'text', text: 'The notes are written.' }],
+      truncated: false,
+    },
+  ]);
+});
+
+test('it reads an answer that a lost turn cut off as a truncated row, then the full answer the next turn sent again', async () => {
+  const ctx = await setupTest();
+
+  const answer = 'The notes hold one line. '.repeat(10).trim();
+
+  // pi-durable stores a streamed partial answer within about a second, so the turn is lost once
+  // the answer has streamed for longer than that.
+  const streamed = { sinceMs: 0 };
+
+  const cut = ctx.runTurn(1, 'Count the notes.', [fauxAssistantMessage(answer)], {
+    tokensPerSecond: 20,
+    onLine: (line) => {
+      if (line.kind !== 'output') {
+        return;
+      }
+
+      streamed.sinceMs ||= Date.now();
+
+      if (Date.now() - streamed.sinceMs > 1200) {
+        ctx.dropConnections();
+      }
+    },
+  });
+
+  await Promise.allSettled([cut]);
+
+  await ctx.runTurn(2, 'Read the notes.', [
+    fauxAssistantMessage(answer),
+    fauxAssistantMessage('The notes say the build passed.'),
+  ]);
+
+  const rows = await ctx.store.readTranscript(toSessionID('s_pi'));
+
+  expect(rows.map((row) => [row.role, row.blocks, row.truncated])).toStrictEqual([
+    ['user', [{ type: 'text', text: 'Count the notes.' }], false],
+    ['assistant', [{ type: 'text', text: expect.stringMatching(/^The notes/u) }], true],
+    ['assistant', [{ type: 'text', text: answer }], false],
+    ['user', [{ type: 'text', text: 'Read the notes.' }], false],
+    ['assistant', [{ type: 'text', text: 'The notes say the build passed.' }], false],
+  ]);
+});
+
+test('it reads no rows for a session with no store, and makes no store for it', async () => {
+  const ctx = await setupTest();
+  const rows = await ctx.store.readTranscript(toSessionID('s_new'));
+
+  expect({ rows, made: existsSync(join(ctx.directory, 'pi', 's_new')) }).toStrictEqual({
+    rows: [],
+    made: false,
+  });
 });
