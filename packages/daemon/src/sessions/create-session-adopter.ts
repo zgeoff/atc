@@ -14,6 +14,7 @@ import type { SessionRegistry } from './create-session-registry';
 import type { SpawnRollback } from './create-spawn-rollback';
 import { pickAdoptedAgentHome } from './pick-adopted-agent-home';
 import { requirePluginDirsOnTarget } from './require-plugin-dirs-on-target';
+import { requireTerminalAgent } from './require-terminal-agent';
 import type { Session } from './session';
 import type { SessionCallbacks } from './session-callbacks';
 import { startReviveHarness } from './start-revive-harness';
@@ -228,13 +229,7 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
       return null;
     }
 
-    if (adapter.planSpawn === null) {
-      throw new AtcError(
-        'unsupported_operation',
-        `agent '${adapter.id}' has no terminal, so atc can't adopt its session into one`,
-        { agent: adapter.id, problem: 'agent_not_terminal' },
-      );
-    }
+    requireTerminalAgent(adapter);
 
     const provider = registry.requireExecution(session, 'spawn').provider;
 
