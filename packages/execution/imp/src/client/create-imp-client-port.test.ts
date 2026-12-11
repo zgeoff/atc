@@ -889,8 +889,8 @@ test.each([
   async (_label, repositories) => {
     const ctx = await setupTest();
 
-    // impd mints a test token from GitHub before it stores a github-app secret, which the test
-    // impd cannot reach, so the grant's answer stands in.
+    // The grant's answer stands in for a stored github-app secret, so this checks only the request;
+    // the credential broker's tests read back what impd stores.
     ctx.impd.fail('grants/add', { status: 200, body: { json: {} } });
 
     const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
