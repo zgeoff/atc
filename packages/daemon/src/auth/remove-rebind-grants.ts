@@ -59,8 +59,8 @@ export async function removeRebindGrants(
       grant.preexisting &&
       (grant.phase === 'granting' || grant.phase === 'granted')
     ) {
-      // A restore that fails leaves the host on the failed rebind, whose launch check refuses the
-      // scope until the next rebind restores it again.
+      // A restore the broker refuses runs again in the next rebind's cleanup, and the failed rebind
+      // blocks every launch until then.
       await host.createGrant(hostName, grant.secret, scope).catch(() => {});
     }
   }
