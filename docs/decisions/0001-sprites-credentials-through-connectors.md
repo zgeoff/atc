@@ -15,16 +15,17 @@ See
 
 ## Why
 
-- A process in the sprite could read a credential passed to Claude. Credentials stored on the
+- If you pass a credential to Claude, a process in the sprite could read it. Credentials on the
   sprite's disk survive sleep.
-- In a manual check on 2026-11-19, Claude Code 2.1.319 streamed replies through a Sprites connector.
-  Sprites returned HTTP 403 when a sprite tried to use a connector whose policy denied it access.
+- Claude Code 2.1.319 streamed replies through a Sprites connector in a manual check on 2026-11-19.
+  Sprites returned HTTP 403 when a sprite tried to use a connector whose policy denied access to
+  that sprite.
 
 ## Rejected alternatives
 
 | Option                                                                 | Why not                                                                                                         |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Pass the API credential when atc starts Claude                         | Processes in the sprite could read the credential while Claude runs.                                            |
-| Sign in inside the sprite                                              | Signing in would store credentials on the sprite's persistent disk.                                             |
+| Sign in inside the sprite                                              | You would leave credentials on the sprite's persistent disk.                                                    |
 | Proxy API requests through the atc daemon                              | Every reply would stream through the daemon, and a daemon restart would interrupt requests.                     |
 | Use atc's credential broker to grant and revoke access for each sprite | Sprites grants access by sprite name prefix. The broker must be able to revoke access for one sprite at a time. |

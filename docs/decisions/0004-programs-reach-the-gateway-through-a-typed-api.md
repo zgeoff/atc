@@ -6,15 +6,14 @@
 
 ## Decision
 
-Programs call the gateway through a typed oRPC API. Models use the gateway's MCP tools. The same
-fleet router runs operations and applies their permission rules for both interfaces.
+Programs call the gateway through a typed oRPC API. Models use the gateway's MCP tools. For both
+interfaces, the same fleet router runs each operation and applies its permission rules.
 
 ## Why
 
-- Developers can use the published contract to catch calls with the wrong procedure or fields at
-  build time.
-- Programs can use service tokens, tell which daemon hosts a session from its ID, and read one event
-  stream across the fleet.
+- Use the published contract to catch calls with the wrong procedure or fields at build time.
+- In a program, you can use service tokens, identify the host daemon from the session ID, and read
+  one event stream across the fleet.
 
 ## Rejected alternatives
 

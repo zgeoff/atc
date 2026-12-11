@@ -6,16 +6,19 @@
 
 ## Decision
 
-An atc client and daemon must be able to communicate when their major version numbers match. Within
-a major version, make only additive changes to the protocol. Before a client sends a new input that
-changes the behavior of a call, it checks that the daemon supports that input.
+Keep atc clients and daemons compatible whenever their major version numbers match. Within a major
+version, make only additive changes to the protocol. Before a client sends a new input that changes
+the behavior of a call, it checks that the daemon supports that input.
+
+See [API compatibility](../architecture/requests/api-compatibility.md) for the handshake and support
+checks.
 
 ## Why
 
-- People who use the terminal UI or run an MCP server against a remote daemon can upgrade each
+- If you use the terminal UI or run an MCP server against a remote daemon, you can upgrade each
   machine on its own schedule.
-- Developers who build their own clients against the published contract can release them
-  independently of atc.
+- If you build your own clients against the published contract, you can release them independently
+  of atc.
 
 ## Rejected alternatives
 
