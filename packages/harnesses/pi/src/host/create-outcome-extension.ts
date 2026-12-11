@@ -1,16 +1,17 @@
 import type { JsonSchema } from '@atcx/contract';
-import type { Extension, ToolExecutionResult } from '@earendil-works/pi-durable';
+import type { Extension, ToolExecutionApi, ToolExecutionResult } from '@earendil-works/pi-durable';
 import { defineExtension, defineTool, section } from '@earendil-works/pi-durable';
 import { OUTCOME_TOOL_NAME } from '../constants';
 
 // One tool whose parameters are the turn's schema, so pi validates the model's outcome before the
-// tool runs, and whose call ends the run.
+// tool runs, and whose call ends the run. onOutcome gets the tool call's id with the outcome, so the
+// host takes only an outcome its own submission's run reported.
 export function createOutcomeExtension(
   schema: JsonSchema,
-  onOutcome: (outcome: unknown) => void,
+  onOutcome: (callID: string, outcome: unknown) => void,
 ): Extension {
-  const recordOutcome = (outcome: unknown): Promise<ToolExecutionResult> => {
-    onOutcome(outcome);
+  const recordOutcome = (outcome: unknown, api: ToolExecutionApi): Promise<ToolExecutionResult> => {
+    onOutcome(api.callId, outcome);
 
     return Promise.resolve({
       output: [{ type: 'text', text: 'The outcome is recorded.' }],

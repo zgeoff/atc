@@ -15,6 +15,7 @@ import { createCodingTools } from '@earendil-works/pi-durable/tools';
 import type { PiTurnInput, PiTurnLine, StorageHello } from '../types';
 import { createOutcomeExtension } from './create-outcome-extension';
 import { createSkillsExtension } from './create-skills-extension';
+import { findSubmissionOutcome } from './find-submission-outcome';
 import { openStorageClient } from './open-storage-client';
 import { pickPiTurnEnd } from './pick-pi-turn-end';
 import { readAssistantText } from './read-assistant-text';
@@ -39,7 +40,9 @@ export async function runPiTurn(options: PiTurnOptions): Promise<void> {
   const client = await openStorageClient(options.bridgeSocket, options.hello);
 
   const lost = waitForLoss(client.closed);
-  const outcome: { value: unknown; isSet: boolean } = { value: null, isSet: false };
+
+  const outcomes = new Map<string, unknown>();
+
   const registry = createRegistry();
   const codingTools = createCodingTools();
 
@@ -47,9 +50,8 @@ export async function runPiTurn(options: PiTurnOptions): Promise<void> {
 
   if (input.outputSchema !== null) {
     registry.install(
-      createOutcomeExtension(input.outputSchema, (value) => {
-        outcome.value = value;
-        outcome.isSet = true;
+      createOutcomeExtension(input.outputSchema, (callID, value) => {
+        outcomes.set(callID, value);
       }),
     );
   }
@@ -127,11 +129,15 @@ export async function runPiTurn(options: PiTurnOptions): Promise<void> {
     const answerText = await readAnswerText(root, answer);
 
     const turns = entries.filter((entry) => AssistantEntry.is(entry)).length;
+    const inputEntry = settled.status === 'done' ? (settled.entry ?? null) : null;
 
     const end = pickPiTurnEnd({
       settled,
       answerText,
-      outcome: outcome.isSet ? { value: outcome.value } : null,
+      outcome:
+        inputEntry === null || answer === null
+          ? null
+          : findSubmissionOutcome(entries, { input: inputEntry, answer }, outcomes),
       takesOutcome: input.outputSchema !== null,
       usage: subtractUsage(usageAfter ?? NO_USAGE, usageBefore ?? NO_USAGE, turns),
     });

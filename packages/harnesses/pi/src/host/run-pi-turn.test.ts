@@ -261,6 +261,54 @@ test('it fails a turn with an outputSchema whose run never reported an outcome',
   });
 });
 
+test('it fails a turn whose own run never reported an outcome, though the cut run it carried on did', async () => {
+  const ctx = await setupTest();
+
+  const asked = Promise.withResolvers<void>();
+
+  const outputSchema = {
+    type: 'object',
+    properties: { verdict: { type: 'string' } },
+    required: ['verdict'],
+  } as const;
+
+  const cut = ctx.runTurn(
+    1,
+    [
+      () => {
+        asked.resolve();
+
+        return new Promise<AssistantMessage>(() => {});
+      },
+    ],
+    { prompt: 'Review the notes.', outputSchema },
+  );
+
+  await asked.promise;
+
+  ctx.dropConnections();
+
+  await Promise.allSettled([cut]);
+
+  const call = fauxToolCall('report_outcome', { verdict: 'pass' });
+
+  const lines = await ctx.runTurn(
+    2,
+    [fauxAssistantMessage(call, { stopReason: 'toolUse' }), fauxAssistantMessage('All done.')],
+    { prompt: 'Count the notes.', outputSchema },
+  );
+
+  expect(lines.at(-1)).toStrictEqual({
+    kind: 'end',
+    end: {
+      kind: 'failed',
+      reason: 'agent_error',
+      detail: 'the run answered without calling report_outcome',
+      usage: expect.any(Object),
+    },
+  });
+});
+
 test("it lists the turn's skills in the model's prompt", async () => {
   const ctx = await setupTest();
 
