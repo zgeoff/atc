@@ -14,16 +14,16 @@ test.each<[string, string, number]>([
 test.each<[string, string, TextEdit]>([
   ['esc', KEYS.esc, { kind: 'cancel' }],
   ['enter', KEYS.enter, { kind: 'submit', value: 'typed' }],
-  ['backspace', KEYS.backspace, { kind: 'input', value: 'type', caret: 4 }],
-  ['ctrlU', KEYS.ctrlU, { kind: 'input', value: '', caret: 0 }],
+  ['backspace', KEYS.backspace, { kind: 'input', value: 'type', caret: 4, scroll: 0 }],
+  ['ctrlU', KEYS.ctrlU, { kind: 'input', value: '', caret: 0, scroll: 0 }],
   ['up', KEYS.up, { kind: 'move', delta: -1 }],
   ['down', KEYS.down, { kind: 'move', delta: 1 }],
 ])('it reads the test key %s as the edit a text-entry screen takes', (_name, key, expected) => {
   expect(
     planTextEdit(
       Buffer.from(key),
-      { value: 'typed', caret: 5 },
-      { isLeaderKey: () => false, moves: true },
+      { value: 'typed', caret: 5, scroll: 0 },
+      { isLeaderKey: () => false, moves: true, width: 80 },
     ),
   ).toStrictEqual(expected);
 });
@@ -31,10 +31,11 @@ test.each<[string, string, TextEdit]>([
 test('it submits the whole pasted line when the paste ends in a newline', () => {
   const edit = planTextEdit(
     Buffer.from(`fleettest${KEYS.enter}`),
-    { value: '', caret: 0 },
+    { value: '', caret: 0, scroll: 0 },
     {
       isLeaderKey: () => false,
       moves: false,
+      width: 80,
     },
   );
 
@@ -44,10 +45,11 @@ test('it submits the whole pasted line when the paste ends in a newline', () => 
 test('it submits the text already typed when enter arrives alone', () => {
   const edit = planTextEdit(
     Buffer.from(KEYS.enter),
-    { value: 'fleettest', caret: 9 },
+    { value: 'fleettest', caret: 9, scroll: 0 },
     {
       isLeaderKey: () => false,
       moves: false,
+      width: 80,
     },
   );
 
@@ -57,23 +59,25 @@ test('it submits the text already typed when enter arrives alone', () => {
 test('it appends a paste that carries no newline', () => {
   const edit = planTextEdit(
     Buffer.from('two words'),
-    { value: 'one ', caret: 4 },
+    { value: 'one ', caret: 4, scroll: 0 },
     {
       isLeaderKey: () => false,
       moves: false,
+      width: 80,
     },
   );
 
-  expect(edit).toStrictEqual({ kind: 'input', value: 'one two words', caret: 13 });
+  expect(edit).toStrictEqual({ kind: 'input', value: 'one two words', caret: 13, scroll: 0 });
 });
 
 test('it cancels on a bare escape', () => {
   const edit = planTextEdit(
     Buffer.from(KEYS.esc),
-    { value: 'typed', caret: 5 },
+    { value: 'typed', caret: 5, scroll: 0 },
     {
       isLeaderKey: () => false,
       moves: false,
+      width: 80,
     },
   );
 
@@ -83,10 +87,11 @@ test('it cancels on a bare escape', () => {
 test('it reports the leader key ahead of any text it could be', () => {
   const edit = planTextEdit(
     Buffer.from(KEYS.ctrlSpace),
-    { value: 'typed', caret: 5 },
+    { value: 'typed', caret: 5, scroll: 0 },
     {
       isLeaderKey: (buf) => buf.toString() === KEYS.ctrlSpace,
       moves: false,
+      width: 80,
     },
   );
 
@@ -96,36 +101,39 @@ test('it reports the leader key ahead of any text it could be', () => {
 test('it drops the last character on backspace', () => {
   const edit = planTextEdit(
     Buffer.from(KEYS.backspace),
-    { value: 'typed', caret: 5 },
+    { value: 'typed', caret: 5, scroll: 0 },
     {
       isLeaderKey: () => false,
       moves: false,
+      width: 80,
     },
   );
 
-  expect(edit).toStrictEqual({ kind: 'input', value: 'type', caret: 4 });
+  expect(edit).toStrictEqual({ kind: 'input', value: 'type', caret: 4, scroll: 0 });
 });
 
 test('it clears the whole line on ctrl-u', () => {
   const edit = planTextEdit(
     Buffer.from(KEYS.ctrlU),
-    { value: 'typed', caret: 5 },
+    { value: 'typed', caret: 5, scroll: 0 },
     {
       isLeaderKey: () => false,
       moves: false,
+      width: 80,
     },
   );
 
-  expect(edit).toStrictEqual({ kind: 'input', value: '', caret: 0 });
+  expect(edit).toStrictEqual({ kind: 'input', value: '', caret: 0, scroll: 0 });
 });
 
 test('it moves the selection down on an arrow when the screen has a list', () => {
   const edit = planTextEdit(
     Buffer.from(KEYS.down),
-    { value: '', caret: 0 },
+    { value: '', caret: 0, scroll: 0 },
     {
       isLeaderKey: () => false,
       moves: true,
+      width: 80,
     },
   );
 
@@ -135,10 +143,11 @@ test('it moves the selection down on an arrow when the screen has a list', () =>
 test('it ignores an arrow on a screen without a list', () => {
   const edit = planTextEdit(
     Buffer.from(KEYS.up),
-    { value: '', caret: 0 },
+    { value: '', caret: 0, scroll: 0 },
     {
       isLeaderKey: () => false,
       moves: false,
+      width: 80,
     },
   );
 
@@ -148,10 +157,11 @@ test('it ignores an arrow on a screen without a list', () => {
 test('it ignores a chunk that carries no printable character', () => {
   const edit = planTextEdit(
     Buffer.from(`${KEYS.ctrlA}${KEYS.ctrlB}`),
-    { value: 'typed', caret: 5 },
+    { value: 'typed', caret: 5, scroll: 0 },
     {
       isLeaderKey: () => false,
       moves: false,
+      width: 80,
     },
   );
 
@@ -161,14 +171,15 @@ test('it ignores a chunk that carries no printable character', () => {
 test('it deletes the word before the caret and the spaces after it on ctrl-w', () => {
   const edit = planTextEdit(
     Buffer.from(String.fromCodePoint(KEY.ctrlW)),
-    { value: 'fix the picker  ', caret: 16 },
+    { value: 'fix the picker  ', caret: 16, scroll: 0 },
     {
       isLeaderKey: () => false,
       moves: false,
+      width: 80,
     },
   );
 
-  expect(edit).toStrictEqual({ kind: 'input', value: 'fix the ', caret: 8 });
+  expect(edit).toStrictEqual({ kind: 'input', value: 'fix the ', caret: 8, scroll: 0 });
 });
 
 test.each<[string, string]>([
@@ -179,14 +190,20 @@ test.each<[string, string]>([
 ])('it deletes back to the last slash of %p on ctrl-w', (value, expected) => {
   const edit = planTextEdit(
     Buffer.from(String.fromCodePoint(KEY.ctrlW)),
-    { value, caret: value.length },
+    { value, caret: value.length, scroll: 0 },
     {
       isLeaderKey: () => false,
       moves: false,
+      width: 80,
     },
   );
 
-  expect(edit).toStrictEqual({ kind: 'input', value: expected, caret: expected.length });
+  expect(edit).toStrictEqual({
+    kind: 'input',
+    value: expected,
+    caret: expected.length,
+    scroll: 0,
+  });
 });
 
 test.each<[string, string, number, number]>([
@@ -199,28 +216,30 @@ test.each<[string, string, number, number]>([
   (_direction, key, from, to) => {
     const edit = planTextEdit(
       Buffer.from(key),
-      { value: '~/repos/atc/', caret: from },
+      { value: '~/repos/atc/', caret: from, scroll: 0 },
       {
         isLeaderKey: () => false,
         moves: true,
+        width: 80,
       },
     );
 
-    expect(edit).toStrictEqual({ kind: 'input', value: '~/repos/atc/', caret: to });
+    expect(edit).toStrictEqual({ kind: 'input', value: '~/repos/atc/', caret: to, scroll: 0 });
   },
 );
 
 test('it keeps the text after the caret on ctrl-w', () => {
   const edit = planTextEdit(
     Buffer.from(String.fromCodePoint(KEY.ctrlW)),
-    { value: 'one two three', caret: 7 },
+    { value: 'one two three', caret: 7, scroll: 0 },
     {
       isLeaderKey: () => false,
       moves: false,
+      width: 80,
     },
   );
 
-  expect(edit).toStrictEqual({ kind: 'input', value: 'one  three', caret: 4 });
+  expect(edit).toStrictEqual({ kind: 'input', value: 'one  three', caret: 4, scroll: 0 });
 });
 
 test.each<[string, string]>([
@@ -232,14 +251,15 @@ test.each<[string, string]>([
   (_name, key) => {
     const edit = planTextEdit(
       Buffer.from(key),
-      { value: 'one two three', caret: 9 },
+      { value: 'one two three', caret: 9, scroll: 0 },
       {
         isLeaderKey: () => false,
         moves: true,
+        width: 80,
       },
     );
 
-    expect(edit).toStrictEqual({ kind: 'input', value: 'one two three', caret: 8 });
+    expect(edit).toStrictEqual({ kind: 'input', value: 'one two three', caret: 8, scroll: 0 });
   },
 );
 
@@ -252,50 +272,54 @@ test.each<[string, string]>([
   (_name, key) => {
     const edit = planTextEdit(
       Buffer.from(key),
-      { value: 'one two three', caret: 3 },
+      { value: 'one two three', caret: 3, scroll: 0 },
       {
         isLeaderKey: () => false,
         moves: true,
+        width: 80,
       },
     );
 
-    expect(edit).toStrictEqual({ kind: 'input', value: 'one two three', caret: 7 });
+    expect(edit).toStrictEqual({ kind: 'input', value: 'one two three', caret: 7, scroll: 0 });
   },
 );
 
 test('it moves the caret one character back on the left arrow', () => {
   const edit = planTextEdit(
     Buffer.from(KEYS.left),
-    { value: 'typed', caret: 5 },
+    { value: 'typed', caret: 5, scroll: 0 },
     {
       isLeaderKey: () => false,
       moves: true,
+      width: 80,
     },
   );
 
-  expect(edit).toStrictEqual({ kind: 'input', value: 'typed', caret: 4 });
+  expect(edit).toStrictEqual({ kind: 'input', value: 'typed', caret: 4, scroll: 0 });
 });
 
 test('it moves the caret one character on along the right arrow', () => {
   const edit = planTextEdit(
     Buffer.from(KEYS.right),
-    { value: 'typed', caret: 2 },
+    { value: 'typed', caret: 2, scroll: 0 },
     {
       isLeaderKey: () => false,
       moves: true,
+      width: 80,
     },
   );
 
-  expect(edit).toStrictEqual({ kind: 'input', value: 'typed', caret: 3 });
+  expect(edit).toStrictEqual({ kind: 'input', value: 'typed', caret: 3, scroll: 0 });
 });
 
 test('it reads no edit for the left arrow when the caret is already at the start', () => {
   const edit = planTextEdit(
     Buffer.from(KEYS.left),
-    { value: 'typed', caret: 0 },
+    { value: 'typed', caret: 0, scroll: 0 },
     {
       isLeaderKey: () => false,
       moves: true,
+      width: 80,
     },
   );
 
@@ -305,57 +329,99 @@ test('it reads no edit for the left arrow when the caret is already at the start
 test('it steps over a whole emoji on the left arrow', () => {
   const edit = planTextEdit(
     Buffer.from(KEYS.left),
-    { value: 'go 🚀', caret: 5 },
+    { value: 'go 🚀', caret: 5, scroll: 0 },
     {
       isLeaderKey: () => false,
       moves: false,
+      width: 80,
     },
   );
 
-  expect(edit).toStrictEqual({ kind: 'input', value: 'go 🚀', caret: 3 });
+  expect(edit).toStrictEqual({ kind: 'input', value: 'go 🚀', caret: 3, scroll: 0 });
 });
 
 test('it inserts typed text at the caret', () => {
   const edit = planTextEdit(
     Buffer.from('big '),
-    { value: 'fix the bug', caret: 8 },
+    { value: 'fix the bug', caret: 8, scroll: 0 },
     {
       isLeaderKey: () => false,
       moves: false,
+      width: 80,
     },
   );
 
-  expect(edit).toStrictEqual({ kind: 'input', value: 'fix the big bug', caret: 12 });
+  expect(edit).toStrictEqual({ kind: 'input', value: 'fix the big bug', caret: 12, scroll: 0 });
 });
 
 test('it deletes the character before the caret on backspace', () => {
   const edit = planTextEdit(
     Buffer.from(KEYS.backspace),
-    { value: 'typxed', caret: 4 },
+    { value: 'typxed', caret: 4, scroll: 0 },
     {
       isLeaderKey: () => false,
       moves: false,
+      width: 80,
     },
   );
 
-  expect(edit).toStrictEqual({ kind: 'input', value: 'typed', caret: 3 });
+  expect(edit).toStrictEqual({ kind: 'input', value: 'typed', caret: 3, scroll: 0 });
 });
 
 test('it applies a word move and the text typed after it when both arrive in one chunk', () => {
   const edit = planTextEdit(
     Buffer.from(`${KEYS.esc}bnew `),
-    { value: 'one two', caret: 7 },
+    { value: 'one two', caret: 7, scroll: 0 },
     {
       isLeaderKey: () => false,
       moves: false,
+      width: 80,
     },
   );
 
-  expect(edit).toStrictEqual({ kind: 'input', value: 'one new two', caret: 8 });
+  expect(edit).toStrictEqual({ kind: 'input', value: 'one new two', caret: 8, scroll: 0 });
 });
 
-test('#buildTextField puts the caret at the end of the text', () => {
-  expect(buildTextField('typed')).toStrictEqual({ value: 'typed', caret: 5 });
+test('it keeps the scroll of a long field while the left arrow stays inside the box', () => {
+  const edit = planTextEdit(
+    Buffer.from(KEYS.left),
+    { value: 'abcdefghijklmnopqrstuvwxyz', caret: 26, scroll: 17 },
+    {
+      isLeaderKey: () => false,
+      moves: true,
+      width: 10,
+    },
+  );
+
+  expect(edit).toStrictEqual({
+    kind: 'input',
+    value: 'abcdefghijklmnopqrstuvwxyz',
+    caret: 25,
+    scroll: 17,
+  });
+});
+
+test('it scrolls a long field back when the left arrow leaves the box', () => {
+  const edit = planTextEdit(
+    Buffer.from(KEYS.left),
+    { value: 'abcdefghijklmnopqrstuvwxyz', caret: 17, scroll: 17 },
+    {
+      isLeaderKey: () => false,
+      moves: true,
+      width: 10,
+    },
+  );
+
+  expect(edit).toStrictEqual({
+    kind: 'input',
+    value: 'abcdefghijklmnopqrstuvwxyz',
+    caret: 16,
+    scroll: 16,
+  });
+});
+
+test('#buildTextField puts the caret at the end of the text and scrolls to it', () => {
+  expect(buildTextField('typed')).toStrictEqual({ value: 'typed', caret: 5, scroll: 5 });
 });
 
 test.each([
@@ -365,8 +431,8 @@ test.each([
 ])('#planTextEdit ignores shift+tab as %s', (_name, sequence) => {
   const edit = planTextEdit(
     Buffer.from(sequence),
-    { value: 'one', caret: 3 },
-    { isLeaderKey: () => false, moves: true },
+    { value: 'one', caret: 3, scroll: 0 },
+    { isLeaderKey: () => false, moves: true, width: 80 },
   );
 
   expect(edit).toStrictEqual({ kind: 'none' });

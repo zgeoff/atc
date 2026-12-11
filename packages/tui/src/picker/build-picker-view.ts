@@ -5,6 +5,7 @@ import { match } from 'ts-pattern';
 import type { TargetPick } from '../overlay/collect-target-picks';
 import { getPickerWidth } from '../terminal/draw-picker';
 import type { PickerView } from '../terminal/draw-picker';
+import { buildTextField } from '../terminal/key';
 import { formatDirName } from '../terminal/pick-matches';
 import { splitToWidth } from '../terminal/split-to-width';
 import {
@@ -34,7 +35,7 @@ export function buildPickerView(ctx: PickerContext, deps: PickerDeps): PickerVie
       title: `${verb}: started`,
       items: ctx.spawnedWarnings.flatMap((warning) => splitToWidth(warning, getPickerWidth() - 4)),
       selected: -1,
-      input: { value: '', caret: 0 },
+      input: buildTextField(''),
       hint: '⏎ attach · esc back',
     }))
     .with('name', () => {
@@ -207,7 +208,7 @@ function buildTargetView(ctx: PickerContext, home: string, verb: string): Picker
     title: `${verb}: target`,
     items: ctx.targets.map((target) => formatTargetPick(target)),
     selected: ctx.selected,
-    input: { value: '', caret: 0 },
+    input: buildTextField(''),
     hint: ctx.refusal ?? hint,
     dimmed: new Set(
       ctx.targets.flatMap((target, index) =>

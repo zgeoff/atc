@@ -12,7 +12,7 @@ test('#drawPicker scrolls to the selected row without highlighting it when highl
       items: Array.from({ length: 14 }, (_, index) => `crate-${index + 1}`),
       selected: 12,
       highlighted: false,
-      input: { value: '~/crates/', caret: 9 },
+      input: { value: '~/crates/', caret: 9, scroll: 0 },
       hint: '⏎ select · esc back',
     },
     terminal.write,
@@ -41,7 +41,7 @@ test('#drawPicker scrolls to a selection past the tenth item and counts the item
       title: 'spawn: agent',
       items: Array.from({ length: 14 }, (_, index) => `agent-${index + 1}`),
       selected: 12,
-      input: { value: '', caret: 0 },
+      input: { value: '', caret: 0, scroll: 0 },
       hint: '⏎ pick · esc cancel',
     },
     terminal.write,
@@ -79,7 +79,7 @@ test('#drawPicker keeps both counts and the selection inside ten rows mid-list',
       title: 'spawn: repository',
       items: Array.from({ length: 20 }, (_, index) => `acme/tool-${index + 1}`),
       selected: 11,
-      input: { value: '', caret: 0 },
+      input: { value: '', caret: 0, scroll: 0 },
       hint: '⏎ pick · esc cancel',
     },
     terminal.write,
@@ -117,7 +117,7 @@ test('#drawPicker draws every item and no count when ten items fit', () => {
       title: 'spawn: agent',
       items: Array.from({ length: 10 }, (_, index) => `agent-${index + 1}`),
       selected: 9,
-      input: { value: '', caret: 0 },
+      input: { value: '', caret: 0, scroll: 0 },
       hint: '⏎ pick · esc cancel',
     },
     terminal.write,
@@ -155,7 +155,7 @@ test('#drawPicker marks the character under a caret inside the text', () => {
       title: 'spawn: initial prompt',
       items: [],
       selected: -1,
-      input: { value: 'fix bug', caret: 4 },
+      input: { value: 'fix bug', caret: 4, scroll: 0 },
       hint: '⏎ spawn · esc back',
     },
     terminal.write,
@@ -172,7 +172,7 @@ test('#drawPicker styles both units of a character outside the BMP under the car
       title: 'spawn: initial prompt',
       items: [],
       selected: -1,
-      input: { value: 'a😀b', caret: 1 },
+      input: { value: 'a😀b', caret: 1, scroll: 0 },
       hint: '⏎ spawn · esc back',
     },
     terminal.write,
@@ -190,11 +190,28 @@ test('#drawPicker shows the start of a long text when the caret sits at its star
       title: 'spawn: initial prompt',
       items: [],
       selected: -1,
-      input: { value: input, caret: 0 },
+      input: { value: input, caret: 0, scroll: 0 },
       hint: '⏎ spawn · esc back',
     },
     terminal.write,
   );
 
   expect(terminal.getText()).toContain(`> ${KEYS.esc}[7;93ms${KEYS.esc}[0mtart xxx`);
+});
+
+test('#drawPicker draws a long text from the field scroll with the caret inside the box', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: initial prompt',
+      items: [],
+      selected: -1,
+      input: { value: `${'a'.repeat(100)}Z${'b'.repeat(100)}`, caret: 100, scroll: 95 },
+      hint: '⏎ spawn · esc back',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toContain(`> …aaaaa${KEYS.esc}[7;93mZ${KEYS.esc}[0mbbb`);
 });

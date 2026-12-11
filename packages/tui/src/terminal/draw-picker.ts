@@ -1,6 +1,7 @@
 import { cols } from './cols';
 import { boxBottom, boxDivider, boxRow, boxTop, dimRow, drawBox } from './draw-box';
 import type { TextField } from './key';
+import { planInputScroll } from './plan-input-scroll';
 import { truncate } from './truncate';
 import type { Row } from './types';
 import { writeOut } from './write-out';
@@ -9,6 +10,10 @@ const ESC = '\u001B';
 
 export function getPickerWidth(): number {
   return Math.min(cols() - 4, 90);
+}
+
+export function getPickerInputWidth(): number {
+  return getPickerWidth() - 8;
 }
 
 export interface PickerView {
@@ -50,8 +55,7 @@ export function drawPicker(view: PickerView, write: (chunk: string) => void = wr
     rowsList.push(dimRow(width, `↓ ${view.items.length - visible.end} more`));
   }
 
-  const inputMax = width - 8;
-  const shown = planInputWindow(view.input.value, view.input.caret, inputMax);
+  const shown = planInputWindow(view.input, getPickerInputWidth());
   let inputStyled: string;
   let inputLen: number;
 
@@ -117,23 +121,24 @@ interface InputWindow {
   readonly caret: number;
 }
 
-// Shows the end of a text too long for the row, as a shell does, and moves the window back only
-// when the caret goes past its start. An ellipsis marks each cut end.
-function planInputWindow(input: string, caret: number, max: number): InputWindow {
+// The field's scroll is clamped again here, so a box that a resize narrowed still shows the caret.
+function planInputWindow(field: TextField, max: number): InputWindow {
+  const input = field.value;
+  const caret = field.caret;
+
   if (input.length <= max) {
     return { text: input, caret };
   }
 
-  const span = max - 1;
-  const start = Math.min(caret, input.length - span);
+  const start = planInputScroll(input, caret, field.scroll, max);
 
-  if (start === input.length - span) {
+  if (start === input.length - (max - 1)) {
     return { text: `…${input.slice(start)}`, caret: caret - start + 1 };
   }
 
   if (start === 0) {
-    return { text: `${input.slice(0, span)}…`, caret };
+    return { text: `${input.slice(0, max - 1)}…`, caret };
   }
 
-  return { text: `…${input.slice(start, start + span - 1)}…`, caret: 1 };
+  return { text: `…${input.slice(start, start + max - 2)}…`, caret: caret - start + 1 };
 }

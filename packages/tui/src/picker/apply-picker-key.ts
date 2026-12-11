@@ -1,7 +1,8 @@
 import { isPathInput } from '@atc/core';
 import { match } from 'ts-pattern';
+import { getPickerInputWidth } from '../terminal/draw-picker';
 import { KEY, buildTextField, planTextEdit } from '../terminal/key';
-import type { TextEdit } from '../terminal/key';
+import type { TextEdit, TextField } from '../terminal/key';
 import { splitKeys } from '../terminal/split-keys';
 import { applyConfirmCancel, applyConfirmSubmit } from './apply-confirm-submit';
 import { applyAgentCancel, applyDaemonCancel, applyDaemonSubmit } from './apply-daemon-submit';
@@ -71,6 +72,7 @@ function applyPickerChunk(flow: PickerFlow, buf: Buffer) {
       ctx.step === 'list' ||
       ctx.step === 'ref' ||
       ctx.step === 'target',
+    width: getPickerInputWidth(),
   });
 
   // A key that changes nothing leaves a failure message on screen.
@@ -158,7 +160,7 @@ function applyEdit(flow: PickerFlow, edit: TextEdit) {
       renderFlow(flow);
     })
     .with({ kind: 'input' }, (input) => {
-      applyInput(flow, input.value, input.caret);
+      applyInput(flow, { value: input.value, caret: input.caret, scroll: input.scroll });
     })
     .exhaustive();
 }
@@ -229,8 +231,9 @@ function applySubmit(flow: PickerFlow) {
     .exhaustive();
 }
 
-function applyInput(flow: PickerFlow, value: string, caret: number) {
+function applyInput(flow: PickerFlow, field: TextField) {
   const ctx = flow.ctx;
+  const value = field.value;
 
   if (ctx.step === 'target') {
     flow.effects.push({ kind: 'log', line: 'ignored text on the target step' });
@@ -245,7 +248,7 @@ function applyInput(flow: PickerFlow, value: string, caret: number) {
       ? collectShownList(ctx, collectListItems(ctx))
       : { rows: [], selected: -1 };
 
-  ctx.input = { value, caret };
+  ctx.input = field;
 
   // A caret move keeps the text, so the list keeps its filter and its selection.
   if (!textChanged) {

@@ -2,6 +2,7 @@ import type { WorkspacesConfig } from '@atc/config';
 import { DEFAULT_GIT_TRANSPORTS } from '@atc/config';
 import type { AgentID } from '@atc/core';
 import type { DaemonName } from '../fleet/session-key';
+import { buildTextField } from '../terminal/key';
 import type { PickerContext } from './picker-flow';
 
 const NO_WORKSPACES: WorkspacesConfig = {
@@ -25,7 +26,7 @@ export function buildPickerContext(
     daemons: [],
     sources: [],
     sourceIndex: -1,
-    input: { value: '', caret: 0 },
+    input: buildTextField(''),
     selected: 0,
     picks: [],
     listedAgents: [],
