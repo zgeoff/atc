@@ -20,7 +20,8 @@ owner.
   menu.
 - Rename and pin: `atc_session_update` sets a session's name or pin.
 - Transcript: `atc_transcript_read` gives the rows of the agent's transcript, which the stand-in
-  leaves empty.
+  leaves empty. A full read of a `pi` session gives the rows of the store the daemon keeps for it.
+  Can't be driven: the local target runs no `pi` agent, because a `pi` turn needs a model provider.
 - Export: `atc_session_export` gives the session's log. Can't be driven: a stand-in session has no
   log, and the tool refuses with `unsupported_operation`.
 - Adopt: `atc_session_adopt` starts a terminal for a session `atc_session_stop` stopped, and the
