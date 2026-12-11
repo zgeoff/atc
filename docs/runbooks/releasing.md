@@ -97,8 +97,12 @@ candidate's binaries and npm packages, and moves no `latest`:
 - The `homebrew-formula` job skips a version with a hyphen, so the formula stays on the last full
   release.
 
-To ship the full release, follow
-[Ship the final version](https://github.com/zgeoff/tools/blob/main/docs/architecture/prereleases.md#ship-the-final-version).
+After a candidate ships, check that `npm view @atcx/client dist-tags` shows it under `next` and the
+last full release under `latest`.
+
+To turn prerelease mode on or off, or to ship the full release, follow
+[Prereleases](https://github.com/zgeoff/tools/blob/main/docs/architecture/prereleases.md) in
+zgeoff/tools.
 
 ## Recovering a release
 
