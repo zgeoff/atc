@@ -1,3 +1,4 @@
+import { planInputScroll } from './plan-input-scroll';
 import { splitKeys } from './split-keys';
 
 export const KEY = {
@@ -31,12 +32,16 @@ export interface TextEditOptions {
   readonly isLeaderKey: (buf: Buffer) => boolean;
 
   readonly moves: boolean;
+  readonly width: number;
 }
 
-// The text a field holds and where its caret sits, as a UTF-16 index into the text.
+// The text a field holds, where its caret sits, and the first character the input box shows, each
+// a UTF-16 index into the text. The scroll lives with the field so the view moves only when the
+// caret would leave it.
 export interface TextField {
   readonly value: string;
   readonly caret: number;
+  readonly scroll: number;
 }
 
 export type TextEdit =
@@ -45,10 +50,15 @@ export type TextEdit =
   | { readonly kind: 'cancel' }
   | { readonly kind: 'leader' }
   | { readonly kind: 'move'; readonly delta: 1 | -1 }
+  | ({ readonly kind: 'input' } & TextField);
+
+type KeyEdit =
+  | Exclude<TextEdit, { readonly kind: 'input' }>
   | { readonly kind: 'input'; readonly value: string; readonly caret: number };
 
+// A scroll past the end shows the tail, so a filled value opens with its end in view.
 export function buildTextField(value: string): TextField {
-  return { value, caret: value.length };
+  return { value, caret: value.length, scroll: value.length };
 }
 
 export function planTextEdit(
@@ -56,15 +66,22 @@ export function planTextEdit(
   field: TextField,
   opts: Readonly<TextEditOptions>,
 ): TextEdit {
-  // Pasted text and keys typed fast arrive as one buffer: apply it key by key so a trailing
-  // newline still submits.
-  let current = field;
+  // Pasted text and keys typed fast arrive as one buffer: apply it key by key, so a trailing
+  // newline still submits and the view scrolls as if each key came alone. The scroll starts from
+  // the window the box drew, which a resize may have moved.
+  const drawn = planInputScroll(field.value, field.caret, field.scroll, opts.width);
+  let current: TextField = { value: field.value, caret: field.caret, scroll: drawn };
 
   for (const key of splitKeys(buf)) {
     const edit = planKeyEdit(key, current, opts);
 
     if (edit.kind === 'input') {
-      current = edit;
+      current = {
+        value: edit.value,
+        caret: edit.caret,
+        scroll: planInputScroll(edit.value, edit.caret, current.scroll, opts.width),
+      };
+
       continue;
     }
 
@@ -73,14 +90,18 @@ export function planTextEdit(
     }
   }
 
-  if (current.value === field.value && current.caret === field.caret) {
+  if (current.value === field.value && current.caret === field.caret && current.scroll === drawn) {
     return { kind: 'none' };
   }
 
-  return { kind: 'input', value: current.value, caret: current.caret };
+  return { kind: 'input', ...current };
 }
 
-function planKeyEdit(buf: Buffer, field: TextField, opts: Readonly<TextEditOptions>): TextEdit {
+function planKeyEdit(
+  buf: Buffer,
+  field: Pick<TextField, 'caret' | 'value'>,
+  opts: Readonly<TextEditOptions>,
+): KeyEdit {
   const value = field.value;
   const caret = field.caret;
 

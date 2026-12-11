@@ -1,15 +1,16 @@
-import { planTextEdit } from '../terminal/key';
+import { getPickerInputWidth } from '../terminal/draw-picker';
+import { buildTextField, planTextEdit } from '../terminal/key';
 import type { PickerFlow } from './picker-flow';
 
 export function applySpawnedKey(flow: PickerFlow, buf: Buffer) {
   const ctx = flow.ctx;
   const deps = flow.deps;
 
-  const edit = planTextEdit(
-    buf,
-    { value: '', caret: 0 },
-    { isLeaderKey: deps.isLeaderKey, moves: false },
-  );
+  const edit = planTextEdit(buf, buildTextField(''), {
+    isLeaderKey: deps.isLeaderKey,
+    moves: false,
+    width: getPickerInputWidth(),
+  });
 
   if (edit.kind !== 'submit' && edit.kind !== 'cancel' && edit.kind !== 'leader') {
     return;
