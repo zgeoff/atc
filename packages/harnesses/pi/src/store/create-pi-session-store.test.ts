@@ -74,7 +74,6 @@ async function setupTest() {
       return runPiTurn({
         input: {
           prompt,
-          cwd: directory.path,
           model: 'anthropic/claude-test',
           thinking: null,
           tools: ['read', 'write', 'edit', 'bash'],
@@ -82,6 +81,7 @@ async function setupTest() {
           outputSchema: null,
           abortUnfinished: false,
         },
+        cwd: directory.path,
         hello: {
           kind: 'pi-storage',
           session: 's_pi',
