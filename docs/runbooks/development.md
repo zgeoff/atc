@@ -1,19 +1,17 @@
 # Development
 
-atc is a Bun workspace with the app in `packages/app`. Read [AGENTS.md](../../AGENTS.md) for the
-layout and the runtime rules. Follow this runbook to set up a checkout, run it, and test it.
+Give each source run its own home, state, and sockets because the installed daemon can speak a
+different protocol version. Run the unit checks after you set up the checkout. Before review, run
+the additional suites that cover your change.
 
-## Setting up
+## Set up the checkout
 
-1. Install the Bun version in `.bun-version`, gitleaks, which the pre-commit hook runs, and
-   shellcheck and shfmt, which the pre-push hook runs.
-2. Install the dependencies. The `prepare` script installs the lefthook git hooks:
-
-   ```bash
-   bun install
-   ```
-
-3. Run the checks:
+1. Install the Bun version in `.bun-version` and put `gitleaks`, `shellcheck`, and `shfmt` on your
+   `PATH`. Lefthook uses these programs when you commit or push changes.
+2. From the repository root, run `bun install`. The install adds the workspace dependencies and sets
+   up the Git hooks.
+3. Run the local checks. Expect the type check, lint, and unit suite to pass. CI runs `lint:full`,
+   which adds type-aware lint.
 
    ```bash
    bun run typecheck
@@ -21,102 +19,105 @@ layout and the runtime rules. Follow this runbook to set up a checkout, run it, 
    bun run test
    ```
 
-   `bun run lint:full` runs the type-aware lint, and runs in CI only.
+Read [AGENTS.md](../../AGENTS.md) for repository rules and the
+[architecture overview](../architecture/overview.md) for package responsibilities.
 
-lefthook runs oxlint, oxfmt, format-codemod and gitleaks on the staged files before a commit, and
-commitlint on the message. Before a push it runs atc's own checks, such as the guest script check
-and the import check, and then the
-[pre-push baseline](https://github.com/zgeoff/tools/blob/main/docs/architecture/pre-push-baseline.md)
-that `@zgeoff/chex` ships, which `lefthook.yml` extends from `node_modules`: the format check, the
-type check, the docs checks that the `check:docs` script runs, and the lint and shell lint of the
-files the branch changes. atc runs the unit tests for what the branch changes itself, through
-`test:related`, in the test home, in place of the baseline's test job. The hook runs one job at a
-time, each under a memory cap set to the host's memory, and prints each job's peak memory. A push
-that only deletes remote branches, such as `git push origin --delete <branch>`, carries no content,
-so the hook skips atc's own checks and the tests. In CI, the shared checks run the shell lint over
-every tracked shell script. `bun run lint:shell` runs the same lint by hand, with shfmt's settings
-in `.editorconfig`, and leaves out the skill scripts that are synced from another repo. The guest
-script check (`bun run check:guest-scripts`) runs shellcheck over the shell scripts that atc holds
-as strings, which the shell lint cannot see.
+## Run a branch from source
 
-`.github/workflows/pr-title.yml`, a workflow that the tools repo's sync writes, runs commitlint on
-the PR title each time a PR opens, changes its title, or takes a push, because a squash merge makes
-the PR title the commit subject. When it fails, read its log and rename the PR to match; the rename
-runs it again.
+On Linux, run `bun run try` to use your keybindings and sources. Use the isolated shell on macOS or
+if you need an empty atc config. If the worktree has a `.env` file, use the isolated shell because
+`bun run try` and the daemon it starts can load `.env`.
 
-## Running from source
+### Try the branch with your config
 
-A source build must never talk to the daemon your installed release runs, because the two can speak
-different protocol versions, and every live client and service unit starts the installed binary.
-Give a source build a home of its own, which moves its state directory, config and sockets with it:
+1. From the worktree, run `bun run try`. The TUI opens in a temporary home without remote daemon
+   entries or workspace root overrides. Your home-relative directory roots and `gh` sign-in still
+   work in the source picker.
+2. Quit the TUI when you finish. On Linux the wrapper stops leftover processes from the run and
+   removes its temporary home.
 
-```bash
-bash scripts/with-test-home.sh bun packages/app/src/cli.ts
-```
+### Start with an empty config
 
-`with-test-home.sh` points `HOME`, `XDG_RUNTIME_DIR` and the agent homes at a fresh temporary
-directory, strips the enclosing atc session's variables so nothing reports to a live daemon, and
-removes the directory on exit, after it kills each process still running in it. A run that a kill
-stopped leaves its directory and processes behind, and the next run removes them. For a home that
-persists across runs, set `HOME` and `XDG_RUNTIME_DIR` to a directory of your own instead. The agent
-CLIs read their own config from that home, so sign in to an agent there before you spawn it.
+1. Open an isolated shell from the worktree. Keep it open if you need to sign in to an agent or run
+   several atc commands against the same daemon.
 
-To try a branch with your own keybindings and sources, run `bun run try` from its worktree.
-[`run-trial.ts`](../../scripts/run-trial.ts) runs the TUI through `with-test-home.sh`, so the trial
-gets the same throwaway home and the same cleanup on exit. It copies your
-`~/.config/atc/config.json` into that home with three changes:
+   ```bash
+   bash scripts/with-test-home.sh bash
+   ```
 
-- It drops the `daemons` entries, because a remote daemon can speak another protocol version.
-- It drops `workspaces.root` and `workspaces.targets`, so a clone lands in the throwaway home.
-- It reads a `~` in a directory root as your real home, so the picker lists your own folders.
+2. Inside that shell, set the unit search path so atc can start its own daemon even when a
+   system-wide unit is installed. Start the daemon as a shell job.
 
-It keeps your `gh` sign-in, so the GitHub source lists your repositories. Pass `--config <path>` to
-use another config, and pass atc's own arguments after `--`, such as `bun run try -- daemon`.
+   ```bash
+   export SYSTEMD_UNIT_PATH="$HOME/.config/systemd/user"
+   bun --no-env-file packages/app/src/cli.ts daemon &
+   trial_daemon_pid=$!
+   ```
 
-Run from source, atc loads a `.env` file from its working directory, as Bun does by default. A
-release binary never reads one, and neither does a `bun run try` trial, so a `.env` can't point the
-trial at your installed daemon.
+3. Once `$XDG_RUNTIME_DIR/atc-daemon.sock` appears, open the TUI. Expect an empty session list.
 
-## Tests
+   ```bash
+   bun --no-env-file packages/app/src/cli.ts
+   ```
 
-`bun run test` runs the suite in parallel inside a throwaway home, so no test touches your real
-state. Follow the conventions in the `testing` and `project-testing` skills. No test spawns the real
-`claude` binary, except the mod checks below, which start no session.
+4. Quit the TUI when you finish. Stop the daemon before exiting the isolated shell. The wrapper
+   removes the temporary home on exit.
 
-| Script                                                    | Runs                                                                               |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `bun run test:related`                                    | the unit tests beside the files you pass                                           |
-| `bun run test:e2e packages/app/e2e/journey-tui-*.test.ts` | the e2e suites you pass, under the e2e lane limit of 15 s                          |
-| `bun run test:e2e packages/app/e2e/*-daemon-*.test.ts`    | the daemon suites against a compiled binary, with `ATC_BIN` set                    |
-| `bun run test:e2e packages/app/e2e/*-gateway-*.test.ts`   | the gateway suites against a compiled gateway, with `ATC_GATEWAY_BIN`              |
-| `bun run test:e2e packages/app/e2e/*-docker-*.test.ts`    | the docker suites against a compiled binary, with `ATC_BIN` set and Docker running |
-| `bun run test:atc-bridge`                                 | `claude plugin validate` and `claude plugin test` on the mod                       |
-| `bun run test:browser`                                    | the README hero's frame checks, in Chrome, through rig's browser lane              |
-| `bun run test:isolation`                                  | the suite in a canary home, failing when a test touches a real home                |
-| `bun run test:timings`                                    | the suite, rewriting the timings that start the slowest files first                |
+   ```bash
+   kill -TERM "$trial_daemon_pid"
+   wait "$trial_daemon_pid"
+   ```
 
-The unit run and the e2e run take their worker count from the
-[worker helper](https://github.com/zgeoff/tools/blob/main/docs/architecture/memory-caps.md#the-worker-count):
-a small host runs 1 worker, and a `TEST_WORKERS` that you set wins. The Codex and toolchain lanes
-always run one file at a time. rig runs only the files git tracks, so `git add` a new test file
-before you pass its path to `bun run test`. The pre-push hook runs `bun run test:related` over the
-files the branch changes, and leaves `packages/app/e2e/` and the codex lane to you: CI runs the
-codex lane, and runs the e2e suites only through the binaries job.
+## Run tests for your change
 
-`bun run build:binaries` compiles the release binaries into `dist/`, and `bun run build:atc-bridge`
-regenerates the mod's embedded copy after a change to `mods/atc-bridge/`. `bun run demo:record`
-records `docs/assets/demo.gif` against two throwaway daemons whose agents are stand-ins, so it
-spends no model usage, and needs vhs, ttyd, ffmpeg and jq. Read the comment at the top of
-`docs/assets/demo.tape` for how each beat of the recording waits for the last one.
+1. Stage new tests before running a suite through rig so rig can find them. Run
+   `bun run test:related <changed_file>` to check the unit tests related to one change. The unit
+   scripts run in a temporary home. Run the end-to-end suites with their own runner.
+2. If you change code that reads or writes a home directory, run `bun run test:isolation`. The check
+   looks for access to canary files outside the test home.
+3. If you change an end-to-end flow, run the affected source suite. Pass its file under
+   `packages/app/e2e/` to run only that suite. To check all source suites locally, run
+   `bun run test:e2e --source-suites`.
+4. If you change behavior that a suite checks against a compiled binary, save anything you need from
+   `dist/` first. The build replaces that directory. Run `bun run build:binaries`, then export
+   `ATC_BIN` with the absolute path of the atc binary for your host. Run `bun run ci:daemon-suites`
+   to check the compiled daemon with the same suites that CI runs for your operating system.
+5. For Docker or gateway changes, use the Linux x64 setup from the
+   [binaries workflow](../../.github/workflows/binaries.yml). Start Docker and prepare the test
+   image before running the Docker suites with `ATC_BIN`. Export `ATC_GATEWAY_BIN` with the absolute
+   path of the compiled gateway before running the gateway suites. Follow the workflow for the exact
+   commands for both checks.
 
-`bun run storyboard` writes the README hero, `docs/assets/hero-dark.svg` and
-`docs/assets/hero-light.svg`, from the scene in `scripts/storyboard/hero/`. Commit the two files
-with the scene: the unit run fails when they differ from what the build writes, and
-`bun run test:browser` checks their frames for overlapping text.
+Run `bun run test:toolchain` if your change affects the workspace tooling. To refresh the order of
+the unit tests, run `bun run test:timings` to update `bun-test-timings.json`.
 
-## Checking a change to the agent integration
+## Check an agent integration change
 
-The tests never start a real agent session, so a change to how atc launches or instruments an agent
-gets a manual check against the real CLI before it merges: spawn a session of that agent from a
-source build in its own home, and check that its state, name, messages and notes reach the session
-list.
+1. If you change the Claude Code mod, run `bun run build:atc-bridge`. Include the regenerated
+   embedded copy with the mod change.
+2. Run `bun run test:atc-bridge` for the Claude Code mod or `bun run test:codex` for the Codex
+   bridge. Use the CLI versions pinned in [the bridge checks](../../scripts/run-bridge-checks.sh).
+   Expect the mod to validate and pass its tests, or the Codex bridge to start and resume a thread.
+3. Before merging a launch or instrumentation change, sign in to the real agent in the isolated
+   shell and start a session from the source build. Check that its name and state appear in the TUI.
+   If you changed messaging, send a message and check its outcome. If you changed note reporting,
+   send a note and find it in the event stream. Follow the
+   [agent integration rules](../../AGENTS.md#agent-integration-contract) for Claude Code's config
+   lock and see [Agent integration](../architecture/sessions/agent-integration.md) for
+   agent-specific setup.
+
+## Refresh the README demo and hero images
+
+1. If you change the demo, put `vhs`, `ttyd`, `ffmpeg`, and `jq` on your `PATH`. Run
+   `bun run demo:record` to record the demo with stand-in agents. The command replaces
+   `docs/assets/demo.gif` after the new recording passes a decode check.
+2. If you change the hero scene, run `bun run storyboard` and include both generated SVGs with the
+   scene change. Run `bun run test:browser` to check the rendered frames for text overlap.
+
+## Check the change before review
+
+1. If you edit docs, run `bun run check:docs`. If you edit a shell file, run `bun run lint:shell` to
+   check its syntax and formatting. If you edit a shell script embedded in TypeScript, run
+   `bun run check:guest-scripts` to lint the script text.
+2. If a hook stops a commit or push, read the hook's output. Fix the reported problem and retry. If
+   the PR title check fails, rename the PR to a Conventional Commit and check the new run.

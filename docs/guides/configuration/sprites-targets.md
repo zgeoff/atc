@@ -1,113 +1,83 @@
-# Sprites targets
+# Run Claude on Sprites
 
-A `sprites` target runs each Claude session in a sprite of its own, a persistent Linux VM on
-[Fly.io Sprites](https://docs.fly.io/sprites). Your Anthropic credential never enters the sprite.
-You store it in a Sprites connector: a Sprites object that forwards each request to the Anthropic
-API and adds the credential on the way.
+Use a `sprites` target to run Claude on Fly.io Sprites. Give the daemon a Sprites token for the
+organization that owns the connector. Keep your Anthropic API key in that connector so Sprites can
+add it to Claude's requests outside the VM. See
+[runtime credentials](../../architecture/access/runtime-credentials.md#broker-authority) for how atc
+checks connector access.
 
-Check these before you start:
+## Set up the target and test it
 
-- The daemon runs a compiled release binary, because atc uploads that binary into each sprite. A
-  daemon run from source lists the target as unavailable in the spawn picker, with the problem
-  `compiled_binary_required`.
-- You run Claude on the target. The daemon refuses every other agent on it with the problem
-  `route_required`, because only Claude can send its requests through a connector.
-- The [`sprite` CLI](https://docs.fly.io/sprites) is installed and logged in to your org. You use it
-  to check the setup and to delete sprites.
+1. In the Fly.io dashboard, select your organization and add a
+   [Sprites connector for Anthropic](https://fly.io/sprites/ecosystem/#use-sprites-with-anthropic).
+   Save your Anthropic API key in the connector and copy the connector ID.
 
-## Create the connector
+2. Turn off **Allow all sprites** in the connector's access settings. Set the name prefix to the
+   `spritePrefix` you plan to use in atc, such as `atc-`. Use the name prefix as the only access
+   rule so any sprite with a matching name can use the connector. Give each Sprites target a
+   distinct prefix that does not start with another Sprites target's prefix.
 
-1. In the Sprites dashboard, create a connector of the Custom API kind for
-   `https://api.anthropic.com`.
-2. Store your Anthropic API key in the connector.
-3. In the connector's access policy, set the name prefix to the `spritePrefix` you give the target,
-   such as `atc-`. Sprites lets a sprite use the connector only when the sprite's name starts with
-   the policy's prefix, and atc starts the name of every sprite on the target with `spritePrefix`.
-4. Copy the connector's id from the dashboard.
+3. In the same organization, open **Sprites**, then **Tokens**, and create an API token. Set
+   `SPRITES_TOKEN` to the complete token in the environment of the process that starts the daemon.
+   If you keep the token in a private file, replace `tokenEnv` with `tokenFile` in the example and
+   enter the file's absolute path.
 
-At each spawn, the daemon reads your connectors before it creates a sprite. It refuses the spawn
-with the problem `route_missing` when the connector is gone, when its policy has no name prefix, or
-when `spritePrefix` does not start with the policy's prefix. A policy prefix that is the start of
-`spritePrefix`, such as `atc` for `atc-`, works too.
+4. Merge these entries into `~/.config/atc/config.json` on the daemon's machine. Put the connector
+   ID in `secret` and assign the profile to a dedicated Claude entry. If this is your first explicit
+   `agents` map, [add entries for the built-in agents](./agents.md#add-an-agent-profile) you still
+   use. If this is your first explicit `targets` map, [add the local target](./targets.md) to keep
+   it available.
 
-## Create the org token
+   ```json
+   {
+     "targets": {
+       "sprites": { "provider": "sprites", "tokenEnv": "SPRITES_TOKEN", "spritePrefix": "atc-" }
+     },
+     "authProfiles": {
+       "claude-sprites": {
+         "secret": "<connector id>",
+         "host": "api.anthropic.com",
+         "header": "authorization",
+         "scheme": "bearer"
+       }
+     },
+     "agents": {
+       "claude-sprites": { "kind": "claude", "auth": { "profiles": ["claude-sprites"] } }
+     }
+   }
+   ```
 
-1. In the Sprites dashboard, create an API token for your org, and copy the whole token. It has the
-   form `<org>/<token id>/<secret>`. Give atc all three parts as one value.
-2. Give the daemon the token in either of these:
-   - an environment variable of the daemon, such as `SPRITES_TOKEN`;
-   - a file that only your user can read: `chmod 600 <token file>`.
+5. Run the daemon from an installed atc release.
+   [Restart the daemon](../using-atc.md#restarting-the-daemon) to load the target. If a service
+   manager starts it, restart it through that manager.
 
-## Configure the target
+6. In the [spawn picker](../using-atc.md#spawning-a-session), choose the `claude-sprites` agent and
+   the `sprites` target. Send Claude a prompt and check that it replies.
 
-Add these three entries to `~/.config/atc/config.json`:
+7. Sign in to the same organization with the
+   [Sprites CLI](https://docs.sprites.dev/working-with-sprites/). Run `sprite list` and look for the
+   new sprite with your prefix.
 
-- a target of the `sprites` provider;
-- an auth profile, the entry in `authProfiles` that tells atc which credential a session uses;
-- an agent entry for Claude that uses the profile.
+If the picker marks the target unavailable, check the token source on the daemon's machine and
+confirm that the daemon runs an installed release.
 
-```json
-{
-  "targets": {
-    "sprites": { "provider": "sprites", "tokenEnv": "SPRITES_TOKEN", "spritePrefix": "atc-" }
-  },
-  "authProfiles": {
-    "claude-sprites": {
-      "secret": "<connector id>",
-      "host": "api.anthropic.com",
-      "header": "authorization",
-      "scheme": "bearer"
-    }
-  },
-  "agents": {
-    "claude-sprites": { "kind": "claude", "auth": { "profiles": ["claude-sprites"] } }
-  }
-}
-```
+If atc refuses the route, first confirm you picked `claude-sprites`. Check that the token belongs to
+the connector's organization, that `secret` holds the connector ID, and that `spritePrefix` starts
+with the policy's name prefix. The policy's name prefix can be shorter than `spritePrefix`. Every
+sprite whose name starts with the policy's prefix can use the connector.
 
-| Key            | Default                   | What it does                                        |
-| -------------- | ------------------------- | --------------------------------------------------- |
-| `tokenEnv`     | unset                     | the daemon's variable that holds the org token      |
-| `tokenFile`    | unset                     | the file that holds the org token                   |
-| `spritePrefix` | `atc-`                    | the start of every sprite name on the target        |
-| `apiURL`       | `https://api.sprites.dev` | the Sprites API                                     |
-| `guestDir`     | `/home/sprite/.atc`       | the folder in each sprite that atc's files go under |
+If Claude cannot answer after the session starts, check the connector's API key and access settings.
 
-- Set exactly one of `tokenEnv` and `tokenFile`. The daemon refuses a config that sets both or
-  neither.
-- Put the connector's id in the profile's `secret`. Copy `host`, `header` and `scheme` from the
-  example: the profile schema needs them, but the connector's own settings decide the header it
-  sets.
-- Give the profile to an agent entry of its own, such as `claude-sprites`. A profile on your main
-  `claude` entry goes with Claude to every target: a Docker target refuses the session, and an imp
-  target looks for an impd secret named after the connector's id.
-- Give each Sprites target a prefix that does not start with another Sprites target's prefix. The
-  daemon refuses a config with `atc-` and `atc-work-`, and its error names both targets. A connector
-  for `atc-` would also serve every `atc-work-` sprite.
-- When the token variable is unset or empty, or the token file is missing or empty, the spawn picker
-  lists the target as unavailable, with the variable's name or the file's path.
+## Remove access
 
-The daemon builds a target's identity from `tokenEnv`, `tokenFile`, `spritePrefix`, `apiURL` and
-`guestDir`, because each one can point a session at another sprite. After you change one, the daemon
-refuses each existing session on the target with `target_changed`, and their sprites stay in your
-org. List them with `sprite list`, and delete each with `sprite destroy -s <sprite name>`.
+Save any files you need before you forget a top-level session. When you forget the session, atc
+deletes the sprite and removes any sub-sessions on that sprite.
 
-## Check the setup
+To keep the sprites and revoke their access to the connector, first check which other sprites use
+the connector. Then open the connector's access settings in Fly.io and exclude the names of the
+sprites that should lose access.
 
-1. Restart the daemon, so it reads the new config.
-2. In the spawn picker, pick the `claude-sprites` agent and the `sprites` target. Expect: the
-   session starts and answers. The first spawn takes longer, while atc uploads its binary.
-3. Run `sprite list`. Expect: one sprite whose name starts with `spritePrefix`.
-
-## Kill, revive and forget
-
-- A kill detaches atc from the session's sprite. Sprites puts the sprite to sleep, with Claude
-  frozen inside.
-- A revive attaches to Claude again, with its screen and its conversation. Sprites can drop a
-  sleeping sprite's memory, and the sprite then boots again on its next wake. In that case the
-  revive starts Claude with its resume command, which reloads the conversation from its transcript.
-- A forget deletes the sprite.
-
-To cut one session's access, forget the session. To cut every session's access at once, change or
-delete the connector's access policy in Sprites. That cuts each session on each target whose
-`spritePrefix` starts with the policy's prefix.
+If a sprite remains after a
+[target change](../../architecture/execution/targets.md#session-binding), find the sprite in the
+original organization with `sprite list`. After you confirm the name and save any files you need,
+delete the sprite with `sprite destroy -s <sprite name>`.

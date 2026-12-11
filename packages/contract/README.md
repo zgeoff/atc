@@ -11,72 +11,62 @@
   </p>
 </div>
 
-**contract** holds the schemas and constants your program needs to talk to an atc daemon and read
-what it writes.
-
-atc hosts coding-agent sessions in a daemon, and this package holds the daemon's side of the
-conversation: the oRPC request contract, the event and session record schemas, the hello answer, the
-error codes, the session environment names, and the paths of the daemon's sockets and state. The
-daemon and every atc client build on the same package, and each atc release publishes it at atc's
-version. To start, resolve the daemon's socket with `resolveAtcPaths`, send `daemon.hello`, and pass
-the answer to `checkDaemon` to learn whether the daemon speaks your version of the contract.
+**@atcx/contract** defines the oRPC contracts and schemas you use with the atc daemon, gateway, and
+clone mirror service.
 
 ## Install
 
-The package ships an ES module with its type declarations, for Node or Bun. It depends on Zod 4 and
-oRPC's contract library.
+Use Node.js or Bun with ES modules.
 
 ```bash
-bun add @atcx/contract
+npm install @atcx/contract
 ```
 
 ## Usage
 
-Work out where the daemon's socket should be, then check that it speaks your version of the
-contract. A daemon of another major version refuses the hello before you get an answer to check:
-
-```ts
-import { checkDaemon, resolveAtcPaths } from '@atcx/contract';
-
-// the expected paths; the client also tries the socket the daemon recorded
-const paths = resolveAtcPaths(process.env);
-const check = checkDaemon(hello); // hello is the answer to `daemon.hello`
-// { verdict: 'match' | 'older' | 'newer' | 'unreadable', ... }; 'match' adds missing and added
-```
-
-Parse what the daemon writes:
+Parse a daemon event with `DAEMON_EVENT_SCHEMA`.
 
 ```ts
 import { DAEMON_EVENT_SCHEMA } from '@atcx/contract';
 
-const event = DAEMON_EVENT_SCHEMA.parse(raw);
+const event = DAEMON_EVENT_SCHEMA.parse({
+  ev: 'SessionRenamed',
+  sessionID: 's123',
+  name: 'Inventory',
+  namedBy: 'user',
+});
 ```
+
+See examples for the [daemon contract](../client/src/connection/start-connection.ts),
+[fleet contract](../app/src/gateway/run-gateway.ts), [light imports](../client/src/connect.ts),
+[schema helpers](../config/src/hooks/collect-hooks.ts), and
+[clone mirror](../execution/imp/src/test-utils/start-stub-clone-mirror.ts).
 
 ## Features
 
-- **The request contract.** `DAEMON_CONTRACT`, the oRPC contract of every daemon procedure, with
-  each input and answer schema.
-- **Events and records.** `DAEMON_EVENT_SCHEMA` for the event stream, and `PUBLISHED_RECORD_SCHEMA`
-  for the session record a session's helpers read.
-- **[Checking a daemon](../../docs/architecture/requests/api-compatibility.md).** Use `checkDaemon`
-  to compare the major version in the hello answer with the contract's and list the features that
-  differ.
-- **The gateway.** `GATEWAY_PATHS`, the routes atc-gateway serves grouped as browser, machine and
-  probe paths, and `GATEWAY_REGISTRY_SCHEMA`, the rules of the gateway's registry file.
-- **The light entry.** `@atcx/contract/light` holds the session environment names, the state paths
-  and the error codes without the request contract, for a process that starts once per event.
-- **The clone mirror.** `@atcx/contract/clone-mirror` holds `cloneMirrorContract`, the oRPC contract
-  with one procedure, `fetch`, that a clone mirror service can implement and a client can call. No
-  atc execution provider calls it yet. It takes `{ url, ref, sha? }` and answers
-  `{ ok: true, url, sha, branch }` or `{ ok: false, reason }`, where `url` is the mirror's own clone
-  URL and `branch` is `null` when the source sits on no branch. It imports only `@orpc/contract` and
-  `zod`, nothing from the request contract. The
-  [design](../../docs/design/clone-source.md#the-mirror-contract) gives the reasons.
+- Check
+  [daemon compatibility](../../docs/architecture/requests/api-compatibility.md#the-daemon-handshake)
+  with `checkDaemon` and the `daemon.hello` response.
+- Use the [fleet contract](../../docs/architecture/requests/daemon-routing.md) for typed `/rpc`
+  calls and [`@atcx/client`](../client/README.md) to connect.
+- Parse events and session records with `DAEMON_EVENT_SCHEMA` and `PUBLISHED_RECORD_SCHEMA`.
+- Import session environment variable names, state paths, and error codes from
+  `@atcx/contract/light` without loading the request schemas.
+- Implement `cloneMirrorContract` on the
+  [Unix socket for an imp target](../../docs/guides/configuration/targets.md#clone-mirror).
+
+In `fetch`, resolve the request against an up-to-date copy of the repository. Use `ref` directly
+when it is a commit ID. For any other `ref`, use the pinned `sha` if supplied, or resolve `ref` to a
+commit. Return the full commit ID and a `git`, `http`, or `https` clone URL that the imp can reach.
+Leave credentials, queries, and fragments out of the URL. Return the short branch name, or `null`
+for a commit ID or a ref that resolves without a branch. If you cannot supply a clone source, return
+`{ ok: false, reason }`. See
+[Workspaces](../../docs/architecture/execution/workspaces.md#checkout-and-verification) for commit
+pins and fallback.
 
 ## Configuration
 
-`CONFIG_FILE_SCHEMA` parses the top-level keys of atc's `config.json`. See the
-[configuration guide](../../docs/guides/configuration.md) for each key.
+Validate atc configuration with [`CONFIG_FILE_SCHEMA`](./src/config/config-file-schema.ts).
 
 ## Documentation
 

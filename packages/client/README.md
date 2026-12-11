@@ -11,65 +11,68 @@
   </p>
 </div>
 
-**client** connects your program to an atc daemon, with every daemon procedure typed: `connect()`
-finds the local daemon, opens its socket, and returns them, with the event stream as `atc.events()`.
-
-atc hosts coding-agent sessions in a daemon, and atc's own terminal client, MCP server and gateway
-open their daemon connections through this package. A program of your own connects the same way, on
-Node or on Bun.
+**@atcx/client** is a typed client for an atc daemon or an atc-gateway fleet.
 
 ## Install
 
-The package ships an ES module with its type declarations. Run it on Node 22 or later, or on Bun 1.3
-or later. It depends on `@atcx/contract`, oRPC's client library and the peer message library under
-it.
+Use Node 22 or later, or Bun, with ES modules.
 
 ```bash
 npm install @atcx/client
 ```
 
-If your project type-checks the declarations of its dependencies, with `skipLibCheck` off, install
-`@types/node` beside it.
+If you check dependency declarations with `skipLibCheck` disabled, install `@types/node`.
 
 ## Usage
+
+[Start atc](../../docs/guides/using-atc.md) before connecting to the local daemon.
 
 ```ts
 import { connect } from '@atcx/client';
 
-await using atc = await connect({ client: 'build-watcher' });
+await using daemon = await connect({ client: 'build-watcher' });
+const list = await daemon.session.list({});
+console.log(list.sessions);
 
-const list = await atc.session.list({});
-const [first] = list.sessions;
-
-if (first !== undefined) {
-  await atc.session.message({
-    session: first.id,
-    text: 'the build is green',
-    idempotencyKey: 'build-512',
-  });
-}
-
-for await (const event of atc.events()) {
+for await (const event of daemon.events()) {
   console.log(event.ev);
 }
 ```
 
+Use the gateway's origin and a
+[bearer token with read access](../../docs/guides/gateway.md#service-tokens).
+
+```ts
+import { connectGateway } from '@atcx/client/gateway';
+
+const token = process.env['ATC_GATEWAY_TOKEN'];
+if (!token) {
+  throw new Error('Set ATC_GATEWAY_TOKEN before running this example.');
+}
+
+const fleet = connectGateway({ url: 'https://atc.example.com', token });
+const list = await fleet.session.list({});
+console.log(list);
+
+for await (const item of await fleet.events.stream({})) {
+  console.log(item);
+}
+```
+
+See [how `connect` uses `readDaemonSocketPaths` and `openDaemonConnection`](./src/connect.ts).
+
 ## Features
 
-- **Every procedure.** `atc.session.list`, `atc.session.message` and the rest, with the input and
-  answer types of the contract.
-- **One event stream.** `atc.events()` iterates the live events, and `atc.events.read` pages through
-  the stored ones from a cursor.
-- **Plain errors.** Each failure is an `AtcError` with a `code` and `data`. A dropped socket rejects
-  each pending call with `connection_lost`, whose `data` shows whether a resend is safe.
-- **No reconnect.** The client never reconnects and never resends a call. Call `connect()` again,
-  and resend only what you know is safe.
-- **[Version checks](../../docs/architecture/requests/api-compatibility.md).** Use `connect()` with
-  any daemon on the client's major version. Use `atc.has(feature)` to check whether the daemon lists
-  a feature.
-- **A remote daemon.** Pass `address`, `token` and `principal` to connect over TCP.
-- **The connection layer.** `@atcx/client/connection` holds `openDaemonConnection`, the layer under
-  `connect()`, for a program that routes calls by method name.
+- **[Daemon connections](../../docs/architecture/requests/api-compatibility.md):** If the connection
+  drops, reconnect and check the `AtcError` details before resending a call.
+- **[Gateway connections](../../docs/architecture/requests/daemon-routing.md):** Reuse the session
+  IDs you get from the gateway in later fleet calls.
+- **[Event delivery](../../docs/architecture/requests/event-delivery.md):** Read stored events with
+  `events.read()` or follow new fleet events with `events.stream()`, which resumes after the last
+  event ID when the client retries a dropped connection.
+- **[Gateway tokens](../../docs/guides/gateway.md#service-tokens):** If you renew access tokens,
+  pass a token callback so the client can get a fresh token for each request and whenever it
+  reconnects a stream.
 
 ## Documentation
 

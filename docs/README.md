@@ -1,90 +1,86 @@
-<div align="center">
-  <h1>atc documentation</h1>
-
-  <p>How atc works, how to use it, and how to develop and release it.</p>
-
-  <p>
-    <a href="./architecture/overview.md">Architecture</a> •
-    <a href="#guides">Guides</a> •
-    <a href="#runbooks">Runbooks</a> •
-    <a href="../AGENTS.md">Agent Guidelines</a>
-  </p>
-</div>
+# atc documentation
 
 ## Architecture
 
-- [Architecture overview](architecture/overview.md) — Follow a request through atc's processes and
-  hosts, and see where atc stores state.
-- [Session recovery](architecture/sessions/recovery.md) — The daemon saves the fleet, replaces
-  itself and restores sessions.
-- [Agent integration](architecture/sessions/agent-integration.md) — Adapters launch and instrument
-  agents, and the daemon handles hook reports, terminal status and session names.
-- [Session turns](architecture/sessions/turns.md) — The daemon queues, starts and settles terminal
-  and headless turns, and switches between modes.
-- [Terminal attachment](architecture/sessions/terminal-attachment.md) — Clients share a terminal
-  size, attach or watch, and recover missed output.
-- [Message delivery](architecture/sessions/message-delivery.md) — Follow a message from the durable
-  inbox through an agent bridge to acknowledgement and settlement.
-- [Transcripts](architecture/sessions/transcripts.md) — The daemon matches sessions to logs, reads
-  pages from the execution host or its own store, and exports logs.
-- [Execution targets](architecture/execution/targets.md) — The daemon binds each session to a target
-  and checks the target's identity and capabilities.
-- [Workspaces](architecture/execution/workspaces.md) — The daemon creates and verifies a working
-  directory, records its path and checks it before removal.
-- [Daemon config reload](architecture/execution/config-reload.md) — Check which settings the daemon
-  can reload, when sessions pick up new adapters and which changes need a restart.
-- [Request authority](architecture/access/request-authority.md) — Trace caller identity and grants
-  through sockets, HTTP, the gateway and session bridges.
-- [Runtime credentials](architecture/access/runtime-credentials.md) — The daemon provisions, rebinds
-  and revokes brokered credentials for guests. It checks the binding before launch.
-- [API compatibility](architecture/requests/api-compatibility.md) — Clients and servers check
-  versions and features across releases.
-- [Daemon routing](architecture/requests/daemon-routing.md) — The TUI and gateway find a session's
-  daemon, and the gateway reports partial fleet results.
-- [Request idempotency](architecture/requests/idempotency.md) — The gateway binds a key to one
-  daemon. A retry can recover the answer once that daemon records completion.
-- [Event delivery](architecture/requests/event-delivery.md) — Follow durable events through reads,
-  streams and webhooks, and see how cursors advance after failures.
-- [The TUI compositor](architecture/tui/compositor.md) — The TUI layers views, diffs frames,
-  reserves rows and switches colour and input modes.
+- Trace a request across processes and find where atc keeps state in the
+  [overview](architecture/overview.md).
 
-## Design
+### Access
 
-Designs and the spikes run for them. Read a design for its status, built or not, and a spike for its
-runs and a recommendation.
+- Trace caller identity and target grants in
+  [request authority](architecture/access/request-authority.md).
+- Follow guest credentials from setup through revocation in
+  [runtime credentials](architecture/access/runtime-credentials.md).
+- Check which repositories an imp can access through
+  [GitHub App grants](architecture/access/runtime-credentials.md#scoped-github-app-grants).
 
-- [Headless sessions a program can run](design/headless-sessions.md) — headless as a spawn mode of
-  the fleet contract, a runner process on any target, typed turn ends with usage, and a GitHub App
-  grant per imp session
-- [A durable agent kind on imps](design/durable-agent-kind.md) — pi-durable as a headless harness on
-  imp targets, with its store on the daemon's machine, and the transcript read from that store
+### Execution
 
-- [Codex App Server queue spike](design/codex-app-server-bridge/spikes/server-queue/README.md) —
-  whether the App Server's own queue can hold atc messages for Codex sessions, with the runs and a
-  recommendation
-- [Codex read-signal spike](design/codex-app-server-bridge/spikes/read-signal/README.md) — whether
-  the Codex App Server bridge can tell that the model read a delivered message, with the runs and a
-  recommendation
+- Check which settings need a restart in
+  [daemon config reload](architecture/execution/config-reload.md).
+- [How atc selects a target and keeps the session on it](architecture/execution/targets.md).
+- Follow checkout, verification and cleanup in [workspaces](architecture/execution/workspaces.md).
+
+### Requests
+
+- [How clients and servers handle different API versions](architecture/requests/api-compatibility.md).
+- [How the TUI and gateway find a session's daemon](architecture/requests/daemon-routing.md).
+- Follow saved events through reads, streams and webhooks in
+  [event delivery](architecture/requests/event-delivery.md).
+- [How clients recover a result from the same daemon when they retry a request](architecture/requests/idempotency.md).
+
+### Sessions
+
+- Trace agent launches, hook reports, status and session names in
+  [agent integration](architecture/sessions/agent-integration.md).
+- Follow a message from the inbox through acknowledgement and completion in
+  [message delivery](architecture/sessions/message-delivery.md).
+- [How the daemon saves and restores the fleet](architecture/sessions/recovery.md).
+- [How the daemon sets a shared terminal size and clients recover missed output](architecture/sessions/terminal-attachment.md).
+- [Where the daemon gets transcript logs and how it serves pages and exports](architecture/sessions/transcripts.md).
+- [How the daemon runs terminal and headless turns and switches between modes](architecture/sessions/turns.md).
+
+### TUI
+
+- [How the TUI compositor layers views and updates frames, the cursor and input modes](architecture/tui/compositor.md).
+
+## Decisions
+
+- [Why atc brokers credentials for Sprites sessions through connectors](decisions/0001-sprites-credentials-through-connectors.md).
+- [Why clients and daemons can upgrade separately across minor versions](decisions/0002-clients-and-daemons-talk-across-minor-versions.md).
+- [Why the TUI draws attached terminals in its own view](decisions/0003-the-tui-composites-attached-sessions.md).
+- [Why programs use a typed API to reach the gateway](decisions/0004-programs-reach-the-gateway-through-a-typed-api.md).
 
 ## Guides
 
-- [Installing atc](guides/install.md) — Homebrew, the install script and the environment atc takes
-- [Using atc](guides/using-atc.md) — spawning, the session list and its keys, Grok and Codex hooks,
-  agents that drive agents, and restarting the daemon
-- [Configuration](guides/configuration.md) — the `config.json` keys, with one guide per task:
-  workspaces, targets and imps, principals, agents and gateways, brokered credentials, subscriptions
-  on imps, and attention hooks
-- [Events](guides/events.md) — daemon hooks, `atc events` and the events socket
-- [Remote MCP](guides/remote-mcp.md) — serving a hosted assistant, adding and approving clients,
-  grants, watching a terminal in a browser, and the systemd units
-- [Backing up and restoring the daemon](guides/backup.md) — `atc backup` and putting a backup in
-  place of the state database
-- [Running atc-gateway](guides/gateway.md) — the daemon listener and its tokens, the registry,
-  serving and clients
+- [Back up daemon state and restore it](guides/backup.md).
+- [Set up daemon hooks](guides/events.md) or read session events from a shell or socket.
+- [Deploy atc-gateway](guides/gateway.md) to connect daemons and grant clients access.
+- [Watch a session in a browser](guides/live-terminal.html).
+- [Start a remote MCP server](guides/remote-mcp.md), connect clients and grant access to targets.
+- [Start and manage sessions](guides/using-atc.md), set up agent hooks and restart the daemon.
+
+### Configuration
+
+- [Configure atc](guides/configuration.md).
+- [Add an agent profile or configure a Claude-compatible backend](guides/configuration/agents.md).
+- [Connect secrets to agents](guides/configuration/brokered-credentials.md) and give guest sessions
+  GitHub access.
+- [Run a Claude gateway with brokered credentials](guides/configuration/brokered-gateways.md).
+- [Sign in to Claude on an imp](guides/configuration/claude-subscription.md) and add tools to the
+  session.
+- [Sign in to Codex on an imp](guides/configuration/codex-subscription.md) and reuse the sign-in for
+  Codex tools in Claude.
+- [Prepare a Docker image and run Claude in a container](guides/configuration/docker-targets.md).
+- [Run Claude on a Sprite](guides/configuration/sprites-targets.md) and remove the Sprite's access
+  when you finish.
+- [Add an imp target](guides/configuration/targets.md) and set clone trust, a clone mirror or
+  session variables.
+- [Choose repositories and checkout locations](guides/configuration/workspaces.md) and clean up
+  leftover folders.
 
 ## Runbooks
 
-- [Development](runbooks/development.md) — setting up a checkout, running from source in a home of
-  its own, and the test scripts
-- [Releasing](runbooks/releasing.md) — the release App, the Homebrew tap, the image pin, the first
-  publish and recovering a release
+- [Set up a checkout](runbooks/development.md), run from source in a separate home and test a
+  change.
+- [Set up release access](runbooks/releasing.md), cut a release or recover one that failed.
