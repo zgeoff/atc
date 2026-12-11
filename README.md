@@ -12,7 +12,7 @@
   <p>
     <a href="./docs/README.md">Documentation</a> •
     <a href="./docs/guides/using-atc.md">Using atc</a> •
-    <a href="./docs/README.md#configuration">Configuration</a>
+    <a href="./docs/guides/configuration.md">Configuration</a>
   </p>
 </div>
 
@@ -136,5 +136,5 @@ for await (const event of cloud.events()) {
 ## Documentation
 
 atc creates `~/.config/atc/config.json` on first run. Read the
-[configuration guides](./docs/README.md#configuration) for setup steps and the
-[documentation index](./docs/README.md) for architecture, guides and runbooks.
+[configuration guide](./docs/guides/configuration.md) for each key, and [docs/](./docs/README.md)
+for how atc works, the guides and the runbooks.

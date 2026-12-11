@@ -111,9 +111,9 @@ Codex terminal session without App Server messaging. See
    ```
 
    To use a broker on an imp, follow [brokered gateways](./brokered-gateways.md). For GitHub access,
-   select a `github` profile as described in [Brokered credentials](./brokered-credentials.md).
-   Choose the GitHub credential for the whole imp. atc grants the configured secret to the imp
-   without narrowing it to the workspace repo. Use the same credential binding for any sub-session
+   select a [`github` or `github-app` profile](./brokered-credentials.md#give-a-session-github-access).
+   Choose the GitHub credential for the whole imp. atc limits `github-app` grants to the workspace
+   repo by default. Use the same credential binding for any sub-session
    that shares the imp. Configure GitHub access and the agent's
    [permission mode](#set-the-permission-mode) separately. See
    [Provisioning a guest](../../architecture/access/runtime-credentials.md#provisioning-a-guest).
