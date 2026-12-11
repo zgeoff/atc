@@ -14,6 +14,7 @@ import { buildStoredBindingHash } from './build-stored-binding-hash';
 import { collectRescopedSecrets } from './collect-rescoped-secrets';
 import { createHostAndGrants } from './create-host-and-grants';
 import { createLaunchAdmissions } from './create-launch-admissions';
+import { isScopedBinding } from './is-scoped-binding';
 import { parseBoundSecrets } from './parse-bound-secrets';
 import { planBindingReconcile } from './plan-binding-reconcile';
 import { planBindingVerify } from './plan-binding-verify';
@@ -340,9 +341,26 @@ export function createRuntimeAuthBinder(
           );
         }
 
-        const [gate, hostRead] = await Promise.allSettled([
-          verifyGate(host, row.hostName, binding),
+        const gated = verifyGate(host, row.hostName, binding);
+
+        // A scoped binding reads grant details, which a broker without grant scopes cannot
+        // answer, so it waits for the gate; any other binding reads its grants beside the gate.
+        const readHeld = async () => {
+          if (isScopedBinding(binding)) {
+            await gated;
+          }
+
+          try {
+            return await readHeldGrants(host, row.hostName, binding);
+          } catch (error) {
+            throw toAuthRefusal(error, host);
+          }
+        };
+
+        const [gate, hostRead, grantsRead] = await Promise.allSettled([
+          gated,
           tryReadHost(host, row.hostName),
+          readHeld(),
         ]);
 
         try {
@@ -350,14 +368,6 @@ export function createRuntimeAuthBinder(
         } catch (error) {
           throw toAuthRefusal(error, host);
         }
-
-        // The gate refuses a broker without grant scopes before a scoped binding reads its
-        // grant details, which such a broker cannot answer.
-        const [grantsRead] = await Promise.allSettled([
-          readHeldGrants(host, row.hostName, binding).catch((error: unknown) => {
-            throw toAuthRefusal(error, host);
-          }),
-        ]);
 
         const found = getSettledValue(hostRead);
 
