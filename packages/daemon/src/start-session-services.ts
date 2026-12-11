@@ -114,6 +114,8 @@ export interface SessionServices {
   readonly catalog: SpawnCatalog;
   readonly restorer: FleetRestorer;
   readonly turns: SessionTurns;
+
+  readonly reconcileAuthBindings: () => Promise<boolean>;
 }
 
 const TAP_GRACE_MS = 15_000;
@@ -156,9 +158,6 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
   );
 
   manager.authBinder = authBinder;
-
-  // Reconciling calls each target's broker over the network, so startup does not wait for it.
-  void tryReconcileAuthBindings(authBinder, store, targetsByID, manager.log);
 
   const ledger = createIdempotencyLedger(
     store,
@@ -430,6 +429,8 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
   return {
     records,
     authBinder,
+    reconcileAuthBindings: () =>
+      tryReconcileAuthBindings(authBinder, store, targetsByID, manager.log),
     ledger,
     messages,
     hooks,

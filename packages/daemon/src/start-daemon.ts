@@ -603,6 +603,9 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
     major: CONTRACT_MAJOR,
   });
 
+  // Unawaited, as it calls brokers; started late, so a refused start never closes the store under it.
+  void services.reconcileAuthBindings();
+
   await updateEndedFleetMessages({ manager, store, messages });
 
   await restorer.startBootRestore(opts.restoreFleetOnRestart === true);
