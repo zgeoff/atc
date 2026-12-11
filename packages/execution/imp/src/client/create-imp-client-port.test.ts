@@ -913,7 +913,7 @@ test.each([
   },
 );
 
-test("it reads each grant's scope and whether it holds a filter", async () => {
+test("it reads each grant's scope and filter", async () => {
   const ctx = await setupTest();
 
   ctx.impd.fail('grants/details', {
@@ -938,9 +938,9 @@ test("it reads each grant's scope and whether it holds a filter", async () => {
     {
       secret: 'gh-build',
       scope: { kind: 'github-app', repositories: ['widgets'] },
-      isFiltered: true,
+      filter: { methods: ['GET'] },
     },
-    { secret: 'glm', scope: null, isFiltered: false },
+    { secret: 'glm', scope: null, filter: null },
   ]);
 });
 

@@ -36,7 +36,7 @@ import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-hos
 import { buildTargetIdentity, createStateStore } from '@atc/store';
 import { toSessionID } from '@atcx/contract';
 import { startTestImpd } from '@impz/testing';
-import { systemClock } from '@zgeoff/std';
+import { isRecord, systemClock } from '@zgeoff/std';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -10239,6 +10239,113 @@ test('it grants a github-app secret again on a rebind to the held scope when the
       secret: 'gh-build',
       scope: { kind: 'github-app', repositories: ['widgets'] },
       filter: null,
+    }),
+  ]);
+});
+
+test('it puts back the scope and filter the imp held when a rebind that granted a github-app secret again fails', async () => {
+  const ctx = await setupTest();
+  const github = await startStubGitHub();
+  const impd = await startTestImpd({ env: { IMP_BROKER_TEST_UPSTREAMS: github.upstreamsPath } });
+
+  registerTestCleanup(impd.stop);
+
+  await impd.seedImage('ubuntu');
+
+  await impd.client.secrets.add({
+    kind: 'github-app',
+    name: 'gh-build',
+    value: github.privateKey,
+    githubApp: { clientId: 'Iv1.stub', installationId: '42' },
+  });
+
+  await impd.client.secrets.add({
+    kind: 'static',
+    name: 'glm',
+    value: 'glm-value',
+    rules: [{ host: 'api.z.ai', header: 'authorization', scheme: 'bearer' }],
+  });
+
+  const token = await impd.client.tokens.create({
+    name: 'atc-runtime',
+    scope: 'manage',
+    imps: ['atc-*'],
+    grantable: ['gh-build', 'glm'],
+  });
+
+  const broker = ctx.createImpdBroker(impd.url, token.secret);
+
+  const store = await createStateStore(join(ctx.directory, 'state.db'));
+
+  registerTestCleanup(() => store.stop());
+
+  const binder = createRuntimeAuthBinder(store, []);
+  const name = broker.getHostName(toSessionID('s1'));
+
+  const attemptID = await binder.createBinding(broker, {
+    hostKey: toSessionID('s1'),
+    target: 'box',
+    targetIdentity: 'imp:test',
+    binding: buildMockAuthBinding({
+      profiles: ['github-build'],
+      secrets: [
+        {
+          secret: 'gh-build',
+          kind: 'github-app',
+          rules: [],
+          scope: { kind: 'github-app', repositories: 'all' },
+        },
+      ],
+      hash: 'h1',
+    }),
+  });
+
+  await binder.updateReady(toSessionID('s1'), attemptID);
+
+  await impd.client.grants.add({
+    name,
+    secret: 'gh-build',
+    scope: { kind: 'github-app', repositories: ['widgets'] },
+    filter: { methods: ['GET'] },
+  });
+
+  impd.fail(
+    'grants/add',
+    { status: 500, body: { message: 'impd unavailable' } },
+    { when: (input) => isRecord(input) && input['secret'] === 'glm' },
+  );
+
+  await binder
+    .updateBinding(
+      broker,
+      toSessionID('s1'),
+      buildMockAuthBinding({
+        profiles: ['github-build', 'glm'],
+        secrets: [
+          {
+            secret: 'gh-build',
+            kind: 'github-app',
+            rules: [],
+            scope: { kind: 'github-app', repositories: ['gadgets'] },
+          },
+          {
+            secret: 'glm',
+            kind: 'custom',
+            rules: [{ host: 'api.z.ai', header: 'authorization', scheme: 'bearer' }],
+          },
+        ],
+        hash: 'h2',
+      }),
+    )
+    .catch(() => null);
+
+  const grants = await impd.client.grants.details({ name });
+
+  expect(grants).toStrictEqual([
+    expect.objectContaining({
+      secret: 'gh-build',
+      scope: { kind: 'github-app', repositories: ['widgets'] },
+      filter: { methods: ['GET'] },
     }),
   ]);
 });

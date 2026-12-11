@@ -129,16 +129,16 @@ explicit rebind.
 The daemon stages the next revision under the admission lock. If the grant changes fail or the
 daemon stops during a rebind, the daemon keeps the previous revision on record. A rebind reads each
 held grant's scope and filter. It grants a scoped secret again when the held scope differs from the
-binding's or the grant holds a filter, and leaves a matching grant alone. Because granting again
-replaces the old scope, the daemon records that grant as one the guest held before the attempt.
+binding's or the grant holds a filter, and leaves a matching grant alone. Granting again replaces
+the held scope and filter, so before it grants, the daemon records them in the grant's ledger row.
 
 During cleanup, the daemon removes only the grants it added in the failed attempt. That keeps the
-grants that predate the attempt, and lets the cleanup run again after a restart. It also grants each
-scoped secret that the attempt granted again under the previous revision's scope, and leaves a grant
-the attempt kept as it was. When the broker refuses that restore, the guest keeps the attempt's
-scope, and the failed rebind blocks every launch until the next rebind. That rebind's cleanup tries
-the restore again before it starts. A filter that the attempt cleared stays cleared. Grants removed
-during the attempt stay removed.
+grants that predate the attempt, and lets the cleanup run again after a restart. For each grant the
+attempt granted again, it grants back the scope and filter recorded in the grant's row, which are
+what the guest held before the attempt. A grant the attempt kept stays as it was. When the broker
+refuses that restore, the guest keeps the attempt's scope, and the failed rebind blocks every launch
+until the next rebind. That rebind's cleanup tries the restore again before it starts. Grants
+removed during the attempt stay removed.
 
 A launch refuses a guest that holds a scoped grant under another scope than its binding gives, with
 `auth_grants_mismatch`. A rebind that succeeds grants the binding's scope, and the launch then

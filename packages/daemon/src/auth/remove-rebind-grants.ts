@@ -1,6 +1,6 @@
 import type { CredentialBroker } from '@atc/plugin-api';
 import type { SessionID } from '@atcx/contract';
-import { parseBoundScopes } from './parse-bound-scopes';
+import { parseHeldGrant } from './parse-held-grant';
 import type { RuntimeAuthLedger } from './runtime-auth-ledger';
 import { tryRevokeGrant } from './try-revoke-grant';
 
@@ -8,9 +8,6 @@ interface RebindGrantsRemoval {
   readonly hostKey: SessionID;
   readonly hostName: string;
   readonly attemptID: string;
-
-  // the binding the host held before the attempt
-  readonly bindingJSON: string;
 }
 
 export async function removeRebindGrants(
@@ -48,20 +45,19 @@ export async function removeRebindGrants(
     return;
   }
 
-  // A grant the attempt made again may cover other repos than the binding the host keeps.
-  const scopes = parseBoundScopes(removal.bindingJSON);
-
   for (const grant of attempted) {
-    const scope = scopes.get(grant.secret);
+    const held = parseHeldGrant(grant.heldGrant);
 
     if (
-      scope !== undefined &&
+      held !== null &&
       grant.preexisting &&
       (grant.phase === 'granting' || grant.phase === 'granted')
     ) {
       // A restore the broker refuses runs again in the next rebind's cleanup, and the failed rebind
       // blocks every launch until then.
-      await host.createGrant(hostName, grant.secret, scope).catch(() => {});
+      await host
+        .createGrant(hostName, grant.secret, held.scope ?? undefined, held.filter ?? undefined)
+        .catch(() => {});
     }
   }
 }

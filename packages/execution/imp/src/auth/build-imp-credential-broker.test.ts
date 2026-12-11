@@ -210,7 +210,7 @@ test.each([
     const grants = await broker.readGrantDetails('atc-s1');
 
     expect(grants).toStrictEqual([
-      { secret: 'gh-build', scope: { kind: 'github-app', repositories }, isFiltered: false },
+      { secret: 'gh-build', scope: { kind: 'github-app', repositories }, filter: null },
     ]);
   },
 );
@@ -254,7 +254,7 @@ test('it replaces the scope and the filter of a github-app grant an imp holds wh
   const grants = await broker.readGrantDetails('atc-s1');
 
   expect(grants).toStrictEqual([
-    { secret: 'gh-build', scope: { kind: 'github-app', repositories: 'all' }, isFiltered: false },
+    { secret: 'gh-build', scope: { kind: 'github-app', repositories: 'all' }, filter: null },
   ]);
 });
 

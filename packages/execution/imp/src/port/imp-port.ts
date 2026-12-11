@@ -1,4 +1,9 @@
-import type { BrokerGrant, BrokerGrantScope, BrokerSecretKind } from '@atc/plugin-api';
+import type {
+  BrokerGrant,
+  BrokerGrantFilter,
+  BrokerGrantScope,
+  BrokerSecretKind,
+} from '@atc/plugin-api';
 import type { ImpPortError } from './imp-port-error';
 
 export interface ImpPort {
@@ -27,7 +32,12 @@ export interface ImpPort {
 
   // impd's grant add is idempotent and returns no receipt, so nothing in the
   // result tells a new grant from an existing one or shows who added it.
-  readonly createGrant: (name: string, secret: string, scope?: BrokerGrantScope) => Promise<void>;
+  readonly createGrant: (
+    name: string,
+    secret: string,
+    scope?: BrokerGrantScope,
+    filter?: BrokerGrantFilter,
+  ) => Promise<void>;
 
   readonly removeGrant: (name: string, secret: string) => Promise<boolean>;
 

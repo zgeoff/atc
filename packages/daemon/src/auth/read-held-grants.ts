@@ -15,5 +15,5 @@ export async function readHeldGrants(
 
   const names = await host.readGrants(hostName);
 
-  return names.map((secret) => ({ secret, scope: null, isFiltered: false }));
+  return names.map((secret) => ({ secret, scope: null, filter: null }));
 }

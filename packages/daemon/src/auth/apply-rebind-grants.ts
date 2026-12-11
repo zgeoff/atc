@@ -26,22 +26,39 @@ export async function applyRebindGrants(
 
   const held = await readHeldGrants(host, row.hostName, attempt.binding);
 
-  // A kept grant gets no row under this attempt, since a failed attempt's cleanup would put the old
-  // binding's scope back over a grant the attempt never changed.
   for (const step of planRebindGrants(attempt.binding.secrets, held)) {
     await match(step)
       .with({ kind: 'keep' }, () => Promise.resolve())
-      .with({ kind: 'grant' }, { kind: 'regrant' }, async (granted) => {
+      .with({ kind: 'grant' }, async (granted) => {
         const secret = granted.secret;
 
-        // A grant made again replaces one the host held before the attempt, so a failed attempt
-        // leaves it in place.
         const grant = {
           hostKey: row.hostKey,
           secret: secret.secret,
           revision,
           attemptID,
-          preexisting: granted.kind === 'regrant',
+          preexisting: false,
+        };
+
+        await ledger.store.upsertAuthGrant({ ...grant, phase: 'granting' }, ledger.now());
+        await host.createGrant(row.hostName, secret.secret, secret.scope);
+        await ledger.store.upsertAuthGrant({ ...grant, phase: 'granted' }, ledger.now());
+      })
+      .with({ kind: 'regrant' }, async (regranted) => {
+        const secret = regranted.secret;
+
+        // A failed attempt grants the held scope and filter back, after a restart too, so the row
+        // records them before the grant replaces them.
+        const grant = {
+          hostKey: row.hostKey,
+          secret: secret.secret,
+          revision,
+          attemptID,
+          preexisting: true,
+          heldGrant: JSON.stringify({
+            scope: regranted.held.scope,
+            filter: regranted.held.filter,
+          }),
         };
 
         await ledger.store.upsertAuthGrant({ ...grant, phase: 'granting' }, ledger.now());

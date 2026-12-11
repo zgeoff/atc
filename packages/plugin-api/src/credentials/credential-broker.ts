@@ -23,12 +23,13 @@ export interface CredentialBroker {
 
   readonly readGrantDetails: (hostName: string) => Promise<readonly BrokerGrant[]>;
 
-  // A scope goes only with a github-app secret. Granting it again replaces the scope and clears
-  // any filter the grant held.
+  // A scope goes only with a github-app secret. Granting it again replaces the scope and the
+  // filter the grant held, with no filter when none is given.
   readonly createGrant: (
     hostName: string,
     secret: string,
     scope?: BrokerGrantScope,
+    filter?: BrokerGrantFilter,
   ) => Promise<void>;
 
   readonly removeGrant: (hostName: string, secret: string) => Promise<boolean>;
@@ -55,10 +56,16 @@ export interface BrokerGrantScope {
   readonly repositories: 'all' | readonly string[];
 }
 
+// The requests a grant's credential goes with; the broker sends it with no others.
+export interface BrokerGrantFilter {
+  readonly methods?: readonly string[];
+  readonly paths?: readonly string[];
+}
+
 export interface BrokerGrant {
   readonly secret: string;
   readonly scope: BrokerGrantScope | null;
-  readonly isFiltered: boolean;
+  readonly filter: BrokerGrantFilter | null;
 }
 
 export interface BrokerSecret {

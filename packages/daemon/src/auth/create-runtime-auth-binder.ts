@@ -147,7 +147,6 @@ export function createRuntimeAuthBinder(
         hostKey: row.hostKey,
         hostName: row.hostName,
         attemptID: row.rebind.attemptID,
-        bindingJSON: row.bindingJSON,
       });
     }
 
@@ -228,7 +227,6 @@ export function createRuntimeAuthBinder(
           hostKey: row.hostKey,
           hostName: row.hostName,
           attemptID: rebind.attemptID,
-          bindingJSON: row.bindingJSON,
         });
       }
     });

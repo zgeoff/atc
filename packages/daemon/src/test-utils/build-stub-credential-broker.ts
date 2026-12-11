@@ -162,7 +162,7 @@ export function buildStubCredentialBroker(hostPrefix = 'atc-'): StubFailingCrede
 
         return [...getHost(hostName).grants]
           .toSorted()
-          .map((secret) => ({ secret, scope: null, isFiltered: false }));
+          .map((secret) => ({ secret, scope: null, filter: null }));
       }),
     createGrant: (hostName, secret) =>
       answerCall(() => {

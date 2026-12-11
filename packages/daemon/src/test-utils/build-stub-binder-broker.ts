@@ -203,7 +203,7 @@ export function buildStubBinderBroker(hostPrefix = 'atc-'): StubBinderBroker {
 
           return [...host.grants.values()];
         }),
-      createGrant: (hostName, secret, scope) => {
+      createGrant: (hostName, secret, scope, filter) => {
         const call =
           scope === undefined
             ? `createGrant ${hostName} ${secret}`
@@ -218,7 +218,7 @@ export function buildStubBinderBroker(hostPrefix = 'atc-'): StubBinderBroker {
 
           hosts
             .get(hostName)
-            ?.grants.set(secret, { secret, scope: scope ?? null, isFiltered: false });
+            ?.grants.set(secret, { secret, scope: scope ?? null, filter: filter ?? null });
         });
       },
       removeGrant: (hostName, secret) =>
@@ -305,7 +305,7 @@ export function buildStubBinderBroker(hostPrefix = 'atc-'): StubBinderBroker {
         throw new Error(`host ${hostName} holds no grant of ${secret}`);
       }
 
-      hosts.get(hostName)?.grants.set(secret, { ...grant, isFiltered: true });
+      hosts.get(hostName)?.grants.set(secret, { ...grant, filter: { methods: ['GET'] } });
     },
     setIdentity: (next) => {
       identity = next;

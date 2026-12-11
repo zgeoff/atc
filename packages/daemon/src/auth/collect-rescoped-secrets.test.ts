@@ -20,7 +20,7 @@ test.each([
       {
         secret: 'gh-build',
         scope: { kind: 'github-app', repositories: held },
-        isFiltered: false,
+        filter: null,
       },
     ],
   );
@@ -39,7 +39,7 @@ test('it names no secret the binding grants without a scope or the host does not
         scope: { kind: 'github-app', repositories: ['widgets'] },
       },
     ],
-    [{ secret: 'glm', scope: null, isFiltered: false }],
+    [{ secret: 'glm', scope: null, filter: null }],
   );
 
   expect(rescoped).toStrictEqual([]);

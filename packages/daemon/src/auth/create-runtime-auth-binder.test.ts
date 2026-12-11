@@ -3802,7 +3802,7 @@ test("it grants a github-app secret scoped to the binding's repo when it provisi
     {
       secret: 'gh-build',
       scope: { kind: 'github-app', repositories: ['widgets'] },
-      isFiltered: false,
+      filter: null,
     },
   ]);
 });
@@ -3902,7 +3902,7 @@ test('it grants a github-app secret again on a rebind that changes its scope', a
   expect(calls).toStrictEqual(['createGrant atc-s1 gh-build "all"']);
 
   expect(grants).toStrictEqual([
-    { secret: 'gh-build', scope: { kind: 'github-app', repositories: 'all' }, isFiltered: false },
+    { secret: 'gh-build', scope: { kind: 'github-app', repositories: 'all' }, filter: null },
   ]);
 });
 
@@ -3936,7 +3936,7 @@ test('it grants a github-app secret again on a rebind when the held grant carrie
     {
       secret: 'gh-build',
       scope: { kind: 'github-app', repositories: ['widgets'] },
-      isFiltered: false,
+      filter: null,
     },
   ]);
 });
@@ -4088,7 +4088,7 @@ test('it puts back the scope of a github-app grant a failed rebind widened', asy
     {
       secret: 'gh-build',
       scope: { kind: 'github-app', repositories: ['widgets'] },
-      isFiltered: false,
+      filter: null,
     },
   ]);
 });
@@ -4177,7 +4177,7 @@ test('it leaves a github-app grant a failed rebind kept at the scope the host he
     {
       secret: 'gh-build',
       scope: { kind: 'github-app', repositories: ['widgets'] },
-      isFiltered: false,
+      filter: null,
     },
   ]);
 });

@@ -15,7 +15,7 @@ test('it keeps a held grant whose scope the binding gives unchanged, with no fil
       {
         secret: 'gh-build',
         scope: { kind: 'github-app', repositories: ['widgets'] },
-        isFiltered: false,
+        filter: null,
       },
     ],
   );
@@ -24,13 +24,17 @@ test('it keeps a held grant whose scope the binding gives unchanged, with no fil
 });
 
 test.each([
-  ['another repo', { kind: 'github-app', repositories: ['gadgets'] }, false],
-  ['every repo', { kind: 'github-app', repositories: 'all' }, false],
-  ['no scope', null, false],
-  ['the same scope with a filter', { kind: 'github-app', repositories: ['widgets'] }, true],
+  ['another repo', { kind: 'github-app', repositories: ['gadgets'] }, null],
+  ['every repo', { kind: 'github-app', repositories: 'all' }, null],
+  ['no scope', null, null],
+  [
+    'the same scope with a filter',
+    { kind: 'github-app', repositories: ['widgets'] },
+    { methods: ['GET'] },
+  ],
 ] as const)(
-  'it grants a scoped secret again when the host holds it with %s',
-  (_label, scope, isFiltered) => {
+  'it grants a scoped secret again when the host holds it with %s, carrying the held grant',
+  (_label, scope, filter) => {
     const secret = {
       secret: 'gh-build',
       kind: 'github-app',
@@ -38,16 +42,18 @@ test.each([
       scope: { kind: 'github-app', repositories: ['widgets'] },
     } as const;
 
-    const steps = planRebindGrants([secret], [{ secret: 'gh-build', scope, isFiltered }]);
+    const steps = planRebindGrants([secret], [{ secret: 'gh-build', scope, filter }]);
 
-    expect(steps).toStrictEqual([{ kind: 'regrant', secret }]);
+    expect(steps).toStrictEqual([
+      { kind: 'regrant', secret, held: { secret: 'gh-build', scope, filter } },
+    ]);
   },
 );
 
 test('it keeps a held grant of an unscoped secret, filter or not', () => {
   const steps = planRebindGrants(
     [{ secret: 'glm', kind: 'custom', rules: [] }],
-    [{ secret: 'glm', scope: null, isFiltered: true }],
+    [{ secret: 'glm', scope: null, filter: { methods: ['GET'] } }],
   );
 
   expect(steps).toStrictEqual([{ kind: 'keep', secret: 'glm' }]);
@@ -61,7 +67,7 @@ test('it grants a bound secret the host lacks and revokes a held one the binding
     scope: { kind: 'github-app', repositories: 'all' },
   } as const;
 
-  const steps = planRebindGrants([secret], [{ secret: 'glm', scope: null, isFiltered: false }]);
+  const steps = planRebindGrants([secret], [{ secret: 'glm', scope: null, filter: null }]);
 
   expect(steps).toStrictEqual([
     { kind: 'grant', secret },

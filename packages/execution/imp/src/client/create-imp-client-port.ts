@@ -166,16 +166,19 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
       return grants.map((grant) => toBrokerGrant(grant));
     },
 
-    // A scope goes with filter null, so a grant made again drops any filter an earlier grant left.
-    createGrant: async (name, secret, scope) => {
+    // A scope goes with filter null when no filter is given, so a grant made again drops any
+    // filter an earlier grant left.
+    createGrant: async (name, secret, scope, filter) => {
       const input =
-        scope === undefined
+        scope === undefined && filter === undefined
           ? { name, secret }
           : {
               name,
               secret,
-              scope: { kind: scope.kind, repositories: scope.repositories },
-              filter: null,
+              ...(scope === undefined
+                ? {}
+                : { scope: { kind: scope.kind, repositories: scope.repositories } }),
+              filter: filter ?? null,
             };
 
       await tryCall((impClient) => impClient.grants.add(input));

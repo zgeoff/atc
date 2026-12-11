@@ -5,7 +5,7 @@ import type { BoundSecret } from './build-auth-binding';
 type RebindGrantStep =
   | { readonly kind: 'keep'; readonly secret: string }
   | { readonly kind: 'grant'; readonly secret: BoundSecret }
-  | { readonly kind: 'regrant'; readonly secret: BoundSecret }
+  | { readonly kind: 'regrant'; readonly secret: BoundSecret; readonly held: BrokerGrant }
   | { readonly kind: 'revoke'; readonly secret: string };
 
 // A held grant of a scoped secret is granted again when its scope differs from the binding's, or
@@ -26,9 +26,9 @@ export function planRebindGrants(
 
     if (
       secret.scope !== undefined &&
-      (grant.isFiltered || !isDeepStrictEqual(grant.scope, secret.scope))
+      (grant.filter !== null || !isDeepStrictEqual(grant.scope, secret.scope))
     ) {
-      return { kind: 'regrant', secret };
+      return { kind: 'regrant', secret, held: grant };
     }
 
     return { kind: 'keep', secret: secret.secret };

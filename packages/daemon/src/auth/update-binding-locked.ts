@@ -72,7 +72,6 @@ export async function updateBindingLocked(
       hostKey,
       hostName: row.hostName,
       attemptID,
-      bindingJSON: row.bindingJSON,
     });
 
     await ledger.store.updateAuthBinding(hostKey, { state: 'rebind_failed' }, ledger.now());

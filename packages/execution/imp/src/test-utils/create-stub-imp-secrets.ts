@@ -196,7 +196,7 @@ export function createStubImpSecrets(deps: StubImpSecretsOptions): StubImpSecret
       }
 
       return Promise.resolve(
-        [...imp.grants].map((secret) => ({ secret, scope: null, isFiltered: false })),
+        [...imp.grants].map((secret) => ({ secret, scope: null, filter: null })),
       );
     },
 

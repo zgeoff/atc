@@ -43,8 +43,8 @@ export function buildImpCredentialBroker(port: ImpPort, hosts: ImpBrokerHosts): 
     verifyGrantScopes: () => withBrokerErrors(() => port.verifyGrantScopes()),
     readGrants: (hostName) => withBrokerErrors(() => port.readGrants(hostName)),
     readGrantDetails: (hostName) => withBrokerErrors(() => port.readGrantDetails(hostName)),
-    createGrant: (hostName, secret, scope) =>
-      withBrokerErrors(() => port.createGrant(hostName, secret, scope)),
+    createGrant: (hostName, secret, scope, filter) =>
+      withBrokerErrors(() => port.createGrant(hostName, secret, scope, filter)),
     removeGrant: (hostName, secret) => withBrokerErrors(() => port.removeGrant(hostName, secret)),
     readHost: (hostName) =>
       withBrokerErrors(async () => {
