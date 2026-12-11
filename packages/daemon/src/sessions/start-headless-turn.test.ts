@@ -1230,6 +1230,40 @@ test("it keeps a turn queued while a stopped turn's process still runs, for a st
   expect(runtime.queuedTurns).toStrictEqual([{ number: 2, prompt: 'then this', isStored: true }]);
 });
 
+test('it keeps a turn queued after a stop when the run is stopped again', async () => {
+  const ctx = await setupTest();
+
+  ctx.headless.holdKilledExits();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const [turn] = ctx.headless.turns;
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(turn);
+  invariant(runtime);
+
+  const stopping = runtime.stopHeadlessRun('start');
+
+  runtime.queuedTurns.push({ number: 2, prompt: 'then this', isStored: true });
+  void runtime.stopHeadlessRun('end');
+  turn.exit(null);
+
+  await stopping;
+
+  expect(runtime.queuedTurns).toStrictEqual([{ number: 2, prompt: 'then this', isStored: true }]);
+});
+
 test("it ends a turn queued while a stopped turn's process still runs as stopped, for a stop a terminal follows", async () => {
   const ctx = await setupTest();
 

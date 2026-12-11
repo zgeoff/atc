@@ -50,6 +50,11 @@ faux.setResponses(
     }
 
     return () => {
+      // A hung host exits slowly on a stop, so a test can act while the stopped process still runs.
+      process.prependListener('SIGTERM', () => {
+        Bun.sleepSync(300);
+      });
+
       writeFileSync(join(dirname(scriptPath), `turn-${turn}-hung`), '');
 
       return new Promise<AssistantMessage>(() => {});

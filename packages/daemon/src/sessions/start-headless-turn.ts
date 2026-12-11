@@ -154,6 +154,11 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
 
   const run = {
     stop: (laterTurns: LaterTurns) => {
+      // A kill stops the run twice, and the second stop would end a turn submitted since the first.
+      if (laterTurnsAfterStop !== null) {
+        return finished.promise;
+      }
+
       // The queued turns leave the queue first, so the running turn's end starts none of them.
       const queued = runtime.queuedTurns.splice(0);
 
