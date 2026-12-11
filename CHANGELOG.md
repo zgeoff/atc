@@ -1,5 +1,21 @@
 # Changelog
 
+## [10.0.0-rc.1](https://github.com/zgeoff/atc/compare/@zgeoff/atc@10.0.0-rc...@zgeoff/atc@10.0.0-rc.1) (2026-12-11)
+
+### ⚠ BREAKING CHANGES
+
+- **imp:** grant a github-app profile scoped to its repos
+  ([#1599](https://github.com/zgeoff/atc/issues/1599))
+
+### Features
+
+- **imp:** grant a github-app profile scoped to its repos
+  ([#1599](https://github.com/zgeoff/atc/issues/1599))
+  ([2ff1b68](https://github.com/zgeoff/atc/commit/2ff1b683e3741751b930618d4bed50684721c903))
+- **tui:** add a vim keymap for text fields and lists
+  ([#1596](https://github.com/zgeoff/atc/issues/1596))
+  ([a5a1bb8](https://github.com/zgeoff/atc/commit/a5a1bb88ea19224021e24a2ac26768b34be0dbe9))
+
 ## [10.0.0-rc](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.3.0...@zgeoff/atc@10.0.0-rc) (2026-12-11)
 
 ### ⚠ BREAKING CHANGES
