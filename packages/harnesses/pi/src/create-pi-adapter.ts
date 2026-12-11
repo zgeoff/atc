@@ -29,6 +29,7 @@ export function createPiAdapter(entry: AgentEntry, atcArgv: readonly string[]): 
           apiKeyHelper: entry.apiKeyHelper ?? null,
         }),
       createTurnReader: createPiTurnReader,
+      usesBridge: true,
     },
 
     screenDetector: null,

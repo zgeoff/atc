@@ -304,6 +304,10 @@ export interface HeadlessCapability {
 
   // A reader per turn, since it keeps what the turn's earlier lines said.
   readonly createTurnReader: (request: TurnRequest) => TurnReader;
+
+  // true when the turn's process reaches the daemon over the session bridge, as a pi host does for
+  // its store.
+  readonly usesBridge?: boolean;
 }
 
 // The turn the daemon runs for each session, which a session store checks on every call.

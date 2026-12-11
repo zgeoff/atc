@@ -63,6 +63,11 @@ async function setupTest(config: SetupTestConfig) {
         planSpawn: null,
       },
       {
+        ...buildStubHarnessAdapter({ id: 'bridger' }),
+        headless: { ...buildStubHeadlessTurns().headless, usesBridge: true },
+        planSpawn: null,
+      },
+      {
         ...buildStubHarnessAdapter({ id: 'picky' }),
         findSpawnRefusal: (overrides) =>
           overrides?.model === 'retired-model'
@@ -352,6 +357,49 @@ test.each([
       atcAccess: null,
       overrides: {},
       target: 'local',
+      workspace: null,
+      scope: null,
+      autoDir: false,
+      mode: 'headless',
+      outputSchema: null,
+    }),
+    null,
+    null,
+  );
+
+  expect(spawned).rejects.toMatchObject({
+    code: 'unsupported_operation',
+    data: { problem: 'target_not_headless' },
+  });
+});
+
+test('it refuses a headless spawn on a remote target for an agent whose turns use the session bridge', async () => {
+  const provider = buildStubMemoryProvider({
+    kind: 'remote-vm',
+    remote: true,
+    startProcess: buildStubHeadlessTurns().startProcess,
+  });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'box', identity: 'remote-vm:test', provider })],
+    defaultTarget: 'box',
+  });
+
+  const spawned = ctx.spawns.spawnSession(
+    () => ({
+      cwd: ctx.directory,
+      name: 'reviewer',
+      prompt: 'review the diff',
+      cols: 100,
+      rows: 30,
+      resume: false,
+      namedBy: 'user',
+      agent: 'bridger',
+      parent: null,
+      spawner: null,
+      atcAccess: null,
+      overrides: {},
+      target: 'box',
       workspace: null,
       scope: null,
       autoDir: false,

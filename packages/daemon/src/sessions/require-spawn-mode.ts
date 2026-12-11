@@ -1,6 +1,7 @@
 import type { AgentID } from '@atc/core';
 import type { AgentAdapter, ExecutionProvider } from '@atc/plugin-api';
 import { AtcError } from '@atcx/contract/light';
+import { isBridgeReachable } from './is-bridge-reachable';
 
 export function requireSpawnMode(
   mode: 'pty' | 'headless',
@@ -33,6 +34,14 @@ export function requireSpawnMode(
       'unsupported_operation',
       `the ${provider.kind} execution provider runs no headless turn; spawn the session on a target that does, or with mode 'pty'`,
       { provider: provider.kind, problem: 'target_not_headless' },
+    );
+  }
+
+  if (!isBridgeReachable(adapter, provider.remote)) {
+    throw new AtcError(
+      'unsupported_operation',
+      `agent '${agent}' reaches the daemon over the session bridge, which a turn on the ${provider.kind} execution provider can't reach yet; spawn it on the local target`,
+      { agent, provider: provider.kind, problem: 'target_not_headless' },
     );
   }
 }
