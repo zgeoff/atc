@@ -202,6 +202,47 @@ test('it ends a turn with the outcome the model reported through the outcome too
   });
 });
 
+test('it cuts the result of a long answer to 16,384 bytes', async () => {
+  const ctx = await setupTest();
+  const lines = await ctx.runTurn(1, [fauxAssistantMessage('n'.repeat(17_000))], {});
+
+  expect(lines.at(-1)).toStrictEqual({
+    kind: 'end',
+    end: expect.objectContaining({
+      kind: 'result',
+      result: expect.toSatisfy((result: string) => Buffer.byteLength(result) <= 16_384),
+    }),
+  });
+});
+
+test('it fails a turn whose outcome is larger than 1 MiB', async () => {
+  const ctx = await setupTest();
+
+  const call = fauxToolCall('report_outcome', { notes: 'n'.repeat(1024 * 1024) });
+
+  const lines = await ctx.runTurn(
+    1,
+    [fauxAssistantMessage(call, { stopReason: 'toolUse' }), fauxAssistantMessage('Reported.')],
+    {
+      outputSchema: {
+        type: 'object',
+        properties: { notes: { type: 'string' } },
+        required: ['notes'],
+      },
+    },
+  );
+
+  expect(lines.at(-1)).toStrictEqual({
+    kind: 'end',
+    end: {
+      kind: 'failed',
+      reason: 'agent_error',
+      detail: 'the structured output is larger than 1 MiB',
+      usage: expect.any(Object),
+    },
+  });
+});
+
 test('it fails a turn with an outputSchema whose run never reported an outcome', async () => {
   const ctx = await setupTest();
 
