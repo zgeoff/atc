@@ -26,10 +26,10 @@ export async function applyRebindGrants(
 
   const held = await readHeldGrants(host, row.hostName, attempt.binding);
 
+  // A kept grant gets no row under this attempt, since a failed attempt's cleanup would put the old
+  // binding's scope back over a grant the attempt never changed.
   for (const step of planRebindGrants(attempt.binding.secrets, held)) {
     await match(step)
-      // A row under this attempt would let a failed attempt's cleanup put the old binding's scope
-      // back over a grant the attempt never changed.
       .with({ kind: 'keep' }, () => Promise.resolve())
       .with({ kind: 'grant' }, { kind: 'regrant' }, async (granted) => {
         const secret = granted.secret;
