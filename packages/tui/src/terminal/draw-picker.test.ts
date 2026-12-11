@@ -219,6 +219,34 @@ test('#drawPicker draws a long text from the field scroll with the caret inside 
   );
 });
 
+test.each([
+  [
+    'the end of the window',
+    { value: `${'a'.repeat(66)}😀${'b'.repeat(100)}`, caret: 0, scroll: 0 },
+    /a{65} … /u,
+  ],
+  [
+    'the start of the window',
+    { value: `${'a'.repeat(100)}😀${'b'.repeat(66)}`, caret: 168, scroll: 168 },
+    /> … b{66}/u,
+  ],
+])('#drawPicker draws a space for an emoji cut at %s', (_where, input, row) => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: name',
+      items: [],
+      selected: -1,
+      input,
+      hint: '⏎ next · esc back',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toMatch(row);
+});
+
 test('#drawPicker opens a long prefilled text with its end in view', () => {
   const terminal = buildStubTerminal();
 

@@ -133,12 +133,21 @@ function planInputWindow(field: TextField, max: number): InputWindow {
   const start = planInputScroll(input, caret, field.scroll, max);
 
   if (start === input.length - (max - 1)) {
-    return { text: `…${input.slice(start)}`, caret: caret - start + 1 };
+    return { text: `…${formatCut(input.slice(start))}`, caret: caret - start + 1 };
   }
 
   if (start === 0) {
-    return { text: `${input.slice(0, max - 1)}…`, caret };
+    return { text: `${formatCut(input.slice(0, max - 1))}…`, caret };
   }
 
-  return { text: `…${input.slice(start, start + max - 2)}…`, caret: caret - start + 1 };
+  return {
+    text: `…${formatCut(input.slice(start, start + max - 2))}…`,
+    caret: caret - start + 1,
+  };
+}
+
+// A cut through a character outside the BMP leaves half of it, which a terminal draws as �. A
+// space keeps the caret's column.
+function formatCut(text: string): string {
+  return text.replace(/^[\uDC00-\uDFFF]/u, ' ').replace(/[\uD800-\uDBFF]$/u, ' ');
 }

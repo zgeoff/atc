@@ -408,6 +408,12 @@ test.each<[string, string, TextField, TextEdit]>([
     { kind: 'input', value: 'abcdefghijklmnopqrstuvwxyz', caret: 8, scroll: 7 },
   ],
   [
+    'ctrl-u on a scrolled field',
+    KEYS.ctrlU,
+    { value: 'abcdefghijklmnopqrstuvwxyz', caret: 26, scroll: 17 },
+    { kind: 'input', value: '', caret: 0, scroll: 0 },
+  ],
+  [
     'ctrl-u and new text in one chunk',
     `${KEYS.ctrlU}abc`,
     { value: 'abcdefghijklmnopqrstuvwxyz', caret: 26, scroll: 17 },
