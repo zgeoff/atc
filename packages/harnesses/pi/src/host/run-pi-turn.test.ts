@@ -4,7 +4,11 @@ import { join } from 'node:path';
 import type { SessionStore } from '@atc/plugin-api';
 import { toSessionID } from '@atcx/contract';
 import type { AssistantMessage, Message } from '@earendil-works/pi-ai';
-import type { FauxResponseFactory, FauxResponseStep } from '@earendil-works/pi-ai/providers/faux';
+import type {
+  FauxResponseFactory,
+  FauxResponseStep,
+  RegisterFauxProviderOptions,
+} from '@earendil-works/pi-ai/providers/faux';
 import {
   fauxAssistantMessage,
   fauxProvider,
@@ -97,6 +101,7 @@ async function setupTest() {
       turn: number,
       responses: FauxResponseStep[],
       input: Partial<PiTurnInput>,
+      pace: Pick<RegisterFauxProviderOptions, 'tokensPerSecond' | 'tokenSize'> = {},
     ): Promise<PiTurnLine[]> => {
       current.turn = turn;
       current.token = `token-${turn}`;
@@ -104,6 +109,7 @@ async function setupTest() {
       const faux = fauxProvider({
         provider: 'anthropic',
         models: [{ id: 'claude-test', cost: { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 } }],
+        ...pace,
       });
 
       faux.setResponses(responses);
@@ -147,7 +153,7 @@ test('it runs a turn to a result with the answer and its usage', async () => {
 
   expect(lines).toStrictEqual([
     { kind: 'started', conversation: expect.any(String) },
-    { kind: 'output', text: 'The parser test passes now.' },
+    { kind: 'output', text: 'The parser test passes now.\n' },
     {
       kind: 'end',
       end: {
@@ -199,6 +205,29 @@ test('it ends a turn with the outcome the model reported through the outcome too
   expect(lines.at(-1)).toStrictEqual({
     kind: 'end',
     end: expect.objectContaining({ kind: 'result', output: outcome }),
+  });
+});
+
+test('it prints an answer in pieces as it streams, and ends its line once it lands', async () => {
+  const ctx = await setupTest();
+
+  const answer = 'The parser test passes now, and the lexer test still fails on a tab.';
+
+  const lines = await ctx.runTurn(
+    1,
+    [fauxAssistantMessage(answer)],
+    {},
+    {
+      tokensPerSecond: 40,
+      tokenSize: { min: 4, max: 4 },
+    },
+  );
+
+  const outputs = lines.flatMap((line) => (line.kind === 'output' ? [line.text] : []));
+
+  expect({ pieces: outputs.length > 1, text: outputs.join('') }).toStrictEqual({
+    pieces: true,
+    text: `${answer}\n`,
   });
 });
 

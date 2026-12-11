@@ -24,7 +24,9 @@ export function createPiTurnReader(): TurnReader {
         .with({ kind: 'started' }, (started) => [
           { kind: 'started', agentSessionID: toAgentSessionID(started.conversation) },
         ])
-        .with({ kind: 'output' }, (output) => [{ kind: 'output', text: `${output.text}\r\n` }])
+        .with({ kind: 'output' }, (output) => [
+          { kind: 'output', text: output.text.replaceAll('\n', '\r\n') },
+        ])
         .with({ kind: 'end' }, (ended) => [{ kind: 'end', end: ended.end }])
         .exhaustive();
     },

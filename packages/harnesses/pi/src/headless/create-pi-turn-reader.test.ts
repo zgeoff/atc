@@ -11,11 +11,14 @@ test("it reads the host's start as the turn's agent session", () => {
   ]);
 });
 
-test("it reads an answer as the session's output, one line each", () => {
+test.each([
+  ['a streamed piece', 'The notes', 'The notes'],
+  ["an answer's end", ' hold one line.\n', ' hold one line.\r\n'],
+])("it reads %s as the session's output, with terminal line ends", (_label, text, output) => {
   const reader = createPiTurnReader();
 
-  expect(reader.readLine('{"kind":"output","text":"The notes hold one line."}')).toStrictEqual([
-    { kind: 'output', text: 'The notes hold one line.\r\n' },
+  expect(reader.readLine(JSON.stringify({ kind: 'output', text }))).toStrictEqual([
+    { kind: 'output', text: output },
   ]);
 });
 

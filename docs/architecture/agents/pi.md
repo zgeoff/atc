@@ -27,8 +27,10 @@ sessions on imp targets, auth profiles through a broker, and the transcript read
 Each turn runs `atc pi-host`, a command of the atc binary, so the host always runs the daemon's own
 pi-durable version. The adapter passes the turn's options as one JSON line on stdin, and the
 session, the turn number, the turn token and the bridge socket in the environment. The host prints a
-`started` line with the root conversation's ID, an `output` line for each answer the run stores, and
-an `end` line that carries the turn's typed end.
+`started` line with the root conversation's ID, `output` lines with each answer's text as it
+streams, and an `end` line that carries the turn's typed end. The host reads the streamed text from
+the partial answer that pi-durable commits while the model answers, and ends an answer's line once
+the whole answer is stored.
 
 The host submits each prompt with the request ID `<session>:<turn>`. pi-durable returns the first
 submission for a second admission of the same request ID, so a host that runs twice for one turn

@@ -13,6 +13,8 @@ import { AssistantEntry, Harness, UsageDoc, createRegistry } from '@earendil-wor
 import { NodeExecutionEnv } from '@earendil-works/pi-durable/env/node';
 import { createCodingTools } from '@earendil-works/pi-durable/tools';
 import type { PiTurnInput, PiTurnLine, StorageHello } from '../types';
+import { collectOutputChunks } from './collect-output-chunks';
+import type { OutputProgress } from './collect-output-chunks';
 import { createOutcomeExtension } from './create-outcome-extension';
 import { createSkillsExtension } from './create-skills-extension';
 import { findSubmissionOutcome } from './find-submission-outcome';
@@ -170,9 +172,9 @@ interface AnswerWatch {
   readonly writeLine: PiTurnOptions['writeLine'];
 }
 
-// Prints each answer the turn's run stores as it lands, one output line per answer.
+// Prints the turn's answers as they stream, each ending its line once it lands.
 function observeAnswers(watch: AnswerWatch): Promise<Observation<ConversationView>> {
-  const printed = new Set<EntryId>();
+  let progress: OutputProgress = { printed: new Set(), streamed: '' };
 
   return watch.harness.observeConversation(
     watch.root.id,
@@ -182,14 +184,12 @@ function observeAnswers(watch: AnswerWatch): Promise<Observation<ConversationVie
           return;
         }
 
-        for (const entry of call.value.entries) {
-          const text = readAssistantText(entry);
-          const isNew = watch.startEntry === null || entry.id > watch.startEntry;
+        const collected = collectOutputChunks(call.value, watch.startEntry, progress);
 
-          if (isNew && !printed.has(entry.id) && text !== null && text !== '') {
-            printed.add(entry.id);
-            watch.writeLine({ kind: 'output', text });
-          }
+        progress = collected.progress;
+
+        for (const text of collected.chunks) {
+          watch.writeLine({ kind: 'output', text });
         }
       },
       end: () => {},
