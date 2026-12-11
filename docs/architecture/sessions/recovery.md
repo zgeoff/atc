@@ -44,17 +44,25 @@ identity because another target may still run the process.
 
 ## Daemon replacement
 
+```mermaid
+flowchart LR
+    Request["Restart request"] --> Worker["Detached worker"]
+    Worker --> Preflight["Check replacement settings"]
+    Preflight -->|Ready| Stop["Stop old daemon"]
+    Stop --> Start["Start replacement"]
+    Start --> Check["Verify replacement handshake"]
+    Check --> Report["Check fleet recovery"]
+```
+
 The daemon holds a lock for its state directory and refuses a second daemon with `daemon_locked` if
 that daemon cannot acquire the lock in time. On orderly shutdown it closes client connections and
 detaches its session handles without issuing session stops. The local terminal provider requests a
 kill on detach. Remote providers can leave their processes running. The daemon closes the store
 before releasing the lock.
 
-`atc daemon restart` delegates a live restart to a detached worker. When the daemon is the main
-process of the systemd unit that the restart command detects, the worker runs in a separate unit so
-it can keep running when the service manager stops the daemon's whole unit. The worker can finish a
-restart requested from a hosted session after that session dies. A second worker can join the
-restart in progress and report its result.
+When the daemon is the main process of the detected systemd unit, the worker runs in a separate unit
+so it survives the stop. A restart can finish after the session that requested it dies. A second
+worker can join the restart in progress and report its result.
 
 Use the systemd unit to control how a managed daemon starts. For a standalone daemon, the worker
 carries forward a filtered launch environment, the working directory and listener flags when it can

@@ -102,10 +102,10 @@ sends a resize after the snapshot if its last known size differs from the captur
 
 The MCP server for one daemon serves a read-only WebSocket at `/sessions/<id>/pty`. It uses a daemon
 connection per viewer, so one slow viewer can drop output without holding up others. The server
-sends snapshots and resize messages as JSON text frames and live output as binary frames. It
-requests a fresh snapshot when it sees a gap or `SessionDesync`, or loses output while a snapshot is
-pending. If the WebSocket backs up, the server drops output and waits for the WebSocket to drain
-before taking another snapshot.
+sends snapshots, resize messages, `state` updates and `closed` notices as JSON text frames and live
+output as binary frames. It requests a fresh snapshot when it sees a gap or `SessionDesync`, or
+loses output while a snapshot is pending. If the WebSocket backs up, the server drops output and
+waits for the WebSocket to drain before taking another snapshot.
 
 The server checks the host, any supplied origin, and the WebSocket protocol before accepting an
 owner token or an OAuth token with `read`. It checks that the client can watch the session before

@@ -67,10 +67,10 @@ passes the access checks and calls a procedure the daemon does not serve, the da
 
 Omit a field mapped to a feature only when the old behavior is safe for that call. When initializing
 its terminal stream, the terminal client asks for full replay if the daemon advertises it and uses
-screen replay otherwise. When the terminal client requests a narrower viewing principal on a remote
-connection, it requires the daemon to confirm `daemon.hello.viewer` before using the connection. An
-older daemon that silently drops the viewer field could otherwise send output from the principal's
-wider view. See [terminal attachment](../sessions/terminal-attachment.md) for how the client
+screen replay otherwise. An OAuth browser watch on a named daemon supplies a viewer to narrow the
+connection principal's access. The shared remote connection helper requires `daemon.hello.viewer`
+whenever a caller supplies a viewer, because a daemon that ignores the viewer could send output from
+the wider view. See [terminal attachment](../sessions/terminal-attachment.md) for how the client
 rebuilds the screen.
 
 ## Published contract changes
@@ -82,16 +82,11 @@ new string enum values when it checks answers across releases. The router still 
 the wrong shape. It can return `internal` if a required field is missing or a field has the wrong
 type.
 
-Run `bun run check:contract-compat` to compare the readable JSON Schemas for published daemon, fleet
-and clone mirror procedures and daemon events with those from the latest full atc release tag in the
-clone. The check reads the baseline with the dependencies that release pinned. The check flags
-changes such as removed procedures, narrowed inputs and newly required fields unless the pull
-request title or a commit since the baseline marks a breaking change. When the check treats a new
-optional input field as additive, give a feature entry or a written reason why ignoring it leaves
-behavior unchanged. A new input field in the strict hello is itself breaking. Review changes to
-behavior separately, since the schema comparison cannot see what a call does with a valid input.
+An optional input field is additive when servers can safely ignore it or clients check for support
+before sending it. The strict daemon handshake is negotiated before the client learns the server's
+features, so adding a handshake input field breaks compatibility. Schema checks guard the wire
+contract, and declaration checks catch changes to the published TypeScript types even when the wire
+contract stays the same. Review behavior separately because schema checks cannot see what a call
+does with valid input.
 
-Run `bun run check:contract` to compare the emitted TypeScript declarations for `@atcx/contract` and
-`@atcx/client` with their committed snapshots. The check catches changes to the types programs build
-against even when the wire schemas stay the same. When you change either snapshot, put `!` in the
-pull request's Conventional Commit title so the release raises the major.
+See [how contributors check contract changes](../../../AGENTS.md#checks).

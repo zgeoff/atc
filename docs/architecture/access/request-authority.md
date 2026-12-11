@@ -40,6 +40,9 @@ the daemon uses the session it identified through the kernel for the message sen
 requests to widen the recorded scope of that session or any ancestor reached through parent links.
 The rule applies to worktrees, branches and pull requests.
 
+The daemon saves the authoritative session record before publishing a copy to the session. When it
+revives the session's terminal, it rebuilds the copy from stored state.
+
 ## HTTP grants and forwarding
 
 The HTTP server takes the principal and scopes from the verified bearer. The gateway's `/rpc` checks
@@ -73,8 +76,8 @@ before returning handshake details and refuses owner-only operations even after 
 The daemon checks TCP handshake names against `principals` and requires a listed per-call principal
 for session operations. You can omit the per-call principal for `events.subscribe` because the
 daemon uses the connection view to filter events. If you omit the principal in a TCP handshake, you
-start with an empty view. When the daemon reloads tokens, it closes authenticated connections whose
-tokens were removed.
+start with an empty view. See [listener token reload](../execution/config-reload.md#listener-tokens)
+for how token changes affect open connections.
 
 The daemon intersects the access of the handshake principal, any handshake `viewer`, and the
 per-call principal where supplied. To set a viewer, supply a handshake principal. On the local

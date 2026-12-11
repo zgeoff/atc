@@ -49,8 +49,8 @@ During fleet restore, atc checks a session with an unversioned imp identity agai
 current credentials. It accepts the connection identity only when the existing imp is present and
 the credentials permit execution on it. A missing or unreachable imp stays refused; this check
 creates no imp. An unconfirmed binding lists as `target '<target_id>' binding unverified`; check
-impd access and retry fleet restore. The identity format is in the
-[session binding rules](../../architecture/execution/targets.md#session-binding).
+impd access and retry fleet restore. See
+[how restore handles unversioned bindings](../../architecture/execution/targets.md#restore-and-existing-hosts).
 
 ## Clone trust
 

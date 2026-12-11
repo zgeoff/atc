@@ -88,9 +88,13 @@ session's open terminal handle.
 
 To materialize a [workspace](./workspaces.md) at spawn, the daemon needs both command execution and
 transfer. A remote spawn also requires the relay capability before host setup, because the daemon
-needs a path for hooks to report back. Before stopping an open terminal, `session.kill` checks for
-suspension when the session owns a host that supports it. For other open terminals, `session.kill`
-checks whether the provider can kill the terminal process.
+needs a path for hooks to report back.
+
+Remote harnesses get an explicit launch environment and inherit none of the daemon's environment.
+
+Before stopping an open terminal, `session.kill` checks for suspension when the session owns a host
+that supports it. For other open terminals, `session.kill` checks whether the provider can kill the
+terminal process.
 
 For a headless spawn, the daemon needs an adapter that can run headless and a provider that
 advertises headless support and can start a process. Require the provider to advertise headless

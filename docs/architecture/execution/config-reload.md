@@ -1,9 +1,9 @@
 # Daemon config reload
 
 On `SIGHUP`, the daemon tries to reread `config.json` and apply new agent adapters, spawn defaults,
-and event hooks. Each session keeps its adapter even if you edit or remove its agent entry. The
-daemon can switch its default execution target among the targets it built at startup. If the daemon
-serves TCP, it refreshes its listener tokens on the same signal, independently of the config file.
+and event hooks. Reload preserves each session's pinned adapter. The daemon can switch its default
+execution target among the targets it built at startup. If the daemon serves TCP, it refreshes its
+listener tokens on the same signal, independently of the config file.
 
 ```mermaid
 flowchart LR
@@ -66,6 +66,8 @@ providers and their startup settings, and any provider configuration errors. Rel
 file cannot repair a provider that failed to build. New adapters that read `authProfiles` use the
 reloaded profiles. Keep daemon-owned session stores outside the adapter rebuild so a reload cannot
 open a session's store twice.
+
+## Listener tokens
 
 The TCP listener keeps its startup address, port, and token file path. On reload, the listener
 closes authenticated connections whose token was removed and checks new handshakes against the

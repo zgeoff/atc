@@ -53,16 +53,21 @@ flowchart LR
     D <-->|provider connection and relay| Guest["Agent in container or VM"]
 ```
 
-An execution target is a configured place to run an agent. The execution provider controls processes
-and host access, and the agent adapter supplies the agent's launch and reporting rules. When
-restoring a terminal, the daemon checks the saved target identity and required capabilities. See
-[execution targets](execution/targets.md) and [agent integration](sessions/agent-integration.md).
+An execution target is a configured place to run an agent. The daemon checks the saved target
+identity and required capabilities before restoring a terminal. See
+[execution targets](execution/targets.md).
 
-The daemon runs terminal sessions through pseudo-terminals (PTYs) and runs headless turns without
-one. A TUI attaches to a live terminal session and draws its own views over the agent screen. When
-the client disconnects, its attachment ends and the daemon keeps running the session. See
-[turns](sessions/turns.md), [terminal attachment](sessions/terminal-attachment.md), and
-[the TUI compositor](tui/compositor.md).
+The daemon uses agent adapters to launch agents and interpret their reports. See
+[agent integration](sessions/agent-integration.md).
+
+The daemon records prompts and outcomes as turns. It receives reports from terminal agents that
+support turn reporting and starts a process for each headless turn that runs. See
+[turns](sessions/turns.md).
+
+Clients can attach to a live pseudo-terminal (PTY). When a client disconnects, the daemon keeps
+running the session. See [terminal attachment](sessions/terminal-attachment.md).
+
+The TUI draws its own views over the agent's screen. See [the TUI compositor](tui/compositor.md).
 
 A replacement daemon reads the session's intended state before it tries to recover the process. The
 daemon can reattach to a surviving terminal if the provider supports reattachment, or resume an
@@ -89,10 +94,11 @@ See [event delivery](requests/event-delivery.md).
 The daemon keeps queued messages in its inbox so it can deliver them after recovery. See
 [message delivery](sessions/message-delivery.md).
 
-The daemon records a workspace's checkout separately from the files on the execution host. It
-records guest credential bindings separately from the broker that supplies credentials. The daemon
-uses those records to check what it is about to use or remove. See
-[workspaces](execution/workspaces.md) and [runtime credentials](access/runtime-credentials.md).
+The daemon records each workspace checkout so it can verify the checkout before removing it. See
+[workspaces](execution/workspaces.md).
+
+The daemon records guest credential bindings so it can block a launch while the guest still holds
+grants. See [runtime credentials](access/runtime-credentials.md).
 
 You can use a session record to locate a transcript on its execution host. For pi, the daemon can
 read the conversation from its own store while the host is unavailable. See

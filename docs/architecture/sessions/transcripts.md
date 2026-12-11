@@ -107,11 +107,11 @@ them and frees their space when it removes them.
 `atc_transcript_read` sends summary requests to `session.read` and full requests to
 `session.readFull`. `atc_session_export` uses `session.export`. For fleet calls and session grants,
 require `read` for summaries. Require `transcript` for full reads and exports because the log can
-contain whatever the agent read or printed. When the daemon scopes a request to a named principal,
-allow full reads and exports only for sessions that principal spawned. Check session access before
-reading and again before returning data. The fleet router can withhold a result when the token loses
-its scope during the call. The gateway routes by atc session ID and passes transcript rows, archive
-data and cursors through unchanged.
+contain whatever the agent read or printed. For named principals, apply the
+[transcript access rule](../access/request-authority.md#daemon-connection-and-target-grants). Check
+session access before reading and again before returning data. The fleet router can withhold a
+result when the token loses its scope during the call. The gateway routes by atc session ID and
+passes transcript rows, archive data and cursors through unchanged.
 
 The daemon signs full-read and export cursors for one operation, session, caller and daemon run. The
 full-read cursor stores offsets under hashed log names or a row count for pi. The export cursor

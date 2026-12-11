@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/requests/api-compatibility.md">API compatibility</a>
+    <a href="../../docs/README.md">Documentation</a>
   </p>
 </div>
 
@@ -58,8 +58,9 @@ const event = DAEMON_EVENT_SCHEMA.parse(raw);
   each input and answer schema.
 - **Events and records.** `DAEMON_EVENT_SCHEMA` for the event stream, and `PUBLISHED_RECORD_SCHEMA`
   for the session record a session's helpers read.
-- **Checking a daemon.** `checkDaemon` compares the major version in the hello answer with the
-  contract's, and lists the features that differ.
+- **[Checking a daemon](../../docs/architecture/requests/api-compatibility.md).** `checkDaemon`
+  compares the major version in the hello answer with the contract's, and lists the features that
+  differ.
 - **The gateway.** `GATEWAY_PATHS`, the routes atc-gateway serves grouped as browser, machine and
   probe paths, and `GATEWAY_REGISTRY_SCHEMA`, the rules of the gateway's registry file.
 - **The light entry.** `@atcx/contract/light` holds the session environment names, the state paths
@@ -79,6 +80,4 @@ const event = DAEMON_EVENT_SCHEMA.parse(raw);
 
 ## Documentation
 
-Read
-[API compatibility](../../docs/architecture/requests/api-compatibility.md#published-contract-changes)
-for how the published contract changes across releases.
+See the [atc documentation](../../docs/README.md).
