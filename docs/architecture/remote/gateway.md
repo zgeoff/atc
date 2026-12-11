@@ -27,8 +27,9 @@ gateway's host needs no agent CLI and can never run a session by accident.
 
 The binary reports the gateway package's version, which release-please keeps equal to atc's
 ([releasing](../../runbooks/releasing.md)), in `atc-gateway --version`, in its MCP server info and
-in its handshake with each daemon. Nothing checks that version: compatibility rests on the contract
-major. It ships as an asset of the atc release built from the same commit.
+in its handshake with each daemon. No check reads that version string: the gateway and each daemon
+check the contract's major version, as the next paragraphs describe. It ships as an asset of the atc
+release built from the same commit.
 
 The registry file holds each daemon's name, TCP address and daemon id, and the daemon that a spawn
 without one goes to. The bearer token for each daemon comes from the gateway's environment, one
