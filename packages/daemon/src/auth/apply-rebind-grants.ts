@@ -28,19 +28,9 @@ export async function applyRebindGrants(
 
   for (const step of planRebindGrants(attempt.binding.secrets, held)) {
     await match(step)
-      .with({ kind: 'keep' }, async (kept) => {
-        await ledger.store.upsertAuthGrant(
-          {
-            hostKey: row.hostKey,
-            secret: kept.secret,
-            revision,
-            attemptID,
-            preexisting: true,
-            phase: 'granted',
-          },
-          ledger.now(),
-        );
-      })
+      // A row under this attempt would let a failed attempt's cleanup put the old binding's scope
+      // back over a grant the attempt never changed.
+      .with({ kind: 'keep' }, () => Promise.resolve())
       .with({ kind: 'grant' }, { kind: 'regrant' }, async (granted) => {
         const secret = granted.secret;
 

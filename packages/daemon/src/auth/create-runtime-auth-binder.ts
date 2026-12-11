@@ -340,12 +340,9 @@ export function createRuntimeAuthBinder(
           );
         }
 
-        const [gate, hostRead, grantsRead] = await Promise.allSettled([
+        const [gate, hostRead] = await Promise.allSettled([
           verifyGate(host, row.hostName, binding),
           tryReadHost(host, row.hostName),
-          readHeldGrants(host, row.hostName, binding).catch((error: unknown) => {
-            throw toAuthRefusal(error, host);
-          }),
         ]);
 
         try {
@@ -353,6 +350,14 @@ export function createRuntimeAuthBinder(
         } catch (error) {
           throw toAuthRefusal(error, host);
         }
+
+        // The gate refuses a broker without grant scopes before a scoped binding reads its
+        // grant details, which such a broker cannot answer.
+        const [grantsRead] = await Promise.allSettled([
+          readHeldGrants(host, row.hostName, binding).catch((error: unknown) => {
+            throw toAuthRefusal(error, host);
+          }),
+        ]);
 
         const found = getSettledValue(hostRead);
 
