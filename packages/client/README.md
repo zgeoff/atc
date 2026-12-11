@@ -15,7 +15,7 @@
 
 ## Install
 
-Use Node 22 or later, or Bun. The package is an ES module with TypeScript declarations.
+Use Node 22 or later, or Bun, with ES modules.
 
 ```bash
 npm install @atcx/client
@@ -24,8 +24,6 @@ npm install @atcx/client
 If you check dependency declarations with `skipLibCheck` disabled, install `@types/node`.
 
 ## Usage
-
-### Connect to a daemon
 
 [Start atc](../../docs/guides/using-atc.md) before connecting to the local daemon.
 
@@ -40,8 +38,6 @@ for await (const event of daemon.events()) {
   console.log(event.ev);
 }
 ```
-
-### Connect to a gateway
 
 Use the gateway's origin and a
 [bearer token with read access](../../docs/guides/gateway.md#service-tokens).
@@ -62,6 +58,8 @@ for await (const item of await fleet.events.stream({})) {
   console.log(item);
 }
 ```
+
+See [how `connect` uses `readDaemonSocketPaths` and `openDaemonConnection`](./src/connect.ts).
 
 ## Features
 

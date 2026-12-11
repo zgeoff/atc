@@ -72,10 +72,10 @@ picks a daemon.
 
 4. Request `https://atc.example.com/readyz` through the proxy. Expect HTTP 200 once the HTTP server
    is ready. For direct GET or HEAD probes to `/healthz` or `/readyz`, send the public URL's host in
-   the `Host` header. The gateway returns 403 for a different host. After you connect a client, list
-   sessions to check which daemons answered. If a daemon fails to answer, check its listener from
-   the gateway host and compare the registry address, daemon ID, and token with the daemon's
-   settings.
+   the `Host` header. The gateway returns 403 for a host outside its accepted list. After you
+   connect a client, list sessions to check which daemons answered. If a daemon fails to answer,
+   check its listener from the gateway host and compare the registry address, daemon ID, and token
+   with the daemon's settings.
 
 ## Connect an assistant
 
@@ -121,7 +121,7 @@ picks a daemon.
    daemon the service needs to access. Restart each daemon whose config you changed. Give the client
    both the gateway scope for its call and the daemon's grant for the target.
 4. If you use a fixed token, send it as `Authorization: Bearer <token>`. If you use a secret,
-   exchange it for an access token. Send a form POST to `https://atc.example.com/oauth2/token` with
+   exchange it for an access token. Send a form POST to `/oauth2/token` on the public origin with
    `grant_type=client_credentials`. Use `Authorization: Basic` with the client ID and secret. If you
    build the header yourself, form-encode both values, join them with a colon, then base64-encode
    the result. For example, form-encode `service:deploy-bot` as `service%3Adeploy-bot`. Send the

@@ -18,8 +18,9 @@ Verify the release before you announce it. If a release is incomplete,
    `@atcx/client`. Set the repository to `zgeoff/atc`, the workflow to `main.yml` and the
    environment to `release`. Allow direct publishing with `npm publish`. For a new package,
    publish its first version by hand so npm has a package to configure.
-5. Run `npm trust list <package>` for each package. In both entries, check for `zgeoff/atc` as the
-   repository and `main.yml` as the workflow.
+5. Check the [npm trust prerequisites](https://docs.npmjs.com/cli/v11/commands/npm-trust/#prerequisites),
+   then run `npm trust list <package>` for each package. Expect repository `zgeoff/atc`, workflow
+   `main.yml` and environment `release`.
 
 ## Cut a release
 

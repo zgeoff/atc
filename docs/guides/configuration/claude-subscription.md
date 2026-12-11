@@ -49,8 +49,8 @@ settings file, fix the file and launch again.
 If Claude rejects sign-in, check whether the imp has a grant for `claude-setup-token` and whether
 the token has expired.
 
-- If the grant is missing or atc reports `auth_grant_missing`, follow the
-  [session rebind procedure](../../architecture/access/runtime-credentials.md#rebinding-a-guest).
+- If the grant is missing or atc reports `auth_grant_missing`, run
+  `atc session rebind <session_id>` as the daemon owner and retry.
 - If the token has expired, run `claude setup-token` again. Follow
   [Rotate or rebind](https://github.com/zgeoff/impz/blob/main/docs/guides/connectors.md#rotate-or-rebind)
   to replace the token. Keep the secret name and rules to preserve grants.

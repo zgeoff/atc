@@ -7,6 +7,9 @@ daemon config. See [how atc checks and forwards HTTP requests](../architecture/a
 
 ## Start the MCP server
 
+For a Claude connector, make the HTTPS endpoint reachable from Anthropic's servers on port `443`.
+See [Claude's network requirements](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
+
 1. Route your HTTPS hostname through a TLS-terminating proxy or tunnel to
    `http://127.0.0.1:8414`. Forward the whole origin for OAuth discovery and sign-in. For a
    client on your tailnet, you can use `tailscale serve`.
@@ -74,8 +77,8 @@ For same-machine testing, start the server with `--public-url http://localhost:8
    ```
 
    Keep entries for clients that still need access. If you omit `principals` from a valid config,
-   you can access the built-in local target through the local socket. If you set `principals`,
-   clients with no entry get no targets.
+   named principals on the Unix socket can use the built-in local target. If you set `principals`,
+   unlisted Unix socket principals get no targets. Add an entry for every TCP principal.
 2. Restart the daemon to apply the grants. If you can't see a session through the connector or get
    `target_forbidden` when spawning one, check its [target grants](../architecture/access/request-authority.md#daemon-connection-and-target-grants)
    and the daemon's default target.
@@ -151,11 +154,8 @@ For same-machine testing, start the server with `--public-url http://localhost:8
 2. Start the HTTP server with `--service-token-file ~/.config/atc/service-tokens.json` and grant
    `service:ci-bot` its targets in the daemon config. If startup fails, check the file permissions
    and make sure `resource` matches the public MCP URL.
-3. Send a POST request from the service with the form field `grant_type=client_credentials` to
-   `https://<public_host>/oauth2/token`. Use `Authorization: Basic` with the client ID
-   `service:ci-bot` and its secret. If building the header yourself, form-encode each value, join
-   them with a colon, then base64-encode the result. Send the returned access token as a bearer
-   token to `/mcp`.
+3. [Exchange the secret for an access token](./gateway.md#service-tokens) on your MCP server's
+   public origin. Use `service:ci-bot` as the client ID and send the bearer token to `/mcp`.
 
 To rotate a secret, add the new digest beside the old one and send the HTTP server `SIGHUP`.
 Switch the client to the new secret and check that it can get a token. Remove the old digest and

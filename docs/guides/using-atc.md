@@ -61,8 +61,9 @@ See [Workspace cleanup](./configuration/workspaces.md#cleanup-when-you-forget-a-
 
 2. On the client, merge a `daemons` entry into `~/.config/atc/config.json`. Use the listener address
    and the principal you granted access to. Use `tokenFile` or `tokenCommand` to supply a token the
-   listener accepts. Point `tokenFile` at the token file. For `tokenCommand`, supply the command and
-   its arguments as an array. atc runs the command and reads the token from stdout.
+   listener accepts. To use the example, put one accepted token on its own line in
+   `~/.config/atc/box-token` on the client host. For `tokenCommand`, supply the command and its
+   arguments as an array. atc reads the token from stdout.
 
    ```json
    {

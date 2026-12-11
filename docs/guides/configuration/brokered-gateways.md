@@ -68,10 +68,7 @@ To run the same agent on the daemon's machine, give it a local key helper.
   from the imp's launch environment and try again. If you switch an existing session to
   `x-api-key`, approve the placeholder in that session when Claude asks.
 - If atc flags an environment override, remove the named variable from the gateway's `env`,
-  `settings.env` or `auth.placeholderEnv`. Leave the proxy and CA variables to impd. Regardless
-  of case, omit `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, `NO_PROXY`,
-  `NODE_USE_ENV_PROXY`, `SSL_CERT_FILE`, `SSL_CERT_DIR`, `NODE_EXTRA_CA_CERTS`, `GIT_SSL_CAINFO`,
-  `REQUESTS_CA_BUNDLE` and `CURL_CA_BUNDLE` from those settings.
+  `settings.env` or `auth.placeholderEnv`.
 
 See [Runtime credentials](../../architecture/access/runtime-credentials.md) for how atc binds
 credentials to an imp.

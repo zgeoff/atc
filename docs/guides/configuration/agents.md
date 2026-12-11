@@ -173,4 +173,6 @@ Codex terminal session without App Server messaging. See
 2. To apply the previewed migration, run `atc config migrate --write`. The command backs up the
    original next to the config file before it rewrites the file. Use `--file <path>` with either
    command to work on a different file.
-3. [Reload](#reloading-without-a-restart) and start a session with one of the migrated entries.
+3. If you migrated sources, [restart the daemon](../using-atc.md#restarting-the-daemon).
+   If you migrated only agents, [reload](#reloading-without-a-restart). Check the migration by
+   starting a session with a migrated agent.

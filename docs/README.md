@@ -54,6 +54,7 @@
 
 ### Configuration
 
+- [Configure atc](guides/configuration.md).
 - [Add an agent profile or configure a Claude-compatible backend](guides/configuration/agents.md).
 - [Connect secrets to agents](guides/configuration/brokered-credentials.md) and give guest sessions GitHub access.
 - [Run a Claude gateway with brokered credentials](guides/configuration/brokered-gateways.md).

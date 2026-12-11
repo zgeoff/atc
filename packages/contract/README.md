@@ -37,20 +37,21 @@ const event = DAEMON_EVENT_SCHEMA.parse({
 });
 ```
 
+See examples for the [daemon contract](../client/src/connection/start-connection.ts),
+[fleet contract](../app/src/gateway/run-gateway.ts), [light imports](../client/src/connect.ts),
+[schema helpers](../config/src/hooks/collect-hooks.ts), and
+[clone mirror](../execution/imp/src/test-utils/start-stub-clone-mirror.ts).
+
 ## Features
 
-- **Daemon API.** Use `DAEMON_CONTRACT` for daemon requests. To check the major version and compare
-  features, pass the `daemon.hello` response to `checkDaemon`. See
-  [API compatibility](../../docs/architecture/requests/api-compatibility.md#the-daemon-handshake).
-- **Gateway API.** Use `FLEET_CONTRACT` for the gateway's typed `/rpc` API. To open daemon or
-  gateway connections, use [`@atcx/client`](../client/README.md).
-- **Schemas.** Use `DAEMON_EVENT_SCHEMA` for events, `PUBLISHED_RECORD_SCHEMA` for session records,
-  and [`CONFIG_FILE_SCHEMA`](./src/config/config-file-schema.ts) for atc configuration.
-- **Lightweight imports.** Import session environment variable names, state paths, and error codes
-  from `@atcx/contract/light` to avoid loading the request schemas.
-- **Clone mirror.** Implement `cloneMirrorContract` from `@atcx/contract/clone-mirror` on the Unix
-  socket you [configure for an imp target](../../docs/guides/configuration/targets.md#clone-mirror).
-  The imp provider calls the mirror's oRPC `fetch` procedure.
+- Check [daemon compatibility](../../docs/architecture/requests/api-compatibility.md#the-daemon-handshake)
+  with `checkDaemon` and the `daemon.hello` response.
+- Use the [fleet contract](../../docs/architecture/requests/daemon-routing.md) for typed `/rpc` calls
+  and [`@atcx/client`](../client/README.md) to connect.
+- Parse events and session records with `DAEMON_EVENT_SCHEMA` and `PUBLISHED_RECORD_SCHEMA`.
+- Import session environment variable names, state paths, and error codes from `@atcx/contract/light`
+  without loading the request schemas.
+- Implement `cloneMirrorContract` on the [Unix socket for an imp target](../../docs/guides/configuration/targets.md#clone-mirror).
 
 In `fetch`, resolve the request against an up-to-date copy of the repository. Use `ref` directly
 when it is a commit ID. For any other `ref`, use the pinned `sha` if supplied, or resolve `ref` to a
@@ -60,6 +61,10 @@ for a commit ID or a ref that resolves without a branch. If you cannot supply a 
 `{ ok: false, reason }`. See
 [Workspaces](../../docs/architecture/execution/workspaces.md#checkout-and-verification) for commit
 pins and fallback.
+
+## Configuration
+
+Validate atc configuration with [`CONFIG_FILE_SCHEMA`](./src/config/config-file-schema.ts).
 
 ## Documentation
 

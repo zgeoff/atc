@@ -96,8 +96,8 @@ updates grants.
 
 1. Register the log collector's credential in impd and add a profile for the collector's host. Set
    `"telemetry": { "logs": true }` on that profile and select it alongside the agent's sign-in
-   profiles. Enable log export on only one selected profile. atc sets the exporter variables.
-2. Start the agent on the imp and check the collector for logs. Claude Code sends logs to
-   `https://<collector_host>/v1/logs`. Codex uses the same path when atc writes its exporter config.
-   See the [Codex subscription guide](./codex-subscription.md) for when atc writes that config. If
-   atc rejects the agent entry, remove any exporter settings that duplicate the profile's settings.
+   profiles. Enable log export on only one selected profile.
+2. Start the agent on the imp and check the collector for logs sent to `/v1/logs`.
+   atc sets exporter variables for Claude Code and writes exporter config for brokered Codex.
+   If atc reports an [exporter conflict](../../../packages/config/src/auth/resolve-auth-profiles.ts),
+   check the error message for the duplicate setting and remove it from your config.

@@ -32,7 +32,7 @@ follow the [Docker guide](./docker-targets.md) or the [Sprites guide](./sprites-
    `"tokenEnv": "IMP_TOKEN"`. Set `IMP_TOKEN` in the daemon's environment before starting the daemon.
 
 3. Add any [clone trust](#clone-trust), [clone mirror](#clone-mirror), or
-   [session variables](#session-variables) settings you need. Restarting the daemon interrupts
+   [session variables](#session-variables) settings you need. Restarting the daemon can interrupt
    running turns. To load the target settings, run `atc daemon restart` if you run the daemon
    without a service manager. Otherwise, restart the daemon through its service manager.
 4. In atc, press `n`, choose an agent and a repository, and select `box` in the target picker.
@@ -91,10 +91,8 @@ a target change or you need to check what a headless launch requires.
    Use a service that implements `@atcx/contract/clone-mirror`. Restrict socket access to the daemon
    and the service because atc sends the request without credentials.
 
-2. Restart the daemon and spawn a repository workspace on the target. atc uses the mirror when it
-   receives a usable clone source. If the mirror cannot supply a usable source, atc clones from the
-   repository's own URL. Check the daemon log for the reason. See
-   [Workspaces](../../architecture/execution/workspaces.md) for how atc checks clone sources.
+2. Restart the daemon. Spawn a session on the target from a Git source without a clone credential.
+   Check the daemon log if atc [falls back from the mirror](../../architecture/execution/workspaces.md#checkout-and-verification).
 
 ## Session variables
 
