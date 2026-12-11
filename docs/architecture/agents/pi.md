@@ -126,21 +126,25 @@ destroy, and a turn on a new imp opens the same conversation.
 
 The daemon closes a storage connection once the host has sent its last line, so an imp's bridge
 frees it when the host exits. After the hello, each line is one part of a frame: a slice of a
-structured clone value in base64, cut short enough to pass the relay's line limit. Structured clone
-keeps `undefined`, bigints and byte arrays, which pi-durable's records hold and JSON loses.
+structured clone value in base64, cut short enough to pass the relay's line limit. A frame can be
+any number of parts. Structured clone keeps `undefined`, bigints and byte arrays, which pi-durable's
+records hold and JSON loses.
 
 The daemon mints a token for each turn and passes it only in that turn's process environment. The
 storage server serves a connection only while its hello's turn number and token match the session's
-running turn, and checks again before each call. The daemon drops the token when it records the
+running turn, and checks again before each call. Any other hello gets `pi-storage-refused` with
+`stale_turn`, and the daemon closes the connection. The daemon drops the token when it records the
 turn's end, before the process is gone. A host that outlived its turn therefore reaches no store:
 pi-durable commits a tool call's intent before the tool runs, and that commit fails on the closed
 connection. A second connection with the current token closes the first.
 
 The storage server answers only the methods of pi-durable's `Storage` interface, and answers any
-other name with an error. An error from the store keeps its name in the answer, so the host's client
-throws it as the same error, and pi-durable fails only that read. A hello from another pi-durable
-version gets `pi-storage-refused` with `version`, because the host and the store must read one
-record format.
+other name with an error. A `close` from the host ends the connection, and leaves the store open. A
+`commit` answers with its result and the receipts it took, and the host's client replays the
+receipts to pi-durable in order before the call resolves. An error from the store keeps its name in
+the answer, so the host's client throws it as the same error, and pi-durable fails only that read. A
+hello from another pi-durable version gets `pi-storage-refused` with `version`, because the host and
+the store must read one record format.
 
 ## Turn ends
 
