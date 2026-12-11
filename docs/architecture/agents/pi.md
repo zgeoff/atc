@@ -12,7 +12,7 @@ only headless spawns.
 flowchart LR
   daemon[daemon] -->|"each turn: atc pi-host"| host[pi host]
   host -->|"coding tools"| files[(the session's files)]
-  host -->|"storage calls on the reporter socket"| server[the daemon's storage server]
+  host -->|"storage calls over the session bridge"| server[the daemon's storage server]
   server --> store[(the session's store file)]
   host -->|"turn lines on stdout"| daemon
   daemon -->|"transcript reads"| store
@@ -20,18 +20,23 @@ flowchart LR
 
 See [headless sessions](../../design/headless-sessions.md) for the turn rules every headless adapter
 shares, and [adapters](./adapters.md) for the registry and the spawn options. See
-[a durable agent kind](../../design/durable-agent-kind.md) for the parts not yet built: `pi`
-sessions on imp targets, and auth profiles through a broker.
+[a durable agent kind](../../design/durable-agent-kind.md) for the part not yet built: auth
+profiles through a broker.
 
 ## The pi host
 
 Each turn runs `atc pi-host`, a command of the atc binary, so the host always runs the daemon's own
-pi-durable version. The adapter passes the turn's options as one JSON line on stdin, and the
-session, the turn number, the turn token and the bridge socket in the environment. The host prints a
-`started` line with the root conversation's ID, `output` lines with each answer's text as it
-streams, and an `end` line that carries the turn's typed end. The host reads the streamed text from
-the partial answer that pi-durable commits while the model answers, and ends an answer's line once
-the whole answer is stored.
+pi-durable version. On an imp target, the host runs from the atc that the daemon readies in the
+guest at its own version, as it does for a Claude session's hooks
+([the guest folder](../execution/imp-provider.md#the-guest-folder)). The host starts in the
+session's working directory on every target. The adapter passes the turn's options as one JSON line
+on stdin, and the session, the turn number and the turn token in the environment. The host dials the
+session socket that the provider sets for every turn.
+
+The host prints a `started` line with the root conversation's ID, `output` lines with each answer's
+text as it streams, and an `end` line that carries the turn's typed end. The host reads the streamed
+text from the partial answer that pi-durable commits while the model answers, and ends an answer's
+line once the whole answer is stored.
 
 The host submits each prompt with the request ID `<session>:<turn>`. pi-durable returns the first
 submission for a second admission of the same request ID, so a host that runs twice for one turn
@@ -54,9 +59,10 @@ command: the host takes both out of the environment its commands inherit. pi-dur
 tool command in a process group of its own, so the host kills the commands still running before it
 exits, a stop's SIGTERM included.
 
-An entry can also name its broker's `auth` profiles, for the targets that reach a broker. The local
-target reaches none, so atc refuses an entry with `auth` and no `apiKeyHelper` with
-`auth_target_unsupported`.
+A turn on an imp target gets no key. The helper's command lives on the daemon's machine, so only a
+local turn runs it, and the host takes no credential from the imp's broker. The host also takes no
+credential from an entry's `auth` profiles on any target, so atc refuses an entry with `auth` and no
+`apiKeyHelper` with `auth_target_unsupported`.
 
 ## Tools and the permission mode
 
@@ -111,9 +117,15 @@ folder that fails to go is logged, and the forget still succeeds, as for the ses
 [state folder](../daemon/fleet-and-restore.md). The daemon closes a store that has had no connection
 and no transcript read for a while, and opens it again on the next hello or read.
 
-The host reaches its store over the daemon's reporter socket. The socket routes each connection by
-its first line, so a connection whose first line is the storage hello reaches the storage server,
-and any other reaches the hook reporters. Each later line is one part of a frame: a slice of a
+The host reaches its store over the session bridge. On the local target the bridge is the daemon's
+reporter socket. On an imp target it is the guest's socket that impd forwards to the daemon for the
+turn's process ([the session bridge](../execution/imp-provider.md#the-session-bridge)). Both route
+each connection by its first line, so a connection whose first line is the storage hello reaches the
+storage server. The store therefore stays whole through the imp's sleep, wake, cold boot and
+destroy, and a turn on a new imp opens the same conversation.
+
+The daemon closes a storage connection once the host has sent its last line, so an imp's bridge
+frees it when the host exits. After the hello, each line is one part of a frame: a slice of a
 structured clone value in base64, cut short enough to pass the relay's line limit. Structured clone
 keeps `undefined`, bigints and byte arrays, which pi-durable's records hold and JSON loses.
 

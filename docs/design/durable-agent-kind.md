@@ -39,8 +39,8 @@ flowchart LR
 | 2     | the storage route on the imp's session bridge, and a bridge for `startProcess` on the imp |
 | 3     | the transcript read from the store                                                        |
 
-Parts 1 and 3 are built: atc runs `pi` sessions on the local target, and reads each session's
-transcript from its store. Part 2 will run them on imp targets.
+All three parts are built: atc runs `pi` sessions on the local target and on imp targets, and
+reads each session's transcript from its store.
 
 ## Contracts
 
@@ -123,63 +123,8 @@ doc.
 
 ### The storage server
 
-The storage server is the daemon's side of each session's store. A storage connection reaches it as
-a connection on the session bridge whose first line is the storage hello. The bridge routes each
-connection by its first line, today to the hook bridge or to a granted client, and this design adds
-the storage route beside them.
-
-```ts
-// The host's first line, and the daemon's answer.
-{ kind: 'pi-storage', session: 's_7f2c', turn: 3, token: '<the turn token>', piDurable: '1.8.0' }
-{ kind: 'pi-storage-welcome' } // or { kind: 'pi-storage-refused', reason: 'stale_turn' }
-
-// Every later line is one frame part: a base64 slice of one structured clone value.
-type FramePart = `${number} ${'more' | 'end'} ${string}`; // frame id, flag, base64 slice
-
-// A frame's value.
-interface StorageRequest {
-  readonly id: number;
-  readonly method: StorageMethod; // the name of a pi-durable Storage method
-  readonly args: readonly unknown[];
-}
-type StorageResponse =
-  | { readonly id: number; readonly ok: true; readonly value: unknown }
-  | { readonly id: number; readonly ok: false; readonly name: string; readonly message: string };
-// `commit` answers { result, receipts: [index, seq][] }, and the client replays the receipts to
-// pi-durable's `receive` callback, in order, before it resolves.
-
-// @atc/plugin-api, ExecutionProvider. …existing fields
-interface ProcessSpec {
-  // …existing fields
-  readonly onRelay?: (relay: HarnessRelay) => void; // the session bridge, as a harness gets it
-}
-```
-
-- The daemon keeps one store per session, at `<state>/pi/<session>/store.sqlite`, opened with
-  pi-durable's `SqliteStorage` over atc's `bun:sqlite` driver.
-- The daemon serves a connection only the store of the session in its hello, and only while that
-  session's current turn number and token match the hello. A guest can't name another session's
-  store, because the token is the session's.
-- The daemon mints a fresh token for each turn, and passes it only in that turn's process
-  environment.
-- A hello whose turn or token isn't the session's current one gets `pi-storage-refused` with
-  `stale_turn`, and the daemon closes the connection.
-- When a second connection sends a hello with the current token, the daemon closes the first one.
-- The daemon answers only the methods of pi-durable's `Storage` interface, and refuses any other
-  name with an error response. A `close` from the host ends the connection; the store stays open for
-  the daemon's reads.
-- An error from the store keeps its `name` in the response, so the client rethrows a
-  `StorageRequestError` as one, and pi-durable fails only that read.
-- A lost connection rejects every call in flight, and pi-durable reads each as an unknown outcome:
-  its Harness fails and closes.
-- A frame part's slice is at most 512 KiB of base64, under the relay's 1 MiB line limit. A frame can
-  be any number of parts.
-- The daemon refuses a hello whose `piDurable` differs from its own pi-durable version, with
-  `pi-storage-refused` and `version`.
-- The daemon closes a session's store when no connection and no read has used it for 10 minutes.
-- Each provider that declares `relay` carries the bridge for a `startProcess` process when its spec
-  sets `onRelay`, as it does for a harness. On the local target the bridge is the daemon's reporter
-  socket, which routes the storage hello the same way.
+This part is built. See [the storage server](../architecture/agents/pi.md#the-storage-server) in the
+pi agent's architecture doc.
 
 ### The transcript
 
