@@ -37,7 +37,6 @@ export function planPiTurn(request: TurnRequest, target: PiTurnTarget): TurnPlan
 
   const input: PiTurnInput = {
     prompt: request.prompt,
-    cwd: request.cwd,
     model,
     thinking: effort ?? null,
     tools: pickPiTools(request.permissionMode, request.tools),
@@ -49,7 +48,20 @@ export function planPiTurn(request: TurnRequest, target: PiTurnTarget): TurnPlan
     abortUnfinished: request.previousFailure === 'stopped',
   };
 
-  const [bin = 'atc', ...atcArgs] = target.atcArgv;
+  const guest = request.guest;
+
+  if (guest?.atc === null) {
+    throw new AtcError(
+      'unsupported_operation',
+      "a pi turn runs atc's own pi host, and the turn's target has no atc in its guest",
+      { problem: 'no_guest_atc' },
+    );
+  }
+
+  const [bin = 'atc', ...atcArgs] = guest === undefined ? target.atcArgv : [guest.atc];
+
+  // The key helper is a command on the daemon's machine, so only a local turn runs it.
+  const keyHelper = guest === undefined ? target.apiKeyHelper : null;
 
   return {
     bin,
@@ -59,8 +71,7 @@ export function planPiTurn(request: TurnRequest, target: PiTurnTarget): TurnPlan
       [PI_ENV.session]: request.session,
       [PI_ENV.turn]: String(request.turn),
       [PI_ENV.token]: request.turnToken,
-      [PI_ENV.bridge]: request.bridgeSocket,
-      ...(target.apiKeyHelper === null ? {} : { [PI_ENV.keyHelper]: target.apiKeyHelper }),
+      ...(keyHelper === null ? {} : { [PI_ENV.keyHelper]: keyHelper }),
     },
     stdin: `${JSON.stringify(input)}\n`,
     files,

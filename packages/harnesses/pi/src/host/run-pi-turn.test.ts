@@ -120,7 +120,6 @@ async function setupTest() {
       await runPiTurn({
         input: {
           prompt: 'Fix the failing parser test.',
-          cwd: directory.path,
           model: 'anthropic/claude-test',
           thinking: null,
           tools: ['read', 'write', 'edit', 'bash'],
@@ -129,6 +128,7 @@ async function setupTest() {
           abortUnfinished: false,
           ...input,
         },
+        cwd: directory.path,
         hello: {
           kind: 'pi-storage',
           session: 's_pi',

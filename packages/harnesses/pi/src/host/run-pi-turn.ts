@@ -25,6 +25,9 @@ import { subtractUsage } from './subtract-usage';
 
 interface PiTurnOptions {
   readonly input: PiTurnInput;
+
+  // The session's working directory: the host's own, where every provider starts it.
+  readonly cwd: string;
   readonly hello: StorageHello;
   readonly bridgeSocket: string;
   readonly models: Models;
@@ -62,7 +65,7 @@ export async function runPiTurn(options: PiTurnOptions): Promise<void> {
   }
 
   if (input.skills.length > 0) {
-    registry.install(createSkillsExtension(input.skills, input.cwd));
+    registry.install(createSkillsExtension(input.skills, options.cwd));
   }
 
   const harness = await Harness.open(
@@ -70,7 +73,7 @@ export async function runPiTurn(options: PiTurnOptions): Promise<void> {
     {
       models: options.models,
       registry,
-      env: (request) => options.createEnv(request.cwd ?? input.cwd),
+      env: (request) => options.createEnv(request.cwd ?? options.cwd),
       settings: { afterFailedRun: 'continue', compaction: { enabled: true } },
     },
     context,
@@ -86,7 +89,7 @@ export async function runPiTurn(options: PiTurnOptions): Promise<void> {
     {
       model: { provider, modelId: modelParts.join('/') },
       ...(input.thinking === null ? {} : { thinkingLevel: input.thinking }),
-      cwd: input.cwd,
+      cwd: options.cwd,
       tools: { remove: (codingTools.tools ?? []).filter((tool) => !enabled.has(tool.name)) },
     },
     context,

@@ -221,9 +221,6 @@ export interface TurnRequest {
   // The session's previous turn's failure; null after a result, a done turn, or none.
   readonly previousFailure: TurnFailure | null;
 
-  // The session bridge's path on the host the turn runs on.
-  readonly bridgeSocket: string;
-
   readonly cwd: string;
 
   // The session's own folder on the turn's host. The daemon writes the plan's files into it, and
