@@ -50,7 +50,8 @@ with it:
 | `host`         | The exact host impd adds the credential for: lowercase, no port, no wildcard, no IP.                                   |
 | `header`       | The lowercase header impd sets, such as `authorization`.                                                               |
 | `scheme`       | How impd renders the value: `bearer`, or `raw` for the value alone. atc binds these two.                               |
-| `kind`         | The kind of secret the profile names: `custom`, the default, `oauth`, or `github`.                                     |
+| `kind`         | The kind of secret the profile names: `custom`, the default, `oauth`, `github`, or `github-app`.                       |
+| `repos`        | The repos a `github-app` profile's grant covers: `session`, the default, or `all`.                                     |
 | `env`          | Variables a `custom` profile sets in a session that reaches it. See [Profile variables](#profile-variables).           |
 | `telemetry`    | `{ "logs": true }` sends the log records of a session's agents to `host`. See [Profile telemetry](#profile-telemetry). |
 | `dependencies` | Profiles a session selecting this one needs beside it, such as a permission classifier's.                              |
@@ -86,6 +87,41 @@ impd sets `GH_TOKEN` and `GITHUB_TOKEN` to `imp-broker-placeholder` in the sessi
 config value, so the deprecation warning does not apply to it. atc takes the hosts and headers of a
 `github` secret from impd when a session launches. The launch fails with `auth_secret_mismatch` when
 another selected profile sends its secret to one of those hosts.
+
+A `github-app` profile gives a session a GitHub App installation token scoped to the repos the
+profile names, so one App serves several roles. It holds `secret`, `kind`, `repos` and
+`dependencies` only, like a `github` profile. Add one `github-app` secret to impd for each role,
+with that role's permissions, as impz's credential connectors guide shows. With `repos` left out or
+set to `session`, the session's imp gets a grant for the GitHub repo of the session's workspace
+only. With `repos` set to `all`, it gets a grant for every repo the installation covers:
+
+```json
+{
+  "authProfiles": {
+    "github-read": { "secret": "gh-read", "kind": "github-app", "repos": "all" },
+    "github-build": { "secret": "gh-build", "kind": "github-app" }
+  },
+  "agents": {
+    "glm-triage": {
+      "kind": "claude",
+      "baseURL": "https://api.z.ai/api/anthropic",
+      "auth": { "profiles": ["glm", "github-read"] }
+    },
+    "glm-build": {
+      "kind": "claude",
+      "baseURL": "https://api.z.ai/api/anthropic",
+      "auth": { "profiles": ["glm", "github-build"] }
+    }
+  }
+}
+```
+
+A `session` grant names the repo without its owner, because the installation fixes the owner. When
+the session's remote belongs to another owner, `git` and `gh` in the session fail with 403 or 404:
+select a profile whose secret's installation covers that owner. A session whose workspace has no
+GitHub repo gets no grant from a `session` profile. A launch that selects a `github-app` profile
+fails with `host_unavailable` on an impd before 9.0.0, which lacks the `grantScopes` feature and
+would grant every repo. Upgrade impd to launch it.
 
 impd 5 lists every secret kind but `oauth` as `static`, and atc accepts a `static` secret for a
 `custom` or a `github` profile. For a `github` profile, the launch fails with `auth_secret_mismatch`
