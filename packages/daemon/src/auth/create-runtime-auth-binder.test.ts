@@ -1237,7 +1237,7 @@ test('it rebinds a host to the next revision, granting the new secret and revoki
     'readSecrets',
     'readIdentity',
     'readHost atc-s1',
-    'readGrantDetails atc-s1',
+    'readGrants atc-s1',
     'createGrant atc-s1 judge',
     'removeGrant atc-s1 glm',
   ]);
@@ -1352,7 +1352,7 @@ test('it removes only the grants a failed rebind added and keeps the remote VMat
     'readSecrets',
     'readIdentity',
     'readHost atc-s1',
-    'readGrantDetails atc-s1',
+    'readGrants atc-s1',
     'createGrant atc-s1 judge',
     'createGrant atc-s1 zeta',
     'removeGrant atc-s1 judge',
@@ -3966,4 +3966,51 @@ test('it refuses to provision a host for a session-scoped github-app profile on 
   });
 
   expect(ctx.host.collectHostNames()).toStrictEqual([]);
+});
+
+test('it rebinds a host bound to no github-app secret on a broker without grant scopes', async () => {
+  const ctx = await setupTest();
+
+  ctx.host.setIdentity({
+    name: 'atc-runtime',
+    scope: 'manage',
+    hosts: ['atc-*'],
+    grantable: ['glm', 'judge'],
+  });
+
+  ctx.host.createSecret('glm', 'custom', []);
+  ctx.host.createSecret('judge', 'custom', []);
+
+  const attemptID = await ctx.binder.createBinding(ctx.host, {
+    hostKey: toSessionID('s1'),
+    target: 'box',
+    targetIdentity: 'remote-vm:test',
+    binding: buildMockAuthBinding({
+      profiles: ['glm'],
+      secrets: [{ secret: 'glm', kind: 'custom', rules: [] }],
+      hash: 'h1',
+    }),
+  });
+
+  await ctx.binder.updateReady(toSessionID('s1'), attemptID);
+
+  ctx.host.setGrantScopes(false);
+
+  const revision = await ctx.binder.updateBinding(
+    ctx.host,
+    toSessionID('s1'),
+    buildMockAuthBinding({
+      profiles: ['glm', 'judge'],
+      secrets: [
+        { secret: 'glm', kind: 'custom', rules: [] },
+        { secret: 'judge', kind: 'custom', rules: [] },
+      ],
+      hash: 'h2',
+    }),
+  );
+
+  const grants = await ctx.host.readGrants('atc-s1');
+
+  expect(revision).toBe(2);
+  expect(grants).toStrictEqual(['glm', 'judge']);
 });

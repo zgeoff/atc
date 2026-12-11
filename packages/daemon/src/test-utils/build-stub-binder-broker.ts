@@ -15,7 +15,7 @@ export interface StubBinderBroker extends CredentialBroker {
 
   readonly setOutdated: (outdated: boolean) => void;
 
-  // A broker without grant scopes refuses every grant scope check.
+  // A broker without grant scopes refuses every grant scope check and every read of grant details.
   readonly setGrantScopes: (supported: boolean) => void;
 
   // Adds a filter to a grant the host holds, as a grant made outside atc can carry.
@@ -188,6 +188,13 @@ export function buildStubBinderBroker(hostPrefix = 'atc-'): StubBinderBroker {
         }),
       readGrantDetails: (hostName) =>
         answerCall(`readGrantDetails ${hostName}`, () => {
+          if (!grantScopes) {
+            throw new CredentialBrokerError('refused', 'the broker answers no grant scopes', {
+              provider: 'remote-vm',
+              brokerCode: 'IMPD_OUTDATED',
+            });
+          }
+
           const host = hosts.get(hostName);
 
           if (host === undefined) {
