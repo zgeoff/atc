@@ -25,10 +25,11 @@ The gateway ships as its own release binary, compiled from its own entry point. 
 daemon, pseudo-terminal or agent code, and the import check fails when the entry reaches any, so the
 gateway's host needs no agent CLI and can never run a session by accident.
 
-The binary reports the gateway package's version, which has its own release track
+The binary reports the gateway package's version, which release-please keeps equal to atc's
 ([releasing](../../runbooks/releasing.md)), in `atc-gateway --version`, in its MCP server info and
-in its handshake with each daemon. It ships as an asset of the atc release built from the same
-commit.
+in its handshake with each daemon. No check reads that version string: the gateway and each daemon
+check the contract's major version, as the next paragraphs describe. The binary ships as an asset of
+the atc release built from the same commit.
 
 The registry file holds each daemon's name, TCP address and daemon id, and the daemon that a spawn
 without one goes to. The bearer token for each daemon comes from the gateway's environment, one

@@ -72,8 +72,8 @@ jobs:
       contents: write
       pull-requests: write
     uses: zgeoff/tools/.github/workflows/release-please.yml@d8d3053a1dc841546968e5a9393bfac0c41710dc # main
-    # atc and the gateway release from one release PR, whose branch is the
-    # workflow's default, release-please--branches--main
+    # atc releases from one release PR, whose branch is the workflow's default,
+    # release-please--branches--main
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
       merge: false
@@ -85,8 +85,8 @@ jobs:
   # SHA256SUMS against the digest the binaries job output and every binary against SHA256SUMS. A run
   # whose commit no atc tag names attaches nothing, and fails when the newest atc release has no
   # SHA256SUMS: when merges land together, the tag can name an older commit than this run built, and
-  # the next release fixes it. The gateway's own releases ship nothing, since its
-  # binary ships with atc's, so the tag must match @zgeoff/atc@<version>. The upload attaches only the
+  # the next release fixes it. The tag must match @zgeoff/atc@<version>, so an older
+  # @atc/gateway@<version> tag at the commit never counts. The upload attaches only the
   # binaries the release lacks and replaces none, so a re-run of a failed job is safe.
   release-assets:
     needs: [pick-tests, checks, binaries, release]
@@ -105,8 +105,8 @@ jobs:
       tag-match: '@zgeoff/atc@[0-9]*.[0-9]*.[0-9]*'
 
   # Writes the Homebrew formula of the version the release-assets job attached to, from the
-  # SHA256SUMS that job attached. It runs only when that job found a release, so a gateway-only
-  # release or a run whose commit no atc tag names leaves the formula alone, and so does a
+  # SHA256SUMS that job attached. It runs only when that job found a release, so a run whose
+  # commit no atc tag names leaves the formula alone, and so does a
   # prerelease such as 10.0.0-rc.1, whose version holds a hyphen. A newer run's formula
   # waits for this one to end, and queue: max keeps every waiting run, where the default would
   # replace a waiting one.
@@ -190,8 +190,7 @@ jobs:
   # GitHub marks each new release as latest, and install.sh downloads the latest one. A release
   # branch's release takes the mark too, and its workflow runs this job in the same group, so the
   # last run reads the final state. queue: max keeps every waiting run, so none is replaced before
-  # it reads. A gateway release takes the mark as well and ships nothing, so a run that tagged any
-  # release runs this job. It needs release-assets, so the mark moves only after the binaries are up.
+  # it reads. A run that tagged any release runs this job. It needs release-assets, so the mark moves only after the binaries are up.
   latest-release:
     needs: [pick-tests, checks, binaries, release, release-assets]
     if: >-
