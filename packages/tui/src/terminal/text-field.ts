@@ -1,29 +1,5 @@
 import type { NormalCommand } from './normal-command';
 
-export interface VimState {
-  readonly mode: 'insert' | 'normal';
-
-  // the keys of a normal-mode command that waits for more, such as `2d` or `g`
-  readonly pending: readonly string[];
-
-  // the unnamed register
-  readonly register: string;
-  readonly lastFind: LastFind | null;
-  readonly undo: readonly Snapshot[];
-  readonly redo: readonly Snapshot[];
-  readonly lastChange: LastChange | null;
-  readonly visit: InsertVisit | null;
-}
-
-// The caret and scroll are UTF-16 indexes into the text. Only the vim keymap sets `vim`: a field
-// without it is in insert mode with nothing to undo.
-export interface TextField {
-  readonly value: string;
-  readonly caret: number;
-  readonly scroll: number;
-  readonly vim?: VimState;
-}
-
 export interface Snapshot {
   readonly value: string;
   readonly caret: number;
@@ -47,6 +23,30 @@ export interface InsertVisit {
   readonly before: Snapshot;
   readonly command: NormalCommand | null;
   readonly typed: string;
+}
+
+export interface VimState {
+  readonly mode: 'insert' | 'normal';
+
+  // the keys of a normal-mode command that waits for more, such as `2d` or `g`
+  readonly pending: readonly string[];
+
+  // the unnamed register
+  readonly register: string;
+  readonly lastFind: LastFind | null;
+  readonly undo: readonly Snapshot[];
+  readonly redo: readonly Snapshot[];
+  readonly lastChange: LastChange | null;
+  readonly visit: InsertVisit | null;
+}
+
+// The caret and scroll are UTF-16 indexes into the text. Only the vim keymap sets `vim`: a field
+// without it is in insert mode with nothing to undo.
+export interface TextField {
+  readonly value: string;
+  readonly caret: number;
+  readonly scroll: number;
+  readonly vim?: VimState;
 }
 
 export function buildVimState(field: Pick<TextField, 'caret' | 'value'>): VimState {

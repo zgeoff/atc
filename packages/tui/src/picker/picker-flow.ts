@@ -1,4 +1,4 @@
-import type { Config, WorkspacesConfig } from '@atc/config';
+import type { Config, Keymap, WorkspacesConfig } from '@atc/config';
 import type { AgentID } from '@atc/core';
 import type { AgentEntry, GitRef, SourceEntry, SourcePick } from '@atcx/contract';
 import type { Clock } from '@zgeoff/std';
@@ -166,6 +166,9 @@ export interface PickerContext {
   readonly held: ShownList;
 
   readonly workspaces: WorkspacesConfig;
+
+  // the keys of the text field, read from the config as the picker opens
+  readonly keymap: Keymap;
   readonly directory: string;
 
   readonly targets: readonly TargetPick[];

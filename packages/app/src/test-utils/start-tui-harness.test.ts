@@ -235,6 +235,7 @@ test('it writes the fake binaries and transports with the fields given laid over
       codex: { kind: 'codex', bin: join(tui.home, 'fake-codex') },
     },
     workspaces: { gitTransports: ['https', 'ssh', 'http', 'file'], sources: ['git'] },
+    keymap: 'standard',
     leader: 'ctrl-]',
   });
 });

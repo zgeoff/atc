@@ -387,7 +387,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     actions,
     links,
     isLeaderKey,
-    readKeymap: overlay.readKeymap,
+    keymap: overlay.keymap,
     showBase,
     scheduleStatus,
   });

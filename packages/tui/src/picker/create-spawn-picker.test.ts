@@ -6510,6 +6510,55 @@ test.each<[string, string]>([
   expect(ctx.terminal.getTextSince(mark)).toInclude(`${KEYS.esc}[7m${row}`);
 });
 
+test('it applies each key of a chunk of normal-mode keys under the vim keymap', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    readConfig: () => parseConfig(buildStubHarnessPlugins(), { keymap: 'vim' }),
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    source: 'dirs',
+    scope: null,
+    candidates: [
+      { label: '/srv/a', pick: { kind: 'path', directory: '/srv/a' } },
+      { label: '/srv/b', pick: { kind: 'path', directory: '/srv/b' } },
+      { label: '/srv/c', pick: { kind: 'path', directory: '/srv/c' } },
+    ],
+  });
+
+  picker.applyKey(Buffer.from(KEYS.esc));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from('jj'));
+
+  expect(ctx.terminal.getTextSince(mark)).toInclude(`${KEYS.esc}[7m/srv/b`);
+});
+
 test('it leaves the list on the second esc under the vim keymap', async () => {
   const ctx = setupTest();
 

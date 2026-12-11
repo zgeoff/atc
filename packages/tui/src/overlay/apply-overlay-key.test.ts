@@ -28,13 +28,7 @@ function setupTest() {
 
   const mirror = createFleetMirror(null);
   const sent: string[] = [];
-
-  const state: {
-    isLeader: boolean;
-    baseShown: number;
-    size: { cols: number; rows: number };
-    keymap: Keymap;
-  } = { isLeader: false, baseShown: 0, size: { cols: 120, rows: 40 }, keymap: 'standard' };
+  const state = { isLeader: false, baseShown: 0, size: { cols: 120, rows: 40 } };
 
   const states = new Map<DaemonName, DaemonLinkState>([[null, { kind: 'up' }]]);
 
@@ -53,7 +47,7 @@ function setupTest() {
   const overlay = createOverlayScreen({
     mirror,
     bootMetadata: { labels: { claude: 'Claude' }, models: {} },
-    readConfig: () => parseConfig(buildStubHarnessPlugins(), { keymap: state.keymap }),
+    readConfig: () => parseConfig(buildStubHarnessPlugins(), { keymap: 'standard' }),
     links,
     findFocusedKey: () => null,
     getMode: () => 'overlay',
@@ -535,7 +529,7 @@ test.each<[Keymap, string, number]>([
       );
     }
 
-    ctx.state.keymap = keymap;
+    ctx.overlay.keymap = keymap;
 
     ctx.overlay.syncSelection();
     ctx.press(key);
@@ -553,7 +547,7 @@ test('it moves the selection back half a window with ctrl-u under the vim keymap
     );
   }
 
-  ctx.state.keymap = 'vim';
+  ctx.overlay.keymap = 'vim';
 
   ctx.overlay.syncSelection();
   ctx.overlay.select(8);
@@ -571,7 +565,7 @@ test('it keeps g cycling the grouping under the vim keymap', () => {
     );
   }
 
-  ctx.state.keymap = 'vim';
+  ctx.overlay.keymap = 'vim';
 
   ctx.press('g');
   ctx.press('g');

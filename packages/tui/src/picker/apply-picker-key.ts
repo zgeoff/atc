@@ -25,12 +25,13 @@ import { quitFlow, refreshListings, renderFlow } from './open-list';
 import type { PickerContext, PickerFlow } from './picker-flow';
 
 // Keys typed fast arrive as one chunk. A tab inside it still completes, after the keys before it
-// and before the keys after it.
+// and before the keys after it. Under the vim keymap, each key of normal mode and each esc takes
+// effect before the next key, since one of them can move the selection or change the mode.
 export function applyPickerKey(flow: PickerFlow, buf: Buffer) {
   let run: Buffer[] = [];
 
   for (const key of splitKeys(buf)) {
-    if (!isTab(key)) {
+    if (!isTab(key) && !isModeKey(flow.ctx, key)) {
       run.push(key);
       continue;
     }
@@ -53,6 +54,14 @@ function isTab(buf: Buffer): boolean {
   return buf.length === 1 && buf[0] === KEY.tab;
 }
 
+function isModeKey(ctx: PickerContext, buf: Buffer): boolean {
+  return ctx.keymap === 'vim' && (isEscape(buf) || ctx.input.vim?.mode === 'normal');
+}
+
+function isEscape(buf: Buffer): boolean {
+  return buf.length === 1 && buf[0] === KEY.esc;
+}
+
 function applyPickerChunk(flow: PickerFlow, buf: Buffer) {
   const ctx = flow.ctx;
   const deps = flow.deps;
@@ -68,7 +77,7 @@ function applyPickerChunk(flow: PickerFlow, buf: Buffer) {
 
   const planned = planTextEdit(buf, ctx.input, {
     isLeaderKey: deps.isLeaderKey,
-    keymap: flow.deps.readConfig().keymap,
+    keymap: ctx.keymap,
     moves:
       ctx.step === 'daemon' ||
       ctx.step === 'agent' ||
@@ -125,10 +134,6 @@ function applyPickerChunk(flow: PickerFlow, buf: Buffer) {
   }
 
   applyEdit(flow, edit);
-}
-
-function isEscape(buf: Buffer): boolean {
-  return buf.length === 1 && buf[0] === KEY.esc;
 }
 
 function isWaiting(ctx: PickerContext): boolean {

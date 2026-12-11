@@ -61,8 +61,8 @@ export interface OverlayScreen {
 
   readonly remoteAgents: Map<string, AgentMetadata>;
 
-  // the keymap of the config now, which a change to the file reaches without a restart
-  readonly readKeymap: () => Keymap;
+  // the keys of the config as the TUI started
+  keymap: Keymap;
 
   // the session rows the list shows, after the filter
   readonly pickSessions: () => MirrorSession[];
@@ -201,7 +201,7 @@ export function createOverlayScreen(deps: OverlayScreenDeps): OverlayScreen {
     agentLabels: deps.bootMetadata.labels,
     remoteAgents: new Map<string, AgentMetadata>(),
 
-    readKeymap: () => deps.readConfig().keymap,
+    keymap: deps.readConfig().keymap,
 
     listVisible: () => deps.mirror.sessions.filter((session) => isShown(session.daemon)),
 

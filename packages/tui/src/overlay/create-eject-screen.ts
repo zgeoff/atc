@@ -16,7 +16,7 @@ export interface EjectScreenDeps {
   readonly actions: SessionActions;
   readonly links: RequestLinks;
   readonly isLeaderKey: (buf: Buffer) => boolean;
-  readonly readKeymap: () => Keymap;
+  readonly keymap: Keymap;
   readonly showBase: () => void;
   readonly scheduleStatus: () => void;
 }
@@ -80,7 +80,7 @@ export function createEjectScreen(deps: EjectScreenDeps): EjectScreen {
     applyKey: (buf) => {
       const edit = planTextEdit(buf, field, {
         isLeaderKey: deps.isLeaderKey,
-        keymap: deps.readKeymap(),
+        keymap: deps.keymap,
         moves: false,
         width: getPickerInputWidth(),
       });

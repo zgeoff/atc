@@ -24,7 +24,7 @@ export interface OverlayKeyDeps {
     | 'render'
     | 'pickSessions'
     | 'listVisible'
-    | 'readKeymap'
+    | 'keymap'
     | 'selected'
     | 'select'
     | 'syncSelection'
@@ -196,7 +196,7 @@ function applyListKey(buf: Buffer, deps: OverlayKeyDeps) {
     return;
   }
 
-  if (deps.overlay.readKeymap() === 'vim' && applyVimListKey(buf, deps, filtered.length)) {
+  if (deps.overlay.keymap === 'vim' && applyVimListKey(buf, deps, filtered.length)) {
     return;
   }
 

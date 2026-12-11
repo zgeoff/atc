@@ -15,6 +15,9 @@ session. A person reads each session's state there, finds a session, and attache
 - Jump: `f`, then a letter of a name. One match attaches at once. With several, the letter after
   each match turns into its own label, such as `wv-last-a` and `wv-lsst-b` after `l`, and pressing a
   label attaches its row. A letter that is no label shows `no match`.
+- Vim keys: under the default `vim` keymap, `G` selects the last row, and `Ctrl-D` and `Ctrl-U` move
+  the selection half a window. `gg` has no jump, because `g` cycles the grouping. The `standard`
+  keymap has none of the three.
 - Pin: `p` pins or unpins the selected row, and a pinned row stays on top.
 - Attach and leave: Enter attaches the selected row, Tab the one that needs you most, `i` goes home,
   `q` quits the TUI and leaves every session running, and `?` shows every key.

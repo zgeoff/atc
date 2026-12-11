@@ -10,11 +10,15 @@ daemon.
 - Home: the `atc` wordmark, a line that counts the sessions and the ones that need you, and the
   keys, with `n  new` among them.
 - Spawn picker: the steps `spawn: workspace`, `spawn: name` and `spawn: initial prompt`. With one
-  agent installed, the picker skips the agent step. Esc goes back a step.
+  agent installed, the picker skips the agent step. Under the default `vim` keymap, the first Esc in
+  a field enters normal mode and a second goes back a step; under the `standard` keymap, one Esc
+  goes back.
 - Workspace list: the TUI's own folder first, shown as `~`, then folders the daemon's sources offer.
   Typed text filters the list, and a typed path lists the folders it completes to. `Tab` on a row
   fills its path into the input, such as `~/`, `Shift+Tab` changes nothing, and `Ctrl-U` clears the
   input.
+- Vim keys: in normal mode the hint starts with `NORMAL ·`. Motions, operators, `.` and `u` edit the
+  field's text, and on the workspace list `j`, `k`, `gg` and `G` move the selection.
 - Caret: in the workspace and name fields, the left and right arrows move the caret, so typed text
   lands where it sits.
 - First prompt: the text reaches the agent as its last argument. Enter on an empty prompt starts the
@@ -62,6 +66,17 @@ ends with the prompt. Type a line and press Enter, and wait for `GOT:` and the l
 ```wringer
 bun verify db query "select name, agent, exited from fleet where name = 'wv-spawn'"
 ```
+
+Edit the name in normal mode. After the name step opens, type `wv foo bar`, press Esc, and wait for
+`NORMAL ·`. Type `0dw` and expect `> foo bar`, type `u` to get the name back, and type `wciwQQ` to
+get `wv QQ bar`. A second Esc goes back to the workspace list. To read the list's selection, type
+`/tmp/` plus a folder you made, press Esc, type `jj`, and press Enter: the name step's hint names
+the folder the selection was on. `G` selects the last row and `gg` the first.
+
+To drive the `standard` keymap, add `"keymap": "standard"` to the file that
+`bun verify status --get endpoints.config` prints, then start a new terminal, since the TUI reads
+the keymap as it starts. In the name step, `j` and `k` type as letters, the hint has no `NORMAL`,
+and one Esc goes back.
 
 ## Gotchas
 

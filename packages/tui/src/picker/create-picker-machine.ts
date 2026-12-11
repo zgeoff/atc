@@ -58,7 +58,7 @@ export function createPickerMachine<TMirror extends { readonly id: string }>(
                 event.resume,
                 deps.getLastUsedAgent(deps.primaryDaemon),
                 deps.primaryDaemon,
-                deps.readConfig().workspaces,
+                deps.readConfig(),
               )
             : args.context;
 
