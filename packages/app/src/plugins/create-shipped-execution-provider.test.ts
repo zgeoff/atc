@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import type { AgentEntry } from '@atc/config';
 import { LOCAL_TARGET } from '@atc/config';
 import { buildMockAgentEntry } from '@atc/config/test-utils/build-mock-agent-entry';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
@@ -120,12 +121,17 @@ function setupTest() {
     });
 
   // A daemon whose pi agent runs on the imp target alone. The image's atc prints the daemon's
-  // version, and runs the stand-in pi host, with a scripted model, for `pi-host`.
-  const startPiDaemon = async (turns: Readonly<Record<number, readonly StubPiStep[]>>) => {
+  // version, and runs the stand-in pi host, with a scripted model, for `pi-host`, after it notes the
+  // Anthropic subscription variable the host starts with. The entry can name the `claude` profile.
+  const startPiDaemon = async (
+    turns: Readonly<Record<number, readonly StubPiStep[]>>,
+    entry: Partial<AgentEntry> = {},
+  ) => {
     const stateDir = createTempDir('atc-pi-imp-state-').path;
     const host = createStubPiHost(stateDir, turns);
     const store = createPiSessionStore({ stateDir, idleMs: 60_000 });
     const [runtime = '', hostScript = ''] = host.atcArgv;
+    const credentialFile = join(stateDir, 'host-oauth-token');
 
     const guestATC = writeStubProgram(
       createTempDir('atc-pi-imp-bin-').path,
@@ -133,11 +139,19 @@ function setupTest() {
       [
         '#!/bin/sh',
         'if [ "$1" = --version ]; then echo 1.0.0; exit 0; fi',
-        `if [ "$1" = pi-host ]; then shift; exec "${runtime}" "${hostScript}" "$@"; fi`,
+        `if [ "$1" = pi-host ]; then printf '%s' "$ANTHROPIC_OAUTH_TOKEN" > "${credentialFile}"; shift; exec "${runtime}" "${hostScript}" "$@"; fi`,
         'exit 1',
         '',
       ].join('\n'),
     );
+
+    const claude = buildMockAuthProfile({
+      name: 'claude',
+      secret: 'claude',
+      host: 'api.anthropic.com',
+      header: 'authorization',
+      scheme: 'bearer',
+    });
 
     const daemon = await startTestDaemon({
       prefix: 'atc-pi-imp-',
@@ -148,8 +162,10 @@ function setupTest() {
             kind: 'pi',
             args: [...host.args],
             model: 'anthropic/claude-test',
+            ...entry,
           }),
           ['atc'],
+          new Map([['claude', claude]]),
         ),
         sessionStores: [store],
         targets: [
@@ -167,6 +183,7 @@ function setupTest() {
       daemon,
       port,
       getStoreFile: (session: string) => join(stateDir, 'pi', session, 'store.sqlite'),
+      readHostCredential: () => readFileSync(credentialFile, 'utf8'),
 
       // A cold boot or a new imp clears the guest folder, so the stand-in impd's guest loses it too.
       clearGuest: () => {
@@ -2752,5 +2769,37 @@ test('it carries on a pi conversation on a new imp after the old one is destroye
     next: expect.objectContaining({ kind: 'result', result: 'The notes hold one line.' }),
     conversation,
     created: 2,
+  });
+});
+
+test("it runs a pi turn on an imp target under the broker's credential for the entry's auth profile", async () => {
+  const ctx = await setupTest().startPiDaemon(
+    { 1: [{ text: 'The notes are written.' }] },
+    { auth: { profiles: ['claude'], placeholderEnv: {} } },
+  );
+
+  ctx.port.setIdentity({
+    kind: 'token',
+    name: 'atc-runtime',
+    scope: 'manage',
+    imps: ['atc-*'],
+    grantable: ['claude'],
+  });
+
+  ctx.port.createSecret('claude', 'custom', [
+    { host: 'api.anthropic.com', header: 'authorization', scheme: 'bearer' },
+  ]);
+
+  const session = await ctx.spawn('Write the notes.');
+  const end = await ctx.readTurn(session, 1);
+
+  expect({
+    end,
+    credential: ctx.readHostCredential(),
+    grants: await ctx.port.readGrants(getOnlyImpName(ctx.port)),
+  }).toStrictEqual({
+    end: expect.objectContaining({ kind: 'result', result: 'The notes are written.' }),
+    credential: 'sk-ant-oat01-broker-placeholder',
+    grants: ['claude'],
   });
 });

@@ -20,8 +20,7 @@ flowchart LR
 
 See [headless sessions](../../design/headless-sessions.md) for the turn rules every headless adapter
 shares, and [adapters](./adapters.md) for the registry and the spawn options. See
-[a durable agent kind](../../design/durable-agent-kind.md) for the part not yet built: auth
-profiles through a broker.
+[a durable agent kind](../../design/durable-agent-kind.md) for the design behind it.
 
 ## The pi host
 
@@ -59,10 +58,14 @@ command: the host takes both out of the environment its commands inherit. pi-dur
 tool command in a process group of its own, so the host kills the commands still running before it
 exits, a stop's SIGTERM included.
 
-A turn on an imp target runs no key helper, because the helper's command lives on the daemon's
-machine, and the host takes no credential from the imp's broker. The host also takes no credential
-from an entry's `auth` profiles on any target, so atc refuses an entry with `auth` and no
-`apiKeyHelper` with `auth_target_unsupported`.
+On an imp target, the session takes the broker's credential for the entry's `auth` profiles, as the
+[brokered gateways guide](../../guides/configuration/brokered-gateways.md) says, and the turn runs
+no key helper. The adapter sets each profile's variable to a placeholder, which the broker replaces
+on the wire: `ANTHROPIC_OAUTH_TOKEN` for an Anthropic bearer profile, whose placeholder starts with
+the subscription token prefix so that pi-ai takes its OAuth path, `ANTHROPIC_API_KEY` for an
+Anthropic `x-api-key` profile, and `OPENAI_API_KEY` for an OpenAI profile. atc refuses an entry with
+`auth` and no `apiKeyHelper` on the local target, which reaches no broker, with
+`auth_target_unsupported`.
 
 ## Tools and the permission mode
 

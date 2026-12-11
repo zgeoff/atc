@@ -60,7 +60,8 @@ export function planPiTurn(request: TurnRequest, target: PiTurnTarget): TurnPlan
 
   const [bin = 'atc', ...atcArgs] = guest === undefined ? target.atcArgv : [guest.atc];
 
-  // The key helper is a command on the daemon's machine, so only a local turn runs it.
+  // A remote turn takes its host's broker credential, and the key helper is a command on the
+  // daemon's machine, so only a local turn runs it.
   const keyHelper = guest === undefined ? target.apiKeyHelper : null;
 
   return {
@@ -68,6 +69,8 @@ export function planPiTurn(request: TurnRequest, target: PiTurnTarget): TurnPlan
     args: [...atcArgs, PI_HOST_COMMAND, ...target.args],
     env: {
       ...target.env,
+      ...guest?.auth?.profileEnv,
+      ...guest?.auth?.env,
       [PI_ENV.session]: request.session,
       [PI_ENV.turn]: String(request.turn),
       [PI_ENV.token]: request.turnToken,

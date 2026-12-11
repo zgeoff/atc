@@ -56,7 +56,7 @@ test("it runs the pi host under atc's own command, with the turn's identity in i
   });
 });
 
-test("it runs the pi host under the guest's atc on a remote target, with no key helper", () => {
+test("it runs the pi host under the guest's atc on a remote target, with the broker's placeholders in place of the key helper", () => {
   const ctx = setupTest();
 
   const plan = ctx.planTurn(
@@ -65,7 +65,15 @@ test("it runs the pi host under the guest's atc on a remote target, with no key 
       turn: 3,
       turnToken: 'token-3',
       model: 'anthropic/claude-opus-5-5',
-      guest: { atc: '/scratch/atc/bin/atc', directory: '/scratch/atc/sessions/s_notes' },
+      guest: {
+        atc: '/scratch/atc/bin/atc',
+        directory: '/scratch/atc/sessions/s_notes',
+        auth: {
+          revision: 1,
+          env: { ANTHROPIC_OAUTH_TOKEN: 'sk-ant-oat01-broker-placeholder' },
+          profileEnv: { NOTES_REGION: 'eu' },
+        },
+      },
     }),
     '~/.local/bin/claude-token',
   );
@@ -75,6 +83,8 @@ test("it runs the pi host under the guest's atc on a remote target, with no key 
     args: ['pi-host', 'notes'],
     env: {
       PI_LOG: 'debug',
+      NOTES_REGION: 'eu',
+      ANTHROPIC_OAUTH_TOKEN: 'sk-ant-oat01-broker-placeholder',
       ATC_PI_SESSION: 's_notes',
       ATC_PI_TURN: '3',
       ATC_PI_TOKEN: 'token-3',

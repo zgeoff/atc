@@ -9,6 +9,7 @@ export function buildPiPlugin(readTranscript?: AgentAdapter['readTranscript']): 
   return definePlugin({
     kind: 'harness',
     ...PI_CONFIG_PLUGIN,
-    create: (config, host) => createPiAdapter(config.entry, host.atcArgv, readTranscript),
+    create: (config, host, context) =>
+      createPiAdapter(config.entry, host.atcArgv, context.authProfiles, readTranscript),
   });
 }
