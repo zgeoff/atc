@@ -61,8 +61,21 @@ stopped leaves its directory and processes behind, and the next run removes them
 persists across runs, set `HOME` and `XDG_RUNTIME_DIR` to a directory of your own instead. The agent
 CLIs read their own config from that home, so sign in to an agent there before you spawn it.
 
+To try a branch with your own keybindings and sources, run `bun run try` from its worktree.
+[`run-trial.ts`](../../scripts/run-trial.ts) runs the TUI through `with-test-home.sh`, so the trial
+gets the same throwaway home and the same cleanup on exit. It copies your
+`~/.config/atc/config.json` into that home with three changes:
+
+- It drops the `daemons` entries, because a remote daemon can speak another protocol version.
+- It drops `workspaces.root` and `workspaces.targets`, so a clone lands in the throwaway home.
+- It reads a `~` in a directory root as your real home, so the picker lists your own folders.
+
+It keeps your `gh` sign-in, so the GitHub source lists your repositories. Pass `--config <path>` to
+use another config, and pass atc's own arguments after `--`, such as `bun run try -- daemon`.
+
 Run from source, atc loads a `.env` file from its working directory, as Bun does by default. A
-release binary never reads one.
+release binary never reads one, and neither does a `bun run try` trial, so a `.env` can't point the
+trial at your installed daemon.
 
 ## Tests
 
