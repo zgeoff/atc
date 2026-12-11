@@ -15,6 +15,9 @@ export interface PickerView {
   title: string;
   items: readonly string[];
   selected: number;
+
+  // False scrolls the list to the selected row without highlighting it.
+  highlighted?: boolean;
   input: TextField;
   placeholder?: string;
   hint: string;
@@ -33,7 +36,7 @@ export function drawPicker(view: PickerView, write: (chunk: string) => void = wr
 
   for (const [offset, item] of view.items.slice(visible.start, visible.end).entries()) {
     const index = visible.start + offset;
-    const sel = index === view.selected;
+    const sel = index === view.selected && view.highlighted !== false;
     const truncated = truncate(item, width - 4);
     const dim = view.dimmed?.has(index) === true;
     const inverse = sel ? `${ESC}[7m${truncated.padEnd(width - 4)}${ESC}[0m` : truncated;

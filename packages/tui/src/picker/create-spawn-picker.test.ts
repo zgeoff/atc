@@ -4492,6 +4492,361 @@ test('it fills the selected directory row of a filter on tab and asks the daemon
   });
 });
 
+test('it asks the daemon to complete the folder a tab fills without waiting for a pause in the keys', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    source: 'dirs',
+    scope: null,
+    candidates: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('widg'));
+  picker.applyKey(Buffer.from(KEYS.tab));
+
+  expect(ctx.daemon.collectSent('sources.complete')).toStrictEqual([
+    { source: 'dirs', input: '~/code/widgets/', clientCwd: ctx.cwd },
+  ]);
+});
+
+test('it keeps the filtered rows on screen after a tab until the daemon answers', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    source: 'dirs',
+    scope: null,
+    candidates: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+      { label: '~/code/wigwam', pick: { kind: 'path', directory: '/home/ada/code/wigwam' } },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('wi'));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(KEYS.tab));
+
+  expect(stripVTControlCharacters(ctx.terminal.getTextSince(mark))).toIncludeMultiple([
+    '│ ~/code/widgets ',
+    '│ ~/code/wigwam ',
+  ]);
+});
+
+test('it keeps the scroll of the list held on screen after a tab from a row below the first ten', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    source: 'dirs',
+    scope: null,
+    candidates: Array.from({ length: 14 }, (_, index) => ({
+      label: `~/crates/crate-${String(index).padStart(2, '0')}`,
+      pick: {
+        kind: 'path',
+        directory: `/home/ada/crates/crate-${String(index).padStart(2, '0')}`,
+      },
+    })),
+  });
+
+  picker.applyKey(Buffer.from('crate'));
+
+  for (let press = 0; press < 12; press += 1) {
+    picker.applyKey(Buffer.from(KEYS.down));
+  }
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(KEYS.tab));
+
+  expect(stripVTControlCharacters(ctx.terminal.getTextSince(mark))).toIncludeMultiple([
+    '│ ↑ 5 more',
+    '│ ~/crates/crate-12 ',
+  ]);
+});
+
+test('it highlights none of the rows held on screen while the daemon completes', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    source: 'dirs',
+    scope: null,
+    candidates: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+      { label: '~/code/wigwam', pick: { kind: 'path', directory: '/home/ada/code/wigwam' } },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('wi'));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(KEYS.tab));
+
+  expect(ctx.terminal.getTextSince(mark)).not.toInclude('\u001B[7m');
+});
+
+test('it reads the typed path on enter while the rows held on screen wait for the daemon', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    source: 'dirs',
+    scope: null,
+    candidates: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+      { label: '~/code/wigwam', pick: { kind: 'path', directory: '/home/ada/code/wigwam' } },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('wi'));
+  picker.applyKey(Buffer.from(KEYS.tab));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(ctx.daemon.collectSent('sources.interpret')).toPartiallyContain({
+    input: '~/code/widgets/',
+  });
+});
+
+test("it replaces the rows held on screen with the daemon's answer", async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    source: 'dirs',
+    scope: null,
+    candidates: [
+      { label: '~/code/widgets', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+      { label: '~/code/wigwam', pick: { kind: 'path', directory: '/home/ada/code/wigwam' } },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('wi'));
+  picker.applyKey(Buffer.from(KEYS.tab));
+
+  const mark = ctx.terminal.countChunks();
+
+  await ctx.daemon.answer('sources.complete', {
+    completions: [
+      { label: '~/code/widgets/', pick: { kind: 'path', directory: '/home/ada/code/widgets' } },
+      {
+        label: '~/code/widgets/gears',
+        pick: { kind: 'path', directory: '/home/ada/code/widgets/gears' },
+      },
+    ],
+  });
+
+  const shown = stripVTControlCharacters(ctx.terminal.getTextSince(mark));
+
+  expect([
+    shown.includes('│ ~/code/widgets/gears '),
+    shown.includes('│ ~/code/wigwam '),
+  ]).toStrictEqual([true, false]);
+});
+
+test('it keeps the rows of the last completion on screen while the daemon completes a new path', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok' }),
+      buildMockListedAgent({ id: 'codex' }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', { source: 'dirs', scope: null, candidates: [] });
+
+  picker.applyKey(Buffer.from('~/pl'));
+  ctx.clock.advance(120);
+
+  await ctx.daemon.answer('sources.complete', {
+    completions: [
+      { label: '~/plums', pick: { kind: 'path', directory: '/home/ada/plums' } },
+      { label: '~/plinth', pick: { kind: 'path', directory: '/home/ada/plinth' } },
+    ],
+  });
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from('u'));
+
+  expect(ctx.terminal.getTextSince(mark)).toIncludeMultiple(['~/plums', '~/plinth']);
+});
+
 test('it completes the directory on a tab that arrives in the same chunk as the filter', async () => {
   const ctx = setupTest();
 

@@ -1,3 +1,4 @@
+import { isPathInput } from '@atc/core';
 import { match } from 'ts-pattern';
 import { KEY, buildTextField, planTextEdit } from '../terminal/key';
 import type { TextEdit } from '../terminal/key';
@@ -15,6 +16,7 @@ import { applyPromptCancel, applyPromptSubmit } from './apply-prompt-submit';
 import { applyRefCancel, applyRefSubmit } from './apply-ref-submit';
 import { applySpawnedKey } from './apply-spawned-key';
 import { applyTargetCancel, applyTargetSubmit } from './apply-target-submit';
+import { collectListItems, collectShownList } from './collect-list-items';
 import { applyAgentSubmit } from './open-agent-menu';
 import { quitFlow, refreshListings, renderFlow } from './open-list';
 import type { PickerFlow } from './picker-flow';
@@ -238,6 +240,11 @@ function applyInput(flow: PickerFlow, value: string, caret: number) {
 
   const textChanged = value !== ctx.input.value;
 
+  const held =
+    textChanged && ctx.step === 'list' && isPathInput(value)
+      ? collectShownList(ctx, collectListItems(ctx))
+      : { rows: [], selected: -1 };
+
   ctx.input = { value, caret };
 
   // A caret move keeps the text, so the list keeps its filter and its selection.
@@ -248,7 +255,7 @@ function applyInput(flow: PickerFlow, value: string, caret: number) {
   }
 
   if (ctx.step === 'list') {
-    applyListInput(flow, value);
+    applyListInput(flow, value, held, 'after-pause');
   } else {
     renderFlow(flow);
   }

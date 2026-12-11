@@ -12,6 +12,7 @@ import {
   collectEligibleTargets,
   collectListItems,
   collectRefItems,
+  collectShownList,
   findEffectiveTarget,
   findTabDirectory,
   isGitFlow,
@@ -119,10 +120,13 @@ function buildListView(ctx: PickerContext, deps: PickerDeps, verb: string): Pick
       ? withTab
       : [...lead, 'esc back'].join(' · ');
 
+  const shown = collectShownList(ctx, items);
+
   return {
     title: [`${verb}: workspace`, ...marks].join(' · '),
-    items: items.map((item) => item.shown),
-    selected: items.length === 0 ? -1 : ctx.selected,
+    items: shown.rows,
+    selected: shown.selected,
+    highlighted: shown.highlighted,
     input: ctx.input,
     hint:
       ctx.pending?.label ??

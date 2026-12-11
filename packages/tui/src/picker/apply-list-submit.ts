@@ -6,6 +6,7 @@ import { buildClientCwdParam, buildPathTargetParam } from './build-target-param'
 import {
   buildItemMark,
   collectListItems,
+  collectShownList,
   findTabDirectory,
   getListItemIndex,
   isTypedFolder,
@@ -26,7 +27,14 @@ import {
   stopListings,
 } from './open-list';
 import { parseCandidates } from './parse-candidates';
-import type { ListedCandidate, ListingRequest, PickerFlow, SourceListing } from './picker-flow';
+import type {
+  CompletionWhen,
+  ListedCandidate,
+  ListingRequest,
+  PickerFlow,
+  ShownList,
+  SourceListing,
+} from './picker-flow';
 
 export function applyListSubmit(flow: PickerFlow) {
   const ctx = flow.ctx;
@@ -123,20 +131,31 @@ export function applyListCancel(flow: PickerFlow) {
   openAgentStep(flow);
 }
 
-export function applyListInput(flow: PickerFlow, value: string) {
+// It takes the list on screen before the text changed, to hold it while the daemon completes.
+export function applyListInput(
+  flow: PickerFlow,
+  value: string,
+  held: ShownList,
+  when: CompletionWhen,
+) {
   const ctx = flow.ctx;
 
   ctx.alternateURL = null;
   ctx.selected = 0;
 
   if (isPathInput(value)) {
-    scheduleCompletion(flow, value);
+    scheduleCompletion(flow, value, held, when);
   }
 
   renderFlow(flow);
 }
 
-function scheduleCompletion(flow: PickerFlow, input: string) {
+function scheduleCompletion(
+  flow: PickerFlow,
+  input: string,
+  held: ShownList,
+  when: CompletionWhen,
+) {
   const ctx = flow.ctx;
   const deps = flow.deps;
   const source = ctx.sources.find((entry) => entry.kind === 'path');
@@ -144,6 +163,8 @@ function scheduleCompletion(flow: PickerFlow, input: string) {
   if (source === undefined) {
     return;
   }
+
+  ctx.held = { rows: held.rows, selected: held.selected };
 
   ctx.completion = {
     input,
@@ -156,7 +177,7 @@ function scheduleCompletion(flow: PickerFlow, input: string) {
     },
   };
 
-  flow.effects.push({ kind: 'complete' });
+  flow.effects.push({ kind: 'complete', when });
 }
 
 // Fills the highlighted directory into the field. It answers whether the key changed anything: a
@@ -185,9 +206,11 @@ export function applyListTab(flow: PickerFlow): boolean {
     return false;
   }
 
+  const held = collectShownList(ctx, items);
+
   ctx.input = buildTextField(value);
 
-  applyListInput(flow, value);
+  applyListInput(flow, value, held, 'now');
 
   return true;
 }

@@ -121,6 +121,15 @@ interface PendingRequest {
 
 export type OnDaemon<TRequest> = TRequest & { readonly daemon: DaemonName };
 
+// Typing waits for a pause in the keys before it asks the daemon, and a tab, being one deliberate
+// key, asks at once.
+export type CompletionWhen = 'after-pause' | 'now';
+
+export interface ShownList {
+  readonly rows: readonly string[];
+  readonly selected: number;
+}
+
 export interface PickerContext {
   readonly step: PickerStep;
   readonly resume: boolean;
@@ -151,6 +160,10 @@ export interface PickerContext {
     readonly labels: ReadonlyMap<string, string>;
   } | null;
   readonly completion: CompletionRequest | null;
+
+  // The list on screen when the picker last asked for a completion, drawn until the answer comes,
+  // so the list keeps its size and its scroll in the meantime.
+  readonly held: ShownList;
 
   readonly workspaces: WorkspacesConfig;
   readonly directory: string;
@@ -190,7 +203,7 @@ type PickerEffect =
   | { readonly kind: 'cancel-request' }
   | { readonly kind: 'list'; readonly request: ListingRequest }
   | { readonly kind: 'cancel-listing'; readonly sourceID: string }
-  | { readonly kind: 'complete' }
+  | { readonly kind: 'complete'; readonly when: CompletionWhen }
   | { readonly kind: 'cancel-completion' }
   | { readonly kind: 'render'; readonly clear: boolean; readonly ctx: PickerContext }
   | { readonly kind: 'quit' }
