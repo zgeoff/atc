@@ -43,10 +43,12 @@ A host whose store fails prints no `end` and exits 1, and the daemon ends the tu
 The host never ends such a turn itself, because pi-durable reads a failed storage call as an unknown
 outcome and closes the Harness.
 
-On the local target, the host runs the entry's `apiKeyHelper` and puts its output in the model's
-provider's variable for its own process alone: `ANTHROPIC_OAUTH_TOKEN` for a subscription token,
-`ANTHROPIC_API_KEY` for another Anthropic key, and `OPENAI_API_KEY` for an OpenAI model. The key
-never reaches a file.
+On the local target, the host runs the entry's `apiKeyHelper` and hands its output to pi-ai as the
+model's provider's variable: `ANTHROPIC_OAUTH_TOKEN` for a subscription token, `ANTHROPIC_API_KEY`
+for another Anthropic key, and `OPENAI_API_KEY` for an OpenAI model. The key never reaches a file,
+and neither the key nor the turn token reaches a tool's command: the host takes both out of the
+environment its commands inherit. pi-durable starts each tool command in a process group of its own,
+so the host kills the commands still running before it exits, a stop's SIGTERM included.
 
 ## Tools and the permission mode
 

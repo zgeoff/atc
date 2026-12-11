@@ -9,8 +9,7 @@ import {
 } from '@earendil-works/pi-ai/providers/faux';
 import { z } from 'zod';
 import { PI_ENV } from '../constants';
-import { buildPiModels } from '../host/build-pi-models';
-import { runPiHost } from '../host/run-pi-host';
+import { runPiHostProcess } from '../host/run-pi-host-process';
 
 // The pi host with a scripted model in place of a provider, which a test starts as the turn's
 // process. Its last argument names a file of the model's answers for each turn.
@@ -58,16 +57,6 @@ faux.setResponses(
   }),
 );
 
-const code = await runPiHost({
-  env: process.env,
-  stdin: await Bun.stdin.text(),
-  models: buildPiModels([faux.provider]),
-  writeStdout: (line) => {
-    process.stdout.write(`${line}\n`);
-  },
-  writeStderr: (line) => {
-    process.stderr.write(`${line}\n`);
-  },
-});
+const code = await runPiHostProcess([faux.provider]);
 
 process.exit(code);

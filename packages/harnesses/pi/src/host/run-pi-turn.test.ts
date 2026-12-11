@@ -14,6 +14,7 @@ import {
   fauxProvider,
   fauxToolCall,
 } from '@earendil-works/pi-ai/providers/faux';
+import { NodeExecutionEnv } from '@earendil-works/pi-durable/env/node';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createFrameDecoder } from '../frames/create-frame-decoder';
@@ -136,7 +137,8 @@ async function setupTest() {
           piDurable: PI_DURABLE_VERSION,
         },
         bridgeSocket,
-        models: buildPiModels([faux.provider]),
+        models: buildPiModels([faux.provider], {}),
+        createEnv: (cwd) => new NodeExecutionEnv({ cwd }),
         writeLine: (line) => {
           lines.push(line);
         },

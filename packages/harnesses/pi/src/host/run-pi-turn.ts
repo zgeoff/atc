@@ -10,7 +10,7 @@ import type {
   Harness as PiHarness,
 } from '@earendil-works/pi-durable';
 import { AssistantEntry, Harness, UsageDoc, createRegistry } from '@earendil-works/pi-durable';
-import { NodeExecutionEnv } from '@earendil-works/pi-durable/env/node';
+import type { ExecutionEnv } from '@earendil-works/pi-durable/env';
 import { createCodingTools } from '@earendil-works/pi-durable/tools';
 import type { PiTurnInput, PiTurnLine, StorageHello } from '../types';
 import { collectOutputChunks } from './collect-output-chunks';
@@ -28,6 +28,9 @@ interface PiTurnOptions {
   readonly hello: StorageHello;
   readonly bridgeSocket: string;
   readonly models: Models;
+
+  // The environment each tool call runs its commands in.
+  readonly createEnv: (cwd: string) => ExecutionEnv;
   readonly writeLine: (line: PiTurnLine) => void;
 }
 
@@ -67,7 +70,7 @@ export async function runPiTurn(options: PiTurnOptions): Promise<void> {
     {
       models: options.models,
       registry,
-      env: (request) => new NodeExecutionEnv({ cwd: request.cwd ?? input.cwd }),
+      env: (request) => options.createEnv(request.cwd ?? input.cwd),
       settings: { afterFailedRun: 'continue', compaction: { enabled: true } },
     },
     context,

@@ -248,6 +248,7 @@ function setupTest() {
               kind: 'pi',
               args: [...host.args],
               model: 'anthropic/claude-test',
+              apiKeyHelper: "printf 'sk-ant-api03-%s' helper-key",
             }),
             host.atcArgv,
           ),
@@ -3666,4 +3667,50 @@ test("it deletes a pi session's store folder when a kill forgets the session", a
   await waitFor(() => {
     expect(existsSync(ctx.getStoreFolder(session))).toBeFalse();
   });
+});
+
+test("it ends a pi tool's running command when a stop ends the turn", async () => {
+  const ctx = await setupTest().startPiDaemon({
+    1: [{ tool: 'bash', args: { command: 'echo $$ > command.pid; exec sleep 30' } }],
+  });
+
+  const session = await ctx.spawn('Wait for the build.');
+
+  const pidPath = join(ctx.daemon.directory, 'command.pid');
+
+  await waitFor(() => {
+    expect(readFileSync(pidPath, 'utf8')).toEndWith('\n');
+  });
+
+  const pid = readFileSync(pidPath, 'utf8').trim();
+
+  await ctx.daemon.client.sendRequest('session.kill', { session, stopOnly: true });
+  await ctx.readTurn(session, 1);
+
+  await waitFor(async () => {
+    const ps = Bun.spawn(['ps', '-o', 'stat=', '-p', pid], { stdout: 'pipe' });
+
+    const output = await new Response(ps.stdout).text();
+
+    const listed = output.trim();
+
+    expect(listed === '' || listed.startsWith('Z')).toBeTrue();
+  });
+});
+
+test("it keeps the turn's token and the helper's key out of a pi tool's commands", async () => {
+  const ctx = await setupTest().startPiDaemon({
+    1: [{ tool: 'bash', args: { command: 'env > command.env' } }, { text: 'Listed.' }],
+  });
+
+  const session = await ctx.spawn('List the environment.');
+
+  await ctx.readTurn(session, 1);
+
+  const listed = readFileSync(join(ctx.daemon.directory, 'command.env'), 'utf8');
+
+  expect({
+    token: listed.includes('ATC_PI_TOKEN='),
+    key: listed.includes('sk-ant-api03-helper-key'),
+  }).toStrictEqual({ token: false, key: false });
 });
