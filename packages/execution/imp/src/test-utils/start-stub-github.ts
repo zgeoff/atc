@@ -34,7 +34,7 @@ export async function startStubGitHub(): Promise<StubGitHub> {
 
       const body: unknown = text === '' ? {} : JSON.parse(text);
 
-      const repositories =
+      const repositories: readonly unknown[] | null =
         isRecord(body) && Array.isArray(body['repositories']) ? body['repositories'] : null;
 
       return Response.json(
