@@ -40,8 +40,8 @@ refuses launch settings that it detects would override that route, including pro
 the adapter checks them. If the agent drops brokered auth, the daemon still blocks an unbrokered
 launch while a binding remains because grants could survive the config change. A
 [Sprites connector](../../decisions/0001-sprites-credentials-through-connectors.md) admits sprites
-by name prefix, so changing its policy can affect every matching sprite. The daemon verifies the
-routes and refuses per-guest revoke and rebind requests for those targets.
+by name prefix, so you can affect every matching sprite when you change the connector's policy. The
+daemon verifies the routes and refuses per-guest revoke and rebind requests for those targets.
 
 ## Provisioning a guest
 
@@ -54,14 +54,14 @@ flowchart LR
     Add -->|Grant fails| Rollback["Roll back provisioning"]
 ```
 
-The daemon refuses an existing guest under the planned name or a newly created guest that already
-holds grants. If a grant call fails, the daemon waits for outstanding grant calls to finish before
-cleanup so that the broker cannot add a grant during rollback. During rollback, the daemon destroys
-a guest only if it recorded creating the guest during the attempt and the broker confirms the
-guest's identity. If the guest appears after an unanswered create request, you may have to resolve a
-blocked record. On startup, the daemon tries to roll back unfinished initial provisioning for
-orphaned guests on targets with a broker. A guest still listed in the fleet can remain in
-provisioning if the daemon stopped before marking it ready.
+The daemon refuses to use a guest that already exists under the planned name. It also refuses to use
+a guest that holds grants at creation. If a grant call fails, the daemon waits for outstanding grant
+calls to finish before cleanup so that the broker cannot add a grant during rollback. During
+rollback, the daemon destroys a guest only if it recorded creating the guest during the attempt and
+the broker confirms the guest's identity. If the guest appears after an unanswered create request,
+you may have to resolve a blocked record. On startup, the daemon tries to roll back unfinished
+initial provisioning for orphaned guests on targets with a broker. If the daemon stopped before
+marking a guest ready, the guest can remain in provisioning while it is still listed in the fleet.
 
 The daemon can admit the start that initiated provisioning. It marks the matching attempt ready
 after the initial terminal starts, or after setup for a headless session. Check that the attempt
@@ -92,23 +92,23 @@ flowchart LR
     Grants -->|Failure or interruption| Blocked["Keep admissions blocked"]
 ```
 
-An explicit rebind applies the current selection to the recorded guest. Once the daemon records the
-guest ID, a rebind can recover a revoked guest or a listed guest left in initial provisioning. See
-[how to rebind a session](../../guides/using-atc.md#agents-that-drive-agents).
+Use an explicit rebind to apply the current selection to the recorded guest. Once the daemon records
+the guest ID, you can rebind to recover a revoked guest or a listed guest left in initial
+provisioning. See [how to rebind a session](../../guides/using-atc.md#agents-that-drive-agents).
 
 During ordinary verification, the daemon can update an older representation of the same selection in
-place and keep the revision. When verifying an effective selection that differs from a ready
-binding, the daemon returns `auth_rebind_required` unless the target enables `rebindChangedAuth` and
-the sessions sharing the guest use one agent. During verification, the daemon refuses to rebind if a
+place and keep the revision. If the daemon finds that the effective selection differs from a ready
+binding, it returns `auth_rebind_required` unless the target enables `rebindChangedAuth` and the
+sessions sharing the guest use one agent. During verification, the daemon refuses to rebind if a
 grant that both selections require is missing or a grant outside the recorded selection remains. The
 daemon preserves issued tickets during verification and withdraws outstanding tickets during an
 explicit rebind.
 
 The daemon stages the next revision under the admission lock. If the grant changes fail or the
-daemon stops mid-rebind, it keeps the previous revision on record. During cleanup, the daemon
-targets grants added by the failed attempt so it can retry after a restart without removing grants
-that predate the attempt. Grants already removed stay removed. Running processes keep their launch
-settings until they restart.
+daemon stops during a rebind, the daemon keeps the previous revision on record. During cleanup, the
+daemon targets only the grants it added in the failed attempt, so it can retry after a restart and
+preserve grants that predate the attempt. Grants removed during the attempt stay removed. Running
+processes keep their launch settings. Restart them to pick up the changed settings.
 
 ## Revocation and forget
 

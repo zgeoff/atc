@@ -27,11 +27,11 @@ reach a session.
 
 Both stores scope a key to a caller and an operation. The gateway uses the request principal. The
 daemon uses the owner namespace for unscoped local calls and the connection principal for scoped
-connections that have one. For principal-based calls without a connection principal, the daemon uses
-the delegated principal. For calls from a remote session bridge, it scopes the key to the session
-that holds the grant. For a keyed call with a connector principal, the MCP server that connects
-directly to a named daemon derives the sent key from the principal and the supplied key, so
-connectors sharing a connection principal can use the same supplied key independently.
+connections that have one. When a call uses a principal and the connection has none, the daemon uses
+the delegated principal. For calls from a remote session bridge, the daemon scopes the key to the
+session that holds the grant. For keyed calls with a connector principal, the MCP server that
+connects directly to a named daemon derives its key from the connector principal and supplied key,
+so connectors sharing a connection principal can use the same supplied key independently.
 
 Both stores refuse a held key with a different payload as `idempotency_conflict`. Preserve the hash
 of each store's own input. The gateway hashes the forwarded arguments after resolving IDs, while the

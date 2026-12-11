@@ -67,11 +67,11 @@ passes the access checks and calls a procedure the daemon does not serve, the da
 
 Omit a field mapped to a feature only when the old behavior is safe for that call. When initializing
 its terminal stream, the terminal client asks for full replay if the daemon advertises it and uses
-screen replay otherwise. An OAuth browser watch on a named daemon supplies a viewer to narrow the
-connection principal's access. The shared remote connection helper requires `daemon.hello.viewer`
-whenever a caller supplies a viewer, because a daemon that ignores the viewer could send output from
-the wider view. See [terminal attachment](../sessions/terminal-attachment.md) for how the client
-rebuilds the screen.
+screen replay otherwise. When you use OAuth in your browser to watch a session on a named daemon,
+the MCP server supplies a viewer to narrow the connection principal's access. When a caller supplies
+a viewer, the shared remote connection helper requires `daemon.hello.viewer` because a daemon that
+ignores the viewer could send output from the wider view. See
+[terminal attachment](../sessions/terminal-attachment.md) for how the client rebuilds the screen.
 
 ## Published contract changes
 
@@ -83,10 +83,10 @@ the wrong shape. It can return `internal` if a required field is missing or a fi
 type.
 
 An optional input field is additive when servers can safely ignore it or clients check for support
-before sending it. The strict daemon handshake is negotiated before the client learns the server's
-features, so adding a handshake input field breaks compatibility. Schema checks guard the wire
-contract, and declaration checks catch changes to the published TypeScript types even when the wire
-contract stays the same. Review behavior separately because schema checks cannot see what a call
-does with valid input.
+before sending it. The client learns the server's features only after negotiating the strict daemon
+handshake, so adding a handshake input field breaks compatibility. Use schema checks to catch
+changes to the wire contract. Use declaration checks to catch changes to published TypeScript types
+even when the wire contract stays the same. Review behavior separately because schema checks cannot
+see what a call does with valid input.
 
 See [how contributors check contract changes](../../../AGENTS.md#checks).

@@ -229,7 +229,7 @@ Around a stop and an adopt:
 
 - The daemon refuses a message to a stopped or sleeping session with `session_dead` until the adopt
   starts or resumes it.
-- If adoption fails with `auth_rebind_required` because the auth profiles changed, run
+- If the daemon returns `auth_rebind_required` on adopt because the auth profiles changed, run
   `atc session rebind <session_id>` or call `atc_session_auth_rebind`, then adopt again.
 - A pin never blocks an adopt.
 - A client of the [remote MCP server](./remote-mcp.md) needs the `kill` scope to stop and the

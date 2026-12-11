@@ -60,9 +60,10 @@ detaches its session handles without issuing session stops. The local terminal p
 kill on detach. Remote providers can leave their processes running. The daemon closes the store
 before releasing the lock.
 
-When the daemon is the main process of the detected systemd unit, the worker runs in a separate unit
-so it survives the stop. A restart can finish after the session that requested it dies. A second
-worker can join the restart in progress and report its result.
+When the restart command detects a systemd unit whose main process is the daemon, the worker runs in
+a separate unit so it can keep running when systemd stops the daemon's unit. The worker can finish a
+restart after the session that requested it dies. A second worker can join the restart in progress
+and report its result.
 
 Use the systemd unit to control how a managed daemon starts. For a standalone daemon, the worker
 carries forward a filtered launch environment, the working directory and listener flags when it can

@@ -64,9 +64,9 @@ for await (const event of atc.events()) {
   each pending call with `connection_lost`, whose `data` shows whether a resend is safe.
 - **No reconnect.** The client never reconnects and never resends a call. Call `connect()` again,
   and resend only what you know is safe.
-- **[Version checks](../../docs/architecture/requests/api-compatibility.md).** `connect()` connects
-  to any daemon of its own major version, and `atc.has(feature)` reports whether the daemon lists a
-  feature.
+- **[Version checks](../../docs/architecture/requests/api-compatibility.md).** Use `connect()` with
+  any daemon on the client's major version. Use `atc.has(feature)` to check whether the daemon lists
+  a feature.
 - **A remote daemon.** Pass `address`, `token` and `principal` to connect over TCP.
 - **The connection layer.** `@atcx/client/connection` holds `openDaemonConnection`, the layer under
   `connect()`, for a program that routes calls by method name.

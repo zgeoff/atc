@@ -58,8 +58,8 @@ const event = DAEMON_EVENT_SCHEMA.parse(raw);
   each input and answer schema.
 - **Events and records.** `DAEMON_EVENT_SCHEMA` for the event stream, and `PUBLISHED_RECORD_SCHEMA`
   for the session record a session's helpers read.
-- **[Checking a daemon](../../docs/architecture/requests/api-compatibility.md).** `checkDaemon`
-  compares the major version in the hello answer with the contract's, and lists the features that
+- **[Checking a daemon](../../docs/architecture/requests/api-compatibility.md).** Use `checkDaemon`
+  to compare the major version in the hello answer with the contract's and list the features that
   differ.
 - **The gateway.** `GATEWAY_PATHS`, the routes atc-gateway serves grouped as browser, machine and
   probe paths, and `GATEWAY_REGISTRY_SCHEMA`, the rules of the gateway's registry file.

@@ -61,7 +61,7 @@ The daemon uses agent adapters to launch agents and interpret their reports. See
 [agent integration](sessions/agent-integration.md).
 
 The daemon records prompts and outcomes as turns. It receives reports from terminal agents that
-support turn reporting and starts a process for each headless turn that runs. See
+support turn reporting and starts a process when it runs a headless turn. See
 [turns](sessions/turns.md).
 
 Clients can attach to a live pseudo-terminal (PTY). When a client disconnects, the daemon keeps

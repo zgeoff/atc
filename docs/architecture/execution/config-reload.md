@@ -1,9 +1,9 @@
 # Daemon config reload
 
 On `SIGHUP`, the daemon tries to reread `config.json` and apply new agent adapters, spawn defaults,
-and event hooks. Reload preserves each session's pinned adapter. The daemon can switch its default
-execution target among the targets it built at startup. If the daemon serves TCP, it refreshes its
-listener tokens on the same signal, independently of the config file.
+and event hooks. The daemon keeps each session's pinned adapter. It can switch its default execution
+target among the targets it built at startup. If the daemon serves TCP, it refreshes its listener
+tokens on the same signal, independently of the config file.
 
 ```mermaid
 flowchart LR
