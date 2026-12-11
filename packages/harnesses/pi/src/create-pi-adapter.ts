@@ -1,7 +1,14 @@
 import type { AgentEntry } from '@atc/config';
 import { buildAgentDefaults } from '@atc/config';
-import type { AgentAdapter, AgentDefaults, AgentProfile, SpawnOptionSpecs } from '@atc/plugin-api';
+import type {
+  AgentAdapter,
+  AgentDefaults,
+  AgentProfile,
+  AuthProfile,
+  SpawnOptionSpecs,
+} from '@atc/plugin-api';
 import { resolveHomeDir } from '@atcx/contract/light';
+import { buildPiPlaceholderEnv } from './config/build-pi-placeholder-env';
 import { PI_PERMISSION_MODES, PI_THINKING_LEVELS } from './config/constants';
 import { PI_TOOL_NAMES } from './constants';
 import { findPiSpawnRefusal } from './find-pi-spawn-refusal';
@@ -17,6 +24,7 @@ export interface PiAdapter extends AgentAdapter {
 export function createPiAdapter(
   entry: AgentEntry,
   atcArgv: readonly string[],
+  authProfiles: ReadonlyMap<string, AuthProfile>,
   readTranscript?: AgentAdapter['readTranscript'],
 ): PiAdapter {
   const defaults = buildAgentDefaults(entry, resolveHomeDir());
@@ -50,7 +58,34 @@ export function createPiAdapter(
 
     planSpawn: null,
 
-    findSpawnRefusal: (overrides) => findPiSpawnRefusal(entry, overrides),
+    // An entry with no apiKeyHelper has a credential only on a target with a broker.
+    findAuthSelection: () => {
+      const auth = entry.auth;
+
+      if (auth === undefined) {
+        return null;
+      }
+
+      const profiles = auth.profiles.flatMap((name) => {
+        const profile = authProfiles.get(name);
+
+        return profile === undefined ? [] : [profile];
+      });
+
+      return {
+        gateway: {
+          id: entry.id,
+
+          // pi reaches each model's provider at that provider's own host, so it names no base URL.
+          baseURL: '',
+          auth: { profiles: auth.profiles, placeholderEnv: buildPiPlaceholderEnv(profiles) },
+        },
+        profiles: authProfiles,
+        brokerRequired: entry.apiKeyHelper === undefined,
+      };
+    },
+
+    findSpawnRefusal: (overrides) => findPiSpawnRefusal(overrides),
 
     planHookEvents: () => ({ events: [] }),
     loadName: () => Promise.resolve(null),

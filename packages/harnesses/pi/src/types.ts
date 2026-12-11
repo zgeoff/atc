@@ -9,7 +9,6 @@ type PiThinkingLevel = (typeof PI_THINKING_LEVELS)[number];
 // The pi host's stdin: one JSON line.
 export interface PiTurnInput {
   readonly prompt: string;
-  readonly cwd: string;
   readonly model: string;
   readonly thinking: PiThinkingLevel | null;
 

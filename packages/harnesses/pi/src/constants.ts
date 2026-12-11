@@ -6,9 +6,9 @@ export const PI_ENV = {
   session: 'ATC_PI_SESSION',
   turn: 'ATC_PI_TURN',
   token: 'ATC_PI_TOKEN',
-  bridge: 'ATC_PI_BRIDGE',
 
-  // The entry's apiKeyHelper, which the host runs on the local target, the daemon's own machine.
+  // The entry's apiKeyHelper, which the host runs only on the local target, the daemon's own
+  // machine, where the helper's command is; a remote turn takes its broker's credential.
   keyHelper: 'ATC_PI_KEY_HELPER',
 } as const;
 

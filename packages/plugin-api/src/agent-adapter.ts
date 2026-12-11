@@ -221,9 +221,6 @@ export interface TurnRequest {
   // The session's previous turn's failure; null after a result, a done turn, or none.
   readonly previousFailure: TurnFailure | null;
 
-  // The session bridge's path on the host the turn runs on.
-  readonly bridgeSocket: string;
-
   readonly cwd: string;
 
   // The session's own folder on the turn's host. The daemon writes the plan's files into it, and
@@ -305,8 +302,8 @@ export interface HeadlessCapability {
   // A reader per turn, since it keeps what the turn's earlier lines said.
   readonly createTurnReader: (request: TurnRequest) => TurnReader;
 
-  // true when the turn's process reaches the daemon over the session bridge, as a pi host does for
-  // its store.
+  // true when the turn's process is atc's own and reaches the daemon over the session bridge, as a
+  // pi host does for its store, so a remote host gets atc in its guest.
   readonly usesBridge?: boolean;
 }
 

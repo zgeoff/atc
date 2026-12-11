@@ -1645,6 +1645,52 @@ test("it starts a turn's process that relays hooks with the session's guest repo
   });
 });
 
+test("it starts a turn's process that relays nothing with no guest reporter socket", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await provider.prepareHost({ host: 's1', daemonID: 'd1' });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const lines: string[] = [];
+
+  const turn = provider.startProcess({
+    host: 's1',
+    bin: 'sh',
+    args: ['-c', 'echo "socket=$ATC_SOCKET"'],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+  });
+
+  turn.onLine((line) => {
+    lines.push(line);
+  });
+
+  const exit = await turn.exited;
+
+  expect({
+    exit,
+    lines,
+    reverse: ctx.port.calls.filter((call) => call.startsWith('reverse ')),
+  }).toStrictEqual({
+    exit: { exitCode: 0 },
+    lines: ['socket='],
+    reverse: [],
+  });
+});
+
 test('it ends a turn killed while the guest reporter socket is still opening', async () => {
   const ctx = setupTest();
   const listening = Promise.withResolvers<void>();

@@ -26,8 +26,6 @@ test("it runs the pi host under atc's own command, with the turn's identity in i
       session: toSessionID('s_notes'),
       turn: 3,
       turnToken: 'token-3',
-      bridgeSocket: '/run/atc/reporter.sock',
-      cwd: '/work/notes',
       model: 'anthropic/claude-opus-5-5',
       effort: 'high',
       prompt: 'Count the notes.',
@@ -43,12 +41,10 @@ test("it runs the pi host under atc's own command, with the turn's identity in i
       ATC_PI_SESSION: 's_notes',
       ATC_PI_TURN: '3',
       ATC_PI_TOKEN: 'token-3',
-      ATC_PI_BRIDGE: '/run/atc/reporter.sock',
       ATC_PI_KEY_HELPER: '~/.local/bin/claude-token',
     },
     stdin: `${JSON.stringify({
       prompt: 'Count the notes.',
-      cwd: '/work/notes',
       model: 'anthropic/claude-opus-5-5',
       thinking: 'high',
       tools: ['read', 'write', 'edit', 'bash'],
@@ -58,6 +54,55 @@ test("it runs the pi host under atc's own command, with the turn's identity in i
     })}\n`,
     files: {},
   });
+});
+
+test("it runs the pi host under the guest's atc on a remote target, with the broker's placeholders in place of the key helper", () => {
+  const ctx = setupTest();
+
+  const plan = ctx.planTurn(
+    buildMockTurnRequest({
+      session: toSessionID('s_notes'),
+      turn: 3,
+      turnToken: 'token-3',
+      model: 'anthropic/claude-opus-5-5',
+      guest: {
+        atc: '/scratch/atc/bin/atc',
+        directory: '/scratch/atc/sessions/s_notes',
+        auth: {
+          revision: 1,
+          env: { ANTHROPIC_OAUTH_TOKEN: 'sk-ant-oat01-broker-placeholder' },
+          profileEnv: { NOTES_REGION: 'eu' },
+        },
+      },
+    }),
+    '~/.local/bin/claude-token',
+  );
+
+  expect({ bin: plan.bin, args: plan.args, env: plan.env }).toStrictEqual({
+    bin: '/scratch/atc/bin/atc',
+    args: ['pi-host', 'notes'],
+    env: {
+      PI_LOG: 'debug',
+      NOTES_REGION: 'eu',
+      ANTHROPIC_OAUTH_TOKEN: 'sk-ant-oat01-broker-placeholder',
+      ATC_PI_SESSION: 's_notes',
+      ATC_PI_TURN: '3',
+      ATC_PI_TOKEN: 'token-3',
+    },
+  });
+});
+
+test('it refuses a remote turn whose guest has no atc', () => {
+  const ctx = setupTest();
+
+  expect(() =>
+    ctx.planTurn(
+      buildMockTurnRequest({
+        model: 'anthropic/claude-opus-5-5',
+        guest: { atc: null, directory: '/scratch/atc/sessions/s_notes' },
+      }),
+    ),
+  ).toThrow(expect.objectContaining({ code: 'unsupported_operation' }));
 });
 
 test('it asks the host to abort the run a stopped turn left', () => {
