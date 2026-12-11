@@ -15,6 +15,7 @@ import {
   fauxToolCall,
 } from '@earendil-works/pi-ai/providers/faux';
 import { NodeExecutionEnv } from '@earendil-works/pi-durable/env/node';
+import { isRecord } from '@zgeoff/std';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createFrameDecoder } from '../frames/create-frame-decoder';
@@ -25,39 +26,66 @@ import type { PiTurnInput, PiTurnLine } from '../types';
 import { buildPiModels } from './build-pi-models';
 import { runPiTurn } from './run-pi-turn';
 
+type CommitCutPoint = 'request' | 'answer';
+
 async function setupTest() {
   const directory = createTempDir('atc-pi-turn-');
   const bridgeSocket = join(directory.path, 'bridge.sock');
   const store = createPiSessionStore({ stateDir: directory.path, idleMs: 60_000 });
   const current = { turn: 1, token: 'token-1' };
 
-  // Counts down the commit answers the store writes; the one that reaches zero never reaches the
-  // host, whose connection closes in its place.
-  const cut = { commitsLeft: 0 };
+  // Counts down the commits; at the one that reaches zero, the connection closes in place of the
+  // host's request reaching the store, or of the store's answer reaching the host.
+  const cut: { commitsLeft: number; point: CommitCutPoint } = { commitsLeft: 0, point: 'answer' };
+
+  const isCutCommit = (point: CommitCutPoint): boolean => {
+    if (cut.point !== point || cut.commitsLeft === 0) {
+      return false;
+    }
+
+    cut.commitsLeft -= 1;
+
+    return cut.commitsLeft === 0;
+  };
 
   const cuttingStore: SessionStore = {
     ...store,
     openConnection: (firstLine, relay, turns) => {
-      const decoder = createFrameDecoder();
+      const requests = createFrameDecoder();
+      const answers = createFrameDecoder();
 
       return store.openConnection(
         firstLine,
         {
           ...relay,
+          onLine: (listener) => {
+            relay.onLine((line) => {
+              const reading = requests.readPart(line);
+
+              const isCommitRequest =
+                reading.kind === 'frame' &&
+                isRecord(reading.value) &&
+                reading.value['method'] === 'commit';
+
+              if (isCommitRequest && isCutCommit('request')) {
+                relay.close();
+
+                return;
+              }
+
+              listener(line);
+            });
+          },
           writeLine: (line) => {
-            const reading = decoder.readPart(line);
+            const reading = answers.readPart(line);
 
             const isCommitAnswer =
               reading.kind === 'frame' && JSON.stringify(reading.value).includes('"receipts"');
 
-            if (isCommitAnswer && cut.commitsLeft > 0) {
-              cut.commitsLeft -= 1;
+            if (isCommitAnswer && isCutCommit('answer')) {
+              relay.close();
 
-              if (cut.commitsLeft === 0) {
-                relay.close();
-
-                return Promise.resolve();
-              }
+              return Promise.resolve();
             }
 
             return relay.writeLine(line);
@@ -95,9 +123,11 @@ async function setupTest() {
     directory: directory.path,
     answerLastPrompt,
     dropConnections: bridge.dropConnections,
-    cutCommitAnswer: (number: number) => {
+    cutCommit: (number: number, point: CommitCutPoint) => {
       cut.commitsLeft = number;
+      cut.point = point;
     },
+    readTranscript: () => store.readTranscript(toSessionID('s_pi')),
     runTurn: async (
       turn: number,
       responses: FauxResponseStep[],
@@ -405,14 +435,26 @@ test('it aborts the run a stopped turn left, so the next turn answers only its o
   });
 });
 
-test.each([1, 2, 3, 4])(
-  'it carries on after commit answer %i never reached the host',
-  async (commit) => {
+// A kill of the daemon or the host inside a commit closes the connection between the commit's
+// request and its answer, before or after the store ran it. The store keeps each stored message
+// whole, and the cut turn's exchange whole or not at all.
+test.each([
+  [1, 'request', []],
+  [1, 'answer', []],
+  [2, 'request', []],
+  [2, 'answer', []],
+  [3, 'request', []],
+  [3, 'answer', ['Write the notes.', 'Answered: Write the notes.']],
+  [4, 'request', ['Write the notes.', 'Answered: Write the notes.']],
+  [4, 'answer', ['Write the notes.', 'Answered: Write the notes.']],
+] satisfies [number, CommitCutPoint, string[]][])(
+  'it carries on after the connection closed at commit %i before its %s passed, keeping %j of the cut turn',
+  async (commit, point, kept) => {
     const ctx = await setupTest();
 
     const answer = ctx.answerLastPrompt;
 
-    ctx.cutCommitAnswer(commit);
+    ctx.cutCommit(commit, point);
 
     const cut = await Promise.allSettled([
       ctx.runTurn(1, [answer, answer], { prompt: 'Write the notes.' }),
@@ -422,7 +464,13 @@ test.each([1, 2, 3, 4])(
       prompt: 'Count the lines of the notes.',
     });
 
-    expect({ cut: cut[0].status, end: lines.at(-1) }).toStrictEqual({
+    const rows = await ctx.readTranscript();
+
+    expect({
+      cut: cut[0].status,
+      end: lines.at(-1),
+      rows: rows.map((row) => ({ blocks: row.blocks, truncated: row.truncated })),
+    }).toStrictEqual({
       cut: 'rejected',
       end: {
         kind: 'end',
@@ -431,6 +479,11 @@ test.each([1, 2, 3, 4])(
           result: 'Answered: Count the lines of the notes.',
         }),
       },
+      rows: [
+        ...kept,
+        'Count the lines of the notes.',
+        'Answered: Count the lines of the notes.',
+      ].map((text) => ({ blocks: [{ type: 'text', text }], truncated: false })),
     });
   },
 );
