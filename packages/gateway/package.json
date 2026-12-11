@@ -1,6 +1,6 @@
 {
   "name": "@atc/gateway",
-  "version": "9.3.0",
+  "version": "10.0.0-rc",
   "private": true,
   "description": "The atc gateway's federation: the daemon registry, one connection per daemon, and the routing that rewrites ids and binds idempotency keys across daemons",
   "type": "module",

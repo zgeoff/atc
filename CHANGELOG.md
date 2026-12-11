@@ -1,5 +1,85 @@
 # Changelog
 
+## [10.0.0-rc](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.3.0...@zgeoff/atc@10.0.0-rc) (2026-12-11)
+
+### ⚠ BREAKING CHANGES
+
+- **adapters:** run pi sessions on the local target
+  ([#1586](https://github.com/zgeoff/atc/issues/1586))
+- **contract:** the published spawn params and agent listing gain the skills and permissionMode
+  options.
+- **daemon:** AgentAdapter's headlessRunner is replaced by the headless capability, and a headless
+  spawn needs a target whose provider can start a process.
+- **contract:** session.submit answers { turn? } and a turn queues behind a running one instead of
+  being refused busy.
+- **daemon:** end every headless turn once with a typed end
+  ([#1575](https://github.com/zgeoff/atc/issues/1575))
+- a client built on an earlier release cannot talk to this daemon, and an error body of the
+  gateway's /rpc route no longer holds a status field.
+
+### Features
+
+- **adapters:** read a pi session's transcript from its store
+  ([#1589](https://github.com/zgeoff/atc/issues/1589))
+  ([e708c15](https://github.com/zgeoff/atc/commit/e708c155489f36e8b5adb660b82aba45374401eb))
+- **adapters:** run headless turns on codex ([#1582](https://github.com/zgeoff/atc/issues/1582))
+  ([d4f267f](https://github.com/zgeoff/atc/commit/d4f267f1b20060c6c762d34a2d9168c54d381e2a))
+- **adapters:** run headless turns on grok ([#1583](https://github.com/zgeoff/atc/issues/1583))
+  ([09f0e0f](https://github.com/zgeoff/atc/commit/09f0e0f7f4a6619731796cb00933b76f4f63b1f5))
+- **adapters:** run pi sessions on the local target
+  ([#1586](https://github.com/zgeoff/atc/issues/1586))
+  ([d376c34](https://github.com/zgeoff/atc/commit/d376c34ca9c2d1176b8201af859fe842fd749dc3))
+- **contract:** give sessions skills, a permission mode, model, effort
+  ([#1584](https://github.com/zgeoff/atc/issues/1584))
+  ([b62d60c](https://github.com/zgeoff/atc/commit/b62d60cf61bbe80922c24e89ed82b839a1a6129a))
+- **contract:** spawn headless sessions and follow their turns
+  ([#1578](https://github.com/zgeoff/atc/issues/1578))
+  ([00ef67a](https://github.com/zgeoff/atc/commit/00ef67ac1b8d216b42e1d7454bac0ace3a6fb546))
+- **daemon:** end every headless turn once with a typed end
+  ([#1575](https://github.com/zgeoff/atc/issues/1575))
+  ([c1d78a9](https://github.com/zgeoff/atc/commit/c1d78a9482bad8da87dd4a9fc96bafa8fd9f37eb))
+- **daemon:** run headless turns through the harness adapter
+  ([#1579](https://github.com/zgeoff/atc/issues/1579))
+  ([4f5e383](https://github.com/zgeoff/atc/commit/4f5e38353962e3480181a84d43b6a9f275a7851b))
+- **daemon:** serve a pi session's store over an imp's session bridge
+  ([#1590](https://github.com/zgeoff/atc/issues/1590))
+  ([3b023fc](https://github.com/zgeoff/atc/commit/3b023fcc03f1edacce0084b1d7af06cdb9ec4d34))
+- **execution:** run headless turns on imp targets
+  ([#1581](https://github.com/zgeoff/atc/issues/1581))
+  ([40cd003](https://github.com/zgeoff/atc/commit/40cd003a9f775b405ff79fa50bdc2b3207501353))
+- move to orpc 2.0 ([#1566](https://github.com/zgeoff/atc/issues/1566))
+  ([7c4c976](https://github.com/zgeoff/atc/commit/7c4c976749c0a9e1ac7965fd898465070d2488b5))
+- **release:** cut release candidates of the pending atc major
+  ([#1593](https://github.com/zgeoff/atc/issues/1593))
+  ([ac007b2](https://github.com/zgeoff/atc/commit/ac007b288b7c17598e361729b7dd3c621c41728f))
+- **release:** release the gateway at atc's version
+  ([#1594](https://github.com/zgeoff/atc/issues/1594))
+  ([71191cc](https://github.com/zgeoff/atc/commit/71191cc7bbde94bfbfd28bb3f5f8124c5f3defad))
+- **scripts:** add bun run try for a branch build with your config
+  ([#1585](https://github.com/zgeoff/atc/issues/1585))
+  ([d074122](https://github.com/zgeoff/atc/commit/d074122fb346ed17e7e545bd5e7c44dcacec9cf1))
+- **sources:** accept glob patterns in the dirs source's roots
+  ([#1573](https://github.com/zgeoff/atc/issues/1573))
+  ([8a9632f](https://github.com/zgeoff/atc/commit/8a9632f9c9f4cfd3ac8b2529efe451dbc10e1a78))
+- **tui:** move the caret in picker fields and tab-complete dirs
+  ([#1571](https://github.com/zgeoff/atc/issues/1571))
+  ([bc3cabe](https://github.com/zgeoff/atc/commit/bc3cabef8eee4f529c300c1613395331db9e4aa5))
+- **verify:** describe each feature as a map, on the new wringer
+  ([#1576](https://github.com/zgeoff/atc/issues/1576))
+  ([00439a3](https://github.com/zgeoff/atc/commit/00439a33da80672b32f38226e89d0d6a52840d53))
+
+### Bug Fixes
+
+- **review:** drop the duplicate project-testing rule
+  ([#1553](https://github.com/zgeoff/atc/issues/1553))
+  ([f41e5d2](https://github.com/zgeoff/atc/commit/f41e5d223fa854ab735b544cc3af40eb54f10a35))
+- **tui:** keep completion rows on screen and complete at once on tab
+  ([#1577](https://github.com/zgeoff/atc/issues/1577))
+  ([d8eddf0](https://github.com/zgeoff/atc/commit/d8eddf03681a9c21ebca8ebc4271bedb4999f421))
+- **tui:** scroll the picker input only when the caret leaves the box
+  ([#1591](https://github.com/zgeoff/atc/issues/1591))
+  ([36aa471](https://github.com/zgeoff/atc/commit/36aa4719d8a92b47cbeb78d0f886de0c86328010))
+
 ## [9.3.0](https://github.com/zgeoff/atc/compare/@zgeoff/atc@9.2.1...@zgeoff/atc@9.3.0) (2026-12-05)
 
 ### Features
