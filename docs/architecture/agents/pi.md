@@ -41,8 +41,8 @@ The host submits each prompt with the request ID `<session>:<turn>`. pi-durable 
 submission for a second admission of the same request ID, so a host that runs twice for one turn
 never answers its prompt twice. Before it submits, the host calls `resume()`, which carries on any
 run that a lost turn left, so the next turn finishes the cut work and then answers its own prompt.
-When the previous turn ended `stopped`, the host aborts that turn's run first, so a stop never
-resumes, unless the daemon restarted since the stop ([turn ends](#turn-ends)).
+When the previous turn ended `stopped`, the host aborts that turn's run first, so a stopped run
+never resumes, unless the daemon restarted since the stop ([turn ends](#turn-ends)).
 
 A host that loses its storage connection, or whose hello the server refuses, prints no `end` and
 exits 1, and the daemon ends the turn `process_lost`. The host never ends such a turn itself,
@@ -63,8 +63,8 @@ On an imp target, the session takes the broker's credential for the entry's `aut
 no key helper. The adapter sets each profile's variable to a placeholder, which the broker replaces
 on the wire: `ANTHROPIC_OAUTH_TOKEN` for an Anthropic bearer profile, whose placeholder starts with
 the subscription token prefix so that pi-ai takes its OAuth path, `ANTHROPIC_API_KEY` for an
-Anthropic `x-api-key` profile, and `OPENAI_API_KEY` for an OpenAI profile. atc refuses an entry with
-`auth` and no `apiKeyHelper` on the local target, which reaches no broker, with
+Anthropic `x-api-key` profile, and `OPENAI_API_KEY` for an OpenAI profile. The local target reaches
+no broker, so atc refuses an entry with `auth` and no `apiKeyHelper` there, with
 `auth_target_unsupported`.
 
 ## Tools and the permission mode
@@ -124,22 +124,22 @@ The host reaches its store over the session bridge. On the local target the brid
 reporter socket. On an imp target it is the guest's socket that impd forwards to the daemon for the
 turn's process ([the session bridge](../execution/imp-provider.md#the-session-bridge)). Both route
 each connection by its first line, so a connection whose first line is the storage hello reaches the
-storage server. The store therefore stays whole through the imp's sleep, wake, cold boot and
-destroy, and a turn on a new imp opens the same conversation.
+storage server. The store never leaves the daemon's machine, so it stays whole through the imp's
+sleep, wake, cold boot and destroy, and a turn on a new imp opens the same conversation.
 
-The daemon closes a storage connection once the host has sent its last line, so an imp's bridge
-frees it when the host exits. After the hello, each line is one part of a frame: a slice of a
-structured clone value in base64, cut short enough to pass the relay's line limit. A frame can be
-any number of parts. Structured clone keeps `undefined`, bigints and byte arrays, which pi-durable's
-records hold and JSON loses.
+The daemon closes a storage connection once the host has sent its last line, so impd frees the
+forwarded connection when the host exits. After the hello, each line is one part of a frame: a slice
+of a structured clone value in base64, cut short enough to pass the relay's line limit. A frame can
+be any number of parts. Structured clone keeps `undefined`, bigints and byte arrays, which
+pi-durable's records hold and JSON loses.
 
 The daemon mints a token for each turn and passes it only in that turn's process environment. The
 storage server serves a connection only while its hello's turn number and token match the session's
 running turn, and checks again before each call. Any other hello gets `pi-storage-refused` with
 `stale_turn`, and the daemon closes the connection. The daemon drops the token when it records the
-turn's end, before the process is gone. A host that outlived its turn therefore reaches no store:
-pi-durable commits a tool call's intent before the tool runs, and that commit fails on the closed
-connection. A second connection with the current token closes the first.
+turn's end, before the process is gone. A host that outlived its turn therefore reaches no store and
+starts no tool, because pi-durable commits a tool call's intent before the tool runs, and that
+commit fails on the closed connection. A second connection with the current token closes the first.
 
 The storage server answers only the methods of pi-durable's `Storage` interface, and answers any
 other name with an error. A `close` from the host ends the connection, and leaves the store open. A
@@ -151,13 +151,14 @@ the store must read one record format.
 
 ## Turn ends
 
-| What ends the turn                   | The turn's end                                              |
-| ------------------------------------ | ----------------------------------------------------------- |
-| the submission settles `done`        | `result`, with the answer and, with a schema, the outcome   |
-| the submission settles `unanswered`  | `failed` with `agent_error`, and pi's failure in `detail`   |
-| the host exits unasked with no `end` | `failed` with `process_lost`; the next turn resumes the run |
-| a daemon restart                     | `failed` with `process_lost`; the next turn resumes the run |
-| a stop or a kill                     | `failed` with `stopped`                                     |
+| What ends the turn                   | The turn's end                                                  |
+| ------------------------------------ | --------------------------------------------------------------- |
+| the submission settles `done`        | `result`, with the answer, and the outcome when it has a schema |
+| the submission settles `unanswered`  | `failed` with `agent_error`, and pi's failure in `detail`       |
+| the host exits unasked with no `end` | `failed` with `process_lost`; the next turn resumes the run     |
+| a daemon restart                     | `failed` with `process_lost`; the next turn resumes the run     |
+| a stop or a kill                     | `failed` with `stopped`                                         |
 
-The daemon keeps the failure of the session's last turn in memory, so the turn after a daemon
-restart resumes whatever run the store holds, a stopped run included.
+The daemon keeps the failure of the session's last turn only in memory. After a daemon restart it no
+longer knows that the last turn stopped, so the next turn resumes whatever run the store holds, a
+stopped run included.

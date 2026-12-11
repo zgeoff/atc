@@ -117,23 +117,23 @@ a hook line for another session with `forbidden`, and closes the connection. A h
 holds an agent session id which a session on another host holds, live or only in the fleet, leaves
 the session's own id in place, so a conversation never moves to another host's session.
 
-The daemon reads the first line of each connection to pick its dialect. A session store's hello,
-such as a pi host's, hands the connection to that store, which checks the turn and token the hello
-carries ([the storage server](../agents/pi.md#the-storage-server)). The daemon closes a store's
-connection once the guest has written its last line. A client-protocol message opens a client
-connection for a session whose spawn granted it atc access, and the daemon serves that connection
-with the session's access alone ([principals](../protocol/principals.md#a-sessions-atc-access)). For
-any other session, the daemon closes such a connection unanswered. Every other first line opens the
-bridge.
+The daemon reads the first line of each connection to pick its dialect. It hands a connection whose
+first line is a session store's hello, such as a pi host's, to that store, which checks the turn and
+token the hello carries ([the storage server](../agents/pi.md#the-storage-server)). The daemon
+closes a store's connection once the guest has written its last line. A client-protocol message
+opens a client connection for a session whose spawn granted it atc access, and the daemon serves
+that connection with the session's access alone
+([principals](../protocol/principals.md#a-sessions-atc-access)). For any other session, the daemon
+closes such a connection unanswered. Every other first line opens the bridge.
 
 Each harness start or attach binds its bridge to the session, its target and identity, its host and
-a new epoch. Every bridge line checks that binding against the live session first and fails closed
-with `stale_binding` once the session is gone, has moved, or has started or attached again, so an
-old harness can never report as a new one. A store's connection checks its turn and token instead.
-The binding holds no secret: reaching the socket inside the imp is the proof. One imp is one trust
-domain, so a sub-session in its parent's imp can reach the parent's socket too. The per-session
-socket and binding stop accidental crossings between sessions, never a hostile process inside the
-same imp.
+a new epoch. Before each bridge line, the daemon checks that binding against the live session, and
+fails the line closed with `stale_binding` once the session is gone, has moved, or has started or
+attached again, so an old harness can never report as a new one. On a store's connection, the store
+checks the turn and token instead. The binding holds no secret: reaching the socket inside the imp
+is the proof. One imp is one trust domain, so a sub-session in its parent's imp can reach the
+parent's socket too. The per-session socket and binding stop accidental crossings between sessions,
+never a hostile process inside the same imp.
 
 Every hook report and note opens a connection of its own, so the bridge closes each connection once
 the guest has written its last line and the bridge has answered the lines before it. impd keeps a
