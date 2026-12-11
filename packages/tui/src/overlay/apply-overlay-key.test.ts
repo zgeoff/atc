@@ -47,7 +47,8 @@ function setupTest() {
   const overlay = createOverlayScreen({
     mirror,
     bootMetadata: { labels: { claude: 'Claude' }, models: {} },
-    readConfig: () => parseConfig(buildStubHarnessPlugins(), { keymap: 'standard' }),
+    readConfig: () => parseConfig(buildStubHarnessPlugins(), {}),
+    keymap: 'standard',
     links,
     findFocusedKey: () => null,
     getMode: () => 'overlay',

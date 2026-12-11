@@ -3,6 +3,7 @@ import { applyNormalCommand } from './apply-normal-command';
 import { getCharAfter, getCharBefore, getWordAfter, getWordBefore } from './get-char-before';
 import type { TextAction } from './key-plan';
 import { leaveInsertMode } from './leave-insert-mode';
+import type { NormalCommand } from './normal-command';
 import { readVimState } from './read-vim-state';
 import type { InsertVisit, TextField } from './text-field';
 
@@ -91,7 +92,12 @@ function trackTyped(
   }
 
   // A caret move or a bulk delete cuts the typed text off from the caret, so what `.` types again
-  // starts anew, as vim starts a new insert after an arrow key.
+  // starts anew, as vim starts a new insert after an arrow key. The arrow also drops the count, so
+  // `3ix<Left>` types no extra copies.
+  if (isCaretMove(action)) {
+    return { ...visit, command: dropInsertCount(visit.command), typed: '' };
+  }
+
   if (action.type !== 'delete-char-before') {
     return { ...visit, typed: '' };
   }
@@ -103,4 +109,17 @@ function trackTyped(
   }
 
   return visit;
+}
+
+function isCaretMove(action: TextAction): boolean {
+  return (
+    action.type === 'caret-char-left' ||
+    action.type === 'caret-char-right' ||
+    action.type === 'caret-word-left' ||
+    action.type === 'caret-word-right'
+  );
+}
+
+function dropInsertCount(command: NormalCommand | null): NormalCommand | null {
+  return command?.kind === 'insert' ? { ...command, count: 1 } : command;
 }

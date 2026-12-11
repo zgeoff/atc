@@ -281,6 +281,8 @@ test.each<[string, string, string]>([
   ['<esc>02x3.', 'abcdefgh', 'fgh'],
   ['<esc>03iZ<esc>', 'abc', 'ZZZabc'],
   ['<esc>03ixy<esc>', 'abc', 'xyxyxyabc'],
+  ['<esc>03iXY<left>Z<esc>', 'abc', 'XZYabc'],
+  ['<esc>03iXY<a-left>Z<esc>', 'abc', 'ZXYabc'],
   ['<esc>02iZ<esc>w.', 'a b', 'ZZa ZZb'],
   ['<esc>0iXYZ<c-u>Q<esc>.', 'a', 'QQ'],
   ['<esc>0iXY<left>Z<esc>.', 'a', 'XZZYa'],
@@ -515,10 +517,19 @@ test('it reads the keys after an esc in the same chunk as typed keys', () => {
   expect(result).toStrictEqual(['bc', 'normal']);
 });
 
-test('it keeps a counted paste inside the size limit of a field', () => {
-  const ctx = setupTest();
-  const big = 'x'.repeat(1000);
-  const field = ctx.run(big, '<esc>0yy1000p1000p').field;
+test.each<[number, string, number]>([
+  [1000, '<esc>0yy1000p', 100_000],
+  [1000, '<esc>0yy1000p1000p', 100_000],
+  [1000, '<esc>0yy1000p0yy1000p', 100_000],
+  [99_999, '<esc>0yyp', 99_999],
+  [99_998, '<esc>03iZ<esc>', 100_000],
+  [99_999, '<esc>03iZ<esc>', 100_000],
+])(
+  'it stops the copies at the 100,000-character limit for a field of %i chars after %j',
+  (length, script, expected) => {
+    const ctx = setupTest();
+    const field = ctx.run('x'.repeat(length), script).field;
 
-  expect(field.value.length).toBeLessThanOrEqual(100_000 + big.length);
-});
+    expect(field.value.length).toBe(expected);
+  },
+);

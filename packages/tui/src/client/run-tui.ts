@@ -80,6 +80,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
 
   const stdout = process.stdout;
   const leader = host.readConfig().leader;
+  const keymap = host.readConfig().keymap;
   const isShowingSession = () => isOverSession(getMode(), findRestartConsent(), findFocused());
   const isSessionFocused = (): boolean => getMode() === 'attached' && findRestartConsent() === null;
 
@@ -127,15 +128,11 @@ export async function runTUI(host: TUIHost): Promise<void> {
     sendSessionReply: (key, bytes) => {
       void sendInput(key, bytes);
     },
-    onStatusReports: () => {
-      scheduleStatus();
-    },
+    onStatusReports: () => scheduleStatus(),
   });
 
   const statusReporter = createStatusReporter({
-    write: (chunk) => {
-      stdout.write(chunk);
-    },
+    write: (chunk) => void stdout.write(chunk),
     isSupported: () => screen.hasStatusReports(),
     readSessions: () => mirror.sessions,
   });
@@ -327,7 +324,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     cwd: process.cwd(),
     home: resolveHomeDir(),
     readConfig: host.readConfig,
-    keymap: host.readConfig().keymap,
+    keymap,
     onDropAnswer: (kind) => {
       host.logEvent(`dropped ${kind} answer`);
     },
@@ -358,6 +355,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     mirror,
     bootMetadata: resolveAgentMetadata(host.readConfig(), {}),
     readConfig: host.readConfig,
+    keymap,
     links,
     findFocusedKey,
     getMode,
@@ -388,7 +386,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     actions,
     links,
     isLeaderKey,
-    keymap: overlay.keymap,
+    keymap,
     showBase,
     scheduleStatus,
   });

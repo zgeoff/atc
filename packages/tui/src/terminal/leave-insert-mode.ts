@@ -41,7 +41,7 @@ function repeatTyped(field: TextField): TextField {
   }
 
   const copies = fitRepeat(field.value.length - visit.typed.length, visit.typed, command.count);
-  const extra = visit.typed.repeat(copies - 1);
+  const extra = visit.typed.repeat(Math.max(0, copies - 1));
 
   return {
     ...field,

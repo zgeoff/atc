@@ -14,12 +14,12 @@ export function applyPaste(
 ): TextField {
   const value = field.value;
   const caret = field.caret;
+  const text = idle.register.repeat(fitRepeat(value.length, idle.register, command.count));
 
-  if (idle.register === '') {
+  if (text === '') {
     return settleField(field, idle, value, caret);
   }
 
-  const text = idle.register.repeat(fitRepeat(value.length, idle.register, command.count));
   const position = command.before || value === '' ? caret : getCharAfter(value, caret);
 
   return commitChange(

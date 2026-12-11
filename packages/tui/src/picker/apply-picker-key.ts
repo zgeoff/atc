@@ -1,7 +1,7 @@
 import { isPathInput } from '@atc/core';
 import { match } from 'ts-pattern';
 import { getPickerInputWidth } from '../terminal/draw-picker';
-import { KEY, buildTextField, planTextEdit, toTextField } from '../terminal/key';
+import { KEY, buildTextField, planTextEdit, splitVimKeys, toTextField } from '../terminal/key';
 import type { TextEdit } from '../terminal/key';
 import { PICKER_HALF_WINDOW_ROWS } from '../terminal/picker-window-rows';
 import { splitKeys } from '../terminal/split-keys';
@@ -24,14 +24,15 @@ import { applyAgentSubmit } from './open-agent-menu';
 import { quitFlow, refreshListings, renderFlow } from './open-list';
 import type { PickerContext, PickerFlow } from './picker-flow';
 
-// Keys typed fast arrive as one chunk. A tab inside it still completes, after the keys before it
-// and before the keys after it. Under the vim keymap, each key of normal mode and each esc takes
-// effect before the next key, since one of them can move the selection or change the mode.
+// Keys typed fast arrive as one chunk, and a tab inside it completes between its neighbours. Under
+// the vim keymap only characters typed in insert mode share a run, since any other key can move
+// the selection, change the mode or submit the step.
 export function applyPickerKey(flow: PickerFlow, buf: Buffer) {
   let run: Buffer[] = [];
+  const keys = flow.ctx.keymap === 'vim' ? splitVimKeys(buf) : splitKeys(buf);
 
-  for (const key of splitKeys(buf)) {
-    if (!isTab(key) && !isModeKey(flow.ctx, key)) {
+  for (const key of keys) {
+    if (!isTab(key) && !isAloneKey(flow.ctx, key)) {
       run.push(key);
       continue;
     }
@@ -54,12 +55,14 @@ function isTab(buf: Buffer): boolean {
   return buf.length === 1 && buf[0] === KEY.tab;
 }
 
-function isModeKey(ctx: PickerContext, buf: Buffer): boolean {
-  return ctx.keymap === 'vim' && (isEscape(buf) || ctx.input.vim?.mode === 'normal');
+function isAloneKey(ctx: PickerContext, buf: Buffer): boolean {
+  return ctx.keymap === 'vim' && (ctx.input.vim?.mode === 'normal' || !isTypedCharacter(buf));
 }
 
-function isEscape(buf: Buffer): boolean {
-  return buf.length === 1 && buf[0] === KEY.esc;
+function isTypedCharacter(buf: Buffer): boolean {
+  const [first] = buf;
+
+  return first !== undefined && first >= 0x20 && first !== 0x7f;
 }
 
 function applyPickerChunk(flow: PickerFlow, buf: Buffer) {
@@ -134,6 +137,10 @@ function applyPickerChunk(flow: PickerFlow, buf: Buffer) {
   }
 
   applyEdit(flow, edit);
+}
+
+function isEscape(buf: Buffer): boolean {
+  return buf.length === 1 && buf[0] === KEY.esc;
 }
 
 function isWaiting(ctx: PickerContext): boolean {

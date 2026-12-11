@@ -51,7 +51,9 @@ modes. A key that names no command does nothing.
 
 Normal mode takes a count before most keys, so `3w` moves three words and `2dw` deletes two. A count
 may also come after an operator: `d3w`. A count before `i`, `a`, `I` or `A` types the text you enter
-that many times, and a count before `.` replaces the count of the change it repeats.
+that many times, unless you move the caret with an arrow key before `Esc`. A count before `.`
+replaces the count of the change it repeats. A counted insert or a paste adds whole copies only
+while the field stays within 100,000 characters.
 
 | Keys                      | Action                                                                  |
 | ------------------------- | ----------------------------------------------------------------------- |

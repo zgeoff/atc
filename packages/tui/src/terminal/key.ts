@@ -72,7 +72,7 @@ export function planTextEdit(
   const drawn = planInputScroll(field.value, field.caret, field.scroll, opts.width);
   const start: TextField = { ...field, scroll: drawn };
   let current = start;
-  const raws = splitKeys(buf).flatMap((raw) => (opts.keymap === 'vim' ? splitEscape(raw) : [raw]));
+  const raws = opts.keymap === 'vim' ? splitVimKeys(buf) : splitKeys(buf);
 
   for (const raw of raws) {
     const key = readKey(raw, opts.isLeaderKey);
@@ -113,6 +113,11 @@ export function planTextEdit(
   }
 
   return { kind: 'input', ...current };
+}
+
+// The key presses of a chunk as the vim keymap reads them.
+export function splitVimKeys(buf: Buffer): Buffer[] {
+  return splitKeys(buf).flatMap((raw) => splitEscape(raw));
 }
 
 // Esc and the keys after it can arrive in one chunk, which a terminal sends for Alt with a letter.

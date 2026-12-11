@@ -24,6 +24,9 @@ export interface OverlayScreenDeps {
   readonly mirror: FleetMirror;
   readonly bootMetadata: AgentMetadata;
   readonly readConfig: () => Config;
+
+  // read once per client, as the leader is, so the picker and the overlay never disagree
+  readonly keymap: Keymap;
   readonly links: Pick<DaemonLinks, 'clientFor' | 'stateOf' | 'listDaemons'>;
   readonly findFocusedKey: () => SessionKey | null;
   readonly getMode: () => ClientMode;
@@ -201,7 +204,7 @@ export function createOverlayScreen(deps: OverlayScreenDeps): OverlayScreen {
     agentLabels: deps.bootMetadata.labels,
     remoteAgents: new Map<string, AgentMetadata>(),
 
-    keymap: deps.readConfig().keymap,
+    keymap: deps.keymap,
 
     listVisible: () => deps.mirror.sessions.filter((session) => isShown(session.daemon)),
 
