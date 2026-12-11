@@ -91,7 +91,7 @@ and the gateway keeps its plain releases. Merge the release PR to ship that cand
 [Cutting a release](#cutting-a-release). The release run ships it like any atc release, with the
 candidate's binaries and npm packages, and moves no `latest`:
 
-- npm gets `@atcx/contract` and `@atcx/client` under the `next` dist-tag.
+- The run publishes `@atcx/contract` and `@atcx/client` under the `next` dist-tag.
 - GitHub marks the release as a prerelease. `install.sh` and the `latest-release` job read only full
   releases, so the install script keeps installing the last full release.
 - The `homebrew-formula` job skips a version with a hyphen, so the formula stays on the last full
