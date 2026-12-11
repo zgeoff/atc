@@ -8,6 +8,9 @@ export interface OutputProgress {
 
   // The text of the answer in flight that the turn printed so far.
   readonly streamed: string;
+
+  // true once the answer in flight left pi's live document without landing.
+  readonly isCleared: boolean;
 }
 
 interface OutputChunks {
@@ -26,7 +29,7 @@ const LIVE_SCHEMA = z.object({
 // flight, then the rest of each answer that landed, which ends its line. An answer whose text the
 // provider replaced as it ended prints whole on a line of its own.
 export function collectOutputChunks(
-  view: ConversationView,
+  view: Pick<ConversationView, 'entries' | 'docs'>,
   startEntry: EntryId | null,
   progress: OutputProgress,
 ): OutputChunks {
@@ -35,6 +38,7 @@ export function collectOutputChunks(
   const printed = new Set(progress.printed);
 
   let streamed = progress.streamed;
+  let isCleared = progress.isCleared;
 
   for (const entry of view.entries) {
     const isNew = startEntry === null || entry.id > startEntry;
@@ -52,6 +56,7 @@ export function collectOutputChunks(
       chunks.push(pickLandedChunk(text, streamed));
 
       streamed = '';
+      isCleared = false;
     }
   }
 
@@ -59,13 +64,28 @@ export function collectOutputChunks(
   const partial = live.success ? (live.data.generation?.message?.content ?? []) : [];
   const partialText = joinText(partial);
 
-  if (partialText.length > streamed.length && partialText.startsWith(streamed)) {
+  // A provider that drops its answer in flight and starts another streams the new one on a line of
+  // its own, even when the new one starts with the same words.
+  if (partialText === '') {
+    isCleared ||= streamed !== '';
+  } else if (
+    !isCleared &&
+    partialText.length > streamed.length &&
+    partialText.startsWith(streamed)
+  ) {
     chunks.push(partialText.slice(streamed.length));
 
     streamed = partialText;
+  } else if (isCleared || !streamed.startsWith(partialText)) {
+    const restarted = streamed === '' ? partialText : `\n${partialText}`;
+
+    chunks.push(restarted);
+
+    streamed = partialText;
+    isCleared = false;
   }
 
-  return { chunks, progress: { printed, streamed } };
+  return { chunks, progress: { printed, streamed, isCleared } };
 }
 
 const TEXT_PART_SCHEMA = z.object({ type: z.literal('text'), text: z.string() });

@@ -177,7 +177,7 @@ interface AnswerWatch {
 
 // Prints the turn's answers as they stream, each ending its line once it lands.
 function observeAnswers(watch: AnswerWatch): Promise<Observation<ConversationView>> {
-  let progress: OutputProgress = { printed: new Set(), streamed: '' };
+  let progress: OutputProgress = { printed: new Set(), streamed: '', isCleared: false };
 
   return watch.harness.observeConversation(
     watch.root.id,

@@ -14,6 +14,7 @@ test("it reads the host's start as the turn's agent session", () => {
 test.each([
   ['a streamed piece', 'The notes', 'The notes'],
   ["an answer's end", ' hold one line.\n', ' hold one line.\r\n'],
+  ['a line the model ended with CRLF', 'One.\r\nTwo.\n', 'One.\r\nTwo.\r\n'],
 ])("it reads %s as the session's output, with terminal line ends", (_label, text, output) => {
   const reader = createPiTurnReader();
 

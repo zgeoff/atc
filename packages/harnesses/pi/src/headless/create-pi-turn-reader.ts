@@ -25,7 +25,7 @@ export function createPiTurnReader(): TurnReader {
           { kind: 'started', agentSessionID: toAgentSessionID(started.conversation) },
         ])
         .with({ kind: 'output' }, (output) => [
-          { kind: 'output', text: output.text.replaceAll('\n', '\r\n') },
+          { kind: 'output', text: output.text.replaceAll(/\r?\n/gu, '\r\n') },
         ])
         .with({ kind: 'end' }, (ended) => [{ kind: 'end', end: ended.end }])
         .exhaustive();
