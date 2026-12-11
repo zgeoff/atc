@@ -1,1 +1,7 @@
-{}
+{
+  "GHSA-x3ff-w252-2g7j": {
+    "package": "@stablelib/ed25519",
+    "reason": "No patched release exists. It reaches atc only through the Anthropic SDK's webhook signature verifier, under the pi packages, and atc never verifies a webhook.",
+    "expires": "2027-01-10"
+  }
+}

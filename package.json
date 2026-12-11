@@ -92,7 +92,7 @@
     "start": "bun packages/app/src/cli.ts",
     "build:atc-bridge": "bun scripts/build-atc-bridge.ts && oxfmt packages/harnesses/claude/src/bridge/atc-bridge-files.ts && format-codemod --quiet packages/harnesses/claude/src/bridge/atc-bridge-files.ts",
     "build:binaries": "bash scripts/build-binaries.sh",
-    "audit": "bun audit",
+    "audit": "bun audit --ignore GHSA-x3ff-w252-2g7j",
     "check:bundle": "bun scripts/check-bundle.ts",
     "check:contract": "bun scripts/check-contract.ts",
     "check:contract-compat": "bun scripts/check-contract-compat.ts",
@@ -189,6 +189,9 @@
     "typescript": "catalog:",
     "yaml": "catalog:",
     "zod": "catalog:"
+  },
+  "overrides": {
+    "minimatch": "11.0.10"
   },
   "packageManager": "bun@1.4.4",
   "patchedDependencies": {
