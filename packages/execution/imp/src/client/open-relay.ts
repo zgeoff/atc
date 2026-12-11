@@ -17,6 +17,11 @@ export function openRelay(accept: RelayAccept): ImpRelayConnection {
   const closeListeners: (() => void)[] = [];
   const endListeners: (() => void)[] = [];
 
+  // Writes go out one after another, so the frames of two lines never interleave.
+  let writing: Promise<void> = Promise.resolve();
+  let pending = 0;
+  let closing = false;
+
   const relay = accept({
     onData: (data) => {
       for (const listener of dataListeners) {
@@ -46,15 +51,45 @@ export function openRelay(accept: RelayAccept): ImpRelayConnection {
       endListeners.push(listener);
     },
 
-    // A send past the relay's window still queues the bytes, so only the
-    // next write waits; a closed relay takes bytes and drops them.
     write: async (data) => {
-      if (!relay.send(data)) {
-        await relay.waitForRoom();
+      const previous = writing;
+
+      pending += 1;
+
+      writing = (async () => {
+        await previous;
+        await sendInFrames(relay, data);
+
+        pending -= 1;
+
+        if (pending === 0 && closing) {
+          relay.close();
+        }
+      })();
+
+      await writing;
+    },
+
+    // A close waits for the bytes already written, so a last answer reaches the guest.
+    close: () => {
+      if (pending === 0) {
+        relay.close();
+      } else {
+        closing = true;
       }
     },
-    close: () => {
-      relay.close();
-    },
   };
+}
+
+// impd's tunnel frame. impd closes a tunnel whose unacked bytes pass its window by more than one
+// frame, and the relay's send puts every byte on the wire at once, so each send is one frame.
+const FRAME_BYTES = 65_536;
+
+// A closed relay takes bytes and drops them.
+async function sendInFrames(relay: ReturnType<RelayAccept>, data: Uint8Array): Promise<void> {
+  for (let offset = 0; offset < data.byteLength; offset += FRAME_BYTES) {
+    await relay.waitForRoom();
+
+    relay.send(data.subarray(offset, offset + FRAME_BYTES));
+  }
 }
