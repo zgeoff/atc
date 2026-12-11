@@ -1,9 +1,9 @@
 # Agent Guidelines
 
 atc is a terminal control tower for coding-agent sessions (Claude Code, Grok Build, Codex CLI and
-pi): a daemon (`atc daemon`) hosts stock agent CLIs in PTYs, and thin TUI clients drive them over
-oRPC peer messages, one JSON message per line. `docs/README.md` indexes the docs, and
-`docs/architecture/overview.md` covers how the pieces fit.
+pi): a daemon (`atc daemon`) hosts stock agent CLIs in PTYs and runs headless turns, the only kind a
+pi session takes. Thin TUI clients drive them over oRPC peer messages, one JSON message per line.
+`docs/README.md` indexes the docs, and `docs/architecture/overview.md` covers how the pieces fit.
 
 ## Vision
 

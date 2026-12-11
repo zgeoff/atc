@@ -269,8 +269,8 @@ readonly readTranscript?: (session: SessionID) => Promise<readonly FullTranscrip
   as nixie's spike did.
 - **Assumed: a kill during a commit leaves the store whole.** pi-durable's commits are atomic SQLite
   transactions, and an unknown outcome reopens on the stored state. nixie's spikes didn't kill a
-  process inside a commit. Check it in part 1's tests by closing the connection between a commit's
-  request and its answer.
+  process inside a commit, and part 1's tests don't either. Before part 2, check it by closing the
+  connection between a commit's request and its answer.
 - **Assumed: one daemon serves the storage of several running turns without slowing them.** pi
   stores a streaming answer at most about once a second, and `bun:sqlite` writes on the daemon's
   main thread. nixie measured no load. Before part 2, run 10 `pi` turns at once and check the
@@ -281,10 +281,9 @@ readonly readTranscript?: (session: SessionID) => Promise<readonly FullTranscrip
   showed pi-ai's side, and nixie's spike sent live requests on a Claude token. Check with one run
   through an imp's broker before part 2 ships. When it fails, the `pi` entry takes an API key
   profile.
-- **Assumed: pi's tool parameters take a draft-07 JSON Schema as the outcome tool's parameters.**
-  pi-ai validates tool arguments against the tool's schema. Check with the outcome tool and a schema
-  that has a nested object, before part 1 ships. When it refuses one, convert the schema to
-  pi-schema in the host.
+- **Checked: pi's tool parameters take a draft-07 JSON Schema as the outcome tool's parameters.**
+  pi-ai validates tool arguments against the tool's schema, and the host's tests pass the outcome
+  tool a schema with a nested object.
 - **Assumed: the coding agent package's skill loader runs in the host.**
   `@earendil-works/pi-coding-agent` 1.8.0 exports `loadSkillsFromDir` and `formatSkillsForPrompt`,
   checked in the published package.
