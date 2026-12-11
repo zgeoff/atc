@@ -162,6 +162,29 @@ function setupTest() {
         },
       },
     ),
+
+    // An adapter that keeps its transcript in a store, for a session whose target is gone.
+    stored: readService(
+      buildStubLocalProvider(),
+      buildMockAgentAdapter({
+        logFiles: buildTestLogSpec(localHome),
+        readTranscript: () =>
+          Promise.resolve(
+            ['Write the notes.', 'The notes are written.', 'Count the notes.'].map((text) => ({
+              thread: 'main',
+              role: 'user' as const,
+              at: null,
+              blocks: [{ type: 'text' as const, text }],
+              truncated: false,
+            })),
+          ),
+      }),
+      {
+        requireExecution: () => {
+          throw new AtcError('target_unavailable', 'the target the session ran on is gone');
+        },
+      },
+    ),
     writeLogs: (folder: string) => {
       writeFileSync(join(folder, `${agent}.jsonl`), '{"text":"main one"}\n{"text":"main two"}\n');
       writeFileSync(join(folder, agent, 'notes', 'sub-1.jsonl'), '{"text":"sub one"}\n');
@@ -252,6 +275,62 @@ test('it continues a full read from its cursor', async () => {
     [{ type: 'text', text: 'main two' }],
     [{ type: 'text', text: 'sub one' }],
   ]);
+});
+
+test("it reads the transcript an adapter keeps in a store, with the session's target gone", async () => {
+  const ctx = setupTest();
+
+  ctx.writeLogs(ctx.localFolder);
+
+  const read = await ctx.stored.loadFullTranscript(ctx.session, 'owner', null, 50);
+
+  expect(read).toStrictEqual({
+    rows: [
+      {
+        thread: 'main',
+        role: 'user',
+        at: null,
+        blocks: [{ type: 'text', text: 'Write the notes.' }],
+        truncated: false,
+      },
+      {
+        thread: 'main',
+        role: 'user',
+        at: null,
+        blocks: [{ type: 'text', text: 'The notes are written.' }],
+        truncated: false,
+      },
+      {
+        thread: 'main',
+        role: 'user',
+        at: null,
+        blocks: [{ type: 'text', text: 'Count the notes.' }],
+        truncated: false,
+      },
+    ],
+    cursor: expect.any(String),
+    more: false,
+  });
+});
+
+test('it continues a read of a stored transcript from its cursor', async () => {
+  const ctx = setupTest();
+
+  const first = await ctx.stored.loadFullTranscript(ctx.session, 'owner', null, 2);
+
+  invariant(typeof first !== 'string', 'expected a page');
+
+  const second = await ctx.stored.loadFullTranscript(ctx.session, 'owner', first.cursor, 50);
+
+  invariant(typeof second !== 'string', 'expected a page');
+
+  expect({
+    first: first.more,
+    second: [second.rows.map((row) => row.blocks), second.more],
+  }).toStrictEqual({
+    first: true,
+    second: [[[{ type: 'text', text: 'Count the notes.' }]], false],
+  });
 });
 
 test('it refuses the cursor of a full read to another caller', async () => {
