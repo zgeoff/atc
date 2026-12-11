@@ -15,9 +15,21 @@ export interface CredentialBroker {
 
   readonly readSecrets: () => Promise<readonly BrokerSecret[]>;
 
+  // Rejects with `too_old`, naming the missing feature, when the broker would drop a grant's
+  // scope unread and grant every repo.
+  readonly verifyGrantScopes: () => Promise<void>;
+
   readonly readGrants: (hostName: string) => Promise<readonly string[]>;
 
-  readonly createGrant: (hostName: string, secret: string) => Promise<void>;
+  readonly readGrantDetails: (hostName: string) => Promise<readonly BrokerGrant[]>;
+
+  // A scope goes only with a github-app secret. Granting it again replaces the scope and clears
+  // any filter the grant held.
+  readonly createGrant: (
+    hostName: string,
+    secret: string,
+    scope?: BrokerGrantScope,
+  ) => Promise<void>;
 
   readonly removeGrant: (hostName: string, secret: string) => Promise<boolean>;
 
@@ -35,6 +47,18 @@ export interface BrokerIdentity {
   readonly hosts: readonly string[] | null;
 
   readonly grantable: readonly string[];
+}
+
+// The repos a grant of a github-app secret covers, by bare name in the installation's account.
+export interface BrokerGrantScope {
+  readonly kind: 'github-app';
+  readonly repositories: 'all' | readonly string[];
+}
+
+export interface BrokerGrant {
+  readonly secret: string;
+  readonly scope: BrokerGrantScope | null;
+  readonly isFiltered: boolean;
 }
 
 export interface BrokerSecret {

@@ -68,6 +68,55 @@ test("it reads a github profile into its secret reference alone, since the broke
   });
 });
 
+test.each([
+  [undefined, 'session'],
+  ['session', 'session'],
+  ['all', 'all'],
+] as const)(
+  'it reads a github-app profile with repos %p as one that grants %s',
+  (repos, granted) => {
+    expect(
+      collectAuthProfiles({
+        'github-build': { secret: 'gh-build', kind: 'github-app', repos },
+      }),
+    ).toStrictEqual({
+      profiles: new Map([
+        [
+          'github-build',
+          {
+            name: 'github-build',
+            secret: 'gh-build',
+            kind: 'github-app',
+            repos: granted,
+            env: {},
+            dependencies: [],
+          },
+        ],
+      ]),
+      errors: [],
+    });
+  },
+);
+
+test.each([
+  [
+    { repos: 'widgets' },
+    "authProfiles.gh: repos must be session, for the session's own repo, or all, for every repo the installation covers",
+  ],
+  [
+    { host: 'api.github.com' },
+    "authProfiles.gh: host cannot be set on a github-app profile, whose hosts and headers the broker's github-app secret fixes",
+  ],
+  [
+    { env: { GH_TOKEN: 'broker-placeholder' } },
+    "authProfiles.gh: env cannot be set on a github-app profile, whose placeholders the broker's github-app secret sets",
+  ],
+])('it refuses a github-app profile with %p', (override, error) => {
+  expect(
+    collectAuthProfiles({ gh: { secret: 'gh-build', kind: 'github-app', ...override } }),
+  ).toStrictEqual({ profiles: new Map(), errors: [error] });
+});
+
 test('it reads a profile whose rule sets a raw x-api-key header', () => {
   expect(
     collectAuthProfiles({
@@ -209,7 +258,7 @@ test('it refuses an authProfiles value that is not an object of named profiles',
 test.each([
   [
     { kind: 'anthropic' },
-    'authProfiles.glm: kind must be custom, oauth, or github, the kinds atc binds',
+    'authProfiles.glm: kind must be custom, oauth, github, or github-app, the kinds atc binds',
   ],
   [{ scheme: 'basic' }, 'authProfiles.glm: scheme must be bearer or raw, the schemes atc binds'],
   [

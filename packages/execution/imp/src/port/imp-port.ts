@@ -1,4 +1,4 @@
-import type { BrokerSecretKind } from '@atc/plugin-api';
+import type { BrokerGrant, BrokerGrantScope, BrokerSecretKind } from '@atc/plugin-api';
 import type { ImpPortError } from './imp-port-error';
 
 export interface ImpPort {
@@ -17,11 +17,17 @@ export interface ImpPort {
   // Every secret impd holds, with its rules and never its value.
   readonly readSecrets: () => Promise<readonly ImpSecret[]>;
 
+  // Rejects with `IMPD_OUTDATED` when impd lacks the grantScopes feature, so it would drop a
+  // grant's scope unread and grant the whole installation.
+  readonly verifyGrantScopes: () => Promise<void>;
+
   readonly readGrants: (name: string) => Promise<readonly string[]>;
+
+  readonly readGrantDetails: (name: string) => Promise<readonly BrokerGrant[]>;
 
   // impd's grant add is idempotent and returns no receipt, so nothing in the
   // result tells a new grant from an existing one or shows who added it.
-  readonly createGrant: (name: string, secret: string) => Promise<void>;
+  readonly createGrant: (name: string, secret: string, scope?: BrokerGrantScope) => Promise<void>;
 
   readonly removeGrant: (name: string, secret: string) => Promise<boolean>;
 

@@ -8930,6 +8930,7 @@ test('it takes back, as it starts, a spawn a stopped daemon left provisioning', 
       placeholderEnv: {},
       profileEnv: {},
       telemetryHost: null,
+      takesSessionRepo: false,
       hash: 'h1',
     },
   });

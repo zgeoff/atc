@@ -40,8 +40,11 @@ export function buildImpCredentialBroker(port: ImpPort, hosts: ImpBrokerHosts): 
 
         return secrets.map((secret) => toBrokerSecret(secret));
       }),
+    verifyGrantScopes: () => withBrokerErrors(() => port.verifyGrantScopes()),
     readGrants: (hostName) => withBrokerErrors(() => port.readGrants(hostName)),
-    createGrant: (hostName, secret) => withBrokerErrors(() => port.createGrant(hostName, secret)),
+    readGrantDetails: (hostName) => withBrokerErrors(() => port.readGrantDetails(hostName)),
+    createGrant: (hostName, secret, scope) =>
+      withBrokerErrors(() => port.createGrant(hostName, secret, scope)),
     removeGrant: (hostName, secret) => withBrokerErrors(() => port.removeGrant(hostName, secret)),
     readHost: (hostName) =>
       withBrokerErrors(async () => {

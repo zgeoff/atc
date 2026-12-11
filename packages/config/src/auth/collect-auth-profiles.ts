@@ -52,8 +52,8 @@ function parseAuthProfile(name: string, entry: unknown): AuthProfile | string {
   const dependencies = entry['dependencies'];
   const kind = entry['kind'] ?? 'custom';
 
-  if (kind !== 'custom' && kind !== 'oauth' && kind !== 'github') {
-    return 'kind must be custom, oauth, or github, the kinds atc binds';
+  if (kind !== 'custom' && kind !== 'oauth' && kind !== 'github' && kind !== 'github-app') {
+    return 'kind must be custom, oauth, github, or github-app, the kinds atc binds';
   }
 
   if (typeof secret !== 'string' || secret === '') {
@@ -67,22 +67,32 @@ function parseAuthProfile(name: string, entry: unknown): AuthProfile | string {
     return 'dependencies must be an array of profile names';
   }
 
-  if (kind === 'github') {
+  if (kind === 'github' || kind === 'github-app') {
     const extra = ['host', 'header', 'scheme', 'user'].find((key) => entry[key] !== undefined);
 
     if (extra !== undefined) {
-      return `${extra} cannot be set on a github profile, whose hosts and headers the broker's github secret fixes`;
+      return `${extra} cannot be set on a ${kind} profile, whose hosts and headers the broker's ${kind} secret fixes`;
     }
 
     if (entry['env'] !== undefined) {
-      return "env cannot be set on a github profile, whose placeholders the broker's github secret sets";
+      return `env cannot be set on a ${kind} profile, whose placeholders the broker's ${kind} secret sets`;
     }
 
     if (entry['telemetry'] !== undefined) {
-      return 'telemetry cannot be set on a github profile, which names no host to send records to';
+      return `telemetry cannot be set on a ${kind} profile, which names no host to send records to`;
     }
 
-    return { name, secret, kind, env: {}, dependencies: dependencies ?? [] };
+    if (kind === 'github') {
+      return { name, secret, kind, env: {}, dependencies: dependencies ?? [] };
+    }
+
+    const repos = entry['repos'] ?? 'session';
+
+    if (repos !== 'session' && repos !== 'all') {
+      return "repos must be session, for the session's own repo, or all, for every repo the installation covers";
+    }
+
+    return { name, secret, kind, repos, env: {}, dependencies: dependencies ?? [] };
   }
 
   if (typeof host !== 'string' || host.length > BROKER_HOST_MAX || !BROKER_HOST.test(host)) {

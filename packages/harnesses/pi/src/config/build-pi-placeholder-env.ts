@@ -36,7 +36,7 @@ export function buildPiPlaceholderEnv(
 ): Readonly<Record<string, string>> {
   return Object.fromEntries(
     profiles.flatMap((profile) => {
-      if (profile.kind === 'github') {
+      if (profile.kind === 'github' || profile.kind === 'github-app') {
         return [];
       }
 

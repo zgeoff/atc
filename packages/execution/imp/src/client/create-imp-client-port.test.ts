@@ -881,6 +881,89 @@ test('it grants a secret to the named imp', async () => {
   expect(granted).toStrictEqual(['glm']);
 });
 
+test.each([
+  ['one repo', ['widgets']],
+  ['every repo', 'all'],
+] as const)(
+  'it grants a github-app secret scoped to %s, clearing any filter',
+  async (_label, repositories) => {
+    const ctx = await setupTest();
+
+    // impd mints a test token from GitHub before it stores a github-app secret, which the test
+    // impd cannot reach, so the grant's answer stands in.
+    ctx.impd.fail('grants/add', { status: 200, body: { json: {} } });
+
+    const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
+
+    await port.createGrant('atc-s1', 'gh-build', { kind: 'github-app', repositories });
+
+    expect(
+      ctx.calls().map((call) => ({ procedure: call.procedure, input: call.input })),
+    ).toStrictEqual([
+      {
+        procedure: 'grants/add',
+        input: {
+          name: 'atc-s1',
+          secret: 'gh-build',
+          scope: { kind: 'github-app', repositories },
+          filter: null,
+        },
+      },
+    ]);
+  },
+);
+
+test("it reads each grant's scope and whether it holds a filter", async () => {
+  const ctx = await setupTest();
+
+  ctx.impd.fail('grants/details', {
+    status: 200,
+    body: {
+      json: [
+        {
+          secret: 'gh-build',
+          filter: { methods: ['GET'] },
+          scope: { kind: 'github-app', repositories: ['widgets'] },
+        },
+        { secret: 'glm', filter: null, scope: null },
+      ],
+    },
+  });
+
+  const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
+
+  const grants = await port.readGrantDetails('atc-s1');
+
+  expect(grants).toStrictEqual([
+    {
+      secret: 'gh-build',
+      scope: { kind: 'github-app', repositories: ['widgets'] },
+      isFiltered: true,
+    },
+    { secret: 'glm', scope: null, isFiltered: false },
+  ]);
+});
+
+test('it accepts grant scopes from an impd with the grantScopes feature', async () => {
+  const ctx = await setupTest();
+
+  const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
+
+  await expect(port.verifyGrantScopes()).toResolve();
+});
+
+test('it refuses grant scopes from an impd without the grantScopes feature, naming it', async () => {
+  const ctx = await setupTest({ features: { grantScopes: false } });
+
+  const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
+
+  expect(port.verifyGrantScopes()).rejects.toMatchObject({
+    code: 'IMPD_OUTDATED',
+    message: expect.stringContaining('lacks the grantScopes feature'),
+    data: { feature: 'grantScopes' },
+  });
+});
+
 test('it reports a revoke of a grant impd held as done', async () => {
   const ctx = await setupTest();
 

@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { TEST_TOKEN, startTestImpd } from '@impz/testing';
 import { createImpClientPort } from '../client/create-imp-client-port';
+import { acquireSharedImpd } from '../test-utils/acquire-shared-impd';
 import { createStubImpPort } from '../test-utils/create-stub-imp-port';
 import { buildImpCredentialBroker } from './build-imp-credential-broker';
 
@@ -150,4 +151,54 @@ test('it rejects the version check of an outdated impd as too old after one syst
 
   expect(failure).toMatchObject({ code: 'too_old', brokerCode: 'IMPD_OUTDATED' });
   expect(impd.calls.map((call) => call.procedure)).toStrictEqual(['system/info']);
+});
+
+test('it refuses grant scopes on an impd without the grantScopes feature as too old, naming the feature', async () => {
+  const impd = await acquireSharedImpd({ features: { grantScopes: false } });
+
+  const port = createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN });
+
+  const broker = buildImpCredentialBroker(port, {
+    impPrefix: 'atc-',
+    getImpName: (hostKey) => `atc-${hostKey}`,
+    readImp: (hostName) => port.readImp(hostName),
+    createImp: (hostKey) => port.createImp({ name: `atc-${hostKey}`, image: 'ubuntu' }),
+    destroyImp: (hostKey) => port.destroyImp(`atc-${hostKey}`),
+  });
+
+  expect(broker.verifyGrantScopes()).rejects.toMatchObject({
+    code: 'too_old',
+    brokerCode: 'IMPD_OUTDATED',
+    message: expect.stringContaining('grantScopes'),
+  });
+});
+
+test('it leaves no grant on an imp it destroyed, so an imp made again under the name holds none', async () => {
+  const impd = await acquireSharedImpd();
+
+  const port = createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN });
+
+  const broker = buildImpCredentialBroker(port, {
+    impPrefix: 'atc-',
+    getImpName: (hostKey) => `atc-${hostKey}`,
+    readImp: (hostName) => port.readImp(hostName),
+    createImp: (hostKey) => port.createImp({ name: `atc-${hostKey}`, image: 'ubuntu' }),
+    destroyImp: (hostKey) => port.destroyImp(`atc-${hostKey}`),
+  });
+
+  await impd.client.secrets.add({
+    kind: 'static',
+    name: 'glm',
+    value: 'glm-value',
+    rules: [{ host: 'api.z.ai', header: 'authorization', scheme: 'bearer' }],
+  });
+
+  await broker.createHost('s1');
+  await broker.createGrant('atc-s1', 'glm');
+  await broker.destroyHost('s1');
+  await broker.createHost('s1');
+
+  const grants = await broker.readGrants('atc-s1');
+
+  expect(grants).toStrictEqual([]);
 });

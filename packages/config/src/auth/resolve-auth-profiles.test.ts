@@ -347,6 +347,67 @@ test('it refuses two profiles that bind one secret as different kinds', () => {
   });
 });
 
+test('it resolves a github-app secret with the repos its profile grants and no rules', () => {
+  const profiles = new Map<string, AuthProfile>([
+    [
+      'github-read',
+      {
+        name: 'github-read',
+        secret: 'gh-read',
+        kind: 'github-app',
+        repos: 'all',
+        env: {},
+        dependencies: [],
+      },
+    ],
+  ]);
+
+  expect(resolveAuthProfiles(profiles, ['github-read'])).toStrictEqual({
+    resolved: {
+      profiles: ['github-read'],
+      hosts: [],
+      secrets: [{ secret: 'gh-read', kind: 'github-app', rules: [], repos: 'all' }],
+      env: {},
+      envOwners: {},
+      telemetry: null,
+    },
+  });
+});
+
+test('it refuses two github-app profiles that grant one secret for different repos', () => {
+  const profiles = new Map<string, AuthProfile>([
+    [
+      'build',
+      {
+        name: 'build',
+        secret: 'gh-build',
+        kind: 'github-app',
+        repos: 'session',
+        env: {},
+        dependencies: [],
+      },
+    ],
+    [
+      'build-all',
+      {
+        name: 'build-all',
+        secret: 'gh-build',
+        kind: 'github-app',
+        repos: 'all',
+        env: {},
+        dependencies: [],
+      },
+    ],
+  ]);
+
+  expect(resolveAuthProfiles(profiles, ['build', 'build-all'])).toStrictEqual({
+    problem: {
+      code: 'auth_collision',
+      message: 'profiles build and build-all grant secret gh-build for different repos',
+    },
+  });
+});
+
 test('it merges the variables of every reached profile with the profile that sets each', () => {
   const profileA = buildMockAuthProfile({ name: 'a', env: { TOKEN: 'broker-placeholder' } });
 

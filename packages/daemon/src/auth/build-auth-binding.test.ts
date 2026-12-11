@@ -29,6 +29,7 @@ test('it plans a binding of the resolved secrets, the placeholders and the base 
       ],
     ]),
     ['old-broker-placeholder'],
+    null,
   );
 
   invariant('binding' in planned, 'expected the selection to resolve');
@@ -52,6 +53,7 @@ test('it plans a binding of the resolved secrets, the placeholders and the base 
       placeholderEnv: { ANTHROPIC_AUTH_TOKEN: 'broker-placeholder' },
       profileEnv: {},
       telemetryHost: null,
+      takesSessionRepo: false,
       hash: planned.binding.hash,
     },
   });
@@ -71,6 +73,7 @@ test('it keeps the hash when a profile the binding does not use is edited or add
       ['unused', buildMockAuthProfile({ name: 'unused', host: 'other.example.com' })],
     ]),
     ['old-broker-placeholder'],
+    null,
   );
 
   const after = buildAuthBinding(
@@ -85,6 +88,7 @@ test('it keeps the hash when a profile the binding does not use is edited or add
       ['added', buildMockAuthProfile({ name: 'added' })],
     ]),
     ['old-broker-placeholder'],
+    null,
   );
 
   invariant('binding' in before && 'binding' in after, 'expected both selections to resolve');
@@ -117,6 +121,7 @@ test.each([
       ['judge', judge],
     ]),
     ['old-broker-placeholder'],
+    null,
   );
 
   const after = buildAuthBinding(
@@ -130,6 +135,7 @@ test.each([
       ['judge', { ...judge, ...change }],
     ]),
     ['old-broker-placeholder'],
+    null,
   );
 
   invariant('binding' in before && 'binding' in after, 'expected both selections to resolve');
@@ -160,6 +166,7 @@ test('it hashes a profile that sets the second old placeholder as one that sets 
       ],
     ]),
     legacyPlaceholders,
+    null,
   );
 
   const after = buildAuthBinding(
@@ -176,6 +183,7 @@ test('it hashes a profile that sets the second old placeholder as one that sets 
       ],
     ]),
     legacyPlaceholders,
+    null,
   );
 
   invariant('binding' in before && 'binding' in after, 'expected both selections to resolve');
@@ -202,6 +210,7 @@ test('it hashes a profile that sets the old placeholder as one that sets the cur
       ],
     ]),
     ['old-broker-placeholder'],
+    null,
   );
 
   const after = buildAuthBinding(
@@ -222,6 +231,7 @@ test('it hashes a profile that sets the old placeholder as one that sets the cur
       ],
     ]),
     ['old-broker-placeholder'],
+    null,
   );
 
   invariant('binding' in before && 'binding' in after, 'expected both selections to resolve');
@@ -243,6 +253,7 @@ test('it keeps the hash when the selection lists the same profiles in another or
     },
     profiles,
     ['old-broker-placeholder'],
+    null,
   );
 
   const after = buildAuthBinding(
@@ -253,6 +264,7 @@ test('it keeps the hash when the selection lists the same profiles in another or
     },
     profiles,
     ['old-broker-placeholder'],
+    null,
   );
 
   invariant('binding' in before && 'binding' in after, 'expected both selections to resolve');
@@ -275,6 +287,7 @@ test('it refuses to plan a binding whose profiles collide on one host', () => {
       },
       profiles,
       ['old-broker-placeholder'],
+      null,
     ),
   ).toStrictEqual({
     problem: {
@@ -307,6 +320,7 @@ test('it hashes the secrets alone when the profiles set no variables', () => {
       ],
     ]),
     ['old-broker-placeholder'],
+    null,
   );
 
   invariant('binding' in planned, 'expected the selection to resolve');
@@ -330,6 +344,7 @@ test('it hashes the secrets alone when the profiles set no variables', () => {
       placeholderEnv: {},
       profileEnv: {},
       telemetryHost: null,
+      takesSessionRepo: false,
       hash: planned.binding.hash,
     },
   });
@@ -354,6 +369,7 @@ test.each([
     },
     new Map([['op', { ...op, env: before }]]),
     ['old-broker-placeholder'],
+    null,
   );
 
   const second = buildAuthBinding(
@@ -364,6 +380,7 @@ test.each([
     },
     new Map([['op', { ...op, env: after }]]),
     ['old-broker-placeholder'],
+    null,
   );
 
   invariant('binding' in first && 'binding' in second, 'expected both selections to resolve');
@@ -394,6 +411,7 @@ test('it carries the merged profile variables in the binding', () => {
       ],
     ]),
     ['old-broker-placeholder'],
+    null,
   );
 
   invariant('binding' in planned, 'expected the selection to resolve');
@@ -417,6 +435,7 @@ test('it carries the merged profile variables in the binding', () => {
       placeholderEnv: {},
       profileEnv: { OP_CONNECT_TOKEN: 'broker-placeholder' },
       telemetryHost: null,
+      takesSessionRepo: false,
       hash: planned.binding.hash,
     },
   });
@@ -443,6 +462,7 @@ test('it binds the host of the profile that turns telemetry on, under a hash apa
       ],
     ]),
     ['old-broker-placeholder'],
+    null,
   );
 
   const without = buildAuthBinding(
@@ -465,6 +485,7 @@ test('it binds the host of the profile that turns telemetry on, under a hash apa
       ],
     ]),
     ['old-broker-placeholder'],
+    null,
   );
 
   invariant('binding' in withTelemetry && 'binding' in without, 'expected both to resolve');
@@ -474,4 +495,95 @@ test('it binds the host of the profile that turns telemetry on, under a hash apa
     off: without.binding.telemetryHost,
     isSameHash: withTelemetry.binding.hash === without.binding.hash,
   }).toStrictEqual({ host: 'records.example.com', off: null, isSameHash: false });
+});
+
+test.each([
+  ['session', 'widgets', { kind: 'github-app', repositories: ['widgets'] }],
+  ['all', 'widgets', { kind: 'github-app', repositories: 'all' }],
+  ['all', null, { kind: 'github-app', repositories: 'all' }],
+] as const)(
+  'it scopes the secret of a github-app profile whose repos is %s, for a host of repo %s',
+  (repos, repo, scope) => {
+    const planned = buildAuthBinding(
+      { id: 'claude-build', baseURL: '', auth: { profiles: ['github-build'], placeholderEnv: {} } },
+      new Map([
+        [
+          'github-build',
+          {
+            name: 'github-build',
+            secret: 'gh-build',
+            kind: 'github-app',
+            repos,
+            env: {},
+            dependencies: [],
+          },
+        ],
+      ]),
+      [],
+      repo,
+    );
+
+    invariant('binding' in planned, 'expected the selection to resolve');
+
+    expect(planned.binding.secrets).toStrictEqual([
+      { secret: 'gh-build', kind: 'github-app', rules: [], scope },
+    ]);
+  },
+);
+
+test('it binds no secret of a session-scoped github-app profile for a host with no GitHub repo, and says the binding takes the repo', () => {
+  const planned = buildAuthBinding(
+    { id: 'claude-build', baseURL: '', auth: { profiles: ['github-build'], placeholderEnv: {} } },
+    new Map([
+      [
+        'github-build',
+        {
+          name: 'github-build',
+          secret: 'gh-build',
+          kind: 'github-app',
+          repos: 'session',
+          env: {},
+          dependencies: [],
+        },
+      ],
+    ]),
+    [],
+    null,
+  );
+
+  invariant('binding' in planned, 'expected the selection to resolve');
+
+  expect({
+    secrets: planned.binding.secrets,
+    takesSessionRepo: planned.binding.takesSessionRepo,
+  }).toStrictEqual({ secrets: [], takesSessionRepo: true });
+});
+
+test('it hashes the bindings of two repos apart', () => {
+  const profiles = new Map([
+    [
+      'github-build',
+      {
+        name: 'github-build',
+        secret: 'gh-build',
+        kind: 'github-app',
+        repos: 'session',
+        env: {},
+        dependencies: [],
+      } as const,
+    ],
+  ]);
+
+  const gateway = {
+    id: 'claude-build',
+    baseURL: '',
+    auth: { profiles: ['github-build'], placeholderEnv: {} },
+  };
+
+  const widgets = buildAuthBinding(gateway, profiles, [], 'widgets');
+  const gadgets = buildAuthBinding(gateway, profiles, [], 'gadgets');
+
+  invariant('binding' in widgets && 'binding' in gadgets, 'expected the selections to resolve');
+
+  expect(widgets.binding.hash).not.toBe(gadgets.binding.hash);
 });

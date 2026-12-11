@@ -1,18 +1,27 @@
 import { resolveAuthProfiles } from '@atc/config';
 import type { AuthProfileProblem, ResolvedAuthSecret } from '@atc/config';
 import type { AgentID } from '@atc/core';
-import type { AuthProfile, GatewayAuth } from '@atc/plugin-api';
+import type { AuthProfile, BrokerGrantScope, GatewayAuth } from '@atc/plugin-api';
 import { buildBindingHash } from './build-binding-hash';
+
+export type BoundSecret = Omit<ResolvedAuthSecret, 'repos'> & {
+  // set only for a github-app secret, whose grant covers these repos
+  readonly scope?: BrokerGrantScope;
+};
 
 export interface AuthBinding {
   readonly agent: AgentID;
   readonly baseURL: string;
   readonly profiles: readonly string[];
-  readonly secrets: readonly ResolvedAuthSecret[];
+  readonly secrets: readonly BoundSecret[];
   readonly placeholderEnv: Readonly<Record<string, string>>;
   readonly profileEnv: Readonly<Record<string, string>>;
 
   readonly telemetryHost: string | null;
+
+  // true when a selected profile grants only the session's own repo, so the host's repo decides
+  // the grant
+  readonly takesSessionRepo: boolean;
   readonly hash: string;
 }
 
@@ -22,10 +31,13 @@ interface AuthGateway {
   readonly auth: GatewayAuth;
 }
 
+// `repo` is the bare name of the host's GitHub repo, or null when its workspace has none. A
+// profile scoped to the session's repo grants nothing without one.
 export function buildAuthBinding(
   gateway: AuthGateway,
   profiles: ReadonlyMap<string, AuthProfile>,
   legacyBrokerPlaceholders: readonly string[],
+  repo: string | null,
 ): { readonly binding: AuthBinding } | { readonly problem: AuthProfileProblem } {
   const resolution = resolveAuthProfiles(profiles, gateway.auth.profiles);
 
@@ -33,7 +45,8 @@ export function buildAuthBinding(
     return resolution;
   }
 
-  const secrets = resolution.resolved.secrets;
+  const resolved = resolution.resolved.secrets;
+  const secrets = resolved.flatMap((secret) => collectBoundSecret(secret, repo));
   const profileEnv = resolution.resolved.env;
   const telemetryHost = resolution.resolved.telemetry?.host ?? null;
 
@@ -46,7 +59,22 @@ export function buildAuthBinding(
       placeholderEnv: gateway.auth.placeholderEnv,
       profileEnv,
       telemetryHost,
+      takesSessionRepo: resolved.some((secret) => secret.repos === 'session'),
       hash: buildBindingHash({ secrets, profileEnv, telemetryHost }, legacyBrokerPlaceholders),
     },
   };
+}
+
+function collectBoundSecret(secret: ResolvedAuthSecret, repo: string | null): BoundSecret[] {
+  const bound = { secret: secret.secret, kind: secret.kind, rules: secret.rules };
+
+  if (secret.repos === undefined) {
+    return [bound];
+  }
+
+  if (secret.repos === 'all') {
+    return [{ ...bound, scope: { kind: 'github-app', repositories: 'all' } }];
+  }
+
+  return repo === null ? [] : [{ ...bound, scope: { kind: 'github-app', repositories: [repo] } }];
 }

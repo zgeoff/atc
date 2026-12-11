@@ -1,4 +1,5 @@
 import type {
+  BrokerGrant,
   BrokerHost,
   BrokerIdentity,
   BrokerSecret,
@@ -13,6 +14,12 @@ export interface StubBinderBroker extends CredentialBroker {
   readonly calls: string[];
 
   readonly setOutdated: (outdated: boolean) => void;
+
+  // A broker without grant scopes refuses every grant scope check.
+  readonly setGrantScopes: (supported: boolean) => void;
+
+  // Adds a filter to a grant the host holds, as a grant made outside atc can carry.
+  readonly updateGrantFilter: (hostName: string, secret: string) => void;
   readonly setIdentity: (identity: BrokerIdentity) => void;
   readonly createSecret: (
     name: string,
@@ -39,7 +46,7 @@ export interface StubBinderBroker extends CredentialBroker {
 
 interface StubHost {
   readonly id: string;
-  readonly grants: Set<string>;
+  readonly grants: Map<string, BrokerGrant>;
 }
 
 export function buildStubBinderBroker(hostPrefix = 'atc-'): StubBinderBroker {
@@ -50,6 +57,7 @@ export function buildStubBinderBroker(hostPrefix = 'atc-'): StubBinderBroker {
   const staleGrantable = new Set<string>();
 
   let outdated = false;
+  let grantScopes = true;
 
   let identity: BrokerIdentity = {
     name: 'atc-runtime',
@@ -157,6 +165,15 @@ export function buildStubBinderBroker(hostPrefix = 'atc-'): StubBinderBroker {
             );
           }
         }),
+      verifyGrantScopes: () =>
+        answerCall('verifyGrantScopes', () => {
+          if (!grantScopes) {
+            throw new CredentialBrokerError('too_old', 'the broker lacks the grantScopes feature', {
+              provider: 'remote-vm',
+              brokerCode: 'IMPD_OUTDATED',
+            });
+          }
+        }),
       readIdentity: () => answerCall('readIdentity', () => identity),
       readSecrets: () => answerCall('readSecrets', () => [...secrets.values()]),
       readGrants: (hostName) =>
@@ -167,18 +184,36 @@ export function buildStubBinderBroker(hostPrefix = 'atc-'): StubBinderBroker {
             throw buildNotFound('host', hostName);
           }
 
-          return [...host.grants];
+          return [...host.grants.keys()];
         }),
-      createGrant: (hostName, secret) =>
-        answerCall(`createGrant ${hostName} ${secret}`, () => {
+      readGrantDetails: (hostName) =>
+        answerCall(`readGrantDetails ${hostName}`, () => {
+          const host = hosts.get(hostName);
+
+          if (host === undefined) {
+            throw buildNotFound('host', hostName);
+          }
+
+          return [...host.grants.values()];
+        }),
+      createGrant: (hostName, secret, scope) => {
+        const call =
+          scope === undefined
+            ? `createGrant ${hostName} ${secret}`
+            : `createGrant ${hostName} ${secret} ${JSON.stringify(scope.repositories)}`;
+
+        return answerCall(call, () => {
           const refusal = findGrantRefusal(hostName, secret);
 
           if (refusal !== null) {
             throw refusal;
           }
 
-          hosts.get(hostName)?.grants.add(secret);
-        }),
+          hosts
+            .get(hostName)
+            ?.grants.set(secret, { secret, scope: scope ?? null, isFiltered: false });
+        });
+      },
       removeGrant: (hostName, secret) =>
         answerCall(`removeGrant ${hostName} ${secret}`, () => {
           if (removalFailure !== null) {
@@ -215,7 +250,7 @@ export function buildStubBinderBroker(hostPrefix = 'atc-'): StubBinderBroker {
             });
           }
 
-          const host = { id: `host-${String(nextID)}`, grants: new Set<string>() };
+          const host = { id: `host-${String(nextID)}`, grants: new Map<string, BrokerGrant>() };
 
           nextID += 1;
 
@@ -252,6 +287,18 @@ export function buildStubBinderBroker(hostPrefix = 'atc-'): StubBinderBroker {
     },
     setOutdated: (next) => {
       outdated = next;
+    },
+    setGrantScopes: (supported) => {
+      grantScopes = supported;
+    },
+    updateGrantFilter: (hostName, secret) => {
+      const grant = hosts.get(hostName)?.grants.get(secret);
+
+      if (grant === undefined) {
+        throw new Error(`host ${hostName} holds no grant of ${secret}`);
+      }
+
+      hosts.get(hostName)?.grants.set(secret, { ...grant, isFiltered: true });
     },
     setIdentity: (next) => {
       identity = next;

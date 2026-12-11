@@ -11,13 +11,16 @@ export async function verifyGate(
   binding: AuthBinding,
 ): Promise<void> {
   const secrets = binding.secrets.map((secret) => secret.secret);
+  const isScoped = binding.secrets.some((secret) => secret.scope !== undefined);
 
-  const [authority, secretsRead] = await Promise.allSettled([
+  const [authority, scopes, secretsRead] = await Promise.allSettled([
     verifyBrokerAuthority(host, { hostNames: [hostName], secrets }),
+    isScoped ? host.verifyGrantScopes() : Promise.resolve(),
     host.readSecrets(),
   ]);
 
   getSettledValue(authority);
+  getSettledValue(scopes);
 
   const held = getSettledValue(secretsRead);
   const mismatches = collectSecretRuleMismatches(binding.secrets, held);
