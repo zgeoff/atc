@@ -6,7 +6,8 @@ test.each([
   ['dontAsk', 'dontAsk', undefined, ['read', 'write', 'edit', 'bash']],
   ['bypassPermissions', 'bypassPermissions', ['bash', 'read'], ['read', 'bash']],
   ['plan', 'plan', undefined, ['read']],
-  ['plan with no read tool', 'plan', ['bash'], []],
+  ['plan with no read tool', 'plan', ['bash'], ['read']],
+  ['plan with no tools', 'plan', [], ['read']],
 ] as const)('it enables the tools that %s allows', (_label, mode, tools, enabled) => {
   expect(pickPiTools(mode, tools)).toStrictEqual(enabled);
 });

@@ -31,7 +31,7 @@ export function pickPiTools(
   }
 
   if (permissionMode === 'plan') {
-    return named.filter((tool) => tool === 'read');
+    return ['read'];
   }
 
   throw new AtcError(
