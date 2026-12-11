@@ -99,7 +99,8 @@ without another try, and no answer follows the cut one. A session that has run n
 an empty page. An image in a prompt or a tool result reads as an `omitted` part that names its size.
 
 A `pi` session has no log files, so `session.export` answers `unsupported` for it, and the summary
-transcript read refuses it as it does for every agent but Claude.
+transcript read refuses it as it does for every agent but Claude. For the page and cursor of a full
+read, see [full transcripts](../protocol/events.md#full-transcripts-and-the-session-export).
 
 ## The storage server
 

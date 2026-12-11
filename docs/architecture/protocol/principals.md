@@ -117,12 +117,10 @@ sub-sessions, and of no other session, even on a target other principals share. 
 recorded principal, such as one from before the daemon kept the record, is out of reach of every
 principal, and the owner reaches all.
 
-For an agent with log files, a full read or an export finds the log from one stored agent session
-id. For Claude, that is the id atc launched or resumed the session under. For an agent whose id atc
-does not choose, such as Codex, it is the first id a hook reports for the session, unless atc
-launched, resumed or bridged the session under an id of its own. atc stores that id, refuses every
-later report that would change it, and keeps it across a restart. A session with no stored id has no
-log to read yet: its full read returns an empty page, and its export fails with
+For an agent with log files, a full read or an export finds the log from the one agent session id
+atc stores for the session, as
+[full transcripts](./events.md#full-transcripts-and-the-session-export) says. A session with no
+stored id has no log to read yet: its full read returns an empty page, and its export fails with
 `unsupported_operation` and `problem` `no_log`. An agent with no log files and no store answers
 `unsupported`. A call that waited asks again for the caller's own grant, by its bearer, before it
 returns data, so a grant revoked during the call stops the data, a summary read included. Every call
