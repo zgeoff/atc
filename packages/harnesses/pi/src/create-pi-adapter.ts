@@ -46,7 +46,7 @@ export function createPiAdapter(entry: AgentEntry, atcArgv: readonly string[]): 
 
     planSpawn: null,
 
-    findSpawnRefusal: findPiSpawnRefusal,
+    findSpawnRefusal: (overrides) => findPiSpawnRefusal(entry, overrides),
 
     planHookEvents: () => ({ events: [] }),
     loadName: () => Promise.resolve(null),

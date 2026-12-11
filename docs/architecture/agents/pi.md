@@ -50,6 +50,10 @@ and neither the key nor the turn token reaches a tool's command: the host takes 
 environment its commands inherit. pi-durable starts each tool command in a process group of its own,
 so the host kills the commands still running before it exits, a stop's SIGTERM included.
 
+An entry can also name its broker's `auth` profiles, for the targets that reach a broker. The local
+target reaches none, so atc refuses an entry with `auth` and no `apiKeyHelper` with
+`auth_target_unsupported`.
+
 ## Tools and the permission mode
 
 The host enables pi-durable's own `read`, `write`, `edit` and `bash` tools, and enforces the

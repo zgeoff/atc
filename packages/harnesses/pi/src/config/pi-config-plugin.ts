@@ -1,8 +1,9 @@
 import type { AgentConfigPlugin, AgentOptionValues } from '@atc/config';
 import { buildAgentEntrySchema } from '@atc/config';
 import { PI_PERMISSION_MODES, PI_THINKING_LEVELS } from './constants';
+import { readPiEntry } from './read-pi-entry';
 
-const PI_FIELDS = ['apiKeyHelper'];
+const PI_FIELDS = ['auth', 'apiKeyHelper'];
 
 const PI_OPTION_VALUES: AgentOptionValues = {
   permissionModes: PI_PERMISSION_MODES,
@@ -14,7 +15,13 @@ export const PI_CONFIG_PLUGIN: AgentConfigPlugin = {
   configFields: PI_FIELDS,
   configSchema: (context) =>
     buildAgentEntrySchema(
-      { kind: 'pi', fields: PI_FIELDS, defaultLabel: 'pi', optionValues: PI_OPTION_VALUES },
+      {
+        kind: 'pi',
+        fields: PI_FIELDS,
+        defaultLabel: 'pi',
+        optionValues: PI_OPTION_VALUES,
+        read: readPiEntry,
+      },
       context,
     ),
 };

@@ -1,11 +1,26 @@
+import type { AgentEntry } from '@atc/config';
 import type { SpawnOverrides } from '@atc/plugin-api';
 import { AtcError } from '@atcx/contract/light';
 
 // pi-ai's provider that signs in to a ChatGPT plan, which sends no request with a plain key.
 const CHATGPT_PROVIDER = 'openai-codex';
 
-// Without overrides the entry itself can spawn; a spawn needs a model, since pi has no default.
-export function findPiSpawnRefusal(overrides: SpawnOverrides | undefined): AtcError | null {
+// Without overrides, whether the entry can spawn at all; a spawn needs a model, since pi has no
+// default.
+export function findPiSpawnRefusal(
+  entry: Pick<AgentEntry, 'id' | 'auth' | 'apiKeyHelper'>,
+  overrides: SpawnOverrides | undefined,
+): AtcError | null {
+  // A pi turn runs only on the daemon's own machine, which reaches no credential broker, so an
+  // entry that signs in only through `auth` has no key there.
+  if (entry.auth !== undefined && entry.apiKeyHelper === undefined) {
+    return new AtcError(
+      'auth_target_unsupported',
+      `agent '${entry.id}' takes its key only from a credential broker through auth, and a pi session runs only on the local target, which reaches none: set apiKeyHelper on the entry`,
+      { agent: entry.id, problem: 'broker_required' },
+    );
+  }
+
   if (overrides === undefined) {
     return null;
   }
