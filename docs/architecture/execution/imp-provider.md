@@ -127,12 +127,13 @@ any other session, the daemon closes such a connection unanswered. Every other f
 bridge.
 
 Each harness start or attach binds its bridge to the session, its target and identity, its host and
-a new epoch. Every line checks that binding against the live session first and fails closed with
-`stale_binding` once the session is gone, has moved, or has started or attached again, so an old
-harness can never report as a new one. The binding holds no secret: reaching the socket inside the
-imp is the proof. One imp is one trust domain, so a sub-session in its parent's imp can reach the
-parent's socket too. The per-session socket and binding stop accidental crossings between sessions,
-never a hostile process inside the same imp.
+a new epoch. Every bridge line checks that binding against the live session first and fails closed
+with `stale_binding` once the session is gone, has moved, or has started or attached again, so an
+old harness can never report as a new one. A store's connection checks its turn and token instead.
+The binding holds no secret: reaching the socket inside the imp is the proof. One imp is one trust
+domain, so a sub-session in its parent's imp can reach the parent's socket too. The per-session
+socket and binding stop accidental crossings between sessions, never a hostile process inside the
+same imp.
 
 Every hook report and note opens a connection of its own, so the bridge closes each connection once
 the guest has written its last line and the bridge has answered the lines before it. impd keeps a

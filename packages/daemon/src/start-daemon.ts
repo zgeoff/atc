@@ -283,8 +283,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
       onEvent,
       onRelay: (binding, relay) => {
         routeBridgeRelay(relay, {
-          openStore: (firstLine, connection) =>
-            services.routeStoreConnection(firstLine, connection),
+          openStore: (line, connection) => services.routeStoreConnection(line, connection),
           openBridge: (bridged) => {
             hooks.startRelay(binding, bridged);
           },

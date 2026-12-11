@@ -59,9 +59,9 @@ command: the host takes both out of the environment its commands inherit. pi-dur
 tool command in a process group of its own, so the host kills the commands still running before it
 exits, a stop's SIGTERM included.
 
-A turn on an imp target gets no key. The helper's command lives on the daemon's machine, so only a
-local turn runs it, and the host takes no credential from the imp's broker. The host also takes no
-credential from an entry's `auth` profiles on any target, so atc refuses an entry with `auth` and no
+A turn on an imp target runs no key helper, because the helper's command lives on the daemon's
+machine, and the host takes no credential from the imp's broker. The host also takes no credential
+from an entry's `auth` profiles on any target, so atc refuses an entry with `auth` and no
 `apiKeyHelper` with `auth_target_unsupported`.
 
 ## Tools and the permission mode

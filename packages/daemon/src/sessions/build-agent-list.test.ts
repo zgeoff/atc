@@ -157,6 +157,26 @@ test('it lists an agent with no terminal as spawnable on its targets, with no te
   expect(listed).toMatchObject({ spawnTargets: ['local'], capabilities: { spawn: false } });
 });
 
+test('it lists an agent whose turns use the session bridge as spawnable on a local and a remote target', () => {
+  const adapter = buildMockAgentAdapter({
+    id: 'turner',
+    planSpawn: null,
+    profile: buildMockAgentProfile({ label: 'Turner', kind: 'pi', bin: 'atc' }),
+    headless: {
+      planTurn: () => ({ bin: 'atc', args: [], env: {}, stdin: '', files: {} }),
+      createTurnReader: () => ({ readLine: () => [], readExit: () => null }),
+      usesBridge: true,
+    },
+  });
+
+  const [listed] = buildAgentList([adapter], () => true, [
+    { id: 'local', remote: false, headless: true, credentials: { kind: 'none' as const } },
+    { id: 'box', remote: true, headless: true, credentials: { kind: 'none' as const } },
+  ]);
+
+  expect(listed?.spawnTargets).toStrictEqual(['local', 'box']);
+});
+
 test.each([
   ['a terminal and headless turns', true, true],
   ['only headless turns', false, true],

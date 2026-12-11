@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { LOCAL_TARGET } from '@atc/config';
 import { buildMockAgentEntry } from '@atc/config/test-utils/build-mock-agent-entry';
@@ -167,6 +167,11 @@ function setupTest() {
       daemon,
       port,
       getStoreFile: (session: string) => join(stateDir, 'pi', session, 'store.sqlite'),
+
+      // A cold boot or a new imp clears the guest folder, so the stand-in impd's guest loses it too.
+      clearGuest: () => {
+        rmSync(join(daemon.directory, 'g'), { recursive: true, force: true });
+      },
       getBridgeSocket: (session: string) =>
         `${buildReporterSocketBase(join(daemon.directory, 'g'), session)}.sock`,
       spawn: async (prompt: string) => {
@@ -2707,6 +2712,7 @@ test('it carries on a pi conversation on an imp target after the imp cold-boots'
   const conversation = await ctx.readConversation(session);
 
   ctx.port.bootImpCold(getOnlyImpName(ctx.port), 'watchdog');
+  ctx.clearGuest();
 
   await ctx.submit(session, 'Count the lines of the notes.');
 
@@ -2731,6 +2737,9 @@ test('it carries on a pi conversation on a new imp after the old one is destroye
   const conversation = await ctx.readConversation(session);
 
   await ctx.port.destroyImp(getOnlyImpName(ctx.port));
+
+  ctx.clearGuest();
+
   await ctx.submit(session, 'Count the lines of the notes.');
 
   const next = await ctx.readTurn(session, 2);
