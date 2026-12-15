@@ -53,7 +53,7 @@
       "@zgeoff/agent-hooks": "0.3.19",
       "@zgeoff/bun-test-extended": "0.2.4",
       "@zgeoff/chex": "0.10.0",
-      "@zgeoff/diet": "0.3.10",
+      "@zgeoff/diet": "0.3.13",
       "@zgeoff/format-codemod": "0.4.2",
       "@zgeoff/kysely-bun-sqlite": "0.5.4",
       "@zgeoff/mcp-auth": "0.3.0",
