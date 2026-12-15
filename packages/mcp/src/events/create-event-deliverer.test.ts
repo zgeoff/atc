@@ -83,7 +83,7 @@ test('it posts a signed delivery of a matching event with its session and the cu
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -157,7 +157,7 @@ test('it reads the trail with the scopes of the subscriber and reaches no daemon
     send: buildStubWebhookReceiver().send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['spawn']),
+    readScopes: () => Promise.resolve(['spawn']),
     log: (line) => {
       lines.push(line);
     },
@@ -200,7 +200,7 @@ test('it delivers a cursor from which a read of the trail returns only later eve
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -262,7 +262,7 @@ test('it delivers nothing for an event of another type and moves its position pa
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -338,7 +338,7 @@ test('it resumes from the stored position, so an event that came while no server
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -398,7 +398,7 @@ test("it delivers nothing from a session outside the client's reach", async () =
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -456,7 +456,7 @@ test('it removes a subscription whose client no longer holds read and delivers n
     send: receiver.send,
     clock: ctx.clock,
     probeAccess,
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -507,7 +507,7 @@ test('it keeps a subscription whose client holds read again on the recheck, as a
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(access.granted),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -577,7 +577,7 @@ test('it delivers nothing and keeps its position when the client loses read duri
     send: receiver.send,
     clock: ctx.clock,
     probeAccess,
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -632,7 +632,7 @@ test('it removes a subscription past its refreshBefore and delivers nothing to i
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -690,7 +690,7 @@ test('it keeps a subscription that a subscribe renewed between the read that fou
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -749,7 +749,7 @@ test('it logs a delivery the endpoint refused', async () => {
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log,
   });
 
@@ -852,7 +852,7 @@ test('it gives events at one cursor on two daemons, under one subscription key, 
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -877,7 +877,7 @@ test('it gives events at one cursor on two daemons, under one subscription key, 
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -964,7 +964,7 @@ test('it gives an event a gateway replays under a new merged cursor the ids it h
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -1014,7 +1014,7 @@ test('it retries a refused delivery after a backoff with the same webhook-id and
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -1088,7 +1088,7 @@ test('it gives up on an event after its last attempt and delivers the next one',
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log,
   });
 
@@ -1168,7 +1168,7 @@ test('it moves past an event its endpoint refuses as too large without a retry',
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -1223,7 +1223,7 @@ test('it removes a subscription whose endpoint answers 410 and delivers nothing 
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -1279,7 +1279,7 @@ test('it delivers an event again after a restart when a stop cut its retries sho
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -1312,7 +1312,7 @@ test('it delivers an event again after a restart when a stop cut its retries sho
     send: restartedReceiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -1360,7 +1360,7 @@ test('it stops retrying an event once its client loses read, and rechecks access
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(access.granted),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -1425,7 +1425,7 @@ test('it keeps a retry and its webhook-id across the gap of a token rotation', a
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(access.granted),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -1500,7 +1500,7 @@ test('it signs a retry after a token rotation gap with the secret a refresh stor
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(access.granted),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -1586,7 +1586,7 @@ test('it ends a retired watcher and starts afresh on the next watch', async () =
     send: receiver.send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log: () => {},
   });
 
@@ -1657,7 +1657,7 @@ test('it logs the first failed read of the trail with its cause, and the read th
     send: buildStubWebhookReceiver().send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log,
   });
 
@@ -1716,7 +1716,7 @@ test('it removes a subscription whose stored position the daemon refuses, and lo
     send: buildStubWebhookReceiver().send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log,
   });
 
@@ -1778,7 +1778,7 @@ test('it logs a gateway page with no event and an unavailable daemon as a failed
     send: buildStubWebhookReceiver().send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log,
   });
 
@@ -1826,7 +1826,7 @@ test('it waits before it starts a failed watcher again', async () => {
     send,
     clock: ctx.clock,
     probeAccess: () => Promise.resolve(true),
-    findScopes: () => Promise.resolve(['read']),
+    readScopes: () => Promise.resolve(['read']),
     log,
   });
 
