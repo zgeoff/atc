@@ -43,6 +43,13 @@ test('it leaves out a member the daemon leaves unset', () => {
   expect(scoped).not.toContainKey('queueBytes');
 });
 
+test('it leaves out a member that the scope table does not list', () => {
+  const ctx = { ...buildStubDaemonContext(), unlistedMember: () => 'daemon-only' };
+  const scoped = buildScopedContext(ctx, buildTargetAccessFromGrants([]), 'principal-a');
+
+  expect(scoped).not.toContainKey('unlistedMember');
+});
+
 test('it reads no menu of a session outside the access', () => {
   const ctx = buildStubDaemonContext({ canSeeSession: () => false });
   const scoped = buildScopedContext(ctx, buildTargetAccessFromGrants([]), 'principal-a');
