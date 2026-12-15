@@ -37,14 +37,14 @@ function setupTest() {
 test('#runMigrations re-runs no migration when it reopens a migrated database', async () => {
   const ctx = setupTest();
 
-  ctx.sqlite.run("UPDATE kysely_migration SET timestamp = 'sentinel'");
+  ctx.sqlite.run("UPDATE kysely_migration SET timestamp = '2001-01-01T00:00:00.000Z'");
 
   await ctx.migrate();
 
   const stamps = ctx.sqlite.query('SELECT timestamp FROM kysely_migration').values().flat();
 
   expect(stamps).toStrictEqual(
-    Array.from({ length: Object.keys(MIGRATIONS).length }, () => 'sentinel'),
+    Array.from({ length: Object.keys(MIGRATIONS).length }, () => '2001-01-01T00:00:00.000Z'),
   );
 });
 

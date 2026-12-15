@@ -44,7 +44,7 @@ export function createRPCRoute(opts: RPCRouteOptions): (request: Request) => Pro
   const openStreams = new Map<string, number>();
 
   const handler = new RPCHandler<RPCContext>(opts.router, {
-    errorStatusMap: { ...RPC_ERROR_STATUS_MAP },
+    errorStatuses: { ...RPC_ERROR_STATUS_MAP },
     toFetchResponse: {
       eventStream: { keepAlive: { interval: opts.keepAliveMs ?? RPC_KEEP_ALIVE_MS } },
     },
