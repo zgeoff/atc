@@ -580,7 +580,7 @@
     "@zgeoff/kysely-bun-sqlite": "0.5.4",
     "@zgeoff/mcp-auth": "0.5.5",
     "@zgeoff/oxlint-config": "0.16.11",
-    "@zgeoff/rig": "0.3.19",
+    "@zgeoff/rig": "0.3.20",
     "@zgeoff/std": "0.8.2",
     "@zgeoff/storyboard": "0.2.13",
     "@zgeoff/testing": "0.5.8",
@@ -1271,7 +1271,7 @@
 
     "@zgeoff/oxlint-config": ["@zgeoff/oxlint-config@0.16.11", "", { "dependencies": { "@stylistic/eslint-plugin": "5.10.0", "oxc-parser": "0.160.0" }, "peerDependencies": { "oxlint": ">=1.78.0" } }, "sha512-qoVc9bmCXU8zFk1XYt5Q535P/tdTO4w9CxuZfS9tXcUfZT66taw2DNkPtbqFZtWz3EFdkdAoLNSABd071SgaKw=="],
 
-    "@zgeoff/rig": ["@zgeoff/rig@0.3.19", "", { "dependencies": { "@zgeoff/diet": "0.3.12", "@zgeoff/std": "0.8.2", "gunshi": "1.0.0-rc.13", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "bin": { "rig": "src/cli.ts" } }, "sha512-OcmiaCYZmwVEKFqbIs3UUx2JKsEiTrEE0Bb09jZ+qxrhmG9xlLCmbtw2Uk8nHs2go9/vU8RcZWDi8Xbw4GPy7A=="],
+    "@zgeoff/rig": ["@zgeoff/rig@0.3.20", "", { "dependencies": { "@zgeoff/diet": "0.3.13", "@zgeoff/std": "0.8.2", "gunshi": "1.0.0-rc.13", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "bin": { "rig": "src/cli.ts" } }, "sha512-gnqgPRT4uMSjzx0rU4HS7S6GZyiR67dQJrDP5XblEwVx5Jrsw9gpf/6eibHam1kp6W2QsouDOnctU9HRhBdXsg=="],
 
     "@zgeoff/std": ["@zgeoff/std@0.8.2", "", {}, "sha512-3GwQndxinmtbsNq8VWFFYSgtcYgBtg5PjPUNw9XyZXFqpyulndaxYaGrHr36VCN92l0NtbxDDzcnCTpflDYKFQ=="],
 
@@ -1828,8 +1828,6 @@
     "@zgeoff/mcp-auth/type-fest": ["type-fest@5.10.0", "", { "dependencies": { "tagged-tag": "^1.0.0" } }, "sha512-NoSdpq/WEiAg5sjmBkmV/hfxv6HJH4NqPNrqjtSO5CwRmpsDfaf4begxW34KdJykH/l1yHtwBWQkCRdoXO8mPA=="],
 
     "@zgeoff/oxlint-config/@stylistic/eslint-plugin": ["@stylistic/eslint-plugin@5.10.0", "", { "dependencies": { "@eslint-community/eslint-utils": "^4.9.1", "@typescript-eslint/types": "^8.56.0", "eslint-visitor-keys": "^4.2.1", "espree": "^10.4.0", "estraverse": "^5.3.0", "picomatch": "^4.0.3" }, "peerDependencies": { "eslint": "^9.0.0 || ^10.0.0" } }, "sha512-nPK52ZHvot8Ju/0A4ucSX1dcPV2/1clx0kLcH5wDmrE4naKso7TUC/voUyU1O9OTKTrR6MYip6LP0ogEMQ9jPQ=="],
-
-    "@zgeoff/rig/@zgeoff/diet": ["@zgeoff/diet@0.3.12", "", { "bin": { "diet": "diet.sh" } }, "sha512-kgCF+MNLIq1+ock47KCoMy+Kh1Qu5aes/xzK3gb1FV1CUwG+4IA6ugG24d361HYPtTF5PxXQutQe1i9L/xRH1g=="],
 
     "@zgeoff/testing/bun-pty": ["bun-pty@0.6.0", "", {}, "sha512-tRVhUKbu18DSg/lUdp9vXzzEAlevBcdWJ+3TXX0CuvSmtdC6EIbzKmklRpiKZmmtN6qwkIqB2QeEFghpI1/z3g=="],
 
