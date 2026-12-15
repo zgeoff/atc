@@ -39,7 +39,7 @@ Verify the release before you announce it. If a release is incomplete,
 ## Cut a prerelease
 
 1. Follow the
-   [prerelease setup](https://github.com/zgeoff/tools/blob/main/docs/architecture/prereleases.md)
+   [prerelease setup](https://github.com/zgeoff/tools/blob/main/RELEASING.md#publish-a-prerelease)
    for the root component in `release-please-config.json`. Check that the release pull request
    proposes the candidate version.
 2. [Merge and verify the release](#cut-a-release). Check that GitHub marks it as a prerelease. For
@@ -47,7 +47,7 @@ Verify the release before you announce it. If a release is incomplete,
    and `latest` still points to a stable version. With the default install script or Homebrew, you
    get a stable release.
 3. To ship the stable version, follow the
-   [final release procedure](https://github.com/zgeoff/tools/blob/main/docs/architecture/prereleases.md#ship-the-final-version).
+   [final release procedure](https://github.com/zgeoff/tools/blob/main/RELEASING.md#publish-a-prerelease).
    Check that the release pull request proposes the version without a prerelease suffix.
 
 ## Recover a release
