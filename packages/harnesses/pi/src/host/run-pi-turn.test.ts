@@ -132,8 +132,12 @@ async function setupTest() {
       turn: number,
       responses: FauxResponseStep[],
       input: Partial<PiTurnInput>,
-      pace: Pick<RegisterFauxProviderOptions, 'tokensPerSecond' | 'tokenSize'> = {},
+      extras: Pick<RegisterFauxProviderOptions, 'tokensPerSecond' | 'tokenSize'> & {
+        readonly outputCapBytes?: number;
+      } = {},
     ): Promise<PiTurnLine[]> => {
+      const { outputCapBytes, ...pace } = extras;
+
       current.turn = turn;
       current.token = `token-${turn}`;
 
@@ -172,6 +176,7 @@ async function setupTest() {
         writeLine: (line) => {
           lines.push(line);
         },
+        ...(outputCapBytes === undefined ? {} : { outputCapBytes }),
       });
 
       return lines;
@@ -276,10 +281,10 @@ test('it cuts the result of a long answer to 16,384 bytes', async () => {
   });
 });
 
-test('it fails a turn whose outcome is larger than 1 MiB', async () => {
+test('it fails a turn whose outcome is larger than the output cap', async () => {
   const ctx = await setupTest();
 
-  const call = fauxToolCall('report_outcome', { notes: 'n'.repeat(1024 * 1024) });
+  const call = fauxToolCall('report_outcome', { notes: 'n'.repeat(2048) });
 
   const lines = await ctx.runTurn(
     1,
@@ -291,6 +296,7 @@ test('it fails a turn whose outcome is larger than 1 MiB', async () => {
         required: ['notes'],
       },
     },
+    { outputCapBytes: 1024 },
   );
 
   expect(lines.at(-1)).toStrictEqual({
@@ -298,7 +304,7 @@ test('it fails a turn whose outcome is larger than 1 MiB', async () => {
     end: {
       kind: 'failed',
       reason: 'agent_error',
-      detail: 'the structured output is larger than 1 MiB',
+      detail: 'the structured output is larger than 1024 bytes',
       usage: expect.any(Object),
     },
   });

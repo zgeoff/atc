@@ -35,6 +35,9 @@ interface PiTurnOptions {
   // The environment each tool call runs its commands in.
   readonly createEnv: (cwd: string) => ExecutionEnv;
   readonly writeLine: (line: PiTurnLine) => void;
+
+  // The largest structured output the turn may report; unset keeps the default of 1 MiB.
+  readonly outputCapBytes?: number;
 }
 
 const NO_USAGE = { models: {} };
@@ -148,6 +151,7 @@ export async function runPiTurn(options: PiTurnOptions): Promise<void> {
           : findSubmissionOutcome(entries, { input: inputEntry, answer }, outcomes),
       takesOutcome: input.outputSchema !== null,
       usage: subtractUsage(usageAfter ?? NO_USAGE, usageBefore ?? NO_USAGE, turns),
+      ...(options.outputCapBytes === undefined ? {} : { outputCapBytes: options.outputCapBytes }),
     });
 
     options.writeLine({ kind: 'end', end });

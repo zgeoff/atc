@@ -16,6 +16,9 @@ interface SettledTurn {
   readonly outcome: { readonly value: unknown } | null;
   readonly takesOutcome: boolean;
   readonly usage: TurnUsage;
+
+  // The largest structured output the turn may report; the default is 1 MiB.
+  readonly outputCapBytes?: number;
 }
 
 export function pickPiTurnEnd(turn: SettledTurn): TurnEnd {
@@ -42,12 +45,13 @@ export function pickPiTurnEnd(turn: SettledTurn): TurnEnd {
   }
 
   const output = turn.outcome?.value ?? null;
+  const outputCap = turn.outputCapBytes ?? OUTPUT_CAP_BYTES;
 
-  if (Buffer.byteLength(JSON.stringify(output)) > OUTPUT_CAP_BYTES) {
+  if (Buffer.byteLength(JSON.stringify(output)) > outputCap) {
     return {
       kind: 'failed',
       reason: 'agent_error',
-      detail: 'the structured output is larger than 1 MiB',
+      detail: `the structured output is larger than ${describeCap(outputCap)}`,
       usage: turn.usage,
     };
   }
@@ -62,4 +66,8 @@ export function pickPiTurnEnd(turn: SettledTurn): TurnEnd {
 
 function formatDetail(detail: unknown): string {
   return typeof detail === 'string' ? detail : JSON.stringify(detail);
+}
+
+function describeCap(bytes: number): string {
+  return bytes === OUTPUT_CAP_BYTES ? '1 MiB' : `${String(bytes)} bytes`;
 }
