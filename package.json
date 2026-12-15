@@ -26,7 +26,7 @@
       "@faker-js/faker": "10.6.0",
       "@fly/sprites": "0.2.5",
       "@impz/client": "9.0.0-rc.1",
-      "@impz/testing": "9.0.0-rc",
+      "@impz/testing": "9.0.0-rc.1",
       "@logtape/logtape": "2.4.2",
       "@modelcontextprotocol/server": "2.4.0",
       "@orpc/client": "2.0.0-beta.52",
