@@ -1,12 +1,13 @@
 import type { SessionID } from '@atcx/contract';
 import { toSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
+import { pick } from '@zgeoff/std';
 import type { KeyedRequest } from '../transport/create-idempotency-ledger';
 import type { DaemonContext, SpawnParams } from '../types';
 import { buildGrantFromFleetEntry } from './build-grant-from-fleet-entry';
 import type { TargetAccess, TargetGrant } from './build-target-access-from-grants';
 import { buildTargetForbiddenError } from './build-target-forbidden-error';
-import type { CONTEXT_MEMBER_SCOPES } from './context-member-scopes';
+import { CONTEXT_MEMBER_SCOPES } from './context-member-scopes';
 
 type ContextMemberScopes = typeof CONTEXT_MEMBER_SCOPES;
 
@@ -318,11 +319,38 @@ export function buildScopedContext(
         : Promise.resolve('unknown' as const),
   };
 
-  return { ...ctx, ...narrowed };
+  const shared = Object.keys(CONTEXT_MEMBER_SCOPES).filter((member) => isSharedMember(member));
+  const picked = pick(ctx, shared);
+
+  if (!hasEverySetMember(picked, ctx, shared)) {
+    throw new Error('the scoped context lost a member the daemon context holds');
+  }
+
+  return { ...picked, ...narrowed };
 }
 
 function requireTarget(canUseTarget: (target: string) => boolean, target: string): void {
   if (!canUseTarget(target)) {
     throw buildTargetForbiddenError(target);
   }
+}
+
+type SharedMember = Exclude<keyof DaemonContext, NarrowedMember>;
+
+function isSharedMember(member: string): member is SharedMember {
+  return isContextMember(member) && CONTEXT_MEMBER_SCOPES[member] !== 'narrowed';
+}
+
+function isContextMember(member: string): member is keyof DaemonContext {
+  return Object.hasOwn(CONTEXT_MEMBER_SCOPES, member);
+}
+
+// std's pick types each member as possibly missing; it copies each own member of the context, so a
+// member the context holds is on the result
+function hasEverySetMember(
+  picked: Partial<Pick<DaemonContext, SharedMember>>,
+  ctx: DaemonContext,
+  shared: readonly SharedMember[],
+): picked is Pick<DaemonContext, SharedMember> {
+  return shared.every((member) => !Object.hasOwn(ctx, member) || Object.hasOwn(picked, member));
 }
