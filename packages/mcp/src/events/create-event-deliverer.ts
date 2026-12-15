@@ -32,7 +32,7 @@ interface EventDelivererDeps {
   readonly clock: Pick<Clock, 'now' | 'schedule'>;
 
   readonly probeAccess: (clientID: string) => Promise<boolean>;
-  readonly findScopes: (clientID: string) => Promise<readonly GrantScope[] | null>;
+  readonly readScopes: (clientID: string) => Promise<readonly GrantScope[] | null>;
 
   readonly log: (line: string) => void;
 }
@@ -147,7 +147,7 @@ const GATEWAY_PAGE_SCHEMA = EVENTS_PAGE_SCHEMA.extend({
 
 async function readTrailPage(deps: EventDelivererDeps, row: SubscriptionRow): Promise<TrailPage> {
   const storedName = await readClientName(deps.db, row.client_id);
-  const scopes = await deps.findScopes(row.client_id);
+  const scopes = await deps.readScopes(row.client_id);
 
   const client = createFleetClient(deps.router, {
     principal: { id: row.client_id, name: normalizeClientName(storedName, 'remote') },

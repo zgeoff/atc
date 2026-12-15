@@ -2,7 +2,7 @@
 import type { InferRouterContractInputs, RouterContractClient } from '@orpc/contract';
 import { z } from 'zod';
 export declare const cloneMirrorContract: {
-    fetch: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+    fetch: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
         url: z.ZodString;
         ref: z.ZodString;
         sha: z.ZodOptional<z.ZodString>;
@@ -393,7 +393,7 @@ export declare function buildMetaPlugin(value: ProcedureMeta & Readonly<Record<s
 import { z } from 'zod';
 export declare const DAEMON_CONTRACT: {
     daemon: {
-        hello: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        hello: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             client: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
             protocol: z.ZodOptional<z.ZodNumber>;
             major: z.ZodOptional<z.ZodNumber>;
@@ -420,9 +420,9 @@ export declare const DAEMON_CONTRACT: {
             peerSession: z.ZodNullable<z.ZodString>;
             features: z.ZodDefault<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        ping: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, z.ZodObject<{}, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        quit: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, z.ZodObject<{}, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        restarted: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        ping: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, z.ZodObject<{}, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
+        quit: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, z.ZodObject<{}, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
+        restarted: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             result: z.ZodObject<{
                 runID: z.ZodString;
                 code: z.ZodNumber;
@@ -443,7 +443,7 @@ export declare const DAEMON_CONTRACT: {
                 error: z.ZodNullable<z.ZodString>;
             }, z.core.$strip>;
         }, z.core.$strip>, z.ZodObject<{}, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        backup: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        backup: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             path: z.ZodString;
         }, z.core.$strip>, z.ZodObject<{
             path: z.ZodString;
@@ -451,7 +451,7 @@ export declare const DAEMON_CONTRACT: {
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
     };
     workspaces: {
-        prune: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        prune: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             remove: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>, z.ZodObject<{
             dryRun: z.ZodBoolean;
@@ -482,12 +482,12 @@ export declare const DAEMON_CONTRACT: {
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
     };
     dirs: {
-        list: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, z.ZodObject<{
+        list: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, z.ZodObject<{
             dirs: z.ZodReadonly<z.ZodArray<z.ZodString>>;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
     };
     agents: {
-        list: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, z.ZodObject<{
+        list: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, z.ZodObject<{
             daemon: z.ZodObject<{
                 hostname: z.ZodString;
                 platform: z.ZodString;
@@ -675,7 +675,7 @@ export declare const DAEMON_CONTRACT: {
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
     };
     sources: {
-        list: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        list: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             source: z.ZodString;
             target: z.ZodOptional<z.ZodString>;
             scope: z.ZodOptional<z.ZodString>;
@@ -695,7 +695,7 @@ export declare const DAEMON_CONTRACT: {
                 }, z.core.$strip>], "kind">;
             }, z.core.$strip>>>;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        interpret: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        interpret: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             source: z.ZodString;
             input: z.ZodString;
             target: z.ZodOptional<z.ZodString>;
@@ -712,7 +712,7 @@ export declare const DAEMON_CONTRACT: {
         }, z.core.$strip>], "kind">, z.ZodObject<{
             kind: z.ZodLiteral<"none">;
         }, z.core.$strip>]>, import("./daemon-error-map.js").DaemonErrorMap>;
-        complete: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        complete: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             source: z.ZodString;
             input: z.ZodString;
             target: z.ZodOptional<z.ZodString>;
@@ -732,7 +732,7 @@ export declare const DAEMON_CONTRACT: {
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
     };
     git: {
-        probe: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        probe: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             url: z.ZodString;
             ref: z.ZodOptional<z.ZodString>;
             sha: z.ZodOptional<z.ZodString>;
@@ -759,7 +759,7 @@ export declare const DAEMON_CONTRACT: {
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
     };
     fleet: {
-        list: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, z.ZodObject<{
+        list: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, z.ZodObject<{
             fleet: z.ZodReadonly<z.ZodArray<z.ZodObject<{
                 sessionID: z.ZodString;
                 name: z.ZodString;
@@ -792,7 +792,7 @@ export declare const DAEMON_CONTRACT: {
                 hostKey: z.ZodOptional<z.ZodString>;
             }, z.core.$strip>>>;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        restore: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        restore: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             cols: z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>;
             rows: z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>;
         }, z.core.$strip>, z.ZodObject<{
@@ -800,7 +800,7 @@ export declare const DAEMON_CONTRACT: {
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
     };
     session: {
-        list: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, z.ZodObject<{
+        list: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, z.ZodObject<{
             sessions: z.ZodReadonly<z.ZodArray<z.ZodObject<{
                 id: z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").SessionID, string>>;
                 name: z.ZodString;
@@ -917,7 +917,7 @@ export declare const DAEMON_CONTRACT: {
                 canDestroyHost: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strip>>>;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        spawn: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        spawn: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             cwd: z.ZodOptional<z.ZodString>;
             name: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
             prompt: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
@@ -1092,16 +1092,16 @@ export declare const DAEMON_CONTRACT: {
             warnings: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
             turn: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        kill: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        kill: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             stopOnly: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>, z.ZodObject<{
             stopped: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        ack: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        ack: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
         }, z.core.$strip>, z.ZodObject<{}, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        forget: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        forget: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             confirmToken: z.ZodOptional<z.ZodString>;
             refusePinned: z.ZodOptional<z.ZodBoolean>;
@@ -1124,25 +1124,25 @@ export declare const DAEMON_CONTRACT: {
                 outcome: z.ZodLiteral<"none">;
             }, z.core.$strip>], "outcome">;
         }, z.core.$strip>]>, import("./daemon-error-map.js").DaemonErrorMap>;
-        resumeCommand: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        resumeCommand: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
         }, z.core.$strip>, z.ZodObject<{
             command: z.ZodString;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
         auth: {
-            revoke: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+            revoke: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
                 session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             }, z.core.$strip>, z.ZodObject<{
                 revoked: z.ZodLiteral<true>;
             }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-            rebind: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+            rebind: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
                 session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             }, z.core.$strip>, z.ZodObject<{
                 revision: z.ZodNumber;
                 restartPending: z.ZodReadonly<z.ZodArray<z.ZodString>>;
             }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
         };
-        update: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        update: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             name: z.ZodPreprocess<z.ZodOptional<z.ZodString>, unknown>;
             pinned: z.ZodPreprocess<z.ZodOptional<z.ZodBoolean>, unknown>;
@@ -1151,14 +1151,14 @@ export declare const DAEMON_CONTRACT: {
             renameSkipped: z.ZodOptional<z.ZodString>;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
         scope: {
-            add: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+            add: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
                 session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
                 scope: z.ZodUnknown;
             }, z.core.$strip>, z.ZodObject<{
                 record: z.ZodType<import("../index.js").PublishedRecord, import("../index.js").PublishedRecord, z.core.$ZodTypeInternals<import("../index.js").PublishedRecord, import("../index.js").PublishedRecord>>;
             }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
         };
-        attach: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        attach: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             cols: z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>;
             rows: z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>;
@@ -1170,10 +1170,10 @@ export declare const DAEMON_CONTRACT: {
             cols: z.ZodNumber;
             rows: z.ZodNumber;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        detach: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        detach: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
         }, z.core.$strip>, z.ZodObject<{}, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        watch: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        watch: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
         }, z.core.$strip>, z.ZodObject<{
             cols: z.ZodNumber;
@@ -1181,11 +1181,11 @@ export declare const DAEMON_CONTRACT: {
             seq: z.ZodNumber;
             replay: z.ZodString;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        input: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        input: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             data: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
         }, z.core.$strip>, z.ZodObject<{}, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        submit: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        submit: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             text: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
             idempotencyKey: z.ZodOptional<z.ZodString>;
@@ -1193,19 +1193,19 @@ export declare const DAEMON_CONTRACT: {
         }, z.core.$strip>, z.ZodObject<{
             turn: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        resize: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        resize: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             cols: z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>;
             rows: z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>;
         }, z.core.$strip>, z.ZodObject<{}, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        screen: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        screen: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
         }, z.core.$strip>, z.ZodObject<{
             text: z.ZodString;
             cols: z.ZodNumber;
             rows: z.ZodNumber;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        menu: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        menu: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
         }, z.core.$strip>, z.ZodObject<{
             menu: z.ZodNullable<z.ZodObject<{
@@ -1220,7 +1220,7 @@ export declare const DAEMON_CONTRACT: {
                 menuToken: z.ZodString;
             }, z.core.$strip>>;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        choose: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        choose: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             menuToken: z.ZodString;
             option: z.ZodOptional<z.ZodNumber>;
@@ -1241,16 +1241,16 @@ export declare const DAEMON_CONTRACT: {
             }, z.core.$strip>>;
             partial: z.ZodOptional<z.ZodLiteral<true>>;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        eject: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        eject: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             prompt: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
         }, z.core.$strip>, z.ZodObject<{}, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        adopt: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        adopt: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             cols: z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>;
             rows: z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>;
         }, z.core.$strip>, z.ZodObject<{}, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        get: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        get: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             turn: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strip>, z.ZodObject<{
@@ -1378,7 +1378,7 @@ export declare const DAEMON_CONTRACT: {
             sessionRecord: z.ZodNullable<z.ZodType<import("../index.js").PublishedRecord, import("../index.js").PublishedRecord, z.core.$ZodTypeInternals<import("../index.js").PublishedRecord, import("../index.js").PublishedRecord>>>;
             turn: z.ZodNullable<z.ZodType<import("../index.js").Turn, unknown, z.core.$ZodTypeInternals<import("../index.js").Turn, unknown>>>;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        read: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        read: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             cursor: z.ZodPreprocess<z.ZodOptional<z.ZodString>, unknown>;
             limit: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>, z.ZodTransform<number, number>>;
@@ -1398,7 +1398,7 @@ export declare const DAEMON_CONTRACT: {
             cursor: z.ZodString;
             more: z.ZodBoolean;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        readFull: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        readFull: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             cursor: z.ZodPreprocess<z.ZodOptional<z.ZodString>, unknown>;
             limit: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>, z.ZodTransform<number, number>>;
@@ -1436,7 +1436,7 @@ export declare const DAEMON_CONTRACT: {
             cursor: z.ZodString;
             more: z.ZodBoolean;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        export: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        export: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             cursor: z.ZodPreprocess<z.ZodOptional<z.ZodString>, unknown>;
         }, z.core.$strip>, z.ZodObject<{
@@ -1445,7 +1445,7 @@ export declare const DAEMON_CONTRACT: {
             size: z.ZodNumber;
             cursor: z.ZodNullable<z.ZodString>;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        message: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        message: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             text: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
             idempotencyKey: z.ZodOptional<z.ZodString>;
@@ -1461,19 +1461,19 @@ export declare const DAEMON_CONTRACT: {
                 unanswered: "unanswered";
             }>;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        tap: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        tap: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             notices: z.ZodDefault<z.ZodBoolean>;
         }, z.core.$strip>, z.ZodObject<{}, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
     };
     permission: {
-        respond: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        respond: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             request: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
             decision: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
         }, z.core.$strip>, z.ZodObject<{}, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
     };
     events: {
-        read: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        read: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             cursor: z.ZodPreprocess<z.ZodOptional<z.ZodString>, unknown>;
             from: z.ZodOptional<z.ZodLiteral<"start">>;
             limit: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>, z.ZodTransform<number, number>>;
@@ -1519,7 +1519,7 @@ export declare const DAEMON_CONTRACT: {
             cursor: z.ZodString;
             more: z.ZodBoolean;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        subscribe: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, import("@orpc/contract").Schema<AsyncIteratorObject<{
+        subscribe: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, import("@orpc/contract").Schema<AsyncIteratorObject<{
             ev: "SessionRenamed";
             sessionID: string;
             name: string;
@@ -2290,7 +2290,7 @@ export declare const DAEMON_CONTRACT: {
         }, unknown, void>>, import("./daemon-error-map.js").DaemonErrorMap>;
     };
     message: {
-        get: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        get: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             message: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").MessageID, string>>;
             waitMs: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>, z.ZodTransform<number, number>>;
         }, z.core.$strip>, z.ZodObject<{
@@ -2328,7 +2328,7 @@ export declare const DAEMON_CONTRACT: {
             turn: z.ZodNullable<z.ZodString>;
             answeredWith: z.ZodReadonly<z.ZodArray<z.ZodString>>;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
-        ack: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        ack: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             message: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").MessageID, string>>;
         }, z.core.$strip>, z.ZodObject<{
@@ -2342,7 +2342,7 @@ export declare const DAEMON_CONTRACT: {
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
     };
     notice: {
-        ack: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        ack: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             message: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").MessageID, string>>;
         }, z.core.$strip>, z.ZodObject<{
@@ -2356,7 +2356,7 @@ export declare const DAEMON_CONTRACT: {
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
     };
     note: {
-        get: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        get: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             note: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
         }, z.core.$strip>, z.ZodObject<{
             note: z.ZodString;
@@ -2369,7 +2369,7 @@ export declare const DAEMON_CONTRACT: {
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
     };
     answer: {
-        get: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        get: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             answer: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
         }, z.core.$strip>, z.ZodObject<{
             answer: z.ZodString;
@@ -3496,7 +3496,7 @@ export type TranscriptRow = Readonly<z.output<typeof TRANSCRIPT_ROW_SCHEMA>>;
 
 // fleet-contract/build-daemons-list-procedure.d.ts
 import { z } from 'zod';
-export declare function buildDaemonsListProcedure(): import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, z.ZodObject<{
+export declare function buildDaemonsListProcedure(): import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, z.ZodObject<{
     daemons: z.ZodReadonly<z.ZodArray<z.ZodObject<{
         name: z.ZodString;
         state: z.ZodEnum<{
@@ -3521,20 +3521,20 @@ import { z } from 'zod';
 import type { FleetShapes } from './fleet-shapes.js';
 export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, TSpawnInput extends z.ZodRawShape, TEventsCursor extends z.ZodType, TSessionList extends z.ZodType, TSpawn extends z.ZodType, TSessionGet extends z.ZodType, TAgentsList extends z.ZodType, TEventsPage extends z.ZodType, TStreamEvent extends z.ZodType, TExtraProcedures extends object>(shapes: FleetShapes<TDaemonInput, TSpawnInput, TEventsCursor, TSessionList, TSpawn, TSessionGet, TAgentsList, TEventsPage, TStreamEvent, TExtraProcedures>): TExtraProcedures & {
     agents: {
-        list: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, TAgentsList, import("./fleet-error-map.js").FleetErrorMap>;
+        list: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, TAgentsList, import("./fleet-error-map.js").FleetErrorMap>;
     };
     dirs: {
-        list: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{ -readonly [P in keyof TDaemonInput]: TDaemonInput[P]; }, z.core.$strip>, z.ZodObject<{
+        list: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{ -readonly [P in keyof TDaemonInput]: TDaemonInput[P]; }, z.core.$strip>, z.ZodObject<{
             dirs: z.ZodReadonly<z.ZodArray<z.ZodString>>;
         }, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
     };
     session: {
-        list: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, TSessionList, import("./fleet-error-map.js").FleetErrorMap>;
-        get: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+        list: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, TSessionList, import("./fleet-error-map.js").FleetErrorMap>;
+        get: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             turn: z.ZodOptional<z.ZodNumber>;
         } extends infer T ? { -readonly [P in keyof T]: T[P]; } : never, z.core.$strip>, TSessionGet, import("./fleet-error-map.js").FleetErrorMap>;
-        spawn: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+        spawn: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             cwd: z.ZodOptional<z.ZodString>;
             name: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
             prompt: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
@@ -3586,7 +3586,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
                 plan: "plan";
             }>>;
         } & TSpawnInput extends infer T_1 ? { -readonly [P in keyof T_1]: T_1[P]; } : never, z.core.$strip>, TSpawn, import("./fleet-error-map.js").FleetErrorMap>;
-        update: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+        update: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             name: z.ZodPreprocess<z.ZodOptional<z.ZodString>, unknown>;
             pinned: z.ZodPreprocess<z.ZodOptional<z.ZodBoolean>, unknown>;
@@ -3594,15 +3594,15 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
         } extends infer T_2 ? { -readonly [P in keyof T_2]: T_2[P]; } : never, z.core.$strip>, z.ZodObject<{
             renameSkipped: z.ZodOptional<z.ZodString>;
         }, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        ack: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+        ack: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
         } extends infer T_3 ? { -readonly [P in keyof T_3]: T_3[P]; } : never, z.core.$strip>, z.ZodObject<{}, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        kill: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+        kill: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
         } extends infer T_4 ? { -readonly [P in keyof T_4]: T_4[P]; } : never, z.core.$strip>, z.ZodObject<{
             stopped: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        forget: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+        forget: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             confirmToken: z.ZodOptional<z.ZodString>;
             stop: z.ZodOptional<z.ZodBoolean>;
@@ -3624,24 +3624,24 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
                 outcome: z.ZodLiteral<"none">;
             }, z.core.$strip>], "outcome">;
         }, z.core.$strip>]>, import("./fleet-error-map.js").FleetErrorMap>;
-        adopt: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+        adopt: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
         } extends infer T_6 ? { -readonly [P in keyof T_6]: T_6[P]; } : never, z.core.$strip>, z.ZodObject<{}, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        submit: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+        submit: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             text: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
             idempotencyKey: z.ZodOptional<z.ZodString>;
         } extends infer T_7 ? { -readonly [P in keyof T_7]: T_7[P]; } : never, z.core.$strip>, z.ZodObject<{
             turn: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        screen: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+        screen: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
         } extends infer T_8 ? { -readonly [P in keyof T_8]: T_8[P]; } : never, z.core.$strip>, z.ZodObject<{
             text: z.ZodString;
             cols: z.ZodNumber;
             rows: z.ZodNumber;
         }, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        menu: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+        menu: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
         } extends infer T_9 ? { -readonly [P in keyof T_9]: T_9[P]; } : never, z.core.$strip>, z.ZodObject<{
             menu: z.ZodNullable<z.ZodObject<{
@@ -3656,7 +3656,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
                 menuToken: z.ZodString;
             }, z.core.$strip>>;
         }, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        choose: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+        choose: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             menuToken: z.ZodString;
             option: z.ZodOptional<z.ZodNumber>;
@@ -3677,7 +3677,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
             }, z.core.$strip>>;
             partial: z.ZodOptional<z.ZodLiteral<true>>;
         }, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        read: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+        read: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             cursor: z.ZodPreprocess<z.ZodOptional<z.ZodString>, unknown>;
             limit: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>, z.ZodTransform<number, number>>;
@@ -3697,7 +3697,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
             cursor: z.ZodString;
             more: z.ZodBoolean;
         }, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        readFull: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+        readFull: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             cursor: z.ZodPreprocess<z.ZodOptional<z.ZodString>, unknown>;
             limit: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>, z.ZodTransform<number, number>>;
@@ -3735,7 +3735,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
             cursor: z.ZodString;
             more: z.ZodBoolean;
         }, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        export: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+        export: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             cursor: z.ZodPreprocess<z.ZodOptional<z.ZodString>, unknown>;
         } extends infer T_13 ? { -readonly [P in keyof T_13]: T_13[P]; } : never, z.core.$strip>, z.ZodObject<{
@@ -3744,7 +3744,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
             size: z.ZodNumber;
             cursor: z.ZodNullable<z.ZodString>;
         }, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        message: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+        message: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             text: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
             idempotencyKey: z.ZodString;
@@ -3758,7 +3758,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
             }>;
         }, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
         scope: {
-            add: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+            add: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
                 session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
                 scope: z.ZodUnknown;
             } extends infer T_15 ? { -readonly [P in keyof T_15]: T_15[P]; } : never, z.core.$strip>, z.ZodObject<{
@@ -3766,7 +3766,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
             }, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
         };
         auth: {
-            rebind: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+            rebind: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
                 session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             } extends infer T_16 ? { -readonly [P in keyof T_16]: T_16[P]; } : never, z.core.$strip>, z.ZodObject<{
                 revision: z.ZodNumber;
@@ -3775,13 +3775,13 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
         };
     };
     events: {
-        read: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        read: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             cursor: TEventsCursor;
             limit: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>, z.ZodTransform<number, number>>;
             waitMs: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>, z.ZodTransform<number, number>>;
             session: z.ZodPreprocess<z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<import("../index.js").SessionID, string>>>, unknown>;
         }, z.core.$strip>, TEventsPage, import("./fleet-error-map.js").FleetErrorMap>;
-        stream: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{
+        stream: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             cursor: TEventsCursor;
         }, z.core.$strip>, import("@orpc/contract").Schema<AsyncIteratorObject<(({
             kind: z.ZodLiteral<"event">;
@@ -3836,7 +3836,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
         }, unknown, void>>, import("./fleet-error-map.js").FleetErrorMap>;
     };
     message: {
-        get: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+        get: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             message: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").MessageID, string>>;
             waitMs: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>, z.ZodTransform<number, number>>;
         } extends infer T_23 ? { -readonly [P in keyof T_23]: T_23[P]; } : never, z.core.$strip>, z.ZodObject<{
@@ -3876,7 +3876,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
         }, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
     };
     note: {
-        get: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+        get: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             note: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
         } extends infer T_24 ? { -readonly [P in keyof T_24]: T_24[P]; } : never, z.core.$strip>, z.ZodObject<{
             note: z.ZodString;
@@ -3889,7 +3889,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
         }, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
     };
     answer: {
-        get: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+        get: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             answer: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
         } extends infer T_25 ? { -readonly [P in keyof T_25]: T_25[P]; } : never, z.core.$strip>, z.ZodObject<{
             answer: z.ZodString;
@@ -4585,7 +4585,7 @@ export {};
 // fleet-contract/fleet-contract.d.ts
 export declare const FLEET_CONTRACT: {
     daemons: {
-        list: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{}, import("zod/v4/core").$strip>, import("zod").ZodObject<{
+        list: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{}, import("zod/v4/core").$strip>, import("zod").ZodObject<{
             daemons: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
                 name: import("zod").ZodString;
                 state: import("zod").ZodEnum<{
@@ -4607,7 +4607,7 @@ export declare const FLEET_CONTRACT: {
     };
 } & {
     agents: {
-        list: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{}, import("zod/v4/core").$strip>, import("zod").ZodObject<{
+        list: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{}, import("zod/v4/core").$strip>, import("zod").ZodObject<{
             daemons: import("zod").ZodRecord<import("zod").ZodString, import("zod").ZodUnion<readonly [import("zod").ZodObject<{
                 daemon: import("zod").ZodObject<{
                     hostname: import("zod").ZodString;
@@ -4806,14 +4806,14 @@ export declare const FLEET_CONTRACT: {
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
     };
     dirs: {
-        list: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        list: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             daemon: import("zod").ZodOptional<import("zod").ZodString>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
             dirs: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
     };
     session: {
-        list: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{}, import("zod/v4/core").$strip>, import("zod").ZodObject<{
+        list: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{}, import("zod/v4/core").$strip>, import("zod").ZodObject<{
             sessions: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
                 name: import("zod").ZodString;
                 cwd: import("zod").ZodString;
@@ -4942,7 +4942,7 @@ export declare const FLEET_CONTRACT: {
                 }>;
             }, import("zod/v4/core").$strip>>>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        get: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        get: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             turn: import("zod").ZodOptional<import("zod").ZodNumber>;
             daemon: import("zod").ZodOptional<import("zod").ZodString>;
@@ -5072,7 +5072,7 @@ export declare const FLEET_CONTRACT: {
             sessionRecord: import("zod").ZodNullable<import("zod").ZodType<import("../index.js").PublishedRecord, import("../index.js").PublishedRecord, import("zod/v4/core").$ZodTypeInternals<import("../index.js").PublishedRecord, import("../index.js").PublishedRecord>>>;
             turn: import("zod").ZodNullable<import("zod").ZodType<import("../index.js").Turn, unknown, import("zod/v4/core").$ZodTypeInternals<import("../index.js").Turn, unknown>>>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        spawn: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        spawn: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             cwd: import("zod").ZodOptional<import("zod").ZodString>;
             name: import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>;
             prompt: import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>;
@@ -5244,7 +5244,7 @@ export declare const FLEET_CONTRACT: {
             warnings: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
             turn: import("zod").ZodOptional<import("zod").ZodNumber>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        update: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        update: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             name: import("zod").ZodPreprocess<import("zod").ZodOptional<import("zod").ZodString>, unknown>;
             pinned: import("zod").ZodPreprocess<import("zod").ZodOptional<import("zod").ZodBoolean>, unknown>;
@@ -5253,17 +5253,17 @@ export declare const FLEET_CONTRACT: {
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
             renameSkipped: import("zod").ZodOptional<import("zod").ZodString>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        ack: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        ack: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             daemon: import("zod").ZodOptional<import("zod").ZodString>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{}, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        kill: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        kill: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             daemon: import("zod").ZodOptional<import("zod").ZodString>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
             stopped: import("zod").ZodOptional<import("zod").ZodBoolean>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        forget: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        forget: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             confirmToken: import("zod").ZodOptional<import("zod").ZodString>;
             stop: import("zod").ZodOptional<import("zod").ZodBoolean>;
@@ -5286,11 +5286,11 @@ export declare const FLEET_CONTRACT: {
                 outcome: import("zod").ZodLiteral<"none">;
             }, import("zod/v4/core").$strip>], "outcome">;
         }, import("zod/v4/core").$strip>]>, import("./fleet-error-map.js").FleetErrorMap>;
-        adopt: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        adopt: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             daemon: import("zod").ZodOptional<import("zod").ZodString>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{}, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        submit: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        submit: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             text: import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>;
             idempotencyKey: import("zod").ZodOptional<import("zod").ZodString>;
@@ -5298,7 +5298,7 @@ export declare const FLEET_CONTRACT: {
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
             turn: import("zod").ZodOptional<import("zod").ZodNumber>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        screen: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        screen: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             daemon: import("zod").ZodOptional<import("zod").ZodString>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
@@ -5306,7 +5306,7 @@ export declare const FLEET_CONTRACT: {
             cols: import("zod").ZodNumber;
             rows: import("zod").ZodNumber;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        menu: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        menu: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             daemon: import("zod").ZodOptional<import("zod").ZodString>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
@@ -5322,7 +5322,7 @@ export declare const FLEET_CONTRACT: {
                 menuToken: import("zod").ZodString;
             }, import("zod/v4/core").$strip>>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        choose: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        choose: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             menuToken: import("zod").ZodString;
             option: import("zod").ZodOptional<import("zod").ZodNumber>;
@@ -5344,7 +5344,7 @@ export declare const FLEET_CONTRACT: {
             }, import("zod/v4/core").$strip>>;
             partial: import("zod").ZodOptional<import("zod").ZodLiteral<true>>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        read: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        read: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             cursor: import("zod").ZodPreprocess<import("zod").ZodOptional<import("zod").ZodString>, unknown>;
             limit: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodNumber>, unknown>, import("zod").ZodTransform<number, number>>;
@@ -5365,7 +5365,7 @@ export declare const FLEET_CONTRACT: {
             cursor: import("zod").ZodString;
             more: import("zod").ZodBoolean;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        readFull: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        readFull: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             cursor: import("zod").ZodPreprocess<import("zod").ZodOptional<import("zod").ZodString>, unknown>;
             limit: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodNumber>, unknown>, import("zod").ZodTransform<number, number>>;
@@ -5404,7 +5404,7 @@ export declare const FLEET_CONTRACT: {
             cursor: import("zod").ZodString;
             more: import("zod").ZodBoolean;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        export: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        export: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             cursor: import("zod").ZodPreprocess<import("zod").ZodOptional<import("zod").ZodString>, unknown>;
             daemon: import("zod").ZodOptional<import("zod").ZodString>;
@@ -5414,7 +5414,7 @@ export declare const FLEET_CONTRACT: {
             size: import("zod").ZodNumber;
             cursor: import("zod").ZodNullable<import("zod").ZodString>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        message: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        message: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             text: import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>;
             idempotencyKey: import("zod").ZodString;
@@ -5429,7 +5429,7 @@ export declare const FLEET_CONTRACT: {
             }>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
         scope: {
-            add: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+            add: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
                 session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
                 scope: import("zod").ZodUnknown;
                 daemon: import("zod").ZodOptional<import("zod").ZodString>;
@@ -5438,7 +5438,7 @@ export declare const FLEET_CONTRACT: {
             }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
         };
         auth: {
-            rebind: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+            rebind: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
                 session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
                 daemon: import("zod").ZodOptional<import("zod").ZodString>;
             }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
@@ -5448,7 +5448,7 @@ export declare const FLEET_CONTRACT: {
         };
     };
     events: {
-        read: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        read: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             cursor: import("zod").ZodOptional<import("zod").ZodString>;
             limit: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodNumber>, unknown>, import("zod").ZodTransform<number, number>>;
             waitMs: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodNumber>, unknown>, import("zod").ZodTransform<number, number>>;
@@ -5498,7 +5498,7 @@ export declare const FLEET_CONTRACT: {
             started: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>;
             truncated: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        stream: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        stream: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             cursor: import("zod").ZodOptional<import("zod").ZodString>;
         }, import("zod/v4/core").$strip>, import("@orpc/contract").Schema<AsyncIteratorObject<{
             kind: "event";
@@ -5593,7 +5593,7 @@ export declare const FLEET_CONTRACT: {
         }, unknown, void>>, import("./fleet-error-map.js").FleetErrorMap>;
     };
     message: {
-        get: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        get: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             message: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").MessageID, string>>;
             waitMs: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodNumber>, unknown>, import("zod").ZodTransform<number, number>>;
             daemon: import("zod").ZodOptional<import("zod").ZodString>;
@@ -5634,7 +5634,7 @@ export declare const FLEET_CONTRACT: {
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
     };
     note: {
-        get: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        get: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             note: import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>;
             daemon: import("zod").ZodOptional<import("zod").ZodString>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
@@ -5648,7 +5648,7 @@ export declare const FLEET_CONTRACT: {
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
     };
     answer: {
-        get: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        get: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             answer: import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>;
             daemon: import("zod").ZodOptional<import("zod").ZodString>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
@@ -5664,7 +5664,7 @@ export declare const FLEET_CONTRACT: {
 };
 export declare const LOCAL_FLEET_CONTRACT: {
     agents: {
-        list: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{}, import("zod/v4/core").$strip>, import("zod").ZodObject<{
+        list: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{}, import("zod/v4/core").$strip>, import("zod").ZodObject<{
             daemon: import("zod").ZodObject<{
                 hostname: import("zod").ZodString;
                 platform: import("zod").ZodString;
@@ -5852,12 +5852,12 @@ export declare const LOCAL_FLEET_CONTRACT: {
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
     };
     dirs: {
-        list: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{}, import("zod/v4/core").$strip>, import("zod").ZodObject<{
+        list: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{}, import("zod/v4/core").$strip>, import("zod").ZodObject<{
             dirs: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
     };
     session: {
-        list: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{}, import("zod/v4/core").$strip>, import("zod").ZodObject<{
+        list: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{}, import("zod/v4/core").$strip>, import("zod").ZodObject<{
             sessions: import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodObject<{
                 id: import("zod").ZodPipe<import("zod").ZodString, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
                 name: import("zod").ZodString;
@@ -5974,7 +5974,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                 canDestroyHost: import("zod").ZodOptional<import("zod").ZodBoolean>;
             }, import("zod/v4/core").$strip>>>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        get: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        get: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             turn: import("zod").ZodOptional<import("zod").ZodNumber>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
@@ -6102,7 +6102,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
             sessionRecord: import("zod").ZodNullable<import("zod").ZodType<import("../index.js").PublishedRecord, import("../index.js").PublishedRecord, import("zod/v4/core").$ZodTypeInternals<import("../index.js").PublishedRecord, import("../index.js").PublishedRecord>>>;
             turn: import("zod").ZodNullable<import("zod").ZodType<import("../index.js").Turn, unknown, import("zod/v4/core").$ZodTypeInternals<import("../index.js").Turn, unknown>>>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        spawn: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        spawn: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             cwd: import("zod").ZodOptional<import("zod").ZodString>;
             name: import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>;
             prompt: import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>;
@@ -6273,7 +6273,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
             warnings: import("zod").ZodOptional<import("zod").ZodReadonly<import("zod").ZodArray<import("zod").ZodString>>>;
             turn: import("zod").ZodOptional<import("zod").ZodNumber>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        update: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        update: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             name: import("zod").ZodPreprocess<import("zod").ZodOptional<import("zod").ZodString>, unknown>;
             pinned: import("zod").ZodPreprocess<import("zod").ZodOptional<import("zod").ZodBoolean>, unknown>;
@@ -6281,15 +6281,15 @@ export declare const LOCAL_FLEET_CONTRACT: {
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
             renameSkipped: import("zod").ZodOptional<import("zod").ZodString>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        ack: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        ack: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{}, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        kill: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        kill: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
             stopped: import("zod").ZodOptional<import("zod").ZodBoolean>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        forget: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        forget: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             confirmToken: import("zod").ZodOptional<import("zod").ZodString>;
             stop: import("zod").ZodOptional<import("zod").ZodBoolean>;
@@ -6311,24 +6311,24 @@ export declare const LOCAL_FLEET_CONTRACT: {
                 outcome: import("zod").ZodLiteral<"none">;
             }, import("zod/v4/core").$strip>], "outcome">;
         }, import("zod/v4/core").$strip>]>, import("./fleet-error-map.js").FleetErrorMap>;
-        adopt: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        adopt: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{}, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        submit: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        submit: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             text: import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>;
             idempotencyKey: import("zod").ZodOptional<import("zod").ZodString>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
             turn: import("zod").ZodOptional<import("zod").ZodNumber>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        screen: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        screen: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
             text: import("zod").ZodString;
             cols: import("zod").ZodNumber;
             rows: import("zod").ZodNumber;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        menu: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        menu: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
             menu: import("zod").ZodNullable<import("zod").ZodObject<{
@@ -6343,7 +6343,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
                 menuToken: import("zod").ZodString;
             }, import("zod/v4/core").$strip>>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        choose: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        choose: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             menuToken: import("zod").ZodString;
             option: import("zod").ZodOptional<import("zod").ZodNumber>;
@@ -6364,7 +6364,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
             }, import("zod/v4/core").$strip>>;
             partial: import("zod").ZodOptional<import("zod").ZodLiteral<true>>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        read: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        read: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             cursor: import("zod").ZodPreprocess<import("zod").ZodOptional<import("zod").ZodString>, unknown>;
             limit: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodNumber>, unknown>, import("zod").ZodTransform<number, number>>;
@@ -6384,7 +6384,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
             cursor: import("zod").ZodString;
             more: import("zod").ZodBoolean;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        readFull: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        readFull: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             cursor: import("zod").ZodPreprocess<import("zod").ZodOptional<import("zod").ZodString>, unknown>;
             limit: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodNumber>, unknown>, import("zod").ZodTransform<number, number>>;
@@ -6422,7 +6422,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
             cursor: import("zod").ZodString;
             more: import("zod").ZodBoolean;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        export: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        export: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             cursor: import("zod").ZodPreprocess<import("zod").ZodOptional<import("zod").ZodString>, unknown>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
@@ -6431,7 +6431,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
             size: import("zod").ZodNumber;
             cursor: import("zod").ZodNullable<import("zod").ZodString>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        message: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        message: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             text: import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>;
             idempotencyKey: import("zod").ZodString;
@@ -6445,7 +6445,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
             }>;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
         scope: {
-            add: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+            add: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
                 session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
                 scope: import("zod").ZodUnknown;
             }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
@@ -6453,7 +6453,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
             }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
         };
         auth: {
-            rebind: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+            rebind: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
                 session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
                 revision: import("zod").ZodNumber;
@@ -6462,7 +6462,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
         };
     };
     events: {
-        read: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        read: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             cursor: import("zod").ZodPreprocess<import("zod").ZodOptional<import("zod").ZodString>, unknown>;
             limit: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodNumber>, unknown>, import("zod").ZodTransform<number, number>>;
             waitMs: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodNumber>, unknown>, import("zod").ZodTransform<number, number>>;
@@ -6507,7 +6507,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
             cursor: import("zod").ZodString;
             more: import("zod").ZodBoolean;
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
-        stream: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        stream: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             cursor: import("zod").ZodPreprocess<import("zod").ZodOptional<import("zod").ZodString>, unknown>;
         }, import("zod/v4/core").$strip>, import("@orpc/contract").Schema<AsyncIteratorObject<{
             kind: "event";
@@ -6598,7 +6598,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
         }, unknown, void>>, import("./fleet-error-map.js").FleetErrorMap>;
     };
     message: {
-        get: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        get: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             message: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").MessageID, string>>;
             waitMs: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodNumber>, unknown>, import("zod").ZodTransform<number, number>>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
@@ -6638,7 +6638,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
     };
     note: {
-        get: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        get: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             note: import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
             note: import("zod").ZodString;
@@ -6651,7 +6651,7 @@ export declare const LOCAL_FLEET_CONTRACT: {
         }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
     };
     answer: {
-        get: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<import("zod").ZodObject<{
+        get: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             answer: import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
             answer: import("zod").ZodString;
@@ -7422,7 +7422,7 @@ export declare const GATEWAY_SHAPES: {
     }, z.core.$strip>;
     extraProcedures: {
         daemons: {
-            list: import("@orpc/contract").ProcedureContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, z.ZodObject<{
+            list: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{}, z.core.$strip>, z.ZodObject<{
                 daemons: z.ZodReadonly<z.ZodArray<z.ZodObject<{
                     name: z.ZodString;
                     state: z.ZodEnum<{
