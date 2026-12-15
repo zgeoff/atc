@@ -24,6 +24,7 @@ test('it hashes a stored binding of the older placeholder and github rules as th
       ],
     ]),
     ['old-broker-placeholder'],
+    null,
   );
 
   invariant('binding' in planned);
@@ -87,6 +88,7 @@ test('it hashes a stored binding of the current form as the binding that wrote i
       ],
     ]),
     ['old-broker-placeholder'],
+    null,
   );
 
   invariant('binding' in planned);
@@ -105,6 +107,7 @@ test('it hashes a stored github secret whose rules differ from the older set apa
     },
     new Map([['gh', buildMockAuthProfile({ name: 'gh', secret: 'gh', kind: 'github' })]]),
     ['old-broker-placeholder'],
+    null,
   );
 
   invariant('binding' in planned);
@@ -145,6 +148,7 @@ test('it hashes a stored custom variable apart from the placeholder', () => {
       ],
     ]),
     ['old-broker-placeholder'],
+    null,
   );
 
   invariant('binding' in planned);
@@ -187,6 +191,7 @@ test('it hashes a stored binding with a telemetry host as the current binding of
       ],
     ]),
     ['old-broker-placeholder'],
+    null,
   );
 
   invariant('binding' in planned);

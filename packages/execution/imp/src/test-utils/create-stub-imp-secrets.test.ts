@@ -187,7 +187,7 @@ test('it drops the grants of a secret that is rebound and no longer covers it', 
     regrant: await ctx.secrets.createGrant('atc-one', 'token-a').catch((error: unknown) => error),
   }).toStrictEqual({
     grants: [],
-    regrant: expect.objectContaining({ data: { reason: 'not_grantable' } }),
+    regrant: expect.objectContaining({ data: { reason: 'not_grantable', closest: null } }),
   });
 });
 

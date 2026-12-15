@@ -364,3 +364,29 @@ test('it reports a secret whose host a github secret the broker holds already co
 
   expect(mismatches).toStrictEqual([{ secret: 'gh-api', reason: 'host', host: 'api.github.com' }]);
 });
+
+test('it finds no mismatch for a github-app secret whose rules the broker holds', () => {
+  const mismatches = collectSecretRuleMismatches(
+    [{ secret: 'gh-build', kind: 'github-app', rules: [] }],
+    [
+      {
+        name: 'gh-build',
+        kind: 'github-app',
+        rules: [{ host: 'api.github.com', header: 'authorization', scheme: 'bearer' }],
+      },
+    ],
+  );
+
+  expect(mismatches).toStrictEqual([]);
+});
+
+test('it reports a github-app secret the broker holds as static as the wrong kind', () => {
+  const mismatches = collectSecretRuleMismatches(
+    [{ secret: 'gh-build', kind: 'github-app', rules: [] }],
+    [{ name: 'gh-build', kind: 'static', rules: [] }],
+  );
+
+  expect(mismatches).toStrictEqual([
+    { secret: 'gh-build', reason: 'kind', expected: 'github-app', actual: 'static' },
+  ]);
+});

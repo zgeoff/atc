@@ -137,6 +137,22 @@ test('it passes a contract that did not change since the release', async () => {
   });
 });
 
+test('it checks against the newest full release when a release candidate of it exists', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeContract('cwd: z.string(), name: z.string().optional()');
+  await ctx.commit('fix: touch nothing');
+  await ctx.tag('@zgeoff/atc@1.1.0-rc.1');
+  await ctx.tag('@zgeoff/atc@1.1.0');
+
+  const checked = await ctx.check();
+
+  expect(checked).toMatchObject({
+    exitCode: 0,
+    stdout: 'check-contract-compat: against @zgeoff/atc@1.1.0, 0 failures\n',
+  });
+});
+
 test('it fails a removed field', async () => {
   const ctx = await setupTest();
 

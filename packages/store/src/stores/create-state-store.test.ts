@@ -1623,6 +1623,7 @@ test('it runs every migration once on the first open of a fresh database', async
     '048_add_fleet_headless_turn',
     '049_create_session_turns',
     '050_add_fleet_skills_permission_mode',
+    '051_add_runtime_auth_grant_held_grant',
   ]);
 });
 
@@ -6032,6 +6033,44 @@ test('it marks a binding revoked with the time of the revocation', async () => {
     updatedAt: 2000,
     revokedAt: 2000,
   });
+});
+
+test('it keeps the held grant a write gives and clears it on a write that leaves it out', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.upsertAuthGrant(
+    {
+      hostKey: toSessionID('s1'),
+      secret: 'gh-build',
+      revision: 2,
+      attemptID: 'attempt-2',
+      preexisting: true,
+      phase: 'granting',
+      heldGrant: '{"scope":null,"filter":null}',
+    },
+    1000,
+  );
+
+  const held = await ctx.store.readAuthGrants(toSessionID('s1'));
+
+  await ctx.store.upsertAuthGrant(
+    {
+      hostKey: toSessionID('s1'),
+      secret: 'gh-build',
+      revision: 2,
+      attemptID: 'attempt-2',
+      preexisting: true,
+      phase: 'revoked',
+    },
+    2000,
+  );
+
+  const cleared = await ctx.store.readAuthGrants(toSessionID('s1'));
+
+  expect({
+    held: held.map((grant) => grant.heldGrant),
+    cleared: cleared.map((grant) => grant.heldGrant),
+  }).toStrictEqual({ held: ['{"scope":null,"filter":null}'], cleared: [undefined] });
 });
 
 test('it writes a grant row per secret and moves it through its phases in place', async () => {

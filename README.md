@@ -27,12 +27,15 @@ from a TUI, script them from a shell or the client, and let them work together o
 ## Install
 
 ```sh
+# macOS
 brew install zgeoff/tap/atc
+
+# Linux
+curl -fsSL https://raw.githubusercontent.com/zgeoff/atc/main/install.sh | sh
 ```
 
 atc needs `claude`, `codex` or `grok` on your PATH, and Codex and Grok need
-[atc's hooks](./docs/guides/using-atc.md#grok-and-codex-hooks). The
-[install guide](./docs/guides/install.md) shows the other ways to install.
+[atc's hooks](./docs/guides/using-atc.md#grok-and-codex-hooks).
 
 ## Usage
 
@@ -120,12 +123,13 @@ for await (const event of cloud.events()) {
 - **Events:** Every state change, message and note streams to
   [`atc events`, a socket and your daemon hooks](./docs/guides/events.md). Add `--pretty` to
   `atc events` for one readable line per event. A hosted assistant can subscribe by
-  [webhook](./docs/architecture/remote/mcp-events.md) and resume from the
-  [event trail](./docs/architecture/protocol/events.md#the-event-trail).
+  [webhook](./docs/architecture/requests/event-delivery.md#webhook-subscriptions) and resume from
+  the [event trail](./docs/architecture/requests/event-delivery.md#the-daemon-event-trail).
 - **Workspaces:** Spawn a session on a [fresh clone](./docs/guides/configuration/workspaces.md) of
   any branch. Forget the session and atc cleans up after itself.
 - **Scoped access:** Each client sees only the
-  [targets you grant it](./docs/guides/configuration/principals.md), with granular scopes.
+  [targets you grant it](./docs/guides/remote-mcp.md#grant-connector-access-to-targets), with
+  granular scopes.
 - **Brokered credentials:** On imps and sprites,
   [credentials](./docs/guides/configuration/brokered-credentials.md) are added to each request
   outside the VM, so your agent never holds them.

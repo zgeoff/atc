@@ -86,13 +86,11 @@ docs/
 
 - Every workspace package is private and named `@atc/<name>`. Two exceptions: `@atcx/contract` and
   `@atcx/client` are published to npm at atc's version. The contract depends on no other workspace
-  package, and the client depends only on the contract. See
-  [the published contract](docs/architecture/protocol/contract.md) and
-  [the published client](docs/architecture/protocol/client.md) for what each holds. A daemon
-  connection of atc's own opens through the client, and `bun run check:daemon-sockets` fails on
-  another opener. The `zgeoff/import-zones` rule enforces `.oxlintrc.zones.json`, which sets each
-  package's zone: the internal packages it may depend on, the folder rules inside the daemon, and
-  the files that may import each confined external package.
+  package, and the client depends only on the contract. A daemon connection of atc's own opens
+  through the client, and `bun run check:daemon-sockets` fails on another opener. The
+  `zgeoff/import-zones` rule enforces `.oxlintrc.zones.json`, which sets each package's zone: the
+  internal packages it may depend on, the folder rules inside the daemon, and the files that may
+  import each confined external package.
 - Give a package a second entry point only for a reason, never one per file. The usual reason is
   start-up time: a hook or statusline reporter starts once per event, so it imports a light entry
   that skips the Zod schemas, the protocol contract, and the store.
@@ -195,7 +193,7 @@ prints its own reason, and the rules live where each bullet points.
 
 ## Agent integration contract
 
-See [Agent integration](docs/architecture/agents/agent-integration.md) for how each agent is
+See [Agent integration](docs/architecture/sessions/agent-integration.md) for how each agent is
 instrumented. These rules hold for any change to it:
 
 - Everything specific to one agent CLI lives in its adapter behind the `AgentAdapter` interface. A
@@ -230,8 +228,8 @@ for its stores.
 
 - `status.json` stays a plain file, because a script can read it without speaking the protocol.
 - When a session dies without the owner asking, rewrite nothing in the fleet, so a crash leaves a
-  restorable fleet. See [Fleet and restore](docs/architecture/daemon/fleet-and-restore.md) for the
-  rules for each rewrite.
+  restorable fleet. See [Session recovery](docs/architecture/sessions/recovery.md#the-saved-fleet)
+  for the rules for each rewrite.
 
 ## Banned words
 

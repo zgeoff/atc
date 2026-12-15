@@ -9,6 +9,7 @@ import { toAgentSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { pick } from '@zgeoff/std';
 import type { AuthSetup } from '../auth/create-auth-setup';
+import { findHostRepo } from '../auth/find-host-repo';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
 import { buildHarnessEnv } from './build-harness-env';
 import type { HarnessFates } from './create-harness-fates';
@@ -109,6 +110,10 @@ export interface SpawnSessionOptions {
   readonly id?: SessionID | undefined;
   readonly target?: string | undefined;
   readonly materialize?: SpawnMaterializer | null | undefined;
+
+  // The workspace's GitHub repo as `owner/name`, or null when it has none. Left out when the spawn
+  // names no workspace source, so a child on its parent's host takes the host's repo.
+  readonly repo?: string | null | undefined;
   readonly requireInReach?: (() => void) | undefined;
   readonly autoDir?: boolean | undefined;
   readonly scope?: DeclaredScope | null | undefined;
@@ -375,24 +380,6 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
     return session;
   };
 
-  const pickHostKey = (
-    id: SessionID,
-    owner: Session | undefined,
-    target: string,
-    identity: string,
-  ): SessionID => {
-    if (
-      owner === undefined ||
-      owner.target !== target ||
-      owner.targetIdentity !== identity ||
-      !registry.hasHostLifecycle(target)
-    ) {
-      return id;
-    }
-
-    return owner.hostKey;
-  };
-
   return {
     spawn: async (options) => {
       const agent = options.agent ?? 'claude';
@@ -418,8 +405,25 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
       const owner =
         parent === null ? undefined : registry.sessions.find((session) => session.id === parent);
 
-      const hostKey = pickHostKey(id, owner, target, execution.identity);
-      const auth = authSetup.resolveHarnessAuth(adapter, provider, target);
+      const hostOwner =
+        owner !== undefined &&
+        owner.target === target &&
+        owner.targetIdentity === execution.identity &&
+        registry.hasHostLifecycle(target)
+          ? owner
+          : undefined;
+
+      const hostRepo = hostOwner === undefined ? null : findHostRepo(registry.sessions, hostOwner);
+      const repo = options.repo === undefined ? hostRepo : options.repo;
+      const auth = authSetup.resolveHarnessAuth(adapter, provider, target, repo);
+
+      // A host's grants cover the repo of the session that readied it, so a child whose auth takes
+      // its session's repo shares the host only when its repo is the host's.
+      const hostKey =
+        hostOwner === undefined ||
+        (auth?.kind === 'broker' && auth.binding.takesSessionRepo && hostRepo !== repo)
+          ? id
+          : hostOwner.hostKey;
 
       const isGuestTrust =
         provider.guestWorkspaceTrust === true &&

@@ -3,6 +3,7 @@ export const KEYS = Object.freeze({
   ctrlA: '\u0001',
   ctrlB: '\u0002',
   ctrlC: '\u0003',
+  ctrlD: '\u0004',
 
   // The one entry a terminal writes rather than reads: it ends an OSC sequence.
   bel: '\u0007',
@@ -11,6 +12,7 @@ export const KEYS = Object.freeze({
   enter: '\u000D',
   ctrlR: '\u0012',
   ctrlU: '\u0015',
+  ctrlW: '\u0017',
   esc: '\u001B',
   ctrlRightBracket: '\u001D',
   backspace: '\u007F',

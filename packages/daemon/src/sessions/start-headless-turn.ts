@@ -225,7 +225,6 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     turn: options.number,
     turnToken: currentTurn.token,
     previousFailure: runtime.lastTurnFailure,
-    bridgeSocket: options.reporterSocket,
     cwd: session.cwd,
     prompt: options.prompt,
     ...(session.agentSessionID === undefined ? {} : { resume: session.agentSessionID }),

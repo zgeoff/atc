@@ -2,6 +2,9 @@ import type { HarnessRelay } from '@atc/plugin-api';
 import { parsePeerLine } from './parse-peer-line';
 
 interface BridgeRoutes {
+  // Takes a connection whose first line is a session store's hello, and false for any other. The
+  // store reads its lines from the second on, as the reporter socket hands them.
+  readonly openStore: (firstLine: string, relay: HarnessRelay) => boolean;
   readonly openBridge: (relay: HarnessRelay) => void;
   readonly openClient: (relay: HarnessRelay) => void;
 }
@@ -30,6 +33,16 @@ export function routeBridgeRelay(relay: HarnessRelay, routes: BridgeRoutes): voi
   relay.onLine((line) => {
     if (!routed) {
       routed = true;
+
+      if (routes.openStore(line, routedRelay)) {
+        // A host that has sent its last line has left, and the guest's relay stays open until the
+        // daemon closes it, which also frees the store for its idle close.
+        endListeners.push(() => {
+          relay.close();
+        });
+
+        return;
+      }
 
       if (parsePeerLine(line) === null) {
         routes.openBridge(routedRelay);

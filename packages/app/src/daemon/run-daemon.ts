@@ -83,14 +83,15 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
     console.error(line);
   }
 
-  const adapters = buildAgentAdapters(config, hostServices);
-
-  const stderrLog = await startStderrLog();
-
   const piSessionStore = createPiSessionStore({
     stateDir: resolveStateDir(resolveHomeDir()),
     idleMs: PI_STORE_IDLE_MS,
   });
+
+  const adapterOptions = { readPiTranscript: piSessionStore.readTranscript };
+  const adapters = buildAgentAdapters(config, hostServices, adapterOptions);
+
+  const stderrLog = await startStderrLog();
 
   let handle: Awaited<ReturnType<typeof startDaemon>>;
 
@@ -151,7 +152,7 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
       handle,
       probeConfigFile: () => existsSync(configFile),
       loadConfig: () => loadShippedConfig(),
-      buildAdapters: (reloaded) => buildAgentAdapters(reloaded, hostServices),
+      buildAdapters: (reloaded) => buildAgentAdapters(reloaded, hostServices, adapterOptions),
       writeLine: (line) => {
         console.error(line);
       },

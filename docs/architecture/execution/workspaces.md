@@ -1,210 +1,131 @@
 # Workspaces
 
-A workspace is a clean checkout of a pushed commit that the daemon builds in a session's working
-directory before the session starts. A spawn without one runs in its directory as it stands. A spawn
-with one holds a source, a git checkout on the daemon's host or a repository URL, and the daemon
-pins it to a commit, materializes that commit into a new directory on the session's target, verifies
-it, and only then starts the session there. No client ever lists a session over a partial checkout,
-and the checkout never holds a credential.
-
-For where the workspace lands, see [targets](./targets.md). For how the spawn picker finds what to
-check out, see [sources](#sources). For how a forget or a prune removes a workspace, see
-[workspace cleanup](./workspace-cleanup.md).
-
-## Sources of a workspace
-
-- **A path source** of a workspace spawn is a git checkout on the daemon's host. It resolves to its
-  origin's URL, stripped of any credential, and to HEAD, which origin must already hold, so the
-  session gets a commit anyone can fetch. Uncommitted and untracked changes stay behind: the daemon
-  clones HEAD, leaves the checkout as it was, and warns with the count of paths it left. A spawn can
-  refuse a dirty checkout instead. A dirty checkout whose HEAD origin lacks is refused, so the
-  daemon never clones an older commit in its place. The picker's directory listing, under
-  [Sources](#sources), also offers folders that are not checkouts.
-- **A git source** is a repository URL with a branch or tag, a commit, or both. With both, the
-  daemon checks out the commit, on the named branch when the upstream has it, and records the ref
-  without checking that it still points at the commit. A source can name a daemon environment
-  variable that holds a token. git receives the token through a private askpass helper for the ref
-  lookup and the clone alone, and atc never writes, logs or stores it.
-
-The daemon fetches only over the transports the config allows, https and ssh by default, and every
-git command it runs carries the same list as git's own protocol allow-list, so an `insteadOf`
-rewrite, an origin or a submodule cannot reach another transport either. The config refuses `ext::`
-and `fd::` outright, since they run commands.
-
-## Materializing
-
-The working directory must be absolute, and must not exist on the target: the daemon creates it, so
-it never fills or removes a directory someone else made. It works on the physical path the directory
-resolves to, with every symlink resolved, and never removes anything through the path as written.
+You can start a session in an existing working directory or ask the daemon to build a Git checkout
+on the session's execution target. Before starting the agent in a new checkout, the daemon claims a
+fresh directory on the target and checks the commit and Git status there. The daemon marks the
+checkout `ready` before starting the agent and keeps the record even if it removes the checkout
+during rollback. The daemon uses the record to find and recheck the checkout during cleanup.
 
 ```mermaid
-stateDiagram-v2
-    [*] --> resolving
-    resolving --> cloning
-    cloning --> transferring
-    transferring --> verifying
-    verifying --> ready
-    resolving --> failed
-    cloning --> failed
-    transferring --> failed
-    verifying --> failed
+flowchart LR
+    request["Session spawn"] --> existing["Existing working directory"]
+    request --> source["Source and destination"]
+    source --> create["Claim directory and build checkout"]
+    create --> verify["Verify checkout on target"]
+    verify --> ready["Ready materialization record"]
+    ready --> start["Start session"]
+    existing --> start
+    ready --> cleanup["Check checkout for cleanup"]
 ```
 
-The daemon records each phase in the store before the phase starts:
+An execution target is where the daemon runs the agent and the Git commands that inspect its
+workspace. The daemon tracks each attempt to build a session checkout in a materialization record.
+During cleanup, the daemon checks the directory and starting commit in that record.
 
-1. **Resolving** pins the source to a URL and a commit, readies the host, and creates the directory.
-2. **Cloning** makes the clone and sanitizes it before it leaves its host: it strips everything that
-   could authenticate as that host or run code for it, such as credential settings, hooks and the
-   reflogs that record the clone URL, then checks that the history still reads. A commit with
-   submodules or Git LFS paths is refused, because neither comes across clean.
-3. **Transferring** unpacks the clone into the directory, for a clone built on the daemon's host.
-4. **Verifying** checks on the target that HEAD is the pinned commit and every tracked file matches
-   it.
-5. **Ready** starts the session in the directory.
+Read how the daemon checks target identity and capabilities in [Execution targets](./targets.md).
+Read which sessions the daemon restores in [Session recovery](../sessions/recovery.md).
 
-An imp clones a git source over its own network, so no repository bytes cross the daemon's link. It
-makes a blobless clone of the pinned commit, ignoring the imp's own git config, and impd's broker
-adds a GitHub credential to the clone's requests when the session's grants hold one. The daemon
-builds the clone on its own host and uploads it instead for a path source, for a target other than
-an imp, for a source with a token variable, whose token stays on the daemon's host, and once more
-after a clone inside the imp fails. The image holds no git identity, so the daemon writes the daemon
-host's git name and email into the checkout.
+## Sources and destinations
 
-An execution provider can define `cloneSource`, to name a copy of the repository that is closer to
-the host, such as a mirror on the same machine. The daemon asks only where it clones on the target:
-the provider sets `cloneOnTarget`, the source is git, and the source has no credential. It asks
-inside the `resolve-ref` step and gives the provider a limited time to answer, which
-[read-clone-source.ts](../../../packages/daemon/src/workspace/read-clone-source.ts) sets. The
-request and answer shapes live in [the design](../../design/clone-source.md). When the answer passes
-its checks, the daemon skips the ref lookup and clones from the answer's URL. The imp provider
-defines `cloneSource` only for a target that sets `cloneMirror`, and asks the mirror service on that
-target's socket, as [the targets guide](../../guides/configuration/targets.md#clone-mirror)
-describes. The checks hold when:
+The client can use source discovery to find a path or repository to submit. Keep discovery and
+`git.probe` advisory because the daemon still has to resolve and fetch the source for the clone. To
+pin a branch tip, send the full branch ref and its commit.
 
-- the answer's commit is a full commit ID, equal to the ref when the ref is one and else to the
-  pinned commit when there is one;
-- its branch is null for a ref that is a commit ID, and else null or a valid branch name with no
-  `refs/` prefix;
-- its URL is a `git://`, `http://` or `https://` URL of the form `scheme://host/path`, with no user
-  name, password, query, fragment, backslash or whitespace, because git and the URL parser read
-  those differently.
+Use a plain `cwd` to name a directory on the target. For a workspace source, choose a target that
+can run commands and accept a transfer, even if the target can clone directly. To clone from a path,
+the daemon reads `HEAD` from the work tree on its own machine and clones that commit from origin.
+The daemon needs a readable Git tree, a usable origin and evidence that origin has the commit. The
+daemon can use a remote-tracking branch as evidence and still has to fetch the commit. The daemon
+leaves uncommitted and untracked paths at the source. If Git reports changes, the daemon warns you
+or refuses to start the session if you requested a clean source.
 
-The clone from a source is the blobless clone above, with two differences. It adds the URL's scheme
-to the protocols git may use for that one clone, and it sets `origin` to the repository's own URL
-once it has cloned, so no remote and no config value keeps the source's URL. The clone checks out
-`<commit>^{commit}` and fails unless HEAD is that commit, because a branch named like a commit ID
-would win over the commit otherwise. The daemon's own clone checks out the commit the same way. The
-daemon times the clone from a source as its own `clone-source` step.
+On a `local-pty` target, the daemon can use a path in place if Git reports it is outside a
+repository and the normalized source and `cwd` match. The daemon refuses in-place runs after other
+Git errors.
 
-The daemon logs each failure below with the session ID and the reason, with user names, passwords,
-queries and fragments stripped from any URL in it. Each one falls back, except a clone that holds
-submodules or LFS files, which fails the spawn:
+The daemon refuses workspace sources from callers using a session grant, since materialization reads
+files and credentials on the daemon's machine. The daemon applies its Git transport policy to source
+fetches and rejects credentials in expanded URLs from `git` workspace requests. Before reading a
+`credentialRef`, the daemon checks that the config allows the variable for the repository's HTTP or
+HTTPS host. Read how caller grants reach the daemon in
+[Request authority](../access/request-authority.md).
 
-- A provider that answers with no source, throws, answers too late or fails a check sends the spawn
-  down the path above, from the ref lookup on.
-- A clone from the source that fails for any other reason than submodules or LFS files empties the
-  directory and clones the answer's commit from the repository's own URL in the `guest-clone` step,
-  with no ref lookup. The upload follows when that clone fails, with the same commit and no ref
-  lookup. When the host cannot empty the directory, the daemon logs it and the upload follows, with
-  no second clone.
-- A clone from the source that holds submodules or LFS files fails the spawn, as any other clone
-  does.
+Keep a caller-supplied workspace destination absolute and free of dot segments and control
+characters so the claim and cleanup refer to the same path. When a Git request omits `cwd`, the
+daemon chooses a destination under the configured workspace root, using the target's override when
+configured. The remote host resolves a home-relative root against its own home. The daemon can try a
+numbered sibling if its chosen path is taken. If you supply a path that exists, the daemon refuses
+to use it. This includes paths to dangling symlinks. The daemon uses a session claim to coordinate
+with other sessions starting or being removed. The daemon establishes ownership for this attempt by
+creating the directory on the target.
 
-A git command whose output stays open after git exits, because a helper it started still holds it,
-fails its step with `git_output_open` after a bounded wait. Each git command leads its own process
-group, so the kill reaches those helpers.
+## Checkout and verification
 
-The session's fleet row holds the URL without its credential, the commit and the ref, and the names
-of the variables the session withholds: the token variable and the askpass context. The harness
-starts without them on every provider, and so does each revive and headless run of the session.
+The daemon can clone on a capable target for a Git source without a `credentialRef`. A provider can
+propose an alternate clone URL and commit. The daemon checks the answer against the requested pin
+and keeps the repository URL as origin, so later Git operations refer to the repository the user
+selected. Once the daemon accepts a commit, keep it pinned when falling back to the original
+repository or to an upload, even if the ref moves. The daemon stages the clone on its own machine
+for path sources that need a clone and requests with a `credentialRef`. The daemon sanitizes the
+clone before transferring it with its Git metadata, so the agent gets a repository without
+inheriting the clone's credential setup.
 
-## Claims and rollback
+The daemon rejects commits with submodules or Git LFS paths because either way of cloning would omit
+content. Run the same verification on the target for both ways of cloning. The daemon clears Git
+environment settings that could point the check at a different repository, then checks that `HEAD`
+matches the pinned commit and Git status reports no tracked changes. The daemon ignores untracked
+files in the launch check.
 
-On a shared host, a workspace spawn that names its directory claims it against every session listed
-there and every other workspace spawn in flight there, in the same step that checks it, so two
-concurrent spawns never both take nested directories. Once the host is ready, the daemon checks the
-claim again with each directory as the host resolves it, symlinks included. A directory the daemon
-picked is claimed only at that second check, once per attempt, so two concurrent spawns of one
-repository never refuse each other a directory that neither holds yet, and one of them takes it. A
-refused spawn's `workspace_overlap` holds the session or spawn it overlaps. Plain spawns, those
-without a workspace, share directories freely with each other and with listed sessions, but no plain
-spawn may start inside a directory that a failed workspace spawn is removing.
+## Materialization records
 
-A failure takes back what the spawn made. It destroys a host the session owned, and on a host that
-stays, the parent's or the daemon's own machine, it removes only the directory its materialization
-created. The removal enters the directory, checks where it landed, and removes the contents from
-inside, and it runs only while no other session's or claim's directory lies inside. Otherwise the
-directory stays, the daemon logs it, and the refusal holds it, so a retry into the same directory
-fails as `workspace_exists` rather than writing over it. A failure whose outcome the daemon cannot
-confirm keeps its claim until a daemon restart, since its directory may still hold what it left.
+The daemon starts the materialization record before staging and marks it `ready` only after the
+target passes verification. The daemon keys the record by session ID. When it picks a numbered
+sibling, it records the path it chose. Read a materialized checkout's provenance in the listed
+session's `SessionWorkspace`. During recovery, the daemon joins the stored session to its ready
+materialization record, so you can still read the checkout's provenance after a restart without
+cloning again. Treat the starting commit as provenance even after the agent makes new commits.
 
-On a shared host, the daemon checks each listed session's directory as the host resolves it, and a
-directory the host cannot resolve keeps the rollback's directory, since it may lie inside through a
-symlink. One exception covers a relative directory that the host can no longer enter, such as one
-removed inside the guest. The daemon joins it to the host's home and resolves that path through its
-nearest existing directory, and every missing part of it lies beneath that directory, so the entry
-keeps the rollback's directory only when the result lies inside. A relative directory stays
-unresolved in two cases:
+The daemon filters the source credential variable, `GIT_ASKPASS` and `ATC_GIT_ASKPASS_SECRET` from
+the inherited daemon environment. It records variable names so a revived session can apply the same
+exclusions. If you request clone trust, the daemon requires a verified clone and a supported target
+and adapter before it passes the checkout to the trust setup. Read how the daemon sets up trust in
+[Agent integration](../sessions/agent-integration.md).
 
-- It has a parent step, which the host follows through symlinks rather than lexically.
-- A missing part of it is a symlink, such as one whose target was removed, which could lead
-  anywhere.
+If materialization fails, the daemon tries to remove the directory it marked as claimed and reports
+any removal failure. The daemon can remove a ready checkout when it rolls back a spawn. At startup
+the daemon marks unfinished materializations `failed` with `workspace_interrupted`. Keep that
+reconciliation separate from session recovery and deletion. The daemon cannot use an unfinished
+record as proof that it owns a verified checkout.
 
-An absolute directory the host cannot resolve stays unresolved, and so does every relative one when
-the host cannot resolve its home.
+## Removal
 
-A daemon that stops partway leaves a row short of ready. The next daemon fails every such row as
-`workspace_interrupted` before it serves a request, and the directory stays on the target.
+When you enable automatic cleanup and session removal leaves the host in place, the daemon needs a
+ready record with an absolute path and starting commit, a usable session target binding, and
+evidence that the session has stopped using the directory. The daemon has to stop the message bridge
+as part of that check. If the session started a headless process, the daemon needs more evidence of
+exit than a stopped turn or a turn result. When forgetting the session destroys its host, the daemon
+skips the separate checkout check.
 
-## Sources
+Keep checkout identity separate from the check for work. At cleanup the daemon requires a Git root
+at the recorded directory, rejects a symlink there and checks that the repository contains the
+starting commit. Allow that commit anywhere in the repository so a new commit at `HEAD` doesn't
+prevent cleanup on its own. Under the default `unpushed` policy, the daemon checks Git status as
+well as stashes, paths hidden from status, local commits outside remote-tracking refs, linked
+worktrees and submodules. The daemon checks local Git evidence and skips untracked ignored files.
+Under the `none` policy, the daemon can remove a checkout after a successful check even if it finds
+work there. Under either policy, the daemon keeps foreign and unchecked directories.
 
-A source is where the spawn picker finds what a session runs in: directories on the daemon's host, a
-GitHub account's repositories, or a typed git URL. The daemon offers one source per entry of the
-config's `sources` map, in the map's order and under the entry's id, and leaves out one its host
-cannot run, such as GitHub without the `gh` CLI, with a line at startup. Every source request runs
-on the daemon's host and checks the target the spawn will use, as a spawn does. The picker needs a
-source to list anything, so a daemon that offers none gets a refusal in place of a list.
+Hold the recorded path from the start of the cleanup check through deletion. Before deleting, the
+daemon checks other sessions and in-flight directory claims on the relevant host, including paths
+that reach the checkout through symlinks. It keeps the directory if it cannot rule out another
+session's directory inside it, and checks on the host that the directory still resolves to the path
+it intends to remove.
 
-The picker shows every source in one list. It sends `sources.list` for every source at once and
-keeps each source's listing on its own, so a slow or failed source never holds up another.
-
-The daemon refuses a git listing that names no target that takes a workspace, and a git source lists
-before the user picks a target. So the picker names one listing target and lists every git source
-under it: the default target when that target takes a workspace, else the first target that takes
-one. The listing cache keys each listing by that target. When no target takes a workspace, the
-picker lists no git source. The target step opens after the pick in two cases:
-
-- for a repository, when more than one target takes a workspace;
-- for a directory, when more than one target can run it.
-
-The picker branches on a source's kind, `path` or `git`, and never on its id.
-
-On Enter, the picker asks the sources to read typed text, and the first reading other than `none`
-wins. A path, such as `~/code` or `/srv/app.git`, goes to the path source first and then to the git
-sources, since the git URL source reads any absolute path as a repository. Other text goes to the
-git sources in the `sources` map's order, then to the selected row, then to the path source.
-
-- **Directories** list the spawn history on the targets the caller may use, then the directories
-  under the configured roots, then zoxide's list, and drop any that no longer exist. They complete a
-  typed path on the daemon's host and resolve it the same way: `~` reads as the home of the user the
-  daemon runs as, and a relative path reads from the directory the TUI runs in when the daemon runs
-  on the TUI's machine, else from that home. The TUI reads every path through them, so it reads no
-  path on its own host, and it asks for a completion once typing pauses, or at once on a tab. An
-  adopt opens only on them.
-- **GitHub** lists repositories through `gh`, as the account `gh` is signed in to sees them, at the
-  clone URL form `gh` prefers. A typed `acme/`, or the entry's `owner`, names one account or
-  organization, and the source lists that account's repositories through `gh repo list`. Without
-  one, the source lists every repository the signed-in account can access, its own and those it
-  reaches as a collaborator or an organization member, through the REST API's `user/repos`, the most
-  recently pushed first. Either listing holds at most 500 repositories. The source reads
-  `user/repos` one page of 100 at a time, up to five pages, and never through `gh api --paginate`,
-  which reads every page, with no limit, before it prints any.
-- **A git URL** lists nothing and reads what the owner types.
-
-Every source reads a repository on the daemon's host, with that host's own git authentication and
-the source's token when it names one, so every repository a picker offers is read with the same
-credentials. Before a spawn, the picker probes a git source: one ref listing on the daemon's host,
-resolving the ref the way a spawn does. A clone on an imp authenticates through impd's broker
-instead, as [Materializing](#materializing) says. A caller that spawns with both the resolved commit
-and its ref gets the commit it showed, whatever lands on the branch in between. A refused probe
-holds the repository's other URL forms that a source knows, such as the ssh form of an https URL.
+`atc workspaces prune` reports what it would remove by default. With `--yes` it can remove eligible
+orphaned checkouts on targets without host lifecycle capabilities. It takes candidates from ready
+records and skips directories used by the live or stored fleet or recorded for a spawning session.
+When pruning, the daemon checks whether it can run on the target named in the record. When
+forgetting a session, the daemon can also check the session's stored target identity. When scanning
+a workspace root, the daemon can report directories with no record or an unfinished record as
+skipped. Use ready records to select candidates because finding a directory under the workspace root
+alone doesn't authorize deletion.

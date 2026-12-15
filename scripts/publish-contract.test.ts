@@ -151,50 +151,56 @@ test.each([
   expect(existsSync(join(ctx.directory, 'npm.log'))).toBeFalse();
 });
 
-test('it publishes the contract and then the client with provenance when npm lacks their versions', async () => {
-  const ctx = setupTest();
+test.each([
+  ['7.3.0', ''],
+  ['7.3.0-rc.1', ' --tag next'],
+])(
+  'it publishes the contract and then the client of %s with provenance when npm lacks them',
+  async (version, tagFlag) => {
+    const ctx = setupTest();
 
-  for (const name of ['contract', 'client']) {
-    await Bun.write(
-      join(ctx.directory, `tarball/${name}/package/package.json`),
-      JSON.stringify({
-        name: `@atcx/${name}`,
-        version: '7.3.0',
-        files: ['dist'],
-        dependencies: { zod: '4.6.7' },
-      }),
-    );
+    for (const name of ['contract', 'client']) {
+      await Bun.write(
+        join(ctx.directory, `tarball/${name}/package/package.json`),
+        JSON.stringify({
+          name: `@atcx/${name}`,
+          version,
+          files: ['dist'],
+          dependencies: { zod: '4.6.7' },
+        }),
+      );
 
-    await Bun.write(
-      join(ctx.directory, `tarball/${name}/package/dist/index.js`),
-      "import { z } from 'zod';\nexport { z };\n",
-    );
+      await Bun.write(
+        join(ctx.directory, `tarball/${name}/package/dist/index.js`),
+        "import { z } from 'zod';\nexport { z };\n",
+      );
 
-    await run(['tar', '-czf', `${name}.tgz`, 'package'], {
-      cwd: join(ctx.directory, `tarball/${name}`),
+      await run(['tar', '-czf', `${name}.tgz`, 'package'], {
+        cwd: join(ctx.directory, `tarball/${name}`),
+      });
+    }
+
+    await Bun.write(join(ctx.directory, 'scripts/pack-contract.ts'), ctx.packerScript);
+
+    createStubBin(join(ctx.directory, 'bin'), 'npm', {
+      script: buildStubNpm(join(ctx.directory, 'npm.log'), null),
     });
-  }
 
-  await Bun.write(join(ctx.directory, 'scripts/pack-contract.ts'), ctx.packerScript);
+    const published = await run(['bash', join(ctx.directory, 'scripts/publish-contract.sh')], {
+      env: ctx.env,
+    });
 
-  createStubBin(join(ctx.directory, 'bin'), 'npm', {
-    script: buildStubNpm(join(ctx.directory, 'npm.log'), null),
-  });
+    expect(published.exitCode).toBe(0);
 
-  const published = await run(['bash', join(ctx.directory, 'scripts/publish-contract.sh')], {
-    env: ctx.env,
-  });
-
-  expect(published.exitCode).toBe(0);
-
-  expect(readFileSync(join(ctx.directory, 'npm.log'), 'utf8').split('\n')).toStrictEqual([
-    'view @atcx/contract@7.3.0 version',
-    `publish ${join(ctx.directory, 'tarball/contract/contract.tgz')} --access public --provenance`,
-    'view @atcx/client@7.3.0 version',
-    `publish ${join(ctx.directory, 'tarball/client/client.tgz')} --access public --provenance`,
-    '',
-  ]);
-});
+    expect(readFileSync(join(ctx.directory, 'npm.log'), 'utf8').split('\n')).toStrictEqual([
+      `view @atcx/contract@${version} version`,
+      `publish ${join(ctx.directory, 'tarball/contract/contract.tgz')} --access public --provenance${tagFlag}`,
+      `view @atcx/client@${version} version`,
+      `publish ${join(ctx.directory, 'tarball/client/client.tgz')} --access public --provenance${tagFlag}`,
+      '',
+    ]);
+  },
+);
 
 test('it publishes nothing when npm holds the packed versions already', async () => {
   const ctx = setupTest();

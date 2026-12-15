@@ -1,5 +1,6 @@
 import type { CredentialBroker } from '@atc/plugin-api';
 import type { SessionID } from '@atcx/contract';
+import { parseHeldGrant } from './parse-held-grant';
 import type { RuntimeAuthLedger } from './runtime-auth-ledger';
 import { tryRevokeGrant } from './try-revoke-grant';
 
@@ -20,9 +21,10 @@ export async function removeRebindGrants(
 
   const grants = await ledger.store.readAuthGrants(hostKey);
 
-  const added = grants.filter(
+  const attempted = grants.filter((grant) => grant.attemptID === attemptID);
+
+  const added = attempted.filter(
     (grant) =>
-      grant.attemptID === attemptID &&
       !grant.preexisting &&
       (grant.phase === 'granting' ||
         grant.phase === 'granted' ||
@@ -37,5 +39,25 @@ export async function removeRebindGrants(
       { ...grant, phase: revoked ? 'revoked' : 'revocation_pending' },
       ledger.now(),
     );
+  }
+
+  if (host === null) {
+    return;
+  }
+
+  for (const grant of attempted) {
+    const held = parseHeldGrant(grant.heldGrant);
+
+    if (
+      held !== null &&
+      grant.preexisting &&
+      (grant.phase === 'granting' || grant.phase === 'granted')
+    ) {
+      // A restore the broker refuses runs again in the next rebind's cleanup, and the failed rebind
+      // blocks every launch until then.
+      await host
+        .createGrant(hostName, grant.secret, held.scope ?? undefined, held.filter ?? undefined)
+        .catch(() => {});
+    }
   }
 }

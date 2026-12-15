@@ -36,12 +36,12 @@ jobs:
     permissions:
       contents: read
       actions: read # reads past runs to find the base
-    uses: zgeoff/tools/.github/workflows/pick-tests.yml@7ff6847bffa08aee8aa7bdc60dbc048d1bff0b37 # main
+    uses: zgeoff/tools/.github/workflows/pick-tests.yml@d5c4cc71e15085648709e420dbf8ccc8ab7a6aa3 # main
     with:
       only: ${{ inputs.tests }}
 
   checks:
-    uses: zgeoff/tools/.github/workflows/checks.yml@7ff6847bffa08aee8aa7bdc60dbc048d1bff0b37 # main
+    uses: zgeoff/tools/.github/workflows/checks.yml@d5c4cc71e15085648709e420dbf8ccc8ab7a6aa3 # main
 
   # Builds what ships and stores it under the commit's SHA, so no release builds it again.
   binaries:
@@ -71,9 +71,9 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/release-please.yml@7ff6847bffa08aee8aa7bdc60dbc048d1bff0b37 # main
-    # atc and the gateway release from one release PR, whose branch is the
-    # workflow's default, release-please--branches--main
+    uses: zgeoff/tools/.github/workflows/release-please.yml@d5c4cc71e15085648709e420dbf8ccc8ab7a6aa3 # main
+    # atc releases from one release PR, whose branch is the workflow's default,
+    # release-please--branches--main
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
       merge: false
@@ -85,8 +85,8 @@ jobs:
   # SHA256SUMS against the digest the binaries job output and every binary against SHA256SUMS. A run
   # whose commit no atc tag names attaches nothing, and fails when the newest atc release has no
   # SHA256SUMS: when merges land together, the tag can name an older commit than this run built, and
-  # the next release fixes it. The gateway's own releases ship nothing, since its
-  # binary ships with atc's, so the tag must match @zgeoff/atc@<version>. The upload attaches only the
+  # the next release fixes it. The tag must match @zgeoff/atc@<version>, so an older
+  # @atc/gateway@<version> tag at the commit never counts. The upload attaches only the
   # binaries the release lacks and replaces none, so a re-run of a failed job is safe.
   release-assets:
     needs: [pick-tests, checks, binaries, release]
@@ -98,15 +98,16 @@ jobs:
       contents: write
       id-token: write
       attestations: write
-    uses: zgeoff/tools/.github/workflows/release-assets.yml@7ff6847bffa08aee8aa7bdc60dbc048d1bff0b37 # main
+    uses: zgeoff/tools/.github/workflows/release-assets.yml@d5c4cc71e15085648709e420dbf8ccc8ab7a6aa3 # main
     with:
       artifact: binaries-${{ github.sha }}
       sums-sha256: ${{ needs.binaries.outputs.sha256sums }}
       tag-match: '@zgeoff/atc@[0-9]*.[0-9]*.[0-9]*'
 
   # Writes the Homebrew formula of the version the release-assets job attached to, from the
-  # SHA256SUMS that job attached. It runs only when that job found a release, so a gateway-only
-  # release or a run whose commit no atc tag names leaves the formula alone. A newer run's formula
+  # SHA256SUMS that job attached. It runs only when that job found a release, so a run whose
+  # commit no atc tag names leaves the formula alone, and so does a
+  # prerelease such as 10.0.0-rc.1, whose version holds a hyphen. A newer run's formula
   # waits for this one to end, and queue: max keeps every waiting run, where the default would
   # replace a waiting one.
   homebrew-formula:
@@ -114,7 +115,8 @@ jobs:
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
       !contains(needs.*.result, 'cancelled') && needs.release-assets.result == 'success' &&
-      needs.release-assets.outputs.version != '' }}
+      needs.release-assets.outputs.version != '' && !contains(needs.release-assets.outputs.version,
+      '-') }}
     environment: release
     concurrency:
       group: main-release
@@ -180,7 +182,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: zgeoff/tools/.github/workflows/npm-publish.yml@7ff6847bffa08aee8aa7bdc60dbc048d1bff0b37 # main
+    uses: zgeoff/tools/.github/workflows/npm-publish.yml@d5c4cc71e15085648709e420dbf8ccc8ab7a6aa3 # main
     with:
       artifact: npm-tarballs-${{ github.sha }}
       packed: ${{ needs.binaries.outputs.packed }}
@@ -188,8 +190,7 @@ jobs:
   # GitHub marks each new release as latest, and install.sh downloads the latest one. A release
   # branch's release takes the mark too, and its workflow runs this job in the same group, so the
   # last run reads the final state. queue: max keeps every waiting run, so none is replaced before
-  # it reads. A gateway release takes the mark as well and ships nothing, so a run that tagged any
-  # release runs this job. It needs release-assets, so the mark moves only after the binaries are up.
+  # it reads. A run that tagged any release runs this job. It needs release-assets, so the mark moves only after the binaries are up.
   latest-release:
     needs: [pick-tests, checks, binaries, release, release-assets]
     if: >-

@@ -1,4 +1,4 @@
-import type { Config } from '@atc/config';
+import type { Config, Keymap } from '@atc/config';
 import type { AgentID } from '@atc/core';
 import type { DaemonClient } from '@atc/protocol/client';
 import type { ClientMode } from '../client/build-client-machine';
@@ -24,6 +24,9 @@ export interface OverlayScreenDeps {
   readonly mirror: FleetMirror;
   readonly bootMetadata: AgentMetadata;
   readonly readConfig: () => Config;
+
+  // read once per client, as the leader is, so the picker and the overlay never disagree
+  readonly keymap: Keymap;
   readonly links: Pick<DaemonLinks, 'clientFor' | 'stateOf' | 'listDaemons'>;
   readonly findFocusedKey: () => SessionKey | null;
   readonly getMode: () => ClientMode;
@@ -60,6 +63,9 @@ export interface OverlayScreen {
   agentLabels: Readonly<Record<AgentID, string>>;
 
   readonly remoteAgents: Map<string, AgentMetadata>;
+
+  // the keys of the config as the TUI started
+  keymap: Keymap;
 
   // the session rows the list shows, after the filter
   readonly pickSessions: () => MirrorSession[];
@@ -197,6 +203,8 @@ export function createOverlayScreen(deps: OverlayScreenDeps): OverlayScreen {
     notice: null,
     agentLabels: deps.bootMetadata.labels,
     remoteAgents: new Map<string, AgentMetadata>(),
+
+    keymap: deps.keymap,
 
     listVisible: () => deps.mirror.sessions.filter((session) => isShown(session.daemon)),
 

@@ -283,6 +283,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
       onEvent,
       onRelay: (binding, relay) => {
         routeBridgeRelay(relay, {
+          openStore: (line, connection) => services.routeStoreConnection(line, connection),
           openBridge: (bridged) => {
             hooks.startRelay(binding, bridged);
           },
@@ -331,7 +332,6 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
   const hooks = services.hooks;
   const bridges = services.bridges;
   const output = services.output;
-  const reporter = services.reporter;
   const revival = services.revival;
   const restorer = services.restorer;
 
@@ -366,7 +366,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
 
     stopEventSweep();
     eventsServer?.stop();
-    reporter.stop(true);
+    services.reporter.stop(true);
     revival.stop();
     manager.detachAll();
 

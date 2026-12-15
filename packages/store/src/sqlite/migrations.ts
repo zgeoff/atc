@@ -1,11 +1,13 @@
 import { sql } from 'kysely';
 import type { Kysely } from 'kysely';
 import type { Migration } from 'kysely/migration';
+import { addFleetATCAccess } from './add-fleet-atc-access';
 import { addFleetHeadlessTurn } from './add-fleet-headless-turn';
 import { addFleetLogAgentSessionID } from './add-fleet-log-agent-session-id';
 import { addFleetLogReportTaken } from './add-fleet-log-report-taken';
 import { addFleetSkillsPermissionMode } from './add-fleet-skills-permission-mode';
 import { addFleetSpawnerPrincipal } from './add-fleet-spawner-principal';
+import { addRuntimeAuthGrantHeldGrant } from './add-runtime-auth-grant-held-grant';
 import { createSessionOwners } from './create-session-owners';
 import { createSessionTurns } from './create-session-turns';
 import { readTableColumns } from './read-table-columns';
@@ -507,12 +509,7 @@ export const MIGRATIONS: Record<string, Migration> = {
       await db.schema.alterTable('fleet').addColumn('agent_home', 'text').execute();
     },
   },
-  '042_add_fleet_atc_access': {
-    async up(db: Kysely<StateStoreSchema>) {
-      await db.schema.alterTable('fleet').addColumn('atc_access', 'text').execute();
-      await db.schema.alterTable('fleet').addColumn('spawner_session_id', 'text').execute();
-    },
-  },
+  '042_add_fleet_atc_access': addFleetATCAccess,
   '043_add_fleet_trusted_root': {
     async up(db: Kysely<StateStoreSchema>) {
       await db.schema.alterTable('fleet').addColumn('trusted_root', 'text').execute();
@@ -525,4 +522,5 @@ export const MIGRATIONS: Record<string, Migration> = {
   '048_add_fleet_headless_turn': addFleetHeadlessTurn,
   '049_create_session_turns': createSessionTurns,
   '050_add_fleet_skills_permission_mode': addFleetSkillsPermissionMode,
+  '051_add_runtime_auth_grant_held_grant': addRuntimeAuthGrantHeldGrant,
 };

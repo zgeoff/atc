@@ -1,6 +1,6 @@
 {
   "name": "@atc/app",
-  "version": "9.3.0",
+  "version": "10.0.0-rc.1",
   "private": true,
   "description": "The atc and atc-gateway entrypoints and the modules they wire together",
   "type": "module",
@@ -41,6 +41,7 @@
   },
   "devDependencies": {
     "@faker-js/faker": "catalog:",
+    "@impz/testing": "catalog:",
     "@xterm/headless": "catalog:",
     "@zgeoff/testing": "catalog:",
     "bun-pty": "catalog:"

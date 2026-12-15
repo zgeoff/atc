@@ -68,7 +68,11 @@ export async function updateBindingLocked(
   try {
     await applyRebindGrants(ledger, host, { row, binding, revision, attemptID });
   } catch (error) {
-    await removeRebindGrants(ledger, host, { hostKey, hostName: row.hostName, attemptID });
+    await removeRebindGrants(ledger, host, {
+      hostKey,
+      hostName: row.hostName,
+      attemptID,
+    });
 
     await ledger.store.updateAuthBinding(hostKey, { state: 'rebind_failed' }, ledger.now());
 

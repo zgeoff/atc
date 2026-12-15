@@ -28,6 +28,7 @@ export async function runPiHostProcess(providers: readonly Provider[]): Promise<
 
   return runPiHost({
     processEnv: process.env,
+    cwd: process.cwd(),
     credential: credential === '' ? null : credential,
     stdin,
     providers,

@@ -14,6 +14,7 @@ import type { LiveDefaults, SpawnParams } from '../types';
 import { buildDefaultWorkspaceDir } from '../workspace/build-default-workspace-dir';
 import { materializeWorkspace } from '../workspace/materialize-workspace';
 import { readHostGitIdentity } from '../workspace/read-host-git-identity';
+import { readSourceRepo } from '../workspace/read-source-repo';
 import { requireGitCredential } from '../workspace/require-git-credential';
 import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
@@ -92,6 +93,14 @@ interface SpawnedSession {
   readonly turn: number | null;
 }
 
+interface SpawnedWorkspace {
+  readonly materialize: SpawnMaterializer | null;
+
+  // The workspace's GitHub repo as `owner/name`, or null when it has none; undefined when the spawn
+  // names no workspace source.
+  readonly repo: string | null | undefined;
+}
+
 interface MaterializeSpawnWorkspaceOptions {
   readonly params: SpawnParams;
   readonly id: SessionID;
@@ -112,6 +121,24 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
   const workspaceRoots = deps.workspaceRoots;
   const homeDir = deps.homeDir;
   const replay = createSpawnReplay({ manager: deps.manager, store: deps.store });
+
+  // Only a remote target's broker grants a repo, so a path on the local target reads no origin.
+  const readSpawnRepo = (
+    params: SpawnParams,
+    source: SpawnWorkspaceSource | null,
+  ): Promise<string | null | undefined> => {
+    if (source === null) {
+      return Promise.resolve(undefined);
+    }
+
+    const binding = { target: params.target, targetIdentity: null };
+
+    if (source.kind === 'path' && !manager.requireExecution(binding, 'spawn').provider.remote) {
+      return Promise.resolve(null);
+    }
+
+    return readSourceRepo(source);
+  };
 
   const materializeSpawnWorkspace = async (options: MaterializeSpawnWorkspaceOptions) => {
     const binding = { target: options.params.target, targetIdentity: options.targetIdentity };
@@ -163,7 +190,7 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
   const startSpawnedSession = async (
     params: SpawnParams,
     id: SessionID,
-    materialize: SpawnMaterializer | null,
+    workspace: SpawnedWorkspace,
     requireInReach: () => void,
   ): Promise<SpawnedSession> => {
     const answered: { descriptor: SessionDescriptor | null; reportsTurns: boolean } = {
@@ -187,7 +214,8 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
       overrides: params.overrides,
       id,
       target: params.target,
-      materialize,
+      materialize: workspace.materialize,
+      repo: workspace.repo,
       requireInReach,
       autoDir: params.autoDir,
       scope: params.scope,
@@ -259,7 +287,8 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
             return prepared;
           };
 
-    const spawned = await startSpawnedSession(params, id, materialize, requireInReach);
+    const repo = await readSpawnRepo(params, source);
+    const spawned = await startSpawnedSession(params, id, { materialize, repo }, requireInReach);
 
     return {
       session: spawned.descriptor,

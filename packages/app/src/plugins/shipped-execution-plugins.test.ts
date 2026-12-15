@@ -14,6 +14,7 @@ import { parseConfig } from '@atc/config';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { createRuntimeAuthBinder } from '@atc/daemon';
+import { buildMockAuthBinding } from '@atc/daemon/test-utils/build-mock-auth-binding';
 import { buildStubBrokeredAgentAdapter } from '@atc/daemon/test-utils/build-stub-brokered-agent-adapter';
 import { buildStubBrokeredGatewayAdapter } from '@atc/daemon/test-utils/build-stub-brokered-gateway-adapter';
 import { buildStubProxiedAgentAdapter } from '@atc/daemon/test-utils/build-stub-proxied-agent-adapter';
@@ -22,17 +23,20 @@ import { IMP_PLUGIN, createImpProvider } from '@atc/execution-imp';
 import { createStubImpPort } from '@atc/execution-imp/test-utils/create-stub-imp-port';
 import { getOnlyImpName } from '@atc/execution-imp/test-utils/get-only-imp-name';
 import { startStubCloneMirror } from '@atc/execution-imp/test-utils/start-stub-clone-mirror';
+import { startStubGitHub } from '@atc/execution-imp/test-utils/start-stub-github';
 import { createLocalPTYProvider } from '@atc/execution-local';
 import { buildRecordedClaudeStream } from '@atc/harness-claude/test-utils/build-recorded-claude-stream';
 import { createStubEchoClaude } from '@atc/harness-claude/test-utils/create-stub-echo-claude';
 import { createStubRecordingClaude } from '@atc/harness-claude/test-utils/create-stub-recording-claude';
 import { verifyRestoredFleet } from '@atc/lifecycle';
+import { getHostCredentials } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildMockAuthProfile } from '@atc/plugin-api/test-utils/build-mock-auth-profile';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
 import { buildTargetIdentity, createStateStore } from '@atc/store';
 import { toSessionID } from '@atcx/contract';
-import { systemClock } from '@zgeoff/std';
+import { startTestImpd } from '@impz/testing';
+import { isRecord, systemClock } from '@zgeoff/std';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -42,6 +46,7 @@ import { buildAgentAdapters } from '../agents/build-agent-adapters';
 import { createHostServices } from '../daemon/create-host-services';
 import { createStubGuestCLIs } from '../test-utils/create-stub-guest-clis';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
+import { createShippedExecutionProvider } from './create-shipped-execution-provider';
 import { SHIPPED_EXECUTION_PLUGINS } from './shipped-execution-plugins';
 import { SHIPPED_HARNESS_PLUGINS } from './shipped-harness-plugins';
 
@@ -115,6 +120,28 @@ async function setupTest() {
         ],
         defaultTarget: 'local',
       };
+    },
+    createImpdBroker: (url: string, token: string) => {
+      const built = createShippedExecutionProvider({
+        plugins: [IMP_PLUGIN],
+        config: {
+          id: 'box',
+          provider: 'imp',
+          options: { url, tokenEnv: 'ATC_TEST_IMP_TOKEN', image: 'ubuntu' },
+        },
+        host: buildMockHostServices({ version: '1.0.0' }),
+        stateDir: temporaryDirectory.path,
+        env: { ATC_TEST_IMP_TOKEN: token },
+        authProfiles: new Map(),
+      });
+
+      invariant(built.provider);
+
+      const credentials = getHostCredentials(built.provider);
+
+      invariant(credentials.kind === 'broker');
+
+      return credentials.broker;
     },
     directory: temporaryDirectory.path,
     upstream: git.upstream,
@@ -8930,6 +8957,7 @@ test('it takes back, as it starts, a spawn a stopped daemon left provisioning', 
       placeholderEnv: {},
       profileEnv: {},
       telemetryHost: null,
+      takesSessionRepo: false,
       hash: 'h1',
     },
   });
@@ -10059,5 +10087,356 @@ test("it ends a headless Claude turn on an imp with the end its process printed,
     settings: join(guestFolder, 'settings.json'),
     bridge: join(guestFolder, 'atc-bridge'),
     written: [true, true],
+  });
+});
+
+test.each([
+  ['its own repo', ['widgets']],
+  ['every repo', 'all'],
+] as const)(
+  'it leaves the imp a binding readies holding a github-app grant scoped to %s',
+  async (_label, repositories) => {
+    const ctx = await setupTest();
+    const github = await startStubGitHub();
+    const impd = await startTestImpd({ env: { IMP_BROKER_TEST_UPSTREAMS: github.upstreamsPath } });
+
+    registerTestCleanup(impd.stop);
+
+    await impd.seedImage('ubuntu');
+
+    await impd.client.secrets.add({
+      kind: 'github-app',
+      name: 'gh-build',
+      value: github.privateKey,
+      githubApp: { clientId: 'Iv1.stub', installationId: '42' },
+    });
+
+    const token = await impd.client.tokens.create({
+      name: 'atc-runtime',
+      scope: 'manage',
+      imps: ['atc-*'],
+      grantable: ['gh-build'],
+    });
+
+    const broker = ctx.createImpdBroker(impd.url, token.secret);
+
+    const store = await createStateStore(join(ctx.directory, 'state.db'));
+
+    registerTestCleanup(() => store.stop());
+
+    await createRuntimeAuthBinder(store, []).createBinding(broker, {
+      hostKey: toSessionID('s1'),
+      target: 'box',
+      targetIdentity: 'imp:test',
+      binding: buildMockAuthBinding({
+        profiles: ['github-build'],
+        secrets: [
+          {
+            secret: 'gh-build',
+            kind: 'github-app',
+            rules: [],
+            scope: { kind: 'github-app', repositories },
+          },
+        ],
+        hash: 'h1',
+      }),
+    });
+
+    const grants = await impd.client.grants.details({
+      name: broker.getHostName(toSessionID('s1')),
+    });
+
+    expect(grants).toStrictEqual([
+      expect.objectContaining({
+        secret: 'gh-build',
+        scope: { kind: 'github-app', repositories },
+        filter: null,
+      }),
+    ]);
+  },
+);
+
+test('it grants a github-app secret again on a rebind to the held scope when the held grant carries a filter, clearing the filter', async () => {
+  const ctx = await setupTest();
+  const github = await startStubGitHub();
+  const impd = await startTestImpd({ env: { IMP_BROKER_TEST_UPSTREAMS: github.upstreamsPath } });
+
+  registerTestCleanup(impd.stop);
+
+  await impd.seedImage('ubuntu');
+
+  await impd.client.secrets.add({
+    kind: 'github-app',
+    name: 'gh-build',
+    value: github.privateKey,
+    githubApp: { clientId: 'Iv1.stub', installationId: '42' },
+  });
+
+  const token = await impd.client.tokens.create({
+    name: 'atc-runtime',
+    scope: 'manage',
+    imps: ['atc-*'],
+    grantable: ['gh-build'],
+  });
+
+  const broker = ctx.createImpdBroker(impd.url, token.secret);
+
+  const store = await createStateStore(join(ctx.directory, 'state.db'));
+
+  registerTestCleanup(() => store.stop());
+
+  const binder = createRuntimeAuthBinder(store, []);
+  const name = broker.getHostName(toSessionID('s1'));
+
+  const attemptID = await binder.createBinding(broker, {
+    hostKey: toSessionID('s1'),
+    target: 'box',
+    targetIdentity: 'imp:test',
+    binding: buildMockAuthBinding({
+      profiles: ['github-build'],
+      secrets: [
+        {
+          secret: 'gh-build',
+          kind: 'github-app',
+          rules: [],
+          scope: { kind: 'github-app', repositories: ['widgets'] },
+        },
+      ],
+      hash: 'h1',
+    }),
+  });
+
+  await binder.updateReady(toSessionID('s1'), attemptID);
+
+  await impd.client.grants.add({
+    name,
+    secret: 'gh-build',
+    scope: { kind: 'github-app', repositories: ['widgets'] },
+    filter: { methods: ['GET'] },
+  });
+
+  await binder.updateBinding(
+    broker,
+    toSessionID('s1'),
+    buildMockAuthBinding({
+      profiles: ['github-build'],
+      secrets: [
+        {
+          secret: 'gh-build',
+          kind: 'github-app',
+          rules: [],
+          scope: { kind: 'github-app', repositories: ['widgets'] },
+        },
+      ],
+      hash: 'h2',
+    }),
+  );
+
+  const grants = await impd.client.grants.details({ name });
+
+  expect(grants).toStrictEqual([
+    expect.objectContaining({
+      secret: 'gh-build',
+      scope: { kind: 'github-app', repositories: ['widgets'] },
+      filter: null,
+    }),
+  ]);
+});
+
+test('it puts back the scope and filter the imp held when a rebind that granted a github-app secret again fails', async () => {
+  const ctx = await setupTest();
+  const github = await startStubGitHub();
+  const impd = await startTestImpd({ env: { IMP_BROKER_TEST_UPSTREAMS: github.upstreamsPath } });
+
+  registerTestCleanup(impd.stop);
+
+  await impd.seedImage('ubuntu');
+
+  await impd.client.secrets.add({
+    kind: 'github-app',
+    name: 'gh-build',
+    value: github.privateKey,
+    githubApp: { clientId: 'Iv1.stub', installationId: '42' },
+  });
+
+  await impd.client.secrets.add({
+    kind: 'static',
+    name: 'glm',
+    value: 'glm-value',
+    rules: [{ host: 'api.z.ai', header: 'authorization', scheme: 'bearer' }],
+  });
+
+  const token = await impd.client.tokens.create({
+    name: 'atc-runtime',
+    scope: 'manage',
+    imps: ['atc-*'],
+    grantable: ['gh-build', 'glm'],
+  });
+
+  const broker = ctx.createImpdBroker(impd.url, token.secret);
+
+  const store = await createStateStore(join(ctx.directory, 'state.db'));
+
+  registerTestCleanup(() => store.stop());
+
+  const binder = createRuntimeAuthBinder(store, []);
+  const name = broker.getHostName(toSessionID('s1'));
+
+  const attemptID = await binder.createBinding(broker, {
+    hostKey: toSessionID('s1'),
+    target: 'box',
+    targetIdentity: 'imp:test',
+    binding: buildMockAuthBinding({
+      profiles: ['github-build'],
+      secrets: [
+        {
+          secret: 'gh-build',
+          kind: 'github-app',
+          rules: [],
+          scope: { kind: 'github-app', repositories: 'all' },
+        },
+      ],
+      hash: 'h1',
+    }),
+  });
+
+  await binder.updateReady(toSessionID('s1'), attemptID);
+
+  await impd.client.grants.add({
+    name,
+    secret: 'gh-build',
+    scope: { kind: 'github-app', repositories: ['widgets'] },
+    filter: { methods: ['GET'] },
+  });
+
+  impd.fail(
+    'grants/add',
+    { status: 500, body: { message: 'impd unavailable' } },
+    { when: (input) => isRecord(input) && input['secret'] === 'glm' },
+  );
+
+  await binder
+    .updateBinding(
+      broker,
+      toSessionID('s1'),
+      buildMockAuthBinding({
+        profiles: ['github-build', 'glm'],
+        secrets: [
+          {
+            secret: 'gh-build',
+            kind: 'github-app',
+            rules: [],
+            scope: { kind: 'github-app', repositories: ['gadgets'] },
+          },
+          {
+            secret: 'glm',
+            kind: 'custom',
+            rules: [{ host: 'api.z.ai', header: 'authorization', scheme: 'bearer' }],
+          },
+        ],
+        hash: 'h2',
+      }),
+    )
+    .catch(() => null);
+
+  const grants = await impd.client.grants.details({ name });
+
+  expect(grants).toStrictEqual([
+    expect.objectContaining({
+      secret: 'gh-build',
+      scope: { kind: 'github-app', repositories: ['widgets'] },
+      filter: { methods: ['GET'] },
+    }),
+  ]);
+});
+
+test.each([
+  ['grants nothing again on a rebind to the scope the imp holds', ['widgets'], 0],
+  ['grants again on a rebind to another scope', 'all', 1],
+] as const)('it %s through the imp target', async (_label, repositories, grantsAdded) => {
+  const ctx = await setupTest();
+  const github = await startStubGitHub();
+  const impd = await startTestImpd({ env: { IMP_BROKER_TEST_UPSTREAMS: github.upstreamsPath } });
+
+  registerTestCleanup(impd.stop);
+
+  await impd.seedImage('ubuntu');
+
+  await impd.client.secrets.add({
+    kind: 'github-app',
+    name: 'gh-build',
+    value: github.privateKey,
+    githubApp: { clientId: 'Iv1.stub', installationId: '42' },
+  });
+
+  const token = await impd.client.tokens.create({
+    name: 'atc-runtime',
+    scope: 'manage',
+    imps: ['atc-*'],
+    grantable: ['gh-build'],
+  });
+
+  const broker = ctx.createImpdBroker(impd.url, token.secret);
+
+  const store = await createStateStore(join(ctx.directory, 'state.db'));
+
+  registerTestCleanup(() => store.stop());
+
+  const binder = createRuntimeAuthBinder(store, []);
+  const name = broker.getHostName(toSessionID('s1'));
+
+  const attemptID = await binder.createBinding(broker, {
+    hostKey: toSessionID('s1'),
+    target: 'box',
+    targetIdentity: 'imp:test',
+    binding: buildMockAuthBinding({
+      profiles: ['github-build'],
+      secrets: [
+        {
+          secret: 'gh-build',
+          kind: 'github-app',
+          rules: [],
+          scope: { kind: 'github-app', repositories: ['widgets'] },
+        },
+      ],
+      hash: 'h1',
+    }),
+  });
+
+  await binder.updateReady(toSessionID('s1'), attemptID);
+
+  const before = impd.calls.length;
+
+  await binder.updateBinding(
+    broker,
+    toSessionID('s1'),
+    buildMockAuthBinding({
+      profiles: ['github-build'],
+      secrets: [
+        {
+          secret: 'gh-build',
+          kind: 'github-app',
+          rules: [],
+          scope: { kind: 'github-app', repositories },
+        },
+      ],
+      hash: 'h2',
+    }),
+  );
+
+  const grants = await impd.client.grants.details({ name });
+
+  expect({
+    added: impd.calls.slice(before).filter((call) => call.procedure === 'grants/add').length,
+    grants,
+  }).toStrictEqual({
+    added: grantsAdded,
+    grants: [
+      expect.objectContaining({
+        secret: 'gh-build',
+        scope: { kind: 'github-app', repositories },
+        filter: null,
+      }),
+    ],
   });
 });

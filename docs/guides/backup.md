@@ -1,74 +1,61 @@
 # Backing up and restoring the daemon
 
-`atc backup` copies the running daemon's state database to a file you name, and you restore that
-file by putting it in place of the database while no daemon runs. The database is `atc.db` in the
-state directory, `~/.local/state/atc/`. It holds the fleet, the event trail, the inbox, the
-idempotency keys and the daemon id, so a daemon that starts on a restored database lists every
-session the backup held and can restore them, as [Restoring a backup](#restoring-a-backup)
-describes.
+Back up `atc.db` to recover your fleet after losing or replacing the daemon's state directory. Save
+conversation history separately, including the daemon's pi databases. Restore the files while the
+daemon is stopped. For other data to back up, including HTTP MCP sign-ins in `mcp-auth.db`, see
+[State and stores](../architecture/overview.md#state-and-stores).
 
-## Taking a backup
+## Take a backup
 
-Run the command on the daemon's host while the daemon runs:
+1. On the daemon's host, use a new filename in an existing backup directory to keep earlier backups.
+   If you are saving conversation history too, let active turns finish and pause new work until you
+   have copied the conversation files.
+2. While the daemon is running, use `atc backup` to copy `atc.db` in one SQLite transaction.
 
-```bash
-atc backup ~/backups/atc.db
-```
+   ```bash
+   atc backup ~/backups/atc.db
+   ```
 
-The daemon writes the copy itself, as one SQLite snapshot, so the copy is consistent even while
-sessions change during it. A relative path resolves against the directory you run the command in.
-The daemon replaces a file already at the path only once the whole copy is on disk, so a backup that
-fails leaves the earlier file in place. Only your user can read the copy. The daemon refuses a path
-that is its own database or one of the database's log files, since replacing a file SQLite holds
-open loses later writes.
+   Keep the backup after the command reports success. If the command fails, fix the error and retry
+   at a new path before relying on the copy.
 
-On success the command prints `atc backup: wrote <bytes> bytes to <path>` and exits 0. It exits 1
-with the reason on stderr when no daemon runs, since it never starts one, and when the running
-daemon runs another major version than the command. Restart such a daemon with `atc daemon restart`
-first.
-
-The backup holds the database alone. These stay out of it:
-
-- Agent transcripts, which each agent CLI writes where it keeps its sessions. A restored session
-  resumes from its transcript, so a restore on another host needs those files too.
-- `mcp-auth.db`, the OAuth state and passkeys of `atc mcp --http`, which the daemon never opens.
-- `status.json` and `daemon.json`, which the daemon writes again when it starts.
+3. For pi sessions, [stop the daemon](#restoring-a-backup) and wait for it to exit. Copy
+   `~/.local/state/atc/pi/` into the backup directory. Keep the whole directory, with each
+   `<session-id>/store.sqlite` under its original session ID.
+4. For other agents, save the transcripts on the hosts where those agents ran.
+5. If you stopped the daemon to back up pi conversations, start it again after copying them.
 
 ## Restoring a backup
 
-A restored daemon takes the daemon id the backup holds, so a gateway registry that lists the daemon
-keeps matching it.
-
-> **CAUTION:** Two daemons that run from copies of one backup share a daemon id, and each acts on
-> the sessions and hosts the other owns. Restore a backup on one host only, and keep the daemon it
-> came from stopped.
-
-1. Stop the daemon. Under systemd, run:
+1. Close local atc clients before stopping the daemon, and leave them closed during the restore.
+   Opening the TUI can start an unmanaged daemon. If you run the daemon under systemd, stop it with
+   `systemctl`.
 
    ```bash
    systemctl --user stop atc-daemon.service
    ```
 
-   Without the unit, end the `atc daemon` process. Close every atc client first, since a client
-   starts a daemon when none runs.
+   Otherwise, end the `atc daemon` process and wait for it to exit. When moving to another host,
+   leave the source daemon stopped because both copies use the same daemon ID.
 
-2. Remove the database and its write-ahead log files from the state directory:
-
-   ```bash
-   rm -f ~/.local/state/atc/atc.db ~/.local/state/atc/atc.db-wal ~/.local/state/atc/atc.db-shm
-   ```
-
-   > **CAUTION:** SQLite applies a leftover `atc.db-wal` file to whatever database sits beside it,
-   > which corrupts the restored file. Remove both log files with the database.
-
-3. Copy the backup into place:
+2. Create `~/.local/state/atc/` if needed. Move any existing `atc.db`, `atc.db-wal`, `atc.db-shm`
+   and `atc.db-journal` together to a separate directory because old SQLite sidecars can interfere
+   with opening the restored database. Keep the files for rollback. Restore `atc.db` from the
+   backup.
 
    ```bash
    install -m 600 ~/backups/atc.db ~/.local/state/atc/atc.db
    ```
 
-4. Start the daemon, with `systemctl --user start atc-daemon.service` or by opening `atc`.
-
-The daemon restores the fleet by itself once it listens, unless `restoreFleetOnRestart` is `false`,
-in which case `R` on the home screen restores it. Every session the backup held lists again under
-its atc session id, and an exited session stays exited.
+3. To recover pi conversations, move any existing `pi/` directory aside and copy the saved directory
+   back under `~/.local/state/atc/`. Restore other agents' transcripts to their original locations
+   on the hosts where those agents ran. You need the conversation files to open a session's history,
+   even when the session appears in the list.
+4. If you run the daemon under systemd, start it with `systemctl --user start atc-daemon.service`.
+   For an unmanaged daemon, open `atc`. If you disabled `restoreFleetOnRestart`, press `R` on the
+   home screen.
+5. Check that you can find the sessions you expect and open their conversations. If a listed session
+   cannot resume, see
+   [session recovery](../architecture/sessions/recovery.md#session-registration-and-revival). If the
+   daemon's address changed, update its [gateway registry entry](gateway.md#the-registry) and keep
+   the daemon ID from the backup.

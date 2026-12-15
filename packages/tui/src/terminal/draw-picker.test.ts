@@ -2,6 +2,8 @@ import { expect, test } from 'bun:test';
 import { KEYS } from '@atc/core/test-utils/keys';
 import { buildStubTerminal } from '../test-utils/build-stub-terminal';
 import { drawPicker } from './draw-picker';
+import { buildTextField } from './key';
+import { buildVimState } from './text-field';
 
 test('#drawPicker scrolls to the selected row without highlighting it when highlighted is false', () => {
   const terminal = buildStubTerminal();
@@ -12,7 +14,7 @@ test('#drawPicker scrolls to the selected row without highlighting it when highl
       items: Array.from({ length: 14 }, (_, index) => `crate-${index + 1}`),
       selected: 12,
       highlighted: false,
-      input: { value: '~/crates/', caret: 9 },
+      input: { value: '~/crates/', caret: 9, scroll: 0 },
       hint: '⏎ select · esc back',
     },
     terminal.write,
@@ -41,7 +43,7 @@ test('#drawPicker scrolls to a selection past the tenth item and counts the item
       title: 'spawn: agent',
       items: Array.from({ length: 14 }, (_, index) => `agent-${index + 1}`),
       selected: 12,
-      input: { value: '', caret: 0 },
+      input: { value: '', caret: 0, scroll: 0 },
       hint: '⏎ pick · esc cancel',
     },
     terminal.write,
@@ -79,7 +81,7 @@ test('#drawPicker keeps both counts and the selection inside ten rows mid-list',
       title: 'spawn: repository',
       items: Array.from({ length: 20 }, (_, index) => `acme/tool-${index + 1}`),
       selected: 11,
-      input: { value: '', caret: 0 },
+      input: { value: '', caret: 0, scroll: 0 },
       hint: '⏎ pick · esc cancel',
     },
     terminal.write,
@@ -117,7 +119,7 @@ test('#drawPicker draws every item and no count when ten items fit', () => {
       title: 'spawn: agent',
       items: Array.from({ length: 10 }, (_, index) => `agent-${index + 1}`),
       selected: 9,
-      input: { value: '', caret: 0 },
+      input: { value: '', caret: 0, scroll: 0 },
       hint: '⏎ pick · esc cancel',
     },
     terminal.write,
@@ -155,7 +157,7 @@ test('#drawPicker marks the character under a caret inside the text', () => {
       title: 'spawn: initial prompt',
       items: [],
       selected: -1,
-      input: { value: 'fix bug', caret: 4 },
+      input: { value: 'fix bug', caret: 4, scroll: 0 },
       hint: '⏎ spawn · esc back',
     },
     terminal.write,
@@ -172,7 +174,7 @@ test('#drawPicker styles both units of a character outside the BMP under the car
       title: 'spawn: initial prompt',
       items: [],
       selected: -1,
-      input: { value: 'a😀b', caret: 1 },
+      input: { value: 'a😀b', caret: 1, scroll: 0 },
       hint: '⏎ spawn · esc back',
     },
     terminal.write,
@@ -190,11 +192,136 @@ test('#drawPicker shows the start of a long text when the caret sits at its star
       title: 'spawn: initial prompt',
       items: [],
       selected: -1,
-      input: { value: input, caret: 0 },
+      input: { value: input, caret: 0, scroll: 0 },
       hint: '⏎ spawn · esc back',
     },
     terminal.write,
   );
 
   expect(terminal.getText()).toContain(`> ${KEYS.esc}[7;93ms${KEYS.esc}[0mtart xxx`);
+});
+
+test('#drawPicker draws a long text from the field scroll with the caret inside the box', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: initial prompt',
+      items: [],
+      selected: -1,
+      input: { value: `${'a'.repeat(100)}Z${'b'.repeat(100)}`, caret: 100, scroll: 95 },
+      hint: '⏎ spawn · esc back',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toMatch(
+    new RegExp(`> …aaaaa${KEYS.esc}\\[7;93mZ${KEYS.esc}\\[0mb+… `, 'u'),
+  );
+});
+
+test.each([
+  [
+    'the end of the window',
+    { value: `${'a'.repeat(66)}😀${'b'.repeat(100)}`, caret: 0, scroll: 0 },
+    /a{65} … /u,
+  ],
+  [
+    'the start of the window',
+    { value: `${'a'.repeat(100)}😀${'b'.repeat(66)}`, caret: 168, scroll: 168 },
+    /> … b{66}/u,
+  ],
+])('#drawPicker draws a space for an emoji cut at %s', (_where, input, row) => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: name',
+      items: [],
+      selected: -1,
+      input,
+      hint: '⏎ next · esc back',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toMatch(row);
+});
+
+test('#drawPicker opens a long prefilled text with its end in view', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: name',
+      items: [],
+      selected: -1,
+      input: buildTextField(`start ${'x'.repeat(200)} end`),
+      hint: '⏎ next · esc back',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toMatch(new RegExp(`> …x+ end${KEYS.esc}\\[93m█`, 'u'));
+});
+
+test('#drawPicker draws a bold block over the character under the caret of a normal-mode field', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: name',
+      items: [],
+      selected: -1,
+      input: {
+        value: 'abc',
+        caret: 1,
+        scroll: 0,
+        vim: { ...buildVimState({ value: 'abc', caret: 1 }), mode: 'normal' },
+      },
+      hint: '⏎ next · esc back',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toInclude(`> a${KEYS.esc}[1;7;93mb${KEYS.esc}[0mc`);
+});
+
+test('#drawPicker draws the caret of an insert-mode field as it always did', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: name',
+      items: [],
+      selected: -1,
+      input: { value: 'abc', caret: 1, scroll: 0, vim: buildVimState({ value: 'abc', caret: 1 }) },
+      hint: '⏎ next · esc back',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toInclude(`> a${KEYS.esc}[7;93mb${KEYS.esc}[0mc`);
+});
+
+test('#drawPicker starts the hint of a normal-mode field with the mode', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: name',
+      items: [],
+      selected: -1,
+      input: {
+        value: 'abc',
+        caret: 1,
+        scroll: 0,
+        vim: { ...buildVimState({ value: 'abc', caret: 1 }), mode: 'normal' },
+      },
+      hint: '⏎ next · esc back',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toInclude('NORMAL · ⏎ next · esc back');
 });

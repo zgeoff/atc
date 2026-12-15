@@ -1,6 +1,6 @@
 import { isPathInput } from '@atc/core';
 import { match } from 'ts-pattern';
-import { buildTextField } from '../terminal/key';
+import { buildTextField, replaceTextField } from '../terminal/key';
 import { openAgentStep } from './apply-daemon-submit';
 import { buildClientCwdParam, buildPathTargetParam } from './build-target-param';
 import {
@@ -208,7 +208,7 @@ export function applyListTab(flow: PickerFlow): boolean {
 
   const held = collectShownList(ctx, items);
 
-  ctx.input = buildTextField(value);
+  ctx.input = replaceTextField(ctx.input, value);
 
   applyListInput(flow, value, held, 'now');
 

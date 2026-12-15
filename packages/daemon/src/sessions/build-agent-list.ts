@@ -1,7 +1,6 @@
 import type { AgentAdapter, HostCredentials } from '@atc/plugin-api';
 import type { SpawnOptionSpec } from '@atcx/contract';
 import { buildHarnessAuthDecision } from '../auth/build-harness-auth-decision';
-import { isBridgeReachable } from './is-bridge-reachable';
 
 interface AgentCapabilities {
   readonly spawn: boolean;
@@ -89,7 +88,6 @@ export function buildAgentList(
             (target) => buildHarnessAuthDecision(adapter, target.credentials).kind !== 'refused',
           )
           .filter((target) => !configuresPluginDirs || !target.remote)
-          .filter((target) => isBridgeReachable(adapter, target.remote))
           .filter((target) => adapter.planSpawn !== null || target.headless)
           .map((target) => target.id);
 

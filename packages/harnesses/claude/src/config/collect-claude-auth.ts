@@ -168,7 +168,7 @@ function findPlaceholderProblem(options: FindPlaceholderProblemOptions): string 
 
   const profile = options.context.authProfiles.get(profileName);
 
-  if (profile === undefined || profile.kind === 'github') {
+  if (profile === undefined || profile.kind === 'github' || profile.kind === 'github-app') {
     return 'profile must be a custom or oauth profile, which sets one header for one host';
   }
 

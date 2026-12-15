@@ -1,20 +1,24 @@
 # Claude subscription on imps
 
-`auth` on a stock Claude entry, one without a `baseURL`, signs it in on an imp target with a
-subscription token that impd holds, so the token never enters the imp. On the local target, Claude
-keeps the sign-in of your own Claude config. For the profiles `auth` selects, see the
-[brokered credentials guide](./brokered-credentials.md). For MCP servers and API keys for the
-session's tools, see the [subscription tools guide](./subscription-tools.md).
+Use your Claude subscription to sign in to Claude Code sessions on an
+[imp target](./targets.md#imp-targets). Add `auth` to a stock Claude entry without a `baseURL`.
+Store the token in impd. You can use the same entry to give sessions an HTTP MCP server or an API
+key for a script. See [Runtime credentials](../../architecture/access/runtime-credentials.md) for
+how atc grants access and checks it on later launches.
 
-1. Run `claude setup-token` on your machine. It prints an OAuth token that bills against your Pro or
-   Max subscription and lasts one year.
-2. Add the token to impd as a `custom` secret named `claude-setup-token` on the host
-   `api.anthropic.com`, with a bearer `authorization` header. impz's
-   [credential connectors guide](https://github.com/zgeoff/impz/blob/main/docs/guides/connectors.md#secrets-and-grants)
-   has the command.
-3. List the secret in the `--grantable` secrets of the target's impd token when you make the token.
-4. Add a profile for the secret and select it in the entry's `auth`, beside any other profile the
-   session needs:
+## Set up subscription sign-in
+
+1. Run `claude setup-token` on your machine and complete Claude Code's sign-in to get a subscription
+   token. See the
+   [Claude Code authentication guide](https://code.claude.com/docs/en/authentication).
+2. Store the token in impd as a `custom` secret named `claude-setup-token`. Use `api.anthropic.com`
+   as the host and a bearer `authorization` header. Follow the
+   [impz secret setup steps](https://github.com/zgeoff/impz/blob/main/docs/guides/connectors.md#secrets-and-grants).
+3. For the impd token you use on this target, add `claude-setup-token` to `--grantable` so the
+   daemon can grant the imp access to the secret. See
+   [Granting secrets](https://github.com/zgeoff/impz/blob/main/docs/guides/tokens.md#granting-secrets).
+4. Add a profile for the secret to `~/.config/atc/config.json` on the daemon host and select it in
+   the Claude entry. Keep any other profiles the entry uses.
 
    ```json
    {
@@ -24,107 +28,131 @@ session's tools, see the [subscription tools guide](./subscription-tools.md).
          "host": "api.anthropic.com",
          "header": "authorization",
          "scheme": "bearer"
-       },
-       "github": { "secret": "github-imp-agents", "kind": "github" }
+       }
      },
-     "agents": { "claude": { "auth": { "profiles": ["claude", "github"] } } }
+     "agents": { "claude": { "auth": { "profiles": ["claude"] } } }
    }
    ```
 
-`auth` on a stock entry holds `profiles`, the optional
-[`mcpServers`](./subscription-tools.md#mcp-servers-on-imps), and the optional
-[`placeholderEnv`](./subscription-tools.md#api-keys-for-a-sessions-own-tools), which binds a
-variable to a profile that is not Anthropic's. atc fixes the endpoint, `https://api.anthropic.com`,
-and the subscription placeholder, `CLAUDE_CODE_OAUTH_TOKEN=broker-placeholder`. Claude Code sends
-that variable as a bearer `authorization` header to `api.anthropic.com` and to no other host, and
-impd swaps the placeholder for the token there. atc leaves the entry out and prints the reason when
-the daemon starts if a selected profile does not resolve, or if no profile sets a bearer
-`authorization` header for `api.anthropic.com`.
+5. [Reload the daemon config](./agents.md#reloading-without-a-restart) and start a new Claude
+   session on the imp target. Send a prompt to verify subscription sign-in. Claude still uses your
+   local sign-in on the local target.
 
-On an imp target, each session gets the same guest folder a brokered gateway gets: a settings file
-for its binding revision that holds the placeholder, and a Claude config folder of its own that atc
-seeds with first-run onboarding state and the outside-read offer mark, plus folder trust with
-[clone trust](./targets.md#clone-trust). atc fills that folder with the
-[Claude config bundle](#claude-config-bundle) and a `.credentials.json` that holds the placeholder
-as its access token. Claude Code removes the placeholder variable from the environment of every tool
-it runs, so a `claude -p` that a tool starts, with any setting sources, signs in through the broker
-from that file. The CLI starts with any `--permission-mode` in the entry's `args`, and without one
-it takes the mode the bundle sets. A headless turn starts through the same launch and signs in
-through the broker from the same config folder. It runs under the entry's permission mode, or `auto`
-when the entry sets none.
+If the Claude entry disappears from the picker, check the daemon's config messages. If atc reports a
+sign-in override in the agent entry, the target environment, or the workspace's Claude settings,
+remove the setting from that location. If atc reports that it cannot read or parse a project
+settings file, fix the file and launch again.
 
-Three kinds of variable keep Claude Code from sending the subscription token to the Anthropic API:
-`ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_API_KEY` outrank it, `ANTHROPIC_BASE_URL` moves the endpoint,
-and the `CLAUDE_CODE_USE_*` provider selectors (`BEDROCK`, `VERTEX`, `FOUNDRY`, `MANTLE`,
-`ANTHROPIC_AWS`, `ANTHROPIC_GOOGLE_CLOUD`, and `GATEWAY`) select another provider. atc keeps each of
-them away from a subscription session:
+## Renew the subscription token
 
-- The entry is refused when its `env` or `settings.env` sets any of them, `CLAUDE_CODE_OAUTH_TOKEN`,
-  or a proxy or CA variable, and when its `settings` set `apiKeyHelper`. The error reads
-  `agents.<id>: env must not set <variable>, which would override or route around the subscription sign-in`.
-- A spawn fails with `auth_target_unsupported` when an inline `--settings` in the entry's `args`
-  sets any of them, `CLAUDE_CODE_OAUTH_TOKEN`, or a proxy or CA variable.
-- The session exits with status 78 before Claude starts when the imp's environment sets any of them,
-  and its screen shows which one.
-- A spawn, resume, restore, or adopt fails with `auth_target_unsupported` before Claude starts when
-  a project settings file sets `apiKeyHelper`, or its `env` sets any of them,
-  `CLAUDE_CODE_OAUTH_TOKEN`, or a proxy or CA variable. atc reads `.claude/settings.json` and
-  `.claude/settings.local.json` in the folder Claude starts in, as the imp resolves it, and
-  `.claude/settings.local.json` in every folder above it and in a git worktree's main checkout,
-  since Claude reads that file at the repository root. Claude applies those files once the folder is
-  trusted, and a person can accept that trust inside the session, so atc reads them whether or not
-  the launch passes `trustClonedWorkspace`. A file that is not a JSON object, not a regular file,
-  larger than 1 MiB, or unreadable fails the launch too. A spawn that cloned the folder removes the
-  clone. The error's `data` holds the file's path and the setting, never its value.
+If Claude rejects sign-in, check whether the imp has a grant for `claude-setup-token` and whether
+the token has expired.
 
-The same `env` and `settings` load on a stock entry without `auth`, where nothing is bound.
+- If the grant is missing or atc reports `auth_grant_missing`, run `atc session rebind <session_id>`
+  as the daemon owner and retry.
+- If the token has expired, run `claude setup-token` again. Follow
+  [Rotate or rebind](https://github.com/zgeoff/impz/blob/main/docs/guides/connectors.md#rotate-or-rebind)
+  to replace the token. Keep the secret name and rules to preserve grants.
 
-A revoked grant or an expired token gives `API Error: 401` inside the session, and Claude never
-falls back to another sign-in. To renew the token, run `claude setup-token` again and replace the
-secret's value with the new token, as in the connectors guide's
-[rotate or rebind](https://github.com/zgeoff/impz/blob/main/docs/guides/connectors.md#rotate-or-rebind)
-section.
+Send a prompt to verify sign-in.
 
-## Claude config bundle
+## Carry your Claude settings into the imp
 
-Each launch of a stock Claude session with `auth` on an imp copies an allow-listed part of the
-daemon host's Claude config folder (`$CLAUDE_CONFIG_DIR`, or `~/.claude`) into the session's own
-config folder, where Claude Code reads it as user settings:
+1. On the daemon's machine, put the files and settings you want to use in the Claude config folder.
+   If `$CLAUDE_CONFIG_DIR` is set in the daemon's environment, use that folder. Otherwise, use
+   `~/.claude`. When Claude starts, atc copies these items into the session's Claude config.
 
-- `CLAUDE.md` and `statusline.sh`
-- every file under `agents/` and `output-styles/`
-- each folder under `skills/` that holds a `SKILL.md`, with symlinks copied as the files they point
-  at
-- `settings.json`, cut to the keys below
+   - `CLAUDE.md`, `statusline.sh`, files under `agents/` and `output-styles/`, and folders under
+     `skills/` that contain a `SKILL.md`. atc skips names that start with a dot and can follow
+     symlinks outside the config folder. If a file is missing or you want to keep it on the host,
+     check where the symlink points.
+   - Selected values from `settings.json`, including model and effort, output style, attribution,
+     editor and TUI settings, permissions, and the status line. For `env`, atc copies only
+     `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`. atc sets the copied default permission mode to `auto`
+     and drops `permissions.blockReadsOutsideWorkingDirectories` from the copy.
 
-A file its owner may execute stays executable in the guest. A symlink ships only when its target
-could ship by its own path, so a link to `.credentials.json` or to the unfiltered `settings.json`
-never does. The bundle leaves out every other entry, so `.credentials.json`, `.claude.json`,
-history, projects, plugins, and backups stay on the host. It also leaves out any entry whose name
-starts with a dot.
+   Your host sign-in files, history, and plugins stay on the host. For tools that need a credential,
+   use [Add tools](#add-tools).
 
-The bundle's `settings.json` holds these keys of the host's settings when they are set: `model`,
-`effortLevel`, `advisorModel`, `outputStyle`, `autoCompactWindow`, `autoMode`, `attribution`,
-`includeCoAuthoredBy`, `skipAutoPermissionPrompt`, `skipWorkflowUsageWarning`, `editorMode`, `tui`,
-`permissions`, `statusLine`, and `env`. atc changes three of them on the way:
+2. Start or revive a session to apply changes, including file removals. If a setting differs from
+   the one on the host, check the workspace settings and then the atc agent entry. A value in the
+   workspace can override the copied value, and a value in the agent entry can override both. See
+   [Agent integration](../../architecture/sessions/agent-integration.md#instrumentation) for how atc
+   passes settings to Claude Code.
 
-- `permissions.defaultMode` is always `auto`. Claude Code honours that mode only in user settings.
-  `permissions.blockReadsOutsideWorkingDirectories` never ships, since it refuses reads an
-  unattended session needs. `permissions.deny` gains `Read` rules for the session's own
-  `.claude.json` and for `~/.claude/.credentials.json`, after the host's own rules.
-- `statusLine.command` points at the guest copy of a script the bundle ships. For `~/.claude`, atc
-  also rewrites the `~/.claude` and `$HOME/.claude` spellings. atc's own statusline runs that
-  command first, as it does on the host.
-- `env` keeps `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` alone, since any other variable can hold a
-  credential.
+## Add tools
 
-A repo's own `.claude/settings.json` and `.claude/settings.local.json` rank above the bundle in
-Claude Code's precedence, so a repo value beats a bundle value. The `--settings` file atc writes
-holds only the hooks, the statusline, the placeholder, and the entry's own `settings` and `env`, so
-it never carries a bundle value above the repo's. A value the entry sets there does rank above the
-repo's.
+Add the server or the API key to the same stock Claude entry you use for subscription sign-in. Store
+the credentials in impd. Claude's tools get placeholders.
 
-atc reads the host's folder at each launch, so a spawn or a revive after you change it starts with
-the change. A running session keeps the bundle it started with. On each launch the guest replaces
-every bundle entry in the session's config folder, so an entry you remove from the host leaves the
-session too. The state Claude Code writes beside the bundle, `.claude.json` among it, stays.
+### Add an HTTP MCP server
+
+1. Store the server's token in impd as a `custom` secret named `records-mcp`. Use `mcp.example.com`
+   as the host and a bearer `authorization` header. Add the secret to `--grantable` on the target's
+   impd token so the daemon can grant the imp access.
+2. Add the profile and server below to your atc config. Keep `claude` and any existing profiles in
+   `auth.profiles`. Use an HTTPS URL on the profile's host. Claude sends a placeholder in the
+   authorization header. impd replaces the placeholder with the stored token on requests to that
+   host.
+
+   ```json
+   {
+     "authProfiles": {
+       "records-mcp": {
+         "secret": "records-mcp",
+         "host": "mcp.example.com",
+         "header": "authorization",
+         "scheme": "bearer"
+       }
+     },
+     "agents": {
+       "claude": {
+         "auth": {
+           "profiles": ["claude", "records-mcp"],
+           "mcpServers": {
+             "records": { "url": "https://mcp.example.com/mcp", "profile": "records-mcp" }
+           }
+         }
+       }
+     }
+   }
+   ```
+
+3. Reload the daemon config, start a new session on the imp, and open `/mcp`. Look for `records` and
+   try one of its tools. If the server is missing, check the daemon's config messages. If Claude
+   reports an authentication failure, check the imp's grant and the server token in impd.
+
+### Give a script an API key
+
+1. Store the API key in impd as a `custom` secret named `reports-api`. Use `api.example.com` as the
+   host and a bearer `authorization` header. Add the secret to `--grantable` on the target's impd
+   token so the daemon can grant the imp access.
+2. Add the profile and variable below to your atc config. If you also set up the MCP server, append
+   `reports-api` to the existing `auth.profiles` list. Choose a variable name that is unused in the
+   agent entry and all selected profiles. atc sets `REPORTS_API_KEY` to `broker-placeholder`.
+
+   ```json
+   {
+     "authProfiles": {
+       "reports-api": {
+         "secret": "reports-api",
+         "host": "api.example.com",
+         "header": "authorization",
+         "scheme": "bearer"
+       }
+     },
+     "agents": {
+       "claude": {
+         "auth": {
+           "profiles": ["claude", "reports-api"],
+           "placeholderEnv": { "REPORTS_API_KEY": { "profile": "reports-api" } }
+         }
+       }
+     }
+   }
+   ```
+
+3. Reload the daemon config and start a new session on the imp. Run your script and use
+   `REPORTS_API_KEY` as the bearer token for a request to `https://api.example.com`. If the Claude
+   entry disappears, check the daemon's config messages for a rejected binding. If the service
+   rejects the request, check the host, the imp's grant, and the key in impd.

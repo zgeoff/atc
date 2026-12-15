@@ -82,4 +82,8 @@ export interface RuntimeAuthGrant {
   readonly preexisting: boolean;
   readonly phase: RuntimeAuthGrantPhase;
   readonly updatedAt: number;
+
+  // The grant the host held before the attempt granted it again, as JSON the daemon writes; a
+  // write that leaves it out clears it.
+  readonly heldGrant?: string;
 }

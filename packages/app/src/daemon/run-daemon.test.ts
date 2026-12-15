@@ -1,6 +1,7 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import type { AgentEntry } from '@atc/config';
 import { LOCAL_TARGET, buildDaemonStatePaths } from '@atc/config';
 import { buildMockAgentEntry } from '@atc/config/test-utils/build-mock-agent-entry';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
@@ -28,6 +29,7 @@ import { createStubPiHost } from '@atc/harness-pi/test-utils/create-stub-pi-host
 import type { StubPiStep } from '@atc/harness-pi/test-utils/create-stub-pi-host';
 import type { AgentAdapter } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
+import { buildMockAuthProfile } from '@atc/plugin-api/test-utils/build-mock-auth-profile';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
 import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
 import { openRawDaemonClient as openDaemonClient } from '@atc/protocol/test-utils/open-raw-daemon-client';
@@ -233,11 +235,22 @@ function setupTest() {
     },
 
     // A daemon whose pi agent runs a stand-in pi host, with a scripted model, against the store
-    // the daemon serves for each session.
-    startPiDaemon: async (turns: Readonly<Record<number, readonly StubPiStep[]>>) => {
+    // the daemon serves for each session. The entry signs in through a key helper, or through the
+    // `claude` profile when the test names it.
+    startPiDaemon: async (
+      turns: Readonly<Record<number, readonly StubPiStep[]>>,
+      entry?: Partial<AgentEntry>,
+    ) => {
       const stateDir = createTempDir('atc-pi-state-').path;
       const host = createStubPiHost(stateDir, turns);
       const store = createPiSessionStore({ stateDir, idleMs: 60_000 });
+
+      const claude = buildMockAuthProfile({
+        name: 'claude',
+        host: 'api.anthropic.com',
+        header: 'authorization',
+        scheme: 'bearer',
+      });
 
       const daemon = await startTestDaemon({
         prefix: 'atc-pi-',
@@ -248,9 +261,11 @@ function setupTest() {
               kind: 'pi',
               args: [...host.args],
               model: 'anthropic/claude-test',
-              apiKeyHelper: "printf 'sk-ant-api03-%s' helper-key",
+              ...(entry ?? { apiKeyHelper: "printf 'sk-ant-api03-%s' helper-key" }),
             }),
             host.atcArgv,
+            new Map([['claude', claude]]),
+            store.readTranscript,
           ),
           sessionStores: [store],
         }),
@@ -280,6 +295,8 @@ function setupTest() {
         },
         submit: (session: string, text: string) =>
           daemon.client.sendRequest('session.submit', { session, text }),
+        readTranscript: (session: string) =>
+          daemon.client.sendRequest('session.readFull', { session, limit: 100 }),
         readTurn,
         waitForHang: (turn: number) =>
           waitFor(() => {
@@ -3596,6 +3613,17 @@ test('it runs a pi turn on the local target to a result with its usage', async (
   });
 });
 
+test('it refuses a pi spawn on the local target for an entry that signs in only through a broker', async () => {
+  const ctx = await setupTest().startPiDaemon(
+    { 1: [{ text: 'The parser test passes.' }] },
+    { auth: { profiles: ['claude'], placeholderEnv: {} } },
+  );
+
+  expect(ctx.spawn('Fix the parser test.')).rejects.toMatchObject({
+    code: 'auth_target_unsupported',
+  });
+});
+
 test('it carries on a pi run whose host died mid-run on the next turn, from its last commit', async () => {
   const ctx = await setupTest().startPiDaemon({
     1: [{ tool: 'bash', args: { command: 'echo written >> notes.txt' } }, { exit: 1 }],
@@ -3713,4 +3741,36 @@ test("it keeps the turn's token and the helper's key out of a pi tool's commands
     token: listed.includes('ATC_PI_TOKEN='),
     key: listed.includes('sk-ant-api03-helper-key'),
   }).toStrictEqual({ token: false, key: false });
+});
+
+test("it reads a pi session's transcript from the store the daemon keeps for it", async () => {
+  const ctx = await setupTest().startPiDaemon({
+    1: [{ text: 'The notes are written.' }],
+    2: [{ text: 'The notes hold one line.' }],
+  });
+
+  const session = await ctx.spawn('Write the notes.');
+
+  await ctx.readTurn(session, 1);
+  await ctx.submit(session, 'Count the lines of the notes.');
+  await ctx.readTurn(session, 2);
+
+  const read = await ctx.readTranscript(session);
+
+  expect(read).toStrictEqual({
+    rows: [
+      ['user', 'Write the notes.'],
+      ['assistant', 'The notes are written.'],
+      ['user', 'Count the lines of the notes.'],
+      ['assistant', 'The notes hold one line.'],
+    ].map(([role, text]) => ({
+      thread: 'main',
+      role,
+      at: expect.any(Number),
+      blocks: [{ type: 'text', text }],
+      truncated: false,
+    })),
+    cursor: expect.any(String),
+    more: false,
+  });
 });

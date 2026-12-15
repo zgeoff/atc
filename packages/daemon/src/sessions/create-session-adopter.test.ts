@@ -1017,7 +1017,7 @@ test('it keeps the adapter pin of a session whose brokered harness refuses to st
 
   invariant(selection);
 
-  const planned = buildAuthBinding(selection.gateway, selection.profiles, []);
+  const planned = buildAuthBinding(selection.gateway, selection.profiles, [], null);
 
   invariant(!('problem' in planned));
 

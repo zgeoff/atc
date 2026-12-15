@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test';
+import { createTestCertificate } from '@atc/core/test-utils/create-test-certificate';
 import { registerTestCleanup } from '@zgeoff/testing';
-import { createTestCertificate } from '../test-utils/create-test-certificate';
 import { makeTrustingTransport } from '../test-utils/make-trusting-transport';
 import { createWebhookSender } from './create-webhook-sender';
 import { isPublicAddress } from './is-public-address';

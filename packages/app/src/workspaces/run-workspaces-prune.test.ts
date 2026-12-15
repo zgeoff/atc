@@ -1078,7 +1078,6 @@ test('it keeps a headless run going when the forget of its session fails to dest
         turn: 1,
         turnToken: expect.toBeString(),
         previousFailure: null,
-        bridgeSocket: join(daemon.directory, 'reporter.sock'),
         cwd: daemon.directory,
         directory: join(daemon.directory, 'sessions', id),
         prompt:

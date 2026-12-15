@@ -13,9 +13,9 @@ minimumReleaseAge = 604800
 # one atc installs, directly or through another first-party package, needs an
 # entry here, or bun install refuses the bump.
 minimumReleaseAgeExcludes = [
-  # @impz/client 7.6.0 (published 2026-11-20) ages past the gate ~2026-11-27 — remove then
+  # @impz/client 9.0.0-rc (published 2026-12-11) ages past the gate ~2026-12-18 — remove then
   "@impz/client",
-  # @impz/testing 7.6.0 (published 2026-11-20) ages past the gate ~2026-11-27 — remove then
+  # @impz/testing 9.0.0-rc (published 2026-12-11) ages past the gate ~2026-12-18 — remove then
   "@impz/testing",
   "@wringer/core",
   "@wringer/db",

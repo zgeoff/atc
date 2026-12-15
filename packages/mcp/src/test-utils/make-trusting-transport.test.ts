@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test';
+import { createTestCertificate } from '@atc/core/test-utils/create-test-certificate';
 import { registerTestCleanup } from '@zgeoff/testing';
-import { createTestCertificate } from './create-test-certificate';
 import { makeTrustingTransport } from './make-trusting-transport';
 
 test('it reaches a server whose self-signed certificate it trusts', async () => {

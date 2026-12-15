@@ -1,4 +1,5 @@
 import type { DaemonBoot } from '@atc/protocol';
+import { match } from 'ts-pattern';
 import type { ClientActor } from '../client/build-client-machine';
 import type { SessionActions } from '../client/create-session-actions';
 import type { DaemonLinks } from '../daemon-link/create-daemon-links';
@@ -22,6 +23,7 @@ export interface OverlayKeyDeps {
     | 'render'
     | 'pickSessions'
     | 'listVisible'
+    | 'keymap'
     | 'selected'
     | 'select'
     | 'syncSelection'
@@ -193,6 +195,10 @@ function applyListKey(buf: Buffer, deps: OverlayKeyDeps) {
     return;
   }
 
+  if (deps.overlay.keymap === 'vim' && applyVimListKey(buf, deps, filtered.length)) {
+    return;
+  }
+
   if (buf[0] === KEY.tab) {
     const target = pickTabTarget(overlay.listVisible(), (key) => deps.mirror.doneAt.get(key));
 
@@ -256,6 +262,29 @@ function applyListKey(buf: Buffer, deps: OverlayKeyDeps) {
   }
 
   applyActionKey(buf, deps);
+}
+
+// The list keys that only the vim keymap adds: `G` for the last row, and Ctrl-D and Ctrl-U for
+// half the session rows the panel shows. `gg` stays out, because `g` already cycles the grouping.
+function applyVimListKey(buf: Buffer, deps: OverlayKeyDeps, count: number): boolean {
+  const overlay = deps.overlay;
+  const ch = buf.toString();
+  const half = Math.max(1, Math.floor(overlay.readShownSessions().filter(Boolean).length / 2));
+
+  const target = match({ ch, first: buf[0], length: buf.length })
+    .with({ ch: 'G' }, () => count - 1)
+    .with({ first: KEY.ctrlD, length: 1 }, () => overlay.selected + half)
+    .with({ first: KEY.ctrlU, length: 1 }, () => overlay.selected - half)
+    .otherwise(() => null);
+
+  if (target === null) {
+    return false;
+  }
+
+  overlay.select(Math.max(0, Math.min(count - 1, target)));
+  overlay.render();
+
+  return true;
 }
 
 // the keys that act on the session or the daemon without changing the list

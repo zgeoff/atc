@@ -1,6 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { parseConfig } from '@atc/config';
+import type { Keymap } from '@atc/config';
 import { buildStubHarnessPlugins } from '@atc/config/test-utils/build-stub-harness-plugins';
+import { KEYS } from '@atc/core/test-utils/keys';
 import { createActor } from 'xstate';
 import { buildClientMachine } from '../client/build-client-machine';
 import type { DaemonLinkState } from '../daemon-link/daemon-link-state';
@@ -46,6 +48,7 @@ function setupTest() {
     mirror,
     bootMetadata: { labels: { claude: 'Claude' }, models: {} },
     readConfig: () => parseConfig(buildStubHarnessPlugins(), {}),
+    keymap: 'standard',
     links,
     findFocusedKey: () => null,
     getMode: () => 'overlay',
@@ -505,4 +508,99 @@ test('it attaches no session for the label a row outside the window would have h
   ctx.press('w');
 
   expect(ctx.sent).toStrictEqual([]);
+});
+
+test.each<[Keymap, string, number]>([
+  ['vim', 'G', 11],
+  ['vim', KEYS.ctrlD, 6],
+  ['standard', 'G', 0],
+  ['standard', KEYS.ctrlD, 0],
+])(
+  'it moves the selection of the list with the %s keymap pressing %j to row %i',
+  (keymap, key, row) => {
+    const ctx = setupTest();
+
+    for (const index of Array.from({ length: 12 }, (_, at) => at)) {
+      ctx.mirror.upsert(
+        buildMockMirrorSession({
+          id: `s-${index}`,
+          name: `s-${index}`,
+          lastAttachedAt: 100 - index,
+        }),
+      );
+    }
+
+    ctx.overlay.keymap = keymap;
+
+    ctx.overlay.syncSelection();
+    ctx.press(key);
+
+    expect(ctx.overlay.selected).toBe(row);
+  },
+);
+
+test('it moves the selection back half a window with ctrl-u under the vim keymap', () => {
+  const ctx = setupTest();
+
+  for (const index of Array.from({ length: 12 }, (_, at) => at)) {
+    ctx.mirror.upsert(
+      buildMockMirrorSession({ id: `s-${index}`, name: `s-${index}`, lastAttachedAt: 100 - index }),
+    );
+  }
+
+  ctx.overlay.keymap = 'vim';
+
+  ctx.overlay.syncSelection();
+  ctx.overlay.select(8);
+  ctx.press(KEYS.ctrlU);
+
+  expect(ctx.overlay.selected).toBe(2);
+});
+
+test.each<[number]>([[16], [32]])(
+  'it pages the list by half the rows shown at %i terminal lines under the vim keymap',
+  (lines) => {
+    const ctx = setupTest();
+
+    for (const index of Array.from({ length: 30 }, (_, at) => at)) {
+      ctx.mirror.upsert(
+        buildMockMirrorSession({
+          id: `s-${index}`,
+          name: `s-${index}`,
+          lastAttachedAt: 100 - index,
+        }),
+      );
+    }
+
+    ctx.state.size = { cols: 120, rows: lines };
+    ctx.overlay.keymap = 'vim';
+
+    ctx.overlay.syncSelection();
+
+    const shown = ctx.overlay.readShownSessions().filter(Boolean).length;
+
+    ctx.press(KEYS.ctrlD);
+
+    expect({ shown, selected: ctx.overlay.selected }).toStrictEqual({
+      shown,
+      selected: Math.floor(shown / 2),
+    });
+  },
+);
+
+test('it keeps g cycling the grouping under the vim keymap', () => {
+  const ctx = setupTest();
+
+  for (const index of Array.from({ length: 12 }, (_, at) => at)) {
+    ctx.mirror.upsert(
+      buildMockMirrorSession({ id: `s-${index}`, name: `s-${index}`, lastAttachedAt: 100 - index }),
+    );
+  }
+
+  ctx.overlay.keymap = 'vim';
+
+  ctx.press('g');
+  ctx.press('g');
+
+  expect([ctx.overlay.grouping, ctx.overlay.selected]).toStrictEqual(['place', 0]);
 });

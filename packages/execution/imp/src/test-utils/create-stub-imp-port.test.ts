@@ -3009,7 +3009,7 @@ test('it refuses the next session request with the code and data it is given', a
 
   await ctx.port.createImp({ name: 'imp-a' });
 
-  ctx.port.setNextSessionFailure({ code: 'FORBIDDEN', data: { reason: 'scope' } });
+  ctx.port.setNextSessionFailure({ code: 'FORBIDDEN', data: { reason: 'scope', closest: null } });
 
   const connection = ctx.port.openSession(
     { kind: 'attach', name: 'imp-a', session: 's1', cols: 80, rows: 24, wake: true },
@@ -3022,7 +3022,7 @@ test('it refuses the next session request with the code and data it is given', a
     kind: 'failed',
     code: 'FORBIDDEN',
     message: 'impd refused the session (FORBIDDEN)',
-    data: { reason: 'scope' },
+    data: { reason: 'scope', closest: null },
   });
 });
 

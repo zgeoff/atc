@@ -22,6 +22,7 @@ function setupTest(file: Record<string, unknown> = {}) {
     mirror,
     bootMetadata: { labels: { claude: 'Claude' }, models: {} },
     readConfig: () => parseConfig(buildStubHarnessPlugins(), file),
+    keymap: 'vim',
     links: {
       clientFor: () => null,
       stateOf: (daemon) =>

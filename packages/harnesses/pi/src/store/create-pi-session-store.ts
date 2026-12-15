@@ -1,14 +1,17 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { HarnessRelay, SessionStore } from '@atc/plugin-api';
-import type { SessionID } from '@atcx/contract';
+import type { FullTranscriptRow, SessionID } from '@atcx/contract';
 import { toSessionID } from '@atcx/contract';
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
+import type { Cursor, EntryRecord } from '@earendil-works/pi-durable';
+import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable';
 import { SqliteStorage } from '@earendil-works/pi-durable/storage/sqlite';
 import { parseStorageHello } from '../storage/parse-storage-hello';
 import { PI_DURABLE_VERSION } from '../storage/pi-durable-version';
 import type { StorageHelloAnswer } from '../types';
+import { collectPiTranscriptRows } from './collect-pi-transcript-rows';
 import { openBunSqliteDatabase } from './open-bun-sqlite-database';
 import { serveStorageConnection } from './serve-storage-connection';
 
@@ -19,6 +22,11 @@ interface PiSessionStoreOptions {
   readonly idleMs: number;
 }
 
+export interface PiSessionStore extends SessionStore {
+  // The rows of the session's root conversation, oldest first; none for a session with no store.
+  readonly readTranscript: (session: SessionID) => Promise<readonly FullTranscriptRow[]>;
+}
+
 interface OpenStore {
   readonly storage: Promise<SqliteStorage>;
   connection: HarnessRelay | null;
@@ -27,10 +35,13 @@ interface OpenStore {
 
 // The daemon's side of each `pi` session's store: one SQLite file per session, which only the
 // daemon opens, served to the host of the session's current turn alone.
-export function createPiSessionStore(options: PiSessionStoreOptions): SessionStore {
+export function createPiSessionStore(options: PiSessionStoreOptions): PiSessionStore {
   const stores = new Map<SessionID, OpenStore>();
 
   const getStoreFolder = (session: SessionID): string => join(options.stateDir, 'pi', session);
+
+  const getStorePath = (session: SessionID): string =>
+    join(getStoreFolder(session), 'store.sqlite');
 
   const openStore = (session: SessionID): OpenStore => {
     const found = stores.get(session);
@@ -44,7 +55,7 @@ export function createPiSessionStore(options: PiSessionStoreOptions): SessionSto
     mkdirSync(folder, { recursive: true, mode: 0o700 });
 
     const opened: OpenStore = {
-      storage: openSqliteStorage(join(folder, 'store.sqlite')),
+      storage: openSqliteStorage(getStorePath(session)),
       connection: null,
       idleTimer: null,
     };
@@ -133,6 +144,23 @@ export function createPiSessionStore(options: PiSessionStoreOptions): SessionSto
       return true;
     },
 
+    readTranscript: async (session) => {
+      if (!stores.has(session) && !existsSync(getStorePath(session))) {
+        return [];
+      }
+
+      const store = openStore(session);
+
+      if (store.connection === null) {
+        scheduleIdleClose(session, store);
+      }
+
+      const storage = await store.storage;
+      const entries = await readRootEntries(storage);
+
+      return collectPiTranscriptRows(entries);
+    },
+
     removeStore: async (session) => {
       await closeStore(session);
       await rm(getStoreFolder(session), { recursive: true, force: true });
@@ -171,4 +199,32 @@ async function writeAnswer(relay: HarnessRelay, answer: StorageHelloAnswer): Pro
   } catch {
     // The connection closed first.
   }
+}
+
+const ENTRY_PAGE = 500;
+
+async function readRootEntries(storage: SqliteStorage): Promise<EntryRecord[]> {
+  const entries: EntryRecord[] = [];
+  let cursor: Cursor | undefined;
+
+  // A host that left before its first prompt leaves a store with no root conversation, and the
+  // scan refuses an unknown conversation.
+  if ((await storage.conversation(ROOT_CONVERSATION_ID, BACKGROUND_CONTEXT)) === undefined) {
+    return entries;
+  }
+
+  do {
+    const page = await storage.scanEntries(
+      { conversationId: ROOT_CONVERSATION_ID, order: 'ascending' },
+      ENTRY_PAGE,
+      cursor,
+      BACKGROUND_CONTEXT,
+    );
+
+    entries.push(...page.items);
+
+    cursor = page.next;
+  } while (cursor !== undefined);
+
+  return entries;
 }

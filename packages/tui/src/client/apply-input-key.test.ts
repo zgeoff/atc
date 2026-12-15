@@ -41,6 +41,7 @@ function setupTest() {
     mirror,
     bootMetadata: { labels: { claude: 'Claude' }, models: {} },
     readConfig: () => parseConfig(buildStubHarnessPlugins(), {}),
+    keymap: 'vim',
     links,
     findFocusedKey: () => null,
     getMode: () => service.getSnapshot().value.mode,

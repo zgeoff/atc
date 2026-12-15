@@ -3,6 +3,7 @@ import type { CredentialBroker } from '@atc/plugin-api';
 import { AtcError } from '@atcx/contract/light';
 import type { AuthBinding } from './build-auth-binding';
 import { collectSecretRuleMismatches } from './collect-secret-rule-mismatches';
+import { isScopedBinding } from './is-scoped-binding';
 import { verifyBrokerAuthority } from './verify-broker-authority';
 
 export async function verifyGate(
@@ -12,12 +13,14 @@ export async function verifyGate(
 ): Promise<void> {
   const secrets = binding.secrets.map((secret) => secret.secret);
 
-  const [authority, secretsRead] = await Promise.allSettled([
+  const [authority, scopes, secretsRead] = await Promise.allSettled([
     verifyBrokerAuthority(host, { hostNames: [hostName], secrets }),
+    isScopedBinding(binding) ? host.verifyGrantScopes() : Promise.resolve(),
     host.readSecrets(),
   ]);
 
   getSettledValue(authority);
+  getSettledValue(scopes);
 
   const held = getSettledValue(secretsRead);
   const mismatches = collectSecretRuleMismatches(binding.secrets, held);

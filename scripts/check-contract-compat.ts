@@ -106,7 +106,8 @@ function readPullRequestTitle(env: Readonly<Record<string, string | undefined>>)
 async function readLatestTag(root: string): Promise<string | null> {
   const listed = await runGit(root, ['tag', '--list', TAG_PATTERN, '--sort=-v:refname']);
 
-  return listed.split('\n').find((line) => line !== '') ?? null;
+  // git's version sort puts 10.0.0-rc.1 after 10.0.0, so a release candidate is never the baseline.
+  return listed.split('\n').find((line) => line !== '' && !line.includes('-')) ?? null;
 }
 
 async function readCommitMessages(root: string, tag: string): Promise<string[]> {

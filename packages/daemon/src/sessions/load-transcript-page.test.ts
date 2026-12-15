@@ -273,7 +273,9 @@ test('it returns when the file shrinks while it is being read', async () => {
 
   // The file spans more than one 1 MiB read window, so a read runs after the
   // shrink.
-  writeFileSync(path, 'a row\n'.repeat(200_000));
+  const rowText = `${'a'.repeat(1024)}\n`;
+
+  writeFileSync(path, rowText.repeat(1100));
 
   const parseLine = mock((line: string): TranscriptRow => ({
     role: 'user',
@@ -296,13 +298,13 @@ test('it returns when the file shrinks while it is being read', async () => {
   });
 
   expect(page).toStrictEqual({
-    rows: Array.from({ length: 174_762 }, () => ({
+    rows: Array.from({ length: 1023 }, () => ({
       role: 'user',
-      text: 'a row',
+      text: 'a'.repeat(1024),
       tools: [],
       at: null,
     })),
-    offset: 174_762 * Buffer.byteLength('a row\n'),
+    offset: 1023 * Buffer.byteLength(rowText),
     more: false,
   });
 });

@@ -125,7 +125,7 @@ test('it resolves no harness auth for an agent that takes the broker credential 
     targets: [buildMockExecutionTarget({ id: 'local', provider })],
   });
 
-  expect(ctx.auth.resolveHarnessAuth(subscription, provider, 'local')).toBeNull();
+  expect(ctx.auth.resolveHarnessAuth(subscription, provider, 'local', null)).toBeNull();
 });
 
 test('it resolves no harness auth for an agent with no auth selection', () => {
@@ -137,7 +137,7 @@ test('it resolves no harness auth for an agent with no auth selection', () => {
     targets: [buildMockExecutionTarget({ id: 'remote', provider })],
   });
 
-  expect(ctx.auth.resolveHarnessAuth(adapter, provider, 'remote')).toBeNull();
+  expect(ctx.auth.resolveHarnessAuth(adapter, provider, 'remote', null)).toBeNull();
 });
 
 test('it readies a local host once and plans the agent spawn there', async () => {

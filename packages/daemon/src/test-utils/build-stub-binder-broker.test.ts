@@ -20,6 +20,19 @@ test('it refuses the version check as outdated once a test marks it so', () => {
   });
 });
 
+test('it refuses to read grant details once a test turns grant scopes off', async () => {
+  const broker = buildStubBinderBroker();
+
+  await broker.createHost('s1');
+
+  broker.setGrantScopes(false);
+
+  expect(broker.readGrantDetails('atc-s1')).rejects.toMatchObject({
+    code: 'refused',
+    brokerCode: 'IMPD_OUTDATED',
+  });
+});
+
 test('it gives a host made again under the same name a new id', async () => {
   const broker = buildStubBinderBroker();
 

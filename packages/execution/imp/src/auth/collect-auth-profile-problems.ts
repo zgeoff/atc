@@ -24,7 +24,11 @@ export function collectAuthProfileProblems(
       );
     }
 
-    if (profile.kind !== 'github' && !HEADER_NAME.test(profile.header)) {
+    if (
+      profile.kind !== 'github' &&
+      profile.kind !== 'github-app' &&
+      !HEADER_NAME.test(profile.header)
+    ) {
       problems.push(
         `${where}: its header must be up to 64 lowercase letters, digits or hyphens, the header names impd accepts`,
       );

@@ -1,6 +1,9 @@
 import { cols } from './cols';
 import { boxBottom, boxDivider, boxRow, boxTop, dimRow, drawBox } from './draw-box';
-import type { TextField } from './key';
+import { formatModeHint } from './format-mode-hint';
+import { PICKER_WINDOW_ROWS } from './picker-window-rows';
+import { planInputScroll } from './plan-input-scroll';
+import type { TextField } from './text-field';
 import { truncate } from './truncate';
 import type { Row } from './types';
 import { writeOut } from './write-out';
@@ -9,6 +12,10 @@ const ESC = '\u001B';
 
 export function getPickerWidth(): number {
   return Math.min(cols() - 4, 90);
+}
+
+export function getPickerInputWidth(): number {
+  return getPickerWidth() - 8;
 }
 
 export interface PickerView {
@@ -50,8 +57,8 @@ export function drawPicker(view: PickerView, write: (chunk: string) => void = wr
     rowsList.push(dimRow(width, `↓ ${view.items.length - visible.end} more`));
   }
 
-  const inputMax = width - 8;
-  const shown = planInputWindow(view.input.value, view.input.caret, inputMax);
+  const field = view.input;
+  const shown = planInputWindow(field, getPickerInputWidth());
   let inputStyled: string;
   let inputLen: number;
 
@@ -71,14 +78,17 @@ export function drawPicker(view: PickerView, write: (chunk: string) => void = wr
     const under = shown.text.slice(shown.caret, shown.caret + units);
     const after = shown.text.slice(shown.caret + units);
 
-    inputStyled = `> ${before}${ESC}[7;93m${under}${ESC}[0m${after}`;
+    // normal mode draws a bold block, which tells it from the insert caret
+    const caretStyle = field.vim?.mode === 'normal' ? `${ESC}[1;7;93m` : `${ESC}[7;93m`;
+
+    inputStyled = `> ${before}${caretStyle}${under}${ESC}[0m${after}`;
     inputLen = 2 + shown.text.length;
   }
 
   rowsList.push(
     boxRow(width, inputStyled, inputLen),
     boxDivider(width),
-    dimRow(width, view.hint),
+    dimRow(width, formatModeHint(view.hint, view.input)),
     boxBottom(width),
   );
 
@@ -89,8 +99,6 @@ interface PickerWindow {
   readonly start: number;
   readonly end: number;
 }
-
-const PICKER_WINDOW_ROWS = 10;
 
 function planPickerWindow(count: number, selected: number): PickerWindow {
   if (count <= PICKER_WINDOW_ROWS) {
@@ -117,23 +125,33 @@ interface InputWindow {
   readonly caret: number;
 }
 
-// Shows the end of a text too long for the row, as a shell does, and moves the window back only
-// when the caret goes past its start. An ellipsis marks each cut end.
-function planInputWindow(input: string, caret: number, max: number): InputWindow {
+// The field's scroll is clamped again here, so a box that a resize narrowed still shows the caret.
+function planInputWindow(field: TextField, max: number): InputWindow {
+  const input = field.value;
+  const caret = field.caret;
+
   if (input.length <= max) {
     return { text: input, caret };
   }
 
-  const span = max - 1;
-  const start = Math.min(caret, input.length - span);
+  const start = planInputScroll(input, caret, field.scroll, max);
 
-  if (start === input.length - span) {
-    return { text: `…${input.slice(start)}`, caret: caret - start + 1 };
+  if (start === input.length - (max - 1)) {
+    return { text: `…${formatCut(input.slice(start))}`, caret: caret - start + 1 };
   }
 
   if (start === 0) {
-    return { text: `${input.slice(0, span)}…`, caret };
+    return { text: `${formatCut(input.slice(0, max - 1))}…`, caret };
   }
 
-  return { text: `…${input.slice(start, start + span - 1)}…`, caret: 1 };
+  return {
+    text: `…${formatCut(input.slice(start, start + max - 2))}…`,
+    caret: caret - start + 1,
+  };
+}
+
+// A cut through a character outside the BMP leaves half of it, which a terminal draws as �. A
+// space keeps the caret's column.
+function formatCut(text: string): string {
+  return text.replace(/^[\uDC00-\uDFFF]/u, ' ').replace(/[\uD800-\uDBFF]$/u, ' ');
 }

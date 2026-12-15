@@ -4,12 +4,12 @@ import { buildPublishedReadme } from './build-published-readme';
 test('it points a relative link at the file in the repository at the release', () => {
   expect(
     buildPublishedReadme(
-      'The [configuration guide](../../docs/guides/configuration.md) describes each key.\n',
+      'The [agent guide](../../docs/guides/configuration/agents.md) shows how to add a profile.\n',
       'https://github.com/zgeoff/atc/blob/%40zgeoff%2Fatc%407.3.0',
       'packages/contract',
     ),
   ).toBe(
-    'The [configuration guide](https://github.com/zgeoff/atc/blob/%40zgeoff%2Fatc%407.3.0/docs/guides/configuration.md) describes each key.\n',
+    'The [agent guide](https://github.com/zgeoff/atc/blob/%40zgeoff%2Fatc%407.3.0/docs/guides/configuration/agents.md) shows how to add a profile.\n',
   );
 });
 

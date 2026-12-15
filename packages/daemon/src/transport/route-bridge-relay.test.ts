@@ -9,6 +9,7 @@ test('it opens the client protocol on a first line that is a peer message, which
   const openBridge = mock(() => {});
 
   routeBridgeRelay(stub.relay, {
+    openStore: () => false,
     openBridge,
     openClient: (relay: HarnessRelay) => {
       relay.onLine((line) => {
@@ -34,6 +35,7 @@ test('it opens the session bridge on any other first line, which sees that line'
   const openClient = mock(() => {});
 
   routeBridgeRelay(stub.relay, {
+    openStore: () => false,
     openBridge: (relay: HarnessRelay) => {
       relay.onLine((line) => {
         lines.push(line);
@@ -53,6 +55,7 @@ test('it passes the end of a routed connection to the route that opened', () => 
   const onEnd = mock(() => {});
 
   routeBridgeRelay(stub.relay, {
+    openStore: () => false,
     openBridge: (relay: HarnessRelay) => {
       relay.onEnd(onEnd);
     },
@@ -68,8 +71,64 @@ test('it passes the end of a routed connection to the route that opened', () => 
 test('it closes a connection that ends before its first line', () => {
   const stub = buildStubHarnessRelay();
 
-  routeBridgeRelay(stub.relay, { openBridge: () => {}, openClient: () => {} });
+  routeBridgeRelay(stub.relay, {
+    openStore: () => false,
+    openBridge: () => {},
+    openClient: () => {},
+  });
 
+  stub.emitEnd();
+
+  expect(stub.isClosed()).toBe(true);
+});
+
+test("it hands a session store's hello to the store, which sees only the lines after it", () => {
+  const stub = buildStubHarnessRelay();
+  const hellos: string[] = [];
+  const lines: string[] = [];
+  const openBridge = mock(() => {});
+  const openClient = mock(() => {});
+
+  routeBridgeRelay(stub.relay, {
+    openStore: (firstLine, relay) => {
+      hellos.push(firstLine);
+
+      relay.onLine((line) => {
+        lines.push(line);
+      });
+
+      return true;
+    },
+    openBridge,
+    openClient,
+  });
+
+  stub.sendRawLine('{"kind":"pi-storage","session":"s_notes"}');
+  stub.sendRawLine('1 end AAAA');
+
+  expect({
+    hellos,
+    lines,
+    bridge: openBridge.mock.calls.length,
+    client: openClient.mock.calls.length,
+  }).toStrictEqual({
+    hellos: ['{"kind":"pi-storage","session":"s_notes"}'],
+    lines: ['1 end AAAA'],
+    bridge: 0,
+    client: 0,
+  });
+});
+
+test("it closes a store's connection once the guest has sent its last line", () => {
+  const stub = buildStubHarnessRelay();
+
+  routeBridgeRelay(stub.relay, {
+    openStore: () => true,
+    openBridge: () => {},
+    openClient: () => {},
+  });
+
+  stub.sendRawLine('{"kind":"pi-storage","session":"s_notes"}');
   stub.emitEnd();
 
   expect(stub.isClosed()).toBe(true);

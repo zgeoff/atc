@@ -288,7 +288,10 @@ test('it drops the next sessions with the close code', async () => {
 test('it refuses the next session with the refusal a test set', async () => {
   const ctx = await setupTest();
 
-  ctx.sessions.setNextSessionFailure({ code: 'FORBIDDEN', data: { reason: 'scope' } }, 'no');
+  ctx.sessions.setNextSessionFailure(
+    { code: 'FORBIDDEN', data: { reason: 'scope', closest: null } },
+    'no',
+  );
 
   const run = ctx.open(ctx.buildStart());
 

@@ -1,3 +1,4 @@
+import type { Keymap } from '@atc/config';
 import { ansi } from '@atc/core';
 import { match } from 'ts-pattern';
 import type { ClientActor } from '../client/build-client-machine';
@@ -5,9 +6,9 @@ import type { SessionActions } from '../client/create-session-actions';
 import { sendToDaemon } from '../daemon-link/send-to-daemon';
 import type { RequestLinks } from '../daemon-link/send-to-daemon';
 import type { SessionKey } from '../fleet/session-key';
-import { drawPicker } from '../terminal/draw-picker';
-import { planTextEdit } from '../terminal/key';
-import type { TextField } from '../terminal/key';
+import { drawPicker, getPickerInputWidth } from '../terminal/draw-picker';
+import { buildTextField, planTextEdit, toTextField } from '../terminal/key';
+import type { TextField } from '../terminal/text-field';
 import { writeOut } from '../terminal/write-out';
 
 export interface EjectScreenDeps {
@@ -15,6 +16,7 @@ export interface EjectScreenDeps {
   readonly actions: SessionActions;
   readonly links: RequestLinks;
   readonly isLeaderKey: (buf: Buffer) => boolean;
+  readonly keymap: Keymap;
   readonly showBase: () => void;
   readonly scheduleStatus: () => void;
 }
@@ -29,7 +31,7 @@ export interface EjectScreen {
 
 export function createEjectScreen(deps: EjectScreenDeps): EjectScreen {
   let target: SessionKey | null = null;
-  let field: TextField = { value: '', caret: 0 };
+  let field: TextField = buildTextField('');
 
   const render = () => {
     drawPicker({
@@ -66,7 +68,7 @@ export function createEjectScreen(deps: EjectScreenDeps): EjectScreen {
   return {
     open: (key) => {
       target = key;
-      field = { value: '', caret: 0 };
+      field = buildTextField('');
 
       writeOut(ansi.clear);
       render();
@@ -78,11 +80,13 @@ export function createEjectScreen(deps: EjectScreenDeps): EjectScreen {
     applyKey: (buf) => {
       const edit = planTextEdit(buf, field, {
         isLeaderKey: deps.isLeaderKey,
+        keymap: deps.keymap,
         moves: false,
+        width: getPickerInputWidth(),
       });
 
       match(edit)
-        .with({ kind: 'none' }, { kind: 'move' }, () => {})
+        .with({ kind: 'none' }, { kind: 'move' }, { kind: 'jump' }, () => {})
         .with({ kind: 'cancel' }, () => {
           deps.service.send({ type: 'OVERLAY' });
         })
@@ -90,11 +94,11 @@ export function createEjectScreen(deps: EjectScreenDeps): EjectScreen {
           deps.showBase();
         })
         .with({ kind: 'submit' }, (submit) => {
-          field = { value: submit.value, caret: submit.value.length };
+          field = buildTextField(submit.value);
           void yankToHeadless(submit.value.trim());
         })
         .with({ kind: 'input' }, (inputEdit) => {
-          field = { value: inputEdit.value, caret: inputEdit.caret };
+          field = toTextField(inputEdit);
 
           render();
         })

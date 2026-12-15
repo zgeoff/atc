@@ -17,6 +17,7 @@ export function formatDaemonConfigProblems(
     ...config.authProfileErrors,
     ...config.agentErrors,
     ...config.sourceErrors,
+    ...config.keymapErrors,
     ...config.deprecations,
   );
 

@@ -1,7 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { TEST_TOKEN, startTestImpd } from '@impz/testing';
 import { createImpClientPort } from '../client/create-imp-client-port';
+import { acquireSharedImpd } from '../test-utils/acquire-shared-impd';
 import { createStubImpPort } from '../test-utils/create-stub-imp-port';
+import { startStubGitHub } from '../test-utils/start-stub-github';
 import { buildImpCredentialBroker } from './build-imp-credential-broker';
 
 function setupTest() {
@@ -150,4 +152,143 @@ test('it rejects the version check of an outdated impd as too old after one syst
 
   expect(failure).toMatchObject({ code: 'too_old', brokerCode: 'IMPD_OUTDATED' });
   expect(impd.calls.map((call) => call.procedure)).toStrictEqual(['system/info']);
+});
+
+test('it refuses grant scopes on an impd without the grantScopes feature as too old, naming the feature', async () => {
+  const impd = await acquireSharedImpd({ features: { grantScopes: false } });
+
+  const port = createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN });
+
+  const broker = buildImpCredentialBroker(port, {
+    impPrefix: 'atc-',
+    getImpName: (hostKey) => `atc-${hostKey}`,
+    readImp: (hostName) => port.readImp(hostName),
+    createImp: (hostKey) => port.createImp({ name: `atc-${hostKey}`, image: 'ubuntu' }),
+    destroyImp: (hostKey) => port.destroyImp(`atc-${hostKey}`),
+  });
+
+  expect(broker.verifyGrantScopes()).rejects.toMatchObject({
+    code: 'too_old',
+    brokerCode: 'IMPD_OUTDATED',
+    message: expect.stringContaining('grantScopes'),
+  });
+});
+
+test.each([
+  ['one repo', ['widgets']],
+  ['every repo', 'all'],
+] as const)(
+  'it leaves an imp holding a github-app grant scoped to %s',
+  async (_label, repositories) => {
+    const github = await startStubGitHub();
+    const impd = await startTestImpd({ env: { IMP_BROKER_TEST_UPSTREAMS: github.upstreamsPath } });
+
+    onTestFinished(impd.stop);
+
+    await impd.seedImage('ubuntu');
+
+    await impd.client.secrets.add({
+      kind: 'github-app',
+      name: 'gh-build',
+      value: github.privateKey,
+      githubApp: { clientId: 'Iv1.stub', installationId: '42' },
+    });
+
+    const port = createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN });
+
+    const broker = buildImpCredentialBroker(port, {
+      impPrefix: 'atc-',
+      getImpName: (hostKey) => `atc-${hostKey}`,
+      readImp: (hostName) => port.readImp(hostName),
+      createImp: (hostKey) => port.createImp({ name: `atc-${hostKey}`, image: 'ubuntu' }),
+      destroyImp: (hostKey) => port.destroyImp(`atc-${hostKey}`),
+    });
+
+    await broker.createHost('s1');
+    await broker.createGrant('atc-s1', 'gh-build', { kind: 'github-app', repositories });
+
+    const grants = await broker.readGrantDetails('atc-s1');
+
+    expect(grants).toStrictEqual([
+      { secret: 'gh-build', scope: { kind: 'github-app', repositories }, filter: null },
+    ]);
+  },
+);
+
+test('it replaces the scope and the filter of a github-app grant an imp holds when it grants it again', async () => {
+  const github = await startStubGitHub();
+  const impd = await startTestImpd({ env: { IMP_BROKER_TEST_UPSTREAMS: github.upstreamsPath } });
+
+  onTestFinished(impd.stop);
+
+  await impd.seedImage('ubuntu');
+
+  await impd.client.secrets.add({
+    kind: 'github-app',
+    name: 'gh-build',
+    value: github.privateKey,
+    githubApp: { clientId: 'Iv1.stub', installationId: '42' },
+  });
+
+  const port = createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN });
+
+  const broker = buildImpCredentialBroker(port, {
+    impPrefix: 'atc-',
+    getImpName: (hostKey) => `atc-${hostKey}`,
+    readImp: (hostName) => port.readImp(hostName),
+    createImp: (hostKey) => port.createImp({ name: `atc-${hostKey}`, image: 'ubuntu' }),
+    destroyImp: (hostKey) => port.destroyImp(`atc-${hostKey}`),
+  });
+
+  await broker.createHost('s1');
+
+  await impd.client.grants.add({
+    name: 'atc-s1',
+    secret: 'gh-build',
+    scope: { kind: 'github-app', repositories: ['widgets'] },
+    filter: { methods: ['GET'] },
+  });
+
+  await broker.createGrant('atc-s1', 'gh-build', { kind: 'github-app', repositories: 'all' });
+
+  const grants = await broker.readGrantDetails('atc-s1');
+
+  expect(grants).toStrictEqual([
+    { secret: 'gh-build', scope: { kind: 'github-app', repositories: 'all' }, filter: null },
+  ]);
+});
+
+test('it leaves no scoped grant on an imp it destroyed, so an imp made again under the name holds none', async () => {
+  const github = await startStubGitHub();
+  const impd = await startTestImpd({ env: { IMP_BROKER_TEST_UPSTREAMS: github.upstreamsPath } });
+
+  onTestFinished(impd.stop);
+
+  await impd.seedImage('ubuntu');
+
+  await impd.client.secrets.add({
+    kind: 'github-app',
+    name: 'gh-build',
+    value: github.privateKey,
+    githubApp: { clientId: 'Iv1.stub', installationId: '42' },
+  });
+
+  const port = createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN });
+
+  const broker = buildImpCredentialBroker(port, {
+    impPrefix: 'atc-',
+    getImpName: (hostKey) => `atc-${hostKey}`,
+    readImp: (hostName) => port.readImp(hostName),
+    createImp: (hostKey) => port.createImp({ name: `atc-${hostKey}`, image: 'ubuntu' }),
+    destroyImp: (hostKey) => port.destroyImp(`atc-${hostKey}`),
+  });
+
+  await broker.createHost('s1');
+  await broker.createGrant('atc-s1', 'gh-build', { kind: 'github-app', repositories: ['widgets'] });
+  await broker.destroyHost('s1');
+  await broker.createHost('s1');
+
+  const grants = await broker.readGrantDetails('atc-s1');
+
+  expect(grants).toStrictEqual([]);
 });
