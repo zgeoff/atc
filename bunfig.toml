@@ -29,6 +29,7 @@ minimumReleaseAgeExcludes = [
   "@zgeoff/chex",
   "@zgeoff/diet",
   "@zgeoff/format-codemod",
+  "@zgeoff/gunshi-schema",
   "@zgeoff/kysely-bun-sqlite",
   "@zgeoff/mcp-auth",
   "@zgeoff/oxlint-config",
