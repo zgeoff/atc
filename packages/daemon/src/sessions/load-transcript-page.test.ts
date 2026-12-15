@@ -273,7 +273,7 @@ test('it returns when the file shrinks while it is being read', async () => {
 
   // The file spans more than one 1 MiB read window, so a read runs after the
   // shrink.
-  const rowText = `${'a'.repeat(1023)}\n`;
+  const rowText = `${'a'.repeat(1024)}\n`;
 
   writeFileSync(path, rowText.repeat(1100));
 
@@ -298,13 +298,13 @@ test('it returns when the file shrinks while it is being read', async () => {
   });
 
   expect(page).toStrictEqual({
-    rows: Array.from({ length: 1024 }, () => ({
+    rows: Array.from({ length: 1023 }, () => ({
       role: 'user',
-      text: 'a'.repeat(1023),
+      text: 'a'.repeat(1024),
       tools: [],
       at: null,
     })),
-    offset: 1024 * Buffer.byteLength(rowText),
+    offset: 1023 * Buffer.byteLength(rowText),
     more: false,
   });
 });
