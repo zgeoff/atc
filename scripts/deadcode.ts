@@ -1,6 +1,4 @@
-// Runs this checkout's knip under the Bun that runs this script, so the
-// patched knip that starts its tsconfig search inside the working directory
-// is the one that runs.
+// Runs this checkout's knip under the Bun that runs this script.
 import { join } from 'node:path';
 
 async function main(): Promise<void> {
