@@ -1,4 +1,3 @@
-// Runs this checkout's knip under the Bun that runs this script.
 import { join } from 'node:path';
 
 async function main(): Promise<void> {
