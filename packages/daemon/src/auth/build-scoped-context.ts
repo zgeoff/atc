@@ -1,13 +1,12 @@
 import type { SessionID } from '@atcx/contract';
 import { toSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
-import { pick } from '@zgeoff/std';
 import type { KeyedRequest } from '../transport/create-idempotency-ledger';
 import type { DaemonContext, SpawnParams } from '../types';
 import { buildGrantFromFleetEntry } from './build-grant-from-fleet-entry';
 import type { TargetAccess, TargetGrant } from './build-target-access-from-grants';
 import { buildTargetForbiddenError } from './build-target-forbidden-error';
-import { CONTEXT_MEMBER_SCOPES } from './context-member-scopes';
+import type { CONTEXT_MEMBER_SCOPES } from './context-member-scopes';
 
 type ContextMemberScopes = typeof CONTEXT_MEMBER_SCOPES;
 
@@ -319,23 +318,11 @@ export function buildScopedContext(
         : Promise.resolve('unknown' as const),
   };
 
-  const shared = Object.keys(CONTEXT_MEMBER_SCOPES).filter((member) => isSharedMember(member));
-
-  return { ...pick(ctx, shared), ...narrowed };
+  return { ...ctx, ...narrowed };
 }
 
 function requireTarget(canUseTarget: (target: string) => boolean, target: string): void {
   if (!canUseTarget(target)) {
     throw buildTargetForbiddenError(target);
   }
-}
-
-type SharedMember = Exclude<keyof DaemonContext, NarrowedMember>;
-
-function isSharedMember(member: string): member is SharedMember {
-  return isContextMember(member) && CONTEXT_MEMBER_SCOPES[member] !== 'narrowed';
-}
-
-function isContextMember(member: string): member is keyof DaemonContext {
-  return Object.hasOwn(CONTEXT_MEMBER_SCOPES, member);
 }

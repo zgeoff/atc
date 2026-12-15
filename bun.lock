@@ -143,7 +143,6 @@
         "@faker-js/faker": "catalog:",
         "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
-        "type-fest": "catalog:",
         "zod": "catalog:",
       },
     },
