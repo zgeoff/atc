@@ -320,8 +320,13 @@ export function buildScopedContext(
   };
 
   const shared = Object.keys(CONTEXT_MEMBER_SCOPES).filter((member) => isSharedMember(member));
+  const picked = pick(ctx, shared);
 
-  return { ...pick(ctx, shared), ...narrowed };
+  if (!hasEverySetMember(picked, ctx, shared)) {
+    throw new Error('the scoped context lost a member the daemon context holds');
+  }
+
+  return { ...picked, ...narrowed };
 }
 
 function requireTarget(canUseTarget: (target: string) => boolean, target: string): void {
@@ -338,4 +343,14 @@ function isSharedMember(member: string): member is SharedMember {
 
 function isContextMember(member: string): member is keyof DaemonContext {
   return Object.hasOwn(CONTEXT_MEMBER_SCOPES, member);
+}
+
+// std's pick types each member as possibly missing; it copies each own member of the context, so a
+// member the context holds is on the result
+function hasEverySetMember(
+  picked: Partial<Pick<DaemonContext, SharedMember>>,
+  ctx: DaemonContext,
+  shared: readonly SharedMember[],
+): picked is Pick<DaemonContext, SharedMember> {
+  return shared.every((member) => !Object.hasOwn(ctx, member) || Object.hasOwn(picked, member));
 }

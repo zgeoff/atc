@@ -177,7 +177,7 @@ test('it exits 1 when a flag takes the state directory flag as its value', async
   );
 
   expect(ctx.io.printError).toHaveBeenCalledExactlyOnceWith(
-    "Optional argument '--redirect-uri' requires a value",
+    "Option '--redirect-uri' requires a value",
   );
 
   expect(ctx.io.exit).toHaveBeenCalledExactlyOnceWith(1);
@@ -224,7 +224,10 @@ test('it exits 1 on a port it cannot parse', async () => {
     ctx.io,
   );
 
-  expect(ctx.io.printError).toHaveBeenCalledExactlyOnceWith("Expected an integer, got 'abc'");
+  expect(ctx.io.printError).toHaveBeenCalledExactlyOnceWith(
+    "Invalid value for '--port': Expected an integer, got 'abc'",
+  );
+
   expect(ctx.io.exit).toHaveBeenCalledExactlyOnceWith(1);
   expect(ctx.io.runGateway).not.toHaveBeenCalled();
 });
@@ -347,7 +350,7 @@ test('it prints the usage of the command --help follows and exits 0', async () =
   await runGatewayCLI(['--state-dir', 'flagged', 'clients', 'add', '--help'], {}, ctx.io);
 
   expect(ctx.io.print).toHaveBeenCalledExactlyOnceWith(
-    expect.toInclude('atc-gateway clients add <OPTIONS> <name>'),
+    expect.toInclude('atc-gateway clients add [OPTIONS] --redirect-uri <redirect-uri> <name>'),
   );
 
   expect(ctx.io.exit).toHaveBeenCalledExactlyOnceWith(0);
@@ -364,13 +367,10 @@ test('it prints the usage and the reason and exits 1 on a missing required flag'
   );
 
   expect(ctx.io.print).toHaveBeenCalledExactlyOnceWith(
-    expect.toInclude('atc-gateway serve <OPTIONS>'),
+    expect.toInclude('atc-gateway serve [OPTIONS]'),
   );
 
-  expect(ctx.io.printError).toHaveBeenCalledExactlyOnceWith(
-    "Optional argument '--public-url' is required",
-  );
-
+  expect(ctx.io.printError).toHaveBeenCalledExactlyOnceWith("Option '--public-url' is required");
   expect(ctx.io.exit).toHaveBeenCalledExactlyOnceWith(1);
   expect(ctx.io.runGateway).not.toHaveBeenCalled();
 });

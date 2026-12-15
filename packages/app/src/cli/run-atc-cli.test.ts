@@ -342,12 +342,15 @@ test.each([
 test.each([
   { args: ['frobnicate'], reason: 'Command not found: frobnicate' },
   { args: ['daemon', '--frobnicate'], reason: 'Unknown option: --frobnicate' },
-  { args: ['mcp', '--port', '65536'], reason: 'Integer must be <= 65535, got 65536' },
+  {
+    args: ['mcp', '--port', '65536'],
+    reason: "Invalid value for '--port': Integer must be <= 65535, got 65536",
+  },
   { args: ['backup'], reason: "Positional argument 'path' is required" },
-  { args: ['tap'], reason: "Optional argument '--session' is required" },
+  { args: ['tap'], reason: "Option '--session' is required" },
   {
     args: ['grants', '--revoke', '-a_b'],
-    reason: expect.toStartWith("Optional argument '--revoke' requires a value"),
+    reason: expect.toStartWith("Option '--revoke' requires a value"),
   },
 ])('it prints the usage and the reason and exits 1 on $args', async (row) => {
   const ctx = setupTest();
@@ -390,7 +393,9 @@ test('it lists the commands it has when the command line names one it does not',
   await runATCCLI(['clients', 'rename'], ctx.io);
 
   expect(ctx.io.print).toHaveBeenCalledExactlyOnceWith(
-    expect.stringMatching(/add <OPTIONS> <name> +Add a client and print its client ID/u),
+    expect.stringMatching(
+      /add --redirect-uri <redirect-uri> <name> +Add a client and print its client ID/u,
+    ),
   );
 
   expect(ctx.io.printError).toHaveBeenCalledExactlyOnceWith('Command not found: rename');
@@ -415,7 +420,7 @@ test('it prints the usage of the command --help follows and exits 0', async () =
   await runATCCLI(['daemon', 'restart', '--help'], ctx.io);
 
   expect(ctx.io.print).toHaveBeenCalledExactlyOnceWith(
-    expect.toInclude('atc daemon restart <OPTIONS>'),
+    expect.toInclude('atc daemon restart [OPTIONS]'),
   );
 
   expect(ctx.io.exit).toHaveBeenCalledExactlyOnceWith(0);
