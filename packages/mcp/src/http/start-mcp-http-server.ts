@@ -383,7 +383,7 @@ export async function startMCPHTTPServer(input: MCPHTTPServerOptions): Promise<M
     send: sendWebhook,
     clock,
     probeAccess: (clientID) => probeReadAccess(auth, clientID),
-    findScopes: (clientID) => auth.findClientScopes(clientID),
+    readScopes: (clientID) => auth.readClientScopes(clientID),
     log: options.printRequest,
   });
 
@@ -500,7 +500,7 @@ function answerProbeRequest(method: string, ready: boolean): Response {
 }
 
 async function probeReadAccess(auth: ATCAuth, clientID: string): Promise<boolean> {
-  const scopes = await auth.findClientScopes(clientID);
+  const scopes = await auth.readClientScopes(clientID);
 
   return scopes?.includes('read') ?? false;
 }

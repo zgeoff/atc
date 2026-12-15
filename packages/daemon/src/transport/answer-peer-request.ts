@@ -13,7 +13,7 @@ import { toPeerMethod } from './to-peer-method';
 const PEER_HANDLER = new StandardHandler<ProcedureContext>(
   new RPCHandlerCodec(DAEMON_ROUTER, {
     serializer: PEER_SERIALIZER,
-    errorStatusMap: { ...PEER_ERROR_STATUS_MAP },
+    errorStatuses: { ...PEER_ERROR_STATUS_MAP },
   }),
   {
     clientInterceptors: [
