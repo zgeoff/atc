@@ -2,9 +2,9 @@ import { truncateToBytes } from '@atc/core';
 import type { TurnEnd, TurnUsage } from '@atcx/contract';
 import type { SettledSubmissionRecord } from '@earendil-works/pi-durable';
 import { OUTCOME_TOOL_NAME } from '../constants';
+import { describeOutputOverCap } from './describe-output-over-cap';
 
 const RESULT_CAP_BYTES = 16_384;
-const OUTPUT_CAP_BYTES = 1024 * 1024;
 
 interface SettledTurn {
   readonly settled: SettledSubmissionRecord;
@@ -16,6 +16,9 @@ interface SettledTurn {
   readonly outcome: { readonly value: unknown } | null;
   readonly takesOutcome: boolean;
   readonly usage: TurnUsage;
+
+  // The largest structured output the turn may report; the default is 1 MiB.
+  readonly outputCapBytes?: number;
 }
 
 export function pickPiTurnEnd(turn: SettledTurn): TurnEnd {
@@ -42,12 +45,13 @@ export function pickPiTurnEnd(turn: SettledTurn): TurnEnd {
   }
 
   const output = turn.outcome?.value ?? null;
+  const overCap = describeOutputOverCap(output, turn.outputCapBytes);
 
-  if (Buffer.byteLength(JSON.stringify(output)) > OUTPUT_CAP_BYTES) {
+  if (overCap !== null) {
     return {
       kind: 'failed',
       reason: 'agent_error',
-      detail: 'the structured output is larger than 1 MiB',
+      detail: overCap,
       usage: turn.usage,
     };
   }
