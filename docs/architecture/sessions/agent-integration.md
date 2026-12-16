@@ -77,14 +77,15 @@ runtime receives a matching tagged report. The hook reporter also skips invocati
 The daemon keeps the adapter's hook state per live session so the adapter can interpret the next
 report in context. The Codex adapter uses the thread ID from the latest start report that includes
 one to keep reports with a different thread ID from taking over, unless they are start reports. It
-reads each report with a null transcript path as a heartbeat, start reports included, because only
-an ephemeral thread, such as a side chat, reports a null path. Grok keeps completions with
-mismatched prompt IDs from ending the visible turn. A start report can change the agent's
-conversation ID while the atc session ID and terminal stay the same. The daemon moves the message
-bridge only on starts, so a late completion cannot move it back. The Codex bridge stays on its
-thread when a start report carries the ID of an ephemeral thread, such as a side chat, because the
-App Server cannot resume one. Use process exit to tell when the terminal is gone, because the
-terminal can stay open after a conversation ends.
+reads a start report with the source `fork` and a null transcript path as a heartbeat, because an
+ephemeral fork, such as a side chat, starts that way. The side chat's later reports carry its own
+thread ID, so they read as heartbeats too. Grok keeps completions with mismatched prompt IDs from
+ending the visible turn. A start report can change the agent's conversation ID while the atc session
+ID and terminal stay the same. The daemon moves the message bridge only on starts, so a late
+completion cannot move it back. The Codex bridge stays on its thread when a start report carries the
+ID of an ephemeral thread, such as a side chat, because the App Server cannot resume one. Use
+process exit to tell when the terminal is gone, because the terminal can stay open after a
+conversation ends.
 
 ## Terminal status
 

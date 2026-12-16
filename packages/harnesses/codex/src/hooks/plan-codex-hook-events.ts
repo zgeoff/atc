@@ -5,10 +5,13 @@ import { buildCodexHookEvent } from './build-codex-hook-event';
 
 const CODEX_HOOK_STATE_SCHEMA = z.object({ thread: z.string() });
 
-// Codex reports a null transcript path for an ephemeral thread, such as a side chat, which has no
-// rollout. A plain fork also reports its start with source "fork", so the source cannot tell them
-// apart, and a payload with no path field at all comes from a Codex that never reports one.
-const EPHEMERAL_THREAD_PAYLOAD_SCHEMA = z.object({ transcript_path: z.null() });
+// Codex 0.177.4 starts an ephemeral fork, such as a side chat, with source "fork" and a null
+// transcript path, because it has no rollout. A plain fork reports a path, and Codex also sends a
+// null path for any thread whose rollout lookup fails, so neither field alone marks a side chat.
+const EPHEMERAL_FORK_START_SCHEMA = z.object({
+  source: z.literal('fork'),
+  transcript_path: z.null(),
+});
 
 type CodexHookState = z.infer<typeof CODEX_HOOK_STATE_SCHEMA>;
 
@@ -22,7 +25,7 @@ export function planCodexHookEvents(hookEvent: HookEvent, previous: unknown): Co
   const state = parsed.success ? parsed.data : undefined;
   const keep = state === undefined ? {} : { next: state };
 
-  if (EPHEMERAL_THREAD_PAYLOAD_SCHEMA.safeParse(hookEvent.payload).success) {
+  if (EPHEMERAL_FORK_START_SCHEMA.safeParse(hookEvent.payload).success) {
     return { events: [{ kind: 'heartbeat' }], ...keep };
   }
 
