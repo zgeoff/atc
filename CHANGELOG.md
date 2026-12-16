@@ -1,5 +1,14 @@
 # Changelog
 
+## [10.0.0-rc.2](https://github.com/zgeoff/atc/compare/@zgeoff/atc@10.0.0-rc.1...@zgeoff/atc@10.0.0-rc.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* **codex:** keep a side chat from taking over a session's status ([#1626](https://github.com/zgeoff/atc/issues/1626)) ([5c1af86](https://github.com/zgeoff/atc/commit/5c1af8698a8e51eaf9575e632691208a887e09c7))
+* **codex:** keep the message bridge off an ephemeral side thread ([#1625](https://github.com/zgeoff/atc/issues/1625)) ([28c1462](https://github.com/zgeoff/atc/commit/28c1462bab578e76c950bd42aee5ecbe3b297139))
+* **daemon:** keep the scoped context allowlist under std 0.8 typing ([#1618](https://github.com/zgeoff/atc/issues/1618)) ([a55f7a5](https://github.com/zgeoff/atc/commit/a55f7a55b5a4c336978a3260cba791bce8cba211))
+
 ## [10.0.0-rc.1](https://github.com/zgeoff/atc/compare/@zgeoff/atc@10.0.0-rc...@zgeoff/atc@10.0.0-rc.1) (2026-12-11)
 
 ### ⚠ BREAKING CHANGES
