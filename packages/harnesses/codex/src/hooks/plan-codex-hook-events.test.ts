@@ -25,6 +25,68 @@ test('it starts a session on the reported thread and records the thread', () => 
   });
 });
 
+test('it reads the start of an ephemeral side thread as a heartbeat and keeps the recorded thread', () => {
+  expect(
+    planCodexHookEvents(
+      {
+        atcId: toSessionID('s1'),
+        event: 'SessionStart',
+        payload: { session_id: 'thread-side', transcript_path: null, source: 'fork' },
+      },
+      { thread: 'thread-a' },
+    ),
+  ).toStrictEqual({ events: [{ kind: 'heartbeat' }], next: { thread: 'thread-a' } });
+});
+
+test.each([
+  {
+    event: 'UserPromptSubmit',
+    payload: { session_id: 'thread-side', transcript_path: null, prompt: 'check the logs' },
+  },
+  {
+    event: 'Stop',
+    payload: {
+      session_id: 'thread-side',
+      transcript_path: null,
+      last_assistant_message: 'logs are clean',
+    },
+  },
+])('it reads a $event of an ephemeral side thread as a heartbeat', (row) => {
+  expect(
+    planCodexHookEvents(
+      { atcId: toSessionID('s1'), event: row.event, payload: row.payload },
+      { thread: 'thread-a' },
+    ),
+  ).toStrictEqual({ events: [{ kind: 'heartbeat' }], next: { thread: 'thread-a' } });
+});
+
+test('it starts a session on a forked thread that reports a transcript', () => {
+  expect(
+    planCodexHookEvents(
+      {
+        atcId: toSessionID('s1'),
+        event: 'SessionStart',
+        payload: {
+          session_id: 'thread-fork',
+          transcript_path: '/rollouts/fork.jsonl',
+          source: 'fork',
+        },
+      },
+      { thread: 'thread-a' },
+    ),
+  ).toStrictEqual({
+    events: [
+      {
+        kind: 'started',
+        agentSessionID: toAgentSessionID('thread-fork'),
+        nameSource: 'thread-fork',
+        transcriptSource: '/rollouts/fork.jsonl',
+      },
+    ],
+    next: { thread: 'thread-fork' },
+  });
+});
+
 test('it reads a finished turn of the recorded thread as it reads', () => {
   expect(
     planCodexHookEvents(
