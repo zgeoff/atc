@@ -25,7 +25,10 @@ export function planCodexHookEvents(hookEvent: HookEvent, previous: unknown): Co
   const state = parsed.success ? parsed.data : undefined;
   const keep = state === undefined ? {} : { next: state };
 
-  if (EPHEMERAL_FORK_START_SCHEMA.safeParse(hookEvent.payload).success) {
+  if (
+    hookEvent.event === 'SessionStart' &&
+    EPHEMERAL_FORK_START_SCHEMA.safeParse(hookEvent.payload).success
+  ) {
     return { events: [{ kind: 'heartbeat' }], ...keep };
   }
 

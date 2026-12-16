@@ -38,6 +38,35 @@ test('it reads the start of an ephemeral side thread as a heartbeat and keeps th
   ).toStrictEqual({ events: [{ kind: 'heartbeat' }], next: { thread: 'thread-a' } });
 });
 
+test('it reads a finished turn that carries a fork source and no transcript as it reads', () => {
+  expect(
+    planCodexHookEvents(
+      {
+        atcId: toSessionID('s1'),
+        event: 'Stop',
+        payload: {
+          session_id: 'thread-a',
+          transcript_path: null,
+          source: 'fork',
+          last_assistant_message: 'merged',
+        },
+      },
+      { thread: 'thread-a' },
+    ),
+  ).toStrictEqual({
+    events: [
+      {
+        kind: 'done',
+        agentSessionID: toAgentSessionID('thread-a'),
+        nameSource: 'thread-a',
+        detail: 'merged',
+        result: 'merged',
+      },
+    ],
+    next: { thread: 'thread-a' },
+  });
+});
+
 test('it starts a session on a new thread whose transcript Codex could not look up', () => {
   expect(
     planCodexHookEvents(
