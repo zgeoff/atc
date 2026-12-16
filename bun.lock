@@ -57,7 +57,7 @@
     },
     "packages/app": {
       "name": "@atc/app",
-      "version": "10.0.0-rc.1",
+      "version": "10.0.0-rc.2",
       "dependencies": {
         "@atc/config": "workspace:*",
         "@atc/core": "workspace:*",
@@ -100,7 +100,7 @@
     },
     "packages/client": {
       "name": "@atcx/client",
-      "version": "10.0.0-rc.1",
+      "version": "10.0.0-rc.2",
       "dependencies": {
         "@atcx/contract": "workspace:*",
         "@orpc/client": "catalog:",
@@ -127,7 +127,7 @@
     },
     "packages/contract": {
       "name": "@atcx/contract",
-      "version": "10.0.0-rc.1",
+      "version": "10.0.0-rc.2",
       "dependencies": {
         "@orpc/contract": "catalog:",
         "zod": "catalog:",
@@ -266,7 +266,7 @@
     },
     "packages/gateway": {
       "name": "@atc/gateway",
-      "version": "10.0.0-rc.1",
+      "version": "10.0.0-rc.2",
       "dependencies": {
         "@atc/core": "workspace:*",
         "@atc/protocol": "workspace:*",
@@ -538,6 +538,7 @@
   },
   "overrides": {
     "minimatch": "11.0.11",
+    "semver": "7.8.6",
   },
   "catalog": {
     "@commitlint/cli": "21.3.0",
@@ -1663,7 +1664,7 @@
 
     "safe-buffer": ["safe-buffer@5.2.1", "", {}, "sha512-rp3So07KcdmmKbGvgaNxQSJr7bGVSVk5S9Eq1F+ppbRo70+YeaDxkw5Dd8NPN+GD6bjnYm2VuPuCXmpuYvmCXQ=="],
 
-    "semver": ["semver@7.8.5", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA=="],
+    "semver": ["semver@7.8.6", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw=="],
 
     "set-cookie-parser": ["set-cookie-parser@3.2.3", "", {}, "sha512-bDO7NdAkLprNt3BNl3LAh0oVnOS5+WspzxOxiboo7vRIyTqj2pvFmNWYEFynSGQgpJ+7yG/9nc/aSG20UDBUpg=="],
 
@@ -1766,8 +1767,6 @@
     "@better-auth/oauth-provider/jose": ["jose@6.2.18", "", {}, "sha512-doV4thUwgkrycJH4yLeqwTGIIZphHl+pk7CPReuMIhYhncmgzdko85MaCG4YQFTxqMFr1/oEH32tZuKKovcDEg=="],
 
     "@commitlint/config-validator/ajv": ["ajv@8.20.0", "", { "dependencies": { "fast-deep-equal": "^3.1.3", "fast-uri": "^3.0.1", "json-schema-traverse": "^1.0.0", "require-from-string": "^2.0.2" } }, "sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA=="],
-
-    "@commitlint/is-ignored/semver": ["semver@7.8.6", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw=="],
 
     "@earendil-works/pi-coding-agent/typebox": ["typebox@1.3.27", "", {}, "sha512-zu+jc1pcy4UiNThxikUr36f0Rybk9PEeCg/NE6adeWr/SKsdNO4EzZHYRDlv2YCVAfj3Odq3dESSo/jNyoBXzA=="],
 

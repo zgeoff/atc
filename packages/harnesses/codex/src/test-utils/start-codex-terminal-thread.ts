@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
-export async function startCodexTerminalThread(socket: string): Promise<string> {
+export interface CodexTerminalThreadOptions {
+  readonly ephemeral?: boolean;
+}
+
+export async function startCodexTerminalThread(
+  socket: string,
+  options: CodexTerminalThreadOptions = {},
+): Promise<string> {
   const ws = new WebSocket(`ws+unix://${socket}`);
   const answers = new Map<number, (value: unknown) => void>();
   const rejections = new Set<(error: Error) => void>();
@@ -65,7 +72,7 @@ export async function startCodexTerminalThread(socket: string): Promise<string> 
 
     await sendRequest(1, 'initialize', { clientInfo: { name: 'terminal', version: '1' } });
 
-    const started = await sendRequest(2, 'thread/start', {});
+    const started = await sendRequest(2, 'thread/start', options);
 
     return z.object({ thread: z.object({ id: z.string() }) }).parse(started).thread.id;
   } finally {

@@ -25,8 +25,10 @@ import { parseAppServerTurn } from './parse-app-server-turn';
 import type { AppServerTurn } from './parse-app-server-turn';
 import type { LeftThreadRecovery } from './plan-left-thread-recovery';
 import { planThreadRecovery } from './plan-thread-recovery';
+import { probeEphemeralThread } from './probe-ephemeral-thread';
 import { readLeftThreads } from './read-left-threads';
 import { readThreadTurns } from './read-thread-turns';
+import { resumeLastThread } from './resume-last-thread';
 import { sendBridgedMessage } from './send-bridged-message';
 import { sendBridgedNotice } from './send-bridged-notice';
 import type { TurnSendContext } from './turn-send-context';
@@ -57,6 +59,7 @@ export interface AppServerBridge {
 }
 
 const THREAD_RESULT_SCHEMA = z.looseObject({ thread: z.looseObject({ id: z.string() }) });
+const PROBE_TIMEOUT_MS = 5000;
 
 const NOTIFICATION_SCHEMA = z.looseObject({
   threadId: z.string().optional(),
@@ -84,6 +87,7 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
   let endOverloadWait: (() => void) | undefined;
   let pendingThread: string | null = null;
   let threadID = config.resumeThread;
+  let resumedThread: string | null = null;
   let retryDelay = config.retryMs?.first ?? 500;
   let overloadDelay = config.retryMs?.first ?? 500;
 
@@ -183,10 +187,30 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
           ...buildModelParams(config.model),
         });
 
+        resumedThread = threadID;
+
         return threadID;
       } catch (error) {
         if (!isFirst) {
-          throw error;
+          const previous = await resumeLastThread({
+            conn: opened,
+            bridge: config,
+            failed: threadID,
+            previous: resumedThread,
+            probeTimeoutMs: PROBE_TIMEOUT_MS,
+          });
+
+          if (previous === null) {
+            throw error;
+          }
+
+          if (opened !== conn) {
+            throw new AppServerError(-1, 'the thread moved while the bridge went back');
+          }
+
+          threadID = previous;
+
+          return previous;
         }
 
         config.host.log(
@@ -219,6 +243,7 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
     });
 
     threadID = startedID;
+    resumedThread = startedID;
 
     return startedID;
   };
@@ -373,6 +398,22 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
       return;
     }
 
+    const current = conn;
+
+    // A Codex side chat is an ephemeral fork with no rollout, so a resume of it fails until the
+    // session ends, and every queued message would wait for the terminal's next session start.
+    if (current !== null) {
+      const ephemeral = await probeEphemeralThread(current, thread, PROBE_TIMEOUT_MS);
+
+      if (ephemeral) {
+        config.host.log(
+          `codex app server: session ${config.session} stays on thread ${threadID ?? 'none'}, because thread ${thread} is ephemeral`,
+        );
+
+        return;
+      }
+    }
+
     config.host.log(
       `codex app server: session ${config.session} moved from thread ${threadID ?? 'none'} to ${thread}`,
     );
@@ -425,7 +466,13 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
     const current = conn;
     const thread = threadID;
 
-    if (current === null || thread === null || !ready || pendingThread !== null) {
+    if (current === null || thread === null || !ready) {
+      return;
+    }
+
+    if (pendingThread !== null) {
+      deferSend(current, () => sendMessage(message));
+
       return;
     }
 
@@ -440,7 +487,13 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
   const sendNotice = async (notice: BridgedNotice): Promise<void> => {
     const current = conn;
 
-    if (current === null || !ready || pendingThread !== null) {
+    if (current === null || !ready) {
+      return;
+    }
+
+    if (pendingThread !== null) {
+      deferSend(current, () => sendNotice(notice));
+
       return;
     }
 
@@ -452,9 +505,13 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
     });
   };
 
+  const deferSend = (current: AppServerConnection, send: () => Promise<void>): void => {
+    scheduleSend(() => (current === conn ? send() : Promise.resolve()));
+  };
+
   const waitOutOverload = async (overloaded: AppServerConnection): Promise<boolean> => {
     if (pendingThread !== null) {
-      return false;
+      return overloaded === conn && !stopped;
     }
 
     const delay = overloadDelay;
@@ -477,7 +534,7 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
 
     endOverloadWait = undefined;
 
-    return !ended && overloaded === conn && !stopped;
+    return (!ended || pendingThread !== null) && overloaded === conn && !stopped;
   };
 
   const detachConnection = (): void => {
