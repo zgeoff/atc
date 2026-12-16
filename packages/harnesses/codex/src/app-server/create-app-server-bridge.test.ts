@@ -1666,9 +1666,14 @@ test('it stays on its thread and keeps delivering when the terminal opens an eph
     threadID: bridge.threadID,
     turnStarts: server.requests.filter((request) => request.method === 'turn/start'),
     resumes: server.requests.filter((request) => request.method === 'thread/resume'),
-  }).toMatchObject({
+  }).toStrictEqual({
     threadID: first,
-    turnStarts: [{ params: { threadId: first, clientUserMessageId: 'm-1' } }],
+    turnStarts: [
+      {
+        method: 'turn/start',
+        params: expect.objectContaining({ threadId: first, clientUserMessageId: 'm-1' }),
+      },
+    ],
     resumes: [],
   });
 });
@@ -1710,7 +1715,217 @@ test('it delivers a message it held back while an ephemeral side thread was pend
     expect(stub.statuses.get('m-1')).toBe('answered');
   });
 
-  expect(server.requests.filter((request) => request.method === 'turn/start')).toMatchObject([
-    { params: { threadId: first, clientUserMessageId: 'm-1' } },
+  expect(server.requests.filter((request) => request.method === 'turn/start')).toStrictEqual([
+    {
+      method: 'turn/start',
+      params: expect.objectContaining({ threadId: first, clientUserMessageId: 'm-1' }),
+    },
+  ]);
+});
+
+test('it delivers a message held back by a side thread when the terminal returns before the probe', async () => {
+  const ctx = setupTest();
+  const server = startStubCodexAppServer(ctx.socket, { reply: 'the queue is empty' });
+  const stub = buildStubMessageBridgeHost();
+
+  onTestFinished(() => server.stop());
+
+  const bridge = createAppServerBridge({
+    session: 's-1',
+    cwd: '/work/repo',
+    host: stub.host,
+    openConnection: ctx.openConnection,
+    resumeThread: null,
+    retryMs: { first: 10, max: 50 },
+  });
+
+  onTestFinished(() => {
+    bridge.stop();
+  });
+
+  const first = await bridge.open();
+
+  bridge.startDelivery();
+
+  await waitFor(() => {
+    expect(stub.attaches).toBe(1);
+  });
+
+  const side = await startCodexTerminalThread(ctx.socket, { ephemeral: true });
+
+  bridge.updateThread(side);
+  stub.queueMessage({ id: 'm-1', from: 'planner', text: 'drain the queue' });
+  bridge.updateThread(first);
+
+  await waitFor(() => {
+    expect(stub.statuses.get('m-1')).toBe('answered');
+  });
+
+  expect(server.requests.filter((request) => request.method === 'turn/start')).toStrictEqual([
+    {
+      method: 'turn/start',
+      params: expect.objectContaining({ threadId: first, clientUserMessageId: 'm-1' }),
+    },
+  ]);
+});
+
+test('it sends a held-back message and notice once each when it stays off a side thread', async () => {
+  const ctx = setupTest();
+  const server = startStubCodexAppServer(ctx.socket, { reply: 'noted' });
+  const stub = buildStubMessageBridgeHost();
+
+  onTestFinished(() => server.stop());
+
+  const bridge = createAppServerBridge({
+    session: 's-1',
+    cwd: '/work/repo',
+    host: stub.host,
+    openConnection: ctx.openConnection,
+    resumeThread: null,
+    retryMs: { first: 10, max: 50 },
+  });
+
+  onTestFinished(() => {
+    bridge.stop();
+  });
+
+  await bridge.open();
+
+  bridge.startDelivery();
+
+  await waitFor(() => {
+    expect(stub.attaches).toBe(1);
+  });
+
+  const side = await startCodexTerminalThread(ctx.socket, { ephemeral: true });
+
+  stub.queueNotice({ id: 'm-0', from: 'reviewer', status: 'answered', answer: 'looks fine' });
+  bridge.updateThread(side);
+  stub.queueMessage({ id: 'm-1', from: 'planner', text: 'tag the release' });
+
+  await waitFor(() => {
+    expect({
+      notice: stub.noticeStatuses.get('m-0'),
+      message: stub.statuses.get('m-1'),
+    }).toStrictEqual({ notice: 'delivered', message: 'answered' });
+  });
+
+  const sent = server.requests
+    .filter((request) => request.method === 'turn/start')
+    .map((request) => JSON.stringify(request.params));
+
+  expect({
+    notices: sent.filter((params) => params.includes('m-0')).length,
+    messages: sent.filter((params) => params.includes('"m-1"')).length,
+  }).toStrictEqual({ notices: 1, messages: 1 });
+});
+
+test('it goes back to its thread when a side thread it moved to while disconnected cannot resume', async () => {
+  const ctx = setupTest();
+
+  const server = startStubCodexAppServer(ctx.socket, {
+    reply: 'the backup ran',
+    dropBeforeTurnStart: 1,
+  });
+
+  const stub = buildStubMessageBridgeHost();
+
+  onTestFinished(() => server.stop());
+
+  const bridge = createAppServerBridge({
+    session: 's-1',
+    cwd: '/work/repo',
+    host: stub.host,
+    openConnection: ctx.openConnection,
+    resumeThread: null,
+    retryMs: { first: 1000, max: 1000 },
+  });
+
+  onTestFinished(() => {
+    bridge.stop();
+  });
+
+  const first = await bridge.open();
+
+  bridge.startDelivery();
+
+  const side = await startCodexTerminalThread(ctx.socket, { ephemeral: true });
+
+  stub.queueMessage({ id: 'm-1', from: 'planner', text: 'run the backup' });
+
+  await waitFor(() => {
+    expect(stub.logs.some((line) => line.includes('message m-1 stayed queued'))).toBeTrue();
+  });
+
+  bridge.updateThread(side);
+
+  await waitFor(() => {
+    expect(stub.statuses.get('m-1')).toBe('answered');
+  });
+
+  expect({
+    threadID: bridge.threadID,
+    resumes: server.requests.filter((request) => request.method === 'thread/resume'),
+  }).toStrictEqual({
+    threadID: first,
+    resumes: [
+      { method: 'thread/resume', params: expect.objectContaining({ threadId: side }) },
+      { method: 'thread/resume', params: expect.objectContaining({ threadId: first }) },
+    ],
+  });
+});
+
+test('it sends a message that waited out an overload once it stays off a side thread', async () => {
+  const ctx = setupTest();
+
+  const server = startStubCodexAppServer(ctx.socket, {
+    reply: 'the index is rebuilt',
+    overloadTurnStarts: 1,
+  });
+
+  const stub = buildStubMessageBridgeHost();
+
+  onTestFinished(() => server.stop());
+
+  const bridge = createAppServerBridge({
+    session: 's-1',
+    cwd: '/work/repo',
+    host: stub.host,
+    openConnection: ctx.openConnection,
+    resumeThread: null,
+    retryMs: { first: 60_000, max: 60_000 },
+  });
+
+  onTestFinished(() => {
+    bridge.stop();
+  });
+
+  const first = await bridge.open();
+
+  bridge.startDelivery();
+
+  const side = await startCodexTerminalThread(ctx.socket, { ephemeral: true });
+
+  stub.queueMessage({ id: 'm-1', from: 'planner', text: 'rebuild the index' });
+
+  await waitFor(() => {
+    expect(stub.logs.some((line) => line.includes('overloaded; message m-1'))).toBeTrue();
+  });
+
+  bridge.updateThread(side);
+
+  await waitFor(() => {
+    expect(stub.statuses.get('m-1')).toBe('answered');
+  });
+
+  expect(server.requests.filter((request) => request.method === 'turn/start')).toStrictEqual([
+    {
+      method: 'turn/start',
+      params: expect.objectContaining({ threadId: first, clientUserMessageId: 'm-1' }),
+    },
+    {
+      method: 'turn/start',
+      params: expect.objectContaining({ threadId: first, clientUserMessageId: 'm-1' }),
+    },
   ]);
 });

@@ -8,13 +8,25 @@ const THREAD_READ_RESULT_SCHEMA = z.looseObject({
 export async function probeEphemeralThread(
   conn: AppServerConnection,
   thread: string,
+  timeoutMs: number,
 ): Promise<boolean> {
+  const deadline = Promise.withResolvers<unknown>();
+
+  const timer = setTimeout(() => {
+    deadline.resolve(null);
+  }, timeoutMs);
+
   let result: unknown;
 
   try {
-    result = await conn.sendRequest('thread/read', { threadId: thread });
+    result = await Promise.race([
+      conn.sendRequest('thread/read', { threadId: thread }),
+      deadline.promise,
+    ]);
   } catch {
     return false;
+  } finally {
+    clearTimeout(timer);
   }
 
   const parsed = THREAD_READ_RESULT_SCHEMA.safeParse(result);

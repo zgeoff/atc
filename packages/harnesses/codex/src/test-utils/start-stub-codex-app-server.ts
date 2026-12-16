@@ -12,6 +12,7 @@ export const STUB_CODEX_APP_SERVER_SCENARIO_SCHEMA = z.object({
   refuseTurnsListOf: z.array(z.string()).optional(),
   rejectTurnStarts: z.boolean().optional(),
   overloadTurnStarts: z.number().optional(),
+  holdThreadReads: z.boolean().optional(),
 });
 
 export type StubCodexAppServerScenario = Readonly<
@@ -187,6 +188,10 @@ export function startStubCodexAppServer(
 
     if (thread === null) {
       return { error: { code: -32_600, message: 'thread not loaded' } };
+    }
+
+    if (method === 'thread/read' && scenario.holdThreadReads === true) {
+      return null;
     }
 
     if (method === 'thread/read') {

@@ -788,6 +788,37 @@ test.each([
   expect(read).toStrictEqual({ thread: { id: 'thread-1', ephemeral: row.ephemeral } });
 });
 
+test('it answers no thread read when the scenario holds them', async () => {
+  const ctx = setupTest();
+  const server = startStubCodexAppServer(ctx.socket, { holdThreadReads: true });
+
+  onTestFinished(() => server.stop());
+
+  const conn = await createAppServerConnection(`ws+unix://${ctx.socket}`);
+
+  onTestFinished(() => {
+    conn.dispose();
+  });
+
+  await conn.sendRequest('thread/start', {});
+
+  let answered = false;
+
+  const readThread = async () => {
+    try {
+      await conn.sendRequest('thread/read', { threadId: 'thread-1' });
+
+      answered = true;
+    } catch {}
+  };
+
+  void readThread();
+
+  await conn.sendRequest('thread/inject_items', { threadId: 'thread-1', items: [] });
+
+  expect(answered).toBeFalse();
+});
+
 test('it refuses to resume an ephemeral thread, which has no rollout', async () => {
   const ctx = setupTest();
   const server = startStubCodexAppServer(ctx.socket, {});

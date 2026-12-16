@@ -5,6 +5,7 @@ import { toSessionID } from '@atcx/contract';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { buildStubMessageBridgeHost } from '../test-utils/build-stub-message-bridge-host';
 import { startCodexTerminalThread } from '../test-utils/start-codex-terminal-thread';
 import { createAppServerConnection } from './create-app-server-connection';
@@ -53,13 +54,29 @@ async function setupTest() {
     capabilities: { experimentalApi: true },
   });
 
-  return { socket, conn };
+  return { socket, conn, thread: bridge.plan.args[1] };
 }
+
+test('it reports an ephemeral fork of the bridge thread on the installed Codex App Server', async () => {
+  const ctx = await setupTest();
+
+  const forked = await ctx.conn.sendRequest('thread/fork', {
+    threadId: ctx.thread,
+    ephemeral: true,
+    excludeTurns: true,
+  });
+
+  const fork = z.object({ thread: z.object({ id: z.string() }) }).parse(forked);
+
+  const ephemeral = await probeEphemeralThread(ctx.conn, fork.thread.id, 5000);
+
+  expect(ephemeral).toBeTrue();
+});
 
 test('it reports an ephemeral thread of another connection on the installed Codex App Server', async () => {
   const ctx = await setupTest();
   const thread = await startCodexTerminalThread(ctx.socket, { ephemeral: true });
-  const ephemeral = await probeEphemeralThread(ctx.conn, thread);
+  const ephemeral = await probeEphemeralThread(ctx.conn, thread, 5000);
 
   expect(ephemeral).toBeTrue();
 });
@@ -67,7 +84,7 @@ test('it reports an ephemeral thread of another connection on the installed Code
 test('it reports a new thread of another connection as not ephemeral on the installed Codex App Server', async () => {
   const ctx = await setupTest();
   const thread = await startCodexTerminalThread(ctx.socket);
-  const ephemeral = await probeEphemeralThread(ctx.conn, thread);
+  const ephemeral = await probeEphemeralThread(ctx.conn, thread, 5000);
 
   expect(ephemeral).toBeFalse();
 });
