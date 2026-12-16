@@ -1965,7 +1965,11 @@ test('it keeps a newer move when the terminal moves while it goes back from a si
     };
 
     return new Proxy(opened, {
-      get: (target, key) => (key === 'sendRequest' ? sendRequest : Reflect.get(target, key)),
+      get: (target, key): unknown => {
+        const value: unknown = Reflect.get(target, key);
+
+        return key === 'sendRequest' ? sendRequest : value;
+      },
     });
   };
 
