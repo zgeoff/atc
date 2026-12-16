@@ -25,6 +25,117 @@ test('it starts a session on the reported thread and records the thread', () => 
   });
 });
 
+test('it reads the start of an ephemeral side thread as a heartbeat and keeps the recorded thread', () => {
+  expect(
+    planCodexHookEvents(
+      {
+        atcId: toSessionID('s1'),
+        event: 'SessionStart',
+        payload: { session_id: 'thread-side', transcript_path: null, source: 'fork' },
+      },
+      { thread: 'thread-a' },
+    ),
+  ).toStrictEqual({ events: [{ kind: 'heartbeat' }], next: { thread: 'thread-a' } });
+});
+
+test('it reads a finished turn that carries a fork source and no transcript as it reads', () => {
+  expect(
+    planCodexHookEvents(
+      {
+        atcId: toSessionID('s1'),
+        event: 'Stop',
+        payload: {
+          session_id: 'thread-a',
+          transcript_path: null,
+          source: 'fork',
+          last_assistant_message: 'merged',
+        },
+      },
+      { thread: 'thread-a' },
+    ),
+  ).toStrictEqual({
+    events: [
+      {
+        kind: 'done',
+        agentSessionID: toAgentSessionID('thread-a'),
+        nameSource: 'thread-a',
+        detail: 'merged',
+        result: 'merged',
+      },
+    ],
+    next: { thread: 'thread-a' },
+  });
+});
+
+test('it starts a session on a new thread whose transcript Codex could not look up', () => {
+  expect(
+    planCodexHookEvents(
+      {
+        atcId: toSessionID('s1'),
+        event: 'SessionStart',
+        payload: { session_id: 'thread-b', transcript_path: null, source: 'startup' },
+      },
+      { thread: 'thread-a' },
+    ),
+  ).toStrictEqual({
+    events: [
+      { kind: 'started', agentSessionID: toAgentSessionID('thread-b'), nameSource: 'thread-b' },
+    ],
+    next: { thread: 'thread-b' },
+  });
+});
+
+test('it reads a finished turn of the recorded thread with no transcript as it reads', () => {
+  expect(
+    planCodexHookEvents(
+      {
+        atcId: toSessionID('s1'),
+        event: 'Stop',
+        payload: { session_id: 'thread-a', transcript_path: null, last_assistant_message: 'done' },
+      },
+      { thread: 'thread-a' },
+    ),
+  ).toStrictEqual({
+    events: [
+      {
+        kind: 'done',
+        agentSessionID: toAgentSessionID('thread-a'),
+        nameSource: 'thread-a',
+        detail: 'done',
+        result: 'done',
+      },
+    ],
+    next: { thread: 'thread-a' },
+  });
+});
+
+test('it starts a session on a forked thread that reports a transcript', () => {
+  expect(
+    planCodexHookEvents(
+      {
+        atcId: toSessionID('s1'),
+        event: 'SessionStart',
+        payload: {
+          session_id: 'thread-fork',
+          transcript_path: '/rollouts/fork.jsonl',
+          source: 'fork',
+        },
+      },
+      { thread: 'thread-a' },
+    ),
+  ).toStrictEqual({
+    events: [
+      {
+        kind: 'started',
+        agentSessionID: toAgentSessionID('thread-fork'),
+        nameSource: 'thread-fork',
+        transcriptSource: '/rollouts/fork.jsonl',
+      },
+    ],
+    next: { thread: 'thread-fork' },
+  });
+});
+
 test('it reads a finished turn of the recorded thread as it reads', () => {
   expect(
     planCodexHookEvents(

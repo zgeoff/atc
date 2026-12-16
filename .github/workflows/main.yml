@@ -36,12 +36,12 @@ jobs:
     permissions:
       contents: read
       actions: read # reads past runs to find the base
-    uses: zgeoff/tools/.github/workflows/pick-tests.yml@0738ee80c66c173c50395b1f885c557af6567078 # main
+    uses: zgeoff/tools/.github/workflows/pick-tests.yml@60a09dfb3756ef50b743af17604911bb165e1d2c # main
     with:
       only: ${{ inputs.tests }}
 
   checks:
-    uses: zgeoff/tools/.github/workflows/checks.yml@0738ee80c66c173c50395b1f885c557af6567078 # main
+    uses: zgeoff/tools/.github/workflows/checks.yml@60a09dfb3756ef50b743af17604911bb165e1d2c # main
 
   # Builds what ships and stores it under the commit's SHA, so no release builds it again.
   binaries:
@@ -50,7 +50,7 @@ jobs:
     uses: ./.github/workflows/binaries.yml
 
   # A release takes two runs of the release job, through the shared release-please job in
-  # zgeoff/tools (docs/runbooks/releasing.md):
+  # zgeoff/tools:
   # - after a releasable commit lands on main, release-please opens or updates the release PR
   #   (version bump and changelog), and the shared job's sync command makes that PR pass the checks
   #   job. The PR then waits for someone to merge it by hand, so merge stays off.
@@ -71,7 +71,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/release-please.yml@0738ee80c66c173c50395b1f885c557af6567078 # main
+    uses: zgeoff/tools/.github/workflows/release-please.yml@60a09dfb3756ef50b743af17604911bb165e1d2c # main
     # atc releases from one release PR, whose branch is the workflow's default,
     # release-please--branches--main
     with:
@@ -98,7 +98,7 @@ jobs:
       contents: write
       id-token: write
       attestations: write
-    uses: zgeoff/tools/.github/workflows/release-assets.yml@0738ee80c66c173c50395b1f885c557af6567078 # main
+    uses: zgeoff/tools/.github/workflows/release-assets.yml@60a09dfb3756ef50b743af17604911bb165e1d2c # main
     with:
       artifact: binaries-${{ github.sha }}
       sums-sha256: ${{ needs.binaries.outputs.sha256sums }}
@@ -143,8 +143,7 @@ jobs:
           no-cache: true
 
       # The tap is a second repository, so the release App has to be
-      # installed on it as well and HOMEBREW_TAP set to its name (see
-      # docs/runbooks/releasing.md). With either missing, the formula is left alone.
+      # installed on it as well and HOMEBREW_TAP set to its name. With either missing, the formula is left alone.
       - name: Mint tap token
         id: tap-token
         if: vars.RELEASE_APP_ID != '' && vars.HOMEBREW_TAP != ''
@@ -182,7 +181,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: zgeoff/tools/.github/workflows/npm-publish.yml@0738ee80c66c173c50395b1f885c557af6567078 # main
+    uses: zgeoff/tools/.github/workflows/npm-publish.yml@60a09dfb3756ef50b743af17604911bb165e1d2c # main
     with:
       artifact: npm-tarballs-${{ github.sha }}
       packed: ${{ needs.binaries.outputs.packed }}

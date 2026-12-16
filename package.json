@@ -1,6 +1,6 @@
 {
   "name": "@zgeoff/atc",
-  "version": "10.0.0-rc.1",
+  "version": "10.0.0-rc.2",
   "private": true,
   "description": "Terminal control tower for coding-agent sessions",
   "homepage": "https://github.com/zgeoff/atc#readme",
@@ -52,7 +52,7 @@
       "@xterm/headless": "6.0.0",
       "@zgeoff/agent-hooks": "0.3.22",
       "@zgeoff/bun-test-extended": "0.2.4",
-      "@zgeoff/chex": "0.10.4",
+      "@zgeoff/chex": "0.10.5",
       "@zgeoff/diet": "0.3.13",
       "@zgeoff/format-codemod": "0.4.2",
       "@zgeoff/kysely-bun-sqlite": "0.5.4",
@@ -191,7 +191,8 @@
     "zod": "catalog:"
   },
   "overrides": {
-    "minimatch": "11.0.11"
+    "minimatch": "11.0.11",
+    "semver": "7.8.6"
   },
   "packageManager": "bun@1.4.5"
 }

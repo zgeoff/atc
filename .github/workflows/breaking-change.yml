@@ -24,7 +24,7 @@ jobs:
   breaking-change:
     permissions:
       contents: read
-    uses: zgeoff/tools/.github/workflows/breaking-change.yml@0738ee80c66c173c50395b1f885c557af6567078 # main
+    uses: zgeoff/tools/.github/workflows/breaking-change.yml@60a09dfb3756ef50b743af17604911bb165e1d2c # main
     with:
       compare: cat packages/contract/declarations.snap packages/client/declarations.snap
       against: base
