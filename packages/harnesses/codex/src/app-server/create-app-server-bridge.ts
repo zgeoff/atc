@@ -46,7 +46,6 @@ export interface AppServerBridgeConfig {
   readonly unconfirmedFile?: string;
 
   readonly retryMs?: { readonly first: number; readonly max: number };
-  readonly probeTimeoutMs?: number;
 }
 
 export interface AppServerBridge {
@@ -90,7 +89,6 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
   let threadID = config.resumeThread;
   let resumedThread: string | null = null;
   let retryDelay = config.retryMs?.first ?? 500;
-  const probeTimeoutMs = config.probeTimeoutMs ?? PROBE_TIMEOUT_MS;
   let overloadDelay = config.retryMs?.first ?? 500;
 
   const unconfirmed = createUnconfirmedSends(config.unconfirmedFile ?? null, (line) => {
@@ -199,11 +197,15 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
             bridge: config,
             failed: threadID,
             previous: resumedThread,
-            probeTimeoutMs,
+            probeTimeoutMs: PROBE_TIMEOUT_MS,
           });
 
           if (previous === null) {
             throw error;
+          }
+
+          if (opened !== conn) {
+            throw new AppServerError(-1, 'the thread moved while the bridge went back');
           }
 
           threadID = previous;
@@ -401,7 +403,7 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
     // A Codex side chat is an ephemeral fork with no rollout, so a resume of it fails until the
     // session ends, and every queued message would wait for the terminal's next session start.
     if (current !== null) {
-      const ephemeral = await probeEphemeralThread(current, thread, probeTimeoutMs);
+      const ephemeral = await probeEphemeralThread(current, thread, PROBE_TIMEOUT_MS);
 
       if (ephemeral) {
         config.host.log(

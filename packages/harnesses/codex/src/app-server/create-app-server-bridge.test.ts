@@ -1789,7 +1789,7 @@ test('it sends a held-back message and notice once each when it stays off a side
     bridge.stop();
   });
 
-  await bridge.open();
+  const first = await bridge.open();
 
   bridge.startDelivery();
 
@@ -1810,14 +1810,18 @@ test('it sends a held-back message and notice once each when it stays off a side
     }).toStrictEqual({ notice: 'delivered', message: 'answered' });
   });
 
-  const sent = server.requests
-    .filter((request) => request.method === 'turn/start')
-    .map((request) => JSON.stringify(request.params));
-
-  expect({
-    notices: sent.filter((params) => params.includes('m-0')).length,
-    messages: sent.filter((params) => params.includes('"m-1"')).length,
-  }).toStrictEqual({ notices: 1, messages: 1 });
+  expect(server.requests.filter((request) => request.method === 'turn/start')).toIncludeSameMembers(
+    [
+      {
+        method: 'turn/start',
+        params: expect.objectContaining({ threadId: first, clientUserMessageId: 'notice:m-0' }),
+      },
+      {
+        method: 'turn/start',
+        params: expect.objectContaining({ threadId: first, clientUserMessageId: 'm-1' }),
+      },
+    ],
+  );
 });
 
 test('it goes back to its thread when a side thread it moved to while disconnected cannot resume', async () => {
@@ -1928,4 +1932,93 @@ test('it sends a message that waited out an overload once it stays off a side th
       params: expect.objectContaining({ threadId: first, clientUserMessageId: 'm-1' }),
     },
   ]);
+});
+
+test('it keeps a newer move when the terminal moves while it goes back from a side thread', async () => {
+  const ctx = setupTest();
+
+  const server = startStubCodexAppServer(ctx.socket, {
+    reply: 'the logs rotated',
+    dropBeforeTurnStart: 1,
+  });
+
+  const stub = buildStubMessageBridgeHost();
+  const goneBack = Promise.withResolvers<undefined>();
+  const release = Promise.withResolvers<undefined>();
+  let first = '';
+
+  onTestFinished(() => server.stop());
+
+  const openConnection = async (): Promise<AppServerConnection> => {
+    const opened = await ctx.openConnection();
+
+    const sendRequest = async (method: string, params?: unknown): Promise<unknown> => {
+      const result = await opened.sendRequest(method, params);
+
+      if (method === 'thread/resume' && JSON.stringify(params).includes(`"${first}"`)) {
+        goneBack.resolve(undefined);
+
+        await release.promise;
+      }
+
+      return result;
+    };
+
+    return new Proxy(opened, {
+      get: (target, key) => (key === 'sendRequest' ? sendRequest : Reflect.get(target, key)),
+    });
+  };
+
+  const bridge = createAppServerBridge({
+    session: 's-1',
+    cwd: '/work/repo',
+    host: stub.host,
+    openConnection,
+    resumeThread: null,
+    retryMs: { first: 50, max: 50 },
+  });
+
+  onTestFinished(() => {
+    bridge.stop();
+  });
+
+  first = await bridge.open();
+
+  bridge.startDelivery();
+
+  const side = await startCodexTerminalThread(ctx.socket, { ephemeral: true });
+  const next = await startCodexTerminalThread(ctx.socket);
+
+  stub.queueMessage({ id: 'm-1', from: 'planner', text: 'rotate the logs' });
+
+  await waitFor(() => {
+    expect(stub.logs.some((line) => line.includes('message m-1 stayed queued'))).toBeTrue();
+  });
+
+  bridge.updateThread(side);
+
+  await goneBack.promise;
+
+  bridge.updateThread(next);
+
+  await waitFor(() => {
+    expect(bridge.threadID).toBe(next);
+  });
+
+  release.resolve(undefined);
+
+  await waitFor(() => {
+    expect(stub.statuses.get('m-1')).toBe('answered');
+  });
+
+  expect({
+    threadID: bridge.threadID,
+    lastTurnStart: server.requests.findLast((request) => request.method === 'turn/start'),
+  }).toStrictEqual({
+    threadID: next,
+    lastTurnStart: {
+      method: 'turn/start',
+      params: expect.objectContaining({ threadId: next, clientUserMessageId: 'm-1' }),
+    },
+  });
 });
