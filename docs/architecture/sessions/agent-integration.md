@@ -79,8 +79,10 @@ report in context. The Codex adapter uses the thread ID from the latest start re
 one to keep reports with a different thread ID from taking over, unless they are start reports. Grok
 keeps completions with mismatched prompt IDs from ending the visible turn. A start report can change
 the agent's conversation ID while the atc session ID and terminal stay the same. The daemon moves
-the message bridge only on starts, so a late completion cannot move it back. Use process exit to
-tell when the terminal is gone, because the terminal can stay open after a conversation ends.
+the message bridge only on starts, so a late completion cannot move it back. The Codex bridge stays
+on its thread when a start report carries the ID of an ephemeral thread, such as a side chat,
+because the App Server cannot resume one. Use process exit to tell when the terminal is gone,
+because the terminal can stay open after a conversation ends.
 
 ## Terminal status
 
