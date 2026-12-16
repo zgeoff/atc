@@ -25,6 +25,7 @@ import { parseAppServerTurn } from './parse-app-server-turn';
 import type { AppServerTurn } from './parse-app-server-turn';
 import type { LeftThreadRecovery } from './plan-left-thread-recovery';
 import { planThreadRecovery } from './plan-thread-recovery';
+import { probeEphemeralThread } from './probe-ephemeral-thread';
 import { readLeftThreads } from './read-left-threads';
 import { readThreadTurns } from './read-thread-turns';
 import { sendBridgedMessage } from './send-bridged-message';
@@ -72,6 +73,7 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
   let ready = false;
   let delivering = false;
   let stopped = false;
+  let skippedSend = false;
   const waitingNotifications: AppServerNotification[] = [];
   const waitingToolCalls: AppServerRequest[] = [];
 
@@ -304,6 +306,8 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
       });
     }
 
+    skippedSend = false;
+
     if (!config.host.attachTap(tap)) {
       config.host.log(`codex app server: session ${config.session} refused the tap`);
     }
@@ -373,6 +377,20 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
       return;
     }
 
+    const current = conn;
+
+    // A Codex side chat is an ephemeral fork with no rollout, so a resume of it fails until the
+    // session ends, and every queued message would wait for the terminal's next session start.
+    if (current !== null) {
+      const ephemeral = await probeEphemeralThread(current, thread);
+
+      if (ephemeral) {
+        refuseMove(current, thread);
+
+        return;
+      }
+    }
+
     config.host.log(
       `codex app server: session ${config.session} moved from thread ${threadID ?? 'none'} to ${thread}`,
     );
@@ -407,6 +425,26 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
     }
   };
 
+  const refuseMove = (current: AppServerConnection, thread: string): void => {
+    config.host.log(
+      `codex app server: session ${config.session} stays on thread ${threadID ?? 'none'}, because thread ${thread} is ephemeral`,
+    );
+
+    if (current !== conn || !skippedSend) {
+      return;
+    }
+
+    // A send skipped while the move was pending keeps its claim on the tap, and only a new tap
+    // offers it again.
+    skippedSend = false;
+
+    config.host.detachTap(tap);
+
+    if (!config.host.attachTap(tap)) {
+      config.host.log(`codex app server: session ${config.session} refused the tap`);
+    }
+  };
+
   const scheduleSend = (send: () => Promise<void>): void => {
     const previous = sending;
 
@@ -425,7 +463,13 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
     const current = conn;
     const thread = threadID;
 
-    if (current === null || thread === null || !ready || pendingThread !== null) {
+    if (current === null || thread === null || !ready) {
+      return;
+    }
+
+    if (pendingThread !== null) {
+      skippedSend = true;
+
       return;
     }
 
@@ -440,7 +484,13 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
   const sendNotice = async (notice: BridgedNotice): Promise<void> => {
     const current = conn;
 
-    if (current === null || !ready || pendingThread !== null) {
+    if (current === null || !ready) {
+      return;
+    }
+
+    if (pendingThread !== null) {
+      skippedSend = true;
+
       return;
     }
 
@@ -454,6 +504,8 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
 
   const waitOutOverload = async (overloaded: AppServerConnection): Promise<boolean> => {
     if (pendingThread !== null) {
+      skippedSend = true;
+
       return false;
     }
 
@@ -476,6 +528,10 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
     const ended = await wait.promise;
 
     endOverloadWait = undefined;
+
+    if (ended) {
+      skippedSend = true;
+    }
 
     return !ended && overloaded === conn && !stopped;
   };

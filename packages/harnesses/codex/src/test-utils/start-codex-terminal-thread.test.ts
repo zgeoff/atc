@@ -67,3 +67,17 @@ test('it rejects when the App Server closes the connection before it answers', (
     `the App Server at ${ctx.socket} closed the connection before answering`,
   );
 });
+
+test('it starts an ephemeral thread when the test asks', async () => {
+  const ctx = setupTest();
+  const server = startStubCodexAppServer(ctx.socket, {});
+
+  onTestFinished(() => server.stop());
+
+  await startCodexTerminalThread(ctx.socket, { ephemeral: true });
+
+  expect(server.requests).toPartiallyContain({
+    method: 'thread/start',
+    params: { ephemeral: true },
+  });
+});

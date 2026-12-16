@@ -1628,3 +1628,89 @@ test('it settles a later message with the turn it left running when the terminal
     { kind: 'answered', messages: ['m-2'], answer: 'both done', turn: expect.any(String) },
   ]);
 });
+
+test('it stays on its thread and keeps delivering when the terminal opens an ephemeral side thread', async () => {
+  const ctx = setupTest();
+  const server = startStubCodexAppServer(ctx.socket, { reply: 'the deploy is green' });
+  const stub = buildStubMessageBridgeHost();
+
+  onTestFinished(() => server.stop());
+
+  const bridge = createAppServerBridge({
+    session: 's-1',
+    cwd: '/work/repo',
+    host: stub.host,
+    openConnection: ctx.openConnection,
+    resumeThread: null,
+    retryMs: { first: 10, max: 50 },
+  });
+
+  onTestFinished(() => {
+    bridge.stop();
+  });
+
+  const first = await bridge.open();
+
+  bridge.startDelivery();
+
+  const side = await startCodexTerminalThread(ctx.socket, { ephemeral: true });
+
+  bridge.updateThread(side);
+  stub.queueMessage({ id: 'm-1', from: 'planner', text: 'check the deploy' });
+
+  await waitFor(() => {
+    expect(stub.statuses.get('m-1')).toBe('answered');
+  });
+
+  expect({
+    threadID: bridge.threadID,
+    turnStarts: server.requests.filter((request) => request.method === 'turn/start'),
+    resumes: server.requests.filter((request) => request.method === 'thread/resume'),
+  }).toMatchObject({
+    threadID: first,
+    turnStarts: [{ params: { threadId: first, clientUserMessageId: 'm-1' } }],
+    resumes: [],
+  });
+});
+
+test('it delivers a message it held back while an ephemeral side thread was pending', async () => {
+  const ctx = setupTest();
+  const server = startStubCodexAppServer(ctx.socket, { reply: 'the cache is warm' });
+  const stub = buildStubMessageBridgeHost();
+
+  onTestFinished(() => server.stop());
+
+  const bridge = createAppServerBridge({
+    session: 's-1',
+    cwd: '/work/repo',
+    host: stub.host,
+    openConnection: ctx.openConnection,
+    resumeThread: null,
+    retryMs: { first: 10, max: 50 },
+  });
+
+  onTestFinished(() => {
+    bridge.stop();
+  });
+
+  const first = await bridge.open();
+
+  bridge.startDelivery();
+
+  await waitFor(() => {
+    expect(stub.attaches).toBe(1);
+  });
+
+  const side = await startCodexTerminalThread(ctx.socket, { ephemeral: true });
+
+  stub.queueMessage({ id: 'm-1', from: 'planner', text: 'warm the cache' });
+  bridge.updateThread(side);
+
+  await waitFor(() => {
+    expect(stub.statuses.get('m-1')).toBe('answered');
+  });
+
+  expect(server.requests.filter((request) => request.method === 'turn/start')).toMatchObject([
+    { params: { threadId: first, clientUserMessageId: 'm-1' } },
+  ]);
+});

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { isRecord } from '@atc/core';
 import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { createAppServerConnection } from '../app-server/create-app-server-connection';
 import { startStubCodexAppServer } from './start-stub-codex-app-server';
 
 function setupTest() {
@@ -763,4 +764,45 @@ test('it completes every held turn when the test asks', async () => {
   await waitFor(() => {
     expect(received).toPartiallyContain({ method: 'turn/completed' });
   });
+});
+
+test.each([
+  { ephemeral: true, startParams: { ephemeral: true } },
+  { ephemeral: false, startParams: {} },
+])('it reads a thread as ephemeral $ephemeral', async (row) => {
+  const ctx = setupTest();
+  const server = startStubCodexAppServer(ctx.socket, {});
+
+  onTestFinished(() => server.stop());
+
+  const conn = await createAppServerConnection(`ws+unix://${ctx.socket}`);
+
+  onTestFinished(() => {
+    conn.dispose();
+  });
+
+  await conn.sendRequest('thread/start', row.startParams);
+
+  const read = await conn.sendRequest('thread/read', { threadId: 'thread-1' });
+
+  expect(read).toStrictEqual({ thread: { id: 'thread-1', ephemeral: row.ephemeral } });
+});
+
+test('it refuses to resume an ephemeral thread, which has no rollout', async () => {
+  const ctx = setupTest();
+  const server = startStubCodexAppServer(ctx.socket, {});
+
+  onTestFinished(() => server.stop());
+
+  const conn = await createAppServerConnection(`ws+unix://${ctx.socket}`);
+
+  onTestFinished(() => {
+    conn.dispose();
+  });
+
+  await conn.sendRequest('thread/start', { ephemeral: true });
+
+  expect(conn.sendRequest('thread/resume', { threadId: 'thread-1' })).rejects.toThrow(
+    'no rollout found for thread id thread-1',
+  );
 });

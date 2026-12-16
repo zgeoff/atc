@@ -39,6 +39,7 @@ interface StubTurn {
 
 interface StubThread {
   readonly id: string;
+  readonly ephemeral: boolean;
   readonly turns: StubTurn[];
 }
 
@@ -55,6 +56,7 @@ const RESPONSE_SCHEMA = z.looseObject({
 });
 
 const THREAD_PARAMS_SCHEMA = z.looseObject({ threadId: z.string() });
+const THREAD_START_PARAMS_SCHEMA = z.looseObject({ ephemeral: z.boolean().nullish() });
 const INPUT_PART_SCHEMA = z.looseObject({ text: z.string() });
 
 const TURN_START_PARAMS_SCHEMA = z.looseObject({
@@ -171,7 +173,8 @@ export function startStubCodexAppServer(
     }
 
     if (method === 'thread/start') {
-      const thread: StubThread = { id: mintID('thread'), turns: [] };
+      const ephemeral = THREAD_START_PARAMS_SCHEMA.safeParse(params).data?.ephemeral === true;
+      const thread: StubThread = { id: mintID('thread'), ephemeral, turns: [] };
 
       threads.set(thread.id, thread);
 
@@ -184,6 +187,15 @@ export function startStubCodexAppServer(
 
     if (thread === null) {
       return { error: { code: -32_600, message: 'thread not loaded' } };
+    }
+
+    if (method === 'thread/read') {
+      return { result: { thread: { id: thread.id, ephemeral: thread.ephemeral } } };
+    }
+
+    // Codex writes no rollout for an ephemeral thread, and resumes a thread only from its rollout.
+    if (method === 'thread/resume' && thread.ephemeral) {
+      return { error: { code: -32_600, message: `no rollout found for thread id ${thread.id}` } };
     }
 
     if (method === 'thread/resume') {
