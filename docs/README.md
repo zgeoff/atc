@@ -83,4 +83,3 @@
 
 - [Set up a checkout](runbooks/development.md), run from source in a separate home and test a
   change.
-- [Set up release access](runbooks/releasing.md), cut a release or recover one that failed.
