@@ -52,7 +52,7 @@
       "@xterm/headless": "6.0.0",
       "@zgeoff/agent-hooks": "0.3.22",
       "@zgeoff/bun-test-extended": "0.2.4",
-      "@zgeoff/chex": "0.10.5",
+      "@zgeoff/chex": "0.10.8",
       "@zgeoff/diet": "0.3.13",
       "@zgeoff/format-codemod": "0.4.2",
       "@zgeoff/kysely-bun-sqlite": "0.5.4",
