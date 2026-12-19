@@ -47,7 +47,7 @@ The binding carries the scope of each `github-app` secret: the owner of the host
 every repo for a profile with `repos: 'all'`, and the repo's bare name for a profile with
 `repos: 'session'`. The host's repo is the repo of the session that readied the host, read from its
 workspace's remote URL, so every session on one guest shares one scope. A session whose workspace
-has no GitHub repo has no owner to grant, so it gets no grant from either profile, and its binding
+has no GitHub repo gets no grant from either profile, because it has no owner to grant. Its binding
 leaves that secret out, so the daemon expects no such grant on its guest.
 
 A guest holds one scope per secret. A sub-session with a `session` profile joins its parent's guest
