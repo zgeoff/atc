@@ -191,7 +191,7 @@ test.each([
       kind: 'github-app',
       name: 'gh-build',
       value: github.privateKey,
-      githubApp: { clientId: 'Iv1.stub', installationId: '42' },
+      githubApp: { clientId: 'Iv1.stub' },
     });
 
     const port = createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN });
@@ -236,7 +236,7 @@ test('it replaces the scope and the filter of a github-app grant an imp holds wh
     kind: 'github-app',
     name: 'gh-build',
     value: github.privateKey,
-    githubApp: { clientId: 'Iv1.stub', installationId: '42' },
+    githubApp: { clientId: 'Iv1.stub' },
   });
 
   const port = createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN });
@@ -287,7 +287,7 @@ test('it leaves no scoped grant on an imp it destroyed, so an imp made again und
     kind: 'github-app',
     name: 'gh-build',
     value: github.privateKey,
-    githubApp: { clientId: 'Iv1.stub', installationId: '42' },
+    githubApp: { clientId: 'Iv1.stub' },
   });
 
   const port = createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN });

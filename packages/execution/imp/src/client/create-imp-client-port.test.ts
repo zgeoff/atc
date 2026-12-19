@@ -948,29 +948,6 @@ test("it reads each grant's scope and filter", async () => {
   ]);
 });
 
-test('it reads a github-app grant whose scope names no owner as holding no scope', async () => {
-  const ctx = await setupTest();
-
-  ctx.impd.fail('grants/details', {
-    status: 200,
-    body: {
-      json: [
-        {
-          secret: 'gh-build',
-          filter: null,
-          scope: { kind: 'github-app', repositories: ['widgets'] },
-        },
-      ],
-    },
-  });
-
-  const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
-
-  const grants = await port.readGrantDetails('atc-s1');
-
-  expect(grants).toStrictEqual([{ secret: 'gh-build', scope: null, filter: null }]);
-});
-
 test('it accepts grant scopes from an impd with the grantScopes feature', async () => {
   const ctx = await setupTest();
 

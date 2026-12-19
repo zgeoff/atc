@@ -10108,7 +10108,7 @@ test.each([
       kind: 'github-app',
       name: 'gh-build',
       value: github.privateKey,
-      githubApp: { clientId: 'Iv1.stub', installationId: '42' },
+      githubApp: { clientId: 'Iv1.stub' },
     });
 
     const token = await impd.client.tokens.create({
@@ -10169,7 +10169,7 @@ test('it grants a github-app secret again on a rebind to the held scope when the
     kind: 'github-app',
     name: 'gh-build',
     value: github.privateKey,
-    githubApp: { clientId: 'Iv1.stub', installationId: '42' },
+    githubApp: { clientId: 'Iv1.stub' },
   });
 
   const token = await impd.client.tokens.create({
@@ -10256,7 +10256,7 @@ test('it puts back the scope and filter the imp held when a rebind that granted 
     kind: 'github-app',
     name: 'gh-build',
     value: github.privateKey,
-    githubApp: { clientId: 'Iv1.stub', installationId: '42' },
+    githubApp: { clientId: 'Iv1.stub' },
   });
 
   await impd.client.secrets.add({
@@ -10366,7 +10366,7 @@ test.each([
     kind: 'github-app',
     name: 'gh-build',
     value: github.privateKey,
-    githubApp: { clientId: 'Iv1.stub', installationId: '42' },
+    githubApp: { clientId: 'Iv1.stub' },
   });
 
   const token = await impd.client.tokens.create({

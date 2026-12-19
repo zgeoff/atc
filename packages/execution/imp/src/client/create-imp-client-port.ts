@@ -1,4 +1,3 @@
-import type { BrokerGrantScope } from '@atc/plugin-api';
 import { createImpClient, openExecSession, openReverseForward } from '@impz/client';
 import type { ExecOutcome, ExecSessionOptions, ImpClient } from '@impz/client';
 import type { Clock } from '@zgeoff/std';
@@ -176,7 +175,15 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
           : {
               name,
               secret,
-              ...(scope === undefined ? {} : { scope: toImpdGrantScope(scope) }),
+              ...(scope === undefined
+                ? {}
+                : {
+                    scope: {
+                      kind: scope.kind,
+                      owner: scope.owner,
+                      repositories: scope.repositories,
+                    },
+                  }),
               filter: filter ?? null,
             };
 
@@ -433,18 +440,6 @@ function toPortError(error: unknown): ImpPortError {
   const message = error instanceof Error ? error.message : String(error);
 
   return new ImpPortError('UNREACHABLE', message);
-}
-
-type ImpdGrantScope = NonNullable<Parameters<ImpClient['grants']['add']>[0]['scope']>;
-
-// @impz/client 9.0.0-rc.1 types no owner on a grant's scope, though impd takes one. This turns to
-// never, failing the build, once the client types it: then send the scope as it is.
-type OwnedImpdGrantScope = 'owner' extends keyof ImpdGrantScope
-  ? never
-  : ImpdGrantScope & { readonly owner: string };
-
-function toImpdGrantScope(scope: BrokerGrantScope): OwnedImpdGrantScope {
-  return { kind: scope.kind, owner: scope.owner, repositories: scope.repositories };
 }
 
 // The data of impd's refusal to remove a grant it does not hold, as against
