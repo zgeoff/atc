@@ -3,6 +3,7 @@ import type { AuthProfileProblem, ResolvedAuthSecret } from '@atc/config';
 import type { AgentID } from '@atc/core';
 import type { AuthProfile, BrokerGrantScope, GatewayAuth } from '@atc/plugin-api';
 import { buildBindingHash } from './build-binding-hash';
+import { parseGitHubRepo } from './parse-github-repo';
 
 export type BoundSecret = Omit<ResolvedAuthSecret, 'repos'> & {
   // set only for a github-app secret, whose grant covers these repos
@@ -19,9 +20,10 @@ export interface AuthBinding {
 
   readonly telemetryHost: string | null;
 
-  // true when a selected profile grants only the session's own repo, so the host's repo decides
-  // the grant
-  readonly takesSessionRepo: boolean;
+  // The part of the host's repo that decides the grants of the selected github-app profiles: the
+  // whole repo when one grants only the session's repo, the owner when they grant every repo, and
+  // null when none is selected
+  readonly takesHostRepo: 'repo' | 'owner' | null;
   readonly hash: string;
 }
 
@@ -31,9 +33,8 @@ interface AuthGateway {
   readonly auth: GatewayAuth;
 }
 
-// `repo` is the host's GitHub repo as `owner/name`, or null when its workspace has none. A profile
-// scoped to the session's repo grants nothing without one, and names the repo without its owner,
-// which the installation fixes.
+// `repo` is the host's GitHub repo as `owner/name`, or null when its workspace has none. A
+// github-app profile grants nothing without one, since its scope names the repo's owner.
 export function buildAuthBinding(
   gateway: AuthGateway,
   profiles: ReadonlyMap<string, AuthProfile>,
@@ -60,7 +61,7 @@ export function buildAuthBinding(
       placeholderEnv: gateway.auth.placeholderEnv,
       profileEnv,
       telemetryHost,
-      takesSessionRepo: resolved.some((secret) => secret.repos === 'session'),
+      takesHostRepo: pickHostRepoPart(resolved),
       hash: buildBindingHash({ secrets, profileEnv, telemetryHost }, legacyBrokerPlaceholders),
     },
   };
@@ -73,15 +74,21 @@ function collectBoundSecret(secret: ResolvedAuthSecret, repo: string | null): Bo
     return [bound];
   }
 
-  if (secret.repos === 'all') {
-    return [{ ...bound, scope: { kind: 'github-app', repositories: 'all' } }];
-  }
+  const parsed = repo === null ? null : parseGitHubRepo(repo);
 
-  if (repo === null) {
+  if (parsed === null) {
     return [];
   }
 
-  const name = repo.slice(repo.indexOf('/') + 1);
+  const repositories = secret.repos === 'all' ? 'all' : [parsed.name];
 
-  return [{ ...bound, scope: { kind: 'github-app', repositories: [name] } }];
+  return [{ ...bound, scope: { kind: 'github-app', owner: parsed.owner, repositories } }];
+}
+
+function pickHostRepoPart(secrets: readonly ResolvedAuthSecret[]): AuthBinding['takesHostRepo'] {
+  if (secrets.some((secret) => secret.repos === 'session')) {
+    return 'repo';
+  }
+
+  return secrets.some((secret) => secret.repos === 'all') ? 'owner' : null;
 }

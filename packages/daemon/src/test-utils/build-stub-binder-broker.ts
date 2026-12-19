@@ -207,7 +207,7 @@ export function buildStubBinderBroker(hostPrefix = 'atc-'): StubBinderBroker {
         const call =
           scope === undefined
             ? `createGrant ${hostName} ${secret}`
-            : `createGrant ${hostName} ${secret} ${JSON.stringify(scope.repositories)}`;
+            : `createGrant ${hostName} ${secret} ${scope.owner} ${JSON.stringify(scope.repositories)}`;
 
         return answerCall(call, () => {
           const refusal = findGrantRefusal(hostName, secret);

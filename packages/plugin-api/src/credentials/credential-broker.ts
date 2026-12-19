@@ -50,9 +50,12 @@ export interface BrokerIdentity {
   readonly grantable: readonly string[];
 }
 
-// The repos a grant of a github-app secret covers, by bare name in the installation's account.
+// The repos a grant of a github-app secret covers: the account that owns them, and their bare names
+// inside it, or every repo the App's installation on that account covers. The broker finds the
+// installation from the owner.
 export interface BrokerGrantScope {
   readonly kind: 'github-app';
+  readonly owner: string;
   readonly repositories: 'all' | readonly string[];
 }
 

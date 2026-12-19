@@ -1245,13 +1245,21 @@ test('it stops the unwind at an undo that fails and throws that the spawn may st
 });
 
 test.each([
-  ['another repo', 'acme/gadgets', { message: 'the spawn steps started' }],
-  ['a same-named repo of another owner', 'other/widgets', { message: 'the spawn steps started' }],
-  ['the same repo', 'acme/widgets', { code: 'auth_binding_mismatch' }],
-  ['no workspace source', undefined, { code: 'auth_binding_mismatch' }],
-])(
-  "it gives a sub-session whose github-app profile takes its session's repo its parent's host only for %s",
-  async (_label, repo, refusal) => {
+  ['session', 'another repo', 'acme/gadgets', { message: 'the spawn steps started' }],
+  [
+    'session',
+    'a same-named repo of another owner',
+    'other/widgets',
+    { message: 'the spawn steps started' },
+  ],
+  ['session', 'the same repo', 'acme/widgets', { code: 'auth_binding_mismatch' }],
+  ['session', 'no workspace source', undefined, { code: 'auth_binding_mismatch' }],
+  ['all', 'a repo of another owner', 'other/widgets', { message: 'the spawn steps started' }],
+  ['all', 'another repo of the same owner', 'acme/gadgets', { code: 'auth_binding_mismatch' }],
+  ['all', 'no workspace source', undefined, { code: 'auth_binding_mismatch' }],
+] as const)(
+  "it gives a sub-session whose github-app profile's repos is %s its parent's host only for %s",
+  async (repos, _label, repo, refusal) => {
     const provider = buildStubMemoryProvider({
       kind: 'remote-vm',
       remote: true,
@@ -1279,7 +1287,7 @@ test.each([
               name: 'github-build',
               secret: 'gh-build',
               kind: 'github-app',
-              repos: 'session',
+              repos,
               env: {},
               dependencies: [],
             } as const,

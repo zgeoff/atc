@@ -10,6 +10,7 @@ import { AtcError } from '@atcx/contract/light';
 import { pick } from '@zgeoff/std';
 import type { AuthSetup } from '../auth/create-auth-setup';
 import { findHostRepo } from '../auth/find-host-repo';
+import { isSameHostRepo } from '../auth/is-same-host-repo';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
 import { buildHarnessEnv } from './build-harness-env';
 import type { HarnessFates } from './create-harness-fates';
@@ -418,10 +419,10 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
       const auth = authSetup.resolveHarnessAuth(adapter, provider, target, repo);
 
       // A host's grants cover the repo of the session that readied it, so a child whose auth takes
-      // its session's repo shares the host only when its repo is the host's.
+      // the host's repo, or its owner, shares the host only when that part of its repo matches.
       const hostKey =
         hostOwner === undefined ||
-        (auth?.kind === 'broker' && auth.binding.takesSessionRepo && hostRepo !== repo)
+        (auth?.kind === 'broker' && !isSameHostRepo(auth.binding.takesHostRepo, hostRepo, repo))
           ? id
           : hostOwner.hostKey;
 

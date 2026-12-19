@@ -29,7 +29,42 @@ test('it mints an installation token for the repos a request names, at the upstr
     body: {
       token: 'ghs_stub',
       expires_at: expect.any(String),
-      repositories: [{ name: 'widgets', id: 1 }],
+      repositories: [{ name: 'widgets', full_name: 'acme/widgets', id: 1 }],
+    },
+  });
+});
+
+test('it answers the App a key signs for', async () => {
+  const ctx = await setupTest();
+  const response = await fetch(`${ctx.origin}/app`, { tls: { ca: ctx.ca } });
+
+  expect({ status: response.status, body: await response.json() }).toStrictEqual({
+    status: 200,
+    body: { id: 1, slug: 'atc-stub' },
+  });
+});
+
+test('it mints a token for the repos of the account whose installation was looked up', async () => {
+  const ctx = await setupTest();
+
+  await fetch(`${ctx.origin}/users/acme/installation`, { tls: { ca: ctx.ca } });
+
+  const installation = await fetch(`${ctx.origin}/users/sursatech/installation`, {
+    tls: { ca: ctx.ca },
+  });
+
+  const response = await fetch(`${ctx.origin}/app/installations/2/access_tokens`, {
+    method: 'POST',
+    body: JSON.stringify({ repositories: ['bun-pty'] }),
+    tls: { ca: ctx.ca },
+  });
+
+  expect({ installation: await installation.json(), token: await response.json() }).toStrictEqual({
+    installation: { id: 2, account: { login: 'sursatech' } },
+    token: {
+      token: 'ghs_stub',
+      expires_at: expect.any(String),
+      repositories: [{ name: 'bun-pty', full_name: 'sursatech/bun-pty', id: 1 }],
     },
   });
 });

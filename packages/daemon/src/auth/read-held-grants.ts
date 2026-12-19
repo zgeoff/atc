@@ -7,7 +7,7 @@ import { isScopedBinding } from './is-scoped-binding';
 export async function readHeldGrants(
   host: CredentialBroker,
   hostName: string,
-  binding: Pick<AuthBinding, 'secrets' | 'takesSessionRepo'>,
+  binding: Pick<AuthBinding, 'secrets' | 'takesHostRepo'>,
 ): Promise<readonly BrokerGrant[]> {
   if (isScopedBinding(binding)) {
     return host.readGrantDetails(hostName);

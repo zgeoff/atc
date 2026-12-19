@@ -8957,7 +8957,7 @@ test('it takes back, as it starts, a spawn a stopped daemon left provisioning', 
       placeholderEnv: {},
       profileEnv: {},
       telemetryHost: null,
-      takesSessionRepo: false,
+      takesHostRepo: null,
       hash: 'h1',
     },
   });
@@ -10135,7 +10135,7 @@ test.each([
             secret: 'gh-build',
             kind: 'github-app',
             rules: [],
-            scope: { kind: 'github-app', repositories },
+            scope: { kind: 'github-app', owner: 'acme', repositories },
           },
         ],
         hash: 'h1',
@@ -10149,7 +10149,7 @@ test.each([
     expect(grants).toStrictEqual([
       expect.objectContaining({
         secret: 'gh-build',
-        scope: { kind: 'github-app', repositories },
+        scope: { kind: 'github-app', owner: 'acme', repositories },
         filter: null,
       }),
     ]);
@@ -10199,7 +10199,7 @@ test('it grants a github-app secret again on a rebind to the held scope when the
           secret: 'gh-build',
           kind: 'github-app',
           rules: [],
-          scope: { kind: 'github-app', repositories: ['widgets'] },
+          scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
         },
       ],
       hash: 'h1',
@@ -10208,12 +10208,12 @@ test('it grants a github-app secret again on a rebind to the held scope when the
 
   await binder.updateReady(toSessionID('s1'), attemptID);
 
-  await impd.client.grants.add({
+  await broker.createGrant(
     name,
-    secret: 'gh-build',
-    scope: { kind: 'github-app', repositories: ['widgets'] },
-    filter: { methods: ['GET'] },
-  });
+    'gh-build',
+    { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
+    { methods: ['GET'] },
+  );
 
   await binder.updateBinding(
     broker,
@@ -10225,7 +10225,7 @@ test('it grants a github-app secret again on a rebind to the held scope when the
           secret: 'gh-build',
           kind: 'github-app',
           rules: [],
-          scope: { kind: 'github-app', repositories: ['widgets'] },
+          scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
         },
       ],
       hash: 'h2',
@@ -10237,7 +10237,7 @@ test('it grants a github-app secret again on a rebind to the held scope when the
   expect(grants).toStrictEqual([
     expect.objectContaining({
       secret: 'gh-build',
-      scope: { kind: 'github-app', repositories: ['widgets'] },
+      scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
       filter: null,
     }),
   ]);
@@ -10293,7 +10293,7 @@ test('it puts back the scope and filter the imp held when a rebind that granted 
           secret: 'gh-build',
           kind: 'github-app',
           rules: [],
-          scope: { kind: 'github-app', repositories: 'all' },
+          scope: { kind: 'github-app', owner: 'acme', repositories: 'all' },
         },
       ],
       hash: 'h1',
@@ -10302,12 +10302,12 @@ test('it puts back the scope and filter the imp held when a rebind that granted 
 
   await binder.updateReady(toSessionID('s1'), attemptID);
 
-  await impd.client.grants.add({
+  await broker.createGrant(
     name,
-    secret: 'gh-build',
-    scope: { kind: 'github-app', repositories: ['widgets'] },
-    filter: { methods: ['GET'] },
-  });
+    'gh-build',
+    { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
+    { methods: ['GET'] },
+  );
 
   impd.fail(
     'grants/add',
@@ -10326,7 +10326,7 @@ test('it puts back the scope and filter the imp held when a rebind that granted 
             secret: 'gh-build',
             kind: 'github-app',
             rules: [],
-            scope: { kind: 'github-app', repositories: ['gadgets'] },
+            scope: { kind: 'github-app', owner: 'acme', repositories: ['gadgets'] },
           },
           {
             secret: 'glm',
@@ -10344,7 +10344,7 @@ test('it puts back the scope and filter the imp held when a rebind that granted 
   expect(grants).toStrictEqual([
     expect.objectContaining({
       secret: 'gh-build',
-      scope: { kind: 'github-app', repositories: ['widgets'] },
+      scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
       filter: { methods: ['GET'] },
     }),
   ]);
@@ -10396,7 +10396,7 @@ test.each([
           secret: 'gh-build',
           kind: 'github-app',
           rules: [],
-          scope: { kind: 'github-app', repositories: ['widgets'] },
+          scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
         },
       ],
       hash: 'h1',
@@ -10417,7 +10417,7 @@ test.each([
           secret: 'gh-build',
           kind: 'github-app',
           rules: [],
-          scope: { kind: 'github-app', repositories },
+          scope: { kind: 'github-app', owner: 'acme', repositories },
         },
       ],
       hash: 'h2',
@@ -10434,7 +10434,7 @@ test.each([
     grants: [
       expect.objectContaining({
         secret: 'gh-build',
-        scope: { kind: 'github-app', repositories },
+        scope: { kind: 'github-app', owner: 'acme', repositories },
         filter: null,
       }),
     ],

@@ -6,6 +6,7 @@ const NAMES_SCHEMA = z.array(z.string());
 
 const SCOPE_SCHEMA = z.object({
   kind: z.literal('github-app'),
+  owner: z.string(),
   repositories: z.union([z.literal('all'), NAMES_SCHEMA]),
 });
 

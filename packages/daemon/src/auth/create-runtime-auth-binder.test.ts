@@ -52,7 +52,7 @@ async function setupTest() {
             secret: 'gh-build',
             kind: 'github-app',
             rules: [],
-            scope: { kind: 'github-app', repositories },
+            scope: { kind: 'github-app', owner: 'acme', repositories },
           },
         ],
         hash: 'h1',
@@ -3776,7 +3776,7 @@ test("it grants a github-app secret scoped to the binding's repo when it provisi
           secret: 'gh-build',
           kind: 'github-app',
           rules: [],
-          scope: { kind: 'github-app', repositories: ['widgets'] },
+          scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
         },
       ],
       hash: 'h1',
@@ -3795,13 +3795,13 @@ test("it grants a github-app secret scoped to the binding's repo when it provisi
     'readHost atc-s1',
     'createHost atc-s1',
     'readGrants atc-s1',
-    'createGrant atc-s1 gh-build ["widgets"]',
+    'createGrant atc-s1 gh-build acme ["widgets"]',
   ]);
 
   expect(grants).toStrictEqual([
     {
       secret: 'gh-build',
-      scope: { kind: 'github-app', repositories: ['widgets'] },
+      scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
       filter: null,
     },
   ]);
@@ -3832,7 +3832,7 @@ test('it refuses to provision a host for a github-app secret on a broker without
             secret: 'gh-read',
             kind: 'github-app',
             rules: [],
-            scope: { kind: 'github-app', repositories: 'all' },
+            scope: { kind: 'github-app', owner: 'acme', repositories: 'all' },
           },
         ],
         hash: 'h1',
@@ -3863,7 +3863,7 @@ test('it grants nothing again on a rebind whose scope the host already holds', a
           secret: 'gh-build',
           kind: 'github-app',
           rules: [],
-          scope: { kind: 'github-app', repositories: ['widgets'] },
+          scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
         },
       ],
       hash: 'h2',
@@ -3888,7 +3888,7 @@ test('it grants a github-app secret again on a rebind that changes its scope', a
           secret: 'gh-build',
           kind: 'github-app',
           rules: [],
-          scope: { kind: 'github-app', repositories: 'all' },
+          scope: { kind: 'github-app', owner: 'acme', repositories: 'all' },
         },
       ],
       hash: 'h2',
@@ -3899,10 +3899,51 @@ test('it grants a github-app secret again on a rebind that changes its scope', a
 
   const grants = await ctx.host.readGrantDetails('atc-s1');
 
-  expect(calls).toStrictEqual(['createGrant atc-s1 gh-build "all"']);
+  expect(calls).toStrictEqual(['createGrant atc-s1 gh-build acme "all"']);
 
   expect(grants).toStrictEqual([
-    { secret: 'gh-build', scope: { kind: 'github-app', repositories: 'all' }, filter: null },
+    {
+      secret: 'gh-build',
+      scope: { kind: 'github-app', owner: 'acme', repositories: 'all' },
+      filter: null,
+    },
+  ]);
+});
+
+test('it grants a github-app secret again on a rebind that changes only its owner', async () => {
+  const ctx = await setupTest();
+
+  await ctx.createScopedHost(['widgets']);
+
+  await ctx.binder.updateBinding(
+    ctx.host,
+    toSessionID('s1'),
+    buildMockAuthBinding({
+      profiles: ['github-build'],
+      secrets: [
+        {
+          secret: 'gh-build',
+          kind: 'github-app',
+          rules: [],
+          scope: { kind: 'github-app', owner: 'sursatech', repositories: ['widgets'] },
+        },
+      ],
+      hash: 'h2',
+    }),
+  );
+
+  const calls = ctx.host.calls.filter((call) => call.startsWith('createGrant'));
+
+  const grants = await ctx.host.readGrantDetails('atc-s1');
+
+  expect(calls).toStrictEqual(['createGrant atc-s1 gh-build sursatech ["widgets"]']);
+
+  expect(grants).toStrictEqual([
+    {
+      secret: 'gh-build',
+      scope: { kind: 'github-app', owner: 'sursatech', repositories: ['widgets'] },
+      filter: null,
+    },
   ]);
 });
 
@@ -3923,7 +3964,7 @@ test('it grants a github-app secret again on a rebind when the held grant carrie
           secret: 'gh-build',
           kind: 'github-app',
           rules: [],
-          scope: { kind: 'github-app', repositories: ['widgets'] },
+          scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
         },
       ],
       hash: 'h2',
@@ -3935,38 +3976,41 @@ test('it grants a github-app secret again on a rebind when the held grant carrie
   expect(grants).toStrictEqual([
     {
       secret: 'gh-build',
-      scope: { kind: 'github-app', repositories: ['widgets'] },
+      scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
       filter: null,
     },
   ]);
 });
 
-test('it refuses to provision a host for a session-scoped github-app profile on a broker without grant scopes, even when the workspace gave it no repo', async () => {
-  const ctx = await setupTest();
+test.each([['repo'], ['owner']] as const)(
+  "it refuses to provision a host for a github-app profile taking the host repo's %s on a broker without grant scopes, even when the workspace gave it no repo",
+  async (takesHostRepo) => {
+    const ctx = await setupTest();
 
-  ctx.host.setGrantScopes(false);
+    ctx.host.setGrantScopes(false);
 
-  const failure = await ctx.binder
-    .createBinding(ctx.host, {
-      hostKey: toSessionID('s1'),
-      target: 'box',
-      targetIdentity: 'remote-vm:test',
-      binding: buildMockAuthBinding({
-        profiles: ['github-build'],
-        secrets: [],
-        takesSessionRepo: true,
-        hash: 'h1',
-      }),
-    })
-    .catch((error: unknown) => error);
+    const failure = await ctx.binder
+      .createBinding(ctx.host, {
+        hostKey: toSessionID('s1'),
+        target: 'box',
+        targetIdentity: 'remote-vm:test',
+        binding: buildMockAuthBinding({
+          profiles: ['github-build'],
+          secrets: [],
+          takesHostRepo,
+          hash: 'h1',
+        }),
+      })
+      .catch((error: unknown) => error);
 
-  expect(failure).toMatchObject({
-    code: 'host_unavailable',
-    message: expect.stringContaining('lacks the grantScopes feature'),
-  });
+    expect(failure).toMatchObject({
+      code: 'host_unavailable',
+      message: expect.stringContaining('lacks the grantScopes feature'),
+    });
 
-  expect(ctx.host.collectHostNames()).toStrictEqual([]);
-});
+    expect(ctx.host.collectHostNames()).toStrictEqual([]);
+  },
+);
 
 test('it rebinds a host bound to no github-app secret on a broker without grant scopes', async () => {
   const ctx = await setupTest();
@@ -4019,7 +4063,12 @@ test('it refuses a launch on a host that holds a github-app grant under another 
   const ctx = await setupTest();
 
   await ctx.createScopedHost(['widgets']);
-  await ctx.host.createGrant('atc-s1', 'gh-build', { kind: 'github-app', repositories: 'all' });
+
+  await ctx.host.createGrant('atc-s1', 'gh-build', {
+    kind: 'github-app',
+    owner: 'acme',
+    repositories: 'all',
+  });
 
   const verified = ctx.binder.verifyBinding(
     ctx.host,
@@ -4031,7 +4080,7 @@ test('it refuses a launch on a host that holds a github-app grant under another 
           secret: 'gh-build',
           kind: 'github-app',
           rules: [],
-          scope: { kind: 'github-app', repositories: ['widgets'] },
+          scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
         },
       ],
       hash: 'h1',
@@ -4073,7 +4122,7 @@ test('it puts back the scope of a github-app grant a failed rebind widened', asy
             secret: 'gh-build',
             kind: 'github-app',
             rules: [],
-            scope: { kind: 'github-app', repositories: 'all' },
+            scope: { kind: 'github-app', owner: 'acme', repositories: 'all' },
           },
           { secret: 'zeta', kind: 'custom', rules: [] },
         ],
@@ -4087,7 +4136,7 @@ test('it puts back the scope of a github-app grant a failed rebind widened', asy
   expect(grants).toStrictEqual([
     {
       secret: 'gh-build',
-      scope: { kind: 'github-app', repositories: ['widgets'] },
+      scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
       filter: null,
     },
   ]);
@@ -4111,7 +4160,7 @@ test('it refuses a launch on a github-app host whose broker lost grant scopes, r
             secret: 'gh-build',
             kind: 'github-app',
             rules: [],
-            scope: { kind: 'github-app', repositories: ['widgets'] },
+            scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
           },
         ],
         hash: 'h1',
@@ -4135,6 +4184,7 @@ test('it leaves a github-app grant a failed rebind kept at the scope the host he
 
   await ctx.host.createGrant('atc-s1', 'gh-build', {
     kind: 'github-app',
+    owner: 'acme',
     repositories: ['widgets'],
   });
 
@@ -4162,7 +4212,7 @@ test('it leaves a github-app grant a failed rebind kept at the scope the host he
             secret: 'gh-build',
             kind: 'github-app',
             rules: [],
-            scope: { kind: 'github-app', repositories: ['widgets'] },
+            scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
           },
           { secret: 'zeta', kind: 'custom', rules: [] },
         ],
@@ -4176,7 +4226,7 @@ test('it leaves a github-app grant a failed rebind kept at the scope the host he
   expect(grants).toStrictEqual([
     {
       secret: 'gh-build',
-      scope: { kind: 'github-app', repositories: ['widgets'] },
+      scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
       filter: null,
     },
   ]);

@@ -16,7 +16,7 @@ export function buildMockAuthBinding(
       placeholderEnv: {},
       profileEnv: {},
       telemetryHost: null,
-      takesSessionRepo: false,
+      takesHostRepo: null,
       hash: faker.string.hexadecimal({ length: 64, casing: 'lower', prefix: '' }),
     },
     overrides,

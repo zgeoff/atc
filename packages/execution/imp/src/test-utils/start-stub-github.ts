@@ -14,19 +14,41 @@ interface StubGitHub {
   readonly privateKey: string;
 }
 
-const TOKEN_PATH = /^\/app\/installations\/\d+\/access_tokens$/u;
+const TOKEN_PATH = /^\/app\/installations\/(?<id>\d+)\/access_tokens$/u;
+const INSTALLATION_PATH = /^\/users\/(?<owner>[^/]+)\/installation$/u;
 const TOKEN_LIFETIME_MS = 60 * 60_000;
 
-// GitHub's installation token endpoint, minting a token for the repos each request names.
+// GitHub's App endpoint, which proves a key; an installation on each user account asked for; and the
+// installation token endpoint, minting a token for the repos each request names in the account of
+// that installation.
 export async function startStubGitHub(): Promise<StubGitHub> {
   const certificate = await createTestCertificate('localhost');
+
+  const owners: string[] = [];
 
   const server = Bun.serve({
     hostname: 'localhost',
     port: 0,
     tls: { cert: certificate.cert, key: certificate.key },
     fetch: async (request) => {
-      if (request.method !== 'POST' || !TOKEN_PATH.test(new URL(request.url).pathname)) {
+      const path = new URL(request.url).pathname;
+
+      if (request.method === 'GET' && path === '/app') {
+        return Response.json({ id: 1, slug: 'atc-stub' });
+      }
+
+      const owner = INSTALLATION_PATH.exec(path)?.groups?.['owner'];
+
+      if (request.method === 'GET' && owner !== undefined) {
+        const known = owners.indexOf(owner);
+        const index = known === -1 ? owners.push(owner) - 1 : known;
+
+        return Response.json({ id: index + 1, account: { login: owner } });
+      }
+
+      const installationID = TOKEN_PATH.exec(path)?.groups?.['id'];
+
+      if (request.method !== 'POST' || installationID === undefined) {
         return Response.json({ message: 'Not Found' }, { status: 404 });
       }
 
@@ -37,13 +59,21 @@ export async function startStubGitHub(): Promise<StubGitHub> {
       const repositories: readonly unknown[] | null =
         isRecord(body) && Array.isArray(body['repositories']) ? body['repositories'] : null;
 
+      const account = owners[Number(installationID) - 1] ?? 'acme';
+
       return Response.json(
         {
           token: 'ghs_stub',
           expires_at: new Date(Date.now() + TOKEN_LIFETIME_MS).toISOString(),
           ...(repositories === null
             ? {}
-            : { repositories: repositories.map((name, index) => ({ name, id: index + 1 })) }),
+            : {
+                repositories: repositories.map((name, index) => ({
+                  name,
+                  full_name: `${account}/${String(name)}`,
+                  id: index + 1,
+                })),
+              }),
         },
         { status: 201 },
       );
