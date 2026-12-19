@@ -2,14 +2,15 @@
 
 ## [10.0.0-rc.3](https://github.com/zgeoff/atc/compare/@zgeoff/atc@10.0.0-rc.2...@zgeoff/atc@10.0.0-rc.3) (2026-12-19)
 
-
 ### ⚠ BREAKING CHANGES
 
-* **daemon:** atc sends the owner in a github-app grant's scope, which needs an impd that takes it.
+- **daemon:** atc sends the owner in a github-app grant's scope, which needs an impd that takes it.
 
 ### Features
 
-* **daemon:** name the repo owner in github-app grants ([#1641](https://github.com/zgeoff/atc/issues/1641)) ([0a26b8d](https://github.com/zgeoff/atc/commit/0a26b8d609aaa9a553a1a213d4d25368d19b91ef))
+- **daemon:** name the repo owner in github-app grants
+  ([#1641](https://github.com/zgeoff/atc/issues/1641))
+  ([0a26b8d](https://github.com/zgeoff/atc/commit/0a26b8d609aaa9a553a1a213d4d25368d19b91ef))
 
 ## [10.0.0-rc.2](https://github.com/zgeoff/atc/compare/@zgeoff/atc@10.0.0-rc.1...@zgeoff/atc@10.0.0-rc.2) (2026-12-16)
 
