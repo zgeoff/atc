@@ -54,13 +54,14 @@ A guest holds one scope per secret. A sub-session with a `session` profile joins
 only when its repo, owner included, is the guest's repo. A sub-session with an `all` profile joins
 only when its repo's owner is the owner of the guest's repo. Otherwise the sub-session takes a guest
 of its own. A sub-session spawned with no workspace source takes the repo of its parent's guest and
-joins it. A rebind grants a secret again when the held scope differs in owner or in repos.
+joins it. A rebind compares the owner as well as the repos, as [rebinds](#rebinding-a-guest) say.
 
 Before the daemon provisions, verifies or rebinds a binding that selects a `github-app` profile, it
 requires the broker's `grantScopes` feature, even when the binding carries no scope because the
 workspace has no GitHub repo. An impd without it drops a grant's scope unread and grants every repo
 of the installation, so the launch fails with `host_unavailable`, naming the feature. Each scoped
-grant goes with an empty filter, which clears a filter an earlier grant left. See the
+grant that provisioning or a rebind makes goes with an empty filter, which clears a filter an
+earlier grant left. Only a rollback grants a filter back. See the
 [brokered credentials guide](../../guides/configuration/brokered-credentials.md) for a `github-app`
 profile's config.
 

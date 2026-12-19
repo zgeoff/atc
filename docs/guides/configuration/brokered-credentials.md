@@ -23,11 +23,12 @@ updates grants.
    [Brokered gateways](./brokered-gateways.md),
    [Claude subscription on imps](./claude-subscription.md), or
    [Codex subscription on imps](./codex-subscription.md).
-4. Restart the daemon and start a new session with that agent on the imp target. Try a request to
-   the service from the session to check that the grant works. If the target disappears after you
-   add a profile, check the daemon log for invalid secret or header names across all profiles, even
-   ones your agent never selects. If launch fails after you select the target, check that its token
-   can grant the named secrets and that your profiles match the rules in impd.
+4. [Reload the daemon](./agents.md#reloading-without-a-restart), and start a new session with that
+   agent on the imp target. Try a request to the service from the session to check that the grant
+   works. If the target disappears after you add a profile, check the daemon log for invalid secret
+   or header names across all profiles, even ones your agent never selects. If launch fails after
+   you select the target, check that its token can grant the named secrets and that your profiles
+   match the rules in impd.
 
 ## Select a model credential for pi
 
