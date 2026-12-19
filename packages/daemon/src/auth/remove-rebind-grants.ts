@@ -53,11 +53,17 @@ export async function removeRebindGrants(
       grant.preexisting &&
       (grant.phase === 'granting' || grant.phase === 'granted')
     ) {
-      // A restore the broker refuses runs again in the next rebind's cleanup, and the failed rebind
-      // blocks every launch until then.
-      await host
+      // When the broker refuses the restore, such as for a github-app grant its upgrade left with no
+      // scope, the attempt's grant comes off, so the guest never keeps access the rebind added. The
+      // failed rebind blocks every launch until the next rebind grants it again.
+      const restored = await host
         .createGrant(hostName, grant.secret, held.scope ?? undefined, held.filter ?? undefined)
-        .catch(() => {});
+        .then(() => true)
+        .catch(() => false);
+
+      if (!restored) {
+        await tryRevokeGrant(host, hostName, grant.secret);
+      }
     }
   }
 }

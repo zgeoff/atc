@@ -28,7 +28,7 @@ test.each([
   ['every repo', { kind: 'github-app', owner: 'acme', repositories: 'all' }, null],
   [
     'the same-named repo of another owner',
-    { kind: 'github-app', owner: 'sursatech', repositories: ['widgets'] },
+    { kind: 'github-app', owner: 'gizmo-co', repositories: ['widgets'] },
     null,
   ],
   ['no scope', null, null],

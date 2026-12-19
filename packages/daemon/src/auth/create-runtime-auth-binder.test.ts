@@ -3925,7 +3925,7 @@ test('it grants a github-app secret again on a rebind that changes only its owne
           secret: 'gh-build',
           kind: 'github-app',
           rules: [],
-          scope: { kind: 'github-app', owner: 'sursatech', repositories: ['widgets'] },
+          scope: { kind: 'github-app', owner: 'gizmo-co', repositories: ['widgets'] },
         },
       ],
       hash: 'h2',
@@ -3936,12 +3936,12 @@ test('it grants a github-app secret again on a rebind that changes only its owne
 
   const grants = await ctx.host.readGrantDetails('atc-s1');
 
-  expect(calls).toStrictEqual(['createGrant atc-s1 gh-build sursatech ["widgets"]']);
+  expect(calls).toStrictEqual(['createGrant atc-s1 gh-build gizmo-co ["widgets"]']);
 
   expect(grants).toStrictEqual([
     {
       secret: 'gh-build',
-      scope: { kind: 'github-app', owner: 'sursatech', repositories: ['widgets'] },
+      scope: { kind: 'github-app', owner: 'gizmo-co', repositories: ['widgets'] },
       filter: null,
     },
   ]);
@@ -4140,6 +4140,51 @@ test('it puts back the scope of a github-app grant a failed rebind widened', asy
       filter: null,
     },
   ]);
+});
+
+test('it takes off a github-app grant a failed rebind replaced when the broker refuses the scope the host held', async () => {
+  const ctx = await setupTest();
+
+  await ctx.createScopedHost(['widgets']);
+
+  ctx.host.clearGrantScope('atc-s1', 'gh-build');
+
+  ctx.host.setIdentity({
+    name: 'atc-runtime',
+    scope: 'manage',
+    hosts: ['atc-*'],
+    grantable: ['gh-build', 'zeta'],
+  });
+
+  // Recreated after the token was made, so the token's list no longer covers it and the VM host
+  // refuses its grant.
+  ctx.host.createSecret('zeta', 'custom', []);
+  ctx.host.removeSecret('zeta');
+  ctx.host.createSecret('zeta', 'custom', []);
+
+  await ctx.binder
+    .updateBinding(
+      ctx.host,
+      toSessionID('s1'),
+      buildMockAuthBinding({
+        profiles: ['github-build', 'zeta'],
+        secrets: [
+          {
+            secret: 'gh-build',
+            kind: 'github-app',
+            rules: [],
+            scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
+          },
+          { secret: 'zeta', kind: 'custom', rules: [] },
+        ],
+        hash: 'h2',
+      }),
+    )
+    .catch(() => null);
+
+  const grants = await ctx.host.readGrantDetails('atc-s1');
+
+  expect(grants).toStrictEqual([]);
 });
 
 test('it refuses a launch on a github-app host whose broker lost grant scopes, reading no grant details', async () => {

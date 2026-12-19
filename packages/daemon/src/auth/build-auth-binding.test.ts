@@ -500,20 +500,20 @@ test('it binds the host of the profile that turns telemetry on, under a hash apa
 test.each([
   [
     'session',
-    'sursatech/bun-pty',
-    [{ kind: 'github-app', owner: 'sursatech', repositories: ['bun-pty'] }],
+    'gizmo-co/gadgets',
+    [{ kind: 'github-app', owner: 'gizmo-co', repositories: ['gadgets'] }],
     'repo',
   ],
   [
     'all',
-    'sursatech/bun-pty',
-    [{ kind: 'github-app', owner: 'sursatech', repositories: 'all' }],
+    'gizmo-co/gadgets',
+    [{ kind: 'github-app', owner: 'gizmo-co', repositories: 'all' }],
     'owner',
   ],
   ['session', null, [], 'repo'],
   ['all', null, [], 'owner'],
-  ['session', 'sursatech/bun-pty/extra', [], 'repo'],
-  ['all', 'bun-pty', [], 'owner'],
+  ['session', 'gizmo-co/gadgets/extra', [], 'repo'],
+  ['all', 'gadgets', [], 'owner'],
 ] as const)(
   'it binds a github-app profile whose repos is %s, for a host of repo %p, under the scopes %j',
   (repos, repo, scopes, takesHostRepo) => {

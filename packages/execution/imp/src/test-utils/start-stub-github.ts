@@ -18,9 +18,6 @@ const TOKEN_PATH = /^\/app\/installations\/(?<id>\d+)\/access_tokens$/u;
 const INSTALLATION_PATH = /^\/users\/(?<owner>[^/]+)\/installation$/u;
 const TOKEN_LIFETIME_MS = 60 * 60_000;
 
-// GitHub's App endpoint, which proves a key; an installation on each user account asked for; and the
-// installation token endpoint, minting a token for the repos each request names in the account of
-// that installation.
 export async function startStubGitHub(): Promise<StubGitHub> {
   const certificate = await createTestCertificate('localhost');
 
@@ -59,7 +56,11 @@ export async function startStubGitHub(): Promise<StubGitHub> {
       const repositories: readonly unknown[] | null =
         isRecord(body) && Array.isArray(body['repositories']) ? body['repositories'] : null;
 
-      const account = owners[Number(installationID) - 1] ?? 'acme';
+      const account = owners[Number(installationID) - 1];
+
+      if (account === undefined) {
+        return Response.json({ message: 'Not Found' }, { status: 404 });
+      }
 
       return Response.json(
         {

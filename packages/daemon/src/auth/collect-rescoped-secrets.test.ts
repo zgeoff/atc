@@ -8,7 +8,7 @@ test.each([
   ['another repo', { owner: 'acme', repositories: ['gears'] }, ['widgets'], ['gh-build']],
   [
     'the same-named repo of another owner',
-    { owner: 'sursatech', repositories: ['widgets'] },
+    { owner: 'gizmo-co', repositories: ['widgets'] },
     ['widgets'],
     ['gh-build'],
   ],

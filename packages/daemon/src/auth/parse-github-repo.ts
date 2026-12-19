@@ -1,6 +1,12 @@
-const REPO_PATTERN = /^(?<owner>[^/\s]+)\/(?<name>[^/\s]+)$/u;
+// The login rule the credential broker checks a grant's owner against, so atc skips a grant
+// the broker would refuse
+const REPO_PATTERN =
+  /^(?<owner>[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*(?:_[A-Za-z0-9]+)?)\/(?<name>[A-Za-z0-9._-]+)$/u;
 
-// The owner and the bare name of a repo given as `owner/name`, or null for any other form.
+const MAX_OWNER_LENGTH = 39;
+
+// GitHub reads a login in any case, so the owner is lower-cased: two remotes of one account then
+// share a guest and a binding.
 export function parseGitHubRepo(
   repo: string,
 ): { readonly owner: string; readonly name: string } | null {
@@ -8,5 +14,9 @@ export function parseGitHubRepo(
   const owner = groups?.['owner'];
   const name = groups?.['name'];
 
-  return owner === undefined || name === undefined ? null : { owner, name };
+  if (owner === undefined || name === undefined || owner.length > MAX_OWNER_LENGTH) {
+    return null;
+  }
+
+  return { owner: owner.toLowerCase(), name };
 }
