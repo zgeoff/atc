@@ -22,6 +22,7 @@ test.each([
   ['acme--co/widgets'],
   ['-acme/widgets'],
   [`${'a'.repeat(40)}/widgets`],
+  [`acme/${'w'.repeat(101)}`],
 ])('it parses no repo from %p', (repo) => {
   expect(parseGitHubRepo(repo)).toBeNull();
 });

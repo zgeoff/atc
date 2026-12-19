@@ -15,6 +15,6 @@ test.each([
 ] as const)(
   'it says a binding taking %p of host repo %p shares it with repo %p: %p',
   (takesHostRepo, hostRepo, repo, isSame) => {
-    expect(isSameHostRepo(takesHostRepo, hostRepo, repo)).toBe(isSame);
+    expect(isSameHostRepo(takesHostRepo, hostRepo, repo)).toStrictEqual(isSame);
   },
 );
