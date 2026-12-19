@@ -895,7 +895,11 @@ test.each([
 
     const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
 
-    await port.createGrant('atc-s1', 'gh-build', { kind: 'github-app', repositories });
+    await port.createGrant('atc-s1', 'gh-build', {
+      kind: 'github-app',
+      owner: 'acme',
+      repositories,
+    });
 
     expect(
       ctx.calls().map((call) => ({ procedure: call.procedure, input: call.input })),
@@ -905,7 +909,7 @@ test.each([
         input: {
           name: 'atc-s1',
           secret: 'gh-build',
-          scope: { kind: 'github-app', repositories },
+          scope: { kind: 'github-app', owner: 'acme', repositories },
           filter: null,
         },
       },
@@ -923,7 +927,7 @@ test("it reads each grant's scope and filter", async () => {
         {
           secret: 'gh-build',
           filter: { methods: ['GET'] },
-          scope: { kind: 'github-app', repositories: ['widgets'] },
+          scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
         },
         { secret: 'glm', filter: null, scope: null },
       ],
@@ -937,7 +941,7 @@ test("it reads each grant's scope and filter", async () => {
   expect(grants).toStrictEqual([
     {
       secret: 'gh-build',
-      scope: { kind: 'github-app', repositories: ['widgets'] },
+      scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
       filter: { methods: ['GET'] },
     },
     { secret: 'glm', scope: null, filter: null },

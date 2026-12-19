@@ -20,6 +20,9 @@ export interface StubBinderBroker extends CredentialBroker {
 
   // Adds a filter to a grant the host holds, as a grant made outside atc can carry.
   readonly updateGrantFilter: (hostName: string, secret: string) => void;
+
+  // Clears a grant's scope, as the broker's upgrade does to a github-app grant that names no owner.
+  readonly clearGrantScope: (hostName: string, secret: string) => void;
   readonly setIdentity: (identity: BrokerIdentity) => void;
   readonly createSecret: (
     name: string,
@@ -207,13 +210,20 @@ export function buildStubBinderBroker(hostPrefix = 'atc-'): StubBinderBroker {
         const call =
           scope === undefined
             ? `createGrant ${hostName} ${secret}`
-            : `createGrant ${hostName} ${secret} ${JSON.stringify(scope.repositories)}`;
+            : `createGrant ${hostName} ${secret} ${scope.owner} ${JSON.stringify(scope.repositories)}`;
 
         return answerCall(call, () => {
           const refusal = findGrantRefusal(hostName, secret);
 
           if (refusal !== null) {
             throw refusal;
+          }
+
+          if (scope === undefined && secrets.get(secret)?.kind === 'github-app') {
+            throw new CredentialBrokerError('refused', `a grant of ${secret} needs a scope`, {
+              provider: 'remote-vm',
+              brokerCode: 'BAD_REQUEST',
+            });
           }
 
           hosts
@@ -306,6 +316,15 @@ export function buildStubBinderBroker(hostPrefix = 'atc-'): StubBinderBroker {
       }
 
       hosts.get(hostName)?.grants.set(secret, { ...grant, filter: { methods: ['GET'] } });
+    },
+    clearGrantScope: (hostName, secret) => {
+      const grant = hosts.get(hostName)?.grants.get(secret);
+
+      if (grant === undefined) {
+        throw new Error(`host ${hostName} holds no grant of ${secret}`);
+      }
+
+      hosts.get(hostName)?.grants.set(secret, { ...grant, scope: null });
     },
     setIdentity: (next) => {
       identity = next;

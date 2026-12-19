@@ -101,7 +101,7 @@ test.each([
 test.each([
   [
     { repos: 'widgets' },
-    "authProfiles.gh: repos must be session, for the session's own repo, or all, for every repo the installation covers",
+    "authProfiles.gh: repos must be session, for the session's own repo, or all, for every repo of its owner",
   ],
   [
     { host: 'api.github.com' },

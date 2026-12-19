@@ -191,7 +191,7 @@ test.each([
       kind: 'github-app',
       name: 'gh-build',
       value: github.privateKey,
-      githubApp: { clientId: 'Iv1.stub', installationId: '42' },
+      githubApp: { clientId: 'Iv1.stub' },
     });
 
     const port = createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN });
@@ -205,12 +205,21 @@ test.each([
     });
 
     await broker.createHost('s1');
-    await broker.createGrant('atc-s1', 'gh-build', { kind: 'github-app', repositories });
+
+    await broker.createGrant('atc-s1', 'gh-build', {
+      kind: 'github-app',
+      owner: 'acme',
+      repositories,
+    });
 
     const grants = await broker.readGrantDetails('atc-s1');
 
     expect(grants).toStrictEqual([
-      { secret: 'gh-build', scope: { kind: 'github-app', repositories }, filter: null },
+      {
+        secret: 'gh-build',
+        scope: { kind: 'github-app', owner: 'acme', repositories },
+        filter: null,
+      },
     ]);
   },
 );
@@ -227,7 +236,7 @@ test('it replaces the scope and the filter of a github-app grant an imp holds wh
     kind: 'github-app',
     name: 'gh-build',
     value: github.privateKey,
-    githubApp: { clientId: 'Iv1.stub', installationId: '42' },
+    githubApp: { clientId: 'Iv1.stub' },
   });
 
   const port = createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN });
@@ -242,19 +251,27 @@ test('it replaces the scope and the filter of a github-app grant an imp holds wh
 
   await broker.createHost('s1');
 
-  await impd.client.grants.add({
-    name: 'atc-s1',
-    secret: 'gh-build',
-    scope: { kind: 'github-app', repositories: ['widgets'] },
-    filter: { methods: ['GET'] },
-  });
+  await broker.createGrant(
+    'atc-s1',
+    'gh-build',
+    { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
+    { methods: ['GET'] },
+  );
 
-  await broker.createGrant('atc-s1', 'gh-build', { kind: 'github-app', repositories: 'all' });
+  await broker.createGrant('atc-s1', 'gh-build', {
+    kind: 'github-app',
+    owner: 'acme',
+    repositories: 'all',
+  });
 
   const grants = await broker.readGrantDetails('atc-s1');
 
   expect(grants).toStrictEqual([
-    { secret: 'gh-build', scope: { kind: 'github-app', repositories: 'all' }, filter: null },
+    {
+      secret: 'gh-build',
+      scope: { kind: 'github-app', owner: 'acme', repositories: 'all' },
+      filter: null,
+    },
   ]);
 });
 
@@ -270,7 +287,7 @@ test('it leaves no scoped grant on an imp it destroyed, so an imp made again und
     kind: 'github-app',
     name: 'gh-build',
     value: github.privateKey,
-    githubApp: { clientId: 'Iv1.stub', installationId: '42' },
+    githubApp: { clientId: 'Iv1.stub' },
   });
 
   const port = createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN });
@@ -284,7 +301,13 @@ test('it leaves no scoped grant on an imp it destroyed, so an imp made again und
   });
 
   await broker.createHost('s1');
-  await broker.createGrant('atc-s1', 'gh-build', { kind: 'github-app', repositories: ['widgets'] });
+
+  await broker.createGrant('atc-s1', 'gh-build', {
+    kind: 'github-app',
+    owner: 'acme',
+    repositories: ['widgets'],
+  });
+
   await broker.destroyHost('s1');
   await broker.createHost('s1');
 

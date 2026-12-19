@@ -8,13 +8,13 @@ test('it keeps a held grant whose scope the binding gives unchanged, with no fil
         secret: 'gh-build',
         kind: 'github-app',
         rules: [],
-        scope: { kind: 'github-app', repositories: ['widgets'] },
+        scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
       },
     ],
     [
       {
         secret: 'gh-build',
-        scope: { kind: 'github-app', repositories: ['widgets'] },
+        scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
         filter: null,
       },
     ],
@@ -24,12 +24,17 @@ test('it keeps a held grant whose scope the binding gives unchanged, with no fil
 });
 
 test.each([
-  ['another repo', { kind: 'github-app', repositories: ['gadgets'] }, null],
-  ['every repo', { kind: 'github-app', repositories: 'all' }, null],
+  ['another repo', { kind: 'github-app', owner: 'acme', repositories: ['gadgets'] }, null],
+  ['every repo', { kind: 'github-app', owner: 'acme', repositories: 'all' }, null],
+  [
+    'the same-named repo of another owner',
+    { kind: 'github-app', owner: 'gizmo-co', repositories: ['widgets'] },
+    null,
+  ],
   ['no scope', null, null],
   [
     'the same scope with a filter',
-    { kind: 'github-app', repositories: ['widgets'] },
+    { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
     { methods: ['GET'] },
   ],
 ] as const)(
@@ -39,7 +44,7 @@ test.each([
       secret: 'gh-build',
       kind: 'github-app',
       rules: [],
-      scope: { kind: 'github-app', repositories: ['widgets'] },
+      scope: { kind: 'github-app', owner: 'acme', repositories: ['widgets'] },
     } as const;
 
     const steps = planRebindGrants([secret], [{ secret: 'gh-build', scope, filter }]);
@@ -64,7 +69,7 @@ test('it grants a bound secret the host lacks and revokes a held one the binding
     secret: 'gh-read',
     kind: 'github-app',
     rules: [],
-    scope: { kind: 'github-app', repositories: 'all' },
+    scope: { kind: 'github-app', owner: 'acme', repositories: 'all' },
   } as const;
 
   const steps = planRebindGrants([secret], [{ secret: 'glm', scope: null, filter: null }]);

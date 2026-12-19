@@ -177,7 +177,13 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
               secret,
               ...(scope === undefined
                 ? {}
-                : { scope: { kind: scope.kind, repositories: scope.repositories } }),
+                : {
+                    scope: {
+                      kind: scope.kind,
+                      owner: scope.owner,
+                      repositories: scope.repositories,
+                    },
+                  }),
               filter: filter ?? null,
             };
 

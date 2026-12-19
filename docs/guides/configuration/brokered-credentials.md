@@ -23,11 +23,12 @@ updates grants.
    [Brokered gateways](./brokered-gateways.md),
    [Claude subscription on imps](./claude-subscription.md), or
    [Codex subscription on imps](./codex-subscription.md).
-4. Restart the daemon and start a new session with that agent on the imp target. Try a request to
-   the service from the session to check that the grant works. If the target disappears after you
-   add a profile, check the daemon log for invalid secret or header names across all profiles, even
-   ones your agent never selects. If launch fails after you select the target, check that its token
-   can grant the named secrets and that your profiles match the rules in impd.
+4. [Reload the daemon](./agents.md#reloading-without-a-restart), and start a new session with that
+   agent on the imp target. Try a request to the service from the session to check that the grant
+   works. If the target disappears after you add a profile, check the daemon log for invalid secret
+   or header names across all profiles, even ones your agent never selects. If launch fails after
+   you select the target, check that its token can grant the named secrets and that your profiles
+   match the rules in impd.
 
 ## Select a model credential for pi
 
@@ -56,13 +57,15 @@ updates grants.
    permissions and set each profile's `kind` to `github-app`. Include every secret you plan to use
    in the target token's grantable list.
 2. For a GitHub App role that needs only the workspace repo, keep the default `repos` value of
-   `session`. Choose an installation that covers the workspace's GitHub owner and repo. atc grants
-   access by repo name within that installation. atc skips the grant for a workspace without a
-   GitHub repo. Set `repos` to `all` for a role that needs every repo covered by the installation.
+   `session`. Set `repos` to `all` for a role that needs every repo of the workspace repo's owner
+   that the App's installation covers. atc grants by the owner and name of the workspace's GitHub
+   repo, and impd finds the App's installation on that owner, so one secret serves every account the
+   App is installed on. atc skips the grant for a workspace without a GitHub repo.
 3. Add one GitHub profile beside the model profile in `auth.profiles`. Start the session and check
    access with `gh` or Git over HTTPS. If GitHub returns `403` or `404` for a GitHub App role, check
-   the installation, role permissions and workspace remote. If the launch reports a missing
-   `grantScopes` feature, upgrade impd before using the GitHub App role.
+   that the App is installed on the workspace repo's owner, then the role permissions and the
+   workspace remote. If the launch reports a missing `grantScopes` feature, upgrade impd before
+   using the GitHub App role.
 
 ## Profile variables
 

@@ -53,7 +53,7 @@ test('it plans a binding of the resolved secrets, the placeholders and the base 
       placeholderEnv: { ANTHROPIC_AUTH_TOKEN: 'broker-placeholder' },
       profileEnv: {},
       telemetryHost: null,
-      takesSessionRepo: false,
+      takesHostRepo: null,
       hash: planned.binding.hash,
     },
   });
@@ -344,7 +344,7 @@ test('it hashes the secrets alone when the profiles set no variables', () => {
       placeholderEnv: {},
       profileEnv: {},
       telemetryHost: null,
-      takesSessionRepo: false,
+      takesHostRepo: null,
       hash: planned.binding.hash,
     },
   });
@@ -435,7 +435,7 @@ test('it carries the merged profile variables in the binding', () => {
       placeholderEnv: {},
       profileEnv: { OP_CONNECT_TOKEN: 'broker-placeholder' },
       telemetryHost: null,
-      takesSessionRepo: false,
+      takesHostRepo: null,
       hash: planned.binding.hash,
     },
   });
@@ -498,12 +498,25 @@ test('it binds the host of the profile that turns telemetry on, under a hash apa
 });
 
 test.each([
-  ['session', 'acme/widgets', { kind: 'github-app', repositories: ['widgets'] }],
-  ['all', 'acme/widgets', { kind: 'github-app', repositories: 'all' }],
-  ['all', null, { kind: 'github-app', repositories: 'all' }],
+  [
+    'session',
+    'gizmo-co/gadgets',
+    [{ kind: 'github-app', owner: 'gizmo-co', repositories: ['gadgets'] }],
+    'repo',
+  ],
+  [
+    'all',
+    'gizmo-co/gadgets',
+    [{ kind: 'github-app', owner: 'gizmo-co', repositories: 'all' }],
+    'owner',
+  ],
+  ['session', null, [], 'repo'],
+  ['all', null, [], 'owner'],
+  ['session', 'gizmo-co/gadgets/extra', [], 'repo'],
+  ['all', 'gadgets', [], 'owner'],
 ] as const)(
-  'it scopes the secret of a github-app profile whose repos is %s, for a host of repo %s',
-  (repos, repo, scope) => {
+  'it binds a github-app profile whose repos is %s, for a host of repo %p, under the scopes %j',
+  (repos, repo, scopes, takesHostRepo) => {
     const planned = buildAuthBinding(
       { id: 'claude-build', baseURL: '', auth: { profiles: ['github-build'], placeholderEnv: {} } },
       new Map([
@@ -525,39 +538,20 @@ test.each([
 
     invariant('binding' in planned, 'expected the selection to resolve');
 
-    expect(planned.binding.secrets).toStrictEqual([
-      { secret: 'gh-build', kind: 'github-app', rules: [], scope },
-    ]);
+    expect({
+      secrets: planned.binding.secrets,
+      takesHostRepo: planned.binding.takesHostRepo,
+    }).toStrictEqual({
+      secrets: scopes.map((scope) => ({
+        secret: 'gh-build',
+        kind: 'github-app',
+        rules: [],
+        scope,
+      })),
+      takesHostRepo,
+    });
   },
 );
-
-test('it binds no secret of a session-scoped github-app profile for a host with no GitHub repo, and says the binding takes the repo', () => {
-  const planned = buildAuthBinding(
-    { id: 'claude-build', baseURL: '', auth: { profiles: ['github-build'], placeholderEnv: {} } },
-    new Map([
-      [
-        'github-build',
-        {
-          name: 'github-build',
-          secret: 'gh-build',
-          kind: 'github-app',
-          repos: 'session',
-          env: {},
-          dependencies: [],
-        },
-      ],
-    ]),
-    [],
-    null,
-  );
-
-  invariant('binding' in planned, 'expected the selection to resolve');
-
-  expect({
-    secrets: planned.binding.secrets,
-    takesSessionRepo: planned.binding.takesSessionRepo,
-  }).toStrictEqual({ secrets: [], takesSessionRepo: true });
-});
 
 test('it hashes the bindings of two repos apart', () => {
   const profiles = new Map([

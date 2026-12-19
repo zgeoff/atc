@@ -114,9 +114,9 @@ Codex terminal session without App Server messaging. See
    select a
    [`github` or `github-app` profile](./brokered-credentials.md#give-a-session-github-access).
    Choose the GitHub credential for the whole imp. atc limits `github-app` grants to the workspace
-   repo by default. Use the same credential binding for any sub-session that shares the imp.
-   Configure GitHub access and the agent's [permission mode](#set-the-permission-mode) separately.
-   See
+   repo's owner, and by default to the workspace repo. Use the same credential binding for any
+   sub-session that shares the imp. Configure GitHub access and the agent's
+   [permission mode](#set-the-permission-mode) separately. See
    [Provisioning a guest](../../architecture/access/runtime-credentials.md#provisioning-a-guest).
 
 2. If you use a hook to answer Claude Code permission prompts, put this object in `settings` on the
