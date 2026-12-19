@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { waitForExitSync } from '@atc/core/test-utils/wait-for-exit-sync';
 import { systemClock } from '@zgeoff/std';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -244,6 +245,42 @@ test('it reports the exit of a killed harness', async () => {
 
   await expect(exited.promise).toResolve();
 });
+
+test.skipIf(process.platform !== 'linux')(
+  'it reports the output of a harness that exits before its first read ahead of its exit',
+  async () => {
+    const ctx = setupTest();
+    const events: string[] = [];
+    const exited = Promise.withResolvers<void>();
+
+    const harness = ctx.provider.spawnHarness({
+      session: 's1',
+      host: 's1',
+      bin: 'printf',
+      args: ['ran'],
+      cwd: ctx.directory,
+      env: { PATH: '/usr/bin:/bin' },
+      cols: 80,
+      rows: 24,
+    });
+
+    harness.onData((data) => {
+      events.push(`data ${data}`);
+    });
+
+    harness.onExit((exit) => {
+      events.push(`exit ${exit.exitCode}`);
+      exited.resolve();
+    });
+
+    invariant(harness.pid !== undefined, 'the harness has no pid');
+    waitForExitSync(harness.pid);
+
+    await exited.promise;
+
+    expect(events).toStrictEqual(['data ran', 'exit 0']);
+  },
+);
 
 test('it confirms the exit of a killed harness once its process is gone', async () => {
   const ctx = setupTest();

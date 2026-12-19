@@ -84,8 +84,28 @@ export function createLocalPTYProvider(
 
           return subscription;
         },
+
+        // bun-pty 0.6.2 fires the exit of a harness that ended before its first read ahead of
+        // that read's output, which it hands to the data listener in a later microtask. A
+        // microtask queued here runs after it, so the harness's last output comes first.
         onExit: (listener) => {
-          const subscription = pty.onExit(listener);
+          let active = true;
+
+          const exits = pty.onExit((exit) => {
+            queueMicrotask(() => {
+              if (active) {
+                listener(exit);
+              }
+            });
+          });
+
+          const subscription = {
+            dispose: () => {
+              active = false;
+
+              exits.dispose();
+            },
+          };
 
           subscriptions.add(subscription);
 

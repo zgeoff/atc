@@ -245,12 +245,19 @@ function startProcess(
     }
   });
 
+  // bun-pty 0.6.2 fires the exit of a child that ended before its first read ahead of that
+  // read's output, which it hands to the listener in a later microtask. Real impd counts every
+  // byte in the exit's offset, so the stub takes the exit only after that output.
   pty.onExit((exit) => {
+    queueMicrotask(() => {
+      endProcess(exit.exitCode);
+    });
+  });
+
+  const endProcess = (exitCode: number) => {
     if (subprocess.ended) {
       return;
     }
-
-    const exitCode = exit.exitCode;
 
     subprocess.exited = { code: exitCode };
 
@@ -266,7 +273,7 @@ function startProcess(
       imp.sessions.delete(request.session);
       connection.stop({ kind: 'exit', code: exitCode, signal: null, offset: subprocess.end });
     }
-  });
+  };
 
   return subprocess;
 }
