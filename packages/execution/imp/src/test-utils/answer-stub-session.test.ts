@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
+import { waitForExitSync } from '@atc/core/test-utils/wait-for-exit-sync';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import type { ImpSessionOutcome, ImpSessionRequest, ImpSessionStarted } from '../port/imp-port';
 import { answerStubSession } from './answer-stub-session';
 import type { StubSessionContext, StubSessionFaults } from './answer-stub-session';
@@ -120,6 +122,23 @@ test('it ends the connection with the exit of its process', async () => {
     expect(run.outcomes).toMatchObject([{ kind: 'exit', code: 4 }]);
   });
 });
+
+test.skipIf(process.platform !== 'linux')(
+  'it counts the output of a process that exits before its first read in the exit offset',
+  async () => {
+    const ctx = await setupTest({ continuity: 'offsets', resumeOverlap: 0 });
+
+    const run = ctx.answer(ctx.buildStart({ argv: ['printf', 'ran'] }));
+    const subprocess = ctx.fleet.getImp('imp-a').sessions.get('agent');
+
+    invariant(subprocess !== undefined);
+    waitForExitSync(subprocess.pty.pid);
+
+    await waitFor(() => {
+      expect(run.outcomes).toStrictEqual([{ kind: 'exit', code: 0, signal: null, offset: 3 }]);
+    });
+  },
+);
 
 test('it answers without continuity when the agent has none', async () => {
   const ctx = await setupTest({ continuity: 'none', resumeOverlap: 0 });
