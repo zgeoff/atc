@@ -89,7 +89,7 @@ function parseAuthProfile(name: string, entry: unknown): AuthProfile | string {
     const repos = entry['repos'] ?? 'session';
 
     if (repos !== 'session' && repos !== 'all') {
-      return "repos must be session, for the session's own repo, or all, for every repo the installation covers";
+      return "repos must be session, for the session's own repo, or all, for every repo of its owner";
     }
 
     return { name, secret, kind, repos, env: {}, dependencies: dependencies ?? [] };
