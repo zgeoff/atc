@@ -2,8 +2,6 @@ import { readFileSync } from 'node:fs';
 
 const EXIT_DEADLINE_MS = 2000;
 
-// Blocks the thread until the process has exited, so a test can let a child finish before the
-// event loop runs again. It reads the process state from /proc, which only Linux has.
 export function waitForExitSync(pid: number): void {
   if (process.platform !== 'linux') {
     throw new Error(`waiting for an exit reads /proc, which ${process.platform} lacks`);
