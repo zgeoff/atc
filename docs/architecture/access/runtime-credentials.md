@@ -38,17 +38,24 @@ selected secrets and compares rules for broker kinds other than `github` and `gi
 ## Scoped GitHub App grants
 
 A `github-app` profile names one role: a broker secret that holds a GitHub App's key and that role's
-permissions. Each grant of it carries a scope, the repos its installation tokens cover, so the guest
-never holds a token and reaches only those repos over git, REST and GraphQL. The binding carries the
-scope of each `github-app` secret: every repo for a profile with `repos: 'all'`, and the bare name
-of the host's GitHub repo for a profile with `repos: 'session'`. The host's repo is the repo of the
-session that readied the host, read from its workspace's remote URL, so every session on one guest
-shares one scope. A session whose workspace has no GitHub repo gets no grant from a `session`
-profile, and its binding leaves that secret out, so the daemon expects no such grant on its guest.
+permissions. Each grant of it carries a scope, the owner of the repos its tokens cover and their
+bare names, so the guest never holds a token and reaches only those repos over git, REST and
+GraphQL. impd finds the App's installation on that owner when it mints a token, so one secret serves
+every account the App is installed on.
+
+The binding carries the scope of each `github-app` secret: the owner of the host's GitHub repo, with
+every repo for a profile with `repos: 'all'`, and the repo's bare name for a profile with
+`repos: 'session'`. The host's repo is the repo of the session that readied the host, read from its
+workspace's remote URL, so every session on one guest shares one scope. A session whose workspace
+has no GitHub repo has no owner to grant, so it gets no grant from either profile, and its binding
+leaves that secret out, so the daemon expects no such grant on its guest.
 
 A guest holds one scope per secret. A sub-session with a `session` profile joins its parent's guest
-only when its repo, owner included, is the guest's repo, and takes a guest of its own otherwise. A
-sub-session spawned with no workspace source takes the repo of its parent's guest and joins it.
+only when its repo, owner included, is the guest's repo. A sub-session with an `all` profile joins
+only when its repo's owner is the owner of the guest's repo. Otherwise the sub-session takes a guest
+of its own. A sub-session spawned with no workspace source takes the repo of its parent's guest and
+joins it. A rebind grants a secret again when the held scope differs in owner or in repos.
+
 Before the daemon provisions, verifies or rebinds a binding that selects a `github-app` profile, it
 requires the broker's `grantScopes` feature, even when the binding carries no scope because the
 workspace has no GitHub repo. An impd without it drops a grant's scope unread and grants every repo
