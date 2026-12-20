@@ -85,10 +85,32 @@ queue advance. Result text and reported usage belong to the turn. Conversation t
 resumed turn and survive a run that reports no totals, unless the reader reports that the
 conversation restarted or that the process moved to another agent session.
 
-When `session.kill` stops a headless session, the session becomes exited and the daemon settles the
+When `session.kill` stops a headless session, its state becomes `exited` and the daemon settles the
 running turn with the newest reported end if there is one, or with `stopped`. If a run is held, the
 daemon settles queued turns as `stopped`. Keep the run held while the provider's exit result is
 pending, so a later submit waits in the queue.
+
+A headless session's `lifecycle.harness` reads `running`, and its `alive` reads true, only while a
+run is held, because only then can an agent process run. A killed session's state is `exited` at
+once, but its harness reads `running` until the stopped turn's process exits. Between turns the
+harness reads `exited` and `alive` reads false, while the session's state stays what the last turn
+left, and the session takes prompts until its state is `exited`. A client that asks whether a
+session takes prompts reads `isSessionOpen` in `@atc/protocol`, not `alive`. When the provider loses
+a turn's process instead of seeing it exit, the harness reads `exited` with `endConfirmed` false,
+because the process may still run on the host.
+
+On a target whose hosts can sleep, a turn's host setup sets `lifecycle.vm` to `awake`. While a host
+holds a headless session, the daemon asks the provider for the host's state on the daemon's clock, a
+set interval after the last read settled, and only when no terminal or turn runs there. A restored
+terminal session lists in headless mode until its terminal comes back, but only a session kept
+headless counts. The provider answers without waking the host, so a host that slept between turns
+reads `asleep`.
+
+A read that fails reads `unknown`, and the first failure in a row is logged. A read that runs out of
+time, or that is under way when the daemon stops, is aborted, and the provider ends it at once; the
+daemon disposes of its providers only after that. The other headless sessions on a host that a
+terminal or a turn keeps busy read `awake`. A read changes nothing for a session that started a
+turn, opened a terminal or changed its host state while the read was out.
 
 ## Mode handoffs
 

@@ -3,6 +3,7 @@
 // docs/assets/demo.tape gives the design. `kill-all <socket>` ends a daemon's sessions.
 import { join } from 'node:path';
 import { isRecord } from '@atc/core';
+import { isSessionOpen } from '@atc/protocol';
 import { createDaemonClient } from '@atc/protocol/client';
 import { DAEMON_EVENT_SCHEMA, SESSION_DESCRIPTOR_SCHEMA } from '@atcx/contract';
 import type { SessionDescriptor } from '@atcx/contract';
@@ -320,7 +321,7 @@ async function removeSessions(socket: string): Promise<void> {
   const sessions = await readSessions(client);
 
   for (const session of sessions) {
-    if (session.alive && session.parent === undefined) {
+    if (isSessionOpen(session) && session.parent === undefined) {
       await client.sendRequest('session.kill', { session: session.id });
     }
   }

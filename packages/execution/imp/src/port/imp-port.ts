@@ -41,7 +41,8 @@ export interface ImpPort {
 
   readonly removeGrant: (name: string, secret: string) => Promise<boolean>;
 
-  readonly readImp: (name: string) => Promise<ImpView | null>;
+  // An aborted signal ends the request and rejects the read.
+  readonly readImp: (name: string, signal?: AbortSignal) => Promise<ImpView | null>;
   readonly createImp: (spec: ImpCreateSpec) => Promise<ImpView>;
 
   // Creates or extends the caller's lease under a label, booting or waking

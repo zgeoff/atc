@@ -57,6 +57,8 @@ interface StubMemoryProviderConfig {
 
   readonly readHarnessFates?: ExecutionProvider['readHarnessFates'];
 
+  readonly readHostState?: ExecutionProvider['readHostState'];
+
   readonly runCommand?: (spec: CommandSpec) => Promise<CommandResult>;
 
   readonly startProcess?: ExecutionProvider['startProcess'];
@@ -126,6 +128,7 @@ export function buildStubMemoryProvider(config: StubMemoryProviderConfig = {}): 
     ...(config.credentials === undefined ? {} : { credentials: config.credentials }),
     ...(config.startProcess === undefined ? {} : { startProcess: config.startProcess }),
     ...(config.readHarnessFates === undefined ? {} : { readHarnessFates: config.readHarnessFates }),
+    ...(config.readHostState === undefined ? {} : { readHostState: config.readHostState }),
     ...(config.cloneOnTarget === undefined ? {} : { cloneOnTarget: config.cloneOnTarget }),
     ...(config.cloneSource === undefined ? {} : { cloneSource: config.cloneSource }),
     ...(config.hostGitIdentity === undefined ? {} : { hostGitIdentity: config.hostGitIdentity }),

@@ -1529,3 +1529,24 @@ test('it reads no issuer while impd has identity off', async () => {
 
   expect(issuer).toBeNull();
 });
+
+test('it ends a read of an imp that impd has not answered once its signal aborts', async () => {
+  const ctx = await setupTest();
+
+  const proxy = startStubStallingProxy(Number(new URL(ctx.impd.url).port));
+
+  proxy.stall();
+
+  const port = createImpClientPort({
+    url: `http://127.0.0.1:${String(proxy.port)}`,
+    readToken: () => TEST_TOKEN,
+  });
+
+  const aborted = new AbortController();
+
+  const read = port.readImp('atc-s1', aborted.signal);
+
+  aborted.abort();
+
+  expect(read).rejects.toThrow();
+});

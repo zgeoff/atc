@@ -17,6 +17,7 @@ import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
 import type { TurnHost } from './setup-turn-host';
 import type { LaterTurns } from './types';
+import type { HeadlessLifecycleChanges } from './update-headless-lifecycle';
 
 interface StartHeadlessTurnOptions {
   readonly manager: SessionManager;
@@ -84,7 +85,11 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     return false;
   }
 
-  options.manager.updateSurfaceState(options.sessionID, 'working', 'headless turn running');
+  options.manager.updateHeadlessLifecycle(options.sessionID, {
+    turnRunning: true,
+    endConfirmed: true,
+    surface: { state: 'working', message: 'headless turn running' },
+  });
 
   options.recordTurnEvent(
     options.sessionID,
@@ -106,7 +111,13 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   let readTotals: TurnUsage | undefined;
   const startedAtMs = options.manager.clock.now();
 
-  const endTurn = (end: TurnEnd, totals: TurnUsage | undefined): void => {
+  // A turn ended once its process exited publishes the exit with its end, in one event. A stopped
+  // turn ends while its process still runs, and the run's finish publishes the exit.
+  const endTurn = (
+    end: TurnEnd,
+    totals: TurnUsage | undefined,
+    exit: HeadlessLifecycleChanges = {},
+  ): void => {
     if (isClosed) {
       return;
     }
@@ -117,13 +128,20 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     const durationMs = Math.max(0, options.manager.clock.now() - startedAtMs);
     const keptTotals = totals ?? (isReset ? RESET_TOTALS : undefined);
 
-    recordTurnEnd(options, options.number, buildTimedTurnEnd(end, durationMs), keptTotals);
+    recordTurnEnd(options, {
+      number: options.number,
+      end: buildTimedTurnEnd(end, durationMs),
+      totals: keptTotals,
+      exit,
+    });
   };
 
   // The next queued turn resumes the agent session, so it waits for this turn's process to exit.
-  const finishRun = (): void => {
+  const finishRun = (exit: HeadlessLifecycleChanges = {}): void => {
     if (runtime.headlessRun === run) {
       runtime.headlessRun = null;
+
+      options.manager.updateHeadlessLifecycle(options.sessionID, { ...exit, turnRunning: false });
     }
 
     // A turn submitted while the stopped process still ran ends stopped too when a terminal follows
@@ -138,7 +156,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
 
   const endQueuedTurns = (): void => {
     for (const turn of runtime.queuedTurns.splice(0)) {
-      recordTurnEnd(options, turn.number, STOPPED_END, undefined);
+      recordTurnEnd(options, { number: turn.number, end: STOPPED_END, totals: undefined });
     }
   };
 
@@ -155,7 +173,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       endTurn(readEnd ?? STOPPED_END, readTotals);
 
       for (const turn of queued) {
-        recordTurnEnd(options, turn.number, STOPPED_END, undefined);
+        recordTurnEnd(options, { number: turn.number, end: STOPPED_END, totals: undefined });
       }
 
       isQuiet = true;
@@ -171,6 +189,8 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
 
       if (runtime.headlessRun === run) {
         runtime.headlessRun = null;
+
+        options.manager.updateHeadlessLifecycle(options.sessionID, { turnRunning: false });
       }
 
       turnProcess?.kill();
@@ -257,6 +277,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
         usage: null,
       },
       undefined,
+      { turnRunning: false },
     );
 
     finishRun();
@@ -299,8 +320,10 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     const followExit = async () => {
       const exit = await startedProcess.exited;
 
-      endTurn(readEnd ?? reader.readExit() ?? pickExitEnd(exit.exitCode), readTotals);
-      finishRun();
+      const exited = { turnRunning: false, endConfirmed: exit.lost !== true };
+
+      endTurn(readEnd ?? reader.readExit() ?? pickExitEnd(exit.exitCode), readTotals, exited);
+      finishRun(exited);
     };
 
     void followExit();
@@ -357,6 +380,10 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     try {
       turnHost = await options.manager.setupTurnHost(session);
 
+      if (options.manager.hasHostLifecycle(session.target)) {
+        options.manager.updateHeadlessLifecycle(options.sessionID, { vm: 'awake' });
+      }
+
       directory = turnHost.guest.directory;
       planned = planTurn(directory);
     } catch (error) {
@@ -392,50 +419,59 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   return true;
 }
 
-function recordTurnEnd(
-  options: StartHeadlessTurnOptions,
-  number: number,
-  end: TurnEnd,
-  totals: TurnUsage | undefined,
-): void {
+interface EndedTurn {
+  readonly number: number;
+  readonly end: TurnEnd;
+  readonly totals: TurnUsage | undefined;
+
+  // The exit of the turn's process, published with the end when the process has exited.
+  readonly exit?: HeadlessLifecycleChanges;
+}
+
+function recordTurnEnd(options: StartHeadlessTurnOptions, ended: EndedTurn): void {
   const session = options.manager.sessions.find((x) => x.id === options.sessionID);
 
   if (session === undefined) {
     return;
   }
 
-  if (totals !== undefined) {
-    options.manager.updateTurn(options.sessionID, totals);
+  if (ended.totals !== undefined) {
+    options.manager.updateTurn(options.sessionID, ended.totals);
   }
 
-  const event = buildTurnEndEvent(end);
+  const event = buildTurnEndEvent(ended.end);
 
   // The end's events and the ended turn reach the store together, ahead of the fleet write that
   // the state change below starts.
   options.recordTurnEvent(options.sessionID, event, {
     kind: 'ended',
-    number,
-    end,
-    ...(totals === undefined ? {} : { priorTotals: totals }),
+    number: ended.number,
+    end: ended.end,
+    ...(ended.totals === undefined ? {} : { priorTotals: ended.totals }),
   });
 
   // A kill ends the session before its turn, and the turn's end leaves the session exited.
-  if (session.state !== 'exited') {
-    match(end)
-      .with({ kind: 'result' }, (result) => {
-        const summary = truncateSummary(result.result);
-        const message = summary === '' ? 'headless turn done' : summary;
+  if (session.state === 'exited') {
+    options.manager.updateHeadlessLifecycle(options.sessionID, ended.exit ?? {});
 
-        options.manager.updateSurfaceState(options.sessionID, 'done', message, result.result);
-      })
-      .with({ kind: 'done' }, () => {
-        options.manager.updateSurfaceState(options.sessionID, 'done', 'headless turn done');
-      })
-      .with({ kind: 'failed' }, () => {
-        options.manager.updateSurfaceState(options.sessionID, 'error', event.message ?? '');
-      })
-      .exhaustive();
+    return;
   }
+
+  const surface = match(ended.end)
+    .with({ kind: 'result' }, (result) => {
+      const summary = truncateSummary(result.result);
+
+      return {
+        state: 'done' as const,
+        message: summary === '' ? 'headless turn done' : summary,
+        result: result.result,
+      };
+    })
+    .with({ kind: 'done' }, () => ({ state: 'done' as const, message: 'headless turn done' }))
+    .with({ kind: 'failed' }, () => ({ state: 'error' as const, message: event.message ?? '' }))
+    .exhaustive();
+
+  options.manager.updateHeadlessLifecycle(options.sessionID, { ...ended.exit, surface });
 }
 
 function buildTimedTurnEnd(end: TurnEnd, durationMs: number): TurnEnd {

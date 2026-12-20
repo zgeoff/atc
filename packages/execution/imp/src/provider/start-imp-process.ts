@@ -20,6 +20,15 @@ interface ImpProcessOptions {
   readonly openReporter: (relay: NonNullable<ProcessSpec['relay']>) => ProcessReporter;
 }
 
+// The ends of a connection that may have dropped while the process ran, from impd's own codes.
+const LOST_CONNECTION_CODES: ReadonlySet<string> = new Set([
+  'CONNECTION_CLOSED',
+  'RESTARTING',
+  'DETACHED',
+  'BAD_MESSAGE',
+  'LOCAL_ERROR',
+]);
+
 // A running turn counts as a harness, so a sleep that checks for idle refuses while it runs. The
 // lease stays when it ends, since the headless session that ran it still holds the imp.
 export function startImpProcess(
@@ -148,7 +157,7 @@ export function startImpProcess(
     return startAdmitted(spec.admit);
   };
 
-  const waitForExit = async (): Promise<{ exitCode: number | null }> => {
+  const waitForExit = async (): Promise<{ exitCode: number | null; lost?: true }> => {
     host.harnesses += 1;
     state.reporter = spec.relay === undefined ? null : options.openReporter(spec.relay);
 
@@ -164,12 +173,14 @@ export function startImpProcess(
     }
 
     // A start impd refused, such as one whose broker was not ready, and a lost connection both
-    // end with no exit code; only the log says which.
+    // end with no exit code. Only a lost connection can leave the process running.
     host.log?.(
       `atc lost a headless turn's process on imp ${host.name} (${ended.error.code}: ${ended.error.message})`,
     );
 
-    return { exitCode: null };
+    return LOST_CONNECTION_CODES.has(ended.error.code)
+      ? { exitCode: null, lost: true }
+      : { exitCode: null };
   };
 
   return {

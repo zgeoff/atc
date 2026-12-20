@@ -583,6 +583,98 @@ test('it reads the harness layer of the descriptor lifecycle', () => {
   });
 });
 
+test('it keeps a headless session between turns open, with its exited harness and sleeping host', () => {
+  const mirror = toMirrorSession(
+    {
+      id: 's-1',
+      name: 'work',
+      cwd: '/repo',
+      state: 'done',
+      lastMsg: 'headless turn done',
+      createdAt: 1000,
+      mode: 'headless',
+      alive: false,
+      lifecycle: { desired: 'run', vm: 'asleep', harness: 'exited', attachment: 'local' },
+    },
+    null,
+  );
+
+  expect(mirror).toStrictEqual({
+    daemon: null,
+    id: 's-1',
+    name: 'work',
+    cwd: '/repo',
+    pinned: false,
+    lastAttachedAt: 1000,
+    repoRoot: '/repo',
+    state: 'done',
+    kind: null,
+    progress: null,
+    lastMsg: 'headless turn done',
+    statusRecords: [],
+    createdAt: 1000,
+    mode: 'headless',
+    alive: true,
+    resumable: false,
+    canEject: false,
+    canDestroyHost: null,
+    agent: 'claude',
+    parent: null,
+    target: 'local',
+    place: { key: 'daemon:local:local', label: 'local' },
+    model: null,
+    harness: 'exited',
+    hostAsleep: true,
+    stateSince: null,
+  });
+});
+
+test('it reads a killed headless session as not alive while its stopped process still exits', () => {
+  const mirror = toMirrorSession(
+    {
+      id: 's-1',
+      name: 'work',
+      cwd: '/repo',
+      state: 'exited',
+      lastMsg: 'killed',
+      createdAt: 1000,
+      mode: 'headless',
+      alive: true,
+      lifecycle: { desired: 'stop', vm: 'none', harness: 'running', attachment: 'local' },
+    },
+    null,
+  );
+
+  expect(mirror).toStrictEqual({
+    daemon: null,
+    id: 's-1',
+    name: 'work',
+    cwd: '/repo',
+    pinned: false,
+    lastAttachedAt: 1000,
+    repoRoot: '/repo',
+    state: 'exited',
+    kind: null,
+    progress: null,
+    lastMsg: 'killed',
+    statusRecords: [],
+    createdAt: 1000,
+    mode: 'headless',
+    alive: false,
+    resumable: false,
+    canEject: false,
+    canDestroyHost: null,
+    agent: 'claude',
+    parent: null,
+    target: 'local',
+    place: { key: 'daemon:local:local', label: 'local' },
+    model: null,
+    harness: 'running',
+    hostAsleep: false,
+    stateSince: null,
+  });
+});
+
 test('it reads an exited harness from a dead session when the descriptor omits the lifecycle', () => {
   const mirror = toMirrorSession(
     {

@@ -220,7 +220,8 @@ export function formatVia(row: SessionRow): string {
 }
 
 function formatMessage(session: Readonly<OverlaySessionView>): string {
-  if (session.hostAsleep) {
+  // A headless session's failed turn says why it failed, which a host that slept after it doesn't.
+  if (session.hostAsleep && !(session.mode === 'headless' && session.state === 'error')) {
     return 'asleep';
   }
 

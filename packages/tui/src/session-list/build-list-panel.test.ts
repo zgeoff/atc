@@ -351,6 +351,16 @@ test.each([
     expected: 'asleep',
   },
   {
+    title: 'the failure of a headless turn whose machine slept after it',
+    patch: {
+      mode: 'headless',
+      state: 'error',
+      hostAsleep: true,
+      lastMsg: 'headless turn no_result: the stream ended with no result',
+    },
+    expected: 'headless turn no_result: the stream ended with no result',
+  },
+  {
     title: 'suspended for a session whose agent is suspended',
     patch: { harness: 'suspended', lastMsg: 'x' },
     expected: 'suspended',

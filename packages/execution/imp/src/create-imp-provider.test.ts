@@ -79,6 +79,58 @@ test('it keeps an existing-host check refused when impd errors after the credent
   ]);
 });
 
+test('it reads a sleeping imp as asleep through one read that leaves it asleep', async () => {
+  const ctx = setupTest();
+  const provider = createImpProvider(ctx.port, {}, { version: '1.0.0' });
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  const name = provider.getImpName('s1');
+
+  await ctx.port.createImp({ name });
+  await ctx.port.suspendImp(name);
+
+  const arranged = ctx.port.calls.length;
+
+  const state = await provider.readHostState('s1', new AbortController().signal);
+
+  expect({
+    state,
+    calls: ctx.port.calls.slice(arranged),
+    imp: ctx.port.findState(name),
+  }).toStrictEqual({ state: 'asleep', calls: [`imps.get ${name}`], imp: 'sleeping' });
+});
+
+test('it reads a running imp as awake', async () => {
+  const ctx = setupTest();
+  const provider = createImpProvider(ctx.port, {}, { version: '1.0.0' });
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await ctx.port.createImp({ name: provider.getImpName('s1') });
+
+  expect(provider.readHostState('s1', new AbortController().signal)).resolves.toStrictEqual(
+    'awake',
+  );
+});
+
+test('it reads an imp that impd does not hold as unknown', () => {
+  const ctx = setupTest();
+  const provider = createImpProvider(ctx.port, {}, { version: '1.0.0' });
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  expect(provider.readHostState('s1', new AbortController().signal)).resolves.toStrictEqual(
+    'unknown',
+  );
+});
+
 test('it keeps an existing-host check refused when impd is unreachable', async () => {
   const impd = await startTestImpd();
 

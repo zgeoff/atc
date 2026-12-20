@@ -59,6 +59,8 @@ import { startBridgeRevival } from './sessions/start-bridge-revival';
 import type { BridgeRevival } from './sessions/start-bridge-revival';
 import { startHeadlessTurn } from './sessions/start-headless-turn';
 import { startHookServer } from './sessions/start-hook-server';
+import { startHostStateReads } from './sessions/start-host-state-reads';
+import type { HostStateReads } from './sessions/start-host-state-reads';
 import { createSpawnCatalog } from './sources/create-spawn-catalog';
 import type { SpawnCatalog } from './sources/create-spawn-catalog';
 import type { EventSignal } from './transport/create-event-signal';
@@ -113,6 +115,8 @@ export interface SessionServices {
   readonly catalog: SpawnCatalog;
   readonly restorer: FleetRestorer;
   readonly turns: SessionTurns;
+
+  readonly hostStateReads: HostStateReads;
 
   readonly reconcileAuthBindings: () => Promise<boolean>;
 }
@@ -433,6 +437,7 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     catalog,
     restorer,
     turns,
+    hostStateReads: startHostStateReads(manager, clock),
   };
 }
 

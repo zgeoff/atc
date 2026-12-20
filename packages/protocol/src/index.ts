@@ -13,6 +13,7 @@ export * from './request/parse-request-params';
 export * from './request/procedure-traits';
 export * from './session';
 export * from './session-views/count-session-states';
+export * from './session-views/is-session-open';
 export * from './session-views/pinned-group-key';
 export type * from './session-views/session-state';
 export * from './session-views/sort-grouped-session-views';

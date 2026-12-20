@@ -284,6 +284,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
           mode: spawn.mode,
           ...(spawn.mode === 'headless' ? { keptHeadless: true as const } : {}),
           pty,
+          turnRunning: false,
           state: 'working',
           lastMsg: initialMsg,
           ...(typeof spawn.resume === 'string' ? { agentSessionID: spawn.resume } : {}),
@@ -306,7 +307,9 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
           ...(materialized === null ? {} : { workspace: materialized.workspace }),
           withheldEnv,
           desired: 'run',
-          vm: 'none',
+
+          // A headless session readied its host for its first turn, so a host with a lifecycle wakes.
+          vm: spawn.mode === 'headless' && registry.hasHostLifecycle(target) ? 'awake' : 'none',
           attachment: 'local',
           suspended: false,
           hostKey,

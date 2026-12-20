@@ -28,6 +28,10 @@ export interface ExecutionProvider {
 
   readonly findHostFact?: (host: string) => HostFact | null;
 
+  // Reads whether the host is awake or asleep without waking it. The read rejects as soon as the
+  // signal aborts, so the daemon can stop without a read still under way.
+  readonly readHostState?: (host: string, signal: AbortSignal) => Promise<HostState>;
+
   readonly readHarnessFates?: (
     host: string,
     sessions: readonly string[],
@@ -99,6 +103,9 @@ export interface HostFact {
 
   readonly issuer?: string;
 }
+
+// unknown covers a host that is gone, starting, stopped or failed
+export type HostState = 'awake' | 'asleep' | 'unknown';
 
 export interface GuestLayout {
   readonly directory: string;
@@ -255,7 +262,9 @@ export interface ProcessHandle {
   // process wrote before the exit settles.
   readonly onLine: (listener: (line: string) => void) => void;
   readonly kill: () => void;
-  readonly exited: Promise<{ readonly exitCode: number | null }>;
+
+  // lost: the provider lost the process instead of seeing it exit, so it may still run.
+  readonly exited: Promise<{ readonly exitCode: number | null; readonly lost?: true }>;
 }
 
 export interface CommandSpec {

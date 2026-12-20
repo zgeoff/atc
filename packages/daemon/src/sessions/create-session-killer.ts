@@ -5,6 +5,7 @@ import { AtcError } from '@atcx/contract/light';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
 import { applySessionState } from './apply-session-state';
 import type { SessionRegistry } from './create-session-registry';
+import { isHeadlessSession } from './is-headless-session';
 import type { Session } from './session';
 import type { SessionCallbacks } from './session-callbacks';
 import { waitForKilledExit } from './wait-for-killed-exit';
@@ -278,7 +279,14 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
       const destroys =
         provider !== null && provider.capabilities.destroy && session.hostKey === session.id;
 
-      if (!destroys && session.pty === null && session.vm === 'asleep') {
+      // A headless session keeps no process inside the sleeping host between turns. A restored
+      // terminal also lists as headless, and its suspended process stays inside the host.
+      if (
+        !destroys &&
+        !isHeadlessSession(session) &&
+        session.pty === null &&
+        session.vm === 'asleep'
+      ) {
         throw new AtcError(
           'unsupported_operation',
           `session ${id} sleeps inside the host of session ${session.hostKey}; revive it or forget session ${session.hostKey} first`,
