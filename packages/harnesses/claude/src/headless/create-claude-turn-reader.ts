@@ -4,6 +4,8 @@ import type { TurnUsage } from '@atcx/contract';
 import { toAgentSessionID } from '@atcx/contract';
 import { match } from 'ts-pattern';
 import { buildResultTotals } from './build-result-totals';
+import { buildSummedUsage } from './build-summed-usage';
+import { buildTurnUsage } from './build-turn-usage';
 import { isEmptyUsage } from './is-empty-usage';
 import { isUsageLimitEvent } from './is-usage-limit-event';
 import { parseClaudeStreamLine } from './parse-claude-stream-line';
@@ -21,8 +23,15 @@ export function createClaudeTurnReader(
 
   let priorTotals: TurnUsage | undefined = request.priorTotals;
 
-  // A /clear or another conversation reset during the turn starts the running totals again.
+  // A /clear or another conversation reset during the turn starts the running totals again, until
+  // a result reports the new conversation's totals.
   let isReset = false;
+
+  // A process can write several results, such as when a background task wakes the agent after its
+  // first one. Each result's totals cover the whole conversation, so the turn's usage is that of
+  // the conversations a reset closed plus the latest result's usage in the current one.
+  let closedUsage: TurnUsage | null = null;
+  let currentUsage: TurnUsage | null = null;
 
   return {
     readLine: (text) => {
@@ -56,14 +65,23 @@ export function createClaudeTurnReader(
         .with({ type: 'conversation_reset' }, (): TurnReading[] => {
           priorTotals = undefined;
           isReset = true;
+          closedUsage = sumUsage(closedUsage, currentUsage);
+          currentUsage = null;
 
           return [{ kind: 'reset' }];
         })
         .with({ type: 'result' }, (result): TurnReading[] => {
           const totals = buildResultTotals(result);
+          const resultUsage = buildTurnUsage(totals, priorTotals);
+          const isEmpty = isEmptyUsage(totals);
+
+          // A crashed run's zeroed totals never erase the usage of an earlier result.
+          if (!isEmpty) {
+            currentUsage = resultUsage;
+          }
 
           const end = pickResultEnd(result, {
-            priorTotals,
+            usage: sumUsage(closedUsage, currentUsage) ?? resultUsage,
             isOutputValid,
             isUsageLimitSeen: rejectedLimits.size > 0,
             usageLimitPrefixes: USAGE_LIMIT_ERROR_PREFIXES,
@@ -71,7 +89,11 @@ export function createClaudeTurnReader(
 
           // A crashed run reports zeroed totals, which say nothing of the session's running
           // totals, unless a reset zeroed them.
-          const isKept = !isEmptyUsage(totals) || isReset;
+          const isKept = !isEmpty || isReset;
+
+          if (!isEmpty) {
+            isReset = false;
+          }
 
           return [...output, { kind: 'end', end, ...(isKept ? { totals } : {}) }];
         })
@@ -89,4 +111,12 @@ export function createClaudeTurnReader(
             usage: null,
           },
   };
+}
+
+function sumUsage(first: TurnUsage | null, second: TurnUsage | null): TurnUsage | null {
+  if (first === null || second === null) {
+    return first ?? second;
+  }
+
+  return buildSummedUsage(first, second);
 }

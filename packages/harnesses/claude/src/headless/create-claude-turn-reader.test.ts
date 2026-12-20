@@ -356,3 +356,135 @@ test('it reports no totals for a zeroed result with no conversation reset', () =
 
   expect(readings.at(-1)).not.toContainKey('totals');
 });
+
+test("it reports a later result's usage in one conversation as its totals minus the turn's prior totals", () => {
+  const ctx = setupTest();
+
+  const readings = ctx.readStream(
+    [
+      JSON.stringify(buildMockClaudeResultLine({ result: 'first', total_cost_usd: 0.012 })),
+      JSON.stringify(
+        buildMockClaudeResultLine({
+          result: 'second',
+          total_cost_usd: 0.03,
+          modelUsage: {
+            'model-a': {
+              inputTokens: 2500,
+              outputTokens: 90,
+              cacheReadInputTokens: 4000,
+              cacheCreationInputTokens: 200,
+              costUSD: 0.03,
+            },
+          },
+        }),
+      ),
+    ],
+    {
+      inputTokens: 500,
+      outputTokens: 20,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      costUsd: 0.005,
+      turns: 1,
+      durationMs: 0,
+      models: {
+        'model-a': {
+          inputTokens: 500,
+          outputTokens: 20,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          costUsd: 0.005,
+          turns: null,
+          durationMs: 0,
+          models: {},
+        },
+      },
+    },
+  );
+
+  expect(readings.at(-1)).toMatchObject({
+    kind: 'end',
+    end: {
+      kind: 'result',
+      result: 'second',
+      usage: { inputTokens: 2000, outputTokens: 70, cacheReadTokens: 4000, costUsd: 0.025 },
+    },
+    totals: { inputTokens: 2500, outputTokens: 90, costUsd: 0.03 },
+  });
+});
+
+test('it adds up the usage of the results on each side of a conversation reset', () => {
+  const ctx = setupTest();
+
+  const readings = ctx.readStream([
+    JSON.stringify(buildMockClaudeResultLine({ result: 'first' })),
+    JSON.stringify({ type: 'conversation_reset' }),
+    JSON.stringify(
+      buildMockClaudeResultLine({
+        result: 'second',
+        total_cost_usd: 0.004,
+        modelUsage: {
+          'model-a': {
+            inputTokens: 300,
+            outputTokens: 10,
+            cacheReadInputTokens: 0,
+            cacheCreationInputTokens: 0,
+            costUSD: 0.004,
+          },
+        },
+      }),
+    ),
+  ]);
+
+  expect(readings.at(-1)).toMatchObject({
+    kind: 'end',
+    end: {
+      kind: 'result',
+      result: 'second',
+      usage: { inputTokens: 1300, outputTokens: 60, cacheReadTokens: 4000, costUsd: 0.016 },
+    },
+    totals: { inputTokens: 300, outputTokens: 10, costUsd: 0.004 },
+  });
+});
+
+test("it keeps an earlier result's usage, and reports no totals, for a later zeroed result", () => {
+  const ctx = setupTest();
+
+  const readings = ctx.readStream([
+    JSON.stringify({ type: 'conversation_reset' }),
+    JSON.stringify(buildMockClaudeResultLine({ result: 'first' })),
+    JSON.stringify(
+      buildMockClaudeResultLine({ result: 'crashed', total_cost_usd: 0, modelUsage: {} }),
+    ),
+  ]);
+
+  expect(readings.at(-1)).toStrictEqual({
+    kind: 'end',
+    end: {
+      kind: 'result',
+      result: 'crashed',
+      output: null,
+      usage: {
+        inputTokens: 1000,
+        outputTokens: 50,
+        cacheReadTokens: 4000,
+        cacheWriteTokens: 200,
+        costUsd: 0.012,
+        turns: 3,
+        durationMs: 0,
+        models: {
+          'model-a': {
+            inputTokens: 1000,
+            outputTokens: 50,
+            cacheReadTokens: 4000,
+            cacheWriteTokens: 200,
+            costUsd: 0.012,
+            turns: null,
+            durationMs: 0,
+            models: {},
+          },
+        },
+      },
+    },
+  });
+});

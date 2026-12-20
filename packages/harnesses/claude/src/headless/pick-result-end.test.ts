@@ -1,12 +1,15 @@
 import { expect, test } from 'bun:test';
+import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
 import { buildMockClaudeResultLine } from '../test-utils/build-mock-claude-result-line';
 import { pickResultEnd } from './pick-result-end';
 
-test('it ends a successful result as a result with its structured output and usage', () => {
+test("it ends a successful result as a result with its structured output and the turn's usage", () => {
+  const usage = buildMockTurnUsage({ inputTokens: 1200, costUsd: 0.02 });
+
   const end = pickResultEnd(
     buildMockClaudeResultLine({ result: 'Fixed it.', structured_output: { fixed: true } }),
     {
-      priorTotals: undefined,
+      usage,
       isOutputValid: () => true,
       isUsageLimitSeen: false,
       usageLimitPrefixes: [],
@@ -17,33 +20,13 @@ test('it ends a successful result as a result with its structured output and usa
     kind: 'result',
     result: 'Fixed it.',
     output: { fixed: true },
-    usage: {
-      inputTokens: 1000,
-      outputTokens: 50,
-      cacheReadTokens: 4000,
-      cacheWriteTokens: 200,
-      costUsd: 0.012,
-      turns: 3,
-      durationMs: 0,
-      models: {
-        'model-a': {
-          inputTokens: 1000,
-          outputTokens: 50,
-          cacheReadTokens: 4000,
-          cacheWriteTokens: 200,
-          costUsd: 0.012,
-          turns: null,
-          durationMs: 0,
-          models: {},
-        },
-      },
-    },
+    usage,
   });
 });
 
 test('it ends a successful result with no structured output with a null output', () => {
   const end = pickResultEnd(buildMockClaudeResultLine(), {
-    priorTotals: undefined,
+    usage: buildMockTurnUsage(),
     isOutputValid: () => true,
     isUsageLimitSeen: false,
     usageLimitPrefixes: [],
@@ -67,7 +50,7 @@ test.each([
   'it ends a successful result with $title that the output check refuses as an agent error',
   (row) => {
     const end = pickResultEnd(row.line, {
-      priorTotals: undefined,
+      usage: buildMockTurnUsage(),
       isOutputValid: () => false,
       isUsageLimitSeen: false,
       usageLimitPrefixes: [],
@@ -84,7 +67,7 @@ test.each([
 
 test('it caps the result of a result end at 16,384 bytes', () => {
   const end = pickResultEnd(buildMockClaudeResultLine({ result: 'x'.repeat(20_000) }), {
-    priorTotals: undefined,
+    usage: buildMockTurnUsage(),
     isOutputValid: () => true,
     isUsageLimitSeen: false,
     usageLimitPrefixes: [],
@@ -102,7 +85,7 @@ test('it ends a result whose structured output is over 1 MiB as an agent error',
   const end = pickResultEnd(
     buildMockClaudeResultLine({ structured_output: { notes: 'n'.repeat(1024 * 1024) } }),
     {
-      priorTotals: undefined,
+      usage: buildMockTurnUsage(),
       isOutputValid: () => true,
       isUsageLimitSeen: false,
       usageLimitPrefixes: [],
@@ -138,7 +121,7 @@ test.each([
   },
 ])('it ends a success result with is_error true that holds $title as $reason', (row) => {
   const end = pickResultEnd(buildMockClaudeResultLine({ is_error: true, result: row.text }), {
-    priorTotals: undefined,
+    usage: buildMockTurnUsage(),
     isOutputValid: () => true,
     isUsageLimitSeen: row.isUsageLimitSeen,
     usageLimitPrefixes: ["You've hit your"],
@@ -173,7 +156,7 @@ test.each([
     const end = pickResultEnd(
       { ...totals, subtype: row.subtype, is_error: true, errors: [...row.errors] },
       {
-        priorTotals: undefined,
+        usage: buildMockTurnUsage(),
         isOutputValid: () => true,
         isUsageLimitSeen: true,
         usageLimitPrefixes: [],
@@ -198,7 +181,7 @@ test.each([
   const end = pickResultEnd(
     { ...totals, subtype: 'error_during_execution', is_error: true, errors: [] },
     {
-      priorTotals: undefined,
+      usage: buildMockTurnUsage(),
       isOutputValid: () => true,
       isUsageLimitSeen: row.isUsageLimitSeen,
       usageLimitPrefixes: [],
