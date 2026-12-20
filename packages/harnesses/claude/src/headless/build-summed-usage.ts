@@ -1,8 +1,8 @@
 import type { TurnUsage } from '@atcx/contract';
 
 // The usage of several stretches of one turn, such as the conversations on each side of a reset.
-// A Claude result's turn count is its run's, which carries no earlier turn's count, so the later
-// stretch's count stands for the run and adding the earlier one would count its turns twice.
+// A Claude result's turn count restarts with each run, not with each conversation, so the later
+// stretch's count stands for the run, as it does with no reset, and a sum could count turns twice.
 export function buildSummedUsage(first: TurnUsage, second: TurnUsage): TurnUsage {
   return {
     inputTokens: first.inputTokens + second.inputTokens,
