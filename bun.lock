@@ -57,7 +57,7 @@
     },
     "packages/app": {
       "name": "@atc/app",
-      "version": "10.0.0-rc.3",
+      "version": "10.0.0-rc.4",
       "dependencies": {
         "@atc/config": "workspace:*",
         "@atc/core": "workspace:*",
@@ -99,7 +99,7 @@
     },
     "packages/client": {
       "name": "@atcx/client",
-      "version": "10.0.0-rc.3",
+      "version": "10.0.0-rc.4",
       "dependencies": {
         "@atcx/contract": "workspace:*",
         "@orpc/client": "catalog:",
@@ -126,7 +126,7 @@
     },
     "packages/contract": {
       "name": "@atcx/contract",
-      "version": "10.0.0-rc.3",
+      "version": "10.0.0-rc.4",
       "dependencies": {
         "@orpc/contract": "catalog:",
         "zod": "catalog:",
@@ -265,7 +265,7 @@
     },
     "packages/gateway": {
       "name": "@atc/gateway",
-      "version": "10.0.0-rc.3",
+      "version": "10.0.0-rc.4",
       "dependencies": {
         "@atc/core": "workspace:*",
         "@atc/protocol": "workspace:*",

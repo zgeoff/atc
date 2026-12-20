@@ -2,14 +2,14 @@
 
 ## [10.0.0-rc.4](https://github.com/zgeoff/atc/compare/@zgeoff/atc@10.0.0-rc.3...@zgeoff/atc@10.0.0-rc.4) (2026-12-20)
 
-
 ### ⚠ BREAKING CHANGES
 
-* **adapters:** an agent entry with kind pi is now refused like any unknown kind.
+- **adapters:** an agent entry with kind pi is now refused like any unknown kind.
 
 ### Features
 
-* **adapters:** remove the pi agent kind ([#1645](https://github.com/zgeoff/atc/issues/1645)) ([9fef850](https://github.com/zgeoff/atc/commit/9fef850183d53313d178ddced2a8d3c821e47790))
+- **adapters:** remove the pi agent kind ([#1645](https://github.com/zgeoff/atc/issues/1645))
+  ([9fef850](https://github.com/zgeoff/atc/commit/9fef850183d53313d178ddced2a8d3c821e47790))
 
 ## [10.0.0-rc.3](https://github.com/zgeoff/atc/compare/@zgeoff/atc@10.0.0-rc.2...@zgeoff/atc@10.0.0-rc.3) (2026-12-19)
 
