@@ -10,7 +10,6 @@ import {
 } from '@atc/config';
 import { configFile, parseListenAddress } from '@atc/config/host';
 import { buildExecutionTargets, startDaemon, startStderrLog } from '@atc/daemon';
-import { createPiSessionStore } from '@atc/harness-pi/store';
 import { makeDaemonReadySignal } from '@atc/lifecycle';
 import type { HostServices } from '@atc/plugin-api';
 import { registerRefusedSQLiteName } from '@atc/store/sqlite';
@@ -24,9 +23,6 @@ import { createBuiltinSources } from '../sources/create-builtin-sources';
 import { formatDaemonConfigProblems } from './format-daemon-config-problems';
 import { parseDaemonOverrides } from './parse-daemon-overrides';
 import { runConfigReload } from './run-config-reload';
-
-// A pi session's store closes after this long with no turn connected.
-const PI_STORE_IDLE_MS = 10 * 60 * 1000;
 
 interface DaemonInvocation {
   readonly listen: string | null;
@@ -83,13 +79,7 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
     console.error(line);
   }
 
-  const piSessionStore = createPiSessionStore({
-    stateDir: resolveStateDir(resolveHomeDir()),
-    idleMs: PI_STORE_IDLE_MS,
-  });
-
-  const adapterOptions = { readPiTranscript: piSessionStore.readTranscript };
-  const adapters = buildAgentAdapters(config, hostServices, adapterOptions);
+  const adapters = buildAgentAdapters(config, hostServices);
 
   const stderrLog = await startStderrLog();
 
@@ -123,7 +113,6 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
           ? {}
           : { listen: { host: listen.host, port: listen.port, tokenFile: invocation.tokenFile } }),
         restoreFleetOnRestart: config.restoreFleetOnRestart,
-        sessionStores: [piSessionStore],
         ...parseDaemonOverrides(invocation.env),
         onQuit: () => {
           void stderrLog.stop().then(() => process.exit(0));
@@ -152,7 +141,7 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
       handle,
       probeConfigFile: () => existsSync(configFile),
       loadConfig: () => loadShippedConfig(),
-      buildAdapters: (reloaded) => buildAgentAdapters(reloaded, hostServices, adapterOptions),
+      buildAdapters: (reloaded) => buildAgentAdapters(reloaded, hostServices),
       writeLine: (line) => {
         console.error(line);
       },

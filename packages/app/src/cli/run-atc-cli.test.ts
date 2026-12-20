@@ -27,7 +27,6 @@ function setupTest() {
       runHookReport: mock(() => Promise.resolve()),
       runTap: mock(() => Promise.resolve()),
       runRelayMux: mock(() => Promise.resolve()),
-      runPiHost: mock(() => Promise.resolve()),
       runNote: mock(() => Promise.resolve()),
       runStatusline: mock(() => Promise.resolve()),
       print: mock(),
@@ -220,8 +219,6 @@ test.each([
   { args: ['hook-report', '--agent=-custom'], run: 'runHookReport', with: ['-custom'] },
   { args: ['statusline', '--agent=-custom'], run: 'runStatusline', with: ['-custom'] },
   { args: ['relay-mux', '/tmp/bridge.sock'], run: 'runRelayMux', with: ['/tmp/bridge.sock'] },
-  { args: ['pi-host'], run: 'runPiHost', with: [] },
-  { args: ['pi-host', 'answers.json'], run: 'runPiHost', with: [] },
   { args: ['tap', '--session', 's-1'], run: 'runTap', with: ['s-1', false] },
   { args: ['tap', '--session=s-1', '--notices'], run: 'runTap', with: ['s-1', true] },
   {

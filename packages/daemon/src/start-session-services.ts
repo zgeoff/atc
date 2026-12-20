@@ -2,7 +2,6 @@ import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { InvalidGitTransports, TargetConfigError, WorkspaceCleanupConfig } from '@atc/config';
 import { parseRestoreBootTimeoutMs } from '@atc/config';
-import type { CurrentTurns } from '@atc/plugin-api';
 import type { EventMsg } from '@atc/protocol/wire';
 import type { StateStore } from '@atc/store';
 import type { SessionID } from '@atcx/contract';
@@ -60,7 +59,6 @@ import { startBridgeRevival } from './sessions/start-bridge-revival';
 import type { BridgeRevival } from './sessions/start-bridge-revival';
 import { startHeadlessTurn } from './sessions/start-headless-turn';
 import { startHookServer } from './sessions/start-hook-server';
-import type { RouteConnection } from './sessions/start-hook-server';
 import { createSpawnCatalog } from './sources/create-spawn-catalog';
 import type { SpawnCatalog } from './sources/create-spawn-catalog';
 import type { EventSignal } from './transport/create-event-signal';
@@ -108,7 +106,6 @@ export interface SessionServices {
   readonly logs: SessionLogs;
   readonly logExports: LogExports;
   readonly reporter: ReturnType<typeof startHookServer>;
-  readonly routeStoreConnection: RouteConnection;
   readonly revival: BridgeRevival;
   readonly spawns: SpawnService;
   readonly forgetter: SessionForgetter;
@@ -331,29 +328,9 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     },
   });
 
-  const sessionStores = opts.sessionStores ?? [];
-
-  const currentTurns: CurrentTurns = {
-    isCurrent: (sessionID, turn, token) => {
-      const current = findRuntime(sessionID)?.currentTurn ?? null;
-
-      return current !== null && current.number === turn && current.token === token;
-    },
-  };
-
-  // The reporter socket and each guest's session bridge both hand a store's hello to its store.
-  const routeStoreConnection: RouteConnection = (firstLine, relay) =>
-    sessionStores.some((sessionStore) =>
-      sessionStore.openConnection(firstLine, relay, currentTurns),
-    );
-
-  const reporter = startHookServer(
-    (hookEvent) => {
-      void hooks.applyHookEvent(hookEvent);
-    },
-    opts.reporterSocketPath,
-    routeStoreConnection,
-  );
+  const reporter = startHookServer((hookEvent) => {
+    void hooks.applyHookEvent(hookEvent);
+  }, opts.reporterSocketPath);
 
   const spawns = createSpawnService({
     manager,
@@ -386,7 +363,6 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
       store,
       stateDir,
       removeDir,
-      sessionStores,
       settings: cleanupSettings,
     }),
   });
@@ -450,7 +426,6 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     logs,
     logExports,
     reporter,
-    routeStoreConnection,
     revival,
     spawns,
     forgetter,

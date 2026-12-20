@@ -30,7 +30,6 @@ export interface ATCCLIIO
   readonly runHookReport: (agent: string) => Promise<void>;
   readonly runTap: (session: string, notices: boolean) => Promise<void>;
   readonly runRelayMux: (socket: string) => Promise<void>;
-  readonly runPiHost: () => Promise<void>;
   readonly runNote: (...args: Readonly<Parameters<typeof runNote>>) => Promise<void>;
   readonly runStatusline: (agent: string) => Promise<void>;
 }
@@ -274,17 +273,6 @@ export async function runATCCLI(argv: readonly string[], io: ATCCLIIO): Promise<
     },
   );
 
-  const piHost = lazy(
-    () => async () => {
-      await io.runPiHost();
-    },
-    {
-      name: 'pi-host',
-      description: 'Run one turn of a pi session; the atc daemon starts it',
-      internal: true,
-    },
-  );
-
   const relayMux = lazy(
     () => async (ctx) => {
       await io.runRelayMux(ctx.values.socket);
@@ -391,7 +379,6 @@ export async function runATCCLI(argv: readonly string[], io: ATCCLIIO): Promise<
         'hook-report': hookReport,
         tap,
         'relay-mux': relayMux,
-        'pi-host': piHost,
         note,
         answer,
         unanswered,

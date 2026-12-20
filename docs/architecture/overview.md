@@ -81,7 +81,6 @@ can accept terminal input. See [session recovery](sessions/recovery.md).
 | Daemon state database                | Daemon identity, fleet and ownership records, turns, the message inbox, the event trail, and restart results. It holds effect records for keyed requests, workspace and runtime credential records, published session records, and launch history and preferences. |
 | Daemon process and state files       | Live process handles, attachments, and screen models in memory. The daemon writes a discovery record and a separate status snapshot that scripts can read.                                                                                                         |
 | Execution host                       | Working directories and agent-owned logs. Look up their locations in the fleet records.                                                                                                                                                                            |
-| Daemon's pi store                    | A separate SQLite conversation store for a pi session, which the daemon serves to the host of its current turn.                                                                                                                                                    |
 | Gateway binding database             | The daemon selected for a keyed operation and the state of the gateway's send.                                                                                                                                                                                     |
 | HTTP server's authorization database | OAuth clients, grants, passkeys and tokens, plus webhook subscriptions, callback verification and delivery positions.                                                                                                                                              |
 | TUI                                  | A local cache of workspace listings and an in-memory model of the attached screen.                                                                                                                                                                                 |
@@ -100,8 +99,7 @@ The daemon records each workspace checkout so it can verify the checkout before 
 The daemon blocks unbrokered launches while a guest has a recorded credential binding, even if the
 agent drops brokered auth. See [runtime credentials](access/runtime-credentials.md).
 
-You can use a session record to locate a transcript on its execution host. For pi, the daemon can
-read the conversation from its own store while the host is unavailable. See
+You can use a session record to locate a transcript on its execution host. See
 [transcripts](sessions/transcripts.md).
 
 ## Configuration

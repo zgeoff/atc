@@ -1,12 +1,12 @@
 import type { Config } from '@atc/config';
+import type { ClaudeAdapterOptions } from '@atc/harness-claude';
 import type { AgentAdapter, HostServices } from '@atc/plugin-api';
 import { buildHarnessPlugins } from '../plugins/build-harness-plugins';
-import type { HarnessPluginOptions } from '../plugins/build-harness-plugins';
 
 export function buildAgentAdapters(
   config: Config,
   host: HostServices,
-  options: HarnessPluginOptions = {},
+  options: ClaudeAdapterOptions = {},
 ): AgentAdapter[] {
   const plugins = buildHarnessPlugins(options);
   const context = { authProfiles: config.authProfiles };

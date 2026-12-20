@@ -64,8 +64,7 @@ Restart the daemon to rebuild the target registry or apply changes to `sources`,
 `workspaces`, or `restoreFleetOnRestart`. The daemon keeps its startup services, its target
 providers and their startup settings, and any provider configuration errors. Reloading a corrected
 file cannot repair a provider that failed to build. New adapters that read `authProfiles` use the
-reloaded profiles. Keep daemon-owned session stores outside the adapter rebuild so a reload cannot
-open a session's store twice.
+reloaded profiles.
 
 ## Listener tokens
 

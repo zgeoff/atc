@@ -9,14 +9,6 @@ export function requireSpawnMode(
   provider: ExecutionProvider,
 ): void {
   if (mode === 'pty') {
-    if (adapter.planSpawn === null) {
-      throw new AtcError(
-        'unsupported_operation',
-        `agent '${agent}' has no terminal, so it runs only headless turns; spawn it with mode 'headless'`,
-        { agent, problem: 'agent_not_terminal' },
-      );
-    }
-
     return;
   }
 

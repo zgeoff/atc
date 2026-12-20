@@ -112,14 +112,13 @@ Processes on one guest can reach its bridge sockets, so a session that shares a 
 scopes beyond those of the session that owns the host. The daemon binds the bridge to the session,
 its target and identity, its host, and an epoch that changes with each harness launch. For reporter
 traffic, the daemon checks the binding and refuses stale bindings and hooks that name a different
-session. The storage protocol checks a separate token for the current turn.
-
-For daemon protocol calls on the bridge, the daemon requires a current binding and held grant at
-connection open and on calls after `daemon.hello`. The caller cannot act as a principal. Allow only
-explicitly listed methods on the bridge and check any scope each method requires. Use `read` for
-summary reads and the session event view. Use `transcript` for full reads and exports. Before
-returning a full read or export, the daemon checks the binding and grant again. If you open a bridge
-connection with `read`, you can see events for the session that holds the grant and its descendants.
+session. For daemon protocol calls on the bridge, the daemon requires a current binding and held
+grant at connection open and on calls after `daemon.hello`. The caller cannot act as a principal.
+Allow only explicitly listed methods on the bridge and check any scope each method requires. Use
+`read` for summary reads and the session event view. Use `transcript` for full reads and exports.
+Before returning a full read or export, the daemon checks the binding and grant again. If you open a
+bridge connection with `read`, you can see events for the session that holds the grant and its
+descendants.
 
 Through the bridge, you can normally reach the session that holds the grant and its descendants
 through both parent and spawner links. A session spawned beside the holder can still be in reach

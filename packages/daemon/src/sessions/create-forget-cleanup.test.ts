@@ -3,7 +3,6 @@ import { existsSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from 
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
-import { buildStubSessionStore } from '@atc/plugin-api/test-utils/build-stub-session-store';
 import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { toSessionID } from '@atcx/contract';
@@ -44,7 +43,6 @@ async function setupTest() {
   manager.log = log.log;
 
   const stateDir = join(temporaryDirectory.path, 'state');
-  const sessionStore = buildStubSessionStore('{"kind":"stub-store"}');
 
   return {
     store,
@@ -52,13 +50,11 @@ async function setupTest() {
     provider,
     log,
     stateDir,
-    sessionStore,
     cleanup: createForgetCleanup({
       manager,
       store,
       stateDir,
       removeDir: (directory) => rm(directory, { recursive: true, force: true }),
-      sessionStores: [sessionStore],
       settings: { enabled: true, check: 'unpushed' },
     }),
   };
@@ -288,7 +284,6 @@ test('it removes a workspace with an unpushed commit under the none check, and l
     store: ctx.store,
     stateDir: ctx.stateDir,
     removeDir: (directory) => rm(directory, { recursive: true, force: true }),
-    sessionStores: [],
     settings: { enabled: true, check: 'none' },
   });
 
@@ -342,7 +337,6 @@ test('it keeps both folders when cleanup is off', async () => {
     store: ctx.store,
     stateDir: ctx.stateDir,
     removeDir: (directory) => rm(directory, { recursive: true, force: true }),
-    sessionStores: [],
     settings: { enabled: false, check: 'none' },
   });
 
@@ -661,28 +655,4 @@ test('it never removes a clean pushed checkout that a symlink in place of the wo
   });
 
   expect(existsSync(join(elsewhere.work, 'README.md'))).toBeTrue();
-});
-
-test("it removes the session's stores even when workspace cleanup is off", async () => {
-  const ctx = await setupTest();
-
-  const session = buildMockSession();
-  const sessionStore = buildStubSessionStore('{"kind":"stub-store"}');
-
-  const cleanup = createForgetCleanup({
-    manager: ctx.manager,
-    store: ctx.store,
-    stateDir: ctx.stateDir,
-    removeDir: (directory) => rm(directory, { recursive: true, force: true }),
-    sessionStores: [sessionStore],
-    settings: { enabled: false, check: 'none' },
-  });
-
-  await cleanup.removeSessionFolders(session, {
-    hostDestroyed: false,
-    harnessEnded: true,
-    hold: ctx.manager.holdSessions([session]),
-  });
-
-  expect(sessionStore.removed).toStrictEqual([session.id]);
 });

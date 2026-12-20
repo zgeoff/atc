@@ -4,8 +4,7 @@ Run `atc` to open the terminal UI. Press `n` to start an agent in a project, the
 list to switch between agents. You can close the UI and return later because the daemon keeps your
 sessions running. To reach a session from a script or another agent, send it a message.
 
-Install the matching CLI where you run Claude Code, Codex or Grok. atc runs pi through its own
-headless host.
+Install the matching CLI where you run Claude Code, Codex or Grok.
 
 ## Spawning a session
 
@@ -36,9 +35,8 @@ set `"keymap": "standard"` in `~/.config/atc/config.json` and reopen atc.
    instead.
 2. Highlight a running terminal session. To attach, press `Enter`. Press `?` for other keys.
 3. If you need the result of a headless turn, wait for it before pressing `P`. To open a terminal,
-   choose a resumable session that has exited or is running headless. If its agent supports a
-   terminal, press `P`. If the initial checks pass, atc stops any active headless turn before trying
-   to open the terminal. Agents such as pi run only headless. See
+   choose a resumable session that has exited or is running headless, and press `P`. If the initial
+   checks pass, atc stops any active headless turn before trying to open the terminal. See
    [Mode handoffs](../architecture/sessions/turns.md#mode-handoffs).
 4. Press `q` in the list to close the UI and leave sessions running. The next time you open atc,
    press the leader key to get back to the list.

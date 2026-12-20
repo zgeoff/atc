@@ -82,9 +82,8 @@ that the conversation restarted.
 
 When `session.kill` stops a headless session, the session becomes exited and the daemon settles the
 running turn with the reported end if there is one, or with `stopped`. If a run is held, the daemon
-settles queued turns as `stopped`. The daemon clears the current turn token at settlement so the
-departing process loses access to the turn's session store. Keep the run held while the provider's
-exit result is pending, so a later submit waits in the queue.
+settles queued turns as `stopped`. Keep the run held while the provider's exit result is pending, so
+a later submit waits in the queue.
 
 ## Mode handoffs
 

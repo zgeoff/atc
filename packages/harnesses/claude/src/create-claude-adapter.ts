@@ -12,6 +12,7 @@ import {
   toShellArg,
 } from '@atc/core';
 import type {
+  AgentAdapter,
   AgentProfile,
   AuthSelection,
   GuestFile,
@@ -23,7 +24,6 @@ import type {
   ProjectSettingsCheck,
   ScreenMenu,
   SpawnOptions,
-  TerminalAgentAdapter,
   TerminalInputModes,
 } from '@atc/plugin-api';
 import {
@@ -86,7 +86,7 @@ interface GuestLaunchCommand {
   readonly command: ClaudeGuestCommand | null;
 }
 
-export interface ClaudeAdapter extends TerminalAgentAdapter {
+export interface ClaudeAdapter extends AgentAdapter {
   readonly parseTranscriptLine: (line: string) => TranscriptRow | null;
 
   // Claude's TUI treats a long burst of input as a paste and keeps its newline in the composer.

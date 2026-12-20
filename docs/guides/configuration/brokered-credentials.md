@@ -18,8 +18,8 @@ updates grants.
    `custom` when you leave out `kind`.
 3. Add the profile name to the agent entry's `auth.profiles`. If you need another profile every time
    you use this one, add the other profile's name to the first profile's `dependencies` so atc
-   selects both for the agent. Apply the settings for your service below before you restart the
-   daemon. If your agent needs extra settings, follow the sign-in instructions in
+   selects both for the agent. Apply the settings for your service below before you reload the
+   daemon in step 4. If your agent needs extra settings, follow the sign-in instructions in
    [Brokered gateways](./brokered-gateways.md),
    [Claude subscription on imps](./claude-subscription.md), or
    [Codex subscription on imps](./codex-subscription.md).
@@ -29,26 +29,6 @@ updates grants.
    or header names across all profiles, even ones your agent never selects. If launch fails after
    you select the target, check that its token can grant the named secrets and that your profiles
    match the rules in impd.
-
-## Select a model credential for pi
-
-1. In the pi entry, name the model provider's profile directly in `auth.profiles`. Use only
-   `profiles` under `auth`. Find the profile's host, header and scheme in the table to see which
-   model credential variable atc sets.
-
-   | Host                | Header          | Scheme   | Variable                |
-   | ------------------- | --------------- | -------- | ----------------------- |
-   | `api.anthropic.com` | `authorization` | `bearer` | `ANTHROPIC_OAUTH_TOKEN` |
-   | `api.anthropic.com` | `x-api-key`     | `raw`    | `ANTHROPIC_API_KEY`     |
-   | `api.openai.com`    | `authorization` | `bearer` | `OPENAI_API_KEY`        |
-
-   atc uses `broker-placeholder` for API keys and `sk-ant-oat01-broker-placeholder` for Anthropic
-   OAuth. atc sets a model credential variable only when the profile matches a row in the table.
-
-2. Start a headless pi session on the imp with a model from the provider you configured. Submit a
-   prompt and check that you get a reply. If pi reports a missing key on the imp, check that you
-   selected the matching provider profile directly. For a local launch of the same entry, set
-   `apiKeyHelper` on the entry to supply the key.
 
 ## Give a session GitHub access
 

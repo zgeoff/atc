@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildMockTurnRequest } from '@atc/plugin-api/test-utils/build-mock-turn-request';
 import { toAgentSessionID } from '@atcx/contract';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { GROK_HOME_LAUNCH_SCRIPT } from './grok-home-launch-script';
@@ -9,11 +8,11 @@ import { planGrokTurn } from './plan-grok-turn';
 
 test("it plans a first turn as grok -p with a streaming-messages-json stream, the prompt on stdin, in the session's own Grok home", () => {
   const plan = planGrokTurn(
-    buildMockTurnRequest({
+    {
       cwd: '/work/widgets',
       prompt: 'Fix the failing parser test.',
       directory: '/state/sessions/s-1',
-    }),
+    },
     { grokBin: 'grok', args: [], env: {}, localHome: '/home/dev/.grok' },
   );
 
@@ -39,14 +38,14 @@ test("it plans a first turn as grok -p with a streaming-messages-json stream, th
 
 test("it plans a resumed turn with the session's schema, the entry's args and env, and the owner's home the spawn read", () => {
   const plan = planGrokTurn(
-    buildMockTurnRequest({
+    {
       cwd: '/work/widgets',
       prompt: 'keep going',
       resume: toAgentSessionID('019a5b3c-7d1e-7f20-8a4b-2c6d8e0f1a3b'),
       outputSchema: { type: 'object', properties: { fixed: { type: 'boolean' } } },
       directory: '/home/guest/.atc/guest/sessions/s-1',
       agentHome: '/home/guest/.grok',
-    }),
+    },
     {
       grokBin: '/opt/grok/bin/grok',
       args: ['--sandbox', 'read-only', '--disallowed-tools', 'run_terminal_cmd', '--no-leader'],
@@ -93,11 +92,7 @@ test.each([
   "it links the owner's home from %s GROK_HOME in the entry's env, as the terminal reads it",
   (_kind, entryHome, ownerHome) => {
     const plan = planGrokTurn(
-      buildMockTurnRequest({
-        cwd: '/work/widgets',
-        prompt: 'keep going',
-        directory: '/state/sessions/s-1',
-      }),
+      { cwd: '/work/widgets', prompt: 'keep going', directory: '/state/sessions/s-1' },
       { grokBin: 'grok', args: [], env: { GROK_HOME: entryHome }, localHome: '/home/dev/.grok' },
     );
 
@@ -129,7 +124,7 @@ test("it plans a turn with the session's model, effort, tools and permission mod
   writeFileSync(join(skill, 'SKILL.md'), '---\nname: release-notes\n---\nWrite the notes.\n');
 
   const plan = planGrokTurn(
-    buildMockTurnRequest({
+    {
       cwd: '/work/widgets',
       prompt: 'Write the notes.',
       directory: '/state/sessions/s-1',
@@ -138,7 +133,7 @@ test("it plans a turn with the session's model, effort, tools and permission mod
       tools: ['read_file', 'search_replace'],
       permissionMode: 'acceptEdits',
       skills: [skill],
-    }),
+    },
     {
       grokBin: 'grok',
       args: ['-m', 'grok-4', '--permission-mode', 'plan', '--effort', 'low'],
