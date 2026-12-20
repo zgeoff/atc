@@ -18,8 +18,8 @@ updates grants.
    `custom` when you leave out `kind`.
 3. Add the profile name to the agent entry's `auth.profiles`. If you need another profile every time
    you use this one, add the other profile's name to the first profile's `dependencies` so atc
-   selects both for the agent. Apply the settings for your service below before you restart the
-   daemon. If your agent needs extra settings, follow the sign-in instructions in
+   selects both for the agent. Apply the settings for your service below before you reload the
+   daemon in step 4. If your agent needs extra settings, follow the sign-in instructions in
    [Brokered gateways](./brokered-gateways.md),
    [Claude subscription on imps](./claude-subscription.md), or
    [Codex subscription on imps](./codex-subscription.md).

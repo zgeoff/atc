@@ -1,8 +1,10 @@
 # mcp-fleet-tools
 
 An agent that runs `atc mcp` as an MCP server drives other agents with its tools: it spawns a
-session, types into it, reads its screen, and stops it. `atc mcp` over stdio speaks for the daemon's
-owner.
+session, types into it, reads its screen, and stops it. `atc mcp` over stdio lists every tool and
+leaves the access checks to the daemon. Run from a session whose environment sets `ATC_BRIDGE` and
+`ATC_SOCKET`, it acts with that session's grant, and otherwise as the daemon's owner. See
+[request authority](../../../../docs/architecture/access/request-authority.md#local-socket-and-caller-session).
 
 ## Sub-features
 
@@ -16,8 +18,8 @@ owner.
 - Read: `atc_terminal_read` gives the text on the session's screen.
 - Stop and forget: `atc_session_stop` stops the agent, and the session stays listed as exited.
   `atc_session_forget` removes it, and refuses a pinned session with `session_pinned`.
-- Choose: `atc_terminal_choose` answers a permission menu. Can't be driven: the stand-in draws no
-  menu.
+- Choose: `atc_terminal_choose` answers a permission menu. Can't be driven: the stand-in reports a
+  permission prompt through a hook but draws no menu on its screen, so there is nothing to pick.
 - Rename and pin: `atc_session_update` sets a session's name or pin.
 - Transcript: `atc_transcript_read` gives the rows of the agent's transcript, which the stand-in
   leaves empty.
