@@ -1,27 +1,34 @@
 import type { HostState } from '@atc/plugin-api';
+import type { Clock } from '@zgeoff/std';
 import { collectHostStateReads } from './collect-host-state-reads';
 import type { HostStateRead } from './collect-host-state-reads';
+import { collectHostStateUpdates } from './collect-host-state-updates';
 import type { SessionManager } from './create-session-manager';
-import type { Session } from './session';
 
-type HostStateManager = Pick<
+export type HostStateManager = Pick<
   SessionManager,
   'sessions' | 'findProvider' | 'findExecutionRefusal' | 'updateHeadlessLifecycle' | 'log'
 >;
 
-interface HostStateReadOptions {
+export interface HostStateReadOptions {
+  readonly clock: Pick<Clock, 'schedule'>;
+
   // A read that outlives the daemon publishes nothing.
   readonly isStopped: () => boolean;
+
+  // The hosts whose last read failed, so each run of failures logs once.
+  readonly failingHosts: Set<string>;
 
   readonly readTimeoutMs?: number;
 }
 
 // A headless session's host can sleep between turns with no process of atc's on it to see that,
-// so the daemon asks each such host's provider, which answers without waking the host.
+// so the daemon asks each such host's provider, which answers without waking the host. Returns
+// whether any host holds a headless session to follow.
 export async function runHostStateReads(
   manager: HostStateManager,
   options: HostStateReadOptions,
-): Promise<void> {
+): Promise<boolean> {
   const plan = collectHostStateReads(
     manager.sessions,
     (session) =>
@@ -34,6 +41,8 @@ export async function runHostStateReads(
   }
 
   await Promise.all(plan.reads.map((read) => runHostStateRead(manager, read, options)));
+
+  return plan.isWatching;
 }
 
 const READ_TIMEOUT_MS = 10 * 1000;
@@ -43,75 +52,61 @@ async function runHostStateRead(
   read: HostStateRead,
   options: HostStateReadOptions,
 ): Promise<void> {
-  const owner = manager.sessions.find((session) => session.id === read.sessions[0]?.id);
+  const lookupSession = manager.sessions.find((session) => session.id === read.sessions[0]?.id);
 
   const readHostState =
-    owner === undefined ? undefined : manager.findProvider(owner)?.readHostState;
+    lookupSession === undefined ? undefined : manager.findProvider(lookupSession)?.readHostState;
 
   if (readHostState === undefined) {
     return;
   }
 
+  const hostName = `${read.target}/${read.hostKey}`;
   let vm: HostState;
 
   try {
-    vm = await readWithin(readHostState(read.hostKey), options.readTimeoutMs ?? READ_TIMEOUT_MS);
+    vm = await readWithin(
+      readHostState(read.hostKey),
+      options.clock,
+      options.readTimeoutMs ?? READ_TIMEOUT_MS,
+    );
+
+    options.failingHosts.delete(hostName);
   } catch (error) {
     vm = 'unknown';
 
-    if (owner?.vm !== 'unknown') {
+    if (!options.failingHosts.has(hostName)) {
+      options.failingHosts.add(hostName);
+
       manager.log(
         `atc could not read the state of the host of session ${read.hostKey} on target ${read.target}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }
 
-  // A terminal or a turn that started on the host during the read woke it.
-  const isHostBusy = manager.sessions.some(
-    (session) =>
-      session.hostKey === read.hostKey &&
-      session.target === read.target &&
-      (session.pty !== null || session.turnRunning),
-  );
-
-  if (options.isStopped() || isHostBusy) {
+  if (options.isStopped()) {
     return;
   }
 
-  for (const view of read.sessions) {
-    const session = manager.sessions.find((x) => x.id === view.id);
-
-    if (session !== undefined && isReadCurrent(view.vm, session)) {
-      manager.updateHeadlessLifecycle(view.id, { vm });
-    }
+  for (const id of collectHostStateUpdates(read, manager.sessions)) {
+    manager.updateHeadlessLifecycle(id, { vm });
   }
 }
 
-async function readWithin(state: Promise<HostState>, timeoutMs: number): Promise<HostState> {
+async function readWithin(
+  state: Promise<HostState>,
+  clock: Pick<Clock, 'schedule'>,
+  timeoutMs: number,
+): Promise<HostState> {
   const expired = Promise.withResolvers<never>();
 
-  const timer = setTimeout(() => {
+  const cancel = clock.schedule(() => {
     expired.reject(new Error(`the read took longer than ${timeoutMs} ms`));
   }, timeoutMs);
-
-  timer.unref();
 
   try {
     return await Promise.race([state, expired.promise]);
   } finally {
-    clearTimeout(timer);
+    cancel();
   }
-}
-
-// A turn, a terminal or a mode change since the read began reported the host itself.
-function isReadCurrent(
-  vmAtRead: Session['vm'],
-  session: Pick<Session, 'mode' | 'pty' | 'turnRunning' | 'vm'>,
-): boolean {
-  return (
-    session.mode === 'headless' &&
-    session.pty === null &&
-    !session.turnRunning &&
-    session.vm === vmAtRead
-  );
 }

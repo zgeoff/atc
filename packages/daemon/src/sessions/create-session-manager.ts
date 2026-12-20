@@ -536,7 +536,7 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
     },
 
     updateHeadlessLifecycle: (id, changes) => {
-      updateHeadlessLifecycle({ registry, fleet, callbacks }, id, changes);
+      updateHeadlessLifecycle({ registry, fleet, callbacks, harnesses }, id, changes);
     },
 
     updateAgentSession: (id, agentSessionID) => {

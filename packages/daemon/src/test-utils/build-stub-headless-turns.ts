@@ -18,6 +18,9 @@ export interface StubHeadlessTurn {
   readonly writeReading: (reading: TurnReading) => void;
   readonly writeLine: (line: string) => void;
   readonly exit: (exitCode: number | null) => void;
+
+  // Ends the process as a provider that lost its connection to it does, with no exit seen.
+  readonly lose: () => void;
 }
 
 interface StubHeadlessTurns {
@@ -83,7 +86,12 @@ export function buildStubHeadlessTurns(): StubHeadlessTurns {
 
     const listeners: ((line: string) => void)[] = [];
     const held: string[] = [];
-    const exited = Promise.withResolvers<{ readonly exitCode: number | null }>();
+
+    const exited = Promise.withResolvers<{
+      readonly exitCode: number | null;
+      readonly lost?: true;
+    }>();
+
     let killed = false;
 
     const writeLine = (line: string): void => {
@@ -113,6 +121,9 @@ export function buildStubHeadlessTurns(): StubHeadlessTurns {
       },
       writeLine,
       exit,
+      lose: () => {
+        exited.resolve({ exitCode: null, lost: true });
+      },
     };
 
     turns.push(turn);

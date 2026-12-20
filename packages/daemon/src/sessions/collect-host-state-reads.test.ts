@@ -8,6 +8,7 @@ test('it reads the host of each idle headless session once, with every session o
   const owner = buildMockSession({
     id: toSessionID('s-1'),
     mode: 'headless',
+    keptHeadless: true,
     state: 'done',
     target: 'vm',
     vm: 'awake',
@@ -16,6 +17,7 @@ test('it reads the host of each idle headless session once, with every session o
   const child = buildMockSession({
     id: toSessionID('s-2'),
     mode: 'headless',
+    keptHeadless: true,
     state: 'idle',
     target: 'vm',
     hostKey: toSessionID('s-1'),
@@ -34,6 +36,7 @@ test('it reads the host of each idle headless session once, with every session o
       },
     ],
     awake: [],
+    isWatching: true,
   });
 });
 
@@ -41,6 +44,7 @@ test('it reads no host whose turn runs, and reports each other headless session 
   const running = buildMockSession({
     id: toSessionID('s-1'),
     mode: 'headless',
+    keptHeadless: true,
     turnRunning: true,
     target: 'vm',
     vm: 'awake',
@@ -49,6 +53,7 @@ test('it reads no host whose turn runs, and reports each other headless session 
   const idle = buildMockSession({
     id: toSessionID('s-2'),
     mode: 'headless',
+    keptHeadless: true,
     target: 'vm',
     hostKey: toSessionID('s-1'),
     vm: 'asleep',
@@ -57,6 +62,7 @@ test('it reads no host whose turn runs, and reports each other headless session 
   expect(collectHostStateReads([running, idle], () => true)).toStrictEqual({
     reads: [],
     awake: [toSessionID('s-2')],
+    isWatching: true,
   });
 });
 
@@ -64,6 +70,7 @@ test('it reads no host that a terminal session on it keeps awake', () => {
   const headless = buildMockSession({
     id: toSessionID('s-1'),
     mode: 'headless',
+    keptHeadless: true,
     target: 'vm',
     vm: 'asleep',
   });
@@ -87,17 +94,36 @@ test('it reads no host that a terminal session on it keeps awake', () => {
   expect(collectHostStateReads([headless, terminal], () => true)).toStrictEqual({
     reads: [],
     awake: [toSessionID('s-1')],
+    isWatching: true,
+  });
+});
+
+test('it follows no host of a restored terminal session that lists as headless', () => {
+  const session = buildMockSession({ mode: 'headless', target: 'vm', vm: 'asleep' });
+
+  expect(collectHostStateReads([session], () => true)).toStrictEqual({
+    reads: [],
+    awake: [],
+    isWatching: false,
   });
 });
 
 test('it reads no host of a terminal session', () => {
   const session = buildMockSession({ mode: 'pty', target: 'vm' });
 
-  expect(collectHostStateReads([session], () => true)).toStrictEqual({ reads: [], awake: [] });
+  expect(collectHostStateReads([session], () => true)).toStrictEqual({
+    reads: [],
+    awake: [],
+    isWatching: false,
+  });
 });
 
 test("it reads no host that can't be read", () => {
-  const session = buildMockSession({ mode: 'headless', target: 'local' });
+  const session = buildMockSession({ mode: 'headless', keptHeadless: true, target: 'local' });
 
-  expect(collectHostStateReads([session], () => false)).toStrictEqual({ reads: [], awake: [] });
+  expect(collectHostStateReads([session], () => false)).toStrictEqual({
+    reads: [],
+    awake: [],
+    isWatching: false,
+  });
 });

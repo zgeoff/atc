@@ -232,6 +232,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
 
   const onEvent: SessionManager['onEvent'] = (kind, session) => {
     permissions.recordSessionEvent(kind, session);
+    services.hostStateReads.arm();
 
     if (kind === 'removed') {
       endedProcesses.delete(session.id);
@@ -361,7 +362,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
     clearInterval(idempotencySweep);
     clearInterval(exportSweep);
 
-    services.stopHostStateReads();
+    await services.hostStateReads.stop();
+
     services.logExports.dispose();
 
     stopEventSweep();

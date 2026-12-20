@@ -261,7 +261,9 @@ export interface ProcessHandle {
   // process wrote before the exit settles.
   readonly onLine: (listener: (line: string) => void) => void;
   readonly kill: () => void;
-  readonly exited: Promise<{ readonly exitCode: number | null }>;
+
+  // lost: the provider lost the process instead of seeing it exit, so it may still run.
+  readonly exited: Promise<{ readonly exitCode: number | null; readonly lost?: true }>;
 }
 
 export interface CommandSpec {

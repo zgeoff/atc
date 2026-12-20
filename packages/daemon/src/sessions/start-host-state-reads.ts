@@ -1,37 +1,81 @@
+import type { Clock } from '@zgeoff/std';
+import { collectHostStateReads } from './collect-host-state-reads';
 import { runHostStateReads } from './run-host-state-reads';
+import type { HostStateManager } from './run-host-state-reads';
 
-type HostStateManager = Parameters<typeof runHostStateReads>[0];
+export interface HostStateReads {
+  // Starts the reads when a host holds a headless session to follow and none are due.
+  readonly arm: () => void;
+
+  // Starts no further read, and settles once the read under way has.
+  readonly stop: () => Promise<void>;
+}
 
 const HOST_STATE_READ_MS = 15 * 1000;
 
-// Starts the reads on a timer, one round at a time, and returns the function that stops them.
-export function startHostStateReads(manager: HostStateManager): () => void {
-  let isReading = false;
+// Each pass starts a full interval after the last one settled, and passes go on only while a host
+// holds a headless session to follow, so a daemon with none keeps no timer.
+export function startHostStateReads(
+  manager: HostStateManager,
+  clock: Pick<Clock, 'schedule'>,
+): HostStateReads {
+  const failingHosts = new Set<string>();
+
+  let cancelNext: (() => void) | null = null;
+  let active: Promise<void> | null = null;
   let isStopped = false;
 
-  const runRound = async (): Promise<void> => {
-    if (isReading) {
+  const scheduleNext = (): void => {
+    if (isStopped || cancelNext !== null || active !== null) {
       return;
     }
 
-    isReading = true;
+    cancelNext = clock.schedule(() => {
+      cancelNext = null;
+      active = runPass();
+    }, HOST_STATE_READ_MS);
+  };
+
+  const runPass = async (): Promise<void> => {
+    let isWatching = true;
 
     try {
-      await runHostStateReads(manager, { isStopped: () => isStopped });
+      isWatching = await runHostStateReads(manager, {
+        clock,
+        isStopped: () => isStopped,
+        failingHosts,
+      });
+    } catch (error) {
+      manager.log(
+        `atc could not finish reading the state of its headless sessions' hosts: ${error instanceof Error ? error.message : String(error)}`,
+      );
     } finally {
-      isReading = false;
+      active = null;
+    }
+
+    if (isWatching) {
+      scheduleNext();
     }
   };
 
-  const timer = setInterval(() => {
-    void runRound();
-  }, HOST_STATE_READ_MS);
+  return {
+    arm: () => {
+      const plan = collectHostStateReads(
+        manager.sessions,
+        (session) => manager.findProvider(session)?.readHostState !== undefined,
+      );
 
-  timer.unref();
+      if (plan.isWatching) {
+        scheduleNext();
+      }
+    },
 
-  return () => {
-    isStopped = true;
+    stop: async () => {
+      isStopped = true;
+      cancelNext?.();
+      cancelNext = null;
 
-    clearInterval(timer);
+      await active;
+    },
   };
 }

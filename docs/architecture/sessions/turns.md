@@ -94,14 +94,20 @@ A headless session's `lifecycle.harness` reads `running`, and its `alive` reads 
 run is held, because only then can an agent process run. A killed session's state is `exited` at
 once, but its harness reads `running` until the stopped turn's process exits. Between turns the
 harness reads `exited` and `alive` reads false, while the session's state stays what the last turn
-left, and the session takes prompts until its state is `exited`.
+left, and the session takes prompts until its state is `exited`. A client that asks whether a
+session takes prompts reads `isSessionOpen` in `@atc/protocol`, not `alive`. When the provider loses
+a turn's process instead of seeing it exit, the harness reads `exited` with `endConfirmed` false,
+because the process may still run on the host.
 
-On a target whose hosts can sleep, a turn's host setup sets `lifecycle.vm` to `awake`. On a timer,
-the daemon asks the provider for the state of each host that holds a headless session and runs no
-terminal or turn. The provider answers without waking the host, so a host that slept between turns
-reads `asleep`. A read that fails or runs out of time reads `unknown`. The other headless sessions
-on a host that a terminal or a turn keeps busy read `awake`. A read changes nothing for a session
-that started a turn, opened a terminal or changed its host state while the read was out.
+On a target whose hosts can sleep, a turn's host setup sets `lifecycle.vm` to `awake`. While a host
+holds a headless session, the daemon asks the provider for the host's state on the daemon's clock, a
+set interval after the last read settled, and only when no terminal or turn runs there. A restored
+terminal session lists in headless mode until its terminal comes back, but only a session kept
+headless counts. The provider answers without waking the host, so a host that slept between turns
+reads `asleep`. A read that fails or runs out of time reads `unknown`, and the first failure in a
+row is logged. The other headless sessions on a host that a terminal or a turn keeps busy read
+`awake`. A read changes nothing for a session that started a turn, opened a terminal or changed its
+host state while the read was out, and a daemon that stops waits for the read under way.
 
 ## Mode handoffs
 

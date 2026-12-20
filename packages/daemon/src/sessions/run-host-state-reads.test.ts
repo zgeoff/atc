@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
+import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { HostState } from '@atc/plugin-api';
 import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
-import type { SessionID } from '@atcx/contract';
-import { registerTestCleanup } from '@zgeoff/testing';
+import type { SessionID, SessionLifecycle } from '@atcx/contract';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
 import { buildMockSession } from '../test-utils/build-mock-session';
@@ -26,7 +27,10 @@ async function setupTest() {
   registerTestCleanup(() => store.stop());
 
   const headless = buildStubHeadlessTurns();
+  const clock = buildStubClock(0);
   const hostReads: string[] = [];
+  const published: { state: string; vm: SessionLifecycle['vm'] }[] = [];
+  let changes = 0;
   let hostState: Promise<HostState> = Promise.resolve('awake');
 
   const provider = buildStubMemoryProvider({
@@ -49,6 +53,16 @@ async function setupTest() {
     statusPath: join(temporaryDirectory.path, 'status.json'),
     adapters: [{ ...buildStubHarnessAdapter(), headless: headless.headless }],
     targets: [buildMockExecutionTarget({ id: 'vm', identity: 'vm:test', provider })],
+    events: {
+      onEvent: (kind, session) => {
+        if (kind === 'state') {
+          published.push({ state: session.state, vm: session.vm });
+        }
+      },
+      onChange: () => {
+        changes += 1;
+      },
+    },
   });
 
   registerTestCleanup(() => {
@@ -59,9 +73,14 @@ async function setupTest() {
 
   manager.log = recorder.log;
 
+  const failingHosts = new Set<string>();
+
   return {
     manager,
+    clock,
     hostReads,
+    published,
+    countChanges: () => changes,
     logged: recorder.lines,
     setHostState: (state: HostState | Error) => {
       hostState = state instanceof Error ? Promise.reject(state) : Promise.resolve(state);
@@ -73,7 +92,8 @@ async function setupTest() {
 
       return held;
     },
-    runReads: () => runHostStateReads(manager, { isStopped: () => false }),
+    runReads: (isStopped: () => boolean = () => false) =>
+      runHostStateReads(manager, { clock, isStopped, failingHosts }),
     spawnHeadless: () =>
       manager.spawn({
         cwd: temporaryDirectory.path,
@@ -116,6 +136,24 @@ test('it reports a headless session whose host sleeps between turns as asleep, w
   });
 });
 
+test("it publishes a sleeping host to the fleet's listeners, with the session's state unchanged", async () => {
+  const ctx = await setupTest();
+  const session = await ctx.spawnHeadless();
+
+  ctx.manager.updateSurfaceState(session.id, 'done', 'headless turn done');
+  ctx.setHostState('asleep');
+
+  const publishedBefore = ctx.published.length;
+  const changesBefore = ctx.countChanges();
+
+  await ctx.runReads();
+
+  expect({
+    published: ctx.published.slice(publishedBefore),
+    changes: ctx.countChanges() - changesBefore,
+  }).toStrictEqual({ published: [{ state: 'done', vm: 'asleep' }], changes: 1 });
+});
+
 test('it reads the host of a headless session through its provider', async () => {
   const ctx = await setupTest();
   const session = await ctx.spawnHeadless();
@@ -125,11 +163,34 @@ test('it reads the host of a headless session through its provider', async () =>
   expect(ctx.hostReads).toStrictEqual([session.hostKey]);
 });
 
+test('it reads no host of a restored terminal session that lists as headless', async () => {
+  const ctx = await setupTest();
+
+  ctx.manager.sessions.push(
+    buildMockSession({
+      mode: 'headless',
+      target: 'vm',
+      targetIdentity: 'vm:test',
+      suspended: true,
+      vm: 'asleep',
+    }),
+  );
+
+  await ctx.runReads();
+
+  expect(ctx.hostReads).toStrictEqual([]);
+});
+
 test('it reads no host of a session whose target changed since the session started on it', async () => {
   const ctx = await setupTest();
 
   ctx.manager.sessions.push(
-    buildMockSession({ mode: 'headless', target: 'vm', targetIdentity: 'vm:before' }),
+    buildMockSession({
+      mode: 'headless',
+      keptHeadless: true,
+      target: 'vm',
+      targetIdentity: 'vm:before',
+    }),
   );
 
   await ctx.runReads();
@@ -166,20 +227,41 @@ test('it reports the host as unknown when its read fails, and logs the failure',
   });
 });
 
+test('it logs the first failed read of a host whose state was already unknown, and no repeat', async () => {
+  const ctx = await setupTest();
+  const session = await ctx.spawnHeadless();
+
+  ctx.manager.updateHeadlessLifecycle(session.id, { vm: 'unknown' });
+  ctx.setHostState(new Error('host service unreachable'));
+
+  await ctx.runReads();
+  await ctx.runReads();
+
+  expect(ctx.logged.filter((line) => line.includes('host service unreachable'))).toHaveLength(1);
+});
+
 test('it reports the host as unknown when its read outlives the time it gets, and logs it', async () => {
   const ctx = await setupTest();
   const session = await ctx.spawnHeadless();
 
   ctx.holdHostState();
 
-  await runHostStateReads(ctx.manager, { isStopped: () => false, readTimeoutMs: 10 });
+  const reading = ctx.runReads();
+
+  await waitFor(() => {
+    expect(ctx.clock.collectPending()).toStrictEqual([10_000]);
+  });
+
+  ctx.clock.advance(10_000);
+
+  await reading;
 
   expect({
     vm: ctx.readLifecycle(session.id)?.lifecycle.vm,
     logged: ctx.logged,
   }).toStrictEqual({
     vm: 'unknown',
-    logged: expect.arrayContaining([expect.stringContaining('longer than 10 ms')]),
+    logged: expect.arrayContaining([expect.stringContaining('longer than 10000 ms')]),
   });
 });
 
@@ -208,6 +290,7 @@ test('it keeps the host state of a session whose sibling started a turn on the h
   ctx.manager.sessions.push(
     buildMockSession({
       mode: 'headless',
+      keptHeadless: true,
       turnRunning: true,
       target: 'vm',
       targetIdentity: 'vm:test',
@@ -228,7 +311,7 @@ test('it publishes no read that ends after the daemon stopped', async () => {
 
   const held = ctx.holdHostState();
   let isStopped = false;
-  const reading = runHostStateReads(ctx.manager, { isStopped: () => isStopped });
+  const reading = ctx.runReads(() => isStopped);
 
   isStopped = true;
 

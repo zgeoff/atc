@@ -1661,6 +1661,73 @@ test('it keeps a killed session exited when its turn ends after the kill', async
   }).toStrictEqual({ state: 'exited', turn: 'ended' });
 });
 
+test("it lists a killed headless session as exited but its harness as running until the stopped turn's process exits", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.headless.holdKilledExits();
+  ctx.startTurn(session.id, 'keep going');
+
+  await ctx.manager.kill(session.id, true);
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+  void runtime.stopHeadlessRun('start');
+
+  expect(ctx.readLifecycle(session.id)).toStrictEqual({
+    state: 'exited',
+    alive: true,
+    harness: 'running',
+    vm: 'none',
+  });
+});
+
+test('it lists the end of a turn whose process the provider lost as unconfirmed', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const [turn] = ctx.headless.turns;
+
+  invariant(turn);
+
+  turn.lose();
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledOnce();
+  });
+
+  expect(
+    ctx.manager.collectDescriptors().find((descriptor) => descriptor.id === session.id)?.lifecycle,
+  ).toStrictEqual({
+    desired: 'run',
+    vm: 'none',
+    harness: 'exited',
+    attachment: 'local',
+    endConfirmed: false,
+  });
+});
+
 test('it records no end for a turn whose run is abandoned, and kills its process', async () => {
   const ctx = await setupTest();
 
@@ -2210,6 +2277,31 @@ test('it ends the turn whose process fails to start, and starts the next turn', 
   });
 
   expect(ctx.startTurn(session.id, 'second')).toBeTrue();
+});
+
+test('it publishes a turn whose process fails to start as ended, in one error event with no running turn', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.headless.throwOnNextTurn(new Error('the settings file is gone'));
+
+  const arranged = ctx.stateEvents.length;
+
+  expect(() => ctx.startTurn(session.id, 'first')).toThrow();
+
+  expect(ctx.stateEvents.slice(arranged)).toStrictEqual([
+    { state: 'working', turnRunning: true },
+    { state: 'error', turnRunning: false },
+  ]);
 });
 
 test("it writes the plan's files into the session's folder before the turn's process starts", async () => {

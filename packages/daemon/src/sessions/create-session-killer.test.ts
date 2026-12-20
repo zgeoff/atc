@@ -288,6 +288,7 @@ test("it forgets a headless session whose parent's host sleeps between its turns
       id: toSessionID('s-parent'),
       name: 'wrangler',
       mode: 'headless',
+      keptHeadless: true,
       target: 'box',
       targetIdentity: 'remote-vm:test',
       vm: 'asleep',
@@ -296,6 +297,7 @@ test("it forgets a headless session whose parent's host sleeps between its turns
       id: toSessionID('s-guest'),
       name: 'guest',
       mode: 'headless',
+      keptHeadless: true,
       parent: toSessionID('s-parent'),
       hostKey: toSessionID('s-parent'),
       target: 'box',
@@ -309,6 +311,52 @@ test("it forgets a headless session whose parent's host sleeps between its turns
   expect(ctx.registry.sessions.map((session) => session.id)).toStrictEqual([
     toSessionID('s-parent'),
   ]);
+});
+
+test("it refuses to forget a restored terminal session suspended inside its parent's sleeping host", async () => {
+  const ctx = await setupTest({
+    targets: [
+      buildMockExecutionTarget({
+        id: 'box',
+        kind: 'remote-vm',
+        identity: 'remote-vm:test',
+        provider: buildStubMemoryProvider({
+          capabilities: { suspend: true, destroy: true },
+          remote: true,
+        }),
+      }),
+    ],
+  });
+
+  ctx.registry.sessions.push(
+    buildMockSession({
+      id: toSessionID('s-parent'),
+      name: 'wrangler',
+      mode: 'headless',
+      target: 'box',
+      targetIdentity: 'remote-vm:test',
+      suspended: true,
+      vm: 'asleep',
+    }),
+    buildMockSession({
+      id: toSessionID('s-guest'),
+      name: 'guest',
+      mode: 'headless',
+      parent: toSessionID('s-parent'),
+      hostKey: toSessionID('s-parent'),
+      target: 'box',
+      targetIdentity: 'remote-vm:test',
+      suspended: true,
+      vm: 'asleep',
+    }),
+  );
+
+  const forgotten = ctx.killer.forget(toSessionID('s-guest'));
+
+  expect(forgotten).rejects.toMatchObject({
+    code: 'unsupported_operation',
+    data: { problem: 'host_asleep', host: 's-parent' },
+  });
 });
 
 test("it refuses to forget a session kept asleep inside its parent's host and keeps its record", async () => {

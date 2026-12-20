@@ -1,4 +1,5 @@
 import type { SessionID, SessionLifecycle } from '@atcx/contract';
+import { isHeadlessSession } from './is-headless-session';
 import type { Session } from './session';
 
 interface ReadSessionView {
@@ -19,11 +20,14 @@ interface HostStatePlan {
 
   // The headless sessions on a host that a terminal or a turn keeps awake.
   readonly awake: SessionID[];
+
+  // Whether any host holds a headless session whose state the daemon follows.
+  readonly isWatching: boolean;
 }
 
 type ReadSession = Pick<
   Session,
-  'id' | 'mode' | 'pty' | 'turnRunning' | 'hostKey' | 'target' | 'vm'
+  'id' | 'mode' | 'keptHeadless' | 'pty' | 'turnRunning' | 'hostKey' | 'target' | 'vm'
 >;
 
 interface HostEntry {
@@ -52,7 +56,7 @@ export function collectHostStateReads<T extends ReadSession>(
 
     host.isBusy ||= session.pty !== null || session.turnRunning;
 
-    if (session.mode === 'headless' && canReadHost(session)) {
+    if (isHeadlessSession(session) && canReadHost(session)) {
       host.sessions.push({ id: session.id, vm: session.vm });
     }
 
@@ -70,5 +74,6 @@ export function collectHostStateReads<T extends ReadSession>(
       .flatMap((host) => host.sessions)
       .filter((session) => session.vm !== 'awake')
       .map((session) => session.id),
+    isWatching: held.length > 0,
   };
 }

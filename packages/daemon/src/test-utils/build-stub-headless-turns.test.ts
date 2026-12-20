@@ -114,6 +114,17 @@ test('it exits a killed turn with no exit code and marks it killed', async () =>
   });
 });
 
+test('it ends a lost turn with no exit code, marked lost', async () => {
+  const ctx = setupTest();
+  const started = ctx.startTurn('first');
+
+  ctx.stub.turns[0]?.lose();
+
+  const exit = await started.handle.exited;
+
+  expect(exit).toStrictEqual({ exitCode: null, lost: true });
+});
+
 test('it keeps a killed turn running until the turn exits it, once killed exits are held', async () => {
   const ctx = setupTest();
 

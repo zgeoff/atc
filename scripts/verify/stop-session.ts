@@ -12,7 +12,7 @@ export async function stopSession(endpoints: Endpoints, name: string): Promise<{
 
   const listed = await client.procedures.session.list({});
 
-  const live = collectNamedSessions(listed.sessions, name).filter((session) => session.alive);
+  const live = collectNamedSessions(listed.sessions, name).filter((session) => session.open);
   const [session] = live;
 
   if (session === undefined || live.length > 1) {

@@ -33,6 +33,9 @@ export interface SessionHarnesses {
   // sleep, may leave its process running on the host.
   readonly unconfirmedEnds: ReadonlySet<SessionID>;
 
+  // A headless turn's process ends the same way when its provider loses it.
+  readonly updateEndConfirmed: (id: SessionID, isConfirmed: boolean) => void;
+
   readonly attachHarness: (session: Session, pty: HarnessHandle, hostLifecycle: boolean) => void;
 
   readonly updateLaunchRevision: (
@@ -128,6 +131,14 @@ export function createSessionHarnesses(deps: SessionHarnessesDeps): SessionHarne
     authRevisions,
 
     unconfirmedEnds,
+
+    updateEndConfirmed: (id, isConfirmed) => {
+      if (isConfirmed) {
+        unconfirmedEnds.delete(id);
+      } else {
+        unconfirmedEnds.add(id);
+      }
+    },
 
     attachHarness: (session, pty, hostLifecycle) => {
       unconfirmedEnds.delete(session.id);

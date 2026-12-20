@@ -1,5 +1,6 @@
 import type { AgentID } from '@atc/core';
 import { isRecord, toAgentID } from '@atc/core';
+import { isSessionOpen } from '@atc/protocol';
 import type { SessionState, SessionViewState } from '@atc/protocol';
 import { z } from 'zod';
 import { toSessionPlace } from '../places/to-session-place';
@@ -98,8 +99,12 @@ export function toMirrorSession(value: unknown, daemon: DaemonName): MirrorSessi
     createdAt: record.createdAt,
     mode: record['mode'] === 'headless' ? 'headless' : 'pty',
 
-    // A headless session runs no process between turns, yet it still takes prompts until it ends.
-    alive: record['mode'] === 'headless' ? record.state !== 'exited' : record.alive,
+    // The mirror's alive means the session takes prompts, which a headless one does between turns.
+    alive: isSessionOpen({
+      alive: record.alive,
+      mode: typeof record['mode'] === 'string' ? record['mode'] : undefined,
+      state: record.state,
+    }),
     resumable: typeof record['agentSessionID'] === 'string',
     canEject: record['canEject'] === true,
     canDestroyHost: typeof record['canDestroyHost'] === 'boolean' ? record['canDestroyHost'] : null,

@@ -15,15 +15,19 @@ import { subscribeToSocketLines } from '@atc/protocol/test-utils/subscribe-to-so
 import { trySendRequest } from '@atc/protocol/test-utils/try-send-request';
 import { PROTOCOL_V, decodeMessage } from '@atc/protocol/wire';
 import { createStateStore } from '@atc/store';
+import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { seedLaterEpochSessionOwner } from '@atc/store/test-utils/seed-later-epoch-session-owner';
 import { seedTargetlessCompletedIdempotencyKeys } from '@atc/store/test-utils/seed-targetless-completed-idempotency-keys';
+import { toSessionID } from '@atcx/contract';
 import type { DaemonEvent } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { buildMockExecutionTarget } from './test-utils/build-mock-execution-target';
 import { buildStubAttentionAdapter } from './test-utils/build-stub-attention-adapter';
 import { buildStubHostHold } from './test-utils/build-stub-host-hold';
+import { buildStubMemoryProvider } from './test-utils/build-stub-memory-provider';
 import { buildStubTargets } from './test-utils/build-stub-targets';
 import { startTestDaemon } from './test-utils/start-test-daemon';
 
@@ -5364,4 +5368,67 @@ test('it streams a rename to a subscriber of the events socket after the replay'
       namedBy: 'user',
     },
   });
+});
+
+test("it reads the host of a restored headless session on the daemon's clock, and stops reading when it stops", async () => {
+  const clock = buildStubClock(0);
+  const hostReads: string[] = [];
+
+  const provider = buildStubMemoryProvider({
+    kind: 'vm',
+    remote: true,
+    capabilities: { suspend: true },
+    readHostState: (host) => {
+      hostReads.push(host);
+
+      return Promise.resolve('asleep');
+    },
+  });
+
+  const daemon = await startTestDaemon({
+    prefix: 'atc-daemon-',
+    options: async (paths) => {
+      const store = await createStateStore(paths.dbPath);
+
+      const stopStore = registerTestCleanup(() => store.stop());
+
+      await store.writeFleet([
+        buildMockFleetEntry({
+          sessionID: toSessionID('s-vm'),
+          cwd: paths.directory,
+          mode: 'headless',
+          target: 'vm',
+          targetIdentity: 'vm:test',
+        }),
+      ]);
+
+      await stopStore();
+
+      return {
+        adapter: buildMockAgentAdapter(),
+        clock,
+        targets: [buildMockExecutionTarget({ id: 'vm', identity: 'vm:test', provider })],
+      };
+    },
+  });
+
+  await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  await waitFor(() => {
+    expect(clock.collectPending()).toContain(15_000);
+  });
+
+  clock.advance(15_000);
+
+  await waitFor(async () => {
+    const got = await daemon.client.sendRequest('session.get', { session: 's-vm' });
+
+    expect(got).toMatchObject({ session: { lifecycle: { vm: 'asleep', harness: 'exited' } } });
+  });
+
+  await daemon.stop();
+
+  clock.advance(15_000);
+
+  expect(hostReads).toStrictEqual(['s-vm']);
 });
