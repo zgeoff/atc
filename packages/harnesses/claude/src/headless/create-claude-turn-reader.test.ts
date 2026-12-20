@@ -402,14 +402,55 @@ test("it reports a later result's usage in one conversation as its totals minus 
     },
   );
 
-  expect(readings.at(-1)).toMatchObject({
+  expect(readings.at(-1)).toStrictEqual({
     kind: 'end',
     end: {
       kind: 'result',
       result: 'second',
-      usage: { inputTokens: 2000, outputTokens: 70, cacheReadTokens: 4000, costUsd: 0.025 },
+      output: null,
+      usage: {
+        inputTokens: 2000,
+        outputTokens: 70,
+        cacheReadTokens: 4000,
+        cacheWriteTokens: 200,
+        costUsd: 0.025,
+        turns: 3,
+        durationMs: 0,
+        models: {
+          'model-a': {
+            inputTokens: 2000,
+            outputTokens: 70,
+            cacheReadTokens: 4000,
+            cacheWriteTokens: 200,
+            costUsd: 0.025,
+            turns: null,
+            durationMs: 0,
+            models: {},
+          },
+        },
+      },
     },
-    totals: { inputTokens: 2500, outputTokens: 90, costUsd: 0.03 },
+    totals: {
+      inputTokens: 2500,
+      outputTokens: 90,
+      cacheReadTokens: 4000,
+      cacheWriteTokens: 200,
+      costUsd: 0.03,
+      turns: 3,
+      durationMs: 0,
+      models: {
+        'model-a': {
+          inputTokens: 2500,
+          outputTokens: 90,
+          cacheReadTokens: 4000,
+          cacheWriteTokens: 200,
+          costUsd: 0.03,
+          turns: null,
+          durationMs: 0,
+          models: {},
+        },
+      },
+    },
   });
 });
 
@@ -436,14 +477,55 @@ test('it adds up the usage of the results on each side of a conversation reset',
     ),
   ]);
 
-  expect(readings.at(-1)).toMatchObject({
+  expect(readings.at(-1)).toStrictEqual({
     kind: 'end',
     end: {
       kind: 'result',
       result: 'second',
-      usage: { inputTokens: 1300, outputTokens: 60, cacheReadTokens: 4000, costUsd: 0.016 },
+      output: null,
+      usage: {
+        inputTokens: 1300,
+        outputTokens: 60,
+        cacheReadTokens: 4000,
+        cacheWriteTokens: 200,
+        costUsd: 0.016,
+        turns: 3,
+        durationMs: 0,
+        models: {
+          'model-a': {
+            inputTokens: 1300,
+            outputTokens: 60,
+            cacheReadTokens: 4000,
+            cacheWriteTokens: 200,
+            costUsd: 0.016,
+            turns: null,
+            durationMs: 0,
+            models: {},
+          },
+        },
+      },
     },
-    totals: { inputTokens: 300, outputTokens: 10, costUsd: 0.004 },
+    totals: {
+      inputTokens: 300,
+      outputTokens: 10,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      costUsd: 0.004,
+      turns: 3,
+      durationMs: 0,
+      models: {
+        'model-a': {
+          inputTokens: 300,
+          outputTokens: 10,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          costUsd: 0.004,
+          turns: null,
+          durationMs: 0,
+          models: {},
+        },
+      },
+    },
   });
 });
 

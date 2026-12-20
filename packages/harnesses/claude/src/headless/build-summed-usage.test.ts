@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildSummedUsage } from './build-summed-usage';
 
-test('it adds up the counters of two usages, and the usage of each model they share', () => {
+test("it adds up the counters of two usages and each shared model's usage, and keeps the later turn count", () => {
   const usage = buildSummedUsage(
     {
       inputTokens: 100,
@@ -63,7 +63,7 @@ test('it adds up the counters of two usages, and the usage of each model they sh
     cacheReadTokens: 1000,
     cacheWriteTokens: 55,
     costUsd: 0.3,
-    turns: 3,
+    turns: 1,
     durationMs: 0,
     models: {
       'model-a': {
@@ -90,14 +90,18 @@ test('it adds up the counters of two usages, and the usage of each model they sh
   });
 });
 
-test('it keeps a null cost or turn count null only when both usages have none', () => {
+test.each([
+  { first: null, second: null, costUsd: null },
+  { first: null, second: 0.5, costUsd: 0.5 },
+  { first: 0.25, second: null, costUsd: 0.25 },
+])('it sums a cost of $first and $second as $costUsd', (row) => {
   const usage = buildSummedUsage(
     {
       inputTokens: 1,
       outputTokens: 1,
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
-      costUsd: null,
+      costUsd: row.first,
       turns: null,
       durationMs: 0,
       models: {},
@@ -107,15 +111,12 @@ test('it keeps a null cost or turn count null only when both usages have none', 
       outputTokens: 1,
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
-      costUsd: 0.5,
+      costUsd: row.second,
       turns: null,
       durationMs: 0,
       models: {},
     },
   );
 
-  expect({ costUsd: usage.costUsd, turns: usage.turns }).toStrictEqual({
-    costUsd: 0.5,
-    turns: null,
-  });
+  expect(usage.costUsd).toBe(row.costUsd);
 });

@@ -1156,7 +1156,6 @@ test('it writes no output that a process reports after its turn was stopped, and
 
   invariant(turn);
   invariant(runtime);
-
   void runtime.stopHeadlessRun('start');
   turn.writeReading({ kind: 'output', text: 'late\r\n' });
 

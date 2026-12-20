@@ -78,16 +78,17 @@ task wakes the agent, it writes more output and a new result before it exits. Ea
 replaces the one before it, and the output and readings after a first end reach the session as
 before it. For a turn whose process writes several results, the adapter counts the usage of each
 model call once, across a conversation reset. A later result with zeroed counters keeps the usage
-that earlier results reported. If the stream has no end, the reader can infer one from the output. If the reader cannot infer an end, the daemon records `no_result` for an
-exit code of zero and `process_lost` for any other exit result. If launch fails, the daemon settles
-the turn and lets the queue advance. Result text and reported usage belong to the turn. Conversation
-totals carry into a resumed turn and survive a run that reports no totals, unless the reader reports
-that the conversation restarted.
+that earlier results reported. If the stream has no end, the reader can infer one from the output.
+If the reader cannot infer an end, the daemon records `no_result` for an exit code of zero and
+`process_lost` for any other exit result. If launch fails, the daemon settles the turn and lets the
+queue advance. Result text and reported usage belong to the turn. Conversation totals carry into a
+resumed turn and survive a run that reports no totals, unless the reader reports that the
+conversation restarted.
 
 When `session.kill` stops a headless session, the session becomes exited and the daemon settles the
-running turn with the newest reported end if there is one, or with `stopped`. If a run is held, the daemon
-settles queued turns as `stopped`. Keep the run held while the provider's exit result is pending, so
-a later submit waits in the queue.
+running turn with the newest reported end if there is one, or with `stopped`. If a run is held, the
+daemon settles queued turns as `stopped`. Keep the run held while the provider's exit result is
+pending, so a later submit waits in the queue.
 
 ## Mode handoffs
 

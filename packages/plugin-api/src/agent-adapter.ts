@@ -269,7 +269,8 @@ export type TurnReading =
       readonly kind: 'end';
 
       // A process can report several ends, and the turn ends with the last one when the process
-      // exits, so an end's usage covers the whole run so far.
+      // exits, so a reader whose agent can write several results reports in each end the usage of
+      // the whole run so far.
       readonly end: TurnEnd;
 
       // The agent session's running totals after the turn, which the next turn's request carries

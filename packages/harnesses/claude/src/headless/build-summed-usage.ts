@@ -1,14 +1,16 @@
 import type { TurnUsage } from '@atcx/contract';
 
 // The usage of several stretches of one turn, such as the conversations on each side of a reset.
+// A Claude result's turn count is its run's, which carries no earlier turn's count, so the later
+// stretch's count stands for the run and adding the earlier one would count its turns twice.
 export function buildSummedUsage(first: TurnUsage, second: TurnUsage): TurnUsage {
   return {
     inputTokens: first.inputTokens + second.inputTokens,
     outputTokens: first.outputTokens + second.outputTokens,
     cacheReadTokens: first.cacheReadTokens + second.cacheReadTokens,
     cacheWriteTokens: first.cacheWriteTokens + second.cacheWriteTokens,
-    costUsd: sumNullable(first.costUsd, second.costUsd, roundCost),
-    turns: sumNullable(first.turns, second.turns, (turns) => turns),
+    costUsd: sumCost(first.costUsd, second.costUsd),
+    turns: second.turns,
     durationMs: first.durationMs + second.durationMs,
     models: {
       ...first.models,
@@ -23,19 +25,11 @@ export function buildSummedUsage(first: TurnUsage, second: TurnUsage): TurnUsage
   };
 }
 
-function sumNullable(
-  first: number | null,
-  second: number | null,
-  round: (sum: number) => number,
-): number | null {
+// Adding floats leaves noise such as 0.30000000000000004 in a dollar figure.
+function sumCost(first: number | null, second: number | null): number | null {
   if (first === null && second === null) {
     return null;
   }
 
-  return round((first ?? 0) + (second ?? 0));
-}
-
-// Adding floats leaves noise such as 0.30000000000000004 in a dollar figure.
-function roundCost(costUsd: number): number {
-  return Math.round(costUsd * 1e9) / 1e9;
+  return Math.round(((first ?? 0) + (second ?? 0)) * 1e9) / 1e9;
 }
