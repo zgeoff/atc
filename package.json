@@ -19,10 +19,6 @@
     ],
     "catalog": {
       "@commitlint/cli": "21.3.0",
-      "@earendil-works/chord": "1.8.0",
-      "@earendil-works/pi-ai": "1.8.0",
-      "@earendil-works/pi-coding-agent": "1.8.0",
-      "@earendil-works/pi-durable": "1.8.0",
       "@faker-js/faker": "10.6.0",
       "@fly/sprites": "0.2.5",
       "@impz/client": "9.0.0-rc.4",
@@ -92,7 +88,7 @@
     "start": "bun packages/app/src/cli.ts",
     "build:atc-bridge": "bun scripts/build-atc-bridge.ts && oxfmt packages/harnesses/claude/src/bridge/atc-bridge-files.ts && format-codemod --quiet packages/harnesses/claude/src/bridge/atc-bridge-files.ts",
     "build:binaries": "bash scripts/build-binaries.sh",
-    "audit": "bun audit --ignore GHSA-x3ff-w252-2g7j",
+    "audit": "bun audit",
     "check:bundle": "bun scripts/check-bundle.ts",
     "check:contract": "bun scripts/check-contract.ts",
     "check:contract-compat": "bun scripts/check-contract-compat.ts",
@@ -191,7 +187,6 @@
     "zod": "catalog:"
   },
   "overrides": {
-    "minimatch": "11.0.11",
     "semver": "7.8.6"
   },
   "packageManager": "bun@1.4.5"
