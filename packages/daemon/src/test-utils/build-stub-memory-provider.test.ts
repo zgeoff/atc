@@ -538,7 +538,9 @@ test('it counts each disposal', async () => {
 test('it answers host state reads through the config', () => {
   const provider = buildStubMemoryProvider({ readHostState: () => Promise.resolve('asleep') });
 
-  expect(provider.readHostState?.('box')).resolves.toStrictEqual('asleep');
+  expect(provider.readHostState?.('box', new AbortController().signal)).resolves.toStrictEqual(
+    'asleep',
+  );
 });
 
 test('it reads no host state when the config gives no answer', () => {

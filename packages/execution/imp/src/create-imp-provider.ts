@@ -57,7 +57,7 @@ export interface ImpProvider extends ExecutionProvider {
   readonly findHostFact: (host: string) => HostFact;
 
   // impd answers from its records, so a sleeping imp stays asleep.
-  readonly readHostState: (host: string) => Promise<HostState>;
+  readonly readHostState: (host: string, signal: AbortSignal) => Promise<HostState>;
 
   // An imp creates the place that holds read-only files only at cold boot, so an agent on an
   // imp booted without that place has nowhere to put them until the imp cold boots again.
@@ -442,8 +442,8 @@ export function createImpProvider(
       };
     },
 
-    readHostState: async (hostKey) => {
-      const existing = await port.readImp(getImpName(hostKey));
+    readHostState: async (hostKey, signal) => {
+      const existing = await port.readImp(getImpName(hostKey), signal);
 
       return match(existing?.state ?? null)
         .with('running', () => 'awake' as const)

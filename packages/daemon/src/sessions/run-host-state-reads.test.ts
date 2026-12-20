@@ -29,6 +29,7 @@ async function setupTest() {
   const headless = buildStubHeadlessTurns();
   const clock = buildStubClock(0);
   const hostReads: string[] = [];
+  const readSignals: AbortSignal[] = [];
   const published: { state: string; vm: SessionLifecycle['vm'] }[] = [];
   let changes = 0;
   let hostState: Promise<HostState> = Promise.resolve('awake');
@@ -39,10 +40,19 @@ async function setupTest() {
     capabilities: { suspend: true, destroy: true },
     guest: { directory: join(temporaryDirectory.path, 'guest'), atc: null },
     startProcess: headless.startProcess,
-    readHostState: (host) => {
+    readHostState: (host, signal) => {
       hostReads.push(host);
+      readSignals.push(signal);
 
-      return hostState;
+      // A provider ends an aborted read at once, as a real provider's request does.
+      return Promise.race([
+        hostState,
+        new Promise<never>((_resolve, reject) => {
+          signal.addEventListener('abort', () => {
+            reject(new Error('the read was aborted'));
+          });
+        }),
+      ]);
     },
   });
 
@@ -92,8 +102,9 @@ async function setupTest() {
 
       return held;
     },
-    runReads: (isStopped: () => boolean = () => false) =>
-      runHostStateReads(manager, { clock, isStopped, failingHosts }),
+    readSignals,
+    runReads: (signal: AbortSignal = new AbortController().signal) =>
+      runHostStateReads(manager, { clock, signal, failingHosts }),
     spawnHeadless: () =>
       manager.spawn({
         cwd: temporaryDirectory.path,
@@ -258,9 +269,11 @@ test('it reports the host as unknown when its read outlives the time it gets, an
 
   expect({
     vm: ctx.readLifecycle(session.id)?.lifecycle.vm,
+    aborted: ctx.readSignals.map((signal) => signal.aborted),
     logged: ctx.logged,
   }).toStrictEqual({
     vm: 'unknown',
+    aborted: [true],
     logged: expect.arrayContaining([expect.stringContaining('longer than 10000 ms')]),
   });
 });
@@ -305,19 +318,22 @@ test('it keeps the host state of a session whose sibling started a turn on the h
   expect(ctx.readLifecycle(session.id)?.lifecycle.vm).toBe('awake');
 });
 
-test('it publishes no read that ends after the daemon stopped', async () => {
+test("it aborts the provider's read when the daemon stops, settles once the read has, and publishes nothing", async () => {
   const ctx = await setupTest();
   const session = await ctx.spawnHeadless();
 
-  const held = ctx.holdHostState();
-  let isStopped = false;
-  const reading = ctx.runReads(() => isStopped);
+  const stopped = new AbortController();
 
-  isStopped = true;
+  ctx.holdHostState();
 
-  held.resolve('asleep');
+  const reading = ctx.runReads(stopped.signal);
+
+  stopped.abort();
 
   await reading;
 
-  expect(ctx.readLifecycle(session.id)?.lifecycle.vm).toBe('awake');
+  expect({
+    vm: ctx.readLifecycle(session.id)?.lifecycle.vm,
+    aborted: ctx.readSignals.map((signal) => signal.aborted),
+  }).toStrictEqual({ vm: 'awake', aborted: [true] });
 });

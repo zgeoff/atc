@@ -13,8 +13,9 @@ export type HostStateManager = Pick<
 export interface HostStateReadOptions {
   readonly clock: Pick<Clock, 'schedule'>;
 
-  // A read that outlives the daemon publishes nothing.
-  readonly isStopped: () => boolean;
+  // Aborts the reads under way when the daemon stops, and a read that ends after it publishes
+  // nothing.
+  readonly signal: AbortSignal;
 
   // The hosts whose last read failed, so each run of failures logs once.
   readonly failingHosts: Set<string>;
@@ -66,8 +67,8 @@ async function runHostStateRead(
 
   try {
     vm = await readWithin(
-      readHostState(read.hostKey),
-      options.clock,
+      (signal) => readHostState(read.hostKey, signal),
+      options,
       options.readTimeoutMs ?? READ_TIMEOUT_MS,
     );
 
@@ -84,7 +85,7 @@ async function runHostStateRead(
     }
   }
 
-  if (options.isStopped()) {
+  if (options.signal.aborted) {
     return;
   }
 
@@ -93,20 +94,36 @@ async function runHostStateRead(
   }
 }
 
+// The read settles before the pass does, so no provider call outlives the daemon's stop: a timeout
+// or a stop aborts it, and the provider ends an aborted read at once.
 async function readWithin(
-  state: Promise<HostState>,
-  clock: Pick<Clock, 'schedule'>,
+  read: (signal: AbortSignal) => Promise<HostState>,
+  options: Pick<HostStateReadOptions, 'clock' | 'signal'>,
   timeoutMs: number,
 ): Promise<HostState> {
-  const expired = Promise.withResolvers<never>();
+  const controller = new AbortController();
 
-  const cancel = clock.schedule(() => {
-    expired.reject(new Error(`the read took longer than ${timeoutMs} ms`));
+  const abortOnStop = (): void => {
+    controller.abort(new Error('the daemon stopped'));
+  };
+
+  options.signal.addEventListener('abort', abortOnStop, { once: true });
+
+  if (options.signal.aborted) {
+    abortOnStop();
+  }
+
+  const cancel = options.clock.schedule(() => {
+    controller.abort(new Error(`the read took longer than ${timeoutMs} ms`));
   }, timeoutMs);
 
   try {
-    return await Promise.race([state, expired.promise]);
+    return await read(controller.signal);
+  } catch (error) {
+    throw controller.signal.aborted ? controller.signal.reason : error;
   } finally {
     cancel();
+
+    options.signal.removeEventListener('abort', abortOnStop);
   }
 }

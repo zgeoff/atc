@@ -19,10 +19,18 @@ function setupTest() {
   let refusalError: Error | null = null;
 
   const provider = buildStubMemoryProvider({
-    readHostState: (host) => {
+    readHostState: (host, signal) => {
       hostReads.push(host);
 
-      return hostState;
+      // A provider ends an aborted read at once, as a real provider's request does.
+      return Promise.race([
+        hostState,
+        new Promise<never>((_resolve, reject) => {
+          signal.addEventListener('abort', () => {
+            reject(new Error('the read was aborted'));
+          });
+        }),
+      ]);
     },
   });
 
@@ -120,21 +128,15 @@ test('it logs a pass that fails, and schedules the next one', async () => {
   ]);
 });
 
-test('it settles its stop once the read under way has, and reads nothing after', async () => {
+test('it aborts the read under way when it stops, settles once that read has, and reads nothing after', async () => {
   const ctx = setupTest();
 
   ctx.sessions.push(buildMockSession({ mode: 'headless', keptHeadless: true }));
-
-  const held = ctx.holdHostState();
-
+  ctx.holdHostState();
   ctx.reads.arm();
   ctx.clock.advance(15_000);
 
-  const stopping = ctx.reads.stop();
-
-  held.resolve('asleep');
-
-  await stopping;
+  await ctx.reads.stop();
 
   ctx.reads.arm();
   ctx.clock.advance(30_000);

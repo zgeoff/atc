@@ -210,9 +210,11 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
       }
     },
 
-    readImp: async (name) => {
+    readImp: async (name, signal) => {
       try {
-        const imp = await tryCall((impClient) => impClient.imps.get({ name }));
+        const callOptions = signal === undefined ? {} : { signal };
+
+        const imp = await tryCall((impClient) => impClient.imps.get({ name }, callOptions));
 
         return toImpView(imp);
       } catch (error) {

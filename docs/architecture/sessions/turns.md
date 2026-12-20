@@ -104,10 +104,13 @@ holds a headless session, the daemon asks the provider for the host's state on t
 set interval after the last read settled, and only when no terminal or turn runs there. A restored
 terminal session lists in headless mode until its terminal comes back, but only a session kept
 headless counts. The provider answers without waking the host, so a host that slept between turns
-reads `asleep`. A read that fails or runs out of time reads `unknown`, and the first failure in a
-row is logged. The other headless sessions on a host that a terminal or a turn keeps busy read
-`awake`. A read changes nothing for a session that started a turn, opened a terminal or changed its
-host state while the read was out, and a daemon that stops waits for the read under way.
+reads `asleep`.
+
+A read that fails reads `unknown`, and the first failure in a row is logged. A read that runs out of
+time, or that is under way when the daemon stops, is aborted, and the provider ends it at once; the
+daemon disposes of its providers only after that. The other headless sessions on a host that a
+terminal or a turn keeps busy read `awake`. A read changes nothing for a session that started a
+turn, opened a terminal or changed its host state while the read was out.
 
 ## Mode handoffs
 

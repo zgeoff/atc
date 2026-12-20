@@ -7,7 +7,7 @@ export interface HostStateReads {
   // Starts the reads when a host holds a headless session to follow and none are due.
   readonly arm: () => void;
 
-  // Starts no further read, and settles once the read under way has.
+  // Starts no further read, aborts the read under way, and settles once it has.
   readonly stop: () => Promise<void>;
 }
 
@@ -23,10 +23,11 @@ export function startHostStateReads(
 
   let cancelNext: (() => void) | null = null;
   let active: Promise<void> | null = null;
-  let isStopped = false;
+
+  const stopped = new AbortController();
 
   const scheduleNext = (): void => {
-    if (isStopped || cancelNext !== null || active !== null) {
+    if (stopped.signal.aborted || cancelNext !== null || active !== null) {
       return;
     }
 
@@ -42,7 +43,7 @@ export function startHostStateReads(
     try {
       isWatching = await runHostStateReads(manager, {
         clock,
-        isStopped: () => isStopped,
+        signal: stopped.signal,
         failingHosts,
       });
     } catch (error) {
@@ -71,7 +72,7 @@ export function startHostStateReads(
     },
 
     stop: async () => {
-      isStopped = true;
+      stopped.abort();
       cancelNext?.();
       cancelNext = null;
 

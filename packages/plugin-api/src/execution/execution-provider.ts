@@ -28,8 +28,9 @@ export interface ExecutionProvider {
 
   readonly findHostFact?: (host: string) => HostFact | null;
 
-  // Reads whether the host is awake or asleep without waking it.
-  readonly readHostState?: (host: string) => Promise<HostState>;
+  // Reads whether the host is awake or asleep without waking it. The read rejects as soon as the
+  // signal aborts, so the daemon can stop without a read still under way.
+  readonly readHostState?: (host: string, signal: AbortSignal) => Promise<HostState>;
 
   readonly readHarnessFates?: (
     host: string,
