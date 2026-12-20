@@ -34,7 +34,12 @@ function collectDescriptor(
 ): SessionDescriptor {
   // session.forget deletes a host only when this check passes, so the descriptor asks the same
   const destroyRefusal = registry.findExecutionRefusal(session, 'destroy');
-  const state = pickSessionState(buildLifecycle(session, isEndUnconfirmed), session.state);
+
+  const state = pickSessionState(
+    session.mode,
+    buildLifecycle(session, isEndUnconfirmed),
+    session.state,
+  );
 
   return {
     id: session.id,
@@ -61,7 +66,7 @@ function collectDescriptor(
     namedBy: session.namedBy,
     createdAt: session.createdAt,
     mode: session.mode,
-    alive: session.pty !== null || (session.mode === 'headless' && session.state !== 'exited'),
+    alive: session.pty !== null || (session.mode === 'headless' && session.turnRunning),
     canEject: (registry.findSessionAdapter(session)?.headless ?? null) !== null,
     ...(session.parent === null ? {} : { parent: session.parent }),
     locator: { daemonID: store.daemonID, targetID: session.target },
@@ -93,7 +98,7 @@ function buildLifecycle(
     suspended: session.suspended,
     hasHarness: session.pty !== null,
     mode: session.mode,
-    state: session.state,
+    turnRunning: session.turnRunning,
     endUnconfirmed: isEndUnconfirmed(session.id),
   });
 }

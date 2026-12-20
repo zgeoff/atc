@@ -9,10 +9,12 @@ import type {
   HostCredentials,
   HostFact,
   HostRequest,
+  HostState,
 } from '@atc/plugin-api';
 import { EffectRemainsError, isHostNameAllowed } from '@atc/plugin-api';
 import { buildSessionEnv } from '@atc/protocol/session';
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import { buildImpCredentialBroker } from './auth/build-imp-credential-broker';
 import { buildGuestEnv } from './guest-atc/build-guest-env';
 import { buildHomeRelativeCommand } from './guest-atc/build-home-relative-command';
@@ -53,6 +55,9 @@ export interface ImpProvider extends ExecutionProvider {
   readonly checkExistingHost: (host: string) => Promise<boolean>;
 
   readonly findHostFact: (host: string) => HostFact;
+
+  // impd answers from its records, so a sleeping imp stays asleep.
+  readonly readHostState: (host: string) => Promise<HostState>;
 
   // An imp creates the place that holds read-only files only at cold boot, so an agent on an
   // imp booted without that place has nowhere to put them until the imp cold boots again.
@@ -435,6 +440,16 @@ export function createImpProvider(
         ...(id === undefined ? {} : { id }),
         ...(issuer === null ? {} : { issuer }),
       };
+    },
+
+    readHostState: async (hostKey) => {
+      const existing = await port.readImp(getImpName(hostKey));
+
+      return match(existing?.state ?? null)
+        .with('running', () => 'awake' as const)
+        .with('sleeping', () => 'asleep' as const)
+        .with(null, 'creating', 'stopped', 'error', () => 'unknown' as const)
+        .exhaustive();
     },
 
     prepareHost: (request) => {

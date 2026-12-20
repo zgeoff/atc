@@ -84,6 +84,9 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     return false;
   }
 
+  // The state change below publishes the held turn, so hooks see one event for the start.
+  session.turnRunning = true;
+
   options.manager.updateSurfaceState(options.sessionID, 'working', 'headless turn running');
 
   options.recordTurnEvent(
@@ -124,6 +127,8 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   const finishRun = (): void => {
     if (runtime.headlessRun === run) {
       runtime.headlessRun = null;
+
+      options.manager.updateHeadlessLifecycle(options.sessionID, { turnRunning: false });
     }
 
     // A turn submitted while the stopped process still ran ends stopped too when a terminal follows
@@ -171,6 +176,8 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
 
       if (runtime.headlessRun === run) {
         runtime.headlessRun = null;
+
+        options.manager.updateHeadlessLifecycle(options.sessionID, { turnRunning: false });
       }
 
       turnProcess?.kill();
@@ -249,6 +256,8 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   const failStart = (error: unknown): void => {
     const message = error instanceof Error ? error.message : String(error);
 
+    session.turnRunning = isClosed;
+
     endTurn(
       {
         kind: 'failed',
@@ -298,6 +307,10 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
 
     const followExit = async () => {
       const exit = await startedProcess.exited;
+
+      // The end's state change publishes the exited process, so hooks see one event for the end.
+      // A stopped turn recorded its end already, and the run's finish publishes the exit.
+      session.turnRunning = isClosed;
 
       endTurn(readEnd ?? reader.readExit() ?? pickExitEnd(exit.exitCode), readTotals);
       finishRun();
@@ -356,6 +369,10 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
 
     try {
       turnHost = await options.manager.setupTurnHost(session);
+
+      if (options.manager.hasHostLifecycle(session.target)) {
+        options.manager.updateHeadlessLifecycle(options.sessionID, { vm: 'awake' });
+      }
 
       directory = turnHost.guest.directory;
       planned = planTurn(directory);

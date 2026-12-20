@@ -85,10 +85,23 @@ queue advance. Result text and reported usage belong to the turn. Conversation t
 resumed turn and survive a run that reports no totals, unless the reader reports that the
 conversation restarted or that the process moved to another agent session.
 
-When `session.kill` stops a headless session, the session becomes exited and the daemon settles the
+When `session.kill` stops a headless session, its state becomes `exited` and the daemon settles the
 running turn with the newest reported end if there is one, or with `stopped`. If a run is held, the
 daemon settles queued turns as `stopped`. Keep the run held while the provider's exit result is
 pending, so a later submit waits in the queue.
+
+A headless session's `lifecycle.harness` reads `running`, and its `alive` reads true, only while a
+run is held, because only then can an agent process run. A killed session's state is `exited` at
+once, but its harness reads `running` until the stopped turn's process exits. Between turns the
+harness reads `exited` and `alive` reads false, while the session's state stays what the last turn
+left, and the session takes prompts until its state is `exited`.
+
+On a target whose hosts can sleep, a turn's host setup sets `lifecycle.vm` to `awake`. On a timer,
+the daemon asks the provider for the state of each host that holds a headless session and runs no
+terminal or turn. The provider answers without waking the host, so a host that slept between turns
+reads `asleep`. A read that fails or runs out of time reads `unknown`. The other headless sessions
+on a host that a terminal or a turn keeps busy read `awake`. A read changes nothing for a session
+that started a turn, opened a terminal or changed its host state while the read was out.
 
 ## Mode handoffs
 

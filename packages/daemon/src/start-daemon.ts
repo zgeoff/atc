@@ -361,6 +361,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
     clearInterval(idempotencySweep);
     clearInterval(exportSweep);
 
+    services.stopHostStateReads();
     services.logExports.dispose();
 
     stopEventSweep();

@@ -28,6 +28,9 @@ export interface ExecutionProvider {
 
   readonly findHostFact?: (host: string) => HostFact | null;
 
+  // Reads whether the host is awake or asleep without waking it.
+  readonly readHostState?: (host: string) => Promise<HostState>;
+
   readonly readHarnessFates?: (
     host: string,
     sessions: readonly string[],
@@ -99,6 +102,9 @@ export interface HostFact {
 
   readonly issuer?: string;
 }
+
+// unknown covers a host that is gone, starting, stopped or failed
+export type HostState = 'awake' | 'asleep' | 'unknown';
 
 export interface GuestLayout {
   readonly directory: string;

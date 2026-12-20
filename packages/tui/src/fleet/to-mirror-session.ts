@@ -97,7 +97,9 @@ export function toMirrorSession(value: unknown, daemon: DaemonName): MirrorSessi
     statusRecords: parseStatusRecords(record['statusRecords']),
     createdAt: record.createdAt,
     mode: record['mode'] === 'headless' ? 'headless' : 'pty',
-    alive: record.alive,
+
+    // A headless session runs no process between turns, yet it still takes prompts until it ends.
+    alive: record['mode'] === 'headless' ? record.state !== 'exited' : record.alive,
     resumable: typeof record['agentSessionID'] === 'string',
     canEject: record['canEject'] === true,
     canDestroyHost: typeof record['canDestroyHost'] === 'boolean' ? record['canDestroyHost'] : null,

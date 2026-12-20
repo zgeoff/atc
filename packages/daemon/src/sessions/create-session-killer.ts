@@ -278,7 +278,8 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
       const destroys =
         provider !== null && provider.capabilities.destroy && session.hostKey === session.id;
 
-      if (!destroys && session.pty === null && session.vm === 'asleep') {
+      // A headless session keeps no process inside the sleeping host between turns.
+      if (!destroys && session.mode === 'pty' && session.pty === null && session.vm === 'asleep') {
         throw new AtcError(
           'unsupported_operation',
           `session ${id} sleeps inside the host of session ${session.hostKey}; revive it or forget session ${session.hostKey} first`,

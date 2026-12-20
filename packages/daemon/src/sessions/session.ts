@@ -20,6 +20,10 @@ export interface Session {
   mode: 'pty' | 'headless';
 
   pty: HarnessHandle | null;
+
+  // A headless session's turn holds the session from its start to its process's exit, so an agent
+  // process runs only while this is true. Always false for a terminal session.
+  turnRunning: boolean;
   state: SessionState;
 
   // what the session waits for while it is blocked; unset when the cause is unknown

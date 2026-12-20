@@ -268,6 +268,49 @@ test('it keeps an exited sub-session on a host-destroying target when a second k
   ).toStrictEqual([{ id: remote.id, parent: null }]);
 });
 
+test("it forgets a headless session whose parent's host sleeps between its turns", async () => {
+  const ctx = await setupTest({
+    targets: [
+      buildMockExecutionTarget({
+        id: 'box',
+        kind: 'remote-vm',
+        identity: 'remote-vm:test',
+        provider: buildStubMemoryProvider({
+          capabilities: { suspend: true, destroy: true },
+          remote: true,
+        }),
+      }),
+    ],
+  });
+
+  ctx.registry.sessions.push(
+    buildMockSession({
+      id: toSessionID('s-parent'),
+      name: 'wrangler',
+      mode: 'headless',
+      target: 'box',
+      targetIdentity: 'remote-vm:test',
+      vm: 'asleep',
+    }),
+    buildMockSession({
+      id: toSessionID('s-guest'),
+      name: 'guest',
+      mode: 'headless',
+      parent: toSessionID('s-parent'),
+      hostKey: toSessionID('s-parent'),
+      target: 'box',
+      targetIdentity: 'remote-vm:test',
+      vm: 'asleep',
+    }),
+  );
+
+  await ctx.killer.forget(toSessionID('s-guest'));
+
+  expect(ctx.registry.sessions.map((session) => session.id)).toStrictEqual([
+    toSessionID('s-parent'),
+  ]);
+});
+
 test("it refuses to forget a session kept asleep inside its parent's host and keeps its record", async () => {
   const ctx = await setupTest({
     targets: [

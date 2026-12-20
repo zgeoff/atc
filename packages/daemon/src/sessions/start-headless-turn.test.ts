@@ -50,6 +50,7 @@ async function setupTest() {
   const runtimes = new Map<SessionID, SessionRuntime>();
 
   const output: string[] = [];
+  const stateEvents: { state: string; turnRunning: boolean }[] = [];
   const relays: { binding: BridgeBinding; relay: HarnessRelay }[] = [];
 
   // A held write keeps every file write from landing until the test releases it.
@@ -83,6 +84,16 @@ async function setupTest() {
     remote: true,
     credentials: { kind: 'broker', broker, rebindChangedAuth: false },
     guest: { directory: join(temporaryDirectory.path, 'vault-guest'), atc: '/opt/atc/bin/atc' },
+    runCommand: runLocalCommand,
+    startProcess: headless.startProcess,
+    transferArchive: writeFiles,
+  });
+
+  const sleepingProvider = buildStubMemoryProvider({
+    kind: 'sleeper',
+    remote: true,
+    capabilities: { suspend: true },
+    guest: { directory: join(temporaryDirectory.path, 'sleeper-guest'), atc: null },
     runCommand: runLocalCommand,
     startProcess: headless.startProcess,
     transferArchive: writeFiles,
@@ -122,11 +133,20 @@ async function setupTest() {
         identity: 'brokered:test',
         provider: brokeredProvider,
       }),
+      buildMockExecutionTarget({
+        id: 'sleeper',
+        identity: 'sleeper:test',
+        provider: sleepingProvider,
+      }),
     ],
     events: {
       onEvent: (kind, session) => {
         if (kind === 'added') {
           runtimes.set(session.id, createSessionRuntime());
+        }
+
+        if (kind === 'state') {
+          stateEvents.push({ state: session.state, turnRunning: session.turnRunning });
         }
       },
       onOutput: (_session, data) => {
@@ -173,6 +193,7 @@ async function setupTest() {
     onEnded,
     runtimes,
     output,
+    stateEvents,
     relays,
     logged: recorder.lines,
     fileWrites: localProvider.transfers,
@@ -198,6 +219,18 @@ async function setupTest() {
       }),
     queries,
     readTurn: (sessionID: SessionID) => store.readTurn(sessionID, 1),
+    readLifecycle: (sessionID: SessionID) => {
+      const descriptor = manager.collectDescriptors().find((x) => x.id === sessionID);
+
+      return descriptor === undefined
+        ? null
+        : {
+            state: descriptor.state,
+            alive: descriptor.alive,
+            harness: descriptor.lifecycle.harness,
+            vm: descriptor.lifecycle.vm,
+          };
+    },
 
     // Starts a turn whose trail events and turn go to the real store.
     startStoredTurn: (sessionID: SessionID, prompt: string) =>
@@ -642,6 +675,94 @@ test("it starts the next turn once a turn's process exits", async () => {
 
   expect(started).toBeTrue();
   expect(ctx.headless.turns.map((each) => each.request.prompt)).toStrictEqual(['first', 'second']);
+});
+
+test('it reports a headless session as a live, running harness while its turn runs', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'first');
+
+  expect(ctx.readLifecycle(session.id)).toStrictEqual({
+    state: 'working',
+    alive: true,
+    harness: 'running',
+    vm: 'none',
+  });
+});
+
+test("it reports a headless session as an exited harness that isn't alive once its turn's process exits", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'first');
+
+  const [turn] = ctx.headless.turns;
+
+  invariant(turn);
+
+  turn.writeReading({
+    kind: 'end',
+    end: { kind: 'result', result: 'done', output: null, usage: buildMockTurnUsage() },
+  });
+
+  turn.exit(0);
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledOnce();
+  });
+
+  expect(ctx.readLifecycle(session.id)).toStrictEqual({
+    state: 'done',
+    alive: false,
+    harness: 'exited',
+    vm: 'none',
+  });
+});
+
+test('it reports the host of a turn on a target whose hosts sleep as awake once the turn readies it', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    target: 'sleeper',
+    mode: 'headless',
+  });
+
+  ctx.manager.updateHeadlessLifecycle(session.id, { vm: 'asleep' });
+  ctx.startTurn(session.id, 'keep going');
+
+  await ctx.headless.waitForTurn(0);
+
+  expect(ctx.readLifecycle(session.id)).toStrictEqual({
+    state: 'working',
+    alive: true,
+    harness: 'running',
+    vm: 'awake',
+  });
 });
 
 test("it starts no next turn while an ended turn's process still runs", async () => {
@@ -1264,6 +1385,74 @@ test('it ends a stopped turn as failed with stopped, and kills its process', asy
     state: 'error',
     stopped: [true],
   });
+});
+
+test("it publishes the exit of a stopped turn's process once the process exits", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+
+  const arranged = ctx.stateEvents.length;
+
+  await runtime.stopHeadlessRun('start');
+
+  expect(ctx.stateEvents.slice(arranged)).toStrictEqual([
+    { state: 'error', turnRunning: true },
+    { state: 'error', turnRunning: false },
+  ]);
+});
+
+test('it publishes one state event for the start of a turn and one for its end', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+
+  const arranged = ctx.stateEvents.length;
+
+  ctx.startTurn(session.id, 'first');
+
+  const [turn] = ctx.headless.turns;
+
+  invariant(turn);
+
+  turn.writeReading({
+    kind: 'end',
+    end: { kind: 'result', result: 'done', output: null, usage: buildMockTurnUsage() },
+  });
+
+  turn.exit(0);
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledOnce();
+  });
+
+  expect(ctx.stateEvents.slice(arranged)).toStrictEqual([
+    { state: 'working', turnRunning: true },
+    { state: 'done', turnRunning: false },
+  ]);
 });
 
 test('it ends the queued turns of a stopped session as stopped', async () => {

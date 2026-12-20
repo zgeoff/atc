@@ -56,6 +56,8 @@ import type { SessionEventKind } from './session-event-kind';
 import { setupTurnHost } from './setup-turn-host';
 import type { TurnHost } from './setup-turn-host';
 import type { StatusRecord } from './types';
+import { updateHeadlessLifecycle } from './update-headless-lifecycle';
+import type { HeadlessLifecycleChanges } from './update-headless-lifecycle';
 import { updateSession } from './update-session';
 import { updateSessionAgentSession } from './update-session-agent-session';
 import { updateSessionAttention } from './update-session-attention';
@@ -185,6 +187,8 @@ export interface SessionManager {
   readonly setupTurnHost: (session: Session) => Promise<TurnHost>;
 
   readonly updateTurn: (id: SessionID, totals: TurnUsage) => void;
+
+  readonly updateHeadlessLifecycle: (id: SessionID, changes: HeadlessLifecycleChanges) => void;
 
   readonly updateAgentSession: (id: SessionID, agentSessionID: AgentSessionID) => void;
 
@@ -529,6 +533,10 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
 
     updateTurn: (id, totals) => {
       updateSessionTurn({ registry }, id, totals);
+    },
+
+    updateHeadlessLifecycle: (id, changes) => {
+      updateHeadlessLifecycle({ registry, fleet, callbacks }, id, changes);
     },
 
     updateAgentSession: (id, agentSessionID) => {

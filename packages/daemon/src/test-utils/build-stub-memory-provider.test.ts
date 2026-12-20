@@ -534,3 +534,15 @@ test('it counts each disposal', async () => {
 
   expect(provider.countDisposals()).toBe(2);
 });
+
+test('it answers host state reads through the config', () => {
+  const provider = buildStubMemoryProvider({ readHostState: () => Promise.resolve('asleep') });
+
+  expect(provider.readHostState?.('box')).resolves.toStrictEqual('asleep');
+});
+
+test('it reads no host state when the config gives no answer', () => {
+  const provider = buildStubMemoryProvider();
+
+  expect(provider).not.toContainKey('readHostState');
+});

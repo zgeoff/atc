@@ -10,25 +10,46 @@ test('it reports a harness that holds a terminal as running with no end flag', (
       suspended: false,
       hasHarness: true,
       mode: 'pty',
-      state: 'blocked',
+      turnRunning: false,
       endUnconfirmed: true,
     }),
   ).toStrictEqual({ desired: 'run', vm: 'none', harness: 'running', attachment: 'local' });
 });
 
-test('it reports a live headless run as a running harness', () => {
+test('it reports a headless session whose turn runs as a running harness', () => {
   expect(
     buildSessionLifecycle({
       desired: 'run',
-      vm: 'none',
+      vm: 'awake',
       attachment: 'local',
       suspended: false,
       hasHarness: false,
       mode: 'headless',
-      state: 'working',
+      turnRunning: true,
       endUnconfirmed: false,
     }),
-  ).toStrictEqual({ desired: 'run', vm: 'none', harness: 'running', attachment: 'local' });
+  ).toStrictEqual({ desired: 'run', vm: 'awake', harness: 'running', attachment: 'local' });
+});
+
+test('it reports a headless session between turns on a sleeping host as an exited harness', () => {
+  expect(
+    buildSessionLifecycle({
+      desired: 'run',
+      vm: 'asleep',
+      attachment: 'local',
+      suspended: false,
+      hasHarness: false,
+      mode: 'headless',
+      turnRunning: false,
+      endUnconfirmed: false,
+    }),
+  ).toStrictEqual({
+    desired: 'run',
+    vm: 'asleep',
+    harness: 'exited',
+    attachment: 'local',
+    endConfirmed: true,
+  });
 });
 
 test('it reports a harness kept inside a sleeping host as suspended with no end flag', () => {
@@ -40,7 +61,7 @@ test('it reports a harness kept inside a sleeping host as suspended with no end 
       suspended: true,
       hasHarness: false,
       mode: 'pty',
-      state: 'exited',
+      turnRunning: false,
       endUnconfirmed: true,
     }),
   ).toStrictEqual({ desired: 'sleep', vm: 'asleep', harness: 'suspended', attachment: 'detached' });
@@ -55,7 +76,7 @@ test('it reports a harness whose host never went to sleep as an exit atc saw', (
       suspended: false,
       hasHarness: false,
       mode: 'pty',
-      state: 'exited',
+      turnRunning: false,
       endUnconfirmed: false,
     }),
   ).toStrictEqual({
@@ -76,7 +97,7 @@ test('it reports a harness that ended on the daemon machine as exited and confir
       suspended: false,
       hasHarness: false,
       mode: 'pty',
-      state: 'exited',
+      turnRunning: false,
       endUnconfirmed: false,
     }),
   ).toStrictEqual({
@@ -97,7 +118,7 @@ test('it reports an end atc did not see as exited and unconfirmed', () => {
       suspended: false,
       hasHarness: false,
       mode: 'pty',
-      state: 'exited',
+      turnRunning: false,
       endUnconfirmed: true,
     }),
   ).toStrictEqual({
