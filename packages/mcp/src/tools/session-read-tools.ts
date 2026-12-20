@@ -321,7 +321,7 @@ const TRANSCRIPT_OUTPUT: Readonly<Record<string, unknown>> = {
     more: {
       type: 'boolean',
       description:
-        'true when the page stopped at limit or at its size cap, even when the log ends there; false at the end of the log',
+        'true when the page stopped at limit or at its size cap, even when the log ends there, and false when the page reached the end of the log first',
     },
   },
   required: ['rows', 'cursor'],
