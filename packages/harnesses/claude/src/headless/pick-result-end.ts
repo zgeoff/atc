@@ -4,7 +4,6 @@ import type { ClaudeResultLine } from './parse-claude-stream-line';
 import { pickFailureReason } from './pick-failure-reason';
 
 export interface ResultEndContext {
-  // The turn's usage, which the end reports whatever the result says.
   readonly usage: TurnUsage;
 
   // Whether a success result's structured output, or its absence, fits the turn's outputSchema.

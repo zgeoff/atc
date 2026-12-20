@@ -118,5 +118,52 @@ test.each([
     },
   );
 
-  expect(usage.costUsd).toBe(row.costUsd);
+  expect(usage).toStrictEqual({
+    inputTokens: 2,
+    outputTokens: 2,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    costUsd: row.costUsd,
+    turns: null,
+    durationMs: 0,
+    models: {},
+  });
+});
+
+test('it keeps the usage of a model whose name an object inherits, such as constructor, as the later usage reports it', () => {
+  const constructorUsage = {
+    inputTokens: 5,
+    outputTokens: 1,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    costUsd: 0.001,
+    turns: null,
+    durationMs: 0,
+    models: {},
+  };
+
+  const usage = buildSummedUsage(
+    {
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      costUsd: 0,
+      turns: 1,
+      durationMs: 0,
+      models: {},
+    },
+    {
+      inputTokens: 5,
+      outputTokens: 1,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      costUsd: 0.001,
+      turns: 1,
+      durationMs: 0,
+      models: { constructor: constructorUsage },
+    },
+  );
+
+  expect(usage.models).toStrictEqual({ constructor: constructorUsage });
 });

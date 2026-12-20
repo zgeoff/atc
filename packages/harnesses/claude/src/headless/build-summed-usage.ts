@@ -16,7 +16,7 @@ export function buildSummedUsage(first: TurnUsage, second: TurnUsage): TurnUsage
       ...first.models,
       ...Object.fromEntries(
         Object.entries(second.models).map(([model, usage]) => {
-          const earlier = first.models[model];
+          const earlier = Object.hasOwn(first.models, model) ? first.models[model] : undefined;
 
           return [model, earlier === undefined ? usage : buildSummedUsage(earlier, usage)];
         }),

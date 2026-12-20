@@ -101,11 +101,8 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
 
   // The reader's latest end, which the turn records once its process exits, so the turn's duration
   // runs to the exit. A process can write a second end, such as when a background task wakes the
-  // agent after its first result, and the later end replaces the earlier one.
+  // agent after its first result.
   let readEnd: TurnEnd | null = null;
-
-  // The conversation's running totals from the latest end that reported them. An end with no
-  // totals keeps them, and a reset drops them.
   let readTotals: TurnUsage | undefined;
   const startedAtMs = options.manager.clock.now();
 
@@ -193,6 +190,15 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
 
     match(reading)
       .with({ kind: 'started' }, (started) => {
+        // Totals that another agent session reported say nothing of this one's conversation.
+        if (
+          session.agentSessionID !== undefined &&
+          session.agentSessionID !== started.agentSessionID
+        ) {
+          isReset = true;
+          readTotals = undefined;
+        }
+
         options.manager.updateAgentSession(options.sessionID, started.agentSessionID);
       })
       .with({ kind: 'output' }, (output) => {

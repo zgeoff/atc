@@ -83,7 +83,7 @@ If the reader cannot infer an end, the daemon records `no_result` for an exit co
 `process_lost` for any other exit result. If launch fails, the daemon settles the turn and lets the
 queue advance. Result text and reported usage belong to the turn. Conversation totals carry into a
 resumed turn and survive a run that reports no totals, unless the reader reports that the
-conversation restarted.
+conversation restarted or that the process moved to another agent session.
 
 When `session.kill` stops a headless session, the session becomes exited and the daemon settles the
 running turn with the newest reported end if there is one, or with `stopped`. If a run is held, the

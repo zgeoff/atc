@@ -6,6 +6,7 @@ import { match } from 'ts-pattern';
 import { buildResultTotals } from './build-result-totals';
 import { buildSummedUsage } from './build-summed-usage';
 import { buildTurnUsage } from './build-turn-usage';
+import { isCounterReset } from './is-counter-reset';
 import { isEmptyUsage } from './is-empty-usage';
 import { isUsageLimitEvent } from './is-usage-limit-event';
 import { parseClaudeStreamLine } from './parse-claude-stream-line';
@@ -32,6 +33,15 @@ export function createClaudeTurnReader(
   // the conversations a reset closed plus the latest result's usage in the current one.
   let closedUsage: TurnUsage | null = null;
   let currentUsage: TurnUsage | null = null;
+  let currentTotals: TurnUsage | null = null;
+
+  const startConversation = (): void => {
+    priorTotals = undefined;
+    isReset = true;
+    closedUsage = sumUsage(closedUsage, currentUsage);
+    currentUsage = null;
+    currentTotals = null;
+  };
 
   return {
     readLine: (text) => {
@@ -63,21 +73,24 @@ export function createClaudeTurnReader(
           return [];
         })
         .with({ type: 'conversation_reset' }, (): TurnReading[] => {
-          priorTotals = undefined;
-          isReset = true;
-          closedUsage = sumUsage(closedUsage, currentUsage);
-          currentUsage = null;
+          startConversation();
 
           return [{ kind: 'reset' }];
         })
         .with({ type: 'result' }, (result): TurnReading[] => {
           const totals = buildResultTotals(result);
-          const resultUsage = buildTurnUsage(totals, priorTotals);
           const isEmpty = isEmptyUsage(totals);
 
-          // A crashed run's zeroed totals never erase the usage of an earlier result.
+          // A conversation can restart with no reset line, and only its lower counters show it.
+          if (!isEmpty && currentTotals !== null && isCounterReset(totals, currentTotals)) {
+            startConversation();
+          }
+
+          const resultUsage = buildTurnUsage(totals, priorTotals);
+
           if (!isEmpty) {
             currentUsage = resultUsage;
+            currentTotals = totals;
           }
 
           const end = pickResultEnd(result, {

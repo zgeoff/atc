@@ -357,7 +357,7 @@ test('it reports no totals for a zeroed result with no conversation reset', () =
   expect(readings.at(-1)).not.toContainKey('totals');
 });
 
-test("it reports a later result's usage in one conversation as its totals minus the turn's prior totals", () => {
+test("it keeps a later result's usage in one conversation, its totals minus the turn's prior totals, through a zeroed result", () => {
   const ctx = setupTest();
 
   const readings = ctx.readStream(
@@ -377,6 +377,9 @@ test("it reports a later result's usage in one conversation as its totals minus 
             },
           },
         }),
+      ),
+      JSON.stringify(
+        buildMockClaudeResultLine({ result: 'crashed', total_cost_usd: 0, modelUsage: {} }),
       ),
     ],
     {
@@ -406,7 +409,7 @@ test("it reports a later result's usage in one conversation as its totals minus 
     kind: 'end',
     end: {
       kind: 'result',
-      result: 'second',
+      result: 'crashed',
       output: null,
       usage: {
         inputTokens: 2000,
@@ -430,21 +433,216 @@ test("it reports a later result's usage in one conversation as its totals minus 
         },
       },
     },
+  });
+});
+
+test('it adds up the usage of three conversations that two resets split, and reports the last one for the next turn', () => {
+  const ctx = setupTest();
+
+  const readings = ctx.readStream([
+    JSON.stringify(
+      buildMockClaudeResultLine({
+        result: 'first',
+        total_cost_usd: 0.01,
+        modelUsage: {
+          'model-a': {
+            inputTokens: 100,
+            outputTokens: 10,
+            cacheReadInputTokens: 0,
+            cacheCreationInputTokens: 0,
+            costUSD: 0.01,
+          },
+        },
+      }),
+    ),
+    JSON.stringify({ type: 'conversation_reset' }),
+    JSON.stringify(
+      buildMockClaudeResultLine({
+        result: 'second',
+        total_cost_usd: 0.02,
+        modelUsage: {
+          'model-a': {
+            inputTokens: 200,
+            outputTokens: 10,
+            cacheReadInputTokens: 0,
+            cacheCreationInputTokens: 0,
+            costUSD: 0.02,
+          },
+        },
+      }),
+    ),
+    JSON.stringify({ type: 'conversation_reset' }),
+    JSON.stringify(
+      buildMockClaudeResultLine({
+        result: 'third',
+        total_cost_usd: 0.03,
+        modelUsage: {
+          'model-a': {
+            inputTokens: 300,
+            outputTokens: 10,
+            cacheReadInputTokens: 0,
+            cacheCreationInputTokens: 0,
+            costUSD: 0.03,
+          },
+        },
+      }),
+    ),
+  ]);
+
+  expect(readings.at(-1)).toStrictEqual({
+    kind: 'end',
+    end: {
+      kind: 'result',
+      result: 'third',
+      output: null,
+      usage: {
+        inputTokens: 600,
+        outputTokens: 30,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        costUsd: 0.06,
+        turns: 3,
+        durationMs: 0,
+        models: {
+          'model-a': {
+            inputTokens: 600,
+            outputTokens: 30,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0,
+            costUsd: 0.06,
+            turns: null,
+            durationMs: 0,
+            models: {},
+          },
+        },
+      },
+    },
     totals: {
-      inputTokens: 2500,
-      outputTokens: 90,
-      cacheReadTokens: 4000,
-      cacheWriteTokens: 200,
+      inputTokens: 300,
+      outputTokens: 10,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
       costUsd: 0.03,
       turns: 3,
       durationMs: 0,
       models: {
         'model-a': {
-          inputTokens: 2500,
-          outputTokens: 90,
-          cacheReadTokens: 4000,
-          cacheWriteTokens: 200,
+          inputTokens: 300,
+          outputTokens: 10,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
           costUsd: 0.03,
+          turns: null,
+          durationMs: 0,
+          models: {},
+        },
+      },
+    },
+  });
+});
+
+test('it adds up the usage of the results on each side of counters that restart with no reset line', () => {
+  const ctx = setupTest();
+
+  const readings = ctx.readStream(
+    [
+      JSON.stringify(
+        buildMockClaudeResultLine({
+          result: 'first',
+          total_cost_usd: 0.015,
+          modelUsage: {
+            'model-a': {
+              inputTokens: 150,
+              outputTokens: 15,
+              cacheReadInputTokens: 0,
+              cacheCreationInputTokens: 0,
+              costUSD: 0.015,
+            },
+          },
+        }),
+      ),
+      JSON.stringify(
+        buildMockClaudeResultLine({
+          result: 'second',
+          total_cost_usd: 0.004,
+          modelUsage: {
+            'model-a': {
+              inputTokens: 40,
+              outputTokens: 4,
+              cacheReadInputTokens: 0,
+              cacheCreationInputTokens: 0,
+              costUSD: 0.004,
+            },
+          },
+        }),
+      ),
+    ],
+    {
+      inputTokens: 100,
+      outputTokens: 10,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      costUsd: 0.01,
+      turns: 1,
+      durationMs: 0,
+      models: {
+        'model-a': {
+          inputTokens: 100,
+          outputTokens: 10,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          costUsd: 0.01,
+          turns: null,
+          durationMs: 0,
+          models: {},
+        },
+      },
+    },
+  );
+
+  expect(readings.at(-1)).toStrictEqual({
+    kind: 'end',
+    end: {
+      kind: 'result',
+      result: 'second',
+      output: null,
+      usage: {
+        inputTokens: 90,
+        outputTokens: 9,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        costUsd: 0.009,
+        turns: 3,
+        durationMs: 0,
+        models: {
+          'model-a': {
+            inputTokens: 90,
+            outputTokens: 9,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0,
+            costUsd: 0.009,
+            turns: null,
+            durationMs: 0,
+            models: {},
+          },
+        },
+      },
+    },
+    totals: {
+      inputTokens: 40,
+      outputTokens: 4,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      costUsd: 0.004,
+      turns: 3,
+      durationMs: 0,
+      models: {
+        'model-a': {
+          inputTokens: 40,
+          outputTokens: 4,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          costUsd: 0.004,
           turns: null,
           durationMs: 0,
           models: {},
