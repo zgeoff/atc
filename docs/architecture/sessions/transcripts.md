@@ -2,16 +2,14 @@
 
 When you request a transcript, name the atc session. For a summary, the daemon reads the latest path
 it accepted from an adapter. For a full read, the daemon uses the conversation it bound to the
-session or the durable conversation it stores for pi. When you export the session's log files, the
-daemon copies them so you can retrieve the same archive across requests while the agent keeps
-writing.
+session. When you export the session's log files, the daemon copies them so you can retrieve the
+same archive across requests while the agent keeps writing.
 
 ```mermaid
 flowchart LR
     Caller --> Daemon
     Daemon -->|Summary by reported path| Summary[Reported log]
     Daemon -->|Full read or first export by log identity| Logs[Agent logs on execution host]
-    Daemon -->|Full read by atc session ID| Store[Pi conversation store]
     Logs -->|Export| Archive[Archive on daemon host]
     Daemon -->|Export continuation| Archive
 ```
@@ -74,18 +72,14 @@ In the file reader for `session.readFull`, read the main log first, then the sub
 the order of rows within each thread. Keep a byte offset per log so reading one thread leaves the
 others' positions intact. If a log shrinks past its offset, read that log from the start. In a full
 read, mark `.zst` logs and oversized lines as omitted. On the first page, the daemon can mark logs
-beyond the cursor's tracking limit as omitted. Pi reads the root conversation from the daemon's
-durable store by atc session ID, even if the execution host is gone. The daemon checks that the pi
-worker still owns the current turn before serving the worker's store calls. The pi cursor stores a
-count of returned rows, so keep those rows in the same order as the store adds entries.
+beyond the cursor's tracking limit as omitted.
 
 In both file readers, defer an unfinished trailing line that fits in a read window. In the full
 reader, keep the starting offset even for a longer unfinished line so you can report the omission
 when the line is complete. After the first row, stop before adding a row that would exceed the page
-budget. Mark rows you truncate in a full read. Pi uses that mark for an aborted assistant answer so
-a later attempt's answer can follow as a separate row. A file reader can return `more` when it hits
-the row limit exactly at the end, so a continuation can return an empty page. Keep the returned
-cursor to read rows appended later. For a pi page, compute `more` from the remaining rows.
+budget. Mark rows you truncate in a full read. A file reader can return `more` when it hits the row
+limit exactly at the end, so a continuation can return an empty page. Keep the returned cursor to
+read rows appended later.
 
 ## Export snapshots
 
@@ -114,9 +108,9 @@ result when the token loses its scope during the call. The gateway routes by atc
 passes transcript rows, archive data and cursors through unchanged.
 
 The daemon signs full-read and export cursors for one operation, session, caller and daemon run. The
-full-read cursor stores offsets under hashed log names or a row count for pi. The export cursor
-stores a position in one retained archive. Check access again on continuation calls. A valid
-signature proves where to resume, and access can change after the daemon issues the cursor.
+full-read cursor stores offsets under hashed log names. The export cursor stores a position in one
+retained archive. Check access again on continuation calls. A valid signature proves where to
+resume, and access can change after the daemon issues the cursor.
 
 The daemon reports a failed session lookup as `no_such_session` and a missing reader or missing log
 rules as `unsupported`. A supported read can return an empty page while the log is missing. If a new

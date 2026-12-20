@@ -51,9 +51,7 @@ Set the default with `permissionMode` on the entry. To override the default for 
 mode in terminal and headless sessions, set it explicitly. Local Claude headless turns default to
 `auto` when you leave the mode unset in all of these places.
 
-Use `default` or `bypassPermissions` for Codex. With pi, use `plan` to enable only the read tool. If
-you use `dontAsk` or `bypassPermissions`, or leave the mode unset, pi runs with the selected tools
-and asks for no approvals.
+Use `default` or `bypassPermissions` for Codex.
 
 ### Codex sessions that take messages
 
@@ -61,33 +59,6 @@ To send messages to Codex from another session, set `"appServer": true` on a Cod
 and start a new local terminal session with that entry. On a remote target, atc starts a regular
 Codex terminal session without App Server messaging. See
 [message delivery](../../architecture/sessions/message-delivery.md).
-
-## Run pi headlessly
-
-1. Add a `pi` entry with a model from pi's catalog in `<provider>/<model id>` form. You can supply
-   `model` on the spawn request instead. atc refuses to start pi without a model.
-
-   ```json
-   {
-     "agents": {
-       "pi": {
-         "model": "anthropic/claude-opus-5-5",
-         "effort": "medium",
-         "permissionMode": "plan",
-         "apiKeyHelper": "~/.local/bin/pi-key"
-       }
-     }
-   }
-   ```
-
-2. For a local session, point `apiKeyHelper` at a command that prints the model provider's
-   credential. For an imp with a broker, select [credential profiles](./brokered-credentials.md)
-   with `auth.profiles`. If you configure `auth` without a helper, use a target with a broker. If
-   the first turn fails to sign in, check that the credential matches the provider in `model`.
-3. [Reload](#reloading-without-a-restart), then call `session.spawn` with `"agent": "pi"`,
-   `"mode": "headless"`, a working directory and a prompt. Expect atc to queue the first turn. Use a
-   target that supports headless sessions. atc refuses to start pi in terminal mode. See
-   [turns](../../architecture/sessions/turns.md).
 
 ## Gateways
 

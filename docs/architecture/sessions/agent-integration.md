@@ -33,8 +33,8 @@ implementation by the entry's kind, and the daemon registers the instance by ID.
 Claude-compatible backend its own config entry so it can use Claude Code's instrumentation and
 report under its own ID. On a spawn request, the daemon checks the advertised options and whether
 the adapter supports the requested mode. For a headless launch, the daemon also checks whether the
-target supports headless mode. For example, pi takes headless turns, so a terminal spawn fails with
-`unsupported_operation` and the problem `agent_not_terminal`.
+target supports headless mode. A headless spawn on an agent with no headless capability fails with
+`unsupported_operation` and the problem `agent_not_headless`.
 
 The adapter supplies the command, environment additions, and any files the guest needs. The daemon
 prepares the guest before starting the command and passes `ATC_SESSION_ID` and `ATC_SOCKET` to the
