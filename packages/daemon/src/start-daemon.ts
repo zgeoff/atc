@@ -283,7 +283,6 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
       onEvent,
       onRelay: (binding, relay) => {
         routeBridgeRelay(relay, {
-          openStore: (line, connection) => services.routeStoreConnection(line, connection),
           openBridge: (bridged) => {
             hooks.startRelay(binding, bridged);
           },
@@ -369,8 +368,6 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
     services.reporter.stop(true);
     revival.stop();
     manager.detachAll();
-
-    await Promise.all((opts.sessionStores ?? []).map((sessionStore) => sessionStore.close()));
 
     await Promise.all(
       targets.flatMap((target) => {

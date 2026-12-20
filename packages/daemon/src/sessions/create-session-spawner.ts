@@ -476,7 +476,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
         await authSetup.requireSharedBinding(hostKey, heldBinding);
       }
 
-      const refusal = adapter.findSpawnRefusal?.(overrides) ?? null;
+      const refusal = adapter.findSpawnRefusal?.() ?? null;
 
       if (refusal !== null) {
         throw refusal;

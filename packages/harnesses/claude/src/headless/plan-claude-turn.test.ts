@@ -1,18 +1,17 @@
 import { expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildMockTurnRequest } from '@atc/plugin-api/test-utils/build-mock-turn-request';
 import { toAgentSessionID } from '@atcx/contract';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { planClaudeTurn } from './plan-claude-turn';
 
 test('it plans a first turn as claude -p with a stream-json stream, the prompt on stdin, the default tools, and the atc-bridge mod', () => {
   const plan = planClaudeTurn(
-    buildMockTurnRequest({
+    {
       cwd: '/work/widgets',
       directory: '/state/sessions/s1',
       prompt: 'Fix the failing parser test.',
-    }),
+    },
     {
       claudeBin: 'claude',
       permissionMode: 'auto',
@@ -46,7 +45,7 @@ test('it plans a first turn as claude -p with a stream-json stream, the prompt o
 
 test("it plans a resumed turn with the session's schema, tools, model, effort and plugin folders", () => {
   const plan = planClaudeTurn(
-    buildMockTurnRequest({
+    {
       cwd: '/work/widgets',
       directory: '/state/sessions/s1',
       prompt: 'keep going',
@@ -56,7 +55,7 @@ test("it plans a resumed turn with the session's schema, tools, model, effort an
       model: 'opus',
       effort: 'high',
       pluginDirs: ['/srv/plugins/extra', '/opt/plugins/shared'],
-    }),
+    },
     {
       claudeBin: '/opt/claude/bin/claude',
       permissionMode: 'bypassPermissions',
@@ -96,7 +95,7 @@ test("it plans a resumed turn with the session's schema, tools, model, effort an
 
 test("it plans a turn with the entry's tools when the session sets none", () => {
   const plan = planClaudeTurn(
-    buildMockTurnRequest({ cwd: '/work/widgets', directory: '/state/sessions/s1', prompt: 'go' }),
+    { cwd: '/work/widgets', directory: '/state/sessions/s1', prompt: 'go' },
     {
       claudeBin: 'claude',
       permissionMode: 'auto',
@@ -112,12 +111,7 @@ test("it plans a turn with the entry's tools when the session sets none", () => 
 
 test("it plans a turn with the session's tools over the entry's", () => {
   const plan = planClaudeTurn(
-    buildMockTurnRequest({
-      cwd: '/work/widgets',
-      directory: '/state/sessions/s1',
-      prompt: 'go',
-      tools: [],
-    }),
+    { cwd: '/work/widgets', directory: '/state/sessions/s1', prompt: 'go', tools: [] },
     {
       claudeBin: 'claude',
       permissionMode: 'auto',
@@ -135,7 +129,7 @@ test("it plans a turn with the session's tools over the entry's", () => {
 
 test('it leaves out a permission mode Claude does not take', () => {
   const plan = planClaudeTurn(
-    buildMockTurnRequest({ cwd: '/work/widgets', directory: '/state/sessions/s1', prompt: 'go' }),
+    { cwd: '/work/widgets', directory: '/state/sessions/s1', prompt: 'go' },
     {
       claudeBin: 'claude',
       permissionMode: 'yolo',
@@ -155,13 +149,13 @@ test("it plans a turn with the session's permission mode over the entry's, and i
   writeFileSync(join(skill, 'SKILL.md'), 'Write the notes.\n');
 
   const plan = planClaudeTurn(
-    buildMockTurnRequest({
+    {
       cwd: '/work/widgets',
       directory: '/state/sessions/s1',
       prompt: 'go',
       permissionMode: 'acceptEdits',
       skills: [skill],
-    }),
+    },
     {
       claudeBin: 'claude',
       permissionMode: 'bypassPermissions',

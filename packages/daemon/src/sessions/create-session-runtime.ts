@@ -1,5 +1,4 @@
 import type { ScreenMenu } from '@atc/plugin-api';
-import type { TurnFailure } from '@atcx/contract';
 import type { Dims } from './create-attach-registry';
 import type { ScreenModel } from './create-screen-model';
 import { createSessionInputQueue } from './create-session-input-queue';
@@ -16,11 +15,6 @@ interface HeadlessTurnRun {
 
   // Ends the run and records no end, so a daemon restart finds the turn and the queued ones open.
   readonly abandon: () => void;
-}
-
-interface CurrentTurn {
-  readonly number: number;
-  readonly token: string;
 }
 
 interface QueuedTurn {
@@ -49,14 +43,6 @@ export interface SessionRuntime {
   cancelDetect: (() => void) | undefined;
 
   headlessRun: HeadlessTurnRun | null;
-
-  // The running headless turn and the token minted for it alone; null between turns, so a
-  // process that outlived its turn reaches no session store.
-  currentTurn: CurrentTurn | null;
-
-  // The failure that ended the session's last headless turn; null after any other end. It lives
-  // only in memory, so a restart forgets it.
-  lastTurnFailure: TurnFailure | null;
 
   // The turns submitted while a turn runs, in the order they run.
   readonly queuedTurns: QueuedTurn[];
@@ -125,10 +111,6 @@ export function createSessionRuntime(): SessionRuntime {
     cancelDetect: undefined,
 
     headlessRun: null,
-
-    currentTurn: null,
-
-    lastTurnFailure: null,
 
     queuedTurns: [],
 

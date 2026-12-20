@@ -88,7 +88,6 @@ export function buildAgentList(
             (target) => buildHarnessAuthDecision(adapter, target.credentials).kind !== 'refused',
           )
           .filter((target) => !configuresPluginDirs || !target.remote)
-          .filter((target) => adapter.planSpawn !== null || target.headless)
           .map((target) => target.id);
 
     const spawnable = spawnTargets.length > 0;
@@ -111,7 +110,7 @@ export function buildAgentList(
       spawnTargets,
       capabilities: {
         // a terminal spawn, which the TUI's picker offers
-        spawn: spawnable && adapter.planSpawn !== null,
+        spawn: spawnable,
         headless:
           adapter.headless !== null &&
           targets.some((target) => target.headless && spawnTargets.includes(target.id)),

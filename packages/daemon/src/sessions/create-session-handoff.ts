@@ -5,7 +5,6 @@ import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
 import { hasResumableTranscript } from './has-resumable-transcript';
 import { requireSessionPluginDirs } from './require-session-plugin-dirs';
-import { requireTerminalAgent } from './require-terminal-agent';
 import { runEjectHandoff } from './run-eject-handoff';
 import type { SettleScheduler } from './run-eject-handoff';
 
@@ -121,15 +120,9 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
       const listed = manager.sessions.find((session) => session.id === id);
 
       if (listed !== undefined) {
-        const adapter = manager.findAdapter(listed.agent);
-
         manager.requireAgentTarget(listed.agent, listed.target);
 
-        if (adapter !== null) {
-          requireTerminalAgent(adapter);
-        }
-
-        requireSessionPluginDirs(manager, listed, adapter);
+        requireSessionPluginDirs(manager, listed, manager.findAdapter(listed.agent));
       }
 
       // The terminal resumes the agent session that the turn's process holds, so it waits for

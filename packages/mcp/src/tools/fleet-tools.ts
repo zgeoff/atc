@@ -113,8 +113,7 @@ const AGENTS_OUTPUT: Readonly<Record<string, unknown>> = {
               },
               readTranscript: {
                 type: 'boolean',
-                description:
-                  "atc_transcript_read can read the agent's conversation log with detail summary, the default; false for an agent such as pi or Codex that takes only detail full",
+                description: "atc_transcript_read can read the agent's conversation log",
               },
               message: {
                 type: 'boolean',
