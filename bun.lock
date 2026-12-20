@@ -514,9 +514,6 @@
       },
     },
   },
-  "overrides": {
-    "semver": "7.8.6",
-  },
   "catalog": {
     "@commitlint/cli": "21.3.0",
     "@faker-js/faker": "10.6.0",
