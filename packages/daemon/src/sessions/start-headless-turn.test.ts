@@ -943,7 +943,7 @@ test('it starts no second turn while a turn still runs', async () => {
   expect(ctx.headless.turns).toHaveLength(1);
 });
 
-test('it records one end for a turn whose process reports a second end, and logs the second', async () => {
+test('it ends a turn whose process reports a second end with the second end once the process exits', async () => {
   const ctx = await setupTest();
 
   const session = await ctx.manager.spawn({
@@ -966,30 +966,143 @@ test('it records one end for a turn whose process reports a second end, and logs
     kind: 'end',
     end: {
       kind: 'result',
-      result: 'all green',
+      result: 'tests still running',
       output: null,
       usage: buildMockTurnUsage(),
     },
   });
 
-  turn.writeReading({
-    kind: 'end',
-    end: { kind: 'failed', reason: 'agent_error', detail: 'late throw', usage: null },
-  });
+  const end = {
+    kind: 'result' as const,
+    result: 'all green',
+    output: null,
+    usage: buildMockTurnUsage(),
+  };
 
+  turn.writeReading({ kind: 'end', end });
   turn.exit(0);
 
   await waitFor(() => {
     expect(ctx.onEnded).toHaveBeenCalledOnce();
   });
 
-  const ends = ctx.recordTurnEvent.mock.calls.filter((call) => call[2].kind === 'ended');
+  const ends = ctx.recordTurnEvent.mock.calls
+    .map((call) => call[2])
+    .filter((record) => record.kind === 'ended');
 
-  expect({ state: session.state, ends: ends.length }).toStrictEqual({ state: 'done', ends: 1 });
+  expect({ result: session.result, ends, logged: ctx.logged }).toStrictEqual({
+    result: 'all green',
+    ends: [
+      {
+        kind: 'ended',
+        number: 1,
+        end: { ...end, usage: { ...end.usage, durationMs: expect.toBeNumber() } },
+      },
+    ],
+    logged: [],
+  });
+});
 
-  expect(ctx.logged).toStrictEqual([
-    `atc ignored a reading (end) after the headless turn of session ${session.id} ended`,
-  ]);
+test('it passes the totals of the latest end that reported them to the next turn', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'first');
+
+  const [first] = ctx.headless.turns;
+
+  invariant(first);
+
+  const totals = buildMockTurnUsage({ inputTokens: 1500 });
+
+  first.writeReading({
+    kind: 'end',
+    end: { kind: 'result', result: 'waiting', output: null, usage: buildMockTurnUsage() },
+    totals: buildMockTurnUsage({ inputTokens: 1000 }),
+  });
+
+  first.writeReading({
+    kind: 'end',
+    end: { kind: 'result', result: 'all green', output: null, usage: buildMockTurnUsage() },
+    totals,
+  });
+
+  first.writeReading({
+    kind: 'end',
+    end: { kind: 'failed', reason: 'agent_error', detail: 'crashed', usage: null },
+  });
+
+  first.exit(0);
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledOnce();
+  });
+
+  ctx.startTurn(session.id, 'second');
+
+  expect(ctx.headless.turns.at(-1)?.request.priorTotals).toStrictEqual(totals);
+});
+
+test('it passes zeroed totals to the next turn after a turn whose process reports another agent session past its first end', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'first');
+
+  const [first] = ctx.headless.turns;
+
+  invariant(first);
+
+  first.writeReading({
+    kind: 'end',
+    end: { kind: 'result', result: 'waiting', output: null, usage: buildMockTurnUsage() },
+    totals: buildMockTurnUsage({ inputTokens: 1000 }),
+  });
+
+  first.writeReading({ kind: 'started', agentSessionID: toAgentSessionID('a-2') });
+  first.exit(0);
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledOnce();
+  });
+
+  ctx.startTurn(session.id, 'second');
+
+  const second = ctx.headless.turns.at(-1);
+
+  invariant(second);
+
+  expect(pick(second.request, ['resume', 'priorTotals'])).toStrictEqual({
+    resume: toAgentSessionID('a-2'),
+    priorTotals: {
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      costUsd: 0,
+      turns: 0,
+      durationMs: 0,
+      models: {},
+    },
+  });
 });
 
 test("it writes a turn's end event to the store before any fleet write that the end starts", async () => {
@@ -1050,7 +1163,7 @@ test("it writes a turn's end event to the store before any fleet write that the 
   ]);
 });
 
-test('it writes no output that a process reports after its turn ended, and logs it', async () => {
+test("it shows the output a process writes after its first end on the session's screen, and logs nothing", async () => {
   const ctx = await setupTest();
 
   const session = await ctx.manager.spawn({
@@ -1071,16 +1184,50 @@ test('it writes no output that a process reports after its turn ended, and logs 
 
   turn.writeReading({
     kind: 'end',
-    end: { kind: 'failed', reason: 'stopped', detail: 'stopped', usage: null },
+    end: { kind: 'result', result: 'waiting', output: null, usage: buildMockTurnUsage() },
   });
 
+  turn.writeReading({ kind: 'output', text: 'the background task finished\r\n' });
+
+  expect({ output: ctx.output, logged: ctx.logged }).toStrictEqual({
+    output: ['the background task finished\r\n'],
+    logged: [],
+  });
+});
+
+test('it writes no output that a process reports after its turn was stopped past its first end, and logs nothing', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'keep going');
+
+  const [turn] = ctx.headless.turns;
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(turn);
+  invariant(runtime);
+
+  turn.writeReading({
+    kind: 'end',
+    end: { kind: 'result', result: 'waiting', output: null, usage: buildMockTurnUsage() },
+  });
+
+  turn.writeReading({ kind: 'output', text: 'still running\r\n' });
+  void runtime.stopHeadlessRun('start');
   turn.writeReading({ kind: 'output', text: 'late\r\n' });
 
   expect({ output: ctx.output, logged: ctx.logged }).toStrictEqual({
-    output: [],
-    logged: [
-      `atc ignored a reading (output) after the headless turn of session ${session.id} ended`,
-    ],
+    output: ['still running\r\n'],
+    logged: [],
   });
 });
 
@@ -1519,6 +1666,52 @@ test('it passes zeroed totals to the next turn after a turn whose conversation r
   });
 });
 
+test("it passes zeroed totals to the next turn after a turn whose conversation reset after its process's first end", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.startTurn(session.id, 'first');
+
+  const [first] = ctx.headless.turns;
+
+  invariant(first);
+
+  first.writeReading({
+    kind: 'end',
+    end: { kind: 'result', result: 'waiting', output: null, usage: buildMockTurnUsage() },
+    totals: buildMockTurnUsage({ inputTokens: 1000 }),
+  });
+
+  first.writeReading({ kind: 'reset' });
+  first.exit(0);
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledOnce();
+  });
+
+  ctx.startTurn(session.id, 'second');
+
+  expect(ctx.headless.turns.at(-1)?.request.priorTotals).toStrictEqual({
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    costUsd: 0,
+    turns: 0,
+    durationMs: 0,
+    models: {},
+  });
+});
+
 test('it passes zeroed totals to the next turn after a stopped turn whose conversation reset', async () => {
   const ctx = await setupTest();
 
@@ -1579,7 +1772,7 @@ test('it passes zeroed totals to the next turn after a stopped turn whose conver
   });
 });
 
-test('it keeps the agent session a turn started under when a started reading comes after its end, and logs it', async () => {
+test("it keeps the agent session that a started reading after a turn's first end reports", async () => {
   const ctx = await setupTest();
 
   const session = await ctx.manager.spawn({
@@ -1606,14 +1799,12 @@ test('it keeps the agent session a turn started under when a started reading com
   turn.writeReading({ kind: 'started', agentSessionID: toAgentSessionID('a-late') });
 
   expect({ agentSessionID: session.agentSessionID, logged: ctx.logged }).toStrictEqual({
-    agentSessionID: toAgentSessionID('a-1'),
-    logged: [
-      `atc ignored a reading (started) after the headless turn of session ${session.id} ended`,
-    ],
+    agentSessionID: toAgentSessionID('a-late'),
+    logged: [],
   });
 });
 
-test("it records the end a turn's process wrote when a stop comes before the process exits", async () => {
+test("it records the newest end a turn's process wrote when a stop comes before the process exits", async () => {
   const ctx = await setupTest();
 
   const session = await ctx.manager.spawn({
@@ -1635,6 +1826,11 @@ test("it records the end a turn's process wrote when a stop comes before the pro
   invariant(runtime);
 
   const end = { kind: 'done' as const };
+
+  turn.writeReading({
+    kind: 'end',
+    end: { kind: 'failed', reason: 'agent_error', detail: 'waiting', usage: null },
+  });
 
   turn.writeReading({ kind: 'end', end });
   void runtime.stopHeadlessRun('start');

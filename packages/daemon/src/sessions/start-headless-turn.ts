@@ -99,9 +99,11 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   let laterTurnsAfterStop: LaterTurns | null = null;
   const finished = Promise.withResolvers<void>();
 
-  // The reader's first end, which the turn records once its process exits, so the turn's duration
-  // runs to the exit.
-  let readEnd: Extract<TurnReading, { kind: 'end' }> | null = null;
+  // The reader's latest end, which the turn records once its process exits, so the turn's duration
+  // runs to the exit. A process can write a second end, such as when a background task wakes the
+  // agent after its first result.
+  let readEnd: TurnEnd | null = null;
+  let readTotals: TurnUsage | undefined;
   const startedAtMs = options.manager.clock.now();
 
   const endTurn = (end: TurnEnd, totals: TurnUsage | undefined): void => {
@@ -150,7 +152,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       // The queued turns leave the queue first, so the running turn's end starts none of them.
       const queued = runtime.queuedTurns.splice(0);
 
-      endTurn(readEnd?.end ?? STOPPED_END, readEnd?.totals);
+      endTurn(readEnd ?? STOPPED_END, readTotals);
 
       for (const turn of queued) {
         recordTurnEnd(options, turn.number, STOPPED_END, undefined);
@@ -176,7 +178,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   };
 
   const readReading = (reading: TurnReading): void => {
-    if (isClosed || readEnd !== null) {
+    if (isClosed) {
       if (!isQuiet) {
         options.manager.log(
           `atc ignored a reading (${reading.kind}) after the headless turn of session ${options.sessionID} ended`,
@@ -188,6 +190,15 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
 
     match(reading)
       .with({ kind: 'started' }, (started) => {
+        // Totals that another agent session reported say nothing of this one's conversation.
+        if (
+          session.agentSessionID !== undefined &&
+          session.agentSessionID !== started.agentSessionID
+        ) {
+          isReset = true;
+          readTotals = undefined;
+        }
+
         options.manager.updateAgentSession(options.sessionID, started.agentSessionID);
       })
       .with({ kind: 'output' }, (output) => {
@@ -195,9 +206,11 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       })
       .with({ kind: 'reset' }, () => {
         isReset = true;
+        readTotals = undefined;
       })
       .with({ kind: 'end' }, (ended) => {
-        readEnd = ended;
+        readEnd = ended.end;
+        readTotals = ended.totals ?? readTotals;
       })
       .exhaustive();
   };
@@ -286,7 +299,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     const followExit = async () => {
       const exit = await startedProcess.exited;
 
-      endTurn(readEnd?.end ?? reader.readExit() ?? pickExitEnd(exit.exitCode), readEnd?.totals);
+      endTurn(readEnd ?? reader.readExit() ?? pickExitEnd(exit.exitCode), readTotals);
       finishRun();
     };
 

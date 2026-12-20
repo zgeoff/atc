@@ -1,4 +1,6 @@
 import type { TurnUsage } from '@atcx/contract';
+import { isCounterReset } from './is-counter-reset';
+import type { TokenField } from './is-counter-reset';
 import { isEmptyUsage } from './is-empty-usage';
 
 // A resumed Claude session's result carries the totals of every earlier turn, so the turn's own
@@ -26,20 +28,6 @@ export function buildTurnUsage(totals: TurnUsage, priorTotals: TurnUsage | undef
   };
 }
 
-const TOKEN_FIELDS = [
-  'inputTokens',
-  'outputTokens',
-  'cacheReadTokens',
-  'cacheWriteTokens',
-] as const;
-
-function isCounterReset(totals: TurnUsage, prior: TurnUsage): boolean {
-  // The token counts are integers, so only a reset lowers one. A float cost can dip by rounding.
-  return Object.entries(prior.models).some(([model, priorUsage]) =>
-    TOKEN_FIELDS.some((field) => (totals.models[model]?.[field] ?? 0) < priorUsage[field]),
-  );
-}
-
 function subtractUsage(usage: TurnUsage, prior: TurnUsage | undefined): TurnUsage {
   return {
     ...usage,
@@ -59,8 +47,6 @@ function subtractCost(total: number | null, prior: number | null | undefined): n
 
   return Math.round(Math.max(0, total - (prior ?? 0)) * 1e9) / 1e9;
 }
-
-type TokenField = (typeof TOKEN_FIELDS)[number];
 
 function sumField(models: readonly (readonly [string, TurnUsage])[], field: TokenField): number {
   return models.reduce((sum, [, usage]) => sum + usage[field], 0);

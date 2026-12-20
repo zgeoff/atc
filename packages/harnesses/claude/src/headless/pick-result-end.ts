@@ -1,12 +1,10 @@
 import { truncateToBytes } from '@atc/core';
 import type { TurnEnd, TurnUsage } from '@atcx/contract';
-import { buildResultTotals } from './build-result-totals';
-import { buildTurnUsage } from './build-turn-usage';
 import type { ClaudeResultLine } from './parse-claude-stream-line';
 import { pickFailureReason } from './pick-failure-reason';
 
 export interface ResultEndContext {
-  readonly priorTotals: TurnUsage | undefined;
+  readonly usage: TurnUsage;
 
   // Whether a success result's structured output, or its absence, fits the turn's outputSchema.
   readonly isOutputValid: (output: unknown) => boolean;
@@ -18,7 +16,7 @@ const RESULT_CAP_BYTES = 16_384;
 const OUTPUT_CAP_BYTES = 1024 * 1024;
 
 export function pickResultEnd(line: ClaudeResultLine, ctx: ResultEndContext): TurnEnd {
-  const usage = buildTurnUsage(buildResultTotals(line), ctx.priorTotals);
+  const usage = ctx.usage;
 
   if ('errors' in line) {
     const errors = line.errors.join('; ');

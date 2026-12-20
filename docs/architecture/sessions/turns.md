@@ -72,18 +72,23 @@ daemon waits for the turn's files to reach the execution host before launching t
 stop arrives during setup, keep the run held until the pending setup finishes and skip process
 launch for the closed turn.
 
-The daemon accepts the first end reported by the adapter and ignores later readings. It normally
-records that end when the provider returns an exit result. If the stream has no end, the reader can
-infer one from the output. If the reader cannot infer an end, the daemon records `no_result` for an
-exit code of zero and `process_lost` for any other exit result. If launch fails, the daemon settles
-the turn and lets the queue advance. Result text and reported usage belong to the turn. Conversation
-totals carry into a resumed turn and survive a run that reports no totals, unless the reader reports
-that the conversation restarted.
+A headless turn ends once, when its process exits, with the last end the adapter reported. An agent
+can write a result and keep running, such as while a background shell or subagent runs. When that
+task wakes the agent, it writes more output and a new result before it exits. Each later end
+replaces the one before it, and the output and readings after a first end reach the session as
+before it. For a turn whose process writes several results, the adapter counts the usage of each
+model call once, across a conversation reset. A later result with zeroed counters keeps the usage
+that earlier results reported. If the stream has no end, the reader can infer one from the output.
+If the reader cannot infer an end, the daemon records `no_result` for an exit code of zero and
+`process_lost` for any other exit result. If launch fails, the daemon settles the turn and lets the
+queue advance. Result text and reported usage belong to the turn. Conversation totals carry into a
+resumed turn and survive a run that reports no totals, unless the reader reports that the
+conversation restarted or that the process moved to another agent session.
 
 When `session.kill` stops a headless session, the session becomes exited and the daemon settles the
-running turn with the reported end if there is one, or with `stopped`. If a run is held, the daemon
-settles queued turns as `stopped`. Keep the run held while the provider's exit result is pending, so
-a later submit waits in the queue.
+running turn with the newest reported end if there is one, or with `stopped`. If a run is held, the
+daemon settles queued turns as `stopped`. Keep the run held while the provider's exit result is
+pending, so a later submit waits in the queue.
 
 ## Mode handoffs
 
