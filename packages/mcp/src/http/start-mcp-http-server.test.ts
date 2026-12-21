@@ -4499,7 +4499,9 @@ test('it refuses a waiting call whose own grant is revoked mid-call while anothe
     },
     {
       status: 200,
-      body: { result: { structuredContent: { events: [{ kind: 'done', name: 'one' }] } } },
+      body: {
+        result: { structuredContent: { events: [{ kind: 'done', name: 'one' }], more: false } },
+      },
     },
   ]);
 });

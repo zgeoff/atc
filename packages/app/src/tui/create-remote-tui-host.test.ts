@@ -1071,7 +1071,7 @@ test('it waits out the hold of a menu that has just opened before it picks', asy
         options: ['No, exit', 'Yes'],
       },
     ],
-    holdMs: 40,
+    holdMs: 100,
   });
 
   const chosen = await ctx.daemon.client.sendRequest('session.choose', {

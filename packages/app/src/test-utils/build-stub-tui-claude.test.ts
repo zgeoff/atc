@@ -364,11 +364,7 @@ test('it runs no message tap without the tap file', async () => {
     `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(calls)}, process.argv.slice(2).join(' ') + '\\n');\n`,
   );
 
-  const bin = writeStubProgram(
-    ctx.directory,
-    'untapped',
-    buildStubTUIClaude(entry, 'shared', 0.01),
-  );
+  const bin = writeStubProgram(ctx.directory, 'untapped', buildStubTUIClaude(entry));
 
   const subprocess = Bun.spawn([bin], {
     env: { HOME: ctx.directory, PATH: '/usr/bin:/bin', ATC_SESSION_ID: 's-tap' },
