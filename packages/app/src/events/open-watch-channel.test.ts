@@ -260,48 +260,39 @@ test('it streams to a viewer that presents the token from the owner token file',
   });
 });
 
-// The refusals share one stack: each is answered before the upgrade, so none changes what the next one meets.
-test('it refuses each wrong token and each origin not on the allowed list before it upgrades', async () => {
+test.each([
+  ['a token not in the owner token file', 'q'.repeat(32), 'https://panel.example.com', 401],
+  ['an empty token', '', 'https://panel.example.com', 401],
+  ['the owner token with one more character', 'p'.repeat(33), 'https://panel.example.com', 401],
+  ['the owner token less its last character', 'p'.repeat(31), 'https://panel.example.com', 401],
+  ['the owner token in capitals', 'P'.repeat(32), 'https://panel.example.com', 401],
+  ['the owner token with a newline', `${'p'.repeat(32)}\n`, 'https://panel.example.com', 401],
+  ['the owner token in spaces', ` ${'p'.repeat(32)} `, 'https://panel.example.com', 401],
+  [
+    'a token shaped like an access token that was never issued',
+    'Zm9yZ2VkLWFjY2Vzcy10b2tlbi0wMDAwMDAwMDAw',
+    'https://panel.example.com',
+    401,
+  ],
+  ['an origin not on the allowed list', 'p'.repeat(32), 'https://elsewhere.example.com', 403],
+])('it refuses %s before it upgrades', async (_label, token, origin, status) => {
   const ctx = setupTest();
-
-  const refusals = [
-    ['a token not in the owner token file', 'q'.repeat(32), 'https://panel.example.com', 401],
-    ['an empty token', '', 'https://panel.example.com', 401],
-    ['the owner token with one more character', 'p'.repeat(33), 'https://panel.example.com', 401],
-    ['the owner token less its last character', 'p'.repeat(31), 'https://panel.example.com', 401],
-    ['the owner token in capitals', 'P'.repeat(32), 'https://panel.example.com', 401],
-    ['the owner token with a newline', `${'p'.repeat(32)}\n`, 'https://panel.example.com', 401],
-    ['the owner token in spaces', ` ${'p'.repeat(32)} `, 'https://panel.example.com', 401],
-    [
-      'a token shaped like an access token that was never issued',
-      'Zm9yZ2VkLWFjY2Vzcy10b2tlbi0wMDAwMDAwMDAw',
-      'https://panel.example.com',
-      401,
-    ],
-    ['an origin not on the allowed list', 'p'.repeat(32), 'https://elsewhere.example.com', 403],
-  ] as const;
 
   const stack = await ctx.startStack({ ownerTokens: ['p'.repeat(32)] });
   const session = await stack.spawnSession();
 
-  const answered = await Promise.all(
-    refusals.map(async ([label, token, origin]) => {
-      const response = await fetch(stack.ptyURL(session.id).replace('ws:', 'http:'), {
-        headers: {
-          upgrade: 'websocket',
-          connection: 'Upgrade',
-          origin,
-          'sec-websocket-key': 'AAAAAAAAAAAAAAAAAAAAAA==',
-          'sec-websocket-version': '13',
-          'sec-websocket-protocol': `atc.pty.v1, atc.bearer.${Buffer.from(token).toString('base64url')}`,
-        },
-      });
+  const answered = await fetch(stack.ptyURL(session.id).replace('ws:', 'http:'), {
+    headers: {
+      upgrade: 'websocket',
+      connection: 'Upgrade',
+      origin,
+      'sec-websocket-key': 'AAAAAAAAAAAAAAAAAAAAAA==',
+      'sec-websocket-version': '13',
+      'sec-websocket-protocol': `atc.pty.v1, atc.bearer.${Buffer.from(token).toString('base64url')}`,
+    },
+  });
 
-      return [label, response.status];
-    }),
-  );
-
-  expect(answered).toStrictEqual(refusals.map((refusal) => [refusal[0], refusal[3]]));
+  expect(answered.status).toBe(status);
 });
 
 test('it refuses an access token without the read scope with 403 before it upgrades', async () => {
