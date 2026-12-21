@@ -2,8 +2,8 @@ import { expect, mock, test } from 'bun:test';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { encodeCursor } from '@atc/protocol';
-import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
@@ -31,7 +31,7 @@ async function setupTest() {
 
   createMigratedStateDB(dbPath);
 
-  const store = await createStateStore(dbPath);
+  const store = await openTestStateStore(dbPath);
 
   registerTestCleanup(() => store.stop());
 

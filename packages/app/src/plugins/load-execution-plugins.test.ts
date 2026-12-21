@@ -14,7 +14,8 @@ import { createStubEchoClaude } from '@atc/harness-claude/test-utils/create-stub
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
 import { openBridgeSocket, sendBridgeRequest } from '@atc/protocol/session';
-import { buildTargetIdentity, createStateStore } from '@atc/store';
+import { buildTargetIdentity } from '@atc/store';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -848,7 +849,7 @@ test('it provisions the host of a spawn whose custom secret impd lists as static
   const id = String(getRecord(spawned, 'session')['id']);
   const imp = getOnlyImpName(ctx.port);
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 

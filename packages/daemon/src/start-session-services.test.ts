@@ -9,8 +9,8 @@ import { resolveUnprivilegedUser } from '@atc/core/test-utils/resolve-unprivileg
 import type { AgentAdapter } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
-import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { $ } from 'bun';
@@ -477,7 +477,7 @@ test('it places the stored record again when a restore revives the session', asy
 
   const daemon = await ctx.startDaemon({
     writeState: async (paths) => {
-      const store = await createStateStore(paths.dbPath);
+      const store = await openTestStateStore(paths.dbPath);
 
       const stopStore = registerTestCleanup(() => store.stop());
 

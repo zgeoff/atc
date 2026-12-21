@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { createStateStore } from '../stores/create-state-store';
 import { createMigratedStateDB } from './create-migrated-state-db';
+import { openTestStateStore } from './open-test-state-store';
 import { seedTargetlessCompletedIdempotencyKeys } from './seed-targetless-completed-idempotency-keys';
 
 async function setupTest() {
@@ -12,7 +12,7 @@ async function setupTest() {
 
   createMigratedStateDB(dbPath);
 
-  const store = await createStateStore(dbPath);
+  const store = await openTestStateStore(dbPath);
 
   registerTestCleanup(() => store.stop());
 

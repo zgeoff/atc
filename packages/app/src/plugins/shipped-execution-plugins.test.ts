@@ -33,7 +33,8 @@ import { getHostCredentials } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildMockAuthProfile } from '@atc/plugin-api/test-utils/build-mock-auth-profile';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
-import { buildTargetIdentity, createStateStore } from '@atc/store';
+import { buildTargetIdentity } from '@atc/store';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import { startTestImpd } from '@impz/testing';
 import { isRecord, systemClock } from '@zgeoff/std';
@@ -1484,7 +1485,7 @@ test('it refuses a workspace sub-session under a revoked parent before resolving
   await spawn.catch(() => null);
 
   const listed = await daemon.client.sendRequest('session.list');
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -1691,7 +1692,7 @@ test('it takes back the imp and binding a brokered spawn provisioned when its wo
 
   await spawn.catch(() => null);
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -1756,7 +1757,7 @@ test('it takes back the imp and binding of a brokered spawn whose start is refus
 
   await spawn.catch(() => null);
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -2084,7 +2085,7 @@ test('it refuses a workspace spawn whose host fails its sign-in check and takes 
 
   await spawn.catch(() => null);
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -5833,7 +5834,7 @@ test('it provisions the host of a spawn before readying it and starts the harnes
   const id = String(getRecord(spawned, 'session')['id']);
   const imp = getOnlyImpName(ctx.port);
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -6504,7 +6505,7 @@ test('it refuses a spawn whose broker is not ready, takes back its imp, and list
 
   await spawn.catch(() => null);
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -8001,7 +8002,7 @@ test('it provisions concurrent spawns each in an imp of its own with only its ow
   const imps = ctx.port.collectImpNames();
 
   const grants = await Promise.all(imps.map((imp) => ctx.port.readGrants(imp)));
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -8750,7 +8751,7 @@ test('it forgets a bound session by destroying its imp and dropping its binding,
     confirmToken: offered['confirmToken'],
   });
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -8935,7 +8936,7 @@ test('it takes back, as it starts, a spawn a stopped daemon left provisioning', 
     { host: 'api.z.ai', header: 'authorization', scheme: 'bearer' },
   ]);
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -9124,7 +9125,7 @@ test('it restores every session on a host whose agent added a profile on a targe
 
   const listed = await daemon.client.sendRequest('session.list');
   const grants = await ctx.port.readGrants(imp);
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -9506,7 +9507,7 @@ test('it refuses to restore a session whose agent dropped the broker credential 
   await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
 
   const got = await daemon.client.sendRequest('session.get', { session: id });
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -10120,7 +10121,7 @@ test.each([
 
     const broker = ctx.createImpdBroker(impd.url, token.secret);
 
-    const store = await createStateStore(join(ctx.directory, 'state.db'));
+    const store = await openTestStateStore(join(ctx.directory, 'state.db'));
 
     registerTestCleanup(() => store.stop());
 
@@ -10181,7 +10182,7 @@ test('it grants a github-app secret again on a rebind to the held scope when the
 
   const broker = ctx.createImpdBroker(impd.url, token.secret);
 
-  const store = await createStateStore(join(ctx.directory, 'state.db'));
+  const store = await openTestStateStore(join(ctx.directory, 'state.db'));
 
   registerTestCleanup(() => store.stop());
 
@@ -10275,7 +10276,7 @@ test('it puts back the scope and filter the imp held when a rebind that granted 
 
   const broker = ctx.createImpdBroker(impd.url, token.secret);
 
-  const store = await createStateStore(join(ctx.directory, 'state.db'));
+  const store = await openTestStateStore(join(ctx.directory, 'state.db'));
 
   registerTestCleanup(() => store.stop());
 
@@ -10378,7 +10379,7 @@ test.each([
 
   const broker = ctx.createImpdBroker(impd.url, token.secret);
 
-  const store = await createStateStore(join(ctx.directory, 'state.db'));
+  const store = await openTestStateStore(join(ctx.directory, 'state.db'));
 
   registerTestCleanup(() => store.stop());
 

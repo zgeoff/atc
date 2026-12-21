@@ -4,8 +4,8 @@ import { ansi } from '@atc/core';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { PROTOCOL_V } from '@atc/protocol/wire';
 import type { EventMsg } from '@atc/protocol/wire';
-import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
@@ -33,7 +33,7 @@ async function setupTest(config: SetupTestConfig) {
 
   createMigratedStateDB(dbPath);
 
-  const store = await createStateStore(dbPath);
+  const store = await openTestStateStore(dbPath);
 
   registerTestCleanup(() => store.stop());
 

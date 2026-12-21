@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
-import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
@@ -495,7 +495,7 @@ test.each([
     const daemon = await ctx.startDaemon({
       prefix: 'atc-daemon-targets-',
       options: async (paths) => {
-        const store = await createStateStore(paths.dbPath);
+        const store = await openTestStateStore(paths.dbPath);
 
         const stopStore = registerTestCleanup(() => store.stop());
 
@@ -535,7 +535,7 @@ test('it refuses input to a restored headless session on local once the targets 
   const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: async (paths) => {
-      const store = await createStateStore(paths.dbPath);
+      const store = await openTestStateStore(paths.dbPath);
 
       const stopStore = registerTestCleanup(() => store.stop());
 
@@ -590,7 +590,7 @@ test('it refuses input to a restored headless session whose provider runs no hea
   const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: async (paths) => {
-      const store = await createStateStore(paths.dbPath);
+      const store = await openTestStateStore(paths.dbPath);
 
       const stopStore = registerTestCleanup(() => store.stop());
 
@@ -638,7 +638,7 @@ test('it refuses input to a killed headless session on a working target, without
   const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: async (paths) => {
-      const store = await createStateStore(paths.dbPath);
+      const store = await openTestStateStore(paths.dbPath);
 
       const stopStore = registerTestCleanup(() => store.stop());
 
@@ -1159,7 +1159,7 @@ test('it revives a restored session without a stored target on the implicit loca
   const daemon = await ctx.startDaemon({
     prefix: 'atc-daemon-targets-',
     options: async (paths) => {
-      const store = await createStateStore(paths.dbPath);
+      const store = await openTestStateStore(paths.dbPath);
 
       const stopStore = registerTestCleanup(() => store.stop());
 

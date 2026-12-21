@@ -3,7 +3,7 @@ import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import type { AdapterEvent } from '@atc/protocol';
-import { createStateStore } from '@atc/store';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { AtcError } from '@atcx/contract/light';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
@@ -42,7 +42,7 @@ async function setupTest() {
 
   const sessionID = getRecord(spawned, 'session')['id'];
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 

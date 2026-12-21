@@ -2,8 +2,8 @@ import { expect, mock, test } from 'bun:test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AgentAdapter, SpawnPlan } from '@atc/plugin-api';
-import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
 import { systemClock } from '@zgeoff/std';
@@ -42,7 +42,7 @@ async function setupTest(config: SetupTestConfig) {
 
   createMigratedStateDB(dbPath);
 
-  const store = await createStateStore(dbPath);
+  const store = await openTestStateStore(dbPath);
 
   registerTestCleanup(() => store.stop());
 

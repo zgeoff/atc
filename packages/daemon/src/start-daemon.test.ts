@@ -14,8 +14,8 @@ import { spawnNamedSession } from '@atc/protocol/test-utils/spawn-named-session'
 import { subscribeToSocketLines } from '@atc/protocol/test-utils/subscribe-to-socket-lines';
 import { trySendRequest } from '@atc/protocol/test-utils/try-send-request';
 import { PROTOCOL_V, decodeMessage } from '@atc/protocol/wire';
-import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { seedLaterEpochSessionOwner } from '@atc/store/test-utils/seed-later-epoch-session-owner';
 import { seedTargetlessCompletedIdempotencyKeys } from '@atc/store/test-utils/seed-targetless-completed-idempotency-keys';
 import { toSessionID } from '@atcx/contract';
@@ -5285,7 +5285,7 @@ test('it answers a kill whose fleet write meets a moved ownership epoch with sta
 
   const sessionID = getRecord(spawned, 'session')['id'];
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -5393,7 +5393,7 @@ test("it reads the host of a restored headless session on the daemon's clock, an
   const daemon = await startTestDaemon({
     prefix: 'atc-daemon-',
     options: async (paths) => {
-      const store = await createStateStore(paths.dbPath);
+      const store = await openTestStateStore(paths.dbPath);
 
       const stopStore = registerTestCleanup(() => store.stop());
 

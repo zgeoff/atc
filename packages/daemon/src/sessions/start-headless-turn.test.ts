@@ -6,9 +6,9 @@ import type { HarnessRelay, LaunchTicket } from '@atc/plugin-api';
 import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import type { AdapterEvent } from '@atc/protocol';
-import { createStateStore } from '@atc/store';
 import type { TurnRecord } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
 import { pick } from '@zgeoff/std';
@@ -39,7 +39,7 @@ async function setupTest() {
 
   const queries: string[] = [];
 
-  const store = await createStateStore(dbPath, (query) => {
+  const store = await openTestStateStore(dbPath, (query) => {
     queries.push(query.sql);
   });
 

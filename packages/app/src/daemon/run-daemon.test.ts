@@ -31,9 +31,9 @@ import { spawnNamedSession } from '@atc/protocol/test-utils/spawn-named-session'
 import { subscribeToSocketLines } from '@atc/protocol/test-utils/subscribe-to-socket-lines';
 import { waitForEvent } from '@atc/protocol/test-utils/wait-for-event';
 import { decodeMessage } from '@atc/protocol/wire';
-import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { readOnlyEffectRef } from '@atc/store/test-utils/read-only-effect-ref';
 import { toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
 import type { DaemonEvent } from '@atcx/contract';
@@ -932,7 +932,7 @@ test('it answers outcome_unknown with its claim when killing a failed spawn thro
 
   await Promise.allSettled([spawned]);
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -963,7 +963,7 @@ test('it keeps the key as outcome_unknown when killing a failed spawn throws, so
 
   await Promise.allSettled([daemon.client.sendRequest('session.spawn', params)]);
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -1115,7 +1115,7 @@ test('it answers outcome_unknown and keeps the process of a failed spawn whose p
     process.kill(pid, 'SIGKILL');
   });
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -1232,7 +1232,7 @@ test('it keeps the key of a failed spawn whose provider cannot confirm the exit 
     process.kill(pid, 'SIGKILL');
   });
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -1300,7 +1300,7 @@ test('it keeps a failed spawn whose provider cannot confirm the exit listed and 
     process.kill(pid, 'SIGKILL');
   });
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -1519,7 +1519,7 @@ test('it lists a session the fleet restore has not reached yet as waiting to res
     options: async (paths) => {
       createMigratedStateDB(paths.dbPath);
 
-      const seed = await createStateStore(paths.dbPath);
+      const seed = await openTestStateStore(paths.dbPath);
 
       const stopSeed = registerTestCleanup(() => seed.stop());
 
@@ -1560,7 +1560,7 @@ test('it queues a message for a session that waits for its restore boot after a 
     options: async (paths) => {
       createMigratedStateDB(paths.dbPath);
 
-      const seed = await createStateStore(paths.dbPath);
+      const seed = await openTestStateStore(paths.dbPath);
 
       const stopSeed = registerTestCleanup(() => seed.stop());
 
@@ -1605,7 +1605,7 @@ test('it hands a message queued during the restore to the session tap that attac
     options: async (paths) => {
       createMigratedStateDB(paths.dbPath);
 
-      const seed = await createStateStore(paths.dbPath);
+      const seed = await openTestStateStore(paths.dbPath);
 
       const stopSeed = registerTestCleanup(() => seed.stop());
 
@@ -2609,7 +2609,7 @@ test('it hands one answer notice after a restart when the daemon stopped right a
 
   await notice.daemon.stop();
 
-  const store = await createStateStore(notice.daemon.dbPath);
+  const store = await openTestStateStore(notice.daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -2672,7 +2672,7 @@ test('it hands no second answer notice when the answer is reported again after a
 
   await notice.daemon.stop();
 
-  const store = await createStateStore(notice.daemon.dbPath);
+  const store = await openTestStateStore(notice.daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -2877,7 +2877,7 @@ test('it spawns claude when a spawn omits agent after another agent was last use
 
   await stubbed.daemon.stop();
 
-  const store = await createStateStore(stubbed.daemon.dbPath);
+  const store = await openTestStateStore(stubbed.daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -2902,7 +2902,7 @@ test('it starts the next stored session once the default boot cap passes', async
 
   await startTestDaemon({
     options: async (paths) => {
-      const seed = await createStateStore(paths.dbPath);
+      const seed = await openTestStateStore(paths.dbPath);
 
       registerTestCleanup(() => seed.stop());
 
@@ -2945,7 +2945,7 @@ test('it caps the boot wait at the restore boot timeout setting', async () => {
 
   await startTestDaemon({
     options: async (paths) => {
-      const seed = await createStateStore(paths.dbPath);
+      const seed = await openTestStateStore(paths.dbPath);
 
       registerTestCleanup(() => seed.stop());
 
@@ -2975,7 +2975,7 @@ test('it starts none of the stored sessions when the option is unset', async () 
 
   const daemon = await startTestDaemon({
     options: async (paths) => {
-      const seed = await createStateStore(paths.dbPath);
+      const seed = await openTestStateStore(paths.dbPath);
 
       registerTestCleanup(() => seed.stop());
 
@@ -3004,7 +3004,7 @@ test('it starts none of the stored sessions when the option is unset', async () 
 test('it restores the stored sessions on fleet.restore when the option is unset', async () => {
   const daemon = await startTestDaemon({
     options: async (paths) => {
-      const seed = await createStateStore(paths.dbPath);
+      const seed = await openTestStateStore(paths.dbPath);
 
       registerTestCleanup(() => seed.stop());
 

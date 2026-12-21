@@ -9,10 +9,10 @@ import { openRawDaemonClient as openDaemonClient } from '@atc/protocol/test-util
 import { parsePeerFrame } from '@atc/protocol/test-utils/parse-peer-frame';
 import type { PeerFrame } from '@atc/protocol/test-utils/parse-peer-frame';
 import { MAX_LINE, PROTOCOL_V } from '@atc/protocol/wire';
-import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { buildMockMessageRecord } from '@atc/store/test-utils/build-mock-message-record';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import type { DaemonEvent, SessionID } from '@atcx/contract';
 import { toDaemonID, toMessageID, toSessionID } from '@atcx/contract';
 import { AtcError, CONTRACT_MAJOR } from '@atcx/contract/light';
@@ -47,7 +47,7 @@ function setupTest() {
 
     createMigratedStateDB(dbPath);
 
-    const store = await createStateStore(dbPath);
+    const store = await openTestStateStore(dbPath);
 
     registerTestCleanup(() => store.stop());
 
