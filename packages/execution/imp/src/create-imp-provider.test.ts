@@ -2003,6 +2003,92 @@ test("it ends a killed turn's process with no exit code", async () => {
   expect(exit).toStrictEqual({ exitCode: null });
 });
 
+test("it kills a turn's process that ignores SIGTERM once the grace period passes, so the imp can sleep", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0', killGraceMs: 50 },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await provider.prepareHost({ host: 's1', daemonID: 'd1', installATC: false });
+
+  invariant(provider.startProcess, 'the imp provider starts processes');
+
+  const turn = provider.startProcess({
+    host: 's1',
+    bin: 'sh',
+    args: ['-c', 'trap "" TERM; echo ready; while :; do sleep 0.05; done'],
+    cwd: ctx.directory,
+    env: {},
+    withheldEnv: [],
+    stdin: '',
+  });
+
+  const lines: string[] = [];
+
+  turn.onLine((line) => {
+    lines.push(line);
+  });
+
+  await waitFor(() => {
+    expect(lines).toStrictEqual(['ready']);
+  });
+
+  turn.kill();
+
+  const exit = await turn.exited;
+
+  await provider.suspendHost('s1', () => true);
+
+  const imp = await ctx.port.readImp('atc-s1');
+
+  expect({ exit, state: ctx.port.findState('atc-s1'), leases: imp?.leases }).toStrictEqual({
+    exit: { exitCode: null },
+    state: 'sleeping',
+    leases: [],
+  });
+});
+
+test("it refuses a sleep while another holder's lease stands and keeps atc's lease", async () => {
+  const ctx = setupTest();
+
+  const provider = createImpProvider(
+    ctx.port,
+    { guestDir: join(ctx.directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await provider.prepareHost({ host: 's1', daemonID: 'd1', installATC: false });
+
+  ctx.port.acquireOtherLease('atc-s1', 'token:other', 'build', 60);
+
+  const suspend = provider.suspendHost('s1', () => true);
+
+  await Promise.allSettled([suspend]);
+
+  const imp = await ctx.port.readImp('atc-s1');
+
+  expect(suspend).rejects.toMatchObject({ code: 'host_leased' });
+
+  expect({
+    state: imp?.state,
+    leases: imp?.leases.map((lease) => lease.owner.label),
+  }).toStrictEqual({
+    state: 'running',
+    leases: ['atc-d1'],
+  });
+});
+
 test("it ends a turn's process on an imp impd does not hold with no exit code", async () => {
   const ctx = setupTest();
 

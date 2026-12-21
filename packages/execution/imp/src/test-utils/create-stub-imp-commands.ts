@@ -266,11 +266,11 @@ export function createStubImpCommands(deps: StubImpCommandsOptions): StubImpComm
 
       return {
         ended,
-        kill: () => {
+        kill: (signal = 'SIGTERM') => {
           if (state.subprocess === null) {
             state.isKilled = true;
           } else {
-            tryKillGroup(state.subprocess.pid, 'SIGTERM');
+            tryKillGroup(state.subprocess.pid, signal);
           }
         },
       };

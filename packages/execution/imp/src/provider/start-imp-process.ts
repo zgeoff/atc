@@ -17,6 +17,9 @@ interface ProcessReporter {
 
 interface ImpProcessOptions {
   readonly dropSysAdmin: boolean;
+
+  // How long a killed process may ignore SIGTERM before it gets SIGKILL.
+  readonly killGraceMs: number;
   readonly openReporter: (relay: NonNullable<ProcessSpec['relay']>) => ProcessReporter;
 }
 
@@ -41,8 +44,12 @@ export function startImpProcess(
   const feed = createLineFeed();
   const killed = Promise.withResolvers<void>();
 
-  const state: { run: ImpCommandRun | null; isKilled: boolean; reporter: ProcessReporter | null } =
-    { run: null, isKilled: false, reporter: null };
+  const state: {
+    run: ImpCommandRun | null;
+    isKilled: boolean;
+    reporter: ProcessReporter | null;
+    killTimer: ReturnType<typeof setTimeout> | null;
+  } = { run: null, isKilled: false, reporter: null, killTimer: null };
 
   const startCommand = (gate?: () => boolean): ImpCommandRun => {
     const reporter = state.reporter;
@@ -163,6 +170,10 @@ export function startImpProcess(
 
     const ended = await runToEnd();
 
+    if (state.killTimer !== null) {
+      clearTimeout(state.killTimer);
+    }
+
     state.reporter?.stop();
     feed.end();
 
@@ -185,11 +196,22 @@ export function startImpProcess(
 
   return {
     onLine: feed.onLine,
+
+    // A process that ignores SIGTERM keeps the host's harness count above 0, so atc would renew
+    // the host's lease for ever; SIGKILL after the grace period bounds that.
     kill: () => {
       state.isKilled = true;
 
       killed.resolve();
       state.run?.kill();
+
+      if (state.killTimer === null && state.run !== null) {
+        state.killTimer = setTimeout(() => {
+          state.run?.kill('SIGKILL');
+        }, options.killGraceMs);
+
+        state.killTimer.unref();
+      }
     },
     exited: waitForExit(),
   };

@@ -40,6 +40,7 @@ function setupTest() {
         },
         {
           dropSysAdmin: false,
+          killGraceMs: 10,
           openReporter: () => {
             throw new Error('the turn asks for no relay');
           },
