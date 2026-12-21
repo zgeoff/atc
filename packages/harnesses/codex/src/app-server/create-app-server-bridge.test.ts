@@ -1836,13 +1836,26 @@ test('it goes back to its thread when a side thread it moved to while disconnect
 
   onTestFinished(() => server.stop());
 
+  // Holds the reconnect until the bridge has moved threads, so the move happens while it is
+  // disconnected however soon the reconnect starts.
+  const moved = Promise.withResolvers<void>();
+  const opens = { count: 0 };
+
   const bridge = createAppServerBridge({
     session: 's-1',
     cwd: '/work/repo',
     host: stub.host,
-    openConnection: ctx.openConnection,
+    openConnection: async () => {
+      opens.count += 1;
+
+      if (opens.count > 1) {
+        await moved.promise;
+      }
+
+      return ctx.openConnection();
+    },
     resumeThread: null,
-    retryMs: { first: 1000, max: 1000 },
+    retryMs: { first: 10, max: 20 },
   });
 
   onTestFinished(() => {
@@ -1862,6 +1875,12 @@ test('it goes back to its thread when a side thread it moved to while disconnect
   });
 
   bridge.updateThread(side);
+
+  await waitFor(() => {
+    expect(stub.logs.some((line) => line.includes(`to ${side}`))).toBeTrue();
+  });
+
+  moved.resolve();
 
   await waitFor(() => {
     expect(stub.statuses.get('m-1')).toBe('answered');
