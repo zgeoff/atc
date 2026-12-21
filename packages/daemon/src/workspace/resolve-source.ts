@@ -78,15 +78,20 @@ export async function resolveSource(
   };
 }
 
+// Git fetches from the first origin URL and pushes to each, so every one is checked.
 async function requireNoOriginRewriteCredentials(path: string): Promise<void> {
-  const origin = await runGit(['config', '--get', 'remote.origin.url'], { cwd: path }).catch(
-    requireStartFailure,
-  );
+  const origin = await runGit(['config', '--get-all', '-z', 'remote.origin.url'], {
+    cwd: path,
+  }).catch(requireStartFailure);
 
-  const normalized = origin?.exitCode === 0 ? normalizeGitURL(origin.stdout) : null;
+  const configured = origin?.exitCode === 0 ? origin.stdout.split('\0') : [];
 
-  if (normalized?.ok === true) {
-    await requireNoURLCredentials(normalized.url, path);
+  for (const url of configured) {
+    const normalized = normalizeGitURL(url);
+
+    if (normalized.ok) {
+      await requireNoURLCredentials(normalized.url, path);
+    }
   }
 }
 

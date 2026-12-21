@@ -820,6 +820,55 @@ test('it refuses a path source whose git config rewrites its origin into a URL w
   expect(box.calls).toStrictEqual([]);
 });
 
+test('it refuses a path source whose git config rewrites its first of two origin URLs into one with a token', async () => {
+  const ctx = await setupTest();
+
+  const box = buildStubDirProvider();
+
+  const daemon = await ctx.startDaemon({
+    prefix: 'atc-workspace-daemon-',
+    options: () => ({
+      adapter: buildMockAgentAdapter(),
+      gitTransports: ['https', 'ssh', 'http', 'file'],
+      targets: [
+        buildMockExecutionTarget({
+          id: 'local',
+          kind: 'local-pty',
+          identity: 'test:local',
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
+        }),
+        buildMockExecutionTarget({
+          id: 'box',
+          kind: box.kind,
+          identity: 'test:box',
+          provider: box,
+        }),
+      ],
+    }),
+  });
+
+  await $`git config ${`url.https://x-access-token:tok-1@example.com/.insteadOf`} ${ctx.upstream}`
+    .env(ctx.env)
+    .cwd(ctx.work)
+    .quiet();
+
+  await $`git config --add remote.origin.url https://example.invalid/other.git`
+    .env(ctx.env)
+    .cwd(ctx.work)
+    .quiet();
+
+  const spawn = daemon.client.sendRequest('session.spawn', {
+    cwd: join(ctx.directory, 'box', 'ws'),
+    target: 'box',
+    workspace: { kind: 'path', path: ctx.work },
+  });
+
+  await spawn.catch(() => null);
+
+  expect(spawn).rejects.toMatchObject({ code: 'credential_in_url' });
+  expect(box.calls).toStrictEqual([]);
+});
+
 test('it refuses a git source whose URL carries a token', async () => {
   const ctx = await setupTest();
 
