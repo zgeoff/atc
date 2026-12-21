@@ -45,11 +45,12 @@ Git errors.
 
 The daemon refuses workspace sources from callers using a session grant, since materialization reads
 files and credentials on the daemon's machine. The daemon applies its Git transport policy to source
-fetches and rejects credentials in expanded URLs from `git` workspace requests. When Git cannot
-expand a URL, for example because a config file is malformed, the daemon refuses the source with
-`invalid_git_url` rather than check the URL unexpanded. Before reading a `credentialRef`, the daemon
-checks that the config allows the variable for the repository's HTTP or HTTPS host. Read how caller
-grants reach the daemon in [Request authority](../access/request-authority.md).
+fetches and rejects credentials in URLs from `git` workspace requests after Git applies its
+`url.<base>.insteadOf` rewrites. When Git cannot expand a URL, for example because a config file is
+malformed, the daemon refuses the source with `invalid_git_url` and never checks the URL unexpanded.
+Before reading a `credentialRef`, the daemon checks that the config allows the variable for the
+repository's HTTP or HTTPS host. Read how caller grants reach the daemon in
+[Request authority](../access/request-authority.md).
 
 Keep a caller-supplied workspace destination absolute and free of dot segments and control
 characters so the claim and cleanup refer to the same path. When a Git request omits `cwd`, the
