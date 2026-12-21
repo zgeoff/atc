@@ -99,12 +99,25 @@ session takes prompts reads `isSessionOpen` in `@atc/protocol`, not `alive`. Whe
 a turn's process instead of seeing it exit, the harness reads `exited` with `endConfirmed` false,
 because the process may still run on the host.
 
-On a target whose hosts can sleep, a turn's host setup sets `lifecycle.vm` to `awake`. While a host
-holds a headless session, the daemon asks the provider for the host's state on the daemon's clock, a
-set interval after the last read settled, and only when no terminal or turn runs there. A restored
-terminal session lists in headless mode until its terminal comes back, but only a session kept
-headless counts. The provider answers without waking the host, so a host that slept between turns
-reads `asleep`.
+On a target whose hosts can sleep, a turn's host setup sets `lifecycle.vm` to `awake`. When a turn's
+process exits, the daemon puts the host to sleep and sets `lifecycle.vm` to `asleep` for every
+session on it, once no terminal, readying or turn, running or queued, is on that host. A sub-session
+shares its parent's host, so a turn of either keeps it awake. The sleep waits a microtask after the
+turn ends, so the session's next queued turn starts first and keeps the host awake. When the
+provider loses a turn's process instead of seeing it exit, the host stays awake after that turn and
+every later one, because the process may still run.
+
+`session.kill` with `stopOnly` on the session that owns the host sleeps the host at once when the
+session is idle, and after the stopped turn's process exits when a turn runs. This stop also sleeps
+a host where a process was lost. A stop of a sub-session on its parent's host sleeps that host only
+as a turn's end would. The imp provider ends a turn's process that ignores SIGTERM with SIGKILL
+after a grace period, so such a process cannot keep the host's lease.
+
+While a host holds a headless session, the daemon asks the provider for the host's state on the
+daemon's clock, a set interval after the last read settled, and only when no terminal or turn runs
+there. A restored terminal session lists in headless mode until its terminal comes back, but only a
+session kept headless counts. The provider answers without waking the host, so a host that slept
+between turns reads `asleep`.
 
 A read that fails reads `unknown`, and the first failure in a row is logged. A read that runs out of
 time, or that is under way when the daemon stops, is aborted, and the provider ends it at once; the

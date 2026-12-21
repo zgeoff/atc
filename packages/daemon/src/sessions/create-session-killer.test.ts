@@ -74,6 +74,7 @@ async function setupTest(config: SetupConfig) {
     fleet,
     callbacks,
     restarts,
+    sleeper: { trySleep: () => Promise.resolve() },
     readExitWaitMs: () => 1000,
   });
 

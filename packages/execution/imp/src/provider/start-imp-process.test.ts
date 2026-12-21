@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import type { ImpHost } from '../port/imp-host';
 import type { ImpCommandRun } from '../port/imp-port';
 import { ImpPortError } from '../port/imp-port-error';
@@ -40,6 +41,7 @@ function setupTest() {
         },
         {
           dropSysAdmin: false,
+          timing: { killGraceMs: 10, clock: createFakeClock() },
           openReporter: () => {
             throw new Error('the turn asks for no relay');
           },

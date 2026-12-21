@@ -317,7 +317,8 @@ export interface ImpCommandRun {
     | { readonly kind: 'lost'; readonly error: ImpPortError }
   >;
 
-  readonly kill: () => void;
+  // SIGTERM unless told otherwise. A process that ignores SIGTERM ends only on SIGKILL.
+  readonly kill: (signal?: 'SIGTERM' | 'SIGKILL') => void;
 }
 
 export interface ImpRelayConnection {

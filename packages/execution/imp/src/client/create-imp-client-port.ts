@@ -365,9 +365,9 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
         ended: waitForCommandEnd(started.outcome, () => state.isKilledEarly),
 
         // A command that has not started yet has no process to signal, so its socket closes.
-        kill: () => {
+        kill: (signal = 'SIGTERM') => {
           if (started.session.isStarted()) {
-            started.session.sendSignal('SIGTERM');
+            started.session.sendSignal(signal);
           } else {
             state.isKilledEarly = true;
 

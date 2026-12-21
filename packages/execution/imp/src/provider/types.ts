@@ -17,6 +17,10 @@ export interface ImpTargetOptions {
 export interface ImpProviderOptions {
   readonly leaseSeconds?: number;
 
+  // How long a headless turn's process may ignore SIGTERM before it gets SIGKILL. Defaults to
+  // 10 s.
+  readonly killGraceMs?: number;
+
   // Applies only when a harness connection ends without an exit; each entry is the wait before
   // the next reconnect.
   readonly reconnectDelaysMs?: readonly number[];

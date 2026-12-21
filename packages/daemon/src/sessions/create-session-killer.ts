@@ -4,6 +4,7 @@ import type { SessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
 import { applySessionState } from './apply-session-state';
+import type { HeadlessSleeper } from './create-headless-sleeper';
 import type { SessionRegistry } from './create-session-registry';
 import { isHeadlessSession } from './is-headless-session';
 import type { Session } from './session';
@@ -22,6 +23,8 @@ interface SessionKillerDeps {
   >;
 
   readonly restarts: { readonly stopRestart: (id: SessionID) => Promise<boolean> };
+
+  readonly sleeper: Pick<HeadlessSleeper, 'trySleep'>;
 
   readonly readExitWaitMs: () => number;
 }
@@ -233,6 +236,22 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
         for (const child of children) {
           if (registry.sessions.includes(child) && child.parent === id) {
             await tryStopHarness(child);
+          }
+        }
+
+        // A host with a turn still running sleeps once that turn's process exits. A sub-session
+        // on its parent's host leaves that host to the parent's own turns and stop.
+        const hosts = new Set<string>();
+
+        for (const stopped of [session, ...children]) {
+          const host = `${stopped.target}/${stopped.hostKey}`;
+
+          if (!hosts.has(host)) {
+            hosts.add(host);
+
+            const cause = stopped.hostKey === stopped.id ? 'stop' : 'turn-end';
+
+            await deps.sleeper.trySleep(stopped, cause);
           }
         }
       } else {

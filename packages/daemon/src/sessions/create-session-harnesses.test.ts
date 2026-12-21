@@ -7,7 +7,7 @@ import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provide
 import { createSessionHarnesses } from './create-session-harnesses';
 import { createSessionRegistry } from './create-session-registry';
 
-function setupTest() {
+function setupTest(activeTurns: readonly string[] = []) {
   const provider = buildStubMemoryProvider();
   const recorder = buildStubLog();
 
@@ -28,7 +28,14 @@ function setupTest() {
 
   const fleet = { emitChange: mock<() => void>(), tryWriteFleet: mock() };
   const killer = { updateSuspended: mock<() => void>() };
-  const harnesses = createSessionHarnesses({ registry, fleet, killer, callbacks });
+
+  const harnesses = createSessionHarnesses({
+    registry,
+    fleet,
+    killer,
+    callbacks,
+    hasActiveTurn: (id) => activeTurns.includes(id),
+  });
 
   return { provider, registry, fleet, killer, callbacks, harnesses, lines: recorder.lines };
 }
@@ -105,6 +112,19 @@ test('it counts a host as busy while a session on it has a harness', () => {
   ctx.registry.sessions.push(session);
 
   expect(ctx.harnesses.isHostIdle(toSessionID('h-1'), 'local')).toBeFalse();
+});
+
+test('it counts a host as busy while a session on it has a headless turn running or queued', () => {
+  const ctx = setupTest(['s-1']);
+
+  ctx.registry.sessions.push(
+    buildMockSession({ id: toSessionID('s-1'), hostKey: toSessionID('h-1'), target: 'local' }),
+  );
+
+  expect({
+    sharedHost: ctx.harnesses.isHostIdle(toSessionID('h-1'), 'local'),
+    otherHost: ctx.harnesses.isHostIdle(toSessionID('h-2'), 'local'),
+  }).toStrictEqual({ sharedHost: false, otherHost: true });
 });
 
 test('it passes the output of an attached harness to the output callback', () => {

@@ -1,6 +1,8 @@
 import { createLineFeed } from '@atc/core';
 import type { LaunchTicket, ProcessHandle, ProcessSpec } from '@atc/plugin-api';
 import { buildSessionEnv } from '@atc/protocol/session';
+import { systemClock } from '@zgeoff/std';
+import type { Clock } from '@zgeoff/std';
 import { buildGuestEnv } from '../guest-atc/build-guest-env';
 import { buildHomeRelativeCommand } from '../guest-atc/build-home-relative-command';
 import type { ImpHost } from '../port/imp-host';
@@ -17,6 +19,13 @@ interface ProcessReporter {
 
 interface ImpProcessOptions {
   readonly dropSysAdmin: boolean;
+
+  // The provider's options: killGraceMs is how long a killed process may ignore SIGTERM before it
+  // gets SIGKILL, 10 s by default, and clock times it.
+  readonly timing: {
+    readonly killGraceMs?: number | undefined;
+    readonly clock?: Clock | undefined;
+  };
   readonly openReporter: (relay: NonNullable<ProcessSpec['relay']>) => ProcessReporter;
 }
 
@@ -28,6 +37,8 @@ const LOST_CONNECTION_CODES: ReadonlySet<string> = new Set([
   'BAD_MESSAGE',
   'LOCAL_ERROR',
 ]);
+
+const DEFAULT_KILL_GRACE_MS = 10_000;
 
 // A running turn counts as a harness, so a sleep that checks for idle refuses while it runs. The
 // lease stays when it ends, since the headless session that ran it still holds the imp.
@@ -41,8 +52,12 @@ export function startImpProcess(
   const feed = createLineFeed();
   const killed = Promise.withResolvers<void>();
 
-  const state: { run: ImpCommandRun | null; isKilled: boolean; reporter: ProcessReporter | null } =
-    { run: null, isKilled: false, reporter: null };
+  const state: {
+    run: ImpCommandRun | null;
+    isKilled: boolean;
+    reporter: ProcessReporter | null;
+    cancelKill: (() => void) | null;
+  } = { run: null, isKilled: false, reporter: null, cancelKill: null };
 
   const startCommand = (gate?: () => boolean): ImpCommandRun => {
     const reporter = state.reporter;
@@ -163,6 +178,7 @@ export function startImpProcess(
 
     const ended = await runToEnd();
 
+    state.cancelKill?.();
     state.reporter?.stop();
     feed.end();
 
@@ -185,11 +201,20 @@ export function startImpProcess(
 
   return {
     onLine: feed.onLine,
+
+    // A process that ignores SIGTERM keeps the host's harness count above 0, so atc would renew
+    // the host's lease for ever; SIGKILL after the grace period bounds that.
     kill: () => {
       state.isKilled = true;
 
       killed.resolve();
       state.run?.kill();
+
+      if (state.cancelKill === null && state.run !== null) {
+        state.cancelKill = (options.timing.clock ?? systemClock).schedule(() => {
+          state.run?.kill('SIGKILL');
+        }, options.timing.killGraceMs ?? DEFAULT_KILL_GRACE_MS);
+      }
     },
     exited: waitForExit(),
   };

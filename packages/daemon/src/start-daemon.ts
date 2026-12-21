@@ -26,7 +26,7 @@ import { createPermissionPrompts } from './sessions/create-permission-prompts';
 import { createScreenModel } from './sessions/create-screen-model';
 import { createSessionManager } from './sessions/create-session-manager';
 import type { SessionManager } from './sessions/create-session-manager';
-import { createSessionRuntime } from './sessions/create-session-runtime';
+import { createSessionRuntime, hasActiveTurn } from './sessions/create-session-runtime';
 import type { SessionRuntime } from './sessions/create-session-runtime';
 import { createTapRegistry } from './sessions/create-tap-registry';
 import { emitInboxClosed } from './sessions/emit-inbox-closed';
@@ -268,6 +268,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
   };
 
   const manager = createSessionManager({
+    hasActiveTurn: (sessionID) => hasActiveTurn(runtimes.get(sessionID)),
     fallback: opts.adapter,
     store,
     statusPath: opts.statusPath,
@@ -299,10 +300,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
 
   manager.clock = clock;
   manager.reporterSocketPath = opts.reporterSocketPath;
-
-  if (opts.log !== undefined) {
-    manager.log = opts.log;
-  }
+  manager.log = opts.log ?? manager.log;
 
   if (opts.failedSpawnExitWaitMs !== undefined) {
     manager.failedSpawnExitWaitMs = opts.failedSpawnExitWaitMs;
