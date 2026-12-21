@@ -1,13 +1,12 @@
 export * from './fleet/build-target-identity';
 export type { AttentionKind } from './stores/create-event-trail-store';
-export * from './stores/create-state-store';
+export type * from './stores/create-state-store';
 export type * from './fleet/fleet-entry';
 export type * from './idempotency/idempotency-record';
 export type * from './messages/message-owner';
 export type * from './messages/message-record';
 export * from './published-records/parse-published-record';
 export type * from './auth-bindings/runtime-auth-binding';
-export * from './snapshot/read-stored-fleet-file';
 export * from './snapshot/read-stored-rows';
 export * from './sqlite';
 export * from './fleet/stale-ownership-error';

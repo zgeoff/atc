@@ -3,8 +3,8 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolvePaths } from '@atc/config';
 import { KEYS } from '@atc/core/test-utils/keys';
-import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { spawnGrokSession } from '../src/test-utils/spawn-grok-session';
 import { startTUIHarness } from '../src/test-utils/start-tui-harness';
@@ -34,7 +34,7 @@ test('it spawns a grok session without resume or -p and marks it resumable', asy
 
   rmSync(join(ctx.home, 'fake-grok-defer-start'));
 
-  const store = await createStateStore(resolvePaths({ HOME: ctx.home }).dbFile);
+  const store = await openTestStateStore(resolvePaths({ HOME: ctx.home }).dbFile);
 
   registerTestCleanup(() => store.stop());
 
@@ -161,7 +161,7 @@ test('it keeps a grok session running when a hook names a subagent', async () =>
 
   await ctx.waitFor('FAKE_GROK_HOOKS_DONE');
 
-  const store = await createStateStore(resolvePaths({ HOME: ctx.home }).dbFile);
+  const store = await openTestStateStore(resolvePaths({ HOME: ctx.home }).dbFile);
 
   registerTestCleanup(() => store.stop());
 
@@ -297,7 +297,7 @@ test('it keeps needs-you when grok emits idle_prompt after permission_prompt', a
 
   await ctx.waitFor('FAKE_GROK_HOOKS_DONE');
 
-  const store = await createStateStore(resolvePaths({ HOME: ctx.home }).dbFile);
+  const store = await openTestStateStore(resolvePaths({ HOME: ctx.home }).dbFile);
 
   registerTestCleanup(() => store.stop());
 

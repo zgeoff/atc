@@ -1,6 +1,5 @@
 import { resolve } from 'node:path';
 import { NODE_TOKEN_FILE_ACCESS, loadListenerTokens } from '@atc/config';
-import { readStoredFleetFile } from '@atc/store';
 import type { RestartResult } from '@atcx/contract';
 import type { LifecycleHost } from '../boot/types';
 import { readDaemonProcess } from '../daemon-process/read-daemon-process';
@@ -43,7 +42,7 @@ export async function restartDaemon(
   const snapshot =
     (plan.answer?.kind === 'ok' && plan.socketPath !== null
       ? await readFleetSnapshot(plan.socketPath, clientBuild, host.clock)
-      : null) ?? readStoredFleetFile(host.paths.dbFile);
+      : null) ?? host.readStoredFleetFile(host.paths.dbFile);
 
   if (snapshot === null) {
     console.log(

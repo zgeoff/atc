@@ -22,17 +22,19 @@ const ATC_CLI_IO: ATCCLIIO = {
 
     if (daemon === null) {
       const host = await import('./tui/create-tui-host');
+      const cache = await import('./tui/open-listing-cache');
 
-      await tui.runTUI(host.createTUIHost(lifecycleHost));
+      await tui.runTUI(host.createTUIHost(lifecycleHost, cache.openListingCache));
     } else {
       const host = await import('./tui/create-remote-tui-host');
+      const cache = await import('./tui/open-listing-cache');
       const picked = await readConfiguredDaemon(daemon, 'atc');
 
       if (picked === null) {
         return;
       }
 
-      await tui.runTUI(host.createRemoteTUIHost(lifecycleHost, picked));
+      await tui.runTUI(host.createRemoteTUIHost(lifecycleHost, picked, cache.openListingCache));
     }
   },
   runMCP: async (flags) => {

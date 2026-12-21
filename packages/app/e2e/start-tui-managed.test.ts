@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startDaemon } from '@atc/daemon';
+import { buildTestStoreOptions } from '@atc/daemon/test-utils/build-test-store-options';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { registerTestCleanup } from '@zgeoff/testing';
@@ -31,7 +32,7 @@ test('it waits for a managed daemon instead of starting one while the unit is do
     legacyBrokerPlaceholders: [],
     socketPath: ctx.paths.daemonSocketPath,
     reporterSocketPath: ctx.paths.socketPath,
-    dbPath: ctx.paths.dbFile,
+    ...buildTestStoreOptions(ctx.paths.dbFile),
     statusPath: ctx.paths.statusFile,
     build: createHostServices().build,
     targets: [buildLocalTarget()],

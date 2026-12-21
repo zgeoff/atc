@@ -19,6 +19,10 @@
           "plugin-api": ["packages/plugin-api{,/**}"],
           "config": ["packages/config{,/**}"],
           "store": ["packages/store{,/**}"],
+          // the entries that open the state database and read its file
+          "state-openers": ["packages/store/src/open/**", "packages/store/open{,/**}"],
+          // the one file that opens the TUI's listing cache
+          "listing-cache-opener": ["packages/app/src/tui/open-listing-cache.ts"],
           // the store's seeds, which a front end's tests may use to set up a
           // daemon's state database
           "store-test-utils": ["packages/store/src/test-utils/**", "packages/store/test-utils/**"],
@@ -244,6 +248,20 @@
             "to": ["testing"],
             "ignore": ["**/*.test.{ts,tsx,js,mjs}", "packages/**/src/test-utils/**"],
             "reason": "production code never imports a test helper, in a src/test-utils/ folder or through a package's test-utils export"
+          },
+          {
+            "name": "openers",
+            "from": ["packages"],
+            "to": ["state-openers", "listing-cache-opener"],
+            "allowTypeOnly": true,
+            "ignore": [
+              "packages/app/src/cli.ts",
+              "packages/app/src/daemon/run-daemon.ts",
+              "packages/app/src/daemon/build-lifecycle-host.ts",
+              "packages/store/**",
+              "packages/app/src/tui/open-listing-cache.test.ts"
+            ],
+            "reason": "the composition root opens the state database and the listing cache and passes each one down, so no other code opens its own"
           },
           {
             "name": "daemon-folders",

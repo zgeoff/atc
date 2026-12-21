@@ -6,6 +6,7 @@ import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { resolveATCCommand } from '@atc/core/test-utils/resolve-atc-command';
 import { startDaemon } from '@atc/daemon';
 import { buildStubTargets } from '@atc/daemon/test-utils/build-stub-targets';
+import { buildTestStoreOptions } from '@atc/daemon/test-utils/build-test-store-options';
 import { readDaemonRecord } from '@atc/lifecycle';
 import { createDaemonClient } from '@atc/protocol/client';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
@@ -30,7 +31,7 @@ function setupTest() {
       socketPath: join(home, `${name}.sock`),
       reporterSocketPath: join(home, `${name}-reporter.sock`),
       statusPath: join(home, `${name}-status.json`),
-      dbPath: paths.dbFile,
+      ...buildTestStoreOptions(paths.dbFile),
       build: 'atc/test',
       targets: buildStubTargets([LOCAL_TARGET], { spawned: [] }),
       legacyBrokerPlaceholders: [],

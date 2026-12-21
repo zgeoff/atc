@@ -4,8 +4,8 @@ import { KEYS } from '@atc/core/test-utils/keys';
 import { resolveATCCommand } from '@atc/core/test-utils/resolve-atc-command';
 import { startDaemonProcess } from '@atc/lifecycle/test-utils/start-daemon-process';
 import { spawnNamedSession } from '@atc/protocol/test-utils/spawn-named-session';
-import { createStateStore } from '@atc/store';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { startTUIHarness } from '../src/test-utils/start-tui-harness';
 
@@ -27,7 +27,7 @@ test('it restores the fleet from disk after a crash', async () => {
     ctx.home,
   );
 
-  const store = await createStateStore(resolvePaths({ HOME: ctx.home }).dbFile);
+  const store = await openTestStateStore(resolvePaths({ HOME: ctx.home }).dbFile);
 
   registerTestCleanup(() => store.stop());
 
@@ -72,7 +72,7 @@ test('it restores a grok session with grok --resume after a crash', async () => 
     rows: 24,
   });
 
-  const store = await createStateStore(resolvePaths({ HOME: ctx.home }).dbFile);
+  const store = await openTestStateStore(resolvePaths({ HOME: ctx.home }).dbFile);
 
   registerTestCleanup(() => store.stop());
 

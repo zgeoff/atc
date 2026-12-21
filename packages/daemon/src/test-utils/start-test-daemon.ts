@@ -1,11 +1,10 @@
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOCAL_TARGET } from '@atc/config';
 import type { ExecutionProvider } from '@atc/plugin-api';
 import { createDaemonClient } from '@atc/protocol/client';
 import type { DaemonClient } from '@atc/protocol/client';
 import { openRawDaemonClient } from '@atc/protocol/test-utils/open-raw-daemon-client';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import type { DaemonEvent } from '@atcx/contract';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -31,7 +30,8 @@ type TestDaemonOptions = Omit<
   | 'socketPath'
   | 'reporterSocketPath'
   | 'eventsSocketPath'
-  | 'dbPath'
+  | 'stateDir'
+  | 'openStore'
   | 'statusPath'
   | 'build'
   | 'targets'
@@ -154,18 +154,10 @@ export async function startTestDaemon(config: TestDaemonConfig = {}): Promise<Te
   const boot = async () => {
     const { startProcess, ...options } = await buildOptions(paths);
 
-    if (!existsSync(paths.dbPath)) {
-      createMigratedStateDB(paths.dbPath);
-    }
-
     const daemon = await startDaemon({
       log: (line) => {
         logs.push(line);
       },
-
-      // A test's state database never outlives a crash, and a sync at each commit costs its daemon
-      // about 4 ms on disk.
-      dbSyncs: 'never',
       ...options,
       legacyBrokerPlaceholders: [],
       targets:
@@ -177,7 +169,8 @@ export async function startTestDaemon(config: TestDaemonConfig = {}): Promise<Te
       socketPath: paths.socketPath,
       reporterSocketPath: paths.reporterSocketPath,
       eventsSocketPath: paths.eventsSocketPath,
-      dbPath: paths.dbPath,
+      stateDir: paths.directory,
+      openStore: () => openTestStateStore(paths.dbPath),
       statusPath: paths.statusPath,
       build,
     });

@@ -5,6 +5,7 @@ import { buildMockLifecycleHost } from '@atc/lifecycle/test-utils/build-mock-lif
 import { startStubLegacyDaemon } from '@atc/protocol/test-utils/start-stub-legacy-daemon';
 import { PROTOCOL_V } from '@atc/protocol/wire';
 import { DaemonLinkFailureError } from '@atc/tui';
+import { buildStubListingCache } from '@atc/tui/test-utils/build-stub-listing-cache';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { claimFreePorts } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';
@@ -31,6 +32,7 @@ test('it rejects with the kind down when the daemon is unreachable', () => {
       port: claimFreePorts(1).take(),
       token: { kind: 'file', path: ctx.tokenFile },
     }),
+    buildStubListingCache,
   );
 
   expect(entry.bootDaemon()).rejects.toMatchObject({ kind: 'down' });
@@ -47,6 +49,7 @@ test('it rejects with the kind unauthorized when the token file cannot be read',
       port: claimFreePorts(1).take(),
       token: { kind: 'file', path: join(ctx.tokenFile, 'missing') },
     }),
+    buildStubListingCache,
   );
 
   expect(entry.bootDaemon()).rejects.toMatchObject({ kind: 'unauthorized' });
@@ -70,6 +73,7 @@ test('it rejects with the kind mismatched and the daemon text when the daemon sp
       port: legacy.port,
       token: { kind: 'file', path: ctx.tokenFile },
     }),
+    buildStubListingCache,
   );
 
   const failure = await entry.bootDaemon().catch((error: unknown) => error);

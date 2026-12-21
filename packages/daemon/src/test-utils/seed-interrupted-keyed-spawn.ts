@@ -1,5 +1,5 @@
-import { createStateStore } from '@atc/store';
 import type { FleetEntry } from '@atc/store';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { REQUEST_PARAM_SCHEMAS } from '@atcx/contract';
 import { buildPayloadHash } from '../transport/build-payload-hash';
 
@@ -18,7 +18,7 @@ export async function seedInterruptedKeyedSpawn(
   deps: InterruptedKeyedSpawnSeedDeps,
   input: InterruptedKeyedSpawn,
 ): Promise<void> {
-  const store = await createStateStore(deps.dbPath);
+  const store = await openTestStateStore(deps.dbPath);
 
   try {
     await store.claimIdempotencyKey({

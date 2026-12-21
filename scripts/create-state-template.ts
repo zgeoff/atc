@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import { createStateStore } from '@atc/store';
+import { createStateStore } from '@atc/store/open';
 
 async function main(): Promise<void> {
   const path = parsePath(process.argv.slice(2));

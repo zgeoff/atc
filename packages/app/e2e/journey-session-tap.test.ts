@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { resolvePaths } from '@atc/config';
 import { resolveATCCommand } from '@atc/core/test-utils/resolve-atc-command';
 import { startDaemon } from '@atc/daemon';
+import { buildTestStoreOptions } from '@atc/daemon/test-utils/build-test-store-options';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { createDaemonClient } from '@atc/protocol/client';
 import { spawnNamedSession } from '@atc/protocol/test-utils/spawn-named-session';
@@ -29,7 +30,7 @@ async function setupTest() {
     build: 'atc/test-build',
     adapter: buildMockAgentAdapter({ takesMessages: true }),
     targets: [buildLocalTarget()],
-    dbPath: join(temporaryDirectory.path, 'state.db'),
+    ...buildTestStoreOptions(join(temporaryDirectory.path, 'state.db')),
     statusPath: join(temporaryDirectory.path, 'status.json'),
   });
 

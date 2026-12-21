@@ -8,6 +8,7 @@ import { getRecords } from '@atc/core/test-utils/get-records';
 import { getString } from '@atc/core/test-utils/get-string';
 import { readJSONRecord } from '@atc/core/test-utils/read-json-record';
 import { startDaemon } from '@atc/daemon';
+import { buildTestStoreOptions } from '@atc/daemon/test-utils/build-test-store-options';
 import { startTestDaemon } from '@atc/daemon/test-utils/start-test-daemon';
 import { createFleetRouter } from '@atc/fleet-api';
 import { bootDaemonClient } from '@atc/lifecycle';
@@ -54,8 +55,7 @@ async function setupTest() {
     build: 'atc/test-build',
     targets: [buildLocalTarget()],
     adapter: buildMockAgentAdapter(),
-    dbPath: stateDBPath,
-    dbSyncs: 'never',
+    ...buildTestStoreOptions(stateDBPath),
     statusPath: join(temporaryDirectory.path, 'status.json'),
   });
 

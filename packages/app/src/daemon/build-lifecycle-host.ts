@@ -3,6 +3,7 @@ import { resolvePaths } from '@atc/config/host';
 import type { LifecycleHost } from '@atc/lifecycle';
 import { readManagedDaemonUnit, runSystemctl, tryOpenDaemon } from '@atc/lifecycle';
 import type { HostServices } from '@atc/plugin-api';
+import { readStoredFleetFile } from '@atc/store/open';
 import { systemClock } from '@zgeoff/std';
 import { buildATCInvocation } from '../cli/build-atc-invocation';
 
@@ -21,5 +22,6 @@ export function buildLifecycleHost(
     findManagedUnit: () => readManagedDaemonUnit(env),
     runSystemctl,
     openDaemon: tryOpenDaemon,
+    readStoredFleetFile,
   };
 }

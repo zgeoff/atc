@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOCAL_TARGET, parseConfig } from '@atc/config';
 import { resolvePaths } from '@atc/config/host';
@@ -13,6 +13,8 @@ import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-hos
 import { startStubLegacyDaemon } from '@atc/protocol/test-utils/start-stub-legacy-daemon';
 import { PROTOCOL_V } from '@atc/protocol/wire';
 import { buildTargetIdentity } from '@atc/store';
+import type { ListingCache } from '@atc/tui';
+import { buildStubListingCache } from '@atc/tui/test-utils/build-stub-listing-cache';
 import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
@@ -112,30 +114,37 @@ test('it holds the one daemon the flag names, as the primary', () => {
   const host = createRemoteTUIHost(
     buildMockLifecycleHost(),
     buildMockRemoteDaemon({ name: 'box' }),
+    buildStubListingCache,
   );
 
   expect(host.daemons.map((daemon) => daemon.name)).toStrictEqual(['box']);
 });
 
-test("it keeps the daemon's listings in a cache of its own beside the local one", async () => {
-  const temporaryDirectory = createTempDir('atc-remote-host-');
-  const paths = resolvePaths({ HOME: temporaryDirectory.path });
+test("it keeps the daemon's listings in a cache file of its own beside the local one", async () => {
+  const paths = resolvePaths({ HOME: '/home/u' });
 
-  mkdirSync(paths.stateDir, { recursive: true });
+  const caches = new Map<string, ListingCache>();
 
   const host = createRemoteTUIHost(
     buildMockLifecycleHost({ paths }),
     buildMockRemoteDaemon({ name: 'box' }),
+    (file) => {
+      const cache = buildStubListingCache();
+
+      caches.set(file, cache);
+
+      return cache;
+    },
   );
 
-  await host.daemons[0]?.listingCache.writeListing('github', {
-    candidates: [],
-    scope: 'acme',
-    listedAt: 1,
-  });
+  const listing = { candidates: [], scope: 'acme', listedAt: 1 };
 
-  expect(existsSync(buildRemoteListingCachePath(paths.listingCacheFile, 'box'))).toBeTrue();
-  expect(existsSync(paths.listingCacheFile)).toBeFalse();
+  await host.daemons[0]?.listingCache.writeListing('github', listing);
+
+  const boxFile = buildRemoteListingCachePath(paths.listingCacheFile, 'box');
+
+  expect([...caches.keys()]).toStrictEqual([boxFile]);
+  expect(caches.get(boxFile)?.readListing('github', 1)).toStrictEqual(listing);
 });
 
 test('it boots the remote daemon with the build the invocation reads', () => {
@@ -162,6 +171,7 @@ test('it boots the remote daemon with the build the invocation reads', () => {
       token: { kind: 'file', path: tokenFile },
       principal: 'laptop',
     }),
+    buildStubListingCache,
   );
 
   expect(host.daemons[0]?.bootDaemon()).rejects.toThrow(

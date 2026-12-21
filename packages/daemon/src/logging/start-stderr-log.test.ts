@@ -46,7 +46,11 @@ async function setupTest() {
     const subprocess = Bun.spawn(
       [process.execPath, join(import.meta.dir, '..', 'test-utils', 'run-listener-daemon.ts')],
       {
-        env: { ATC_TEST_DIR: temporaryDirectory.path, HOME: temporaryDirectory.path },
+        env: {
+          ATC_TEST_DIR: temporaryDirectory.path,
+          HOME: temporaryDirectory.path,
+          ATC_TEST_STATE_TEMPLATE: process.env['ATC_TEST_STATE_TEMPLATE'] ?? '',
+        },
         stdout: 'pipe',
         stderr: writeEnd,
       },

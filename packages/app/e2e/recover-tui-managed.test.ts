@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startDaemon } from '@atc/daemon';
+import { buildTestStoreOptions } from '@atc/daemon/test-utils/build-test-store-options';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { startStubLegacyDaemon } from '@atc/protocol/test-utils/start-stub-legacy-daemon';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
@@ -27,7 +28,7 @@ test('it reconnects a client after a managed daemon restarts without starting a 
   const options = {
     socketPath: ctx.paths.daemonSocketPath,
     reporterSocketPath: ctx.paths.socketPath,
-    dbPath: ctx.paths.dbFile,
+    ...buildTestStoreOptions(ctx.paths.dbFile),
     statusPath: ctx.paths.statusFile,
     build: createHostServices().build,
     targets: [buildLocalTarget()],
@@ -79,7 +80,7 @@ test('it reconnects again when a replacement closes during the fleet refresh', a
   const options = {
     socketPath: ctx.paths.daemonSocketPath,
     reporterSocketPath: ctx.paths.socketPath,
-    dbPath: ctx.paths.dbFile,
+    ...buildTestStoreOptions(ctx.paths.dbFile),
     statusPath: ctx.paths.statusFile,
     build: createHostServices().build,
     targets: [buildLocalTarget()],
@@ -133,7 +134,7 @@ test('it keeps help open when a managed daemon returns', async () => {
   const options = {
     socketPath: ctx.paths.daemonSocketPath,
     reporterSocketPath: ctx.paths.socketPath,
-    dbPath: ctx.paths.dbFile,
+    ...buildTestStoreOptions(ctx.paths.dbFile),
     statusPath: ctx.paths.statusFile,
     build: createHostServices().build,
     targets: [buildLocalTarget()],

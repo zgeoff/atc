@@ -3,12 +3,13 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { KEYS } from '@atc/core/test-utils/keys';
 import { startDaemon } from '@atc/daemon';
+import { buildTestStoreOptions } from '@atc/daemon/test-utils/build-test-store-options';
 import { startStubLegacyDaemonProcess } from '@atc/lifecycle/test-utils/start-stub-legacy-daemon-process';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { PROTOCOL_V } from '@atc/protocol/wire';
-import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID } from '@atcx/contract';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createHostServices } from '../src/daemon/create-host-services';
@@ -26,7 +27,7 @@ test('it restarts a daemon on another protocol after the user confirms and resto
 
   mkdirSync(stateDir, { recursive: true });
 
-  const seed = await createStateStore(ctx.paths.dbFile);
+  const seed = await openTestStateStore(ctx.paths.dbFile);
 
   registerTestCleanup(() => seed.stop());
 
@@ -96,7 +97,7 @@ test('it stops a daemon on another protocol after the user confirms, and the man
   mkdirSync(unitDir, { recursive: true });
   writeFileSync(join(unitDir, 'atc-daemon.service'), '[Service]\nExecStart=atc daemon\n');
 
-  const seed = await createStateStore(ctx.paths.dbFile);
+  const seed = await openTestStateStore(ctx.paths.dbFile);
 
   registerTestCleanup(() => seed.stop());
 
@@ -129,7 +130,7 @@ test('it stops a daemon on another protocol after the user confirms, and the man
     restoreFleetOnRestart: true,
     socketPath,
     reporterSocketPath: ctx.paths.socketPath,
-    dbPath: ctx.paths.dbFile,
+    ...buildTestStoreOptions(ctx.paths.dbFile),
     statusPath: ctx.paths.statusFile,
     build: createHostServices().build,
     targets: [buildLocalTarget()],

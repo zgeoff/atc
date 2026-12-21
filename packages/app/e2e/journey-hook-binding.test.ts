@@ -5,7 +5,7 @@ import { getString } from '@atc/core/test-utils/get-string';
 import { waitForEvent } from '@atc/protocol/test-utils/wait-for-event';
 import { runHookReport } from '@atc/reporters';
 import { runTap } from '@atc/reporters/tap';
-import { createStateStore } from '@atc/store';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { z } from 'zod';
 import { startStubAgentDaemon } from '../src/test-utils/start-stub-agent-daemon';
@@ -129,7 +129,7 @@ test('it ignores a grok hook event that names a subagent', async () => {
     },
   ]);
 
-  const store = await createStateStore(ctx.daemon.dbPath);
+  const store = await openTestStateStore(ctx.daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -213,7 +213,7 @@ test('it keeps a gone terminal exited when a late end and start arrive', async (
 
 test('it keeps a grok session needing you when an idle notification follows a permission prompt', async () => {
   const ctx = await setupTest();
-  const store = await createStateStore(ctx.daemon.dbPath);
+  const store = await openTestStateStore(ctx.daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 

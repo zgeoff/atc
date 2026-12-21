@@ -1,5 +1,4 @@
 import { unlinkSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
 import {
   DEFAULT_GIT_TRANSPORTS,
   LOCAL_TARGET,
@@ -11,7 +10,6 @@ import { claimDaemonLock, readDaemonRecord, writeDaemonRecord } from '@atc/lifec
 import type { HarnessRelay } from '@atc/plugin-api';
 import { PROTOCOL_V } from '@atc/protocol/wire';
 import type { EventMsg } from '@atc/protocol/wire';
-import { createStateStore } from '@atc/store';
 import type { SessionID, TurnEnd } from '@atcx/contract';
 import { CONTRACT_MAJOR } from '@atcx/contract/light';
 import { getLogger } from '@logtape/logtape';
@@ -82,7 +80,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
   const listenTokens =
     opts.listen === undefined ? null : requireListenTokens(opts.listen, NODE_TOKEN_FILE_ACCESS);
 
-  const stateDir = dirname(opts.dbPath);
+  const stateDir = opts.stateDir;
   const statePaths = buildDaemonStatePaths(stateDir);
   const recordPath = statePaths.recordFile;
 
@@ -102,7 +100,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
     writeFileSync(opts.pidPath, String(process.pid));
   }
 
-  const store = await createStateStore(opts.dbPath, undefined, { syncs: opts.dbSyncs });
+  const store = await opts.openStore();
 
   await store.reconcileMaterializations(clock.now());
   await store.reconcileIdempotencyKeys(clock.now());

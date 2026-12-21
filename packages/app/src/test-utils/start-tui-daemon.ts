@@ -1,6 +1,7 @@
 import { resolvePaths } from '@atc/config/host';
 import { buildExecutionTargets, startDaemon } from '@atc/daemon';
 import type { DaemonHandle } from '@atc/daemon';
+import { buildTestStoreOptions } from '@atc/daemon/test-utils/build-test-store-options';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { buildAgentAdapters } from '../agents/build-agent-adapters';
 import { createHostServices } from '../daemon/create-host-services';
@@ -49,7 +50,7 @@ export async function startTUIDaemon(
       reporterSocketPath: paths.socketPath,
       eventsSocketPath: paths.eventsSocketPath,
       statusPath: paths.statusFile,
-      dbPath: paths.dbFile,
+      ...buildTestStoreOptions(paths.dbFile),
       build: host.build,
       adapters: buildAgentAdapters(config, host),
       defaultAgent: config.defaultAgent,
