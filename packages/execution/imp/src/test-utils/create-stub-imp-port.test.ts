@@ -1258,10 +1258,11 @@ test("it runs a command with the test's own HOME while the test gives no guest h
     argv: ['/bin/sh', '-c', 'printf %s "$HOME"'],
   });
 
-  expect({ code: result.code, stdout: Buffer.from(result.stdout).toString() }).toStrictEqual({
-    code: 0,
-    stdout: String(process.env['HOME']),
-  });
+  expect({
+    code: result.code,
+    stdout: Buffer.from(result.stdout).toString(),
+    stderr: Buffer.from(result.stderr).toString(),
+  }).toStrictEqual({ code: 0, stdout: String(process.env['HOME']), stderr: '' });
 });
 
 test('it runs a command in an absolute working directory as it stands, so a `..` after a symlink leaves its target', async () => {
