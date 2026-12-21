@@ -2228,6 +2228,7 @@ test('it runs a start that requires the broker on an imp with a grant and a work
 
 test('it runs a start that requires nothing while the broker fails', async () => {
   const ctx = setupTest();
+  let output = '';
 
   await ctx.port.createImp({ name: 'atc-s1' });
 
@@ -2238,14 +2239,26 @@ test('it runs a start that requires nothing while the broker fails', async () =>
       kind: 'start',
       name: 'atc-s1',
       session: 's1',
-      argv: ['printf', 'ran'],
+      argv: ['sh', '-c', 'stty -echo; printf ran; read _'],
       env: {},
       cwd: ctx.directory,
       cols: 80,
       rows: 24,
     },
-    { onStarted: () => {}, onOutput: () => {} },
+    {
+      onStarted: () => {},
+      onOutput: (data) => {
+        output += new TextDecoder().decode(data);
+      },
+    },
   );
+
+  // The command exits only after the test has read its output, so no byte races the exit.
+  await waitFor(() => {
+    expect(output).toBe('ran');
+  });
+
+  connection.write(new TextEncoder().encode('\n'));
 
   const outcome = await connection.outcome;
 
@@ -3206,6 +3219,7 @@ test('it holds a session connection open without sending its request while upgra
 
 test('it sends each held session request once the upgrade hold stops', async () => {
   const ctx = setupTest();
+  let output = '';
 
   await ctx.port.createImp({ name: 'imp-a' });
 
@@ -3216,13 +3230,18 @@ test('it sends each held session request once the upgrade hold stops', async () 
       kind: 'start',
       name: 'imp-a',
       session: 's1',
-      argv: ['printf', 'ran'],
+      argv: ['sh', '-c', 'stty -echo; printf ran; read _'],
       env: {},
       cwd: ctx.directory,
       cols: 80,
       rows: 24,
     },
-    { onStarted: () => {}, onOutput: () => {} },
+    {
+      onStarted: () => {},
+      onOutput: (data) => {
+        output += new TextDecoder().decode(data);
+      },
+    },
   );
 
   await waitFor(() => {
@@ -3232,6 +3251,13 @@ test('it sends each held session request once the upgrade hold stops', async () 
   const requestsWhileHeld = ctx.port.sessionRequests.length;
 
   ctx.port.stopUpgradeHold();
+
+  // The command exits only after the test has read its output, so no byte races the exit.
+  await waitFor(() => {
+    expect(output).toBe('ran');
+  });
+
+  connection.write(new TextEncoder().encode('\n'));
 
   const outcome = await connection.outcome;
 
