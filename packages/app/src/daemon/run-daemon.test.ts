@@ -835,7 +835,7 @@ test('it leaves only the finished child record in the descriptor once the agent 
           bin: 'bash',
           args: [
             '-c',
-            String.raw`sleep 1; printf '\033]7501;state=working\033\\'; printf '\033]7501;state=done:id=build:title=QnVpbGQ=\033\\'; printf '\033]7501;state=blocked:kind=question:id=deploy\033\\'; sleep 1`,
+            String.raw`printf '\033]7501;state=working\033\\'; printf '\033]7501;state=done:id=build:title=QnVpbGQ=\033\\'; printf '\033]7501;state=blocked:kind=question:id=deploy\033\\'; read -r _`,
           ],
         }),
       }),
@@ -849,6 +849,20 @@ test('it leaves only the finished child record in the descriptor once the agent 
   });
 
   const sessionID = getRecord(spawned, 'session')['id'];
+
+  await waitFor(async () => {
+    const list = await daemon.client.sendRequest('session.list');
+
+    expect(list['sessions']).toPartiallyContain({
+      id: sessionID,
+      statusRecords: [
+        { id: 'build', state: 'done', title: 'Build' },
+        { id: 'deploy', state: 'blocked', kind: 'question' },
+      ],
+    });
+  });
+
+  await daemon.client.sendRequest('session.input', { session: sessionID, data: 'end\r' });
 
   await waitFor(async () => {
     const list = await daemon.client.sendRequest('session.list');
@@ -874,7 +888,7 @@ test('it lists the child records of a running agent, so a client reads them whil
           bin: 'bash',
           args: [
             '-c',
-            String.raw`sleep 1; printf '\033]7501;state=working\033\\'; printf '\033]7501;state=blocked:kind=question:id=deploy\033\\'; sleep 30`,
+            String.raw`printf '\033]7501;state=working\033\\'; printf '\033]7501;state=blocked:kind=question:id=deploy\033\\'; sleep 30`,
           ],
         }),
       }),
