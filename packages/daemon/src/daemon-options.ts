@@ -7,6 +7,7 @@ import type {
 } from '@atc/config';
 import type { AgentID } from '@atc/core';
 import type { AgentAdapter, SourceProvider } from '@atc/plugin-api';
+import type { StateStore } from '@atc/store';
 import type { SessionID } from '@atcx/contract';
 import type { Clock } from '@zgeoff/std';
 import type { ExecutionTarget } from './fleet/build-execution-targets';
@@ -35,10 +36,13 @@ export interface DaemonOptions {
 
   readonly principals?: ReadonlyMap<string, readonly string[]> | null;
 
-  readonly dbPath: string;
+  // The folder that holds the daemon's lock, record and state files.
+  readonly stateDir: string;
 
-  // A test's daemon passes 'never'; with none, the state database syncs to disk at each commit.
-  readonly dbSyncs?: 'never';
+  // Opens the state store. The daemon calls it once it holds the lock, so a second daemon is
+  // refused before it migrates a database that a running daemon serves, and it stops the store
+  // when it stops.
+  readonly openStore: () => Promise<StateStore>;
 
   readonly pidPath?: string;
 

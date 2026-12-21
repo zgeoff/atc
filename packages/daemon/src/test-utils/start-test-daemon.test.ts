@@ -5,8 +5,8 @@ import { toAgentID } from '@atc/core';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import type { HookEvent } from '@atc/protocol/session';
 import { openRawDaemonClient as openDaemonClient } from '@atc/protocol/test-utils/open-raw-daemon-client';
-import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
@@ -467,7 +467,7 @@ test("it boots the daemon on a copy of the run's migrated database", async () =>
   invariant(runTemplate !== undefined, 'the test script exports no state template');
   copyFileSync(runTemplate, template);
 
-  const store = await createStateStore(template);
+  const store = await openTestStateStore(template);
 
   const stopStore = registerTestCleanup(() => store.stop());
 
@@ -496,7 +496,7 @@ test('it boots on the state written while the daemon is stopped', async () => {
 
   await harness.stop();
 
-  const store = await createStateStore(harness.dbPath);
+  const store = await openTestStateStore(harness.dbPath);
 
   registerTestCleanup(() => store.stop());
 

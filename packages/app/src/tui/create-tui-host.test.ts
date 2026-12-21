@@ -8,6 +8,7 @@ import { buildMockLifecycleHost } from '@atc/lifecycle/test-utils/build-mock-lif
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import type { DaemonBoot } from '@atc/protocol';
 import { DaemonLinkFailureError, createDaemonLinks, createFleetMirror } from '@atc/tui';
+import { buildStubListingCache } from '@atc/tui/test-utils/build-stub-listing-cache';
 import type { DaemonEvent } from '@atcx/contract';
 import { waitFor } from '@zgeoff/testing';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
@@ -79,13 +80,13 @@ async function setupTest() {
 }
 
 test("it hands the client lifecycle's client event log, so the client writes no log file itself", () => {
-  const host = createTUIHost(buildMockLifecycleHost());
+  const host = createTUIHost(buildMockLifecycleHost(), buildStubListingCache);
 
   expect(host.logEvent).toBe(logClientEvent);
 });
 
 test('it hands the client the local daemon as its primary, with no daemon name', () => {
-  const host = createTUIHost(buildMockLifecycleHost());
+  const host = createTUIHost(buildMockLifecycleHost(), buildStubListingCache);
 
   expect(host.daemons.map((daemon) => daemon.name)).toStrictEqual([null]);
 });
@@ -107,7 +108,7 @@ test('it follows the local daemon with each daemon of the config in config order
     }),
   );
 
-  const host = createTUIHost(buildMockLifecycleHost());
+  const host = createTUIHost(buildMockLifecycleHost(), buildStubListingCache);
 
   expect(host.daemons.map((daemon) => daemon.name)).toStrictEqual([null, 'lab', 'box']);
 });

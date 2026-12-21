@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { basename } from 'node:path';
+import { basename, dirname } from 'node:path';
 import {
   daemonPidFile,
   daemonSocketPath,
@@ -12,6 +12,7 @@ import { configFile, parseListenAddress } from '@atc/config/host';
 import { buildExecutionTargets, startDaemon, startStderrLog } from '@atc/daemon';
 import { makeDaemonReadySignal } from '@atc/lifecycle';
 import type { HostServices } from '@atc/plugin-api';
+import { createStateStore } from '@atc/store/open';
 import { registerRefusedSQLiteName } from '@atc/store/sqlite';
 import { resolveHomeDir, resolveStateDir } from '@atcx/contract/light';
 import { buildAgentAdapters } from '../agents/build-agent-adapters';
@@ -94,7 +95,8 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
         build: hostServices.build,
         adapters,
         defaultAgent: config.defaultAgent,
-        dbPath: dbFile,
+        stateDir: dirname(dbFile),
+        openStore: () => createStateStore(dbFile),
         pidPath: daemonPidFile,
         hooks: config.hooks,
         targets: built.targets,

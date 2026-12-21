@@ -3,6 +3,7 @@ import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-age
 import { systemClock } from '@zgeoff/std';
 import { startStderrLog } from '../logging/start-stderr-log';
 import { startDaemon } from '../start-daemon';
+import { buildTestStoreOptions } from './build-test-store-options';
 
 const STDERR_FD = 2;
 
@@ -26,7 +27,7 @@ async function main() {
       planHookEvents: () => ({ events: [{ kind: 'working' }] }),
       planResumeCommand: () => 'claude --resume',
     }),
-    dbPath: join(directory, 'state.db'),
+    ...buildTestStoreOptions(join(directory, 'state.db')),
     statusPath: join(directory, 'status.json'),
     listen: {
       host: '127.0.0.1',

@@ -10,8 +10,8 @@ import { createStubCodex } from '@atc/harness-codex/test-utils/create-stub-codex
 import { createStubGrok } from '@atc/harness-grok/test-utils/create-stub-grok';
 import { startDaemonProcess } from '@atc/lifecycle/test-utils/start-daemon-process';
 import { waitForEvent } from '@atc/protocol/test-utils/wait-for-event';
-import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import type { DaemonEvent } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
@@ -307,7 +307,7 @@ test('it bumps the attach recency of a session it attaches', async () => {
 
   await client.sendHello('atc/test');
 
-  const seed = await createStateStore(daemon.paths.dbFile);
+  const seed = await openTestStateStore(daemon.paths.dbFile);
 
   registerTestCleanup(() => seed.stop());
 

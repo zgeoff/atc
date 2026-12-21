@@ -10,8 +10,8 @@ import { createStubClaude } from '@atc/harness-claude/test-utils/create-stub-cla
 import { readDaemonRecord, readRestartResult } from '@atc/lifecycle';
 import { startDaemonProcess } from '@atc/lifecycle/test-utils/start-daemon-process';
 import { PROTOCOL_V } from '@atc/protocol/wire';
-import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -65,7 +65,7 @@ test('it restarts the daemon in place and restores a saved fleet of two live ses
 
   const oldPID = daemon.subprocess.pid;
 
-  const seed = await createStateStore(daemon.paths.dbFile);
+  const seed = await openTestStateStore(daemon.paths.dbFile);
 
   registerTestCleanup(() => seed.stop());
 
@@ -365,7 +365,7 @@ test('it exits 1 and names a row whose agent is gone while the good row comes ba
 
   await client.sendHello('atc/test');
 
-  const seed = await createStateStore(daemon.paths.dbFile);
+  const seed = await openTestStateStore(daemon.paths.dbFile);
 
   registerTestCleanup(() => seed.stop());
 
@@ -476,7 +476,7 @@ test('it joins a restart already in flight and reports its result without a seco
 
   await client.sendHello('atc/test');
 
-  const seed = await createStateStore(daemon.paths.dbFile);
+  const seed = await openTestStateStore(daemon.paths.dbFile);
 
   registerTestCleanup(() => seed.stop());
 
@@ -568,7 +568,7 @@ test('it completes a restart run from inside a hosted session after the session 
 
   const oldPID = daemon.subprocess.pid;
 
-  const seed = await createStateStore(daemon.paths.dbFile);
+  const seed = await openTestStateStore(daemon.paths.dbFile);
 
   registerTestCleanup(() => seed.stop());
 
@@ -645,7 +645,7 @@ test('it restarts through the unit when the daemon is the unit main process, han
   ctx.fake.writeMainPID(oldPID);
   ctx.fake.writeUnitCgroup(oldPID, 'atc-daemon.service');
 
-  const seed = await createStateStore(daemon.paths.dbFile);
+  const seed = await openTestStateStore(daemon.paths.dbFile);
 
   registerTestCleanup(() => seed.stop());
 

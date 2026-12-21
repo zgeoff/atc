@@ -7,7 +7,7 @@ import { getString } from '@atc/core/test-utils/get-string';
 import { resolveATCCommand } from '@atc/core/test-utils/resolve-atc-command';
 import { createStubSharedServerCodex } from '@atc/harness-codex/test-utils/create-stub-shared-server-codex';
 import { startDaemonProcess } from '@atc/lifecycle/test-utils/start-daemon-process';
-import { createStateStore } from '@atc/store';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubComposer } from '../src/test-utils/create-stub-composer';
@@ -57,7 +57,7 @@ test('it keeps the hook events of two codex terminals that share a server on the
 
   const second = getString(getRecord(secondSpawned, 'session'), 'id');
 
-  const store = await createStateStore(resolvePaths({ HOME: ctx.home }).dbFile);
+  const store = await openTestStateStore(resolvePaths({ HOME: ctx.home }).dbFile);
 
   registerTestCleanup(() => store.stop());
 
@@ -123,7 +123,7 @@ test('it keeps two resumed codex terminals that share a server on the threads th
 
   const second = getString(getRecord(secondSpawned, 'session'), 'id');
 
-  const store = await createStateStore(resolvePaths({ HOME: ctx.home }).dbFile);
+  const store = await openTestStateStore(resolvePaths({ HOME: ctx.home }).dbFile);
 
   registerTestCleanup(() => store.stop());
 
@@ -181,7 +181,7 @@ test('it keeps two restored codex terminals that share a server on their own thr
 
   const second = getString(getRecord(secondSpawned, 'session'), 'id');
 
-  const store = await createStateStore(resolvePaths({ HOME: ctx.home }).dbFile);
+  const store = await openTestStateStore(resolvePaths({ HOME: ctx.home }).dbFile);
 
   registerTestCleanup(() => store.stop());
 

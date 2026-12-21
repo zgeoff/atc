@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { KEYS } from '@atc/core/test-utils/keys';
 import { startDaemon } from '@atc/daemon';
+import { buildTestStoreOptions } from '@atc/daemon/test-utils/build-test-store-options';
 import { startStubLegacyDaemonProcess } from '@atc/lifecycle/test-utils/start-stub-legacy-daemon-process';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
@@ -25,7 +26,7 @@ async function setupTest() {
     legacyBrokerPlaceholders: [],
     socketPath,
     reporterSocketPath: harness.paths.socketPath,
-    dbPath: harness.paths.dbFile,
+    ...buildTestStoreOptions(harness.paths.dbFile),
     statusPath: harness.paths.statusFile,
     build: createHostServices().build,
     targets: [buildLocalTarget()],

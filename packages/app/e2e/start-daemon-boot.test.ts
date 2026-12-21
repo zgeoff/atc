@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { resolvePaths } from '@atc/config';
 import { readSourceEntry } from '@atc/core/test-utils/read-source-entry';
 import { startDaemon } from '@atc/daemon';
+import { buildTestStoreOptions } from '@atc/daemon/test-utils/build-test-store-options';
 import { bootDaemonClient } from '@atc/lifecycle';
 import { buildMockLifecycleHost } from '@atc/lifecycle/test-utils/build-mock-lifecycle-host';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
@@ -90,7 +91,7 @@ console.log('connected');
     legacyBrokerPlaceholders: [],
     socketPath: ctx.sockPath,
     reporterSocketPath: ctx.paths.socketPath,
-    dbPath: ctx.paths.dbFile,
+    ...buildTestStoreOptions(ctx.paths.dbFile),
     statusPath: ctx.paths.statusFile,
     build: 'atc/test-build',
     adapter: buildMockAgentAdapter(),
@@ -165,7 +166,7 @@ test('it finds a running daemon through the state directory when XDG_RUNTIME_DIR
     build: 'atc/test-build',
     adapter: buildMockAgentAdapter(),
     targets: [],
-    dbPath: ctx.paths.dbFile,
+    ...buildTestStoreOptions(ctx.paths.dbFile),
     statusPath: ctx.paths.statusFile,
   });
 
@@ -212,7 +213,7 @@ test('it never reports a wait when a daemon answers on the first try', async () 
     build: 'atc/test-build',
     adapter: buildMockAgentAdapter(),
     targets: [],
-    dbPath: join(ctx.directory, 'state.db'),
+    ...buildTestStoreOptions(join(ctx.directory, 'state.db')),
     statusPath: join(ctx.directory, 'status.json'),
   });
 
@@ -259,7 +260,7 @@ test('it finds a running daemon through the record at the paths it is given', as
     build: 'atc/test-build',
     adapter: buildMockAgentAdapter(),
     targets: [],
-    dbPath: ctx.paths.dbFile,
+    ...buildTestStoreOptions(ctx.paths.dbFile),
     statusPath: ctx.paths.statusFile,
   });
 

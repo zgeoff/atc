@@ -14,6 +14,7 @@ import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { startDaemon } from '../start-daemon';
 import { buildStubTargets } from '../test-utils/build-stub-targets';
+import { buildTestStoreOptions } from '../test-utils/build-test-store-options';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
 import { startTCPListener } from './start-tcp-listener';
 import type { TCPListener } from './start-tcp-listener';
@@ -1076,7 +1077,7 @@ test('it refuses to start a listener on an address outside the allowed ranges', 
       build: 'atc/test-build',
       targets: buildStubTargets([LOCAL_TARGET], { spawned: [] }),
       adapter: buildMockAgentAdapter(),
-      dbPath: ctx.dbPath,
+      ...buildTestStoreOptions(ctx.dbPath),
       statusPath: ctx.statusPath,
       listen: { host: '0.0.0.0', port: 0, tokenFile: ctx.tokenFile },
     }),
@@ -1096,7 +1097,7 @@ test('it refuses to start a listener whose token file holds a short token', () =
       build: 'atc/test-build',
       targets: buildStubTargets([LOCAL_TARGET], { spawned: [] }),
       adapter: buildMockAgentAdapter(),
-      dbPath: ctx.dbPath,
+      ...buildTestStoreOptions(ctx.dbPath),
       statusPath: ctx.statusPath,
       listen: { host: '127.0.0.1', port: 0, tokenFile: ctx.tokenFile },
     }),
@@ -1140,7 +1141,7 @@ test('it logs no listener start when the TCP listener cannot bind', async () => 
     build: 'atc/test-build',
     targets: buildStubTargets([LOCAL_TARGET], { spawned: [] }),
     adapter: buildMockAgentAdapter(),
-    dbPath: ctx.dbPath,
+    ...buildTestStoreOptions(ctx.dbPath),
     statusPath: ctx.statusPath,
     listen: { host: '127.0.0.1', port: held.port, tokenFile: ctx.tokenFile },
     log: (line) => {
@@ -1466,7 +1467,7 @@ test('it refuses a listener whose port another socket holds', () => {
       build: 'atc/test-build',
       targets: buildStubTargets([LOCAL_TARGET], { spawned: [] }),
       adapter: buildMockAgentAdapter(),
-      dbPath: ctx.dbPath,
+      ...buildTestStoreOptions(ctx.dbPath),
       statusPath: ctx.statusPath,
       listen: { host: '127.0.0.1', port: held.port, tokenFile: ctx.tokenFile },
     }),
@@ -1493,7 +1494,7 @@ test('it releases the daemon lock and leaves no socket or record behind when the
     build: 'atc/test-build',
     targets: buildStubTargets([LOCAL_TARGET], { spawned: [] }),
     adapter: buildMockAgentAdapter(),
-    dbPath: ctx.dbPath,
+    ...buildTestStoreOptions(ctx.dbPath),
     statusPath: ctx.statusPath,
     listen: { host: '127.0.0.1', port: held.port, tokenFile: ctx.tokenFile },
   });

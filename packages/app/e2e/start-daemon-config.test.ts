@@ -9,8 +9,8 @@ import { createStubClaude } from '@atc/harness-claude/test-utils/create-stub-cla
 import { createStubCodex } from '@atc/harness-codex/test-utils/create-stub-codex';
 import { createStubGrok } from '@atc/harness-grok/test-utils/create-stub-grok';
 import { startDaemonProcess } from '@atc/lifecycle/test-utils/start-daemon-process';
-import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -317,7 +317,7 @@ test('it restores the stored fleet by itself when the config leaves restoreFleet
   writeFileSync(join(ctx.home, 'fake-claude-own-id'), '');
   mkdirSync(ctx.paths.stateDir, { recursive: true });
 
-  const seed = await createStateStore(ctx.paths.dbFile);
+  const seed = await openTestStateStore(ctx.paths.dbFile);
 
   registerTestCleanup(() => seed.stop());
 
@@ -381,7 +381,7 @@ test('it starts with an empty fleet beside a fleet.json and no state database', 
   // The daemon opens its store before it answers the hello.
   await client.sendHello('atc/test');
 
-  const store = await createStateStore(ctx.paths.dbFile);
+  const store = await openTestStateStore(ctx.paths.dbFile);
 
   registerTestCleanup(() => store.stop());
 

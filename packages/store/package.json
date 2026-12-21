@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./open": "./src/open/index.ts",
     "./sqlite": "./src/sqlite/index.ts",
     "./test-utils/*": "./src/test-utils/*.ts"
   },

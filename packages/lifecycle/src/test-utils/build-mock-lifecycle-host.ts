@@ -25,6 +25,7 @@ export function buildMockLifecycleHost(
           aborted: false,
         }),
       openDaemon: tryOpenDaemon,
+      readStoredFleetFile: () => null,
     },
     overrides,
   );

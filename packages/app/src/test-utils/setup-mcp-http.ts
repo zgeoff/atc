@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { resolvePaths } from '@atc/config';
 import { startDaemon } from '@atc/daemon';
 import type { DaemonHandle } from '@atc/daemon';
+import { buildTestStoreOptions } from '@atc/daemon/test-utils/build-test-store-options';
 import { createFleetRouter } from '@atc/fleet-api';
 import { createTransportCaller, openATCAuthAdmin, startMCPHTTPServer } from '@atc/mcp';
 import { buildStubAuthenticator } from '@atc/mcp/test-utils/build-stub-authenticator';
@@ -56,8 +57,7 @@ export async function setupMCPHTTP(options: MCPHTTPSetupOptions = {}) {
       targets: [buildLocalTarget()],
       legacyBrokerPlaceholders: [],
       adapter: buildMockAgentAdapter(),
-      dbPath: stateDBPath,
-      dbSyncs: 'never',
+      ...buildTestStoreOptions(stateDBPath),
       statusPath: join(temporaryDirectory.path, 'status.json'),
       principals,
     });

@@ -3,9 +3,9 @@ import type { LifecycleHost } from '@atc/lifecycle';
 import type { TUIHost } from '@atc/tui';
 import { loadShippedConfig } from '../plugins/load-shipped-config';
 import { createRemoteDaemonEntry } from '../remote-daemon/create-remote-daemon-entry';
-import { openListingCache } from './open-listing-cache';
+import type { OpenListingCache } from './types';
 
-export function createTUIHost(host: LifecycleHost): TUIHost {
+export function createTUIHost(host: LifecycleHost, openListingCache: OpenListingCache): TUIHost {
   const config = loadShippedConfig();
 
   return {
@@ -18,7 +18,9 @@ export function createTUIHost(host: LifecycleHost): TUIHost {
         restartDaemon: (socketPath) => restartDaemonAtSocket(host, socketPath),
         listingCache: openListingCache(host.paths.listingCacheFile),
       },
-      ...[...config.daemons.values()].map((daemon) => createRemoteDaemonEntry(host, daemon)),
+      ...[...config.daemons.values()].map((daemon) =>
+        createRemoteDaemonEntry(host, daemon, openListingCache),
+      ),
     ],
   };
 }
