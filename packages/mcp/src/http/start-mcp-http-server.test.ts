@@ -7,6 +7,7 @@ import { startTestDaemon } from '@atc/daemon/test-utils/start-test-daemon';
 import { createFleetRouter } from '@atc/fleet-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { createDaemonClient } from '@atc/protocol/client';
+import { spawnNamedSession } from '@atc/protocol/test-utils/spawn-named-session';
 import { LOCAL_FLEET_CONTRACT } from '@atcx/contract';
 import { systemClock } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
@@ -36,7 +37,17 @@ import { startMCPHTTPServer } from './start-mcp-http-server';
 async function setupTest() {
   const daemon = await startTestDaemon({
     prefix: 'atc-mcp-http-',
-    options: () => ({ adapter: buildMockAgentAdapter() }),
+    options: () => ({
+      adapter: buildMockAgentAdapter({
+        planHookEvents: (hook) => ({
+          events: [
+            hook.event === 'Notification'
+              ? { kind: 'done', result: 'all green' }
+              : { kind: 'heartbeat' },
+          ],
+        }),
+      }),
+    }),
   });
 
   const dbPath = join(daemon.directory, 'mcp-auth.db');
@@ -4466,6 +4477,14 @@ test('it refuses a waiting call whose own grant is revoked mid-call while anothe
 
   await ctx.admin.grants.revoke(firstGrant.grantID);
 
+  const id = await spawnNamedSession(
+    (method, params) => ctx.daemon.client.sendRequest(method, params),
+    'one',
+    ctx.directory,
+  );
+
+  await ctx.daemon.sendHookLines({ atcId: id, event: 'Notification', payload: {} });
+
   const revoked = await waiting;
 
   const live = await sendModernMCPRequest(ctx.url, second.accessToken, 'tools/call', {
@@ -4478,6 +4497,9 @@ test('it refuses a waiting call whose own grant is revoked mid-call while anothe
       status: 200,
       body: { result: { isError: true, structuredContent: { code: 'insufficient_scope' } } },
     },
-    { status: 200, body: { result: { structuredContent: { events: [], more: false } } } },
+    {
+      status: 200,
+      body: { result: { structuredContent: { events: [{ kind: 'done', name: 'one' }] } } },
+    },
   ]);
 });
