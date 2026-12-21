@@ -239,9 +239,7 @@ export async function createStateStore(
   onQuery?: (query: CompiledQuery) => void,
   options: StateStoreOptions = {},
 ): Promise<StateStore> {
-  // The state database syncs at checkpoints: a power cut can lose its last commits, a crash of the
-  // daemon loses none.
-  const sqlite = openSQLite(dbPath, { syncs: options.syncs ?? 'checkpoints' });
+  const sqlite = openSQLite(dbPath, options);
 
   const db = new Kysely<StateStoreSchema>({
     dialect: buildSQLiteDialect(sqlite),

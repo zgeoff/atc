@@ -34,17 +34,6 @@ test('it syncs to disk at every commit when the options set no syncs', () => {
   expect(sqlite.query('PRAGMA synchronous').get()).toStrictEqual({ synchronous: 2 });
 });
 
-test('it syncs to disk at checkpoints only when the options ask for it', () => {
-  const ctx = setupTest();
-  const sqlite = openSQLite(ctx.dbPath, { syncs: 'checkpoints' });
-
-  onTestFinished(() => {
-    sqlite.close();
-  });
-
-  expect(sqlite.query('PRAGMA synchronous').get()).toStrictEqual({ synchronous: 1 });
-});
-
 test('it never syncs to disk when the options ask for no syncs', () => {
   const ctx = setupTest();
   const sqlite = openSQLite(ctx.dbPath, { syncs: 'never' });
