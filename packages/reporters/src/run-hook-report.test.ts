@@ -42,7 +42,7 @@ test('it forwards a Claude SessionStart envelope as SessionStart', async () => {
   });
 });
 
-test('it waits past 2 s for the daemon to close a session start report', async () => {
+test('it waits past the report timeout for the daemon to close a session start report', async () => {
   const temporaryDirectory = createTempDir('atc-hook-report-held-');
   const sock = join(temporaryDirectory.path, 'reporter.sock');
   const order: string[] = [];
@@ -55,7 +55,7 @@ test('it waits past 2 s for the daemon to close a session start report', async (
         setTimeout(() => {
           order.push('closed by the daemon');
           socket.end();
-        }, 2500);
+        }, 300);
       },
       end() {},
     },
@@ -70,6 +70,7 @@ test('it waits past 2 s for the daemon to close a session start report', async (
 
   await runHookReport('', {
     readStdin: () => Promise.resolve(JSON.stringify({ hook_event_name: 'SessionStart' })),
+    reportTimeoutMs: 50,
     exit: (code) => {
       order.push(`exited ${String(code)}`);
     },

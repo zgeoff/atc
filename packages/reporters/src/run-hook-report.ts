@@ -5,6 +5,9 @@ import { sendReport } from './send-report';
 interface HookReportIO {
   readonly readStdin: () => Promise<string>;
   readonly exit: (code: number) => void;
+
+  // How long a report other than a session start waits for the daemon; tests pass a short one.
+  readonly reportTimeoutMs?: number;
 }
 
 const PROCESS_IO: HookReportIO = {
@@ -47,7 +50,11 @@ export async function runHookReport(agent: string, io: HookReportIO = PROCESS_IO
     const event = typeof rawName === 'string' ? normalizeHookEventName(rawName) : rawName;
     const line = `${JSON.stringify({ atcId, ...(agent === '' ? {} : { agent }), event, payload })}\n`;
     const isStart = event === SESSION_START_EVENT;
-    const timeoutMs = isStart ? SESSION_START_REPORT_TIMEOUT_MS : REPORT_TIMEOUT_MS;
+
+    const timeoutMs = isStart
+      ? SESSION_START_REPORT_TIMEOUT_MS
+      : (io.reportTimeoutMs ?? REPORT_TIMEOUT_MS);
+
     const end = isStart ? 'wait' : 'close';
 
     await sendReport(sock, line, timeoutMs, end);
