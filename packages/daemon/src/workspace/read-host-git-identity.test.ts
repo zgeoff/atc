@@ -121,6 +121,16 @@ test('it takes the last value of a name the global git config sets twice', async
   expect(identity).toStrictEqual({ name: 'Ada Lovelace', email: 'ada@example.com' });
 });
 
+test('it resolves to null when a later bare name line clears the name', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.config, '[user]\n\tname = Ada Lovelace\n\temail = ada@example.com\n\tname\n');
+
+  const identity = await readHostGitIdentity();
+
+  expect(identity).toBeNull();
+});
+
 test.each([
   ['an empty listing', ''],
   ['a listing with only a name', 'user.name\nAda\0'],

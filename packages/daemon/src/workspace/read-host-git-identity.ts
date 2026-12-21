@@ -48,7 +48,10 @@ export function pickGitIdentity(listed: string): GitIdentity | null {
   for (const entry of listed.split('\0')) {
     const split = entry.indexOf('\n');
 
-    if (split !== -1) {
+    // A key with no value, such as a bare `name` line, comes with no newline and clears the key.
+    if (split === -1) {
+      values.set(entry, '');
+    } else {
       values.set(entry.slice(0, split), entry.slice(split + 1).trim());
     }
   }
