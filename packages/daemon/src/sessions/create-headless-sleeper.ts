@@ -15,18 +15,31 @@ interface HeadlessSleeperDeps {
 
   // True while no terminal, readying or headless turn, running or queued, is on the host.
   readonly isHostIdle: (hostKey: SessionID, target: string) => boolean;
+
+  // True when the session lost its process without seeing it exit, so it may still run.
+  readonly hasUnconfirmedEnd: (id: SessionID) => boolean;
 }
+
+// A turn's end sleeps the host only when every process on it was seen to exit. A stop sleeps it
+// whatever ran there, since the stop asked for every process on it to end.
+export type SleepCause = 'turn-end' | 'stop';
 
 export interface HeadlessSleeper {
   // Puts the host of a headless session to sleep when nothing runs or waits on it. A host that
-  // cannot sleep, one asleep already, and a refused sleep each leave the session as it is.
-  readonly trySleep: (session: Session) => Promise<void>;
+  // cannot sleep and a refused sleep each leave the session as it is.
+  readonly trySleep: (session: Session, cause: SleepCause) => Promise<void>;
 }
 
 export function createHeadlessSleeper(deps: HeadlessSleeperDeps): HeadlessSleeper {
   const registry = deps.registry;
 
   const sleeping = new Set<string>();
+
+  const hasUnconfirmedEndOnHost = (hostKey: SessionID, target: string): boolean =>
+    registry.sessions.some(
+      (other) =>
+        other.hostKey === hostKey && other.target === target && deps.hasUnconfirmedEnd(other.id),
+    );
 
   const markAsleep = (session: Session, hostKey: SessionID, target: string): void => {
     const provider = registry.findProvider(session);
@@ -48,7 +61,7 @@ export function createHeadlessSleeper(deps: HeadlessSleeperDeps): HeadlessSleepe
   };
 
   return {
-    trySleep: async (session) => {
+    trySleep: async (session, cause) => {
       const provider = registry.findProvider(session);
       const hostKey = session.hostKey;
       const target = session.target;
@@ -60,8 +73,8 @@ export function createHeadlessSleeper(deps: HeadlessSleeperDeps): HeadlessSleepe
         !registry.hasHostLifecycle(target) ||
         !isHeadlessSession(session) ||
         !registry.sessions.includes(session) ||
-        session.vm === 'asleep' ||
         sleeping.has(key) ||
+        (cause === 'turn-end' && hasUnconfirmedEndOnHost(hostKey, target)) ||
         !deps.isHostIdle(hostKey, target)
       ) {
         return;
@@ -73,7 +86,7 @@ export function createHeadlessSleeper(deps: HeadlessSleeperDeps): HeadlessSleepe
         await provider.suspendHost(hostKey, () => deps.isHostIdle(hostKey, target));
       } catch (error) {
         deps.callbacks.log(
-          `atc could not put the host of session ${hostKey} to sleep after a headless turn (${error instanceof Error ? error.message : String(error)})`,
+          `atc could not put the host of session ${hostKey} to sleep after its headless ${cause === 'stop' ? 'stop' : 'turn'} (${error instanceof Error ? error.message : String(error)})`,
         );
 
         return;

@@ -21,7 +21,7 @@ import { buildMockSessionDescriptor } from '@atc/protocol/test-utils/build-mock-
 import { SESSION_DESCRIPTOR_SCHEMA } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { checkSessionImp } from '@impz/client/identity';
-import { startTestImpd } from '@impz/testing';
+import { TEST_TOKEN, startTestImpd } from '@impz/testing';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -2024,7 +2024,7 @@ test("it kills a turn's process that ignores SIGTERM once the grace period passe
   const turn = provider.startProcess({
     host: 's1',
     bin: 'sh',
-    args: ['-c', 'trap "" TERM; echo ready; while :; do sleep 0.05; done'],
+    args: ['-c', 'trap "echo term" TERM; echo ready; while :; do sleep 0.05; echo tick; done'],
     cwd: ctx.directory,
     env: {},
     withheldEnv: [],
@@ -2038,10 +2038,14 @@ test("it kills a turn's process that ignores SIGTERM once the grace period passe
   });
 
   await waitFor(() => {
-    expect(lines).toStrictEqual(['ready']);
+    expect(lines).toContain('ready');
   });
 
   turn.kill();
+
+  await waitFor(() => {
+    expect(lines.slice(lines.indexOf('term'))).toContain('tick');
+  });
 
   const stillRunning = await Promise.race([turn.exited, Promise.resolve('running')]);
 
@@ -3356,4 +3360,86 @@ test('it reconnects on the steady delay and the window that its options give', a
 
   expect(exits).toHaveLength(1);
   expect(clock.delays).toStrictEqual([10, 20, 20]);
+});
+
+test("it releases atc's lease and sleeps the imp on impd when asked to sleep a host", async () => {
+  const impd = await startTestImpd();
+
+  onTestFinished(impd.stop);
+
+  await impd.seedImage('base');
+
+  const directory = createTempDir('atc-imp-provider-').path;
+
+  const provider = createImpProvider(
+    createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN }),
+    { guestDir: join(directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await impd.client.imps.create({ name: 'atc-s1', image: 'base' });
+
+  // The test impd runs no command, so the readying stops at the guest step, after it names
+  // atc's lease; the lease a running turn holds is then taken directly.
+  await Promise.allSettled([
+    provider.prepareHost({ host: 's1', daemonID: 'd1', installATC: false }),
+  ]);
+
+  await impd.client.leases.acquire({ name: 'atc-s1', label: 'atc-d1', ttlSeconds: 60 });
+  await provider.suspendHost('s1', () => true);
+
+  const imp = await impd.client.imps.get({ name: 'atc-s1' });
+
+  expect({ state: imp.state, leases: imp.leases?.leases ?? [] }).toStrictEqual({
+    state: 'sleeping',
+    leases: [],
+  });
+});
+
+test("it refuses a sleep on impd while another lease stands, and takes atc's lease back", async () => {
+  const impd = await startTestImpd();
+
+  onTestFinished(impd.stop);
+
+  await impd.seedImage('base');
+
+  const directory = createTempDir('atc-imp-provider-').path;
+
+  const provider = createImpProvider(
+    createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN }),
+    { guestDir: join(directory, 'g') },
+    { atcBinary: null, version: '1.0.0' },
+  );
+
+  registerTestCleanup(() => {
+    provider.dispose();
+  });
+
+  await impd.client.imps.create({ name: 'atc-s1', image: 'base' });
+
+  // The test impd runs no command, so the readying stops at the guest step, after it names
+  // atc's lease; the lease a running turn holds is then taken directly.
+  await Promise.allSettled([
+    provider.prepareHost({ host: 's1', daemonID: 'd1', installATC: false }),
+  ]);
+
+  await impd.client.leases.acquire({ name: 'atc-s1', label: 'atc-d1', ttlSeconds: 60 });
+  await impd.client.leases.acquire({ name: 'atc-s1', label: 'build', ttlSeconds: 60 });
+
+  const suspend = provider.suspendHost('s1', () => true);
+
+  await Promise.allSettled([suspend]);
+
+  const imp = await impd.client.imps.get({ name: 'atc-s1' });
+
+  expect(suspend).rejects.toMatchObject({ code: 'host_leased' });
+
+  expect({
+    state: imp.state,
+    labels: (imp.leases?.leases ?? []).map((lease) => lease.owner.label).toSorted(),
+  }).toStrictEqual({ state: 'running', labels: ['atc-d1', 'build'] });
 });

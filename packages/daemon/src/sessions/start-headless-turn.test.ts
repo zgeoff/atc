@@ -2753,10 +2753,13 @@ test('it keeps the host awake while another turn of the session is queued', asyn
   second.exit(0);
 
   await waitFor(() => {
-    expect(ctx.sleeps).toHaveLength(1);
+    expect(ctx.readLifecycle(session.id)?.vm).toBe('asleep');
   });
 
-  expect(whileQueued).toStrictEqual({ sleeps: [], vm: 'awake' });
+  expect({ whileQueued, sleeps: ctx.sleeps }).toStrictEqual({
+    whileQueued: { sleeps: [], vm: 'awake' },
+    sleeps: [session.hostKey],
+  });
 });
 
 test('it keeps the host awake while a sub-session turn runs on it, and sleeps it after the last turn', async () => {
@@ -2960,4 +2963,105 @@ test('it never puts the host to sleep for a target that cannot sleep', async () 
   await ctx.manager.kill(session.id, true);
 
   expect(ctx.remoteSleeps).toStrictEqual([]);
+});
+
+test('it keeps the host awake on a later turn-end sleep while a lost turn may still run there', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-worker'),
+    target: 'sleeper',
+    mode: 'headless',
+  });
+
+  ctx.startTurn(session.id, 'keep going');
+
+  const turn = await ctx.headless.waitForTurn(0);
+
+  turn.lose();
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledOnce();
+  });
+
+  await ctx.manager.sleepHeadlessHost(session);
+
+  expect({ sleeps: ctx.sleeps, vm: ctx.readLifecycle(session.id)?.vm }).toStrictEqual({
+    sleeps: [],
+    vm: 'awake',
+  });
+});
+
+test('it puts the host to sleep when a session whose turn was lost is stopped', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-worker'),
+    target: 'sleeper',
+    mode: 'headless',
+  });
+
+  ctx.startTurn(session.id, 'keep going');
+
+  const turn = await ctx.headless.waitForTurn(0);
+
+  turn.lose();
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledOnce();
+  });
+
+  const outcome = await ctx.manager.kill(session.id, true);
+
+  expect({ outcome, sleeps: ctx.sleeps, vm: ctx.readLifecycle(session.id)?.vm }).toStrictEqual({
+    outcome: 'stopped',
+    sleeps: [session.hostKey],
+    vm: 'asleep',
+  });
+});
+
+test('it leaves the other sessions on a host as they read when a host read reports one awake', async () => {
+  const ctx = await setupTest();
+
+  const parent = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'parent',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-parent'),
+    target: 'sleeper',
+    mode: 'headless',
+  });
+
+  const child = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'child',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-child'),
+    target: 'sleeper',
+    mode: 'headless',
+    parent: parent.id,
+  });
+
+  await ctx.manager.kill(child.id, true);
+
+  ctx.manager.updateHeadlessLifecycle(parent.id, { vm: 'awake' });
+
+  expect({
+    parent: ctx.readLifecycle(parent.id)?.vm,
+    child: ctx.readLifecycle(child.id)?.vm,
+  }).toStrictEqual({ parent: 'awake', child: 'asleep' });
 });

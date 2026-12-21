@@ -191,7 +191,8 @@ export interface SessionManager {
 
   readonly updateHeadlessLifecycle: (id: SessionID, changes: HeadlessLifecycleChanges) => void;
 
-  // Puts the host of a headless session to sleep once no turn, terminal or readying is on it.
+  // Puts the host of a headless session to sleep once no turn, terminal or readying is on it, and
+  // no process on it was lost without an exit.
   readonly sleepHeadlessHost: (session: Session) => Promise<void>;
 
   readonly updateAgentSession: (id: SessionID, agentSessionID: AgentSessionID) => void;
@@ -306,6 +307,7 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
     fleet,
     callbacks,
     isHostIdle: (hostKey, target) => harnesses.isHostIdle(hostKey, target),
+    hasUnconfirmedEnd: (id) => harnesses.unconfirmedEnds.has(id),
   });
 
   const killer = createSessionKiller({
@@ -522,7 +524,7 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
 
     kill: (id, stopOnly = false) => killer.kill(id, stopOnly),
 
-    sleepHeadlessHost: (session) => sleeper.trySleep(session),
+    sleepHeadlessHost: (session) => sleeper.trySleep(session, 'turn-end'),
 
     forget: (id) => killer.forget(id),
 

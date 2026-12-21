@@ -153,12 +153,10 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     options.onEnded();
 
     // The sleep waits a microtask, so the session's next queued turn starts first and keeps the
-    // host awake. A lost process may still run, so its host stays awake.
-    if (exit.endConfirmed !== false) {
-      queueMicrotask(() => {
-        void options.manager.sleepHeadlessHost(session);
-      });
-    }
+    // host awake.
+    queueMicrotask(() => {
+      void options.manager.sleepHeadlessHost(session);
+    });
 
     finished.resolve();
   };
@@ -390,7 +388,10 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       turnHost = await options.manager.setupTurnHost(session);
 
       if (options.manager.hasHostLifecycle(session.target)) {
-        options.manager.updateHeadlessLifecycle(options.sessionID, { vm: 'awake' });
+        options.manager.updateHeadlessLifecycle(options.sessionID, {
+          vm: 'awake',
+          wakesHost: true,
+        });
       }
 
       directory = turnHost.guest.directory;

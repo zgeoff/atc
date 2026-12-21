@@ -19,6 +19,10 @@ export interface HeadlessLifecycleChanges {
   readonly turnRunning?: boolean;
   readonly vm?: SessionLifecycle['vm'];
 
+  // True when a turn readied the host just now, so every session on it is awake. A host read may
+  // have started before a sleep, so its result leaves the other sessions as they read.
+  readonly wakesHost?: true;
+
   // False when the provider lost the turn's process rather than saw it exit.
   readonly endConfirmed?: boolean;
 
@@ -54,7 +58,7 @@ export function updateHeadlessLifecycle(
   session.turnRunning = turnRunning;
   session.vm = vm;
 
-  if (changes.vm === 'awake') {
+  if (changes.wakesHost === true) {
     wakeSiblings(deps, session);
   }
 

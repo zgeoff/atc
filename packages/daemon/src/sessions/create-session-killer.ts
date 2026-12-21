@@ -241,7 +241,7 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
 
         // A host with a turn still running sleeps once that turn's process exits.
         for (const stopped of [session, ...children]) {
-          await deps.sleeper.trySleep(stopped);
+          await deps.sleeper.trySleep(stopped, 'stop');
         }
       } else {
         if (registry.findProvider(session)?.capabilities.destroy === true) {
