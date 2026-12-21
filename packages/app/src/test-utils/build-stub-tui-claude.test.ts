@@ -16,7 +16,7 @@ function setupTest(agentSessionIDs: 'shared' | 'per-session' = 'shared') {
   const bin = writeStubProgram(
     temporaryDirectory.path,
     'claude',
-    buildStubTUIClaude(readSourceEntry('atc'), agentSessionIDs),
+    buildStubTUIClaude(readSourceEntry('atc'), agentSessionIDs, 0.01),
   );
 
   return { directory: temporaryDirectory.path, bin, lines: reporter.lines };
@@ -292,7 +292,11 @@ test('it reports through the CLI entry it is given, with none in the environment
 
   updateEnv('ATC_CLI_ENTRY', undefined);
 
-  const bin = writeStubProgram(ctx.directory, 'given-entry', buildStubTUIClaude(entry));
+  const bin = writeStubProgram(
+    ctx.directory,
+    'given-entry',
+    buildStubTUIClaude(entry, 'shared', 0.01),
+  );
 
   const subprocess = Bun.spawn([bin], {
     env: {
@@ -330,7 +334,7 @@ test('it runs the message tap for its session when the tap file exists', async (
 
   writeFileSync(join(ctx.directory, 'fake-claude-tap'), '');
 
-  const bin = writeStubProgram(ctx.directory, 'tapped', buildStubTUIClaude(entry));
+  const bin = writeStubProgram(ctx.directory, 'tapped', buildStubTUIClaude(entry, 'shared', 0.01));
 
   const subprocess = Bun.spawn([bin], {
     env: { HOME: ctx.directory, PATH: '/usr/bin:/bin', ATC_SESSION_ID: 's-tap' },
@@ -360,7 +364,11 @@ test('it runs no message tap without the tap file', async () => {
     `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(calls)}, process.argv.slice(2).join(' ') + '\\n');\n`,
   );
 
-  const bin = writeStubProgram(ctx.directory, 'untapped', buildStubTUIClaude(entry));
+  const bin = writeStubProgram(
+    ctx.directory,
+    'untapped',
+    buildStubTUIClaude(entry, 'shared', 0.01),
+  );
 
   const subprocess = Bun.spawn([bin], {
     env: { HOME: ctx.directory, PATH: '/usr/bin:/bin', ATC_SESSION_ID: 's-tap' },
