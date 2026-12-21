@@ -1,17 +1,31 @@
+import { redactURLCredentials } from './redact-url-credentials';
 import { runGit } from './run-git';
 
 type URLCredentialFinding =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly code: 'credential_in_url'; readonly message: string };
+  | { readonly ok: true; readonly expanded: string }
+  | {
+      readonly ok: false;
+      readonly code: 'credential_in_url' | 'invalid_git_url';
+      readonly message: string;
+    };
 
 export async function checkURLCredentials(url: string, cwd: string): Promise<URLCredentialFinding> {
   // git prints the URL as it would fetch it, with every rewrite applied.
   const expanded = await runGit(['ls-remote', '--get-url', url], { cwd });
 
-  const fetched = expanded.exitCode === 0 ? expanded.stdout.trim() : url;
+  // A URL git can't expand may hide a rewrite that adds a credential, so it is refused unchecked.
+  if (expanded.exitCode !== 0) {
+    return {
+      ok: false,
+      code: 'invalid_git_url',
+      message: `git could not expand the repository URL to check it for a credential: ${redactURLCredentials(expanded.stderr.trim())}`,
+    };
+  }
+
+  const fetched = expanded.stdout.trim();
 
   if (!hasURLCredential(fetched)) {
-    return { ok: true };
+    return { ok: true, expanded: fetched };
   }
 
   return {
