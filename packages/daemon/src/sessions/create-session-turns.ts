@@ -7,7 +7,7 @@ import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
 
 interface SessionTurnsDeps {
-  readonly manager: Pick<SessionManager, 'sessions' | 'log'>;
+  readonly manager: Pick<SessionManager, 'sessions' | 'log' | 'sleepHeadlessHost'>;
   readonly store: Pick<StateStore, 'addTurn'>;
   readonly findRuntime: (sessionID: SessionID) => SessionRuntime | undefined;
 
@@ -98,6 +98,12 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
         manager.log(`atc could not start turn ${next.number} of session ${sessionID}`);
 
         endTurn(sessionID, next.number, UNSTARTED_END);
+
+        const unstarted = manager.sessions.find((x) => x.id === sessionID);
+
+        if (unstarted !== undefined) {
+          void manager.sleepHeadlessHost(unstarted);
+        }
       }
     }
   };

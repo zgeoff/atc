@@ -1,0 +1,87 @@
+import type { SessionID } from '@atcx/contract';
+import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
+import type { SessionRegistry } from './create-session-registry';
+import { isHeadlessSession } from './is-headless-session';
+import type { Session } from './session';
+import type { SessionCallbacks } from './session-callbacks';
+
+interface HeadlessSleeperDeps {
+  readonly registry: Pick<SessionRegistry, 'sessions' | 'findProvider' | 'hasHostLifecycle'>;
+  readonly fleet: Pick<SessionFleetWriter, 'emitChange'>;
+  readonly callbacks: Pick<SessionCallbacks, 'onEvent' | 'log'>;
+
+  // True while no terminal, readying or headless turn, running or queued, is on the host.
+  readonly isHostIdle: (hostKey: SessionID, target: string) => boolean;
+}
+
+export interface HeadlessSleeper {
+  // Puts the host of a headless session to sleep when nothing runs or waits on it. A host that
+  // cannot sleep, one asleep already, and a refused sleep each leave the session as it is.
+  readonly trySleep: (session: Session) => Promise<void>;
+}
+
+export function createHeadlessSleeper(deps: HeadlessSleeperDeps): HeadlessSleeper {
+  const registry = deps.registry;
+
+  const sleeping = new Set<string>();
+
+  const markAsleep = (session: Session, hostKey: SessionID, target: string): void => {
+    const provider = registry.findProvider(session);
+
+    for (const onHost of registry.sessions) {
+      if (
+        onHost.hostKey === hostKey &&
+        onHost.target === target &&
+        registry.findProvider(onHost) === provider &&
+        onHost.vm !== 'asleep'
+      ) {
+        onHost.vm = 'asleep';
+
+        deps.callbacks.onEvent('state', onHost);
+      }
+    }
+
+    deps.fleet.emitChange();
+  };
+
+  return {
+    trySleep: async (session) => {
+      const provider = registry.findProvider(session);
+      const hostKey = session.hostKey;
+      const target = session.target;
+      const key = `${target}/${hostKey}`;
+
+      if (
+        provider === null ||
+        !provider.capabilities.suspend ||
+        !registry.hasHostLifecycle(target) ||
+        !isHeadlessSession(session) ||
+        !registry.sessions.includes(session) ||
+        session.vm === 'asleep' ||
+        sleeping.has(key) ||
+        !deps.isHostIdle(hostKey, target)
+      ) {
+        return;
+      }
+
+      sleeping.add(key);
+
+      try {
+        await provider.suspendHost(hostKey, () => deps.isHostIdle(hostKey, target));
+      } catch (error) {
+        deps.callbacks.log(
+          `atc could not put the host of session ${hostKey} to sleep after a headless turn (${error instanceof Error ? error.message : String(error)})`,
+        );
+
+        return;
+      } finally {
+        sleeping.delete(key);
+      }
+
+      // A turn that began while the sleep ran readies the host again, and reports it awake.
+      if (deps.isHostIdle(hostKey, target)) {
+        markAsleep(session, hostKey, target);
+      }
+    },
+  };
+}

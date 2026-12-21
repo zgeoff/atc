@@ -92,6 +92,11 @@ export interface SessionRuntime {
   readonly stopHeadlessRun: (laterTurns: LaterTurns) => Promise<void>;
 }
 
+// A turn that runs or waits to run keeps its session's host awake.
+export function hasActiveTurn(runtime: SessionRuntime | undefined): boolean {
+  return runtime !== undefined && (runtime.headlessRun !== null || runtime.queuedTurns.length > 0);
+}
+
 export function createSessionRuntime(): SessionRuntime {
   const runtime: SessionRuntime = {
     screen: null,

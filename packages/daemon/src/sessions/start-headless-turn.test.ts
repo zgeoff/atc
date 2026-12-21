@@ -89,10 +89,14 @@ async function setupTest() {
     transferArchive: writeFiles,
   });
 
+  const sleepFailure: { error: Error | null } = { error: null };
+
   const sleepingProvider = buildStubMemoryProvider({
     kind: 'sleeper',
     remote: true,
     capabilities: { suspend: true },
+    suspendHost: () =>
+      sleepFailure.error === null ? Promise.resolve() : Promise.reject(sleepFailure.error),
     guest: { directory: join(temporaryDirectory.path, 'sleeper-guest'), atc: null },
     runCommand: runLocalCommand,
     startProcess: headless.startProcess,
@@ -101,6 +105,13 @@ async function setupTest() {
 
   const manager = createSessionManager({
     legacyBrokerPlaceholders: [],
+    hasActiveTurn: (id) => {
+      const runtime = runtimes.get(id);
+
+      return (
+        runtime !== undefined && (runtime.headlessRun !== null || runtime.queuedTurns.length > 0)
+      );
+    },
     fallback: null,
     store,
     statusPath: join(temporaryDirectory.path, 'status.json'),
@@ -198,6 +209,11 @@ async function setupTest() {
     logged: recorder.lines,
     fileWrites: localProvider.transfers,
     remoteFileWrites: remoteProvider.transfers,
+    sleeps: sleepingProvider.suspended,
+    remoteSleeps: remoteProvider.suspended,
+    failSleeps: (error: Error) => {
+      sleepFailure.error = error;
+    },
     holdFileWrites: () => {
       const held = Promise.withResolvers<void>();
 
@@ -2661,4 +2677,244 @@ test("it writes only the turn plan's files to a remote host before each turn, an
   ).toStrictEqual([
     { directory: join(ctx.directory, 'guest', 'sessions', session.id), host: session.hostKey },
   ]);
+});
+
+test('it puts the host of a headless session to sleep once its turn ends, and reports it asleep', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    target: 'sleeper',
+    mode: 'headless',
+  });
+
+  ctx.startTurn(session.id, 'keep going');
+
+  const turn = await ctx.headless.waitForTurn(0);
+
+  turn.writeReading({
+    kind: 'end',
+    end: { kind: 'result', result: 'done', output: null, usage: buildMockTurnUsage() },
+  });
+
+  turn.exit(0);
+
+  await waitFor(() => {
+    expect(ctx.readLifecycle(session.id)?.vm).toBe('asleep');
+  });
+
+  expect(ctx.sleeps).toStrictEqual([session.hostKey]);
+});
+
+test('it keeps the host awake while another turn of the session is queued', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    target: 'sleeper',
+    mode: 'headless',
+  });
+
+  ctx.startTurn(session.id, 'first');
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+
+  runtime.queuedTurns.push({ number: 2, prompt: 'second', isStored: true });
+
+  const turn = await ctx.headless.waitForTurn(0);
+
+  turn.exit(0);
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledOnce();
+  });
+
+  await Promise.resolve();
+
+  expect({ sleeps: ctx.sleeps, vm: ctx.readLifecycle(session.id)?.vm }).toStrictEqual({
+    sleeps: [],
+    vm: 'awake',
+  });
+});
+
+test('it keeps the host awake while a sub-session turn runs on it, and sleeps it after the last turn', async () => {
+  const ctx = await setupTest();
+
+  const parent = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'parent',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    target: 'sleeper',
+    mode: 'headless',
+  });
+
+  const child = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'child',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-2'),
+    target: 'sleeper',
+    mode: 'headless',
+    parent: parent.id,
+  });
+
+  ctx.startTurn(parent.id, 'first');
+  ctx.startTurn(child.id, 'second');
+
+  const first = await ctx.headless.waitForTurn(0);
+  const second = await ctx.headless.waitForTurn(1);
+
+  first.exit(0);
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledOnce();
+  });
+
+  await Promise.resolve();
+
+  const afterFirst = [...ctx.sleeps];
+
+  second.exit(0);
+
+  await waitFor(() => {
+    expect(ctx.sleeps).toHaveLength(1);
+  });
+
+  expect({ afterFirst, hostKey: child.hostKey === parent.hostKey }).toStrictEqual({
+    afterFirst: [],
+    hostKey: true,
+  });
+});
+
+test('it puts the host to sleep at once when an idle headless session is stopped', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    target: 'sleeper',
+    mode: 'headless',
+  });
+
+  const outcome = await ctx.manager.kill(session.id, true);
+
+  expect({ outcome, sleeps: ctx.sleeps, vm: ctx.readLifecycle(session.id)?.vm }).toStrictEqual({
+    outcome: 'stopped',
+    sleeps: [session.hostKey],
+    vm: 'asleep',
+  });
+});
+
+test("it ends a stopped headless session's running turn, and puts the host to sleep once the process exits", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    target: 'sleeper',
+    mode: 'headless',
+  });
+
+  ctx.headless.holdKilledExits();
+  ctx.startTurn(session.id, 'keep going');
+
+  const turn = await ctx.headless.waitForTurn(0);
+
+  await ctx.manager.kill(session.id, true);
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+  void runtime.stopHeadlessRun('start');
+  const whileRunning = [...ctx.sleeps];
+
+  turn.exit(null);
+
+  await waitFor(() => {
+    expect(ctx.sleeps).toHaveLength(1);
+  });
+
+  expect({ whileRunning, killed: turn.isKilled() }).toStrictEqual({
+    whileRunning: [],
+    killed: true,
+  });
+});
+
+test('it keeps the host awake and still reports the stop when the sleep fails', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    target: 'sleeper',
+    mode: 'headless',
+  });
+
+  ctx.failSleeps(new Error('another owner holds a lease'));
+
+  const outcome = await ctx.manager.kill(session.id, true);
+
+  expect({
+    outcome,
+    vm: ctx.readLifecycle(session.id)?.vm,
+    logged: ctx.logged.some((line) => line.includes('another owner holds a lease')),
+  }).toStrictEqual({ outcome: 'stopped', vm: 'awake', logged: true });
+});
+
+test('it never puts the host to sleep for a target that cannot sleep', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    target: 'box',
+    mode: 'headless',
+  });
+
+  ctx.startTurn(session.id, 'keep going');
+
+  const turn = await ctx.headless.waitForTurn(0);
+
+  turn.exit(0);
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledOnce();
+  });
+
+  await ctx.manager.kill(session.id, true);
+
+  expect(ctx.remoteSleeps).toStrictEqual([]);
 });

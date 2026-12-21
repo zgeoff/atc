@@ -34,6 +34,7 @@ import { applySessionState } from './apply-session-state';
 import { collectSessionDescriptors } from './collect-session-descriptors';
 import { createHarnessFates } from './create-harness-fates';
 import type { HarnessFates } from './create-harness-fates';
+import { createHeadlessSleeper } from './create-headless-sleeper';
 import { createHostDirClaims } from './create-host-dir-claims';
 import type { HostDirClaims } from './create-host-dir-claims';
 import type { PublishedRecords } from './create-published-records';
@@ -190,6 +191,9 @@ export interface SessionManager {
 
   readonly updateHeadlessLifecycle: (id: SessionID, changes: HeadlessLifecycleChanges) => void;
 
+  // Puts the host of a headless session to sleep once no turn, terminal or readying is on it.
+  readonly sleepHeadlessHost: (session: Session) => Promise<void>;
+
   readonly updateAgentSession: (id: SessionID, agentSessionID: AgentSessionID) => void;
 
   readonly updateScope: (
@@ -238,6 +242,9 @@ interface CreateSessionManagerOptions {
   readonly targetErrors?: readonly TargetConfigError[] | undefined;
   readonly legacyBrokerPlaceholders: readonly string[];
   readonly events?: SessionManagerEvents | undefined;
+
+  // True while a headless turn of the session runs or waits to run, which keeps its host awake.
+  readonly hasActiveTurn?: ((id: SessionID) => boolean) | undefined;
 }
 
 export function createSessionManager(options: CreateSessionManagerOptions): SessionManager {
@@ -294,15 +301,24 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
   const claims = createHostDirClaims({ registry });
   const restarts = { stopRestart: (id: SessionID) => adopter.stopRestart(id) };
 
+  const sleeper = createHeadlessSleeper({
+    registry,
+    fleet,
+    callbacks,
+    isHostIdle: (hostKey, target) => harnesses.isHostIdle(hostKey, target),
+  });
+
   const killer = createSessionKiller({
     registry,
     fleet,
     callbacks,
     restarts,
+    sleeper,
     readExitWaitMs: () => rollback.failedSpawnExitWaitMs,
   });
 
-  const harnesses = createSessionHarnesses({ registry, fleet, killer, callbacks });
+  const harnessDeps = { registry, fleet, killer, callbacks, hasActiveTurn: options.hasActiveTurn };
+  const harnesses = createSessionHarnesses(harnessDeps);
   const rollback = createSpawnRollback({ registry, fleet, claims, harnesses, callbacks });
 
   const auth = createAuthSetup({
@@ -505,6 +521,8 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
     spawning: spawner.spawning,
 
     kill: (id, stopOnly = false) => killer.kill(id, stopOnly),
+
+    sleepHeadlessHost: (session) => sleeper.trySleep(session),
 
     forget: (id) => killer.forget(id),
 

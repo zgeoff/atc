@@ -151,6 +151,13 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     }
 
     options.onEnded();
+
+    // The sleep waits a microtask, so the session's next queued turn starts first and keeps the
+    // host awake.
+    queueMicrotask(() => {
+      void options.manager.sleepHeadlessHost(session);
+    });
+
     finished.resolve();
   };
 

@@ -4,6 +4,7 @@ import type { SessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
 import { applySessionState } from './apply-session-state';
+import type { HeadlessSleeper } from './create-headless-sleeper';
 import type { SessionRegistry } from './create-session-registry';
 import { isHeadlessSession } from './is-headless-session';
 import type { Session } from './session';
@@ -22,6 +23,8 @@ interface SessionKillerDeps {
   >;
 
   readonly restarts: { readonly stopRestart: (id: SessionID) => Promise<boolean> };
+
+  readonly sleeper: Pick<HeadlessSleeper, 'trySleep'>;
 
   readonly readExitWaitMs: () => number;
 }
@@ -234,6 +237,11 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
           if (registry.sessions.includes(child) && child.parent === id) {
             await tryStopHarness(child);
           }
+        }
+
+        // A host with a turn still running sleeps once that turn's process exits.
+        for (const stopped of [session, ...children]) {
+          await deps.sleeper.trySleep(stopped);
         }
       } else {
         if (registry.findProvider(session)?.capabilities.destroy === true) {

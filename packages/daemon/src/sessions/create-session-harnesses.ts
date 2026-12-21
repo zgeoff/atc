@@ -20,6 +20,9 @@ interface SessionHarnessesDeps {
   readonly fleet: Pick<SessionFleetWriter, 'emitChange' | 'tryWriteFleet'>;
   readonly killer: Pick<SessionKiller, 'updateSuspended'>;
   readonly callbacks: Pick<SessionCallbacks, 'onOutput' | 'onEvent' | 'onProcessEnded' | 'log'>;
+
+  // True while a headless turn of the session runs or waits to run.
+  readonly hasActiveTurn?: ((id: SessionID) => boolean) | undefined;
 }
 
 export interface SessionHarnesses {
@@ -82,11 +85,15 @@ export function createSessionHarnesses(deps: SessionHarnessesDeps): SessionHarne
   const fleet = deps.fleet;
   const killer = deps.killer;
   const callbacks = deps.callbacks;
+  const hasActiveTurn = deps.hasActiveTurn ?? (() => false);
 
   const isHostIdle = (hostKey: SessionID, target: string): boolean =>
     !readying.has(hostKey) &&
     !registry.sessions.some(
-      (other) => other.hostKey === hostKey && other.target === target && other.pty !== null,
+      (other) =>
+        other.hostKey === hostKey &&
+        other.target === target &&
+        (other.pty !== null || hasActiveTurn(other.id)),
     );
 
   const isAuthOutdated = (session: Session): boolean => {
