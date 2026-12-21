@@ -1249,6 +1249,18 @@ test('it runs a command with the guest home as HOME once the test gives one', as
   expect(Buffer.from(result.stdout).toString()).toBe(`${ctx.directory}\n`);
 });
 
+test("it runs a command with the test's own HOME while the test gives no guest home", async () => {
+  const ctx = setupTest();
+
+  await ctx.port.createImp({ name: 'imp-a' });
+
+  const result = await ctx.port.runCommand('imp-a', {
+    argv: ['/bin/sh', '-c', 'printf %s "$HOME"'],
+  });
+
+  expect(Buffer.from(result.stdout).toString()).toBe(String(process.env['HOME']));
+});
+
 test('it runs a command in an absolute working directory as it stands, so a `..` after a symlink leaves its target', async () => {
   const ctx = setupTest();
 
