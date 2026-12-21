@@ -20,8 +20,9 @@ interface HeadlessSleeperDeps {
   readonly hasUnconfirmedEnd: (id: SessionID) => boolean;
 }
 
-// A turn's end sleeps the host only when every process on it was seen to exit. A stop sleeps it
-// whatever ran there, since the stop asked for every process on it to end.
+// A turn's end sleeps the host only when every process on it was seen to exit. A stop of the
+// session that owns the host sleeps it whatever ran there, since the stop asked for every process
+// on it to end.
 export type SleepCause = 'turn-end' | 'stop';
 
 export interface HeadlessSleeper {
@@ -34,6 +35,10 @@ export function createHeadlessSleeper(deps: HeadlessSleeperDeps): HeadlessSleepe
   const registry = deps.registry;
 
   const sleeping = new Set<string>();
+
+  // Hosts where a turn's process was lost; a later turn's end does not show that it exited, so
+  // only a stop puts such a host to sleep.
+  const mayStillRun = new Set<string>();
 
   const hasUnconfirmedEndOnHost = (hostKey: SessionID, target: string): boolean =>
     registry.sessions.some(
@@ -67,6 +72,10 @@ export function createHeadlessSleeper(deps: HeadlessSleeperDeps): HeadlessSleepe
       const target = session.target;
       const key = `${target}/${hostKey}`;
 
+      if (cause === 'turn-end' && hasUnconfirmedEndOnHost(hostKey, target)) {
+        mayStillRun.add(key);
+      }
+
       if (
         provider === null ||
         registry.findExecutionRefusal(session, 'suspend') !== null ||
@@ -74,7 +83,7 @@ export function createHeadlessSleeper(deps: HeadlessSleeperDeps): HeadlessSleepe
         !isHeadlessSession(session) ||
         !registry.sessions.includes(session) ||
         sleeping.has(key) ||
-        (cause === 'turn-end' && hasUnconfirmedEndOnHost(hostKey, target)) ||
+        (cause === 'turn-end' && mayStillRun.has(key)) ||
         !deps.isHostIdle(hostKey, target)
       ) {
         return;
@@ -93,6 +102,8 @@ export function createHeadlessSleeper(deps: HeadlessSleeperDeps): HeadlessSleepe
       } finally {
         sleeping.delete(key);
       }
+
+      mayStillRun.delete(key);
 
       // A turn that began while the sleep ran readies the host again, and reports it awake.
       if (deps.isHostIdle(hostKey, target)) {

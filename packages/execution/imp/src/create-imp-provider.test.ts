@@ -2044,7 +2044,8 @@ test("it kills a turn's process that ignores SIGTERM once the grace period passe
   turn.kill();
 
   await waitFor(() => {
-    expect(lines.slice(lines.indexOf('term'))).toContain('tick');
+    expect(lines.slice(lines.indexOf('term') + 1)).toContain('tick');
+    expect(lines).toContain('term');
   });
 
   const stillRunning = await Promise.race([turn.exited, Promise.resolve('running')]);

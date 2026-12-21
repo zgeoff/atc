@@ -239,9 +239,20 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
           }
         }
 
-        // A host with a turn still running sleeps once that turn's process exits.
+        // A host with a turn still running sleeps once that turn's process exits. A sub-session
+        // on its parent's host leaves that host to the parent's own turns and stop.
+        const hosts = new Set<string>();
+
         for (const stopped of [session, ...children]) {
-          await deps.sleeper.trySleep(stopped, 'stop');
+          const host = `${stopped.target}/${stopped.hostKey}`;
+
+          if (!hosts.has(host)) {
+            hosts.add(host);
+
+            const cause = stopped.hostKey === stopped.id ? 'stop' : 'turn-end';
+
+            await deps.sleeper.trySleep(stopped, cause);
+          }
         }
       } else {
         if (registry.findProvider(session)?.capabilities.destroy === true) {

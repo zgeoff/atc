@@ -3065,3 +3065,120 @@ test('it leaves the other sessions on a host as they read when a host read repor
     child: ctx.readLifecycle(child.id)?.vm,
   }).toStrictEqual({ parent: 'awake', child: 'asleep' });
 });
+
+test("it keeps a shared host awake when a sub-session is stopped while its parent's lost turn may still run", async () => {
+  const ctx = await setupTest();
+
+  const parent = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'parent',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-parent'),
+    target: 'sleeper',
+    mode: 'headless',
+  });
+
+  const child = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'child',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-child'),
+    target: 'sleeper',
+    mode: 'headless',
+    parent: parent.id,
+  });
+
+  ctx.startTurn(parent.id, 'keep going');
+
+  const turn = await ctx.headless.waitForTurn(0);
+
+  turn.lose();
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledOnce();
+  });
+
+  await ctx.manager.kill(child.id, true);
+
+  expect({ sleeps: ctx.sleeps, vm: ctx.readLifecycle(parent.id)?.vm }).toStrictEqual({
+    sleeps: [],
+    vm: 'awake',
+  });
+});
+
+test("it keeps the host awake after a later turn's exit while an earlier lost turn may still run", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-worker'),
+    target: 'sleeper',
+    mode: 'headless',
+  });
+
+  ctx.startTurn(session.id, 'keep going');
+
+  const lost = await ctx.headless.waitForTurn(0);
+
+  lost.lose();
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledOnce();
+  });
+
+  ctx.startTurn(session.id, 'and again');
+
+  const later = await ctx.headless.waitForTurn(1);
+
+  later.exit(0);
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledTimes(2);
+  });
+
+  await ctx.manager.sleepHeadlessHost(session);
+
+  expect({ sleeps: ctx.sleeps, vm: ctx.readLifecycle(session.id)?.vm }).toStrictEqual({
+    sleeps: [],
+    vm: 'awake',
+  });
+});
+
+test('it asks once to put a host to sleep when a session and the sub-session on its host are stopped', async () => {
+  const ctx = await setupTest();
+
+  const parent = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'parent',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-parent'),
+    target: 'sleeper',
+    mode: 'headless',
+  });
+
+  await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'child',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-child'),
+    target: 'sleeper',
+    mode: 'headless',
+    parent: parent.id,
+  });
+
+  await ctx.manager.kill(parent.id, true);
+
+  expect(ctx.sleeps).toStrictEqual([parent.hostKey]);
+});
