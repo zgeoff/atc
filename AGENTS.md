@@ -110,18 +110,23 @@ docs/
 
 ## Commands
 
-- `bun run typecheck`, `bun run lint`, and `bun run test` are the local checks.
-  `bun run test:related <files>` runs the unit tests beside the files you pass.
-- `bun run lint:full` adds the type-aware pass and the type check. oxlint runs both through
+- Rerun the test files you're working on by naming them: `bun run test <file>...`. The pre-push hook
+  runs the related tests of the files you push, so don't run `bun run test:related` by hand first.
+  Leave folders, lanes and whole suites to CI, because on a small host they are slow and can time
+  out tests your change didn't break.
+- A bare `bun run lint` or `bun run typecheck` refuses outside CI. To check your work before a push,
+  lint named files with `bun run lint <file>...`. No package has its own `typecheck` script, so
+  leave the type check to the pre-push hook and CI.
+- Leave `bun run lint:full`, the type-aware pass and the type check, to CI. oxlint runs both through
   `tsrs-lint`, which the `tsrs` package ships and oxlint finds on its own, in tsgolint's place,
   because stock tsgolint runs out of memory under 2 GiB. The script sets `TSRS_FAST=1`, tsrs's fast
-  mode. Never run `lint:full` locally: it runs in CI only, because the host may have little memory.
+  mode. It can run out of memory on a small host.
 - `bun run build:atc-bridge` regenerates the mod's embedded copy after a change to
   `mods/atc-bridge/`.
-- lefthook runs the light checks: formatting and lint before a commit, and most `check:*` scripts
-  and the related unit tests before a push. Run `test:e2e` and the lane suites yourself when a
-  change touches them: the host may have little memory, and CI runs only the compiled-binary suites
-  and the codex lane.
+- lefthook fixes the staged files before a commit. Before a push, it runs the chex baseline, most
+  `check:*` scripts and the related unit tests. Fix what it reports. To rerun an e2e or lane test
+  file you're working on, name it, such as `bun run test:e2e <file>`. CI runs only the
+  compiled-binary suites and the codex lane.
 
 ## Checks
 
