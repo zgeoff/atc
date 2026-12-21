@@ -24,7 +24,7 @@ import { createForgetCleanup } from './create-forget-cleanup';
 import { REMOVE_DIR_SCRIPT } from './create-host-dir-claims';
 import { createSessionForgetter } from './create-session-forgetter';
 import { createSessionManager } from './create-session-manager';
-import { createSessionRuntime } from './create-session-runtime';
+import { createSessionRuntime, hasActiveTurn } from './create-session-runtime';
 import type { SessionRuntime } from './create-session-runtime';
 import { WORKSPACE_CHECK_SCRIPT } from './run-workspace-check';
 import { startHeadlessTurn } from './start-headless-turn';
@@ -63,6 +63,7 @@ async function setupTest(config: SetupTestConfig) {
 
   const manager = createSessionManager({
     legacyBrokerPlaceholders: [],
+    hasActiveTurn: (id) => hasActiveTurn(runtimes.get(id)),
     fallback: null,
     store: {
       ...store,
@@ -1400,4 +1401,72 @@ test("it leaves a session's state folder when the stop of its message bridge fai
   await ctx.forgetter.forgetSession(session.id, undefined, { pinned: false, live: false }, null);
 
   expect(existsSync(folder)).toBeTrue();
+});
+
+test("it ends a stopped headless session's running turn, and puts the host to sleep once its process exits", async () => {
+  const ctx = await setupTest({ destroy: false, suspend: true });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    mode: 'headless',
+  });
+
+  ctx.headless.holdKilledExits();
+
+  const started = startHeadlessTurn({
+    manager: ctx.manager,
+    findRuntime: (id) => ctx.runtimes.get(id),
+    sessionID: session.id,
+    number: 1,
+    prompt: 'tidy the notes',
+    recordTurnEvent: () => {},
+    reporterSocket: join(ctx.directory, 'reporter.sock'),
+    stateDir: ctx.directory,
+    onEnded: () => {},
+  });
+
+  invariant(started, 'the headless turn did not start');
+
+  const turn = await ctx.headless.waitForTurn(0);
+  const outcome = await ctx.forgetter.killSession(session.id, true);
+
+  const whileRunning = [...ctx.provider.suspended];
+
+  turn.exit(null);
+
+  await waitFor(() => {
+    expect(ctx.provider.suspended).toHaveLength(1);
+  });
+
+  expect({ outcome, whileRunning, killed: turn.isKilled() }).toStrictEqual({
+    outcome: 'stopped',
+    whileRunning: [],
+    killed: true,
+  });
+});
+
+test('it leaves a stopped headless session alone on a target whose identity changed since it started', async () => {
+  const ctx = await setupTest({ destroy: false, suspend: true });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    mode: 'headless',
+  });
+
+  session.targetIdentity = 'local-pty:replaced';
+
+  const outcome = await ctx.forgetter.killSession(session.id, true);
+
+  expect({ outcome, suspended: ctx.provider.suspended }).toStrictEqual({
+    outcome: 'stopped',
+    suspended: [],
+  });
 });

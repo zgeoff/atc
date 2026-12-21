@@ -6,7 +6,10 @@ import type { Session } from './session';
 import type { SessionCallbacks } from './session-callbacks';
 
 interface HeadlessSleeperDeps {
-  readonly registry: Pick<SessionRegistry, 'sessions' | 'findProvider' | 'hasHostLifecycle'>;
+  readonly registry: Pick<
+    SessionRegistry,
+    'sessions' | 'findProvider' | 'hasHostLifecycle' | 'findExecutionRefusal'
+  >;
   readonly fleet: Pick<SessionFleetWriter, 'emitChange'>;
   readonly callbacks: Pick<SessionCallbacks, 'onEvent' | 'log'>;
 
@@ -53,7 +56,7 @@ export function createHeadlessSleeper(deps: HeadlessSleeperDeps): HeadlessSleepe
 
       if (
         provider === null ||
-        !provider.capabilities.suspend ||
+        registry.findExecutionRefusal(session, 'suspend') !== null ||
         !registry.hasHostLifecycle(target) ||
         !isHeadlessSession(session) ||
         !registry.sessions.includes(session) ||

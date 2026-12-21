@@ -2005,11 +2005,12 @@ test("it ends a killed turn's process with no exit code", async () => {
 
 test("it kills a turn's process that ignores SIGTERM once the grace period passes, so the imp can sleep", async () => {
   const ctx = setupTest();
+  const clock = createFakeClock();
 
   const provider = createImpProvider(
     ctx.port,
     { guestDir: join(ctx.directory, 'g') },
-    { atcBinary: null, version: '1.0.0', killGraceMs: 50 },
+    { atcBinary: null, version: '1.0.0', clock },
   );
 
   registerTestCleanup(() => {
@@ -2042,13 +2043,23 @@ test("it kills a turn's process that ignores SIGTERM once the grace period passe
 
   turn.kill();
 
+  const stillRunning = await Promise.race([turn.exited, Promise.resolve('running')]);
+
+  clock.advance(10_000);
+
   const exit = await turn.exited;
 
   await provider.suspendHost('s1', () => true);
 
   const imp = await ctx.port.readImp('atc-s1');
 
-  expect({ exit, state: ctx.port.findState('atc-s1'), leases: imp?.leases }).toStrictEqual({
+  expect({
+    stillRunning,
+    exit,
+    state: ctx.port.findState('atc-s1'),
+    leases: imp?.leases,
+  }).toStrictEqual({
+    stillRunning: 'running',
     exit: { exitCode: null },
     state: 'sleeping',
     leases: [],

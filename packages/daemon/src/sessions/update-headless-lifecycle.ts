@@ -3,6 +3,7 @@ import type { SessionID, SessionLifecycle } from '@atcx/contract';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
 import type { SessionHarnesses } from './create-session-harnesses';
 import type { SessionRegistry } from './create-session-registry';
+import type { Session } from './session';
 import type { SessionCallbacks } from './session-callbacks';
 import { updateSessionSurfaceState } from './update-session-surface-state';
 
@@ -53,6 +54,10 @@ export function updateHeadlessLifecycle(
   session.turnRunning = turnRunning;
   session.vm = vm;
 
+  if (changes.vm === 'awake') {
+    wakeSiblings(deps, session);
+  }
+
   deps.harnesses.updateEndConfirmed(id, endConfirmed);
 
   if (changes.surface !== undefined) {
@@ -64,5 +69,22 @@ export function updateHeadlessLifecycle(
   if (isChanged) {
     deps.callbacks.onEvent('state', session);
     deps.fleet.emitChange();
+  }
+}
+
+// A host that wakes for one session wakes for every session on it, so a sibling that read asleep
+// before must not keep that reading until the next poll.
+function wakeSiblings(deps: UpdateHeadlessLifecycleDeps, session: Session): void {
+  for (const sibling of deps.registry.sessions) {
+    if (
+      sibling !== session &&
+      sibling.hostKey === session.hostKey &&
+      sibling.target === session.target &&
+      sibling.vm === 'asleep'
+    ) {
+      sibling.vm = 'awake';
+
+      deps.callbacks.onEvent('state', sibling);
+    }
   }
 }

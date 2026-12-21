@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, mock, spyOn, test } from 'bun:test';
 import { join } from 'node:path';
 import { PROMPT_PREVIEW_LENGTH } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
@@ -478,6 +478,40 @@ test('it starts no headless turn whose store write is still pending when the tur
   await Promise.allSettled([second]);
 
   expect(ctx.startTurn.mock.calls.map(([, number]) => number)).toStrictEqual([1]);
+});
+
+test('it tries to sleep the host of a headless session when the write of its queued turn fails', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+
+  const sleep = spyOn(ctx.manager, 'sleepHeadlessHost').mockResolvedValue();
+
+  spyOn(ctx.store, 'addTurn').mockRejectedValue(new Error('the disk is full'));
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+
+  const added = ctx.turns.addTurn(session.id, 'first', null);
+
+  await Promise.allSettled([added]);
+
+  expect(added).rejects.toThrow('the disk is full');
+
+  expect({ slept: sleep.mock.calls, queued: runtime.queuedTurns }).toStrictEqual({
+    slept: [[session]],
+    queued: [],
+  });
 });
 
 test("it gives a person's typed prompt its own number while a submitted line waits for the agent", async () => {

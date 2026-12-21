@@ -522,7 +522,7 @@ export function createImpProvider(
 
       return startImpProcess(port, host, spec, {
         dropSysAdmin: target.dropSysAdmin === true,
-        killGraceMs: options.killGraceMs ?? 10_000,
+        timing: options,
         openReporter: (relay) => openHostReporter(host, relay),
       });
     },

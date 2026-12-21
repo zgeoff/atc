@@ -1069,6 +1069,42 @@ test('it reads the id of the imp under a name', async () => {
   });
 });
 
+test("it sleeps an imp once atc's lease is released, and leaves no lease on it", async () => {
+  const ctx = await setupTest();
+
+  const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
+
+  await port.createImp({ name: 'atc-s3' });
+  await port.acquireLease('atc-s3', 'atc-d1', 60);
+  await port.releaseLease('atc-s3', 'atc-d1');
+  await port.suspendImp('atc-s3');
+
+  const imp = await port.readImp('atc-s3');
+
+  expect({ state: imp?.state, leases: imp?.leases }).toStrictEqual({
+    state: 'sleeping',
+    leases: [],
+  });
+});
+
+test("it refuses a sleep as leased while another holder's lease stands, and keeps the imp running", async () => {
+  const ctx = await setupTest();
+
+  const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
+
+  await port.createImp({ name: 'atc-s4' });
+  await port.acquireLease('atc-s4', 'build', 60);
+
+  const suspend = port.suspendImp('atc-s4');
+
+  await Promise.allSettled([suspend]);
+
+  const imp = await port.readImp('atc-s4');
+
+  expect(suspend).rejects.toMatchObject({ code: 'LEASED' });
+  expect(imp?.state).toBe('running');
+});
+
 test('it reads the id of the imp it creates', async () => {
   const ctx = await setupTest();
 

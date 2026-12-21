@@ -1,6 +1,8 @@
 import { createLineFeed } from '@atc/core';
 import type { LaunchTicket, ProcessHandle, ProcessSpec } from '@atc/plugin-api';
 import { buildSessionEnv } from '@atc/protocol/session';
+import { systemClock } from '@zgeoff/std';
+import type { Clock } from '@zgeoff/std';
 import { buildGuestEnv } from '../guest-atc/build-guest-env';
 import { buildHomeRelativeCommand } from '../guest-atc/build-home-relative-command';
 import type { ImpHost } from '../port/imp-host';
@@ -18,8 +20,12 @@ interface ProcessReporter {
 interface ImpProcessOptions {
   readonly dropSysAdmin: boolean;
 
-  // How long a killed process may ignore SIGTERM before it gets SIGKILL.
-  readonly killGraceMs: number;
+  // The provider's options: killGraceMs is how long a killed process may ignore SIGTERM before it
+  // gets SIGKILL, 10 s by default, and clock times it.
+  readonly timing: {
+    readonly killGraceMs?: number | undefined;
+    readonly clock?: Clock | undefined;
+  };
   readonly openReporter: (relay: NonNullable<ProcessSpec['relay']>) => ProcessReporter;
 }
 
@@ -31,6 +37,8 @@ const LOST_CONNECTION_CODES: ReadonlySet<string> = new Set([
   'BAD_MESSAGE',
   'LOCAL_ERROR',
 ]);
+
+const DEFAULT_KILL_GRACE_MS = 10_000;
 
 // A running turn counts as a harness, so a sleep that checks for idle refuses while it runs. The
 // lease stays when it ends, since the headless session that ran it still holds the imp.
@@ -48,8 +56,8 @@ export function startImpProcess(
     run: ImpCommandRun | null;
     isKilled: boolean;
     reporter: ProcessReporter | null;
-    killTimer: ReturnType<typeof setTimeout> | null;
-  } = { run: null, isKilled: false, reporter: null, killTimer: null };
+    cancelKill: (() => void) | null;
+  } = { run: null, isKilled: false, reporter: null, cancelKill: null };
 
   const startCommand = (gate?: () => boolean): ImpCommandRun => {
     const reporter = state.reporter;
@@ -170,10 +178,7 @@ export function startImpProcess(
 
     const ended = await runToEnd();
 
-    if (state.killTimer !== null) {
-      clearTimeout(state.killTimer);
-    }
-
+    state.cancelKill?.();
     state.reporter?.stop();
     feed.end();
 
@@ -205,12 +210,10 @@ export function startImpProcess(
       killed.resolve();
       state.run?.kill();
 
-      if (state.killTimer === null && state.run !== null) {
-        state.killTimer = setTimeout(() => {
+      if (state.cancelKill === null && state.run !== null) {
+        state.cancelKill = (options.timing.clock ?? systemClock).schedule(() => {
           state.run?.kill('SIGKILL');
-        }, options.killGraceMs);
-
-        state.killTimer.unref();
+        }, options.timing.killGraceMs ?? DEFAULT_KILL_GRACE_MS);
       }
     },
     exited: waitForExit(),

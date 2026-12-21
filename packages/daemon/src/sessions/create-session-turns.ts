@@ -201,6 +201,8 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
         runtime.queuedTurns.splice(index, 1);
       }
 
+      // A turn that ended while this write ran left its host awake for the queued entry.
+      void manager.sleepHeadlessHost(session);
       throw error;
     }
 
