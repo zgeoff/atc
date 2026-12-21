@@ -225,15 +225,18 @@ test('it rejects with the socket it waited on, and starts no daemon, when none a
   const steps: number[] = [];
 
   for (let poll = 0; poll < 3; poll++) {
-    const pending = await waitFor(() => {
-      const [next] = clock.collectPending();
+    const pending = await waitFor(
+      () => {
+        const [next] = clock.collectPending();
 
-      if (next === undefined) {
-        throw new Error('no poll is waiting');
-      }
+        if (next === undefined) {
+          throw new Error('no poll is waiting');
+        }
 
-      return next;
-    });
+        return next;
+      },
+      { intervalMs: 1 },
+    );
 
     steps.push(pending);
     clock.advance(100);
@@ -297,15 +300,18 @@ test('it reports the start of a wait once across every poll of that wait', async
   const steps: number[] = [];
 
   for (let poll = 0; poll < 5; poll++) {
-    const pending = await waitFor(() => {
-      const [next] = clock.collectPending();
+    const pending = await waitFor(
+      () => {
+        const [next] = clock.collectPending();
 
-      if (next === undefined) {
-        throw new Error('no poll is waiting');
-      }
+        if (next === undefined) {
+          throw new Error('no poll is waiting');
+        }
 
-      return next;
-    });
+        return next;
+      },
+      { intervalMs: 1 },
+    );
 
     steps.push(pending);
     clock.advance(100);
@@ -430,15 +436,18 @@ test('it rejects at the 8 s boot deadline when the daemon it starts never become
   const steps: number[] = [];
 
   for (let poll = 0; poll < 80; poll++) {
-    const pending = await waitFor(() => {
-      const [next] = clock.collectPending();
+    const pending = await waitFor(
+      () => {
+        const [next] = clock.collectPending();
 
-      if (next === undefined) {
-        throw new Error('no poll is waiting');
-      }
+        if (next === undefined) {
+          throw new Error('no poll is waiting');
+        }
 
-      return next;
-    });
+        return next;
+      },
+      { intervalMs: 1 },
+    );
 
     steps.push(pending);
     clock.advance(100);
@@ -484,15 +493,18 @@ test('it rejects at the 8 s boot deadline when the daemon it starts signals read
   const steps: number[] = [];
 
   for (let poll = 0; poll < 80; poll++) {
-    const pending = await waitFor(() => {
-      const [next] = clock.collectPending();
+    const pending = await waitFor(
+      () => {
+        const [next] = clock.collectPending();
 
-      if (next === undefined) {
-        throw new Error('no poll is waiting');
-      }
+        if (next === undefined) {
+          throw new Error('no poll is waiting');
+        }
 
-      return next;
-    });
+        return next;
+      },
+      { intervalMs: 1 },
+    );
 
     steps.push(pending);
     clock.advance(100);
