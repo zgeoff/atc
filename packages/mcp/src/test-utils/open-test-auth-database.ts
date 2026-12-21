@@ -6,6 +6,7 @@ export function openTestAuthDatabase(path: string): Database {
   const sqlite = new Database(path, { create: true });
 
   sqlite.run('PRAGMA journal_mode = WAL;');
+  sqlite.run('PRAGMA synchronous = NORMAL;');
   sqlite.run('PRAGMA busy_timeout = 5000;');
   sqlite.run('PRAGMA foreign_keys = ON;');
 

@@ -18,6 +18,10 @@ export function openSQLite(path: string, options: SQLiteOptions = {}): Database 
   // A reader in another process never blocks the writer.
   sqlite.run('PRAGMA journal_mode = WAL;');
 
+  // In WAL mode NORMAL syncs at checkpoints only: a crash of the process loses no commit, and a
+  // power cut can drop the last commits but never corrupts the file. FULL syncs each commit.
+  sqlite.run('PRAGMA synchronous = NORMAL;');
+
   if (options.busyTimeoutMs !== undefined) {
     sqlite.run(`PRAGMA busy_timeout = ${Math.trunc(options.busyTimeoutMs)};`);
   }

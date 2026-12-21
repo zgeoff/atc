@@ -23,6 +23,17 @@ test('it creates the file and opens it in write-ahead-log mode', () => {
   expect(sqlite.query('PRAGMA journal_mode').get()).toStrictEqual({ journal_mode: 'wal' });
 });
 
+test('it syncs to disk at checkpoints, not at every commit', () => {
+  const ctx = setupTest();
+  const sqlite = openSQLite(ctx.dbPath);
+
+  onTestFinished(() => {
+    sqlite.close();
+  });
+
+  expect(sqlite.query('PRAGMA synchronous').get()).toStrictEqual({ synchronous: 1 });
+});
+
 test('it leaves the busy timeout and foreign keys at their defaults when the options set neither', () => {
   const ctx = setupTest();
   const sqlite = openSQLite(ctx.dbPath);
