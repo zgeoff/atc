@@ -5,6 +5,9 @@ import { runGit } from './run-git';
 interface PathSourceOptions {
   readonly allowDirty?: 'refuse' | 'warn';
 
+  // The origin URL as git expands it, when the caller has read it already.
+  readonly origin?: string;
+
   readonly transports: readonly string[];
 }
 
@@ -41,21 +44,24 @@ export async function resolvePathSource(
     return { ok: false, code: 'not_a_git_repo', message: `${path} is not a directory` };
   }
 
-  const toplevel = await runGit(['rev-parse', '--show-toplevel'], { cwd: path });
+  // Outside a work tree git exits 128 and prints no top level; with no commit it exits 1 after
+  // printing the top level.
+  const head = await runGit(
+    ['rev-parse', '--show-toplevel', '--verify', '--quiet', 'HEAD^{commit}'],
+    {
+      cwd: path,
+    },
+  );
 
-  if (toplevel.exitCode !== 0) {
+  const [root = '', sha = ''] = head.stdout.trim().split('\n');
+
+  if (root === '' || (head.exitCode !== 0 && head.exitCode !== 1)) {
     return { ok: false, code: 'not_a_git_repo', message: `${path} is not inside a git work tree` };
   }
 
-  const root = toplevel.stdout.trim();
-
-  const head = await runGit(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], { cwd: root });
-
-  if (head.exitCode !== 0) {
+  if (head.exitCode !== 0 || sha === '') {
     return { ok: false, code: 'no_commits', message: `${root} has no commit to check out` };
   }
-
-  const sha = head.stdout.trim();
 
   const tree = await runGit(['ls-tree', '-r', '--full-tree', sha], { cwd: root });
 
@@ -100,12 +106,11 @@ export async function resolvePathSource(
     );
   }
 
-  const origin = await runGit(['ls-remote', '--get-url', 'origin'], { cwd: root });
+  const readOrigin = options.origin === undefined ? readOriginURL(root) : options.origin;
 
-  const originURL = origin.stdout.trim();
+  const originURL = await readOrigin;
 
-  // With no origin configured, git echoes the remote name back.
-  if (origin.exitCode !== 0 || originURL === '' || originURL === 'origin') {
+  if (originURL === null) {
     return { ok: false, code: 'no_origin', message: `${root} has no origin remote` };
   }
 
@@ -143,6 +148,15 @@ function hasSubmodules(listing: string): boolean {
 
 function countChangedPaths(porcelain: string): number {
   return porcelain.split('\n').filter((line) => line.trim() !== '').length;
+}
+
+async function readOriginURL(root: string): Promise<string | null> {
+  const origin = await runGit(['ls-remote', '--get-url', 'origin'], { cwd: root });
+
+  const url = origin.stdout.trim();
+
+  // With no origin configured, git echoes the remote name back.
+  return origin.exitCode !== 0 || url === '' || url === 'origin' ? null : url;
 }
 
 async function probeOnOrigin(
