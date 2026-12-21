@@ -114,9 +114,8 @@ docs/
   runs the related tests of the files you push, so don't run `bun run test:related` by hand first.
   Leave folders, lanes and whole suites to CI, because on a small host they are slow and can time
   out tests your change didn't break.
-- A bare `bun run lint` or `bun run typecheck` refuses outside CI. To check your work before a push,
-  lint named files with `bun run lint <file>...`. No package has its own `typecheck` script, so
-  leave the type check to the pre-push hook and CI.
+- Run `bun run lint` and `bun run typecheck` over the whole repo before a push when you want the
+  check early.
 - Leave `bun run lint:full`, the type-aware pass and the type check, to CI. oxlint runs both through
   `tsrs-lint`, which the `tsrs` package ships and oxlint finds on its own, in tsgolint's place,
   because stock tsgolint runs out of memory under 2 GiB. The script sets `TSRS_FAST=1`, tsrs's fast
@@ -177,8 +176,6 @@ prints its own reason, and the rules live where each bullet points.
   in the PR description. `knip.json` takes no comments, so the reasons for its ignores live here:
   - `@stylistic/eslint-plugin`: `@zgeoff/oxlint-config`, which `.oxlintrc.json` extends, loads it by
     name as a JS plugin.
-  - `tsrs`: the `typecheck` script runs it after `chex ci-only typecheck --`, which knip does not
-    read as a binary call.
   - The `openssl` binary: the test certificate helper runs it to make a self-signed certificate, and
     no package provides it.
   - `rig.config.ts` as an entry: rig loads it by name, and it holds the one import of `@zgeoff/rig`
