@@ -20,7 +20,7 @@ test.each([
   const ctx = await setupTest();
   const finding = await checkURLCredentials(url, ctx.work);
 
-  expect(finding).toStrictEqual({ ok: true, expanded: url });
+  expect(finding).toStrictEqual({ ok: true });
 });
 
 test.each([
@@ -68,10 +68,7 @@ test('it accepts a URL an insteadOf rewrite expands into one without a token', a
 
   const finding = await checkURLCredentials('https://github.com/owner/repo.git', ctx.work);
 
-  expect(finding).toStrictEqual({
-    ok: true,
-    expanded: 'https://mirror.example.com/owner/repo.git',
-  });
+  expect(finding).toStrictEqual({ ok: true });
 });
 
 test('it refuses a URL when git cannot read the config that would expand it', async () => {
@@ -84,22 +81,7 @@ test('it refuses a URL when git cannot read the config that would expand it', as
   expect(finding).toStrictEqual({
     ok: false,
     code: 'invalid_git_url',
-    message: expect.stringMatching(
-      /^git could not expand the repository URL to check it for a credential: fatal: bad config/u,
-    ),
-  });
-});
-
-test('it leaves a credential out of the refusal when git cannot expand the URL', async () => {
-  const ctx = await setupTest();
-
-  appendFileSync(join(ctx.work, '.git', 'config'), '[core\n');
-
-  const finding = await checkURLCredentials('https://tok-1@github.com/owner/repo.git', ctx.work);
-
-  expect(finding).toStrictEqual({
-    ok: false,
-    code: 'invalid_git_url',
-    message: expect.not.stringContaining('tok-1'),
+    message:
+      'git could not expand the repository URL to check it for a credential (git exited 128)',
   });
 });

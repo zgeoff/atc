@@ -1,8 +1,7 @@
-import { redactURLCredentials } from './redact-url-credentials';
 import { runGit } from './run-git';
 
 type URLCredentialFinding =
-  | { readonly ok: true; readonly expanded: string }
+  | { readonly ok: true }
   | {
       readonly ok: false;
       readonly code: 'credential_in_url' | 'invalid_git_url';
@@ -18,14 +17,12 @@ export async function checkURLCredentials(url: string, cwd: string): Promise<URL
     return {
       ok: false,
       code: 'invalid_git_url',
-      message: `git could not expand the repository URL to check it for a credential: ${redactURLCredentials(expanded.stderr.trim())}`,
+      message: `git could not expand the repository URL to check it for a credential (git exited ${expanded.exitCode})`,
     };
   }
 
-  const fetched = expanded.stdout.trim();
-
-  if (!hasURLCredential(fetched)) {
-    return { ok: true, expanded: fetched };
+  if (!hasURLCredential(expanded.stdout.trim())) {
+    return { ok: true };
   }
 
   return {
