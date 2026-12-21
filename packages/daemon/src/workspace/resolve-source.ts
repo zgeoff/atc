@@ -30,11 +30,10 @@ export async function resolveSource(
   if (source.kind === 'path') {
     // The origin is checked as configured, before resolving it applies any
     // rewrite: a rewrite the checkout's own config holds expands it too.
-    const origin = await requireNoOriginRewriteCredentials(source.path);
+    await requireNoOriginRewriteCredentials(source.path);
 
     const resolved = await resolvePathSource(source.path, {
       ...(source.allowDirty === undefined ? {} : { allowDirty: source.allowDirty }),
-      ...(origin === null ? {} : { origin }),
       transports,
     });
 
@@ -79,32 +78,22 @@ export async function resolveSource(
   };
 }
 
-// Resolves the origin as git expands it when the check read the only origin URL as configured, so
-// the path's resolution need not expand it again.
-async function requireNoOriginRewriteCredentials(path: string): Promise<string | null> {
-  const origin = await runGit(['config', '--get-all', 'remote.origin.url'], { cwd: path }).catch(
+async function requireNoOriginRewriteCredentials(path: string): Promise<void> {
+  const origin = await runGit(['config', '--get', 'remote.origin.url'], { cwd: path }).catch(
     requireStartFailure,
   );
 
-  const urls = origin?.exitCode === 0 ? origin.stdout.trim().split('\n') : [];
-  const last = urls.at(-1);
-  const normalized = last === undefined ? null : normalizeGitURL(last);
+  const normalized = origin?.exitCode === 0 ? normalizeGitURL(origin.stdout) : null;
 
-  if (normalized?.ok !== true) {
-    return null;
+  if (normalized?.ok === true) {
+    await requireNoURLCredentials(normalized.url, path);
   }
-
-  const expanded = await requireNoURLCredentials(normalized.url, path);
-
-  return urls.length === 1 && normalized.url === last ? expanded : null;
 }
 
-async function requireNoURLCredentials(url: string, cwd: string): Promise<string> {
+async function requireNoURLCredentials(url: string, cwd: string): Promise<void> {
   const finding = await checkURLCredentials(url, cwd);
 
   if (!finding.ok) {
     throw new AtcError(finding.code, finding.message, { phase: 'resolving' });
   }
-
-  return finding.expanded;
 }

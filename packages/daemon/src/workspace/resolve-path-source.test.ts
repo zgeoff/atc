@@ -38,30 +38,6 @@ test('it resolves a clean pushed checkout to its origin URL and HEAD', async () 
   });
 });
 
-test('it resolves a checkout to the origin URL its caller read', async () => {
-  const ctx = await setupTest();
-
-  const pushed = await $`git rev-parse HEAD`
-    .env(ctx.env)
-    .cwd(ctx.work)
-    .text()
-    .then((text) => text.trim());
-
-  const resolved = await resolvePathSource(ctx.work, {
-    origin: 'https://mirror.example.com/owner/repo.git',
-    transports: ['https', 'ssh', 'file'],
-  });
-
-  expect(resolved).toStrictEqual({
-    ok: true,
-    url: 'https://mirror.example.com/owner/repo.git',
-    sha: pushed,
-    branch: 'main',
-    dirty: false,
-    warnings: [],
-  });
-});
-
 test('it resolves a subdirectory to the checkout that holds it', async () => {
   const ctx = await setupTest();
 

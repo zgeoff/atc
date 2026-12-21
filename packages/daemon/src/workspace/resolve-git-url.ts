@@ -33,11 +33,6 @@ export async function resolveGitURL(
     return plain;
   }
 
-  // A failed lookup refuses, so a URL that normalizing left as it was has had its check.
-  if (normalized.url === raw) {
-    return normalized;
-  }
-
   const expanded = await checkURLCredentials(normalized.url, cwd);
 
   return expanded.ok ? normalized : expanded;
