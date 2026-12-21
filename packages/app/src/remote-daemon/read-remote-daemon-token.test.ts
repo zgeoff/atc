@@ -112,7 +112,7 @@ test('it stops a command whose child keeps its output open once the deadline pas
 
   const rejection = await readRemoteDaemonToken(
     buildMockRemoteDaemon({ name: 'box', token: { kind: 'command', argv: [bin] } }),
-    { timeoutMs: 1000 },
+    { timeoutMs: 300 },
   ).then(
     () => null,
     (error: unknown) => error,
@@ -128,7 +128,7 @@ test('it stops a command whose child keeps its output open once the deadline pas
 
   expect(rejection).toHaveProperty(
     'message',
-    `daemon 'box': its token command ${bin} ran past 1000 ms`,
+    `daemon 'box': its token command ${bin} ran past 300 ms`,
   );
 
   // The child sleeps for 30 s, so a read that waits on it ends far later.
@@ -154,7 +154,7 @@ test('it stops a command that exits while its child keeps its output open once t
       name: 'box',
       token: { kind: 'command', argv: ['sh', '-c', `sleep 30 & echo $! > '${pidFile}'`] },
     }),
-    { timeoutMs: 1000 },
+    { timeoutMs: 300 },
   ).then(
     () => null,
     (error: unknown) => error,
@@ -163,11 +163,7 @@ test('it stops a command that exits while its child keeps its output open once t
   const pid = await readFile(pidFile, 'utf8');
 
   expect(rejection).toBeInstanceOf(Error);
-
-  expect(rejection).toHaveProperty(
-    'message',
-    "daemon 'box': its token command sh ran past 1000 ms",
-  );
+  expect(rejection).toHaveProperty('message', "daemon 'box': its token command sh ran past 300 ms");
 
   // A killed child lingers until the kernel reaps it, and one that escaped the
   // kill would outlive this wait by far.
