@@ -605,7 +605,7 @@ test('it carries spawn directories from before their target was recorded over as
   older.run("INSERT INTO spawn_history (cwd, last_spawn) VALUES ('/old', 1000), ('/older', 500);");
   older.close();
 
-  const store = await createStateStore(dbPath);
+  const store = await createStateStore(dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => store.stop());
 
@@ -1270,7 +1270,7 @@ test('it adds parent to a fleet row that predates it', async () => {
 
   older.close();
 
-  const store = await createStateStore(dbPath);
+  const store = await createStateStore(dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => store.stop());
 
@@ -1325,7 +1325,7 @@ test('it loads last-used agent from a reopened store', async () => {
   await ctx.store.writeLastUsedAgent('grok');
   await ctx.store.stop();
 
-  const second = await createStateStore(ctx.dbPath);
+  const second = await createStateStore(ctx.dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => second.stop());
 
@@ -1357,7 +1357,7 @@ test('it renames the id column and defaults agent for a store written before bot
   older.run("INSERT INTO fleet (claude_id, name, cwd) VALUES ('c1', 'old', '/x')");
   older.close();
 
-  const store = await createStateStore(dbPath);
+  const store = await createStateStore(dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => store.stop());
 
@@ -1399,7 +1399,7 @@ test('it adds pinned to a fleet row that predates it', async () => {
   older.run("INSERT INTO fleet (agent_session_id, name, cwd) VALUES ('c1', 'old', '/x')");
   older.close();
 
-  const store = await createStateStore(dbPath);
+  const store = await createStateStore(dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => store.stop());
 
@@ -1444,7 +1444,7 @@ test('it adds the last-attached time to a fleet row that predates it', async () 
 
   older.close();
 
-  const store = await createStateStore(dbPath);
+  const store = await createStateStore(dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => store.stop());
 
@@ -1490,7 +1490,7 @@ test('it adds agent to a fleet row that predates it', async () => {
 
   older.close();
 
-  const store = await createStateStore(dbPath);
+  const store = await createStateStore(dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => store.stop());
 
@@ -1537,7 +1537,7 @@ test('it adds exited to a fleet row that predates it', async () => {
 
   older.close();
 
-  const store = await createStateStore(dbPath);
+  const store = await createStateStore(dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => store.stop());
 
@@ -1562,7 +1562,7 @@ test('it runs every migration once on the first open of a fresh database', async
   const temporaryDirectory = createTempDir('atc-store-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
 
-  const store = await createStateStore(dbPath);
+  const store = await createStateStore(dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => store.stop());
 
@@ -1833,7 +1833,7 @@ test('it drops the resume column from a database that stopped at the step that a
 
   older.close();
 
-  const upgraded = await createStateStore(dbPath);
+  const upgraded = await createStateStore(dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => upgraded.stop());
 
@@ -1881,7 +1881,7 @@ test('it records the resume column drop and keeps the fleet when a crash left th
   older.run('ALTER TABLE fleet DROP COLUMN resume_interrupted_turns');
   older.close();
 
-  const upgraded = await createStateStore(dbPath);
+  const upgraded = await createStateStore(dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => upgraded.stop());
 
@@ -1929,7 +1929,7 @@ test('it reads a runtime auth binding bound before the host column rename as the
 
   older.close();
 
-  const upgraded = await createStateStore(dbPath);
+  const upgraded = await createStateStore(dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => upgraded.stop());
 
@@ -1981,7 +1981,7 @@ test('it finishes the host column rename and keeps the binding when a crash left
   older.run('ALTER TABLE runtime_auth_binding RENAME COLUMN imp_name TO host_name');
   older.close();
 
-  const upgraded = await createStateStore(dbPath);
+  const upgraded = await createStateStore(dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => upgraded.stop());
 
@@ -2032,7 +2032,7 @@ test('it renames the workspace directory column and keeps the workspace of a dat
 
   older.close();
 
-  const upgraded = await createStateStore(dbPath);
+  const upgraded = await createStateStore(dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => upgraded.stop());
 
@@ -2082,7 +2082,7 @@ test('it keeps the workspace when a crash left the directory column renamed but 
   older.run('ALTER TABLE workspace_materialization RENAME COLUMN dir TO directory');
   older.close();
 
-  const upgraded = await createStateStore(dbPath);
+  const upgraded = await createStateStore(dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => upgraded.stop());
 
@@ -2114,7 +2114,7 @@ test('it keeps the fleet of a migrated database across a reopen', async () => {
   older.run("INSERT INTO fleet (claude_id, name, cwd) VALUES ('c1', 'first', '/x')");
   older.close();
 
-  const first = await createStateStore(dbPath);
+  const first = await createStateStore(dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => first.stop());
 
@@ -2123,7 +2123,7 @@ test('it keeps the fleet of a migrated database across a reopen', async () => {
   await first.writeFleet([...(await first.loadFleet()), added]);
   await first.stop();
 
-  const second = await createStateStore(dbPath);
+  const second = await createStateStore(dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => second.stop());
 
@@ -2164,11 +2164,11 @@ test('it ends a fresh database at the same fleet schema as a fully migrated old 
 
   old.close();
 
-  const freshStore = await createStateStore(freshPath);
+  const freshStore = await createStateStore(freshPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => freshStore.stop());
 
-  const oldStore = await createStateStore(oldPath);
+  const oldStore = await createStateStore(oldPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => oldStore.stop());
 
@@ -2226,7 +2226,7 @@ test('it refuses a database that holds a fleet table but no migration ledger', (
   db.run("INSERT INTO fleet (claude_id, name, cwd) VALUES ('c1', 'first', '/x')");
   db.close();
 
-  expect(createStateStore(dbPath)).rejects.toThrowWithMessage(
+  expect(createStateStore(dbPath, undefined, { syncs: 'never' })).rejects.toThrowWithMessage(
     PreLadderDatabaseError,
     'the state database predates the migration ladder; start atc 4.15.0 against it once to migrate it, then start this release',
   );
@@ -3597,7 +3597,7 @@ test('it keeps the answer notice of a message answered before a store reopen', a
 
   await ctx.store.stop();
 
-  const second = await createStateStore(ctx.dbPath);
+  const second = await createStateStore(ctx.dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => second.stop());
 
@@ -3630,7 +3630,7 @@ test('it queues no second answer notice for a message answered again after a sto
 
   await ctx.store.stop();
 
-  const second = await createStateStore(ctx.dbPath);
+  const second = await createStateStore(ctx.dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => second.stop());
 
@@ -3872,7 +3872,7 @@ test('it keeps messages across a store reopen', async () => {
   await ctx.store.writeMessage(record);
   await ctx.store.stop();
 
-  const second = await createStateStore(ctx.dbPath);
+  const second = await createStateStore(ctx.dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => second.stop());
 
@@ -4234,7 +4234,7 @@ test('it finds the preview of a note recorded without its whole text', async () 
   db.run('UPDATE events SET note_text = NULL');
   db.close();
 
-  const store = await createStateStore(ctx.dbPath);
+  const store = await createStateStore(ctx.dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => store.stop());
 
@@ -4770,7 +4770,7 @@ test('it rebuilds a fleet at the model-and-effort shape keyed by a minted sessio
 
   older.close();
 
-  const store = await createStateStore(dbPath);
+  const store = await createStateStore(dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => store.stop());
 
@@ -4881,7 +4881,7 @@ test('it keeps the same daemon id across a reopen', async () => {
 
   await ctx.store.stop();
 
-  const second = await createStateStore(ctx.dbPath);
+  const second = await createStateStore(ctx.dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => second.stop());
 
@@ -4914,7 +4914,7 @@ test('it records this daemon as the owner of every fleet row it migrates', async
 
   older.close();
 
-  const store = await createStateStore(dbPath);
+  const store = await createStateStore(dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => store.stop());
 
@@ -5639,7 +5639,7 @@ test('it fails every materialization a stopped daemon left short of ready', asyn
 
   await ctx.store.stop();
 
-  const second = await createStateStore(ctx.dbPath);
+  const second = await createStateStore(ctx.dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => second.stop());
 
@@ -6265,7 +6265,7 @@ test('it reconciles a grant a stopped daemon left granting as uncertain and leav
 
   await ctx.store.stop();
 
-  const second = await createStateStore(ctx.dbPath);
+  const second = await createStateStore(ctx.dbPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => second.stop());
 
@@ -6450,7 +6450,7 @@ test('it writes a backup that a store opens with every fleet row and the same da
 
   await ctx.store.writeBackup(backupPath);
 
-  const restored = await createStateStore(backupPath);
+  const restored = await createStateStore(backupPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => restored.stop());
 
@@ -6493,7 +6493,7 @@ test('it replaces a file already at the backup path', async () => {
 
   await ctx.store.writeBackup(backupPath);
 
-  const restored = await createStateStore(backupPath);
+  const restored = await createStateStore(backupPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => restored.stop());
 
@@ -6557,7 +6557,7 @@ test('it refuses a backup onto the file its database path links to', async () =>
   createMigratedStateDB(realPath);
   symlinkSync(realPath, linkPath);
 
-  const store = await createStateStore(linkPath);
+  const store = await createStateStore(linkPath, undefined, { syncs: 'never' });
 
   registerTestCleanup(() => store.stop());
 
