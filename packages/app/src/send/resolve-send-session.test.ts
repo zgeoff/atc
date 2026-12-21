@@ -7,8 +7,8 @@ import { readJSONRecord } from '@atc/core/test-utils/read-json-record';
 import { buildMockExecutionTarget } from '@atc/daemon/test-utils/build-mock-execution-target';
 import { createStubDirProvider } from '@atc/execution-local/test-utils/create-stub-dir-provider';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
-import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -163,7 +163,7 @@ test('it places the scope file with the stored spawner again when a restore revi
   const daemon = await startTestDaemon({
     prefix: 'atc-scope-file-daemon-',
     options: async (paths) => {
-      const store = await createStateStore(paths.dbPath);
+      const store = await openTestStateStore(paths.dbPath);
 
       const stopStore = registerTestCleanup(() => store.stop());
 

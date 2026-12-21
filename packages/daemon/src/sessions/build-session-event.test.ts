@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
-import { createStateStore } from '@atc/store';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -12,7 +12,7 @@ import { createSessionManager } from './create-session-manager';
 async function setupTest() {
   const temporaryDirectory = createTempDir('atc-daemon-events-');
 
-  const store = await createStateStore(join(temporaryDirectory.path, 'state.db'));
+  const store = await openTestStateStore(join(temporaryDirectory.path, 'state.db'));
 
   registerTestCleanup(() => store.stop());
 

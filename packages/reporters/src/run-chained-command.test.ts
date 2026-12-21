@@ -10,7 +10,7 @@ test('it gives back the output of the command, with its stdin', async () => {
 test('it gives back what the command wrote by its timeout when a child keeps stdout open', async () => {
   const startedAtMs = Date.now();
 
-  const output = await runChainedCommand('printf partial; sleep 10 & wait', '');
+  const output = await runChainedCommand('printf partial; sleep 10 & wait', '', 500);
 
-  expect([output, Date.now() - startedAtMs]).toStrictEqual(['partial', expect.toBeWithin(0, 3000)]);
+  expect([output, Date.now() - startedAtMs]).toStrictEqual(['partial', expect.toBeWithin(0, 1500)]);
 });

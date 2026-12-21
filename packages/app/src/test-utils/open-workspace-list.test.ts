@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { buildStubSignedOutGH } from '@atc/source-github/test-utils/build-stub-signed-out-gh';
 import { createStubBin } from '@zgeoff/testing/bin';
 import { openWorkspaceList } from './open-workspace-list';
+import { startTUIDaemon } from './start-tui-daemon';
 import { startTUIHarness } from './start-tui-harness';
 
 // A signed-out `gh` on the PATH lets the GitHub rows settle without any call to GitHub.
@@ -10,6 +11,8 @@ async function setupTest() {
   const tui = startTUIHarness({ createStateDB: () => {} });
 
   createStubBin(join(tui.home, 'bin'), 'gh', { script: buildStubSignedOutGH() });
+
+  await startTUIDaemon(tui);
 
   tui.boot();
 

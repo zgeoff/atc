@@ -7,6 +7,7 @@ import { startTestDaemon } from '@atc/daemon/test-utils/start-test-daemon';
 import { createFleetRouter } from '@atc/fleet-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { createDaemonClient } from '@atc/protocol/client';
+import { spawnNamedSession } from '@atc/protocol/test-utils/spawn-named-session';
 import { LOCAL_FLEET_CONTRACT } from '@atcx/contract';
 import { systemClock } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
@@ -18,6 +19,7 @@ import { openEventDatabase } from '../events/open-event-database';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { buildStubAuthenticator } from '../test-utils/build-stub-authenticator';
 import { buildStubWebhookReceiver } from '../test-utils/build-stub-webhook-receiver';
+import { createMigratedAuthDB } from '../test-utils/create-migrated-auth-db';
 import { openTestAuthDatabase } from '../test-utils/open-test-auth-database';
 import { parsePasskeyPage } from '../test-utils/parse-passkey-page';
 import { runMCPAuthorization } from '../test-utils/run-mcp-authorization';
@@ -35,10 +37,23 @@ import { startMCPHTTPServer } from './start-mcp-http-server';
 async function setupTest() {
   const daemon = await startTestDaemon({
     prefix: 'atc-mcp-http-',
-    options: () => ({ adapter: buildMockAgentAdapter() }),
+    options: () => ({
+      adapter: buildMockAgentAdapter({
+        planHookEvents: (hook) => ({
+          events: [
+            hook.event === 'Notification'
+              ? { kind: 'done', result: 'all green' }
+              : { kind: 'heartbeat' },
+          ],
+        }),
+      }),
+    }),
   });
 
   const dbPath = join(daemon.directory, 'mcp-auth.db');
+
+  await createMigratedAuthDB(dbPath);
+
   const requests: string[] = [];
   const security: string[] = [];
 
@@ -4462,6 +4477,14 @@ test('it refuses a waiting call whose own grant is revoked mid-call while anothe
 
   await ctx.admin.grants.revoke(firstGrant.grantID);
 
+  const id = await spawnNamedSession(
+    (method, params) => ctx.daemon.client.sendRequest(method, params),
+    'one',
+    ctx.directory,
+  );
+
+  await ctx.daemon.sendHookLines({ atcId: id, event: 'Notification', payload: {} });
+
   const revoked = await waiting;
 
   const live = await sendModernMCPRequest(ctx.url, second.accessToken, 'tools/call', {
@@ -4474,6 +4497,11 @@ test('it refuses a waiting call whose own grant is revoked mid-call while anothe
       status: 200,
       body: { result: { isError: true, structuredContent: { code: 'insufficient_scope' } } },
     },
-    { status: 200, body: { result: { structuredContent: { events: [], more: false } } } },
+    {
+      status: 200,
+      body: {
+        result: { structuredContent: { events: [{ kind: 'done', name: 'one' }], more: false } },
+      },
+    },
   ]);
 });

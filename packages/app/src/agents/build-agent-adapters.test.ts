@@ -14,8 +14,8 @@ import { createStubAppServerCodex } from '@atc/harness-codex/test-utils/create-s
 import { startCodexTerminalThread } from '@atc/harness-codex/test-utils/start-codex-terminal-thread';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
-import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -2313,7 +2313,7 @@ test('it refuses to adopt a restored local session of a gateway with auth and st
   // the daemon is stopped.
   await daemon.stop();
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -2353,7 +2353,7 @@ test('it restores a local session of a gateway with auth without starting its ha
   // the daemon is stopped.
   await daemon.stop();
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 

@@ -18,7 +18,8 @@ export interface StubCommandHold {
 
 export interface StubImpCommands {
   // impd gives every guest process this directory as HOME and starts a command with no
-  // working directory in it; null keeps the test's own working directory and environment.
+  // working directory in it; null keeps the test's own working directory, and a run command
+  // gets the test's own HOME.
   homeDir: string | null;
 
   readonly runCommand: (name: string, command: ImpCommand) => Promise<ImpCommandResult>;
@@ -162,7 +163,7 @@ export function createStubImpCommands(deps: StubImpCommandsOptions): StubImpComm
 
       const subprocess = Bun.spawn([...command.argv], {
         ...(cwd === undefined ? {} : { cwd }),
-        env: { PATH: guestPath, ...(self.homeDir === null ? {} : { HOME: self.homeDir }) },
+        env: { PATH: guestPath, ...readCommandHomeEnv(self.homeDir) },
         stdin: command.stdin ?? 'ignore',
         stdout: 'pipe',
         stderr: 'pipe',
@@ -349,6 +350,13 @@ export function createStubImpCommands(deps: StubImpCommandsOptions): StubImpComm
   };
 
   return self;
+}
+
+// A command always runs with a HOME, because a shell's bare `cd` fails without one under bash.
+function readCommandHomeEnv(homeDir: string | null): { readonly HOME?: string } {
+  const home = homeDir ?? process.env['HOME'];
+
+  return home === undefined ? {} : { HOME: home };
 }
 
 function tryPassGate(gate: () => boolean): boolean {

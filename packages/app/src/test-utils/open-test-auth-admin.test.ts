@@ -41,6 +41,20 @@ test('it counts the enrollment tokens the admin made', async () => {
   expect(opened.countEnrollmentTokens()).toBe(1);
 });
 
+test('it keeps the rows of a database that already exists', async () => {
+  const ctx = setupTest();
+
+  const first = await openTestAuthAdmin(ctx.dbPath);
+
+  await first.admin.clients.add('Claude', ['https://claude.ai/api/mcp/auth_callback']);
+
+  const second = await openTestAuthAdmin(ctx.dbPath);
+
+  expect(second.admin.clients.list()).resolves.toStrictEqual([
+    expect.objectContaining({ name: 'Claude' }),
+  ]);
+});
+
 test('it opens the event tables on the same database', async () => {
   const ctx = setupTest();
 

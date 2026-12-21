@@ -21,6 +21,17 @@ test('it opens the database with foreign keys enforced', () => {
   expect(sqlite.query('PRAGMA foreign_keys').get()).toStrictEqual({ foreign_keys: 1 });
 });
 
+test('it opens the database with every sync to disk off', () => {
+  const ctx = setupTest();
+  const sqlite = openTestAuthDatabase(ctx.path);
+
+  onTestFinished(() => {
+    sqlite.close();
+  });
+
+  expect(sqlite.query('PRAGMA synchronous').get()).toStrictEqual({ synchronous: 0 });
+});
+
 test('it releases the file once closed, so another connection writes to it', () => {
   const ctx = setupTest();
   const sqlite = openTestAuthDatabase(ctx.path);

@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { updateEnv } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { readHostGitIdentity } from './read-host-git-identity';
+import { pickGitIdentity, readHostGitIdentity } from './read-host-git-identity';
 
 function setupTest() {
   const temporaryDirectory = createTempDir('atc-host-identity-');
@@ -106,4 +106,35 @@ test('it ignores the identity of the repository the environment points git at', 
     name: 'Ada Lovelace',
     email: 'ada@example.com',
   });
+});
+
+test('it takes the last value of a name the global git config sets twice', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(
+    ctx.config,
+    '[user]\n\tname = Old Name\n\temail = ada@example.com\n[user]\n\tname = Ada Lovelace\n',
+  );
+
+  const identity = await readHostGitIdentity();
+
+  expect(identity).toStrictEqual({ name: 'Ada Lovelace', email: 'ada@example.com' });
+});
+
+test('it resolves to null when a later bare name line clears the name', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.config, '[user]\n\tname = Ada Lovelace\n\temail = ada@example.com\n\tname\n');
+
+  const identity = await readHostGitIdentity();
+
+  expect(identity).toBeNull();
+});
+
+test.each([
+  ['an empty listing', ''],
+  ['a listing with only a name', 'user.name\nAda\0'],
+  ['a listing with an empty email', 'user.name\nAda\0user.email\n\0'],
+])('#pickGitIdentity finds no identity in %s', (_label, listed) => {
+  expect(pickGitIdentity(listed)).toBeNull();
 });

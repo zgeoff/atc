@@ -6,14 +6,16 @@ import type { DaemonHandle } from '@atc/daemon';
 import { createFleetRouter } from '@atc/fleet-api';
 import { createTransportCaller, openATCAuthAdmin, startMCPHTTPServer } from '@atc/mcp';
 import { buildStubAuthenticator } from '@atc/mcp/test-utils/build-stub-authenticator';
+import { createMigratedAuthDB } from '@atc/mcp/test-utils/create-migrated-auth-db';
+import { openTestAuthDatabase } from '@atc/mcp/test-utils/open-test-auth-database';
 import { runPasskeyEnrollment } from '@atc/mcp/test-utils/run-passkey-enrollment';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { createDaemonClient } from '@atc/protocol/client';
+import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { LOCAL_FLEET_CONTRACT } from '@atcx/contract';
 import { systemClock } from '@zgeoff/std';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { openMCPAuthDatabase } from '../mcp/open-mcp-auth-database';
 import { buildLocalTarget } from './build-local-target';
 
 interface MCPHTTPSetupOptions {
@@ -37,6 +39,12 @@ export async function setupMCPHTTP(options: MCPHTTPSetupOptions = {}) {
   mkdirSync(paths.stateDir, { recursive: true });
 
   const dbPath = paths.mcpAuthDBFile;
+  const stateDBPath = join(temporaryDirectory.path, 'state.db');
+
+  createMigratedStateDB(stateDBPath);
+
+  await createMigratedAuthDB(dbPath);
+
   const requests: string[] = [];
   const security: string[] = [];
 
@@ -48,7 +56,8 @@ export async function setupMCPHTTP(options: MCPHTTPSetupOptions = {}) {
       targets: [buildLocalTarget()],
       legacyBrokerPlaceholders: [],
       adapter: buildMockAgentAdapter(),
-      dbPath: join(temporaryDirectory.path, 'state.db'),
+      dbPath: stateDBPath,
+      dbSyncs: 'never',
       statusPath: join(temporaryDirectory.path, 'status.json'),
       principals,
     });
@@ -73,7 +82,7 @@ export async function setupMCPHTTP(options: MCPHTTPSetupOptions = {}) {
     allowedHosts: options.allowedHosts ?? [],
     trustForwardedFrom: [],
     dbPath,
-    openAuthDatabase: openMCPAuthDatabase,
+    openAuthDatabase: openTestAuthDatabase,
     printRequest: (line) => {
       requests.push(line);
     },
@@ -84,7 +93,7 @@ export async function setupMCPHTTP(options: MCPHTTPSetupOptions = {}) {
 
   stack.defer(() => server.stop());
 
-  const sqlite = openMCPAuthDatabase(dbPath);
+  const sqlite = openTestAuthDatabase(dbPath);
 
   stack.defer(() => {
     sqlite.close();

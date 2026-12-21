@@ -162,6 +162,10 @@ export async function startTestDaemon(config: TestDaemonConfig = {}): Promise<Te
       log: (line) => {
         logs.push(line);
       },
+
+      // A test's state database never outlives a crash, and a sync at each commit costs its daemon
+      // about 4 ms on disk.
+      dbSyncs: 'never',
       ...options,
       legacyBrokerPlaceholders: [],
       targets:

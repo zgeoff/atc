@@ -4,9 +4,8 @@ import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { AgentAdapter } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
-import { createStateStore } from '@atc/store';
 import type { TurnRecord } from '@atc/store';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
@@ -31,9 +30,7 @@ async function setupTest(config: SetupTestConfig) {
   const temporaryDirectory = createTempDir('atc-session-input-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
 
-  createMigratedStateDB(dbPath);
-
-  const store = await createStateStore(dbPath);
+  const store = await openTestStateStore(dbPath);
 
   registerTestCleanup(() => store.stop());
 

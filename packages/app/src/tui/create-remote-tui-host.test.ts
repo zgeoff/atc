@@ -44,10 +44,10 @@ async function setupTest() {
       // hold and enter delay.
       const menuTiming = {
         pollMs: 5,
-        quietMs: 250,
-        quietCapMs: 1250,
-        moveMs: 375,
-        settleMs: 500,
+        quietMs: 140,
+        quietCapMs: 700,
+        moveMs: 200,
+        settleMs: 300,
         stableMs: 50,
       };
 
@@ -336,7 +336,7 @@ test('it returns the menu as Enter leaves it when Enter lands well after the cur
         submit: 'Enable selected',
       },
     ],
-    enterDelayMs: 150,
+    enterDelayMs: 100,
   });
 
   const chosen = await ctx.daemon.client.sendRequest('session.choose', {
@@ -1071,7 +1071,7 @@ test('it waits out the hold of a menu that has just opened before it picks', asy
         options: ['No, exit', 'Yes'],
       },
     ],
-    holdMs: 150,
+    holdMs: 100,
   });
 
   const chosen = await ctx.daemon.client.sendRequest('session.choose', {
@@ -1757,10 +1757,10 @@ test('it moves the cursor and confirms with the keys the adapter names', async (
         ],
         menuTiming: {
           pollMs: 5,
-          quietMs: 250,
-          quietCapMs: 1250,
-          moveMs: 375,
-          settleMs: 500,
+          quietMs: 140,
+          quietCapMs: 700,
+          moveMs: 200,
+          settleMs: 300,
           stableMs: 50,
         },
       };
@@ -1856,10 +1856,10 @@ test('it refuses a menu of an agent whose adapter reads none', async () => {
         ],
         menuTiming: {
           pollMs: 5,
-          quietMs: 250,
-          quietCapMs: 1250,
-          moveMs: 375,
-          settleMs: 500,
+          quietMs: 140,
+          quietCapMs: 700,
+          moveMs: 200,
+          settleMs: 300,
           stableMs: 50,
         },
       };

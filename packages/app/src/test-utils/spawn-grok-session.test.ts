@@ -2,10 +2,13 @@ import { expect, test } from 'bun:test';
 import { createDaemonClient } from '@atc/protocol/client';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { spawnGrokSession } from './spawn-grok-session';
+import { startTUIDaemon } from './start-tui-daemon';
 import { startTUIHarness } from './start-tui-harness';
 
 async function setupTest() {
   const tui = startTUIHarness({ createStateDB: () => {} });
+
+  await startTUIDaemon(tui);
 
   tui.boot();
 

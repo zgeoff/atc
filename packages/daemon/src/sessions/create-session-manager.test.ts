@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import type { AgentAdapter } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import type { AdapterEvent } from '@atc/protocol';
-import { buildTargetIdentity, createStateStore } from '@atc/store';
+import { buildTargetIdentity } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -21,9 +21,7 @@ async function setupTest() {
   const temporaryDirectory = createTempDir('atc-sessions-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
 
-  createMigratedStateDB(dbPath);
-
-  const store = await createStateStore(dbPath);
+  const store = await openTestStateStore(dbPath);
 
   registerTestCleanup(() => store.stop());
 

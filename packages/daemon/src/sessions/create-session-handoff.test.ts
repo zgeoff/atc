@@ -5,8 +5,7 @@ import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { AgentAdapter, ExecutionProvider } from '@atc/plugin-api';
 import { buildMockAgentProfile } from '@atc/plugin-api/test-utils/build-mock-agent-profile';
 import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
-import { createStateStore } from '@atc/store';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { seedReadyMaterialization } from '@atc/store/test-utils/seed-ready-materialization';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import type { SessionID, TurnEnd } from '@atcx/contract';
@@ -34,9 +33,7 @@ async function setupTest(config: SetupTestConfig) {
   const temporaryDirectory = createTempDir('atc-session-handoff-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
 
-  createMigratedStateDB(dbPath);
-
-  const store = await createStateStore(dbPath);
+  const store = await openTestStateStore(dbPath);
 
   registerTestCleanup(() => store.stop());
 

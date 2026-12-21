@@ -4,17 +4,22 @@ import { join } from 'node:path';
 import { resolvePaths } from '@atc/config';
 import { buildStubWaitClock } from '@atc/core/test-utils/build-stub-wait-clock';
 import { KEYS } from '@atc/core/test-utils/keys';
-import { waitFor } from '@zgeoff/testing';
+import { logClientEvent } from '@atc/lifecycle';
+import { updateEnv, waitFor } from '@zgeoff/testing';
+import { startTUIDaemon } from './start-tui-daemon';
 import { startTUIHarness } from './start-tui-harness';
 
+// A daemon in the test process saves each boot the start of a daemon process.
 async function setupTest() {
   const tui = startTUIHarness({ createStateDB: () => {} });
 
-  tui.boot();
+  await startTUIDaemon(tui);
+
+  const client = tui.boot();
 
   await tui.waitFor('no sessions');
 
-  return { tui };
+  return { tui, client };
 }
 
 test('it boots the client in its home, where the client starts its daemon', async () => {
@@ -57,43 +62,40 @@ test('it captures a later client that a second boot starts on the same home', as
 });
 
 test('it stops capturing a client that a second boot replaced', async () => {
-  const tui = startTUIHarness({ createStateDB: () => {} });
-  const first = tui.boot();
+  const ctx = await setupTest();
+
   const firstOutput: string[] = [];
 
-  first.onData((data) => {
+  ctx.client.onData((data) => {
     firstOutput.push(data);
   });
 
-  await tui.waitFor('no sessions');
+  ctx.tui.boot(['--version']);
 
-  tui.boot(['--version']);
+  await ctx.tui.waitForExit();
 
-  await tui.waitForExit();
-
-  tui.reset();
-  first.write('n');
+  ctx.tui.reset();
+  ctx.client.write('n');
 
   await waitFor(() => {
     expect(firstOutput.join('')).toInclude('spawn: agent');
   });
 
-  expect(tui.read()).not.toInclude('spawn: agent');
+  expect(ctx.tui.read()).not.toInclude('spawn: agent');
 });
 
 test('it kills a client a later boot replaced on stop', async () => {
-  const tui = startTUIHarness({ createStateDB: () => {} });
-  const first = tui.boot();
+  const ctx = await setupTest();
 
-  await tui.waitFor('no sessions');
+  ctx.tui.boot(['--version']);
 
-  tui.boot(['--version']);
-
-  await tui.waitForExit();
-  await tui.stop();
+  await ctx.tui.waitForExit();
+  await ctx.tui.stop();
 
   await waitFor(() => {
-    expect(() => process.kill(first.pid, 0)).toThrow(expect.objectContaining({ code: 'ESRCH' }));
+    expect(() => process.kill(ctx.client.pid, 0)).toThrow(
+      expect.objectContaining({ code: 'ESRCH' }),
+    );
   });
 });
 
@@ -101,20 +103,14 @@ test('it rejects a wait for text the client never draws with the tail of the cap
   const clock = buildStubWaitClock();
   const tui = startTUIHarness({ createStateDB: () => {}, now: clock.now, wait: clock.wait });
 
-  tui.boot();
+  // A version run prints and exits without a daemon, so it gives the capture a tail cheaply.
+  tui.boot(['--version']);
 
-  // The client boots in real time, which the stub clock never advances, so this waits for
-  // the first draw on the real clock.
-  await waitFor(
-    () => {
-      expect(tui.read()).toInclude('no sessions');
-    },
-    { timeoutMs: 9000 },
-  );
+  await tui.waitForExit();
 
   expect(tui.waitFor('never drawn', 100)).rejects.toThrowWithMessage(
     Error,
-    /^timed out after 100 ms: timed out waiting for "never drawn"; tail: ".*no sessions/su,
+    /^timed out after 100 ms: timed out waiting for "never drawn"; tail: "\d+\.\d+\.\d+/su,
   );
 });
 
@@ -148,28 +144,44 @@ test('it rejects a wait for exit before the client boots', () => {
 });
 
 test('it forgets the output the client wrote on reset', async () => {
-  const ctx = await setupTest();
+  const tui = startTUIHarness({ createStateDB: () => {} });
 
-  ctx.tui.reset();
+  tui.boot(['--version']);
 
-  expect(ctx.tui.read()).not.toInclude('\u001B[2J');
+  await waitFor(() => {
+    expect(tui.readScreen()).toMatch(/\d+\.\d+\.\d+/u);
+  });
+
+  tui.reset();
+
+  expect(tui.read()).toBe(`\n${tui.readScreen()}`);
 });
 
 test('it forgets what the screen shows on a screen reset', async () => {
-  const ctx = await setupTest();
+  const tui = startTUIHarness({ createStateDB: () => {} });
 
-  ctx.tui.resetScreen();
+  tui.boot(['--version']);
 
-  expect(ctx.tui.read()).not.toInclude('no sessions');
+  await waitFor(() => {
+    expect(tui.readScreen()).toMatch(/\d+\.\d+\.\d+/u);
+  });
+
+  tui.resetScreen();
+
+  expect(tui.read()).not.toMatch(/\d+\.\d+\.\d+/u);
 });
 
 test('it reads the text of the screen without the output before it', async () => {
-  const ctx = await setupTest();
+  const tui = startTUIHarness({ createStateDB: () => {} });
 
-  ctx.tui.reset();
+  tui.boot(['--version']);
 
-  expect(ctx.tui.readScreen()).toInclude('no sessions');
-  expect(ctx.tui.read()).toBe(`\n${ctx.tui.readScreen()}`);
+  await waitFor(() => {
+    expect(tui.readScreen()).toMatch(/\d+\.\d+\.\d+/u);
+  });
+
+  // The output ends its line with a carriage return, which no row of the screen holds.
+  expect(tui.readScreen()).toMatch(/^\d+\.\d+\.\d+\S*\n{29}$/u);
 });
 
 test('it waits for a text to leave the screen', async () => {
@@ -241,52 +253,26 @@ test('it writes the fake binaries and transports with the fields given laid over
 });
 
 test('it moves the mark past a line the client logs after it', async () => {
-  const ctx = await setupTest();
+  const tui = startTUIHarness({ createStateDB: () => {} });
 
-  ctx.tui.reset();
-  ctx.tui.write(KEYS.ctrlSpace);
+  updateEnv('ATC_CLIENT_LOG', tui.env.ATC_CLIENT_LOG);
+  logClientEvent('booted the client');
 
-  await ctx.tui.waitFor('╭─ ');
+  const mark = tui.countClientLogLines();
 
-  const mark = ctx.tui.countClientLogLines();
+  logClientEvent('ignored H on a session that cannot eject');
 
-  ctx.tui.write('H');
+  await tui.waitForClientLog('ignored H on a session that cannot eject', mark);
 
-  await ctx.tui.waitForClientLog('ignored H on a session that cannot eject', mark);
-
-  expect(ctx.tui.countClientLogLines()).toBe(mark + 1);
+  expect(tui.countClientLogLines()).toBe(mark + 1);
 });
 
-test('it rejects a wait for a log line written only before the mark', async () => {
+test('it rejects a wait for a log line written only before the mark', () => {
   const clock = buildStubWaitClock();
   const tui = startTUIHarness({ createStateDB: () => {}, now: clock.now, wait: clock.wait });
 
-  tui.boot();
-
-  // The client boots and answers in real time, which the stub clock never spends,
-  // so these waits poll the screen and the log on real time. Boot gets 9 seconds,
-  // the same budget the harness allows a real boot.
-  await waitFor(
-    () => {
-      expect(tui.read()).toInclude('no sessions');
-    },
-    { timeoutMs: 9000 },
-  );
-
-  tui.reset();
-  tui.write(KEYS.ctrlSpace);
-
-  await waitFor(() => {
-    expect(tui.read()).toInclude('╭─ ');
-  });
-
-  tui.write('H');
-
-  await waitFor(() => {
-    expect(readFileSync(tui.env.ATC_CLIENT_LOG, 'utf8')).toBe(
-      'ignored H on a session that cannot eject\n',
-    );
-  });
+  updateEnv('ATC_CLIENT_LOG', tui.env.ATC_CLIENT_LOG);
+  logClientEvent('ignored H on a session that cannot eject');
 
   expect(tui.waitForClientLog('ignored H on a session that cannot eject', 1, 200)).rejects.toThrow(
     'the client log never held "ignored H on a session that cannot eject" after line 1',
@@ -294,21 +280,25 @@ test('it rejects a wait for a log line written only before the mark', async () =
 });
 
 test('it resolves the exit code of the client it booted', async () => {
-  const ctx = await setupTest();
+  const tui = startTUIHarness({ createStateDB: () => {} });
 
-  ctx.tui.write('q');
+  tui.boot(['--no-such-flag']);
 
-  const exitCode = await ctx.tui.waitForExit();
+  const exitCode = await tui.waitForExit();
 
-  expect(exitCode).toBe(0);
+  expect(exitCode).toBe(1);
 });
 
 test('it stops the daemon the client started on stop', async () => {
-  const ctx = await setupTest();
+  const tui = startTUIHarness({ createStateDB: () => {} });
 
-  const pid = Number(readFileSync(ctx.tui.paths.daemonPidFile, 'utf8'));
+  tui.boot();
 
-  await ctx.tui.stop();
+  await tui.waitFor('no sessions');
+
+  const pid = Number(readFileSync(tui.paths.daemonPidFile, 'utf8'));
+
+  await tui.stop();
 
   expect(() => process.kill(pid, 0)).toThrow(expect.objectContaining({ code: 'ESRCH' }));
 });

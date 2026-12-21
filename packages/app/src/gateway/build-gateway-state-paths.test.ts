@@ -12,6 +12,8 @@ import { buildMockRegistryDaemon } from '@atc/gateway/test-utils/build-mock-regi
 import { openTestBindingDatabase } from '@atc/gateway/test-utils/open-test-binding-database';
 import { startMCPHTTPServer } from '@atc/mcp';
 import { buildStubAuthenticator } from '@atc/mcp/test-utils/build-stub-authenticator';
+import { createMigratedAuthDB } from '@atc/mcp/test-utils/create-migrated-auth-db';
+import { openTestAuthDatabase } from '@atc/mcp/test-utils/open-test-auth-database';
 import { runMCPAuthorization } from '@atc/mcp/test-utils/run-mcp-authorization';
 import { runPasskeyEnrollment } from '@atc/mcp/test-utils/run-passkey-enrollment';
 import { sendMCPRequest } from '@atc/mcp/test-utils/send-mcp-request';
@@ -20,7 +22,6 @@ import { createDaemonClient } from '@atc/protocol/client';
 import { FLEET_CONTRACT } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { openMCPAuthDatabase } from '../mcp/open-mcp-auth-database';
 import { openTestAuthAdmin } from '../test-utils/open-test-auth-admin';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
 import { buildGatewayStatePaths } from './build-gateway-state-paths';
@@ -28,6 +29,8 @@ import { buildGatewayStatePaths } from './build-gateway-state-paths';
 async function setupTest() {
   const temporaryDirectory = createTempDir('atc-gateway-');
   const authDBPath = join(temporaryDirectory.path, 'mcp-auth.db');
+
+  await createMigratedAuthDB(authDBPath);
 
   const auth = await openTestAuthAdmin(authDBPath);
 
@@ -132,7 +135,7 @@ async function setupTest() {
     allowedHosts: [],
     trustForwardedFrom: [],
     dbPath: authDBPath,
-    openAuthDatabase: openMCPAuthDatabase,
+    openAuthDatabase: openTestAuthDatabase,
     printRequest: () => {},
     printSecurity: () => {},
     probes: true,

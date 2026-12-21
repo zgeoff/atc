@@ -23,8 +23,9 @@ import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-age
 import { buildMockAuthProfile } from '@atc/plugin-api/test-utils/build-mock-auth-profile';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
 import { createDaemonClient } from '@atc/protocol/client';
-import { buildTargetIdentity, createStateStore } from '@atc/store';
+import { buildTargetIdentity } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
@@ -1287,7 +1288,7 @@ test('it revives a remote harness with only the variables atc sets, never the da
   const ctx = setupTest();
 
   const daemon = await ctx.startDaemon();
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 

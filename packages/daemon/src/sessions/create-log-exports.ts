@@ -190,15 +190,15 @@ export function createLogExports(deps: LogExportsDeps): LogExports {
 
     await earlier;
 
-    let snapshot: Snapshot;
-
+    // The first chunk is read within the turn: the next build of the same session replaces this
+    // snapshot and removes its file.
     try {
-      snapshot = await writeSnapshot(key, archive);
+      const snapshot = await writeSnapshot(key, archive);
+
+      return await readSnapshot(snapshot, request, 0);
     } finally {
       turn.resolve();
     }
-
-    return readSnapshot(snapshot, request, 0);
   };
 
   const readSnapshot = async (

@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { join } from 'node:path';
-import { buildTargetIdentity, createStateStore } from '@atc/store';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { buildTargetIdentity } from '@atc/store';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
@@ -24,9 +24,7 @@ async function setupTest(config: SetupConfig) {
   const temporaryDirectory = createTempDir('atc-session-killer-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
 
-  createMigratedStateDB(dbPath);
-
-  const store = await createStateStore(dbPath);
+  const store = await openTestStateStore(dbPath);
 
   registerTestCleanup(() => store.stop());
 

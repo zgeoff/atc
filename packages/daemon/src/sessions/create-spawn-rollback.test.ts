@@ -1,8 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { join } from 'node:path';
 import { EffectRemainsError } from '@atc/plugin-api';
-import { createStateStore } from '@atc/store';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -20,9 +19,7 @@ async function setupTest() {
   const temporaryDirectory = createTempDir('atc-spawn-rollback-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
 
-  createMigratedStateDB(dbPath);
-
-  const store = await createStateStore(dbPath);
+  const store = await openTestStateStore(dbPath);
 
   registerTestCleanup(() => store.stop());
 

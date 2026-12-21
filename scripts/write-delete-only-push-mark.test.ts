@@ -76,12 +76,11 @@ async function setupTest() {
     LEFTHOOK_BIN: lefthook,
   };
 
-  await $`${lefthook} install`.env(env).cwd(fixture.work).quiet();
-
   return {
     repo: fixture.work,
     directory: fixture.directory,
     env,
+    lefthook,
     checkNames: checks.map((check) => check.name),
     marks: join(fixture.work, '.git', 'atc-delete-only-push'),
   };
@@ -178,6 +177,8 @@ test('it removes the mark of a run that has ended', async () => {
 test("it runs every pre-push check while another run's mark is present", async () => {
   const ctx = await setupTest();
 
+  // Only the tests that push install the hook; the direct mark writer tests skip it.
+  await $`${ctx.lefthook} install`.env(ctx.env).cwd(ctx.repo).quiet();
   await $`git switch --quiet -c feature`.env(ctx.env).cwd(ctx.repo).quiet();
 
   writeFileSync(join(ctx.repo, 'feature.ts'), 'export {};\n');
@@ -196,6 +197,7 @@ test("it runs every pre-push check while another run's mark is present", async (
 test('it runs every pre-push check on a push of a branch', async () => {
   const ctx = await setupTest();
 
+  await $`${ctx.lefthook} install`.env(ctx.env).cwd(ctx.repo).quiet();
   await $`git switch --quiet -c feature`.env(ctx.env).cwd(ctx.repo).quiet();
 
   writeFileSync(join(ctx.repo, 'feature.ts'), 'export {};\n');
@@ -212,6 +214,7 @@ test('it runs every pre-push check on a push of a branch', async () => {
 test('it runs every pre-push check on a hook run by hand from a terminal', async () => {
   const ctx = await setupTest();
 
+  await $`${ctx.lefthook} install`.env(ctx.env).cwd(ctx.repo).quiet();
   await $`git switch --quiet -c feature`.env(ctx.env).cwd(ctx.repo).quiet();
 
   writeFileSync(join(ctx.repo, 'feature.ts'), 'export {};\n');
@@ -256,6 +259,7 @@ test('it runs every pre-push check on a hook run by hand from a terminal', async
 test('it skips every pre-push check and deletes the branch on a push that only deletes', async () => {
   const ctx = await setupTest();
 
+  await $`${ctx.lefthook} install`.env(ctx.env).cwd(ctx.repo).quiet();
   await $`git push --quiet origin HEAD:refs/heads/hotfix`.env(ctx.env).cwd(ctx.repo).quiet();
   await $`git switch --quiet -c feature`.env(ctx.env).cwd(ctx.repo).quiet();
 
@@ -280,6 +284,7 @@ test('it skips every pre-push check and deletes the branch on a push that only d
 test('it leaves no mark behind after a push that only deletes', async () => {
   const ctx = await setupTest();
 
+  await $`${ctx.lefthook} install`.env(ctx.env).cwd(ctx.repo).quiet();
   await $`git push --quiet origin HEAD:refs/heads/hotfix`.env(ctx.env).cwd(ctx.repo).quiet();
   await $`git switch --quiet -c feature`.env(ctx.env).cwd(ctx.repo).quiet();
 
@@ -294,6 +299,8 @@ test('it leaves no mark behind after a push that only deletes', async () => {
 
 test('it skips every pre-push check of a delete-only push that overlaps another', async () => {
   const ctx = await setupTest();
+
+  await $`${ctx.lefthook} install`.env(ctx.env).cwd(ctx.repo).quiet();
 
   const gate = join(ctx.directory, 'gate');
 

@@ -1,8 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { join } from 'node:path';
 import type { SourceProvider } from '@atc/plugin-api';
-import { createStateStore } from '@atc/store';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { buildTargetAccessFromGrants } from '../auth/build-target-access-from-grants';
@@ -23,9 +22,7 @@ async function setupTest(config: SetupTestConfig) {
   const temporaryDirectory = createTempDir('atc-spawn-catalog-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
 
-  createMigratedStateDB(dbPath);
-
-  const store = await createStateStore(dbPath);
+  const store = await openTestStateStore(dbPath);
 
   registerTestCleanup(() => store.stop());
 

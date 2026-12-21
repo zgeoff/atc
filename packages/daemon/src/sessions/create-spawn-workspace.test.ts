@@ -18,8 +18,8 @@ import { resolveUnprivilegedUser } from '@atc/core/test-utils/resolve-unprivileg
 import type { ExecutionProvider } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
-import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
@@ -820,6 +820,55 @@ test('it refuses a path source whose git config rewrites its origin into a URL w
   expect(box.calls).toStrictEqual([]);
 });
 
+test('it refuses a path source whose git config rewrites its first of two origin URLs into one with a token', async () => {
+  const ctx = await setupTest();
+
+  const box = buildStubDirProvider();
+
+  const daemon = await ctx.startDaemon({
+    prefix: 'atc-workspace-daemon-',
+    options: () => ({
+      adapter: buildMockAgentAdapter(),
+      gitTransports: ['https', 'ssh', 'http', 'file'],
+      targets: [
+        buildMockExecutionTarget({
+          id: 'local',
+          kind: 'local-pty',
+          identity: 'test:local',
+          provider: buildStubDirProvider({ kind: 'local-pty' }),
+        }),
+        buildMockExecutionTarget({
+          id: 'box',
+          kind: box.kind,
+          identity: 'test:box',
+          provider: box,
+        }),
+      ],
+    }),
+  });
+
+  await $`git config ${`url.https://x-access-token:tok-1@example.com/.insteadOf`} ${ctx.upstream}`
+    .env(ctx.env)
+    .cwd(ctx.work)
+    .quiet();
+
+  await $`git config --add remote.origin.url https://example.invalid/other.git`
+    .env(ctx.env)
+    .cwd(ctx.work)
+    .quiet();
+
+  const spawn = daemon.client.sendRequest('session.spawn', {
+    cwd: join(ctx.directory, 'box', 'ws'),
+    target: 'box',
+    workspace: { kind: 'path', path: ctx.work },
+  });
+
+  await spawn.catch(() => null);
+
+  expect(spawn).rejects.toMatchObject({ code: 'credential_in_url' });
+  expect(box.calls).toStrictEqual([]);
+});
+
 test('it refuses a git source whose URL carries a token', async () => {
   const ctx = await setupTest();
 
@@ -1057,7 +1106,7 @@ test('it starts a revived harness after a restart without the workspace credenti
   const daemon = await ctx.startDaemon({
     prefix: 'atc-workspace-daemon-',
     options: async (paths) => {
-      const store = await createStateStore(paths.dbPath);
+      const store = await openTestStateStore(paths.dbPath);
 
       const stopStore = registerTestCleanup(() => store.stop());
 
@@ -1175,7 +1224,7 @@ test('it fails the spawn when the target checkout is not at the pinned commit, a
   await spawn.catch(() => null);
 
   const listed = await daemon.client.sendRequest('session.list');
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -1239,7 +1288,7 @@ test.each([['transfer'], ['run']] as const)(
 
     await spawn.catch(() => null);
 
-    const store = await createStateStore(daemon.dbPath);
+    const store = await openTestStateStore(daemon.dbPath);
 
     registerTestCleanup(() => store.stop());
 
@@ -1322,7 +1371,7 @@ test('it fails a materialization that a restart interrupts and lists no session 
   await spawn;
 
   const listed = await daemon.client.sendRequest('session.list');
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -2444,7 +2493,7 @@ test('it runs a local session in a directory outside git as it stands', async ()
     workspace: { kind: 'path', path: plain },
   });
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -3017,7 +3066,7 @@ test('it runs a local spawn without a workspace in its directory as it stands', 
   });
 
   const spawned = await daemon.client.sendRequest('session.spawn', { cwd: ctx.work });
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 

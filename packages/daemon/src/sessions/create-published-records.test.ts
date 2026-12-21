@@ -5,7 +5,8 @@ import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { readJSONRecord } from '@atc/core/test-utils/read-json-record';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
-import { createStateStore, parsePublishedRecord } from '@atc/store';
+import { parsePublishedRecord } from '@atc/store';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -19,7 +20,7 @@ async function setupTest() {
 
   const temporaryDirectory = createTempDir('atc-records-state-');
 
-  const store = await createStateStore(join(temporaryDirectory.path, 'atc.db'));
+  const store = await openTestStateStore(join(temporaryDirectory.path, 'atc.db'));
 
   registerTestCleanup(() => store.stop());
 

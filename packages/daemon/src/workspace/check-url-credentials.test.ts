@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { appendFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { $ } from 'bun';
 import { checkURLCredentials } from './check-url-credentials';
@@ -67,4 +69,19 @@ test('it accepts a URL an insteadOf rewrite expands into one without a token', a
   const finding = await checkURLCredentials('https://github.com/owner/repo.git', ctx.work);
 
   expect(finding).toStrictEqual({ ok: true });
+});
+
+test('it refuses a URL when git cannot read the config that would expand it', async () => {
+  const ctx = await setupTest();
+
+  appendFileSync(join(ctx.work, '.git', 'config'), '[core\n');
+
+  const finding = await checkURLCredentials('https://github.com/owner/repo.git', ctx.work);
+
+  expect(finding).toStrictEqual({
+    ok: false,
+    code: 'invalid_git_url',
+    message:
+      'git could not expand the repository URL to check it for a credential (git exited 128)',
+  });
 });

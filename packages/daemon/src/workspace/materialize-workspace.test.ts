@@ -5,8 +5,7 @@ import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { getString } from '@atc/core/test-utils/get-string';
 import type { CommandSpec } from '@atc/plugin-api';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
-import { createStateStore } from '@atc/store';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { registerTestCleanup } from '@zgeoff/testing';
@@ -21,9 +20,8 @@ async function setupTest() {
   const dbPath = join(temporaryDirectory.path, 'state.db');
 
   mkdirSync(scratch);
-  createMigratedStateDB(dbPath);
 
-  const store = await createStateStore(dbPath);
+  const store = await openTestStateStore(dbPath);
 
   registerTestCleanup(() => store.stop());
 

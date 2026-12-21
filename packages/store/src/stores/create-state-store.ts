@@ -48,6 +48,7 @@ import type {
 import type { MessageOwner } from '../messages/message-owner';
 import type { MessageRecord, TurnSibling } from '../messages/message-record';
 import { openSQLite } from '../sqlite/open-sqlite';
+import type { SQLiteSyncs } from '../sqlite/open-sqlite';
 import { runMigrations } from '../sqlite/run-migrations';
 import type { StateStoreSchema } from '../sqlite/state-store-schema';
 import { createAuthBindingStore } from './create-auth-binding-store';
@@ -229,11 +230,16 @@ export interface StateStore {
   readonly [Symbol.asyncDispose]: () => Promise<void>;
 }
 
+interface StateStoreOptions {
+  readonly syncs?: SQLiteSyncs | undefined;
+}
+
 export async function createStateStore(
   dbPath: string,
   onQuery?: (query: CompiledQuery) => void,
+  options: StateStoreOptions = {},
 ): Promise<StateStore> {
-  const sqlite = openSQLite(dbPath);
+  const sqlite = openSQLite(dbPath, options);
 
   const db = new Kysely<StateStoreSchema>({
     dialect: buildSQLiteDialect(sqlite),

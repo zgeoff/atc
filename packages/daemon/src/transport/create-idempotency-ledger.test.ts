@@ -5,9 +5,9 @@ import { getRecord } from '@atc/core/test-utils/get-record';
 import { getString } from '@atc/core/test-utils/get-string';
 import type { AgentAdapter } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
-import { createStateStore } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { buildMockMessageRecord } from '@atc/store/test-utils/build-mock-message-record';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { readOnlyEffectRef } from '@atc/store/test-utils/read-only-effect-ref';
 import { seedSweptIdempotencyKeys } from '@atc/store/test-utils/seed-swept-idempotency-keys';
 import { REQUEST_PARAM_SCHEMAS, toMessageID, toSessionID } from '@atcx/contract';
@@ -109,7 +109,7 @@ test('it answers a spawn retried after an interrupted run with outcome_unknown a
 
   await daemon.stop();
 
-  const seed = await createStateStore(daemon.dbPath);
+  const seed = await openTestStateStore(daemon.dbPath);
 
   const stopSeed = registerTestCleanup(() => seed.stop());
 
@@ -148,7 +148,7 @@ test('it refuses a spawn retried after an interrupted run whose session reached 
 
   await daemon.stop();
 
-  const seed = await createStateStore(daemon.dbPath);
+  const seed = await openTestStateStore(daemon.dbPath);
 
   const stopSeed = registerTestCleanup(() => seed.stop());
 
@@ -190,7 +190,7 @@ test('it completes an interrupted spawn whose session reached the fleet and repl
 
   await daemon.stop();
 
-  const seed = await createStateStore(daemon.dbPath);
+  const seed = await openTestStateStore(daemon.dbPath);
 
   const stopSeed = registerTestCleanup(() => seed.stop());
 
@@ -289,7 +289,7 @@ test('it records no claim for a keyed spawn refused before it starts', async () 
 
   await Promise.allSettled([spawned]);
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -468,7 +468,7 @@ test('it answers outcome_unknown with the session id when the fleet write after 
   const ctx = setupTest();
 
   const daemon = await ctx.startDaemon();
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -512,7 +512,7 @@ test('it keeps the key as outcome_unknown when the fleet write after a successfu
 
   const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -551,7 +551,7 @@ test('it answers outcome_unknown with the session id when completing the key fai
   const ctx = setupTest();
 
   const daemon = await ctx.startDaemon();
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -597,7 +597,7 @@ test('it keeps the key in progress when completing it fails, so a retry spawns n
 
   const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -638,7 +638,7 @@ test('it answers outcome_unknown with the session id when the fleet write and th
   const ctx = setupTest();
 
   const daemon = await ctx.startDaemon();
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -686,7 +686,7 @@ test('it keeps the key in progress when the fleet write and the key update both 
 
   const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -736,7 +736,7 @@ test('it answers outcome_unknown with its claim when a failed spawn cannot leave
   const ctx = setupTest();
 
   const daemon = await ctx.startDaemon(stub.adapter);
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -783,7 +783,7 @@ test('it keeps the key in progress when a failed spawn cannot leave the fleet an
 
   const params = { cwd: daemon.directory, cols: 80, rows: 24, idempotencyKey: 'k-1' };
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -839,7 +839,7 @@ test('it answers a retried keyed message with the first message and sends once',
 
   const first = await daemon.client.sendRequest('session.message', params);
   const second = await daemon.client.sendRequest('session.message', params);
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -921,7 +921,7 @@ test('it drops the claim of a keyed message its session refuses', async () => {
 
   await Promise.allSettled([sent]);
 
-  const store = await createStateStore(daemon.dbPath);
+  const store = await openTestStateStore(daemon.dbPath);
 
   registerTestCleanup(() => store.stop());
 
@@ -940,7 +940,7 @@ test('it completes an interrupted message whose row was written and replays it',
 
   await daemon.stop();
 
-  const seed = await createStateStore(daemon.dbPath);
+  const seed = await openTestStateStore(daemon.dbPath);
 
   const stopSeed = registerTestCleanup(() => seed.stop());
 
@@ -980,7 +980,7 @@ test('it answers a message retried after an interrupted send with outcome_unknow
 
   await daemon.stop();
 
-  const seed = await createStateStore(daemon.dbPath);
+  const seed = await openTestStateStore(daemon.dbPath);
 
   const stopSeed = registerTestCleanup(() => seed.stop());
 
@@ -1125,7 +1125,7 @@ test('it refuses a message key whose stored hash covers a from as idempotency_co
 
   // The daemon reads the ledger from the database on each keyed request,
   // so a key written beside the running daemon is one it holds.
-  const seed = await createStateStore(daemon.dbPath);
+  const seed = await openTestStateStore(daemon.dbPath);
 
   const stopSeed = registerTestCleanup(() => seed.stop());
   const id = { principal: 'local', operation: 'session.message', key: 'm-key' };

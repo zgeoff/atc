@@ -1,9 +1,10 @@
 // `shared` gives every stand-in the agent session id `fake-1` and a transcript path with no file,
-// which the tests assert. `per-session` gives each one its own id and writes its transcript, as real
+// which the tests assert. `reportGapSeconds` is the wait before each report after SessionStart. `per-session` gives each one its own id and writes its transcript, as real
 // Claude does, so atc never reads two stand-ins as one conversation, and a revive can resume one.
 export function buildStubTUIClaude(
   cliEntry: string,
   agentSessionIDs: 'shared' | 'per-session' = 'shared',
+  reportGapSeconds = 0.3,
 ): string {
   const shared = agentSessionIDs === 'shared';
   const sessionID = shared ? 'fake-1' : 'fake-$ATC_SESSION_ID';
@@ -31,11 +32,11 @@ if [ -f "$HOME/fake-claude-tap" ]; then ${tap} & fi
 if [ -f "$HOME/fake-claude-events.jsonl" ]; then
   while IFS= read -r ev; do
     [ -n "$ev" ] || continue
-    sleep 0.3
+    sleep ${reportGapSeconds}
     printf '%s' "$ev" | ${report}
   done < "$HOME/fake-claude-events.jsonl"
 else
-  sleep 0.3
+  sleep ${reportGapSeconds}
   printf '{"hook_event_name":"Notification","session_id":"'"$SID"'","notification_type":"permission_prompt","message":"needs permission"}' | ${report}
 fi
 # bash 3.2 read -t takes whole seconds; a fraction times out immediately.

@@ -9,8 +9,9 @@ import { buildStubTargets } from '@atc/daemon/test-utils/build-stub-targets';
 import type { TestDaemonConfig } from '@atc/daemon/test-utils/start-test-daemon';
 import { createCodexAdapter } from '@atc/harness-codex';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
-import { buildTargetIdentity, createStateStore } from '@atc/store';
+import { buildTargetIdentity } from '@atc/store';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -405,7 +406,7 @@ test('it refuses input to a restored local session without running a turn when t
 
   const daemon = await ctx.startDaemon({
     options: async (paths) => {
-      const store = await createStateStore(paths.dbPath);
+      const store = await openTestStateStore(paths.dbPath);
 
       registerTestCleanup(() => store.stop());
 
@@ -788,7 +789,7 @@ test.each([
 
     const daemon = await ctx.startDaemon({
       options: async (paths) => {
-        const store = await createStateStore(paths.dbPath);
+        const store = await openTestStateStore(paths.dbPath);
 
         registerTestCleanup(() => store.stop());
 
@@ -831,7 +832,7 @@ test('it gives a principal legacy rights over a restored local session when no c
 
   const daemon = await ctx.startDaemon({
     options: async (paths) => {
-      const store = await createStateStore(paths.dbPath);
+      const store = await openTestStateStore(paths.dbPath);
 
       registerTestCleanup(() => store.stop());
 
@@ -880,7 +881,7 @@ test.each([
 
     const daemon = await ctx.startDaemon({
       options: async (paths) => {
-        const store = await createStateStore(paths.dbPath);
+        const store = await openTestStateStore(paths.dbPath);
 
         registerTestCleanup(() => store.stop());
 
@@ -922,7 +923,7 @@ test('it hides a restored local session from a principal when the config path is
 
   const daemon = await ctx.startDaemon({
     options: async (paths) => {
-      const store = await createStateStore(paths.dbPath);
+      const store = await openTestStateStore(paths.dbPath);
 
       registerTestCleanup(() => store.stop());
 

@@ -4,18 +4,15 @@ import { join } from 'node:path';
 import { toSessionID } from '@atcx/contract';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { createStateStore } from '../stores/create-state-store';
 import { buildMockFleetEntry } from './build-mock-fleet-entry';
-import { createMigratedStateDB } from './create-migrated-state-db';
+import { openTestStateStore } from './open-test-state-store';
 import { seedLaterEpochSessionOwner } from './seed-later-epoch-session-owner';
 
 async function setupTest() {
   const temporaryDirectory = createTempDir('atc-seed-later-epoch-owner-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
 
-  createMigratedStateDB(dbPath);
-
-  const store = await createStateStore(dbPath);
+  const store = await openTestStateStore(dbPath);
 
   registerTestCleanup(() => store.stop());
 

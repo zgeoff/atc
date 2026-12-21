@@ -24,7 +24,10 @@ export function buildStubDaemonRequests(options: StubDaemonRequestsOptions) {
 
   const answered = new Set<StubRequest>();
 
+  // The picker reacts to an answer within a few microtasks, so a short poll keeps each answer
+  // from waiting out the default 20 ms interval.
   const waitOptions = {
+    intervalMs: 1,
     timeoutMs: options.timeoutMs ?? 5000,
     now: options.now ?? Date.now,
     sleep: options.wait ?? Bun.sleep,

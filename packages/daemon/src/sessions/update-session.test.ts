@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { createStateStore } from '@atc/store';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -13,7 +13,7 @@ import { updateSession } from './update-session';
 async function setupTest() {
   const temporaryDirectory = createTempDir('atc-update-session-');
 
-  const store = await createStateStore(join(temporaryDirectory.path, 'atc.db'));
+  const store = await openTestStateStore(join(temporaryDirectory.path, 'atc.db'));
 
   registerTestCleanup(() => store.stop());
 

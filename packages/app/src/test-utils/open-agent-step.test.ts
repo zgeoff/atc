@@ -1,10 +1,13 @@
 import { expect, test } from 'bun:test';
 import { KEYS } from '@atc/core/test-utils/keys';
 import { openAgentStep } from './open-agent-step';
+import { startTUIDaemon } from './start-tui-daemon';
 import { startTUIHarness } from './start-tui-harness';
 
 async function setupTest() {
   const tui = startTUIHarness({ createStateDB: () => {} });
+
+  await startTUIDaemon(tui);
 
   tui.boot();
 
