@@ -10,13 +10,13 @@ the additional suites that cover your change.
    `PATH`. Lefthook uses these programs when you commit or push changes.
 2. From the repository root, run `bun install`. The install adds the workspace dependencies and sets
    up the Git hooks.
-3. Run the local checks. Expect the type check, lint, and unit suite to pass. CI runs `lint:full`,
-   which adds type-aware lint.
+3. Run the checks on a file you changed. A bare `bun run lint` or `bun run typecheck` refuses
+   outside CI, so name the files. CI runs the whole-repo type check, lint, and `lint:full`, which
+   adds type-aware lint.
 
    ```bash
-   bun run typecheck
-   bun run lint
-   bun run test
+   bun run lint <file>...
+   bun run test <test-file>...
    ```
 
 Read [AGENTS.md](../../AGENTS.md) for repository rules and the
