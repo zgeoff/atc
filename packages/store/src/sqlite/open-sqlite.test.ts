@@ -34,6 +34,17 @@ test('it syncs to disk at checkpoints, not at every commit', () => {
   expect(sqlite.query('PRAGMA synchronous').get()).toStrictEqual({ synchronous: 1 });
 });
 
+test('it never syncs to disk when the options ask for no syncs', () => {
+  const ctx = setupTest();
+  const sqlite = openSQLite(ctx.dbPath, { syncs: 'never' });
+
+  onTestFinished(() => {
+    sqlite.close();
+  });
+
+  expect(sqlite.query('PRAGMA synchronous').get()).toStrictEqual({ synchronous: 0 });
+});
+
 test('it leaves the busy timeout and foreign keys at their defaults when the options set neither', () => {
   const ctx = setupTest();
   const sqlite = openSQLite(ctx.dbPath);

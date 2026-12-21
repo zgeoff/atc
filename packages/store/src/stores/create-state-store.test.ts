@@ -38,9 +38,13 @@ async function setupTest() {
 
   const queries: CompiledQuery[] = [];
 
-  const store = await createStateStore(dbPath, (query) => {
-    queries.push(query);
-  });
+  const store = await createStateStore(
+    dbPath,
+    (query) => {
+      queries.push(query);
+    },
+    { syncs: 'never' },
+  );
 
   registerTestCleanup(() => store.stop());
 
