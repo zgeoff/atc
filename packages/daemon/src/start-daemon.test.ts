@@ -3570,6 +3570,7 @@ test("it refuses the replay of a held spawn key after a restart once its stored 
 
 test("it answers a principal's long poll on a session whose tree leaves its reach as a poll on a session that never existed", async () => {
   const ctx = setupTest();
+  const clock = buildStubClock(1_700_000_000_000);
 
   const daemon = await startTestDaemon({
     options: () => {
@@ -3580,6 +3581,7 @@ test("it answers a principal's long poll on a session whose tree leaves its reac
 
       return {
         adapter: buildStubAttentionAdapter(),
+        clock,
         targets: buildStubTargets(targets.targets, { spawned: ctx.harnesses }),
         defaultTarget: targets.defaultTarget,
         targetErrors: targets.errors,
@@ -3631,6 +3633,9 @@ test("it answers a principal's long poll on a session whose tree leaves its reac
     session: parent,
     text: 'hidden message',
   });
+
+  // The poll answers at its deadline, so the test moves the stub clock past it.
+  clock.advance(1000);
 
   const answered = await poll;
 
