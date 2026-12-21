@@ -3,7 +3,11 @@ const CHAINED_TIMEOUT_MS = 1500;
 // Runs the user's own status line command and gives back its output. The command runs in a
 // process group of its own: a child it leaves running, such as `sleep 10 &`, keeps stdout open
 // past the shell's exit, so a timeout kills the whole group and stops reading.
-export async function runChainedCommand(command: string, stdin: string): Promise<string> {
+export async function runChainedCommand(
+  command: string,
+  stdin: string,
+  timeoutMs = CHAINED_TIMEOUT_MS,
+): Promise<string> {
   const subprocess = Bun.spawn(['bash', '-c', command], {
     stdin: new TextEncoder().encode(stdin),
     stdout: 'pipe',
@@ -22,7 +26,7 @@ export async function runChainedCommand(command: string, stdin: string): Promise
     removeProcessGroup(subprocess.pid);
 
     timedOut.resolve(null);
-  }, CHAINED_TIMEOUT_MS);
+  }, timeoutMs);
 
   for (;;) {
     const chunk = await Promise.race([reader.read(), timedOut.promise]);
