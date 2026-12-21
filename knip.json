@@ -32,6 +32,6 @@
       "entry": ["src/**/*.test.ts"]
     }
   },
-  "ignoreDependencies": ["@stylistic/eslint-plugin"],
+  "ignoreDependencies": ["@stylistic/eslint-plugin", "tsrs"],
   "ignoreBinaries": ["openssl"]
 }

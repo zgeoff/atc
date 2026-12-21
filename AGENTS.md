@@ -177,6 +177,8 @@ prints its own reason, and the rules live where each bullet points.
   in the PR description. `knip.json` takes no comments, so the reasons for its ignores live here:
   - `@stylistic/eslint-plugin`: `@zgeoff/oxlint-config`, which `.oxlintrc.json` extends, loads it by
     name as a JS plugin.
+  - `tsrs`: the `typecheck` script runs it after `chex ci-only typecheck --`, which knip does not
+    read as a binary call.
   - The `openssl` binary: the test certificate helper runs it to make a self-signed certificate, and
     no package provides it.
   - `rig.config.ts` as an entry: rig loads it by name, and it holds the one import of `@zgeoff/rig`
