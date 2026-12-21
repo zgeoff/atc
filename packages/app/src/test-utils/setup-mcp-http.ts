@@ -57,6 +57,7 @@ export async function setupMCPHTTP(options: MCPHTTPSetupOptions = {}) {
       legacyBrokerPlaceholders: [],
       adapter: buildMockAgentAdapter(),
       dbPath: stateDBPath,
+      dbSyncs: 'never',
       statusPath: join(temporaryDirectory.path, 'status.json'),
       principals,
     });

@@ -55,6 +55,7 @@ async function setupTest() {
     targets: [buildLocalTarget()],
     adapter: buildMockAgentAdapter(),
     dbPath: stateDBPath,
+    dbSyncs: 'never',
     statusPath: join(temporaryDirectory.path, 'status.json'),
   });
 

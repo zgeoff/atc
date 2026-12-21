@@ -102,7 +102,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
     writeFileSync(opts.pidPath, String(process.pid));
   }
 
-  const store = await createStateStore(opts.dbPath);
+  const store = await createStateStore(opts.dbPath, undefined, { syncs: opts.dbSyncs });
 
   await store.reconcileMaterializations(clock.now());
   await store.reconcileIdempotencyKeys(clock.now());

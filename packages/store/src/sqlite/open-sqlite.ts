@@ -13,7 +13,7 @@ interface SQLiteOptions {
   // SQLite leaves foreign keys off by default.
   readonly foreignKeys?: boolean;
 
-  readonly syncs?: SQLiteSyncs;
+  readonly syncs?: SQLiteSyncs | undefined;
 }
 
 export function openSQLite(path: string, options: SQLiteOptions = {}): Database {

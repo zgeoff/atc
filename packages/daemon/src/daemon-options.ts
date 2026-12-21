@@ -37,6 +37,9 @@ export interface DaemonOptions {
 
   readonly dbPath: string;
 
+  // A test's daemon passes 'never'; with none, the state database syncs to disk at each commit.
+  readonly dbSyncs?: 'never';
+
   readonly pidPath?: string;
 
   readonly eventsSocketPath?: string;

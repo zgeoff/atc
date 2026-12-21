@@ -231,7 +231,7 @@ export interface StateStore {
 }
 
 interface StateStoreOptions {
-  readonly syncs?: SQLiteSyncs;
+  readonly syncs?: SQLiteSyncs | undefined;
 }
 
 export async function createStateStore(
