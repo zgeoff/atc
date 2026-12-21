@@ -16,6 +16,7 @@ import { createTransportCaller, mintServiceSecret, startMCPHTTPServer } from '@a
 import type { WebhookSender } from '@atc/mcp';
 import { buildStubAuthenticator } from '@atc/mcp/test-utils/build-stub-authenticator';
 import { buildStubWebhookReceiver } from '@atc/mcp/test-utils/build-stub-webhook-receiver';
+import { createMigratedAuthDB } from '@atc/mcp/test-utils/create-migrated-auth-db';
 import { runMCPTokenGrant } from '@atc/mcp/test-utils/run-mcp-token-grant';
 import { runPasskeyEnrollment } from '@atc/mcp/test-utils/run-passkey-enrollment';
 import { sendMCPRequest } from '@atc/mcp/test-utils/send-mcp-request';
@@ -23,6 +24,7 @@ import { sendModernMCPRequest } from '@atc/mcp/test-utils/send-modern-mcp-reques
 import type { AgentAdapter } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { createDaemonClient } from '@atc/protocol/client';
+import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { LOCAL_FLEET_CONTRACT } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -41,6 +43,9 @@ import { runMCPHTTPServer } from './run-mcp-http-server';
 async function setupTest() {
   const temporaryDirectory = createTempDir('atc-mcp-http-server-');
   const socketPath = join(temporaryDirectory.path, 'atc-daemon.sock');
+  const stateDBPath = join(temporaryDirectory.path, 'state.db');
+
+  createMigratedStateDB(stateDBPath);
 
   const daemon = await startDaemon({
     legacyBrokerPlaceholders: [],
@@ -49,7 +54,7 @@ async function setupTest() {
     build: 'atc/test-build',
     targets: [buildLocalTarget()],
     adapter: buildMockAgentAdapter(),
-    dbPath: join(temporaryDirectory.path, 'state.db'),
+    dbPath: stateDBPath,
     statusPath: join(temporaryDirectory.path, 'status.json'),
   });
 
@@ -62,6 +67,9 @@ async function setupTest() {
   };
 
   const dbPath = join(temporaryDirectory.path, 'mcp-auth.db');
+
+  await createMigratedAuthDB(dbPath);
+
   const serviceTokenFile = join(temporaryDirectory.path, 'service-tokens.json');
 
   // The OS picks the port at listen time, so the service token file can only name its

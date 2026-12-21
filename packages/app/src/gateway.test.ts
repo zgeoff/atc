@@ -12,6 +12,8 @@ import { buildMockRegistryDaemon } from '@atc/gateway/test-utils/build-mock-regi
 import { openTestBindingDatabase } from '@atc/gateway/test-utils/open-test-binding-database';
 import { mintServiceSecret, startMCPHTTPServer } from '@atc/mcp';
 import { buildStubAuthenticator } from '@atc/mcp/test-utils/build-stub-authenticator';
+import { createMigratedAuthDB } from '@atc/mcp/test-utils/create-migrated-auth-db';
+import { openTestAuthDatabase } from '@atc/mcp/test-utils/open-test-auth-database';
 import { readEventStream } from '@atc/mcp/test-utils/read-event-stream';
 import { readSecurityEvent } from '@atc/mcp/test-utils/read-security-event';
 import { runMCPTokenGrant } from '@atc/mcp/test-utils/run-mcp-token-grant';
@@ -24,13 +26,14 @@ import { FLEET_CONTRACT, GRANT_SCOPES } from '@atcx/contract';
 import { AtcError, CONTRACT_MAJOR, CONTRACT_VERSION } from '@atcx/contract/light';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { openMCPAuthDatabase } from './mcp/open-mcp-auth-database';
 import { openTestAuthAdmin } from './test-utils/open-test-auth-admin';
 import { startTestDaemon } from './test-utils/start-test-daemon';
 
 async function setupTest() {
   const temporaryDirectory = createTempDir('atc-gateway-rpc-');
   const authDBPath = join(temporaryDirectory.path, 'mcp-auth.db');
+
+  await createMigratedAuthDB(authDBPath);
 
   const auth = await openTestAuthAdmin(authDBPath);
 
@@ -145,7 +148,7 @@ async function setupTest() {
     allowedHosts: [],
     trustForwardedFrom: [],
     dbPath: authDBPath,
-    openAuthDatabase: openMCPAuthDatabase,
+    openAuthDatabase: openTestAuthDatabase,
     printRequest: (line) => {
       requests.push(line);
     },
