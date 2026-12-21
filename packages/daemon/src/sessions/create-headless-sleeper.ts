@@ -23,7 +23,7 @@ interface HeadlessSleeperDeps {
 // A turn's end sleeps the host only when every process on it was seen to exit. A stop of the
 // session that owns the host sleeps it whatever ran there, since the stop asked for every process
 // on it to end.
-export type SleepCause = 'turn-end' | 'stop';
+type SleepCause = 'turn-end' | 'stop';
 
 export interface HeadlessSleeper {
   // Puts the host of a headless session to sleep when nothing runs or waits on it. A host that
