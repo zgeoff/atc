@@ -23,9 +23,20 @@ test('it creates the file and opens it in write-ahead-log mode', () => {
   expect(sqlite.query('PRAGMA journal_mode').get()).toStrictEqual({ journal_mode: 'wal' });
 });
 
-test('it syncs to disk at checkpoints, not at every commit', () => {
+test('it syncs to disk at every commit when the options set no syncs', () => {
   const ctx = setupTest();
   const sqlite = openSQLite(ctx.dbPath);
+
+  onTestFinished(() => {
+    sqlite.close();
+  });
+
+  expect(sqlite.query('PRAGMA synchronous').get()).toStrictEqual({ synchronous: 2 });
+});
+
+test('it syncs to disk at checkpoints only when the options ask for it', () => {
+  const ctx = setupTest();
+  const sqlite = openSQLite(ctx.dbPath, { syncs: 'checkpoints' });
 
   onTestFinished(() => {
     sqlite.close();
