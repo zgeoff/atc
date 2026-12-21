@@ -18,6 +18,7 @@ import { openEventDatabase } from '../events/open-event-database';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { buildStubAuthenticator } from '../test-utils/build-stub-authenticator';
 import { buildStubWebhookReceiver } from '../test-utils/build-stub-webhook-receiver';
+import { createMigratedAuthDB } from '../test-utils/create-migrated-auth-db';
 import { openTestAuthDatabase } from '../test-utils/open-test-auth-database';
 import { parsePasskeyPage } from '../test-utils/parse-passkey-page';
 import { runMCPAuthorization } from '../test-utils/run-mcp-authorization';
@@ -39,6 +40,9 @@ async function setupTest() {
   });
 
   const dbPath = join(daemon.directory, 'mcp-auth.db');
+
+  await createMigratedAuthDB(dbPath);
+
   const requests: string[] = [];
   const security: string[] = [];
 
