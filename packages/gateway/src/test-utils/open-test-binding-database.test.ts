@@ -35,3 +35,14 @@ test('it opens the file in WAL mode', () => {
 
   expect(db.query('PRAGMA journal_mode').get({})).toStrictEqual({ journal_mode: 'wal' });
 });
+
+test('it opens the file with every sync to disk off', () => {
+  const ctx = setupTest();
+  const db = openTestBindingDatabase(ctx.path);
+
+  onTestFinished(() => {
+    db.close();
+  });
+
+  expect(db.query('PRAGMA synchronous').get({})).toStrictEqual({ synchronous: 0 });
+});
