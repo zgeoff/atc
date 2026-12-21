@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { buildMockRestartResult } from '@atc/protocol/test-utils/build-mock-restart-result';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import { registerTestCleanup } from '@zgeoff/testing';
@@ -21,8 +20,6 @@ import { createEventTrail } from './create-event-trail';
 async function setupTest() {
   const temporaryDirectory = createTempDir('atc-event-trail-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
-
-  createMigratedStateDB(dbPath);
 
   const store = await openTestStateStore(dbPath);
 

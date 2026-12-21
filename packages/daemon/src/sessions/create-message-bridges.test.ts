@@ -4,7 +4,6 @@ import { setImmediate } from 'node:timers/promises';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { HookEvent } from '@atc/protocol/session';
 import { buildMockMessageRecord } from '@atc/store/test-utils/build-mock-message-record';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toMessageID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
@@ -28,8 +27,6 @@ import { createTapRegistry } from './create-tap-registry';
 async function setupTest() {
   const temporaryDirectory = createTempDir('atc-message-bridges-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
-
-  createMigratedStateDB(dbPath);
 
   const store = await openTestStateStore(dbPath);
 

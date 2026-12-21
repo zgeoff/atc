@@ -3,7 +3,6 @@ import { existsSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from 
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
@@ -20,8 +19,6 @@ import { createSessionManager } from './create-session-manager';
 async function setupTest() {
   const temporaryDirectory = createTempDir('atc-forget-cleanup-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
-
-  createMigratedStateDB(dbPath);
 
   const store = await openTestStateStore(dbPath);
 

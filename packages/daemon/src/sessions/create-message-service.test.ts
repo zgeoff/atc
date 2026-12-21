@@ -6,7 +6,6 @@ import { getString } from '@atc/core/test-utils/get-string';
 import { PROTOCOL_V } from '@atc/protocol/wire';
 import type { EventMsg } from '@atc/protocol/wire';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
@@ -35,8 +34,6 @@ interface SetupTestConfig {
 async function setupTest(config: SetupTestConfig) {
   const temporaryDirectory = createTempDir('atc-message-service-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
-
-  createMigratedStateDB(dbPath);
 
   const store = await openTestStateStore(dbPath);
 

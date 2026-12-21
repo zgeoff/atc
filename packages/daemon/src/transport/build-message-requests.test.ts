@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { buildMockMessageRecord } from '@atc/store/test-utils/build-mock-message-record';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
@@ -31,8 +30,6 @@ interface SetupTestConfig {
 async function setupTest(config: SetupTestConfig) {
   const temporaryDirectory = createTempDir('atc-message-requests-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
-
-  createMigratedStateDB(dbPath);
 
   const store = await openTestStateStore(dbPath);
 

@@ -1,7 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { join } from 'node:path';
 import type { SourceProvider } from '@atc/plugin-api';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -22,8 +21,6 @@ interface SetupTestConfig {
 async function setupTest(config: SetupTestConfig) {
   const temporaryDirectory = createTempDir('atc-spawn-catalog-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
-
-  createMigratedStateDB(dbPath);
 
   const store = await openTestStateStore(dbPath);
 

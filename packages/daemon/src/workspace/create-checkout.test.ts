@@ -7,7 +7,6 @@ import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import type { CloneSourceRequest, ExecutionProvider } from '@atc/plugin-api';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import type { SpawnWorkspaceSource } from '@atcx/contract';
@@ -25,7 +24,6 @@ async function setupTest() {
   const dbPath = join(temporaryDirectory.path, 'state.db');
 
   mkdirSync(scratch);
-  createMigratedStateDB(dbPath);
 
   const store = await openTestStateStore(dbPath);
 

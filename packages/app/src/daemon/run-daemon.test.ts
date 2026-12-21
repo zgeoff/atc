@@ -32,7 +32,6 @@ import { subscribeToSocketLines } from '@atc/protocol/test-utils/subscribe-to-so
 import { waitForEvent } from '@atc/protocol/test-utils/wait-for-event';
 import { decodeMessage } from '@atc/protocol/wire';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { readOnlyEffectRef } from '@atc/store/test-utils/read-only-effect-ref';
 import { toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
@@ -1517,8 +1516,6 @@ test('it lists a session the fleet restore has not reached yet as waiting to res
 
   const daemon = await startTestDaemon({
     options: async (paths) => {
-      createMigratedStateDB(paths.dbPath);
-
       const seed = await openTestStateStore(paths.dbPath);
 
       const stopSeed = registerTestCleanup(() => seed.stop());
@@ -1558,8 +1555,6 @@ test('it queues a message for a session that waits for its restore boot after a 
 
   const daemon = await startTestDaemon({
     options: async (paths) => {
-      createMigratedStateDB(paths.dbPath);
-
       const seed = await openTestStateStore(paths.dbPath);
 
       const stopSeed = registerTestCleanup(() => seed.stop());
@@ -1603,8 +1598,6 @@ test('it hands a message queued during the restore to the session tap that attac
 
   const daemon = await startTestDaemon({
     options: async (paths) => {
-      createMigratedStateDB(paths.dbPath);
-
       const seed = await openTestStateStore(paths.dbPath);
 
       const stopSeed = registerTestCleanup(() => seed.stop());

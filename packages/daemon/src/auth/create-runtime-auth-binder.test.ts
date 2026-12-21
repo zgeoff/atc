@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { EffectRemainsError } from '@atc/plugin-api';
 import type { AuthProfile, LaunchTicket } from '@atc/plugin-api';
 import { buildMockAuthProfile } from '@atc/plugin-api/test-utils/build-mock-auth-profile';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
@@ -20,8 +19,6 @@ import { createRuntimeAuthBinder } from './create-runtime-auth-binder';
 async function setupTest() {
   const temporaryDirectory = createTempDir('atc-auth-binder-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
-
-  createMigratedStateDB(dbPath);
 
   const store = await openTestStateStore(dbPath);
 

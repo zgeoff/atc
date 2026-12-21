@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
@@ -26,8 +25,6 @@ import { WORKSPACE_CHECK_SCRIPT } from './run-workspace-check';
 async function setupTest() {
   const temporaryDirectory = createTempDir('atc-workspace-pruner-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
-
-  createMigratedStateDB(dbPath);
 
   const store = await openTestStateStore(dbPath);
 

@@ -5,15 +5,12 @@ import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { toSessionID } from '@atcx/contract';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { createMigratedStateDB } from './create-migrated-state-db';
 import { openTestStateStore } from './open-test-state-store';
 import { seedFailedMaterialization } from './seed-failed-materialization';
 
 async function setupTest() {
   const temporaryDirectory = createTempDir('atc-seed-failed-materialization-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
-
-  createMigratedStateDB(dbPath);
 
   const store = await openTestStateStore(dbPath);
 

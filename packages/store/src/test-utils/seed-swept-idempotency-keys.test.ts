@@ -2,15 +2,12 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { createMigratedStateDB } from './create-migrated-state-db';
 import { openTestStateStore } from './open-test-state-store';
 import { seedSweptIdempotencyKeys } from './seed-swept-idempotency-keys';
 
 async function setupTest() {
   const temporaryDirectory = createTempDir('atc-remove-completed-keys-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
-
-  createMigratedStateDB(dbPath);
 
   const store = await openTestStateStore(dbPath);
 

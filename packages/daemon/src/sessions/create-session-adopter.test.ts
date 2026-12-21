@@ -2,7 +2,6 @@ import { expect, mock, test } from 'bun:test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AgentAdapter, SpawnPlan } from '@atc/plugin-api';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
@@ -39,8 +38,6 @@ interface SetupTestConfig {
 async function setupTest(config: SetupTestConfig) {
   const temporaryDirectory = createTempDir('atc-session-adopter-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
-
-  createMigratedStateDB(dbPath);
 
   const store = await openTestStateStore(dbPath);
 

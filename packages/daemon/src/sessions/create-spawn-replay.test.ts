@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { buildMockSessionDescriptor } from '@atc/protocol/test-utils/build-mock-session-descriptor';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { buildMockIdempotencyRecord } from '@atc/store/test-utils/build-mock-idempotency-record';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import { registerTestCleanup } from '@zgeoff/testing';
@@ -18,8 +17,6 @@ import { createSpawnReplay } from './create-spawn-replay';
 async function setupTest() {
   const temporaryDirectory = createTempDir('atc-spawn-replay-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
-
-  createMigratedStateDB(dbPath);
 
   const store = await openTestStateStore(dbPath);
 

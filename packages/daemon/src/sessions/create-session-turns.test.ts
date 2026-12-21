@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { PROMPT_PREVIEW_LENGTH } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
 import type { TurnRecord } from '@atc/store';
-import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
@@ -21,8 +20,6 @@ import { createSessionTurns } from './create-session-turns';
 async function setupTest() {
   const temporaryDirectory = createTempDir('atc-session-turns-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
-
-  createMigratedStateDB(dbPath);
 
   const store = await openTestStateStore(dbPath);
 

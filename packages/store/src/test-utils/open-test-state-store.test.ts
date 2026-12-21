@@ -1,7 +1,8 @@
 import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
+import { copyFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { registerTestCleanup } from '@zgeoff/testing';
+import { registerTestCleanup, updateEnv } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { buildMockFleetEntry } from './build-mock-fleet-entry';
 import { openTestStateStore } from './open-test-state-store';
@@ -9,21 +10,28 @@ import { openTestStateStore } from './open-test-state-store';
 function setupTest() {
   const temporaryDirectory = createTempDir('atc-test-state-store-');
 
-  return { dbPath: join(temporaryDirectory.path, 'state.db') };
+  return {
+    directory: temporaryDirectory.path,
+    dbPath: join(temporaryDirectory.path, 'state.db'),
+  };
 }
 
-test('it starts a new database with the migration ledger of the run template', async () => {
+test('it starts a new database as a copy of the run template', async () => {
   const ctx = setupTest();
+  const template = join(ctx.directory, 'template.db');
+
+  copyFileSync(process.env['ATC_TEST_STATE_TEMPLATE'] ?? '', template);
+
+  const marked = new Database(template);
+
+  marked.run('CREATE TABLE template_mark (copied INTEGER)');
+  marked.close();
+
+  updateEnv('ATC_TEST_STATE_TEMPLATE', template);
 
   const store = await openTestStateStore(ctx.dbPath);
 
   registerTestCleanup(() => store.stop());
-
-  const template = new Database(process.env['ATC_TEST_STATE_TEMPLATE'], { readonly: true });
-
-  registerTestCleanup(() => {
-    template.close();
-  });
 
   const opened = new Database(ctx.dbPath, { readonly: true });
 
@@ -31,9 +39,9 @@ test('it starts a new database with the migration ledger of the run template', a
     opened.close();
   });
 
-  expect(opened.query('SELECT name FROM kysely_migration ORDER BY name').all()).toStrictEqual(
-    template.query('SELECT name FROM kysely_migration ORDER BY name').all(),
-  );
+  expect(
+    opened.query("SELECT name FROM sqlite_master WHERE name = 'template_mark'").get(),
+  ).toStrictEqual({ name: 'template_mark' });
 });
 
 test('it keeps the rows of a database that already exists', async () => {
