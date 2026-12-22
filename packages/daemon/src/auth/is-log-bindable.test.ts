@@ -143,3 +143,10 @@ test('it refuses a conversation that only one of the two who would read it reads
 
   expect(isLogBindable([holder, earlier], spawned, ctx.old)).toBeFalse();
 });
+
+test('it refuses an older conversation to a starting session that has atc access itself', () => {
+  const ctx = setupTest();
+  const session = { id: toSessionID('s-1'), ...ctx.root, ...ctx.box, atcAccess: ctx.access };
+
+  expect(isLogBindable([], session, ctx.old)).toBeFalse();
+});

@@ -16,6 +16,7 @@ interface LogSession extends SessionLinks, TargetGrant {
 // The session may still be starting, and then the list doesn't hold it yet.
 interface LogReader extends SessionLinks, TargetGrant {
   readonly id: SessionID;
+  readonly atcAccess?: readonly GrantScope[] | null | undefined;
 }
 
 interface WantedLog {
@@ -62,6 +63,10 @@ function collectLogReaders(sessions: readonly LogSession[], session: LogReader):
 
     pending.push(...[links.parent, links.spawner].filter((link) => link !== null));
   };
+
+  if ((session.atcAccess?.length ?? 0) > 0) {
+    readers.add(`session:${session.id}`);
+  }
 
   addLinks(session);
 

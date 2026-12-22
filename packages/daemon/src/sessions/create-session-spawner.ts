@@ -255,13 +255,17 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
     const launchedID = typeof spawn.resume === 'string' ? spawn.resume : spawn.launchSessionID;
     const logSessionID = adapter.takesSessionID === true ? (launchedID ?? undefined) : undefined;
 
-    // A picker launch copies the picked conversation into the launch id, so only a plain start
-    // begins an empty one.
+    // A picker launch copies the picked conversation into the launch id. Whoever names a
+    // conversation chose the session's access with it, but nobody chose what a picker opens.
     const isLogBound =
       logSessionID !== undefined &&
       isLogBindable(
         registry.sessions,
-        { ...spawn, targetIdentity: spawn.execution.identity },
+        {
+          ...spawn,
+          targetIdentity: spawn.execution.identity,
+          atcAccess: spawn.resume === true ? spawn.atcAccess : null,
+        },
         { agentSessionID: logSessionID, isNew: spawn.resume === false },
       );
 

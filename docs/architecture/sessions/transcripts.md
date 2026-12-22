@@ -40,10 +40,12 @@ fails. The daemon restores the saved summary path, log identity and whether it r
 report.
 
 A bound log goes to every named principal and every session with atc access that the session
-descends from. When there is one, the daemon binds a conversation only if it began empty in the
-session, or if all of them already read its log through another session on the target. An agent can
-resume or fork any conversation on its host, so the one a session is on proves nothing about who may
-read it. The adapter passes on whether the agent began the conversation, and the daemon treats a
+descends from, and to the session itself when it has atc access. When there is such a reader, the
+daemon binds a conversation only if it began empty in the session, or if all of them already read
+its log through another session on the target. An agent can resume or fork any conversation on its
+host, so the one a session is on proves nothing about who may read it. When a spawn names the
+conversation to resume, the daemon doesn't count the new session's own access, because the caller
+chose both. The adapter passes on whether the agent began the conversation, and the daemon treats a
 report that doesn't say so as an older one.
 
 ## Log discovery on the execution host
