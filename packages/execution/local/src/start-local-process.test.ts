@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { closeSync, constants, openSync, writeSync } from 'node:fs';
+import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { updateEnv, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -73,7 +75,7 @@ test('it joins a line the process wrote in two pieces, and reports a last line w
     {
       host: 's1',
       bin: 'bash',
-      args: ['-c', String.raw`printf 'ab'; sleep 0.05; printf 'c\nd'`],
+      args: ['-c', String.raw`mkfifo gate; printf 'ab'; read -r _ < gate; printf 'c\nd'`],
       cwd: ctx.directory,
       env: { PATH: '/usr/bin:/bin' },
       withheldEnv: [],
@@ -85,6 +87,15 @@ test('it joins a line the process wrote in two pieces, and reports a last line w
   handle.onLine((line) => {
     lines.push(line);
   });
+
+  // A nonblocking open of a fifo for writing fails until a reader holds it open, so this waits
+  // until the process has written 'ab' and blocks on the gate.
+  const gate = await waitFor(() =>
+    openSync(join(ctx.directory, 'gate'), constants.O_WRONLY | constants.O_NONBLOCK),
+  );
+
+  writeSync(gate, 'go\n');
+  closeSync(gate);
 
   await handle.exited;
 
