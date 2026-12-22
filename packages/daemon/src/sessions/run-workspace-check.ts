@@ -108,15 +108,14 @@ fi`,
     }),
   },
 
-  // The fields above and the stash list cover their own refs, and git maintenance prefetches only
-  // commits a remote holds.
+  // The fields above and the stash list cover their own refs.
   ref: buildRefField(
     'refs',
     (ref) => ({
       singular: `unpushed commit on refs/${ref}`,
       plural: `unpushed commits on refs/${ref}`,
     }),
-    ['heads/*', 'tags/*', 'notes/*', 'remotes/*', 'prefetch/*', 'stash'],
+    ['heads/*', 'tags/*', 'notes/*', 'remotes/*', 'stash'],
   ),
 
   // Git calls a linked worktree prunable once its folder is not where git left it, which a moved

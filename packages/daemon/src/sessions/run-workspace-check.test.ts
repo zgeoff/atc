@@ -297,29 +297,32 @@ test('it counts the commits on the detached HEAD of a linked worktree whose fold
   });
 });
 
-test('it counts the commits on a ref outside the branches and tags that no remote holds', async () => {
-  const ctx = setupTest();
+test.each([['refs/keep/draft'], ['refs/prefetch/remotes/origin/draft']])(
+  'it counts the commits on %s that no remote holds',
+  async (ref) => {
+    const ctx = setupTest();
 
-  const git = await createGitFixture({ prefix: 'atc-workspace-check-' });
+    const git = await createGitFixture({ prefix: 'atc-workspace-check-' });
 
-  await $`git switch --quiet --detach`.env(git.env).cwd(git.work).quiet();
-  await $`git commit --quiet --allow-empty -m one`.env(git.env).cwd(git.work).quiet();
-  await $`git update-ref refs/keep/draft HEAD`.env(git.env).cwd(git.work).quiet();
-  await $`git switch --quiet main`.env(git.env).cwd(git.work).quiet();
+    await $`git switch --quiet --detach`.env(git.env).cwd(git.work).quiet();
+    await $`git commit --quiet --allow-empty -m one`.env(git.env).cwd(git.work).quiet();
+    await $`git update-ref ${ref} HEAD`.env(git.env).cwd(git.work).quiet();
+    await $`git switch --quiet main`.env(git.env).cwd(git.work).quiet();
 
-  const check = await runWorkspaceCheck({
-    provider: ctx.provider,
-    host: null,
-    directory: git.work,
-    sha: git.sha,
-  });
+    const check = await runWorkspaceCheck({
+      provider: ctx.provider,
+      host: null,
+      directory: git.work,
+      sha: git.sha,
+    });
 
-  expect(check).toStrictEqual({
-    kind: 'checked',
-    path: realpathSync(git.work),
-    findings: ['1 unpushed commit on refs/keep/draft'],
-  });
-});
+    expect(check).toStrictEqual({
+      kind: 'checked',
+      path: realpathSync(git.work),
+      findings: [`1 unpushed commit on ${ref}`],
+    });
+  },
+);
 
 test('it counts a paused rebase that stashed the edits it started with', async () => {
   const ctx = setupTest();
