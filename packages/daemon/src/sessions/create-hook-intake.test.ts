@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite';
 import { expect, mock, test } from 'bun:test';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
@@ -1958,4 +1959,177 @@ test('it keeps the hook events of an agent that reports no turns from the turns'
   });
 
   expect(ctx.applyTerminalEvent).not.toHaveBeenCalled();
+});
+
+test('it keeps handling hook events after the store refuses to record one', async () => {
+  const ctx = await setupTest({
+    hooks: { Stop: [{ kind: 'working' }], Notification: [{ kind: 'done' }] },
+  });
+
+  const session = await ctx.seed.session('worker');
+
+  const db = new Database(join(ctx.directory, 'state.db'));
+
+  registerTestCleanup(() => {
+    db.close();
+  });
+
+  db.run(
+    "CREATE TRIGGER refuse BEFORE INSERT ON events BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END",
+  );
+
+  await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'Stop', payload: {} });
+
+  await waitFor(() => {
+    expect(ctx.lines).toSatisfyAny((line: string) =>
+      line.startsWith(
+        `atc hook event=unrecorded hook=Stop session=${session.id} error=SQLiteError`,
+      ),
+    );
+  });
+
+  db.run('DROP TRIGGER refuse');
+
+  await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'Notification', payload: {} });
+
+  await waitFor(async () => {
+    const rows = await ctx.store.readLatestEvents(10, null);
+
+    expect(rows).toMatchObject([{ atcID: session.id, kind: 'done' }]);
+  });
+});
+
+test('it logs a refused move of a session messages and trail to a new agent session', async () => {
+  const ctx = await setupTest({
+    hooks: { UserPromptSubmit: [{ kind: 'working', agentSessionID: toAgentSessionID('a-1') }] },
+  });
+
+  const session = await ctx.seed.session('worker');
+
+  await ctx.store.writeMessage(
+    buildMockMessageRecord({ id: toMessageID('m-1'), atcID: session.id }),
+  );
+
+  await ctx.store.recordTrailEntry({
+    at: 1000,
+    atcID: session.id,
+    agentSessionID: null,
+    kind: 'message-queued',
+    message: toMessageID('m-1'),
+    detail: 'hello',
+  });
+
+  const db = new Database(join(ctx.directory, 'state.db'));
+
+  registerTestCleanup(() => {
+    db.close();
+  });
+
+  db.run(
+    "CREATE TRIGGER refuse_messages BEFORE UPDATE ON messages BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END",
+  );
+
+  db.run(
+    "CREATE TRIGGER refuse_events BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END",
+  );
+
+  await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'UserPromptSubmit', payload: {} });
+
+  await waitFor(() => {
+    expect(ctx.lines).toSatisfyAny((line: string) =>
+      line.startsWith(`atc message-owner event=unrecorded session=${session.id} error=SQLiteError`),
+    );
+
+    expect(ctx.lines).toSatisfyAny((line: string) =>
+      line.startsWith(`atc trail-owner event=unrecorded session=${session.id} error=SQLiteError`),
+    );
+  });
+});
+
+test('it logs a last-used agent the store refuses to record', async () => {
+  const ctx = await setupTest({ hooks: { SessionStart: [{ kind: 'started' }] } });
+  const spawned = await ctx.spawnSession(ctx.directory, 'grok');
+
+  const db = new Database(join(ctx.directory, 'state.db'));
+
+  registerTestCleanup(() => {
+    db.close();
+  });
+
+  db.run(
+    "CREATE TRIGGER refuse BEFORE INSERT ON prefs BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END",
+  );
+
+  await ctx.hooks.applyHookEvent({
+    atcId: toSessionID(spawned.session.id),
+    event: 'SessionStart',
+    payload: {},
+  });
+
+  await waitFor(() => {
+    expect(ctx.lines).toSatisfyAny((line: string) =>
+      line.startsWith(
+        `atc last-used-agent event=unrecorded session=${spawned.session.id} error=SQLiteError`,
+      ),
+    );
+  });
+});
+
+test('it spawns a session whose folder the store refuses to record', async () => {
+  const ctx = await setupTest({ hooks: {} });
+
+  const db = new Database(join(ctx.directory, 'state.db'));
+
+  registerTestCleanup(() => {
+    db.close();
+  });
+
+  db.run(
+    "CREATE TRIGGER refuse BEFORE INSERT ON spawn_history BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END",
+  );
+
+  const spawned = await ctx.spawnSession(ctx.directory, 'claude');
+
+  await waitFor(() => {
+    expect(ctx.lines).toSatisfyAny((line: string) =>
+      line.startsWith(
+        `atc spawn-dir event=unrecorded session=${spawned.session.id} error=SQLiteError`,
+      ),
+    );
+  });
+});
+
+test('it logs a turn answer the store refuses to record and leaves the message delivered', async () => {
+  const ctx = await setupTest({ hooks: {} });
+  const session = await ctx.seed.session('worker');
+
+  await ctx.store.writeMessage(
+    buildMockMessageRecord({ id: toMessageID('m-1'), atcID: session.id, status: 'delivered' }),
+  );
+
+  const db = new Database(join(ctx.directory, 'state.db'));
+
+  registerTestCleanup(() => {
+    db.close();
+  });
+
+  db.run(
+    "CREATE TRIGGER refuse BEFORE UPDATE ON messages BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END",
+  );
+
+  await ctx.hooks.applyNote({
+    atcId: session.id,
+    event: 'Note',
+    payload: { kind: 'answered', messages: ['m-1'], answer: 'all green' },
+  });
+
+  const stored = await ctx.store.readMessageByID(toMessageID('m-1'));
+
+  expect(ctx.lines).toSatisfyAny((line: string) =>
+    line.startsWith(
+      `atc note event=unrecorded kind=answered session=${session.id} error=SQLiteError`,
+    ),
+  );
+
+  expect(stored).toMatchObject({ status: 'delivered' });
 });

@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, mock, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -270,6 +270,71 @@ test('it settles a message the server took before the daemon marked it, and send
 
   expect(stub.notes).toStrictEqual([
     { kind: 'answered', messages: ['m-1'], answer: 'done earlier', turn: 'turn-2' },
+  ]);
+});
+
+test('it recovers again when the daemon cannot record an ack during a recovery', async () => {
+  const ctx = setupTest();
+  const server = startStubCodexAppServer(ctx.socket, { reply: 'done earlier' });
+  const first = buildStubMessageBridgeHost();
+
+  onTestFinished(() => server.stop());
+
+  const earlier = createAppServerBridge({
+    session: 's-1',
+    cwd: '/work/repo',
+    host: first.host,
+    openConnection: ctx.openConnection,
+    resumeThread: null,
+  });
+
+  onTestFinished(() => {
+    earlier.stop();
+  });
+
+  const thread = await earlier.open();
+
+  earlier.startDelivery();
+  first.queueMessage({ id: 'm-1', from: 'planner', text: 'check the build' });
+
+  await waitFor(() => {
+    expect(first.statuses.get('m-1')).toBe('answered');
+  });
+
+  earlier.stop();
+
+  const stub = buildStubMessageBridgeHost([{ id: 'm-1', status: 'queued' }]);
+  const ackMessage = mock((id: string) => stub.host.ackMessage(id));
+
+  // The recovery that delivery starts fails, and so does the one the reconnect starts.
+  ackMessage
+    .mockImplementationOnce(() => Promise.reject(new Error('database or disk is full')))
+    .mockImplementationOnce(() => Promise.reject(new Error('database or disk is full')));
+
+  const bridge = createAppServerBridge({
+    session: 's-1',
+    cwd: '/work/repo',
+    host: { ...stub.host, ackMessage },
+    openConnection: ctx.openConnection,
+    resumeThread: thread,
+    retryMs: { first: 10, max: 20 },
+  });
+
+  onTestFinished(() => {
+    bridge.stop();
+  });
+
+  await bridge.open();
+
+  bridge.startDelivery();
+
+  await waitFor(() => {
+    expect(stub.statuses.get('m-1')).toBe('answered');
+  });
+
+  expect(stub.logs).toStrictEqual([
+    'codex app server: recovery of session s-1 failed partway, retrying on a new connection (Error: database or disk is full)',
+    'codex app server: recovery of session s-1 failed partway, retrying on a new connection (Error: database or disk is full)',
   ]);
 });
 

@@ -12,6 +12,7 @@ export interface FleetRestorerDeps {
     params?: Readonly<Record<string, unknown>>,
   ) => Promise<unknown>;
   readonly attach: (key: SessionKey) => Promise<void>;
+  readonly reportFailure: (daemon: DaemonName, error: unknown) => void;
 }
 
 // Restores the primary daemon's stored fleet, then attaches the first session that lives.
@@ -19,7 +20,9 @@ export function createFleetRestorer(deps: FleetRestorerDeps): () => Promise<void
   return async () => {
     try {
       await deps.sendRequest(deps.primaryName, 'fleet.restore', deps.readSize());
-    } catch {
+    } catch (error) {
+      deps.reportFailure(deps.primaryName, error);
+
       return;
     }
 
