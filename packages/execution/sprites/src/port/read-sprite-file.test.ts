@@ -93,13 +93,16 @@ test.each([
   expect(content).toBeNull();
 });
 
-test('it rejects a status 404 that names another file error than a missing file', async () => {
-  const ctx = setupTest(() =>
-    Response.json({ error: 'permission denied', code: 'EACCES' }, { status: 404 }),
-  );
+test.each([{ code: 'EACCES' }, { code: 13 }])(
+  'it rejects a status 404 that names another file error, $code',
+  async (row) => {
+    const ctx = setupTest(() =>
+      Response.json({ error: 'permission denied', code: row.code }, { status: 404 }),
+    );
 
-  await expect(ctx.readFile()).rejects.toMatchObject({ name: 'SpritesApiError', status: 404 });
-});
+    await expect(ctx.readFile()).rejects.toMatchObject({ name: 'SpritesApiError', status: 404 });
+  },
+);
 
 test('it rejects with the API status and a message that never holds the token', async () => {
   const ctx = setupTest(() => new Response('no entry for org/id/secret-token', { status: 502 }));

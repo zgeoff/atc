@@ -75,9 +75,9 @@ function isMissingFileAnswer(status: number, text: string): boolean {
   return code === null ? status === 404 : code === 'ENOENT';
 }
 
-const FILE_ERROR_SCHEMA = z.object({ code: z.string().min(1) });
+const FILE_ERROR_SCHEMA = z.object({ code: z.union([z.string().min(1), z.number()]) });
 
-function findErrorCode(text: string): string | null {
+function findErrorCode(text: string): string | number | null {
   try {
     const parsed = FILE_ERROR_SCHEMA.safeParse(JSON.parse(text));
 
