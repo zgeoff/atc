@@ -7,6 +7,7 @@ import { ORPCError, RPCSerializer } from '@orpc/client';
 import type { StandardLazyRequest, StandardResponse } from '@standard-server/core';
 import { parseStandardUrl } from '@standard-server/core';
 import { ServerPeer, decodePeerMessage, isClientPeerSendMessage } from '@standard-server/peer';
+import { ignoreRejection } from '@zgeoff/std';
 import { createLineDecoder } from '../connection/create-line-decoder';
 
 export interface StubRequest {
@@ -106,7 +107,10 @@ export async function startStubDaemon(options: StubDaemonOptions = {}) {
     });
 
     socket.on('close', () => {
-      void peer.close();
+      ignoreRejection(
+        peer.close(),
+        'the socket is closed, so nobody reads the streams this cancels',
+      );
     });
 
     socket.on('data', (chunk) => {
@@ -116,11 +120,14 @@ export async function startStubDaemon(options: StubDaemonOptions = {}) {
         const decoded = decodePeerMessage(line);
 
         if (decoded.matched && isClientPeerSendMessage(decoded.message)) {
-          void peer.message(decoded.message, async (request) => {
-            const stubRequest = await readRequest(request);
+          ignoreRejection(
+            peer.message(decoded.message, async (request) => {
+              const stubRequest = await readRequest(request);
 
-            return answerRequest(stubRequest, socket);
-          });
+              return answerRequest(stubRequest, socket);
+            }),
+            'the client gets a failed answer as an error on its request',
+          );
         }
       }
     });

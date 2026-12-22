@@ -6,6 +6,7 @@ import { setImmediate } from 'node:timers/promises';
 import type { AuthProfile, HarnessSpec } from '@atc/plugin-api';
 import { formatRelayFrame, parseDaemonFrame } from '@atc/protocol/relay';
 import type { GuestFrame } from '@atc/protocol/relay';
+import { ignoreRejection } from '@zgeoff/std';
 import { updateEnv, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import type { SpritesTarget } from './config/parse-sprites-target';
@@ -93,13 +94,16 @@ function setupTest() {
       return {
         ...connection,
         endInput: () => {
-          void (async () => {
-            await gate;
+          ignoreRejection(
+            (async () => {
+              await gate;
 
-            afterBootHold.length = 0;
+              afterBootHold.length = 0;
 
-            connection.endInput();
-          })();
+              connection.endInput();
+            })(),
+            'the gate only resolves, and the test waits for what follows it',
+          );
         },
       };
     },

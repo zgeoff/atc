@@ -350,8 +350,8 @@ test('it holds its reports at the gate until an input line arrives, removing the
 
   const heldReports = existsSync(join(ctx.directory, 'hooks.jsonl'));
 
-  void subprocess.stdin.write('go\n');
-  void subprocess.stdin.end();
+  await subprocess.stdin.write('go\n');
+  await subprocess.stdin.end();
 
   await subprocess.exited;
 

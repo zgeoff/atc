@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { parseSystemdUnit } from '@atc/core';
+import { ignoreRejection } from '@zgeoff/std';
 import { createSessionScopes } from './create-session-scopes';
 import type { SessionScopes } from './create-session-scopes';
 import { readSystemdVersion } from './read-systemd-version';
@@ -47,7 +48,10 @@ export function startSessionScopes(
 
   const scopes = createSessionScopes({ unit, run: invocation.slice(0, 8), systemctl, systemdRun });
 
-  void scopes.stopLeftovers();
+  ignoreRejection(
+    scopes.stopLeftovers(),
+    'a scope left from an earlier run holds nothing this one needs, and the next start tries again',
+  );
 
   return scopes;
 }

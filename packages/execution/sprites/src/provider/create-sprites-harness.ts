@@ -7,6 +7,7 @@ import type {
   OpenedRelay,
 } from '@atc/plugin-api';
 import type { AtcError } from '@atcx/contract/light';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ExecConnection, ExecRequest, SpritesPort } from '../port/types';
 import { waitOut } from '../port/wait-out';
 import type { GuestRecords } from './create-guest-records';
@@ -44,8 +45,11 @@ export function createSpritesHarness(options: SpritesHarnessOptions): SpritesHar
   const exitWaiters: ((exited: boolean) => void)[] = [];
   const started = Promise.withResolvers<HarnessStart>();
 
-  // Node and Bun exit on an unhandled rejection, and nothing may await this promise.
-  void waitOut(started.promise);
+  ignoreRejection(
+    started.promise,
+    'waitForStart hands the same promise to each caller, which sees the failure',
+  );
+
   let connection: ExecConnection | null = null;
   let execID: string | null = null;
   let isFinished = false;
@@ -98,7 +102,8 @@ export function createSpritesHarness(options: SpritesHarnessOptions): SpritesHar
 
   const follow = (next: ExecConnection): void => {
     connection = next;
-    void waitOut(next.execID);
+
+    ignoreRejection(next.execID, 'the end of the connection reports why it never got an exec id');
 
     next.onData((data) => {
       const text = decoder.decode(data, { stream: true });
@@ -119,14 +124,23 @@ export function createSpritesHarness(options: SpritesHarnessOptions): SpritesHar
         return;
       }
 
-      void restoreAttach();
+      ignoreRejection(
+        restoreAttach(),
+        'a failed attempt is logged, and running out of attempts emits the exit',
+      );
     });
 
     for (const chunk of queuedInput.splice(0)) {
-      void waitOut(next.write(chunk));
+      ignoreRejection(
+        next.write(chunk),
+        'a dropped connection ends the attachment, which reports the loss',
+      );
     }
 
-    void announce(next);
+    ignoreRejection(
+      announce(next),
+      'a connection without an exec id takes no resize or signal, and its end is reported',
+    );
   };
 
   // the exec takes a resize or a signal only once it has announced itself
@@ -281,7 +295,7 @@ export function createSpritesHarness(options: SpritesHarnessOptions): SpritesHar
     }
   };
 
-  void run();
+  ignoreRejection(run(), 'a failed start emits the exit that the session records');
 
   return {
     onData: (listener) => subscribe(dataListeners, listener),
@@ -296,7 +310,10 @@ export function createSpritesHarness(options: SpritesHarnessOptions): SpritesHar
         return;
       }
 
-      void waitOut(connection.write(bytes));
+      ignoreRejection(
+        connection.write(bytes),
+        'a dropped connection ends the attachment, which reports the loss',
+      );
     },
     resize: (cols, rows) => {
       size = { cols, rows };

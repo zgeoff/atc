@@ -6,6 +6,7 @@ import type {
   UnsettledMessage,
 } from '@atc/plugin-api';
 import type { PermissionMode } from '@atcx/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 import { answerToolCall } from './answer-tool-call';
 import { AppServerError } from './app-server-error';
@@ -130,6 +131,13 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
     },
   };
 
+  const takeToolCall = (from: AppServerConnection, request: AppServerRequest): void => {
+    ignoreRejection(
+      answerToolCall({ conn: from, request, threadID, carried, host: config.host }),
+      'applyNote logs its own store failure, and a closed connection takes no answer',
+    );
+  };
+
   const openThread = async (isFirst: boolean): Promise<string> => {
     const opened = await config.openConnection();
 
@@ -158,13 +166,7 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
         return;
       }
 
-      void answerToolCall({
-        conn: opened,
-        request,
-        threadID,
-        carried,
-        host: config.host,
-      });
+      takeToolCall(opened, request);
     };
 
     opened.onClose = () => {
@@ -320,13 +322,7 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
     }
 
     for (const request of waitingToolCalls.splice(0)) {
-      void answerToolCall({
-        conn: current,
-        request,
-        threadID,
-        carried,
-        host: config.host,
-      });
+      takeToolCall(current, request);
     }
 
     if (!config.host.attachTap(tap)) {
@@ -378,13 +374,10 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
       const turn = parseAppServerTurn(params.data.turn);
 
       if (turn !== null) {
-        void applyTurnCompleted({
-          turn,
-          carried,
-          replies,
-          settledTurns,
-          host: config.host,
-        });
+        ignoreRejection(
+          applyTurnCompleted({ turn, carried, replies, settledTurns, host: config.host }),
+          'applyNote logs its own store failure',
+        );
       }
     }
   };
@@ -561,7 +554,11 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
 
     retryTimer = setTimeout(() => {
       retryTimer = undefined;
-      void restartConnection();
+
+      ignoreRejection(
+        restartConnection(),
+        'a failed reconnect is logged and schedules the next one',
+      );
     }, delay);
   };
 
@@ -604,7 +601,11 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
 
     startDelivery: () => {
       delivering = true;
-      void reconcileMessages();
+
+      ignoreRejection(
+        reconcileMessages(),
+        'a failed recovery is logged and opens the connection again',
+      );
     },
 
     updateThread: (thread) => {

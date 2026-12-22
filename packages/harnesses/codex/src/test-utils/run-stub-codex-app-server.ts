@@ -1,5 +1,6 @@
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ignoreRejection } from '@zgeoff/std';
 import {
   STUB_CODEX_APP_SERVER_SCENARIO_SCHEMA,
   startStubCodexAppServer,
@@ -30,11 +31,14 @@ function main(argv: readonly string[]): void {
   });
 
   process.on('SIGTERM', () => {
-    void (async () => {
-      await server.stop();
+    ignoreRejection(
+      (async () => {
+        await server.stop();
 
-      process.exit(0);
-    })();
+        process.exit(0);
+      })(),
+      'the stop only closes the server, which cannot fail',
+    );
   });
 }
 

@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup } from '@zgeoff/testing';
 import type { Socket } from 'bun';
 
@@ -87,7 +88,11 @@ export function startStubStallingProxy(targetPort: number): StubStallingProxy {
         client.data = connection;
 
         connections.add(connection);
-        void connectUpstream(client, connection);
+
+        ignoreRejection(
+          connectUpstream(client, connection),
+          'a client whose upstream does not open sees its own request fail',
+        );
       },
       data: (client, bytes) => {
         forward(client.data.upstream, bytes);

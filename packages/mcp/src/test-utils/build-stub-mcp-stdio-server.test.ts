@@ -26,8 +26,7 @@ test('it answers each line it reads with the next reply, as given', async () => 
     subprocess.kill('SIGKILL');
   });
 
-  void subprocess.stdin.write('one\ntwo\nthree\n');
-
+  await subprocess.stdin.write('one\ntwo\nthree\n');
   await subprocess.stdin.end();
 
   const stdout = await new Response(subprocess.stdout).text();
@@ -53,8 +52,7 @@ test('it prints nothing for the replies left when stdin ends', async () => {
     subprocess.kill('SIGKILL');
   });
 
-  void subprocess.stdin.write('one\n');
-
+  await subprocess.stdin.write('one\n');
   await subprocess.stdin.end();
 
   const stdout = await new Response(subprocess.stdout).text();

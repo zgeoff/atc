@@ -1,5 +1,6 @@
 import { openExecSession } from '@impz/client';
 import type { ExecOutcome, ExecSession, ExecSessionOptions } from '@impz/client';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ImpCommand, ImpStartedCommand } from '../port/imp-port';
 
 interface CommandOpening {
@@ -75,7 +76,10 @@ export function openCommandInChunks(opening: CommandOpening): {
     }
   };
 
-  void writeStdin();
+  ignoreRejection(
+    writeStdin(),
+    'a socket that closes during the write ends the command, and its outcome says how',
+  );
 
   return {
     session,

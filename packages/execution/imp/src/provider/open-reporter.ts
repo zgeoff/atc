@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { HarnessRelay, HarnessSpec } from '@atc/plugin-api';
 import { createLineDecoder } from '@atc/protocol/wire';
+import { ignoreRejection } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { ImpHost } from '../port/imp-host';
 import type { ImpForwardEnd, ImpPort, ImpRelayConnection } from '../port/imp-port';
@@ -129,7 +130,10 @@ export function openReporter(
     }
   };
 
-  void restoreForward();
+  ignoreRejection(
+    restoreForward(),
+    'the loop takes a failed forward as its end and opens the next one',
+  );
 
   return {
     path,

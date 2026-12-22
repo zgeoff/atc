@@ -1,4 +1,5 @@
 import type { RelayLink, RelayLinkConnection } from '@atc/plugin-api';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ContainerSpec, DockerEngine } from '../engine/types';
 import { requireOwnContainer } from './require-own-container';
 
@@ -87,7 +88,10 @@ export function makeSidecarLink(options: SidecarLinkOptions): RelayLink {
               return;
             }
 
-            void reportEnd(listener);
+            ignoreRejection(
+              reportEnd(listener),
+              'a failed look at the sidecar counts as a dropped connection, which the listener gets',
+            );
           });
         },
         write: (data) => attachment.write(data),

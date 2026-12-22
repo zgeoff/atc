@@ -95,10 +95,11 @@ export function startConnection(
   const state = {
     closed: false,
     accepted: false,
-    subscribed: false,
     inbound: Promise.resolve(),
+    peerClosed: Promise.resolve(),
   };
 
+  let eventPump: Promise<void> | null = null;
   let features: readonly string[] | null = null;
 
   // Ends calls and iterators at once; the socket's own close event settles `closed`.
@@ -108,7 +109,8 @@ export function startConnection(
     }
 
     state.closed = true;
-    void peer.close(new AtcError('connection_lost', message));
+    state.peerClosed = peer.close(new AtcError('connection_lost', message));
+
     fanOut.end();
   };
 
@@ -246,14 +248,18 @@ export function startConnection(
     return true;
   };
 
+  const settleClosed = async (inbound: Promise<void>): Promise<void> => {
+    await inbound;
+
+    markClosed('the connection closed');
+
+    await state.peerClosed;
+
+    closed.resolve();
+  };
+
   socket.on('close', () => {
-    void (async () => {
-      await state.inbound;
-
-      markClosed('the connection closed');
-
-      closed.resolve();
-    })();
+    state.inbound = settleClosed(state.inbound);
   });
 
   const pumpEvents = async () => {
@@ -272,6 +278,12 @@ export function startConnection(
     }
 
     terminate(reason);
+  };
+
+  const close = (): void => {
+    markClosed('the client closed the connection');
+
+    socket.destroySoon();
   };
 
   const sayHello = async (): Promise<DaemonConnection> => {
@@ -303,6 +315,7 @@ export function startConnection(
 
     features = parsed.data.features;
     state.accepted = true;
+    options.signal?.addEventListener('abort', close, { once: true });
 
     return {
       hello: parsed.data,
@@ -310,18 +323,15 @@ export function startConnection(
       request: (method, params, context) =>
         link.call(method.split('.'), params ?? {}, { context: context ?? {} }),
       events: (eventOptions) => {
-        if (!state.subscribed && !state.closed) {
-          state.subscribed = true;
-          void pumpEvents();
+        if (!state.closed) {
+          eventPump ??= pumpEvents();
         }
 
         return fanOut.subscribe(eventOptions?.signal);
       },
       closed: closed.promise,
       close: async () => {
-        markClosed('the client closed the connection');
-
-        socket.destroySoon();
+        close();
 
         await closed.promise;
       },

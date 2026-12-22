@@ -1,6 +1,6 @@
 import type { HarnessExit, HarnessHandle, LaunchTicket } from '@atc/plugin-api';
 import { AtcError } from '@atcx/contract/light';
-import { systemClock } from '@zgeoff/std';
+import { ignoreRejection, systemClock } from '@zgeoff/std';
 import { P, match } from 'ts-pattern';
 import type {
   ImpPort,
@@ -160,16 +160,19 @@ export function createImpHarness(
       return;
     }
 
-    void waitForAdmission(request.kind, {
-      host,
-      isDone: () => state.isDone(),
-      openConnection: (ticket) => {
-        openConnection(request, ticket);
-      },
-      applyAdmissionRefusal: (error) => {
-        applyAdmissionRefusal(error);
-      },
-    });
+    ignoreRejection(
+      waitForAdmission(request.kind, {
+        host,
+        isDone: () => state.isDone(),
+        openConnection: (ticket) => {
+          openConnection(request, ticket);
+        },
+        applyAdmissionRefusal: (error) => {
+          applyAdmissionRefusal(error);
+        },
+      }),
+      'a refused admission emits the exit that the session records',
+    );
   };
 
   const pickWindowEndMs = (startedAtMs: number | null): number | null =>
@@ -457,7 +460,11 @@ export function createImpHarness(
     state.send({ type: 'CONNECTION_OPENED' });
 
     requestedSize = { cols: request.cols, rows: request.rows };
-    void waitForOutcome(opened, ticket ?? null);
+
+    ignoreRejection(
+      waitForOutcome(opened, ticket ?? null),
+      'the outcome resolves with each failure as a value, which ends or reopens the session',
+    );
   };
 
   const startWhenReady = async (ready: Promise<void>): Promise<void> => {
@@ -485,7 +492,10 @@ export function createImpHarness(
   if (host.ready === undefined) {
     openCheckedConnection(start);
   } else {
-    void startWhenReady(host.ready);
+    ignoreRejection(
+      startWhenReady(host.ready),
+      'a failed start emits the exit that the session records',
+    );
   }
 
   return {

@@ -2,6 +2,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { formatRelayFrame } from '@atc/protocol/relay';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import type { HarnessRelay } from '../execution/execution-provider';
 import { buildStubRelayLink } from '../test-utils/build-stub-relay-link';
@@ -286,8 +287,8 @@ test('it settles writeLine only when its frame fits under 1 MiB of unacked frame
     settled.push(name);
   };
 
-  void writeAndRecord('first');
-  void writeAndRecord('second');
+  ignoreRejection(writeAndRecord('first'), 'the test checks which writes settled');
+  ignoreRejection(writeAndRecord('second'), 'the test checks which writes settled');
 
   await waitFor(() => {
     expect(settled).toStrictEqual(['first']);
@@ -393,7 +394,11 @@ test('it rejects a pending writeLine when the relay stops', async () => {
 
   const big = 'x'.repeat(600 * 1024);
 
-  void ctx.relays[0]?.writeLine(big);
+  ignoreRejection(
+    ctx.relays[0]?.writeLine(big),
+    'the test checks the second write, which waits behind this one',
+  );
+
   const blocked = ctx.relays[0]?.writeLine(big);
 
   ctx.opened.stop();

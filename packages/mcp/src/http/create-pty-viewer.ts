@@ -1,6 +1,7 @@
 import type { DaemonClient, DaemonProcedures } from '@atc/protocol/client';
 import type { DaemonEvent, SessionDescriptor } from '@atcx/contract';
 import type { Clock } from '@zgeoff/std';
+import { ignoreRejection } from '@zgeoff/std';
 import { P, match } from 'ts-pattern';
 import { createActor } from 'xstate';
 import { PTY_VIEWER_MACHINE } from './pty-viewer-machine';
@@ -108,7 +109,10 @@ export function createPTYViewer(options: PTYViewerOptions): PTYViewer {
 
   const scheduleRecheck = (access: ViewerAccess): void => {
     cancelRecheck = access.clock.schedule(() => {
-      void recheckAccess(access);
+      ignoreRejection(
+        recheckAccess(access),
+        'a failed check counts as lost access, which closes the viewer',
+      );
     }, access.recheckMs);
   };
 
@@ -213,7 +217,7 @@ export function createPTYViewer(options: PTYViewerOptions): PTYViewer {
     actor.send({ type: isIn('stalled') ? 'DRAIN' : 'RESYNC' });
 
     if (isIn('resyncing')) {
-      void requestSnapshot();
+      ignoreRejection(requestSnapshot(), 'a failed watch closes the viewer as unavailable');
     }
   };
 

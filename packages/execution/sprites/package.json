@@ -15,6 +15,7 @@
     "@atc/protocol": "workspace:*",
     "@atcx/contract": "workspace:*",
     "@fly/sprites": "catalog:",
+    "@zgeoff/std": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

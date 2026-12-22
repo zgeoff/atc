@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { HarnessSpec } from '@atc/plugin-api';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubHeldProvider } from './create-stub-held-provider';
@@ -13,8 +14,16 @@ function setupTest() {
 test('it records the host of each preparation in the order it began', () => {
   const stub = createStubHeldProvider();
 
-  void stub.provider.prepareHost({ host: 'h1', daemonID: 'd1' });
-  void stub.provider.prepareHost({ host: 'h2', daemonID: 'd1' });
+  ignoreRejection(
+    stub.provider.prepareHost({ host: 'h1', daemonID: 'd1' }),
+    'the test checks only the order the preparations began in',
+  );
+
+  ignoreRejection(
+    stub.provider.prepareHost({ host: 'h2', daemonID: 'd1' }),
+    'the test checks only the order the preparations began in',
+  );
+
   expect(stub.prepares).toStrictEqual(['h1', 'h2']);
 });
 

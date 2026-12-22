@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { RelayLink, RelayLinkConnection } from '@atc/plugin-api';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ExecConnection, SpritesPort } from '../port/types';
 import type { GuestRecords } from './create-guest-records';
 
@@ -130,7 +131,10 @@ export function makeMuxLink(options: MuxLinkOptions): RelayLink {
           return;
         }
 
-        void reportDrop();
+        ignoreRejection(
+          reportDrop(),
+          'a failed look at the mux counts as a dropped connection, which the listener gets',
+        );
       });
 
       const execID = await connection.execID;

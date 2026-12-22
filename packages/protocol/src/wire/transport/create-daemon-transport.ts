@@ -1,7 +1,7 @@
 import type { DaemonConnection } from '@atcx/client/connection';
 import { AtcError } from '@atcx/contract/light';
 import type { Clock } from '@zgeoff/std';
-import { systemClock } from '@zgeoff/std';
+import { ignoreRejection, systemClock } from '@zgeoff/std';
 import { createActor } from 'xstate';
 import { TRANSPORT_MACHINE } from './transport-machine';
 import type { TransportReconnect } from './transport-machine';
@@ -71,7 +71,8 @@ export function createDaemonTransport<C>(opts: DaemonTransportOptions<C>): Daemo
       }
 
       actor.send({ type: 'RETRY' });
-      void openConnection();
+
+      ignoreRejection(openConnection(), 'a failed open is retried, or rejects each waiter');
     }, delayMs);
   };
 
@@ -123,7 +124,7 @@ export function createDaemonTransport<C>(opts: DaemonTransportOptions<C>): Daemo
     }
 
     if (readState() !== 'connecting') {
-      void opts.getConnection(connection).close();
+      await opts.getConnection(connection).close();
 
       return;
     }
@@ -133,9 +134,12 @@ export function createDaemonTransport<C>(opts: DaemonTransportOptions<C>): Daemo
     latest = connection;
 
     // closed settles when the socket ends, so a connection that ended already records its loss too.
-    void watchClosed(opts.getConnection(connection), () => {
-      recordLoss(connection);
-    });
+    ignoreRejection(
+      watchClosed(opts.getConnection(connection), () => {
+        recordLoss(connection);
+      }),
+      'the connection settles `closed` when its socket ends and never rejects it',
+    );
 
     actor.send({ type: 'OPENED' });
     opts.onReady?.(connection);
@@ -150,7 +154,8 @@ export function createDaemonTransport<C>(opts: DaemonTransportOptions<C>): Daemo
 
   const startOpen = () => {
     actor.send({ type: 'CONNECT' });
-    void openConnection();
+
+    ignoreRejection(openConnection(), 'a failed open is retried, or rejects each waiter');
   };
 
   return {
@@ -182,7 +187,11 @@ export function createDaemonTransport<C>(opts: DaemonTransportOptions<C>): Daemo
 
     stopConnection: (connection) => {
       recordLoss(connection);
-      void opts.getConnection(connection).close();
+
+      ignoreRejection(
+        opts.getConnection(connection).close(),
+        'close() never rejects: it ends the socket and waits for its close event',
+      );
     },
 
     stop: () => {
@@ -196,7 +205,11 @@ export function createDaemonTransport<C>(opts: DaemonTransportOptions<C>): Daemo
 
       if (stopped !== null) {
         lost.add(opts.getConnection(stopped));
-        void opts.getConnection(stopped).close();
+
+        ignoreRejection(
+          opts.getConnection(stopped).close(),
+          'close() never rejects: it ends the socket and waits for its close event',
+        );
       }
 
       drainWaiters(new AtcError('internal', 'the daemon transport is stopped'));

@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import { SpritesApiError } from '../port/sprites-api-error';
 import type {
   ConnectorView,
@@ -8,7 +9,6 @@ import type {
   SpriteView,
   SpritesPort,
 } from '../port/types';
-import { waitOut } from '../port/wait-out';
 import { BOOT_ID_PATH } from '../provider/boot-id-path';
 
 interface RunAnswer {
@@ -156,7 +156,11 @@ export function createInMemorySprites(): InMemorySprites {
     const connection: HeldConnection = { dataListeners: [], endListeners: [], isDone: false };
     const execID = Promise.withResolvers<string>();
 
-    void waitOut(execID.promise);
+    ignoreRejection(
+      execID.promise,
+      'whoever needs the exec id awaits the same promise and sees the failure',
+    );
+
     const isRun = !request.tty && request.outlivesClients !== true;
 
     if (exec === null || isAttachRefused) {
@@ -197,7 +201,10 @@ export function createInMemorySprites(): InMemorySprites {
       },
       endInput: () => {
         if (exec !== null && isRun && request.execID === undefined) {
-          void completeRun(sprite, exec);
+          ignoreRejection(
+            completeRun(sprite, exec),
+            'a run that fails ends its connection with that exit code',
+          );
         }
       },
       resize: () => {},

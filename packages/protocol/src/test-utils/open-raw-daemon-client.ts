@@ -4,6 +4,7 @@ import { AtcError, CONTRACT_MAJOR, PROTOCOL_V } from '@atcx/contract/light';
 import { createORPCClient } from '@orpc/client';
 import { RPCLinkCodec, StandardLink } from '@orpc/client/standard';
 import { ClientPeer, decodePeerMessage, isServerPeerSendMessage } from '@standard-server/peer';
+import { ignoreRejection } from '@zgeoff/std';
 import type { SocketHandler } from 'bun';
 import { createActor } from 'xstate';
 import type { Actor } from 'xstate';
@@ -253,7 +254,11 @@ function startClientEvents(
   const controller = new AbortController();
 
   conn.events = controller;
-  void readClientEvents(conn, client, controller.signal, principal);
+
+  ignoreRejection(
+    readClientEvents(conn, client, controller.signal, principal),
+    'a failed event stream ends the socket, which the client reports as closed',
+  );
 }
 
 async function readClientEvents(
@@ -288,7 +293,11 @@ async function readClientEvents(
 function drainPending(conn: ClientConnection, reason: string): void {
   sendClose(conn, reason);
   conn.events?.abort();
-  void conn.peer.close(new AtcError('internal', reason));
+
+  ignoreRejection(
+    conn.peer.close(new AtcError('internal', reason)),
+    'the peer hands the failure to each request that still waits',
+  );
 }
 
 function sendClose(conn: ClientConnection, reason: string): void {
@@ -314,17 +323,20 @@ function buildSocketHandlers(conn: ClientConnection, client: DaemonClient): Sock
     close() {
       sendClose(conn, 'connection closed');
 
-      void (async () => {
-        await conn.inbound;
+      ignoreRejection(
+        (async () => {
+          await conn.inbound;
 
-        drainPending(conn, 'connection closed');
+          drainPending(conn, 'connection closed');
 
-        try {
-          client.onClose();
-        } catch (error) {
-          console.error(`atc: the daemon client's close handler failed: ${String(error)}`);
-        }
-      })();
+          try {
+            client.onClose();
+          } catch (error) {
+            console.error(`atc: the daemon client's close handler failed: ${String(error)}`);
+          }
+        })(),
+        '`inbound` settles each line it applies and never rejects',
+      );
     },
     error() {},
   };
