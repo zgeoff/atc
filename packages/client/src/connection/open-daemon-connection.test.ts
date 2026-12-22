@@ -200,6 +200,19 @@ test('it throws no_daemon with the path when nothing listens there', async () =>
   });
 });
 
+test('it throws no_daemon with the address when no network reaches the host', async () => {
+  // The kernel refuses a TCP connection to the broadcast address as an unreachable network.
+  const opening = openDaemonConnection(
+    { hostname: '255.255.255.255', port: 7333 },
+    { client: 'stu-watcher' },
+  );
+
+  await expect(opening).rejects.toMatchObject({
+    code: 'no_daemon',
+    data: { tried: ['255.255.255.255:7333'] },
+  });
+});
+
 test('it fails a call that needs a feature the daemon lacks, and sends nothing', async () => {
   const ctx = await setupTest({ features: [] });
   const connection = await ctx.open();

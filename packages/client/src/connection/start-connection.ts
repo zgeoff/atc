@@ -37,13 +37,19 @@ export interface ContractParts {
 // The most bytes the outbound queue holds. A write that would pass it ends the connection.
 const QUEUE_BYTES = 8 * 1024 * 1024;
 
-// Codes that say nothing listens at the address, a path that cannot hold a socket among them.
+// Codes that say no daemon answers at the address: nothing listens there, the path cannot hold a
+// socket, or the host cannot be reached.
 const NO_DAEMON_CODES: ReadonlySet<unknown> = new Set([
   'ENOENT',
   'ENOTDIR',
   'ECONNREFUSED',
   'EINVAL',
   'ENAMETOOLONG',
+  'ENETUNREACH',
+  'ENETDOWN',
+  'EHOSTUNREACH',
+  'EHOSTDOWN',
+  'ETIMEDOUT',
 ]);
 
 export async function waitForConnect(socket: Socket, target: DaemonTarget): Promise<void> {
