@@ -61,7 +61,7 @@ const WORKSPACE_SOURCE = z.discriminatedUnion('kind', [
       credentialRef: CREDENTIAL_REF.optional(),
     })
     .refine((source) => source.ref !== undefined || source.sha !== undefined, {
-      message: 'a git workspace takes a ref, a sha, or both',
+      error: 'a git workspace takes a ref, a sha, or both',
     }),
 ]);
 
@@ -180,7 +180,7 @@ export const REQUEST_PARAM_SCHEMAS = {
       target: TARGET,
     })
     .refine((probe) => probe.ref === undefined || probe.sha === undefined, {
-      message: 'git.probe takes at most one of ref or sha',
+      error: 'git.probe takes at most one of ref or sha',
     }),
   'fleet.list': z.object({}),
   'fleet.restore': z.object({
@@ -301,10 +301,10 @@ export const REQUEST_PARAM_SCHEMAS = {
       permissionMode: PERMISSION_MODE_SCHEMA.optional(),
     })
     .refine((params) => params.outputSchema === undefined || params.mode === 'headless', {
-      message: 'session.spawn takes outputSchema only with mode headless',
+      error: 'session.spawn takes outputSchema only with mode headless',
     })
     .refine((params) => params.mode !== 'headless' || params.prompt.trim() !== '', {
-      message: 'a headless session.spawn requires a prompt',
+      error: 'a headless session.spawn requires a prompt',
     }),
 
   // With stopOnly, a live session stops and an exited one is left in the
@@ -361,7 +361,7 @@ export const REQUEST_PARAM_SCHEMAS = {
     cols: buildTerminalSize(0),
     rows: buildTerminalSize(0),
   }).refine((params) => params.cols >= 1 && params.rows >= 1, {
-    message: 'session.resize requires positive cols and rows',
+    error: 'session.resize requires positive cols and rows',
   }),
   'session.resumeCommand': SESSION_DEFAULTED,
   'session.screen': SESSION_DEFAULTED,
@@ -383,7 +383,7 @@ export const REQUEST_PARAM_SCHEMAS = {
       params.key === undefined
         ? params.option !== undefined && params.label !== undefined
         : params.option === undefined,
-    { message: "session.choose takes an option with its label, or key 'escape', not both" },
+    { error: "session.choose takes an option with its label, or key 'escape', not both" },
   ),
   'session.eject': SESSION_DEFAULTED.extend({
     prompt: buildDefaultedNonEmptyString(EJECT_DEFAULT_PROMPT),
@@ -398,7 +398,7 @@ export const REQUEST_PARAM_SCHEMAS = {
       decision: buildDefaultedString(''),
     })
     .refine((params) => params.request !== '' && params.decision !== '', {
-      message: 'permission.respond requires a request and a decision',
+      error: 'permission.respond requires a request and a decision',
     }),
   'session.get': SESSION_DEFAULTED.extend({
     // The turn to answer with; absent answers with the latest.
@@ -439,7 +439,7 @@ export const REQUEST_PARAM_SCHEMAS = {
       ),
     })
     .refine((params) => params.cursor === undefined || params.from === undefined, {
-      message: 'events.read takes a cursor or from, not both',
+      error: 'events.read takes a cursor or from, not both',
     }),
 
   // The sender is never a param: the daemon builds it from the caller.
@@ -459,7 +459,7 @@ export const REQUEST_PARAM_SCHEMAS = {
     // false queues no answer notice for the sending session, for a message
     // that needs no answer.
     notice: z.boolean({ error: 'notice must be a boolean' }).optional(),
-  }).refine((params) => params.text !== '', { message: 'session.message requires text' }),
+  }).refine((params) => params.text !== '', { error: 'session.message requires text' }),
   'session.tap': SESSION_DEFAULTED.extend({
     notices: z.boolean().default(false),
   }),
@@ -468,25 +468,25 @@ export const REQUEST_PARAM_SCHEMAS = {
       message: buildDefaultedString('').transform(toMessageID),
       waitMs: buildDefaultedWait(),
     })
-    .refine((params) => params.message !== '', { message: 'message.get requires a message' }),
+    .refine((params) => params.message !== '', { error: 'message.get requires a message' }),
   'note.get': z
     .object({
       // The cursor that reading the event stream returned with the note's event.
       note: buildDefaultedString(''),
     })
-    .refine((params) => params.note !== '', { message: 'note.get requires a note' }),
+    .refine((params) => params.note !== '', { error: 'note.get requires a note' }),
   'answer.get': z
     .object({
       // The cursor events.read returned with the message-answered event.
       answer: buildDefaultedString(''),
     })
-    .refine((params) => params.answer !== '', { message: 'answer.get requires an answer' }),
+    .refine((params) => params.answer !== '', { error: 'answer.get requires an answer' }),
   'message.ack': SESSION_DEFAULTED.extend({
     message: buildDefaultedString('').transform(toMessageID),
-  }).refine((params) => params.message !== '', { message: 'message.ack requires a message' }),
+  }).refine((params) => params.message !== '', { error: 'message.ack requires a message' }),
   'notice.ack': SESSION_DEFAULTED.extend({
     message: buildDefaultedString('').transform(toMessageID),
-  }).refine((params) => params.message !== '', { message: 'notice.ack requires a message' }),
+  }).refine((params) => params.message !== '', { error: 'notice.ack requires a message' }),
 } as const;
 
 function buildDefaultedString(fallback: string) {
