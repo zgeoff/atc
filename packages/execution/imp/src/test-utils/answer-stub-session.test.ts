@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import type { ImpSessionOutcome, ImpSessionRequest, ImpSessionStarted } from '../port/imp-port';
 import { answerStubSession } from './answer-stub-session';
 import type { StubSessionContext, StubSessionFaults } from './answer-stub-session';
 import { createStubImpCommands } from './create-stub-imp-commands';
 import { createStubImpFleet } from './create-stub-imp-fleet';
+import { probeProcessEnd } from './probe-process-end';
 import type { StubConnection } from './stub-imp';
 
 type StartRequest = Extract<ImpSessionRequest, { readonly kind: 'start' }>;
@@ -118,6 +120,40 @@ test('it ends the connection with the exit of its process', async () => {
 
   await waitFor(() => {
     expect(run.outcomes).toMatchObject([{ kind: 'exit', code: 4 }]);
+  });
+});
+
+test('it sends the output of a process that ended before its terminal was first read, then its exit', async () => {
+  const ctx = await setupTest({ continuity: 'offsets', resumeOverlap: 0 });
+
+  const events: unknown[] = [];
+  const ended = Promise.withResolvers<void>();
+
+  ctx.answer(ctx.buildStart({ argv: ['echo', 'plum'] }), {
+    handlers: {
+      onStarted: () => {},
+      onOutput: (data) => {
+        events.push(new TextDecoder().decode(data));
+      },
+    },
+    stop: (outcome) => {
+      events.push(outcome);
+      ended.resolve();
+    },
+  });
+
+  const subprocess = ctx.fleet.getImp('imp-a').sessions.get('agent');
+
+  invariant(subprocess !== undefined, 'the imp holds no process for the session');
+
+  // bun-pty first reads the terminal once this test yields.
+  const hasEnded = probeProcessEnd(subprocess.pty.pid, 2000);
+
+  await ended.promise;
+
+  expect({ hasEnded, events }).toStrictEqual({
+    hasEnded: true,
+    events: ['plum\r\n', { kind: 'exit', code: 0, signal: null, offset: 6 }],
   });
 });
 
