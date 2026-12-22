@@ -297,6 +297,12 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
           lastMsg: initialMsg,
           ...(openedID === undefined ? {} : { agentSessionID: openedID }),
           ...(logSessionID === undefined ? {} : { logAgentSessionID: logSessionID }),
+
+          // The agent's own picker offers every conversation on the host, so a principal's pick
+          // gives it no full log. With the report marked as taken, no hook binds one.
+          ...(spawn.resume === true && spawn.spawnerPrincipal !== null
+            ? { logReportTaken: true as const }
+            : {}),
           agent: spawn.agent,
           pinned: false,
           lastAttachedAt: callbacks.getClock().now(),
