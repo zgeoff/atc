@@ -57,7 +57,7 @@ const MAX_DELAYED_HANDSHAKES = 64;
 const REFUSAL_LOG_INTERVAL_MS = 60_000;
 const MAX_REFUSAL_WINDOWS = 1024;
 const LOCK_WAIT_MS = 2000;
-const BACKGROUND_STOP_MS = 2000;
+const BACKGROUND_STOP_MS = 1000;
 
 export type { DaemonHandle } from './daemon-handle';
 

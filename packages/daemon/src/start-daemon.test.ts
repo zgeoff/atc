@@ -5459,7 +5459,7 @@ test("it reads the host of a restored headless session on the daemon's clock, an
   expect(hostReads).toStrictEqual(['s-vm']);
 });
 
-test('it keeps running and logs the failure when the message bridge of a removed session does not stop', async () => {
+test('it keeps running and logs the failure when the message bridge of an ended session does not stop', async () => {
   const stub = buildStubMessageBridges();
 
   const daemon = await startTestDaemon({
