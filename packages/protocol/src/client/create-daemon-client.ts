@@ -2,6 +2,7 @@ import { isRecord } from '@atc/core';
 import { openDaemonConnection } from '@atcx/client/connection';
 import type { DaemonConnection, DaemonTarget } from '@atcx/client/connection';
 import { AtcError } from '@atcx/contract/light';
+import { ignoreRejection } from '@zgeoff/std';
 import type { DaemonClient } from './daemon-client';
 
 // Opens nothing until the hello, so a caller sets its handlers first and picks its hello. The
@@ -57,13 +58,20 @@ export function createDaemonClient(
       );
 
       connection = opened;
-      void forwardEvents(opened, client);
 
-      void watchClose(opened, () => {
-        closed = true;
+      ignoreRejection(
+        forwardEvents(opened, client),
+        'a failed event stream closes the connection, and onClose reports that',
+      );
 
-        client.onClose();
-      });
+      ignoreRejection(
+        watchClose(opened, () => {
+          closed = true;
+
+          client.onClose();
+        }),
+        'the connection settles `closed` when its socket ends and never rejects it',
+      );
 
       return { ...opened.hello };
     },
@@ -87,7 +95,11 @@ export function createDaemonClient(
       closed = true;
 
       abort.abort(new AtcError('internal', 'client closed'));
-      void connection?.close();
+
+      ignoreRejection(
+        connection?.close(),
+        'close() never rejects: it ends the socket and waits for its close event',
+      );
     },
   };
 
@@ -98,8 +110,12 @@ async function forwardEvents(
   connection: DaemonConnection,
   client: Pick<DaemonClient, 'onEvent'>,
 ): Promise<void> {
-  for await (const event of connection.events()) {
-    client.onEvent(event);
+  try {
+    for await (const event of connection.events()) {
+      client.onEvent(event);
+    }
+  } catch {
+    await connection.close();
   }
 }
 
