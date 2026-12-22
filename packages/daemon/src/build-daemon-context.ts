@@ -2,6 +2,7 @@ import { PROTOCOL_V } from '@atc/protocol/wire';
 import type { EventMsg } from '@atc/protocol/wire';
 import type { StateStore } from '@atc/store';
 import type { Clock } from '@zgeoff/std';
+import { createBackgroundWork } from '@zgeoff/std';
 import { buildTargetAccess } from './auth/build-target-access';
 import { collectSessionSubtree } from './auth/collect-session-subtree';
 import { isSpawnedByPrincipal } from './auth/is-spawned-by-principal';
@@ -54,6 +55,14 @@ export function buildDaemonContext(deps: DaemonContextDeps): DaemonContext {
   const reads = deps.services.reads;
   const trail = deps.services.trail;
   const messages = deps.services.messages;
+
+  // A daemon that fails to stop holds its lock and sockets, so the process ends anyway.
+  const quitting = createBackgroundWork({
+    onError: (error) => {
+      manager.log(`atc daemon could not stop: ${String(error)}`);
+      process.exit(1);
+    },
+  });
 
   return {
     build: opts.build,
@@ -116,11 +125,11 @@ export function buildDaemonContext(deps: DaemonContextDeps): DaemonContext {
     isCallerTree: (id, caller) => manager.isCallerTree(id, caller),
     quitDaemon: () => {
       clock.schedule(() => {
-        void (async () => {
+        quitting.run('stop the daemon', async () => {
           await stopDaemon();
 
           opts.onQuit?.();
-        })();
+        });
       }, QUIT_FLUSH_DELAY_MS);
     },
     announceRestart: async (result) => {

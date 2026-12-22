@@ -7,7 +7,7 @@ import type { DeclaredScope } from '@atc/protocol';
 import type { AgentSessionID, GrantScope, JsonSchema, SessionID } from '@atcx/contract';
 import { toAgentSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
-import { pick } from '@zgeoff/std';
+import { ignoreRejection, pick } from '@zgeoff/std';
 import type { AuthSetup } from '../auth/create-auth-setup';
 import { findHostRepo } from '../auth/find-host-repo';
 import { isSameHostRepo } from '../auth/is-same-host-repo';
@@ -77,6 +77,7 @@ interface SessionSpawnerDeps {
   >;
   readonly callbacks: Pick<
     SessionCallbacks,
+    | 'background'
     | 'onBoot'
     | 'onEvent'
     | 'onRelay'
@@ -188,7 +189,10 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
     );
 
     if (hostKey !== id) {
-      void fates?.readFates({ hostKey, except: id });
+      ignoreRejection(
+        fates?.readFates({ hostKey, except: id }),
+        'readFates logs each host it cannot read',
+      );
     }
 
     const directory = spawn.autoDir && prepared.root !== null ? prepared.root : cwd;
@@ -336,7 +340,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
 
     steps.runNow('list', () => {
       claims.releaseWorkspace(id);
-      void fleet.tryWriteFleet(session.id);
+      callbacks.background.run('fleet-write event=failed', () => fleet.tryWriteFleet(session.id));
       fleet.writeStatus();
       callbacks.onEvent('added', session);
 

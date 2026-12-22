@@ -13,6 +13,7 @@ import type { StandardLazyRequest, StandardResponse } from '@standard-server/cor
 import { parseStandardUrl } from '@standard-server/core';
 import { ServerPeer } from '@standard-server/peer';
 import type { ServerPeerSendMessage } from '@standard-server/peer';
+import { ignoreRejection } from '@zgeoff/std';
 import { createActor, waitFor } from 'xstate';
 import type { EventFromLogic } from 'xstate';
 import { buildGrantedEventAccess } from '../auth/build-granted-event-access';
@@ -112,7 +113,11 @@ export function createDaemonConnection(
         peer.end();
       },
       releaseConnection: () => {
-        void serverPeer?.close();
+        ignoreRejection(
+          serverPeer?.close(),
+          'the connection is over, so nobody reads the streams this cancels',
+        );
+
         releaseDrainWaiters();
       },
     },
@@ -431,19 +436,22 @@ export function createDaemonConnection(
       inFlight += 1;
     }
 
-    void (async () => {
-      try {
-        await openPeer.message(message, (request) => answerPeer(request));
-      } catch {
-        stopConnection();
-      }
+    ignoreRejection(
+      (async () => {
+        try {
+          await openPeer.message(message, (request) => answerPeer(request));
+        } catch {
+          stopConnection();
+        }
 
-      if (isAwaited) {
-        inFlight -= 1;
+        if (isAwaited) {
+          inFlight -= 1;
 
-        endWhenSettled();
-      }
-    })();
+          endWhenSettled();
+        }
+      })(),
+      'a message that fails closes the connection',
+    );
 
     return true;
   };
@@ -547,7 +555,10 @@ export function createDaemonConnection(
     capacity: ctx.queueBytes ?? DEFAULT_QUEUE_BYTES,
     canSeeOutput: (sessionID) => canSeeOutput(sessionID),
     resync: (sessionID) => {
-      void ctx.resyncClient(sessionID, self);
+      ignoreRejection(
+        ctx.resyncClient(sessionID, self),
+        'the replay comes from the screen in memory, which every read can take',
+      );
     },
     onOverflow: () => {
       stopConnection();

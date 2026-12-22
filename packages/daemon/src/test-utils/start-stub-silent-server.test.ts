@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { startStubSilentServer } from './start-stub-silent-server';
 
@@ -33,8 +34,7 @@ test('it records the path of each request in order', async () => {
 
   const first = fetch(`${server.url}first`, { signal: controller.signal });
 
-  // The cleanup abort rejects this fetch, and an unhandled rejection would fail the test run.
-  void Promise.allSettled([first]);
+  ignoreRejection(first, 'the cleanup aborts this fetch');
 
   await waitFor(() => {
     expect(server.paths).toStrictEqual(['/first']);
@@ -42,8 +42,7 @@ test('it records the path of each request in order', async () => {
 
   const second = fetch(`${server.url}second`, { signal: controller.signal });
 
-  // The cleanup abort rejects this fetch, and an unhandled rejection would fail the test run.
-  void Promise.allSettled([second]);
+  ignoreRejection(second, 'the cleanup aborts this fetch');
 
   await waitFor(() => {
     expect(server.paths).toStrictEqual(['/first', '/second']);

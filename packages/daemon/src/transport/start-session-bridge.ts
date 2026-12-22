@@ -75,21 +75,24 @@ export function startSessionBridge(
   let closed = false;
   let writing: Promise<void> = Promise.resolve();
 
-  const writeLine = async (value: Readonly<Record<string, unknown>>) => {
-    const line = JSON.stringify(value);
-    const previous = writing;
+  const writeAfter = async (previous: Promise<void>, line: string): Promise<void> => {
+    await previous;
 
-    writing = (async () => {
-      await previous;
+    if (!closed) {
+      try {
+        await relay.writeLine(line);
+      } catch {}
+    }
+  };
 
-      if (!closed) {
-        try {
-          await relay.writeLine(line);
-        } catch {}
-      }
-    })();
+  const writeLine = (value: Readonly<Record<string, unknown>>): void => {
+    writing = writeAfter(writing, JSON.stringify(value));
+  };
 
-    await writing;
+  const stopAfter = async (previous: Promise<void>): Promise<void> => {
+    await previous;
+
+    stopBridge();
   };
 
   const stopBridge = () => {
@@ -103,21 +106,19 @@ export function startSessionBridge(
     relay.close();
   };
 
-  const answerRefusal = async (id: string | null, code: BridgeRefusal) => {
-    await writeLine({ id, ok: false, code });
+  const answerRefusal = (id: string | null, code: BridgeRefusal): void => {
+    writeLine({ id, ok: false, code });
 
-    stopBridge();
+    writing = stopAfter(writing);
   };
 
   const tap: TapClient = {
     sendEvent: (event: EventMsg) => {
-      void (async () => {
-        await writeLine(event);
+      writeLine(event);
 
-        if (event.ev === 'InboxClosed') {
-          stopBridge();
-        }
-      })();
+      if (event.ev === 'InboxClosed') {
+        writing = stopAfter(writing);
+      }
     },
   };
 
@@ -135,12 +136,12 @@ export function startSessionBridge(
         !parsed.success ||
         !(await ctx.applyNote(binding.sessionID, parsed.data.payload, parsed.data.noteID))
       ) {
-        void answerRefusal(id, 'forbidden');
+        answerRefusal(id, 'forbidden');
 
         return;
       }
 
-      void writeLine({ id, ok: true });
+      writeLine({ id, ok: true });
 
       return;
     }
@@ -149,12 +150,12 @@ export function startSessionBridge(
       const notices = TAP_OPEN_SCHEMA.safeParse(request).data?.notices === true;
 
       if (ctx.attachTap(tap, binding.sessionID, notices) !== 'ok') {
-        void answerRefusal(id, 'forbidden');
+        answerRefusal(id, 'forbidden');
 
         return;
       }
 
-      void writeLine({ id, ok: true });
+      writeLine({ id, ok: true });
 
       return;
     }
@@ -163,7 +164,7 @@ export function startSessionBridge(
       const parsed = ACK_SCHEMA.safeParse(request);
 
       if (!parsed.success) {
-        void answerRefusal(id, 'forbidden');
+        answerRefusal(id, 'forbidden');
 
         return;
       }
@@ -178,12 +179,12 @@ export function startSessionBridge(
       if (acked === 'not_tapping' || acked === 'unknown') {
         const code: BridgeRefusal = acked === 'unknown' ? 'unknown_message' : 'not_tapping';
 
-        void writeLine({ id, ok: false, code });
+        writeLine({ id, ok: false, code });
 
         return;
       }
 
-      void writeLine({ id, ok: true, status: acked.status });
+      writeLine({ id, ok: true, status: acked.status });
 
       return;
     }
@@ -191,7 +192,7 @@ export function startSessionBridge(
     if (op === 'status.read') {
       const session = ctx.findSession(binding.sessionID);
 
-      void writeLine({
+      writeLine({
         id,
         ok: true,
         state: session?.state ?? 'exited',
@@ -201,7 +202,7 @@ export function startSessionBridge(
       return;
     }
 
-    void answerRefusal(id, 'forbidden');
+    answerRefusal(id, 'forbidden');
   };
 
   let applying: Promise<void> = Promise.resolve();
@@ -216,13 +217,13 @@ export function startSessionBridge(
     try {
       parsed = JSON.parse(line);
     } catch {
-      void answerRefusal(null, 'forbidden');
+      answerRefusal(null, 'forbidden');
 
       return;
     }
 
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      void answerRefusal(null, 'forbidden');
+      answerRefusal(null, 'forbidden');
 
       return;
     }
@@ -233,13 +234,13 @@ export function startSessionBridge(
       const hookEvent = parseHookLine(line);
 
       if (!isCurrent()) {
-        void answerRefusal(null, 'stale_binding');
+        answerRefusal(null, 'stale_binding');
 
         return;
       }
 
       if (hookEvent === null || hookEvent.atcId !== binding.sessionID) {
-        void answerRefusal(null, 'forbidden');
+        answerRefusal(null, 'forbidden');
 
         return;
       }
@@ -254,18 +255,25 @@ export function startSessionBridge(
     if (!request.success) {
       const id = typeof record['id'] === 'string' ? record['id'] : null;
 
-      void answerRefusal(id, 'forbidden');
+      answerRefusal(id, 'forbidden');
 
       return;
     }
 
     if (!isCurrent()) {
-      void answerRefusal(request.data.id, 'stale_binding');
+      answerRefusal(request.data.id, 'stale_binding');
 
       return;
     }
 
     await applyRequest(record, request.data.id, request.data.op);
+  };
+
+  const stopOnceApplied = async (previous: Promise<void>): Promise<void> => {
+    await previous;
+    await writing;
+
+    stopBridge();
   };
 
   relay.onLine((line) => {
@@ -283,12 +291,7 @@ export function startSessionBridge(
   // A host keeps the connection open until the daemon closes it, and accepts no new connections
   // once it holds its maximum, so the bridge must close itself after the last answer.
   relay.onEnd(() => {
-    void (async () => {
-      await applying;
-      await writing;
-
-      stopBridge();
-    })();
+    applying = stopOnceApplied(applying);
   });
 
   relay.onClose(() => {

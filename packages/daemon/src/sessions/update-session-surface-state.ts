@@ -9,7 +9,7 @@ import type { SessionCallbacks } from './session-callbacks';
 interface UpdateSessionSurfaceStateDeps {
   readonly registry: Pick<SessionRegistry, 'sessions' | 'watchedIDs'>;
   readonly fleet: Pick<SessionFleetWriter, 'emitChange' | 'tryUpdateFleetEntry'>;
-  readonly callbacks: Pick<SessionCallbacks, 'onEvent'>;
+  readonly callbacks: Pick<SessionCallbacks, 'background' | 'onEvent'>;
 }
 
 interface SurfaceStateUpdate {
@@ -42,9 +42,14 @@ export function updateSessionSurfaceState(
   }
 
   if (update.result !== undefined) {
-    session.result = truncateToBytes(update.result, 16_384);
+    const result = truncateToBytes(update.result, 16_384);
+
+    session.result = result;
     session.lastDetail = truncateDetail(update.result);
-    void deps.fleet.tryUpdateFleetEntry(session.id, { result: session.result });
+
+    deps.callbacks.background.run('fleet-write event=failed', () =>
+      deps.fleet.tryUpdateFleetEntry(session.id, { result }),
+    );
   }
 
   deps.callbacks.onEvent('state', session);

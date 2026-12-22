@@ -10,6 +10,7 @@ import { claimDaemonLock } from '@atc/lifecycle';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildPeerRequestLine } from '@atc/protocol/test-utils/build-peer-request-line';
 import type { DaemonEvent } from '@atcx/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { startDaemon } from '../start-daemon';
@@ -57,11 +58,14 @@ function setupTest() {
           sendOutput: () => {},
           decodeChunk: (buf) => Buffer.from(buf).toString(),
           applyChunk: (chunk) => {
-            void (async () => {
-              await peer.verifyHandshake(chunk.trim());
+            ignoreRejection(
+              (async () => {
+                await peer.verifyHandshake(chunk.trim());
 
-              socket.end();
-            })();
+                socket.end();
+              })(),
+              'a refused handshake closes the socket itself',
+            );
           },
           drain: () => {},
           endInput: () => {},

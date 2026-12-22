@@ -11,6 +11,7 @@ import { buildMockMessageRecord } from '@atc/store/test-utils/build-mock-message
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
@@ -217,7 +218,13 @@ async function setupTest(config: SetupTestConfig) {
         sendEvent: (event) => {
           if (event.ev === 'InboxNotice') {
             notices.push(event);
-            void messages.ackNotice(client, sessionID, toMessageID(getString(event, 'message')));
+
+            const message = toMessageID(getString(event, 'message'));
+
+            ignoreRejection(
+              messages.ackNotice(client, sessionID, message),
+              'the test checks what the acknowledgement changes',
+            );
           }
 
           if (event.ev === 'InboxMessage') {

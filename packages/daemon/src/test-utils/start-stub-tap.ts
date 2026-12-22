@@ -1,5 +1,6 @@
 import type { DaemonClient } from '@atc/protocol/client';
 import type { DaemonEvent } from '@atcx/contract';
+import { ignoreRejection } from '@zgeoff/std';
 
 interface StubTapOptions {
   readonly notices?: boolean;
@@ -25,12 +26,20 @@ export async function startStubTap(
   client.onEvent = (event) => {
     if (event.ev === 'InboxMessage') {
       messages.push(event);
-      void sendAck('message.ack', event.message);
+
+      ignoreRejection(
+        sendAck('message.ack', event.message),
+        'sendAck drops a refusal, and the test checks the message it was for',
+      );
     }
 
     if (event.ev === 'InboxNotice') {
       notices.push(event);
-      void sendAck('notice.ack', event.message);
+
+      ignoreRejection(
+        sendAck('notice.ack', event.message),
+        'sendAck drops a refusal, and the test checks the message it was for',
+      );
     }
 
     if (event.ev === 'InboxClosed') {

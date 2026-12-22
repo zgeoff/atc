@@ -10,16 +10,17 @@ import { claimDaemonLock, readDaemonRecord, writeDaemonRecord } from '@atc/lifec
 import type { HarnessRelay } from '@atc/plugin-api';
 import { PROTOCOL_V } from '@atc/protocol/wire';
 import type { EventMsg } from '@atc/protocol/wire';
-import type { SessionID, TurnEnd } from '@atcx/contract';
+import type { SessionID } from '@atcx/contract';
 import { CONTRACT_MAJOR } from '@atcx/contract/light';
 import { getLogger } from '@logtape/logtape';
-import { systemClock } from '@zgeoff/std';
+import { ignoreRejection, systemClock } from '@zgeoff/std';
 import { isBindingCurrent } from './auth/is-binding-current';
 import type { BridgeBinding } from './auth/is-binding-current';
 import { buildDaemonContext } from './build-daemon-context';
 import type { DaemonHandle, ReloadedConfig } from './daemon-handle';
 import { updateEndedFleetMessages } from './fleet/update-ended-fleet-messages';
 import { buildSessionEvent } from './sessions/build-session-event';
+import { PROCESS_ENDED_END, STOPPED_END } from './sessions/constants';
 import { createPermissionPrompts } from './sessions/create-permission-prompts';
 import { createScreenModel } from './sessions/create-screen-model';
 import { createSessionManager } from './sessions/create-session-manager';
@@ -30,6 +31,7 @@ import { createTapRegistry } from './sessions/create-tap-registry';
 import { emitInboxClosed } from './sessions/emit-inbox-closed';
 import { makeHookRunner } from './sessions/make-hook-runner';
 import type { HookScope } from './sessions/make-hook-runner';
+import type { Session } from './sessions/session';
 import { startSessionServices } from './start-session-services';
 import { buildBindRefusal } from './transport/build-bind-refusal';
 import { createDaemonConnection } from './transport/create-daemon-connection';
@@ -55,20 +57,7 @@ const MAX_DELAYED_HANDSHAKES = 64;
 const REFUSAL_LOG_INTERVAL_MS = 60_000;
 const MAX_REFUSAL_WINDOWS = 1024;
 const LOCK_WAIT_MS = 2000;
-
-const STOPPED_END: TurnEnd = {
-  kind: 'failed',
-  reason: 'stopped',
-  detail: 'the turn was stopped',
-  usage: null,
-};
-
-const PROCESS_LOST_END: TurnEnd = {
-  kind: 'failed',
-  reason: 'process_lost',
-  detail: "the turn's process ended",
-  usage: null,
-};
+const BACKGROUND_STOP_MS = 2000;
 
 export type { DaemonHandle } from './daemon-handle';
 
@@ -109,16 +98,12 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
   await tryRemoveExpiredIdempotencyKeys(store, clock, IDEMPOTENCY_TTL_MS);
 
   const idempotencySweep = setInterval(() => {
-    void tryRemoveExpiredIdempotencyKeys(store, clock, IDEMPOTENCY_TTL_MS);
+    background.run('idempotency-sweep event=failed', () =>
+      tryRemoveExpiredIdempotencyKeys(store, clock, IDEMPOTENCY_TTL_MS),
+    );
   }, IDEMPOTENCY_SWEEP_MS);
 
   idempotencySweep.unref();
-
-  const stopEventSweep = await startEventSweep({
-    store,
-    clock,
-    sweepClock: opts.eventSweepClock ?? systemClock,
-  });
 
   const targets = opts.targets;
   const targetErrors = opts.targetErrors ?? [];
@@ -199,6 +184,16 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
     bridges.startDelivery(session.id);
   };
 
+  const endSession = (session: Session, gone: boolean): void => {
+    const work = `session=${session.id}`;
+
+    void bridges.stopBridge(session.id);
+
+    background.run(`ended-messages event=unrecorded ${work}`, () =>
+      messages.updateEndedSessionMessages(session, gone),
+    );
+  };
+
   const onProcessEnded: SessionManager['onProcessEnded'] = (session) => {
     endedProcesses.add(session.id);
 
@@ -208,14 +203,14 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
 
     // A kill of a headless session ends its running turn.
     if (session.mode === 'headless' && session.state === 'exited') {
-      void runtime?.stopHeadlessRun('start');
+      ignoreRejection(runtime?.stopHeadlessRun('start'), 'the stop of a run only resolves');
     }
 
     // A kill sets the session's wish to stop right after it ends the process, and an eject has
     // already made the session headless, so the terminal's turns end once both are known.
     queueMicrotask(() => {
       const isStopped = session.mode === 'headless' || session.desired === 'stop';
-      const end = isStopped ? STOPPED_END : PROCESS_LOST_END;
+      const end = isStopped ? STOPPED_END : PROCESS_ENDED_END;
 
       services.turns.endOpenTurns(session.id, end);
     });
@@ -224,8 +219,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
       manager.updateStatusRecords(session.id, runtime.statusRecords.collectChildren());
     }
 
-    void bridges.stopBridge(session.id);
-    void messages.updateEndedSessionMessages(session);
+    endSession(session, false);
   };
 
   const onEvent: SessionManager['onEvent'] = (kind, session) => {
@@ -234,8 +228,14 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
 
     if (kind === 'removed') {
       endedProcesses.delete(session.id);
-      void bridges.stopBridge(session.id);
-      void messages.updateEndedSessionMessages(session, true);
+
+      endSession(session, true);
+
+      output.removeSession(session.id);
+
+      emitInboxClosed(taps.removeSession(session.id), session.id, 'removed');
+      runtimes.get(session.id)?.dispose();
+      runtimes.delete(session.id);
     }
 
     if (kind === 'added') {
@@ -246,14 +246,6 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
     // the staggered restore, or a failed resume would hold up the fleet.
     if (kind === 'state' && session.pty === null) {
       runtimes.get(session.id)?.bootWaiter?.();
-    }
-
-    if (kind === 'removed') {
-      output.removeSession(session.id);
-
-      emitInboxClosed(taps.removeSession(session.id), session.id, 'removed');
-      runtimes.get(session.id)?.dispose();
-      runtimes.delete(session.id);
     }
 
     const event = buildSessionEvent(manager, kind, session);
@@ -299,6 +291,15 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
   manager.clock = clock;
   manager.reporterSocketPath = opts.reporterSocketPath;
   manager.log = opts.log ?? manager.log;
+
+  const background = manager.background;
+
+  const stopEventSweep = await startEventSweep({
+    store,
+    clock,
+    sweepClock: opts.eventSweepClock ?? systemClock,
+    background,
+  });
 
   if (opts.failedSpawnExitWaitMs !== undefined) {
     manager.failedSpawnExitWaitMs = opts.failedSpawnExitWaitMs;
@@ -385,6 +386,12 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
     await bridges.stopAll();
 
     eventSignal.dispose();
+
+    const stopped = await background.stop(BACKGROUND_STOP_MS);
+
+    if (stopped.unfinished.length > 0) {
+      manager.log(`atc shutdown event=work-unfinished work="${stopped.unfinished.join(', ')}"`);
+    }
 
     await store.stop();
 
@@ -600,7 +607,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
   });
 
   // Unawaited, as it calls brokers; started late, so a refused start never closes the store under it.
-  void services.reconcileAuthBindings();
+  background.run('auth-bindings event=failed', () => services.reconcileAuthBindings());
 
   await updateEndedFleetMessages({ manager, store, messages });
 

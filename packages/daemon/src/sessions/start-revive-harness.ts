@@ -17,7 +17,7 @@ interface ReviveHarnessDeps {
   readonly auth: Pick<AuthSetup, 'buildBrokerSpec'>;
   readonly callbacks: Pick<
     SessionCallbacks,
-    'onBoot' | 'onEvent' | 'onRelay' | 'getReporterSocketPath'
+    'background' | 'onBoot' | 'onEvent' | 'onRelay' | 'getReporterSocketPath'
   >;
 }
 
@@ -89,7 +89,7 @@ export function startReviveHarness(
 
   harnesses.attachHarness(session, pty, registry.hasHostLifecycle(session.target));
   callbacks.onBoot(session, launch.cols, launch.rows);
-  void fleet.tryWriteFleet(session.id);
+  callbacks.background.run('fleet-write event=failed', () => fleet.tryWriteFleet(session.id));
   callbacks.onEvent('state', session);
   fleet.emitChange();
 

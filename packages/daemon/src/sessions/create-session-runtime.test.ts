@@ -1,5 +1,6 @@
 import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
+import { ignoreRejection } from '@zgeoff/std';
 import { buildStatusRecord } from '../test-utils/build-status-record';
 import { createScreenModel } from './create-screen-model';
 import { createSessionRuntime } from './create-session-runtime';
@@ -73,7 +74,9 @@ test('it leaves its resize and detect timers to fire when it stops only its head
   runtime.cancelResize = clock.schedule(resize, 20);
   runtime.cancelDetect = clock.schedule(detect, 20);
   runtime.headlessRun = { stop: () => Promise.resolve(), abandon: () => {} };
-  void runtime.stopHeadlessRun('start');
+
+  ignoreRejection(runtime.stopHeadlessRun('start'), 'the stop of this stand-in run only resolves');
+
   clock.advance(20);
 
   expect(resize).toHaveBeenCalledOnce();

@@ -25,7 +25,7 @@ interface SessionHookApplierDeps {
   >;
   readonly fleet: Pick<SessionFleetWriter, 'emitChange' | 'tryWriteFleet' | 'tryUpdateFleetEntry'>;
   readonly store: Pick<FleetStore, 'readAgentSessionHolders'>;
-  readonly callbacks: Pick<SessionCallbacks, 'onEvent' | 'findRecords' | 'log'>;
+  readonly callbacks: Pick<SessionCallbacks, 'background' | 'onEvent' | 'findRecords' | 'log'>;
 }
 
 export interface SessionHookApplier {
@@ -69,8 +69,12 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
       session.namedBy = update.namedBy;
     }
 
-    void fleet.tryWriteFleet(session.id);
-    void updateRecordIdentity({ registry, callbacks }, session);
+    callbacks.background.run('fleet-write event=failed', () => fleet.tryWriteFleet(session.id));
+
+    callbacks.background.run('session-record event=unwritten', () =>
+      updateRecordIdentity({ registry, callbacks }, session),
+    );
+
     callbacks.onEvent('renamed', session);
     fleet.emitChange();
   };
@@ -180,7 +184,8 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
     }
 
     session.agentSessionID = agentSessionID;
-    void fleet.tryWriteFleet(session.id);
+
+    callbacks.background.run('fleet-write event=failed', () => fleet.tryWriteFleet(session.id));
     callbacks.onEvent('state', session);
     fleet.emitChange();
   };
@@ -215,19 +220,28 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
       if (session.transcriptPath !== ev.transcriptSource) {
         session.transcriptPath = ev.transcriptSource;
         rowUpdate.transcriptPath = ev.transcriptSource;
-        void updateRecordIdentity({ registry, callbacks }, session);
+
+        callbacks.background.run('session-record event=unwritten', () =>
+          updateRecordIdentity({ registry, callbacks }, session),
+        );
       }
     }
 
-    if (ev.agentSessionID !== undefined && isLogSessionOpen(session)) {
-      void takeLogSession(session, ev.agentSessionID);
+    const reportedID = ev.agentSessionID;
+
+    if (reportedID !== undefined && isLogSessionOpen(session)) {
+      callbacks.background.run('log-session event=untaken', () =>
+        takeLogSession(session, reportedID),
+      );
     }
 
-    if (ev.agentSessionID !== undefined && session.agentSessionID !== ev.agentSessionID) {
+    if (reportedID !== undefined && session.agentSessionID !== reportedID) {
       if (registry.findProvider(session)?.remote === true) {
-        void claimRemoteAgentSession(session, ev.agentSessionID);
+        callbacks.background.run('agent-session event=unclaimed', () =>
+          claimRemoteAgentSession(session, reportedID),
+        );
       } else {
-        session.agentSessionID = ev.agentSessionID;
+        session.agentSessionID = reportedID;
         persist = true;
         dirty = true;
       }
@@ -238,8 +252,10 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
       dirty = true;
     }
 
-    if (ev.nameSource !== undefined) {
-      void refreshName(session, ev.nameSource);
+    const nameSource = ev.nameSource;
+
+    if (nameSource !== undefined) {
+      callbacks.background.run('session-name event=unread', () => refreshName(session, nameSource));
     }
 
     const changed = match(ev.kind)
@@ -358,9 +374,13 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
     // A full fleet write marks every session without a PTY as exited, so use it only when the agent
     // session id changed. The row update follows it, so the write cannot drop it.
     if (persist) {
-      void writeFleetThenRow(session, rowUpdate);
+      callbacks.background.run('fleet-write event=failed', () =>
+        writeFleetThenRow(session, rowUpdate),
+      );
     } else {
-      void fleet.tryUpdateFleetEntry(session.id, rowUpdate);
+      callbacks.background.run('fleet-write event=failed', () =>
+        fleet.tryUpdateFleetEntry(session.id, rowUpdate),
+      );
     }
 
     if (dirty) {
@@ -400,7 +420,9 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
       const session = registry.sessions.find((x) => x.id === id);
 
       if (session !== undefined && isLogSessionOpen(session)) {
-        void takeLogSession(session, agentSessionID);
+        callbacks.background.run('log-session event=untaken', () =>
+          takeLogSession(session, agentSessionID),
+        );
       }
     },
   };

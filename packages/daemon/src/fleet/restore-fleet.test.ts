@@ -14,6 +14,7 @@ import { seedReadyMaterialization } from '@atc/store/test-utils/seed-ready-mater
 import type { SessionID } from '@atcx/contract';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
@@ -652,13 +653,17 @@ test('it records the end of a lost headless turn once across two restarts', asyn
     sessionID: SessionID,
     ev: Readonly<AdapterEvent> | null,
     turn: TurnRecord,
-  ) =>
-    void ctx.store.recordTurnEvent(
-      { atcId: sessionID, event: 'HeadlessTurn', payload: {} },
-      ev,
-      1_700_000_000_000,
-      turn,
+  ) => {
+    ignoreRejection(
+      ctx.store.recordTurnEvent(
+        { atcId: sessionID, event: 'HeadlessTurn', payload: {} },
+        ev,
+        1_700_000_000_000,
+        turn,
+      ),
+      'the test reads the stored turn, so a write that fails shows there',
     );
+  };
 
   await restoreFleet({
     manager: ctx.manager,
@@ -2949,17 +2954,20 @@ test('it starts each of ten local sessions a second after the one before while t
     ...localIDs.map((sessionID) => buildMockFleetEntry({ sessionID, cwd: ctx.directory })),
   ]);
 
-  void restoreFleet({
-    manager: ctx.manager,
-    store: ctx.store,
-    findRuntime: (id) => runtimes.get(id),
-    recordTurnEvent: () => {},
-    cols: 80,
-    rows: 24,
-    capMs: 15_000,
-    retryDelaysMs: [],
-    clock,
-  });
+  ignoreRejection(
+    restoreFleet({
+      manager: ctx.manager,
+      store: ctx.store,
+      findRuntime: (id) => runtimes.get(id),
+      recordTurnEvent: () => {},
+      cols: 80,
+      rows: 24,
+      capMs: 15_000,
+      retryDelaysMs: [],
+      clock,
+    }),
+    'the test checks the restore while it runs',
+  );
 
   for (const id of localIDs.slice(0, -1)) {
     const runtime = runtimes.get(id);
@@ -3016,16 +3024,19 @@ test('it starts every local session while the remote host of a session queued be
     buildMockFleetEntry({ sessionID: toSessionID('s-local-2'), cwd: ctx.directory }),
   ]);
 
-  void restoreFleet({
-    manager: ctx.manager,
-    store: ctx.store,
-    findRuntime: ctx.findRuntime,
-    recordTurnEvent: () => {},
-    cols: 80,
-    rows: 24,
-    capMs: 15_000,
-    retryDelaysMs: [],
-  });
+  ignoreRejection(
+    restoreFleet({
+      manager: ctx.manager,
+      store: ctx.store,
+      findRuntime: ctx.findRuntime,
+      recordTurnEvent: () => {},
+      cols: 80,
+      rows: 24,
+      capMs: 15_000,
+      retryDelaysMs: [],
+    }),
+    'the test checks the restore while it runs',
+  );
 
   await waitFor(() => {
     expect(local.harnesses.map((harness) => harness.spec.session)).toStrictEqual([
@@ -3081,17 +3092,20 @@ test('it retries a refused local session while a remote session queued before it
     buildMockFleetEntry({ sessionID: toSessionID('s-local'), cwd: ctx.directory }),
   ]);
 
-  void restoreFleet({
-    manager: ctx.manager,
-    store: ctx.store,
-    findRuntime: ctx.findRuntime,
-    recordTurnEvent: () => {},
-    cols: 80,
-    rows: 24,
-    capMs: 15_000,
-    retryDelaysMs: [5000],
-    clock,
-  });
+  ignoreRejection(
+    restoreFleet({
+      manager: ctx.manager,
+      store: ctx.store,
+      findRuntime: ctx.findRuntime,
+      recordTurnEvent: () => {},
+      cols: 80,
+      rows: 24,
+      capMs: 15_000,
+      retryDelaysMs: [5000],
+      clock,
+    }),
+    'the test checks the restore while it runs',
+  );
 
   await waitFor(() => {
     expect(clock.collectPending()).toStrictEqual([1000]);
@@ -3500,17 +3514,20 @@ test('it keeps the start a local session had in the restore when it restarts bef
     }),
   ]);
 
-  void restoreFleet({
-    manager: ctx.manager,
-    store: ctx.store,
-    findRuntime: (id) => runtimes.get(id),
-    recordTurnEvent: () => {},
-    cols: 80,
-    rows: 24,
-    capMs: 15_000,
-    retryDelaysMs: [],
-    clock,
-  });
+  ignoreRejection(
+    restoreFleet({
+      manager: ctx.manager,
+      store: ctx.store,
+      findRuntime: (id) => runtimes.get(id),
+      recordTurnEvent: () => {},
+      cols: 80,
+      rows: 24,
+      capMs: 15_000,
+      retryDelaysMs: [],
+      clock,
+    }),
+    'the test checks the restore while it runs',
+  );
 
   await waitFor(() => {
     expect(first.bootWaiter).toBeFunction();
@@ -3580,17 +3597,20 @@ test("it keeps the start of a lane's last session when it restarts before the ot
     }),
   ]);
 
-  void restoreFleet({
-    manager: ctx.manager,
-    store: ctx.store,
-    findRuntime: (id) => (id === toSessionID('s-local') ? runtime : undefined),
-    recordTurnEvent: () => {},
-    cols: 80,
-    rows: 24,
-    capMs: 15_000,
-    retryDelaysMs: [],
-    clock,
-  });
+  ignoreRejection(
+    restoreFleet({
+      manager: ctx.manager,
+      store: ctx.store,
+      findRuntime: (id) => (id === toSessionID('s-local') ? runtime : undefined),
+      recordTurnEvent: () => {},
+      cols: 80,
+      rows: 24,
+      capMs: 15_000,
+      retryDelaysMs: [],
+      clock,
+    }),
+    'the test checks the restore while it runs',
+  );
 
   await waitFor(() => {
     expect(runtime.bootWaiter).toBeFunction();

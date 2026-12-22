@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { ignoreRejection } from '@zgeoff/std';
 import { buildStubBinderBroker } from './build-stub-binder-broker';
 
 test('it names each host under its prefix', () => {
@@ -102,7 +103,9 @@ test('it lists the held calls without waiting for any', () => {
   const broker = buildStubBinderBroker();
 
   broker.holdCalls();
-  void broker.verifyVersion();
+
+  ignoreRejection(broker.verifyVersion(), 'the test checks only that the call is held');
+
   expect(broker.collectHeldCalls()).toStrictEqual(['verifyVersion']);
 });
 

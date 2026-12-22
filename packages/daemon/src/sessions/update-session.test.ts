@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
+import { createBackgroundWork } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { buildMockSession } from '../test-utils/build-mock-session';
@@ -37,7 +38,9 @@ async function setupTest() {
     writeStatus: () => {},
   };
 
-  return { store, records, provider, fleet };
+  const background = createBackgroundWork({ onError: console.error });
+
+  return { store, records, provider, fleet, background };
 }
 
 test('it places the record copy on a remote host without a host lifecycle when a person renames the session', async () => {
@@ -73,7 +76,12 @@ test('it places the record copy on a remote host without a host lifecycle when a
         requireExecution: () => ({ provider: ctx.provider, identity: 'test:box' }),
       },
       fleet: ctx.fleet,
-      callbacks: { onEvent: () => {}, findRecords: () => ctx.records, log: () => {} },
+      callbacks: {
+        onEvent: () => {},
+        findRecords: () => ctx.records,
+        log: () => {},
+        background: ctx.background,
+      },
     },
     session.id,
     { name: 'cart rework' },
@@ -123,7 +131,12 @@ test('it stores a rename of a session whose remote host sleeps and places the co
         requireExecution: () => ({ provider: ctx.provider, identity: 'test:box' }),
       },
       fleet: ctx.fleet,
-      callbacks: { onEvent: () => {}, findRecords: () => ctx.records, log: () => {} },
+      callbacks: {
+        onEvent: () => {},
+        findRecords: () => ctx.records,
+        log: () => {},
+        background: ctx.background,
+      },
     },
     session.id,
     { name: 'cart rework' },

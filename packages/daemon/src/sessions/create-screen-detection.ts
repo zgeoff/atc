@@ -9,7 +9,7 @@ const NEEDS_INPUT_MESSAGE = 'waiting at a prompt';
 interface ScreenDetectionDeps {
   readonly manager: Pick<
     SessionManager,
-    'hasScreenDetector' | 'sessions' | 'findSessionAdapter' | 'updateAttention'
+    'hasScreenDetector' | 'background' | 'sessions' | 'findSessionAdapter' | 'updateAttention'
   >;
   readonly clock: Pick<Clock, 'now' | 'schedule'>;
   readonly findRuntime: (sessionID: SessionID) => SessionRuntime | undefined;
@@ -156,7 +156,10 @@ export function createScreenDetection(deps: ScreenDetectionDeps): ScreenDetectio
 
       runtime.cancelDetect = clock.schedule(() => {
         runtime.cancelDetect = undefined;
-        void applyScreenJudgment(sessionID);
+
+        manager.background.run('screen-judgment event=failed', () =>
+          applyScreenJudgment(sessionID),
+        );
       }, DETECT_QUIET_MS);
     },
 

@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import type { SessionID } from '@atcx/contract';
+import { createBackgroundWork } from '@zgeoff/std';
 import { buildMockSession } from '../test-utils/build-mock-session';
 import type { Session } from './session';
 import { updateSessionSurfaceState } from './update-session-surface-state';
@@ -12,7 +13,10 @@ function setupTest() {
     watchedIDs: new Set<SessionID>(),
   };
 
-  const callbacks = { onEvent: mock<() => void>() };
+  const callbacks = {
+    onEvent: mock<() => void>(),
+    background: createBackgroundWork({ onError: console.error }),
+  };
 
   const fleet = {
     emitChange: mock<() => void>(),

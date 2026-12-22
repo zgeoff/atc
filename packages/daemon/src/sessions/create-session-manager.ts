@@ -5,9 +5,7 @@ import type {
   AgentAdapter,
   ExecutionCapability,
   ExecutionProvider,
-  HarnessRelay,
   HookPlan,
-  SpawnPlan,
 } from '@atc/plugin-api';
 import type { DeclaredScope, SessionState } from '@atc/protocol';
 import type { HookEvent } from '@atc/protocol/session';
@@ -20,16 +18,16 @@ import type {
   TurnUsage,
 } from '@atcx/contract';
 import type { AtcError } from '@atcx/contract/light';
-import type { Clock } from '@zgeoff/std';
-import { systemClock } from '@zgeoff/std';
+import type { BackgroundWork, Clock } from '@zgeoff/std';
+import { createBackgroundWork, systemClock } from '@zgeoff/std';
 import { createAuthSetup } from '../auth/create-auth-setup';
 import type { RuntimeAuthBinder } from '../auth/create-runtime-auth-binder';
-import type { BridgeBinding } from '../auth/is-binding-current';
 import type { AuthRebound } from '../auth/types';
 import type { ExecutionTarget } from '../fleet/build-execution-targets';
 import { createSessionFleetWriter } from '../fleet/create-session-fleet-writer';
 import { createSessionRestorer } from '../fleet/create-session-restorer';
 import type { SessionRestorer } from '../fleet/create-session-restorer';
+import { formatLogField } from '../logging/format-log-field';
 import { applySessionState } from './apply-session-state';
 import { collectSessionDescriptors } from './collect-session-descriptors';
 import { createHarnessFates } from './create-harness-fates';
@@ -51,9 +49,8 @@ import { planResumeCommand } from './plan-resume-command';
 import type { ResumeCommand } from './plan-resume-command';
 import { reopenSessionHeadless } from './reopen-session-headless';
 import type { Session } from './session';
-import type { MessageBridgeLaunch, SessionCallbacks } from './session-callbacks';
+import type { SessionCallbacks } from './session-callbacks';
 import type { SessionChanges } from './session-changes';
-import type { SessionEventKind } from './session-event-kind';
 import { setupTurnHost } from './setup-turn-host';
 import type { TurnHost } from './setup-turn-host';
 import type { StatusRecord } from './types';
@@ -69,40 +66,20 @@ import { updateSessionSurfaceState } from './update-session-surface-state';
 import { updateSessionTurn } from './update-session-turn';
 import { yankSessionHeadless } from './yank-session-headless';
 
-type SessionManagerEvents = Partial<
-  Pick<
-    SessionCallbacks,
-    | 'onOutput'
-    | 'onChange'
-    | 'onBoot'
-    | 'onRelay'
-    | 'onEvent'
-    | 'onProcessEnded'
-    | 'startMessageBridge'
-    | 'stopMessageBridge'
-  >
->;
+type SessionEventName =
+  | 'onOutput'
+  | 'onChange'
+  | 'onBoot'
+  | 'onRelay'
+  | 'onEvent'
+  | 'onProcessEnded'
+  | 'startMessageBridge'
+  | 'stopMessageBridge';
 
-export interface SessionManager {
-  readonly onOutput: (session: Session, data: string) => void;
-
-  readonly onChange: () => void;
-
-  readonly onBoot: (session: Session, cols: number, rows: number) => void;
-
-  readonly onRelay: (binding: BridgeBinding, relay: HarnessRelay) => void;
-
-  readonly onEvent: (kind: SessionEventKind, session: Session) => void;
-
-  // A host that lost the connection or went to sleep may still run the process, so neither
-  // counts as an ended process.
-  readonly onProcessEnded: (session: Session) => void;
-
-  readonly startMessageBridge: (launch: MessageBridgeLaunch) => Promise<SpawnPlan | null>;
-
-  readonly stopMessageBridge: (session: SessionID) => Promise<void>;
-
+export interface SessionManager extends Pick<SessionCallbacks, SessionEventName> {
   log: (line: string) => void;
+
+  readonly background: BackgroundWork;
 
   now: () => number;
 
@@ -242,7 +219,7 @@ interface CreateSessionManagerOptions {
   readonly targets?: readonly ExecutionTarget[] | undefined;
   readonly targetErrors?: readonly TargetConfigError[] | undefined;
   readonly legacyBrokerPlaceholders: readonly string[];
-  readonly events?: SessionManagerEvents | undefined;
+  readonly events?: Partial<Pick<SessionCallbacks, SessionEventName>> | undefined;
 
   // True while a headless turn of the session runs or waits to run, which keeps its host awake.
   readonly hasActiveTurn?: ((id: SessionID) => boolean) | undefined;
@@ -265,6 +242,12 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
   const startMessageBridge = events.startMessageBridge ?? (() => Promise.resolve(null));
   const stopMessageBridge = events.stopMessageBridge ?? (() => Promise.resolve());
 
+  const background = createBackgroundWork({
+    onError: (error, label) => {
+      log(`atc ${label} error=${formatLogField(String(error))}`);
+    },
+  });
+
   const callbacks: SessionCallbacks = {
     onOutput,
     onChange,
@@ -277,6 +260,7 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
     log: (line) => {
       log(line);
     },
+    background,
     now: () => now(),
     getClock: () => clock,
     getReporterSocketPath: () => reporterSocketPath,
@@ -383,6 +367,8 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
     set log(next: (line: string) => void) {
       log = next;
     },
+
+    background,
 
     get now() {
       return now;
@@ -562,7 +548,7 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
     updateAgentSession: (id, agentSessionID) => {
       hooks.takeReportedLogSession(id, agentSessionID);
 
-      updateSessionAgentSession({ registry, fleet }, id, agentSessionID);
+      updateSessionAgentSession({ registry, fleet, callbacks }, id, agentSessionID);
     },
 
     updateScope: (id, scope) => updateSessionScope({ registry, records }, id, scope),
@@ -600,7 +586,8 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
       }
 
       session.lastAttachedAt = clock.now();
-      void fleet.tryWriteFleet(session.id);
+
+      background.run('fleet-write event=failed', () => fleet.tryWriteFleet(session.id));
 
       // Only a finished turn waits for the owner to look. A blocked or failed session keeps its
       // state until its wait ends or the next prompt.

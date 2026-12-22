@@ -23,13 +23,13 @@ import type { SessionTurns } from './create-session-turns';
 import { createSpawnReplay } from './create-spawn-replay';
 import { mintSessionID } from './mint-session-id';
 import { requirePluginDirsOnTarget } from './require-plugin-dirs-on-target';
-import type { Session } from './session';
 import type { SpawnHostAccess, SpawnMaterializer } from './spawn-materializer';
 
 interface SpawnServiceDeps {
   readonly manager: Pick<
     SessionManager,
     | 'sessions'
+    | 'background'
     | 'collectDescriptors'
     | 'spawn'
     | 'writeFleet'
@@ -189,23 +189,6 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
     return descriptor;
   };
 
-  // Nothing awaits this write, and a rejection left unhandled ends the daemon.
-  const recordSpawnDir = async (
-    session: Readonly<Pick<Session, 'id' | 'cwd' | 'target' | 'targetIdentity'>>,
-  ): Promise<void> => {
-    try {
-      await store.recordSpawnDir(
-        session.cwd,
-        { target: session.target, targetIdentity: session.targetIdentity },
-        clock.now(),
-      );
-    } catch (error) {
-      manager.log(
-        `atc spawn-dir event=unrecorded session=${formatLogField(session.id)} error=${formatLogField(String(error))}`,
-      );
-    }
-  };
-
   const startSpawnedSession = async (
     params: SpawnParams,
     id: SessionID,
@@ -247,7 +230,16 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
           runtime.pendingLastUsed = true;
         }
 
-        void recordSpawnDir(session);
+        manager.background.run(
+          `spawn-dir event=unrecorded session=${formatLogField(session.id)}`,
+          () =>
+            store.recordSpawnDir(
+              session.cwd,
+              { target: session.target, targetIdentity: session.targetIdentity },
+              clock.now(),
+            ),
+        );
+
         answered.descriptor = getDescriptor(session.id);
         answered.reportsTurns = manager.findSessionAdapter(session)?.reportsTurns === true;
       },

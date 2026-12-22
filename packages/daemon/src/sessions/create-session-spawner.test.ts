@@ -7,7 +7,7 @@ import { EffectRemainsError } from '@atc/plugin-api';
 import { runLocalCommand } from '@atc/plugin-api/test-utils/run-local-command';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
-import { systemClock } from '@zgeoff/std';
+import { createBackgroundWork, systemClock } from '@zgeoff/std';
 import { registerTestCleanup, updateEnv } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createAuthSetup } from '../auth/create-auth-setup';
@@ -74,6 +74,7 @@ async function setupTest(config: SetupTestConfig) {
     startMessageBridge,
     stopMessageBridge,
     log: mock<() => void>(),
+    background: createBackgroundWork({ onError: console.error }),
     now: () => 0,
     getClock: () => systemClock,
     getReporterSocketPath: () => join(temporaryDirectory.path, 'reporter.sock'),

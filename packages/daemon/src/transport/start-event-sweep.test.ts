@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
+import { createBackgroundWork } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { startEventSweep } from './start-event-sweep';
@@ -17,8 +18,9 @@ async function setupTest() {
 
   const clock = buildStubClock(Date.parse('2026-03-01T00:00:00.000Z'));
   const sweepClock = buildStubClock(0);
+  const background = createBackgroundWork({ onError: console.error });
 
-  return { store, clock, sweepClock };
+  return { store, clock, sweepClock, background };
 }
 
 test('it removes the trail rows past their age when it starts', async () => {
@@ -40,6 +42,7 @@ test('it removes the trail rows past their age when it starts', async () => {
     store: ctx.store,
     clock: ctx.clock,
     sweepClock: ctx.sweepClock,
+    background: ctx.background,
   });
 
   registerTestCleanup(stop);
@@ -56,6 +59,7 @@ test('it removes the trail rows past their age again once an hour', async () => 
     store: ctx.store,
     clock: ctx.clock,
     sweepClock: ctx.sweepClock,
+    background: ctx.background,
   });
 
   registerTestCleanup(stop);
@@ -82,6 +86,7 @@ test('it schedules no further sweep once stopped', async () => {
     store: ctx.store,
     clock: ctx.clock,
     sweepClock: ctx.sweepClock,
+    background: ctx.background,
   });
 
   stop();

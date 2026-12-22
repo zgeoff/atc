@@ -8,7 +8,7 @@ import { updateRecordIdentity } from './update-record-identity';
 interface UpdateSessionDeps {
   readonly registry: Pick<SessionRegistry, 'sessions' | 'requireExecution'>;
   readonly fleet: Pick<SessionFleetWriter, 'emitChange' | 'tryWriteFleet' | 'writeStatus'>;
-  readonly callbacks: Pick<SessionCallbacks, 'onEvent' | 'findRecords' | 'log'>;
+  readonly callbacks: Pick<SessionCallbacks, 'background' | 'onEvent' | 'findRecords' | 'log'>;
 }
 
 export function updateSession(
@@ -44,7 +44,11 @@ export function updateSession(
   if (changes.name !== undefined && changes.name !== '' && !renameSkipped) {
     session.name = changes.name;
     session.namedBy = 'user';
-    void updateRecordIdentity(deps, session);
+
+    deps.callbacks.background.run('session-record event=unwritten', () =>
+      updateRecordIdentity(deps, session),
+    );
+
     deps.callbacks.onEvent('renamed', session);
   }
 
@@ -54,7 +58,10 @@ export function updateSession(
     deps.callbacks.onEvent('state', session);
   }
 
-  void deps.fleet.tryWriteFleet(session.id);
+  deps.callbacks.background.run('fleet-write event=failed', () =>
+    deps.fleet.tryWriteFleet(session.id),
+  );
+
   deps.fleet.writeStatus();
   deps.fleet.emitChange();
 

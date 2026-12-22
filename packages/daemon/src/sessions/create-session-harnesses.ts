@@ -19,7 +19,10 @@ interface SessionHarnessesDeps {
   readonly registry: Pick<SessionRegistry, 'sessions' | 'watchedIDs' | 'findProvider'>;
   readonly fleet: Pick<SessionFleetWriter, 'emitChange' | 'tryWriteFleet'>;
   readonly killer: Pick<SessionKiller, 'updateSuspended'>;
-  readonly callbacks: Pick<SessionCallbacks, 'onOutput' | 'onEvent' | 'onProcessEnded' | 'log'>;
+  readonly callbacks: Pick<
+    SessionCallbacks,
+    'background' | 'onOutput' | 'onEvent' | 'onProcessEnded' | 'log'
+  >;
 
   // True while a headless turn of the session runs or waits to run.
   readonly hasActiveTurn?: ((id: SessionID) => boolean) | undefined;
@@ -209,7 +212,9 @@ export function createSessionHarnesses(deps: SessionHarnessesDeps): SessionHarne
         fleet.emitChange();
 
         if (transition.writesFleet) {
-          void fleet.tryWriteFleet(session.id);
+          callbacks.background.run('fleet-write event=failed', () =>
+            fleet.tryWriteFleet(session.id),
+          );
         }
 
         if (transition.endsProcess) {
@@ -223,7 +228,8 @@ export function createSessionHarnesses(deps: SessionHarnessesDeps): SessionHarne
 
       if (session.authRevision !== launched) {
         session.authRevision = launched;
-        void fleet.tryWriteFleet(session.id);
+
+        callbacks.background.run('fleet-write event=failed', () => fleet.tryWriteFleet(session.id));
       }
 
       if (session.pty !== null && isAuthOutdated(session)) {

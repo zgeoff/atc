@@ -2,6 +2,7 @@ import { createStepTimer } from '@atc/core';
 import type { HarnessHandle, HarnessStart } from '@atc/plugin-api';
 import type { SessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
+import { ignoreRejection } from '@zgeoff/std';
 import type { AuthSetup } from '../auth/create-auth-setup';
 import { findHostRepo } from '../auth/find-host-repo';
 import type { HarnessAuthSetup, HarnessPlan } from '../auth/types';
@@ -48,6 +49,7 @@ interface SessionAdopterDeps {
   readonly fates?: Pick<HarnessFates, 'readFates'>;
   readonly callbacks: Pick<
     SessionCallbacks,
+    | 'background'
     | 'onBoot'
     | 'onEvent'
     | 'onRelay'
@@ -289,7 +291,11 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
           timer,
         });
 
-        void fates?.readFates({ hostKey: session.hostKey, except: session.id });
+        ignoreRejection(
+          fates?.readFates({ hostKey: session.hostKey, except: session.id }),
+          'readFates logs each host it cannot read',
+        );
+
         const records = callbacks.findRecords();
 
         const path =
@@ -421,7 +427,8 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
       }
 
       session.agentHome = agentHome;
-      void fleet.tryWriteFleet(session.id);
+
+      callbacks.background.run('fleet-write event=failed', () => fleet.tryWriteFleet(session.id));
     };
 
     // The revive lists the session done until the start shows whether the host kept the agent
@@ -457,7 +464,10 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
     };
 
     if (start === undefined && pty.waitForStart !== undefined) {
-      void followHarnessStart();
+      ignoreRejection(
+        followHarnessStart(),
+        'a harness that never starts leaves the saved home and state as they are',
+      );
     } else {
       updateAgentHome(start);
       updateReattachedState(start);

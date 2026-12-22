@@ -1,3 +1,5 @@
+import { ignoreRejection } from '@zgeoff/std';
+
 export interface SessionInputQueue {
   readonly schedule: (task: () => Promise<unknown> | void) => void;
 }
@@ -25,7 +27,7 @@ export function createSessionInputQueue(): SessionInputQueue {
       pending.push(task);
 
       if (!draining) {
-        void drain();
+        ignoreRejection(drain(), 'the request that queued a task reports its failure');
       }
     },
   };
