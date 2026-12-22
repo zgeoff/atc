@@ -307,7 +307,6 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
       dropConnection(current);
     }
 
-    // A dropped connection is no longer the current one.
     if (current !== conn) {
       return;
     }
