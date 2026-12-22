@@ -36,12 +36,12 @@ jobs:
     permissions:
       contents: read
       actions: read # reads past runs to find the base
-    uses: zgeoff/tools/.github/workflows/pick-tests.yml@13563b0cac3c4673365b4fc7d0af48ceb27f66b7 # main
+    uses: zgeoff/tools/.github/workflows/pick-tests.yml@527ef8f3b51ed141e1e863031b3fb81d236eee11 # main
     with:
       only: ${{ inputs.tests }}
 
   checks:
-    uses: zgeoff/tools/.github/workflows/checks.yml@13563b0cac3c4673365b4fc7d0af48ceb27f66b7 # main
+    uses: zgeoff/tools/.github/workflows/checks.yml@527ef8f3b51ed141e1e863031b3fb81d236eee11 # main
 
   # Builds what ships and stores it under the commit's SHA, so no release builds it again.
   binaries:
@@ -71,7 +71,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/release-please.yml@13563b0cac3c4673365b4fc7d0af48ceb27f66b7 # main
+    uses: zgeoff/tools/.github/workflows/release-please.yml@527ef8f3b51ed141e1e863031b3fb81d236eee11 # main
     # atc releases from one release PR, whose branch is the workflow's default,
     # release-please--branches--main
     with:
@@ -98,7 +98,7 @@ jobs:
       contents: write
       id-token: write
       attestations: write
-    uses: zgeoff/tools/.github/workflows/release-assets.yml@13563b0cac3c4673365b4fc7d0af48ceb27f66b7 # main
+    uses: zgeoff/tools/.github/workflows/release-assets.yml@527ef8f3b51ed141e1e863031b3fb81d236eee11 # main
     with:
       artifact: binaries-${{ github.sha }}
       sums-sha256: ${{ needs.binaries.outputs.sha256sums }}
@@ -181,7 +181,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: zgeoff/tools/.github/workflows/npm-publish.yml@13563b0cac3c4673365b4fc7d0af48ceb27f66b7 # main
+    uses: zgeoff/tools/.github/workflows/npm-publish.yml@527ef8f3b51ed141e1e863031b3fb81d236eee11 # main
     with:
       artifact: npm-tarballs-${{ github.sha }}
       packed: ${{ needs.binaries.outputs.packed }}
