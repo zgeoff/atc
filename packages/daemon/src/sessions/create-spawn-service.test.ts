@@ -938,8 +938,6 @@ test('it refuses a git spawn with a credentialRef the config does not list befor
     null,
   );
 
-  await spawned.catch(() => null);
-
   await expect(spawned).rejects.toMatchObject({ code: 'bad_args' });
 
   expect(existsSync(join(ctx.directory, 'git-ran'))).toBeFalse();
@@ -977,8 +975,6 @@ test('it refuses a spawn to a target the config does not hold and starts no sess
     null,
     null,
   );
-
-  await spawn.catch(() => null);
 
   await expect(spawn).rejects.toMatchObject({ code: 'unknown_target', data: { target: 'nope' } });
 

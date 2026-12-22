@@ -245,8 +245,5 @@ test('it fails the set number of version checks as an unreachable broker, then p
   const failed = broker.verifyVersion();
 
   await expect(failed).rejects.toMatchObject({ code: 'unreachable', brokerCode: 'UNREACHABLE' });
-
-  await failed.catch(() => {});
-
   await expect(broker.verifyVersion()).toResolve();
 });

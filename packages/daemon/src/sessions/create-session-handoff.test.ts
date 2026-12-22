@@ -378,8 +378,6 @@ test('it refuses to adopt a session whose agent now takes the broker credential 
 
   await expect(adopted).rejects.toMatchObject({ code: 'auth_target_unsupported' });
 
-  await adopted.catch(() => null);
-
   const stored = await ctx.store.readMaterialization(session.id);
 
   expect(ctx.provider.harnesses).toHaveLength(1);
@@ -587,8 +585,6 @@ test('it stops the headless run of a session whose adopt is refused while its te
 
   await expect(adopted).rejects.toMatchObject({ code: 'unsupported_operation' });
 
-  await adopted.catch(() => null);
-
   expect(headless.turns.map((run) => run.isKilled())).toStrictEqual([true]);
   expect(session.mode).toBe('headless');
 });
@@ -626,8 +622,6 @@ test('it keeps the headless run of a session whose adopt is refused for a plugin
     code: 'bad_args',
     message: `plugin folder '${folder}' does not exist`,
   });
-
-  await adopted.catch(() => null);
 
   expect(headless.turns.map((run) => run.isKilled())).toStrictEqual([false]);
   expect(session.mode).toBe('headless');
@@ -669,8 +663,6 @@ test("it keeps the headless run of a session whose adopt is refused for a plugin
     code: 'bad_args',
     message: `plugin folder '${folder}' does not exist`,
   });
-
-  await adopted.catch(() => null);
 
   expect(headless.turns.map((run) => run.isKilled())).toStrictEqual([false]);
   expect(session.mode).toBe('headless');

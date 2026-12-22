@@ -68,8 +68,6 @@ test('it rejects every command with the configured failure without running it', 
   const provider = createStubExecutionProvider({ commandFailure: failure });
   const run = provider.runCommand({ argv: ['touch', marker], cwd: ctx.directory });
 
-  await Promise.allSettled([run]);
-
   await expect(run).rejects.toBe(failure);
 
   expect(existsSync(marker)).toBeFalse();

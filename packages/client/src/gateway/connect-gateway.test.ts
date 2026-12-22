@@ -184,8 +184,6 @@ test.each(['bad_args', 'protocol_mismatch', 'too_many_streams'])(
 
     await expect(opened).rejects.toMatchObject({ code });
 
-    await opened.catch(() => {});
-
     expect(stub.requests).toHaveLength(1);
   },
 );
@@ -206,8 +204,6 @@ test('it never retries a stream the gateway refused with HTTP 401', async () => 
     code: 'UNAUTHORIZED',
     cause: { response: { status: 401 } },
   });
-
-  await opened.catch(() => {});
 
   expect(stub.requests).toHaveLength(1);
 });
@@ -231,8 +227,6 @@ test.each([
     cause: { response: { status: row.status } },
   });
 
-  await opened.catch(() => {});
-
   expect(stub.requests).toHaveLength(1);
 });
 
@@ -247,8 +241,6 @@ test('it never retries a call, so a failed spawn surfaces at once', async () => 
   const spawned = atc.session.spawn({ cwd: '/work', idempotencyKey: 'k' });
 
   await expect(spawned).rejects.toMatchObject({ code: 'daemon_unavailable' });
-
-  await spawned.catch(() => {});
 
   expect(stub.requests).toHaveLength(1);
 });

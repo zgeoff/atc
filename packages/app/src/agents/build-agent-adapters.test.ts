@@ -2339,8 +2339,6 @@ test('it refuses to adopt a restored local session of a gateway with auth and st
 
   const adopt = daemon.client.sendRequest('session.adopt', { session: 's1' });
 
-  await Promise.allSettled([adopt]);
-
   await expect(adopt).rejects.toMatchObject({ code: 'auth_target_unsupported' });
 
   expect(existsSync(ctx.marker)).toBeFalse();

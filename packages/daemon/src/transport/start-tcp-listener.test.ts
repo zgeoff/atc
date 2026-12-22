@@ -1157,8 +1157,6 @@ test('it logs no listener start when the TCP listener cannot bind', async () => 
     },
   });
 
-  await Promise.allSettled([started]);
-
   await expect(started).rejects.toMatchObject({ code: 'listen_refused' });
 
   expect(logged).toStrictEqual([]);
@@ -1204,8 +1202,6 @@ test('it logs no part of the token a refused handshake presents', async () => {
   const client = await daemon.openTCPClient();
 
   const refused = client.sendHello('atc/test-gateway', { token: presented });
-
-  await Promise.allSettled([refused]);
 
   await expect(refused).rejects.toMatchObject({ code: 'unauthorized' });
 
@@ -1317,8 +1313,6 @@ test('it logs no part of a token sent in pieces as a refused principal', async (
     principal: Array.from({ length: 7 }, (_, at) => token.slice(at * 7, at * 7 + 7)).join('.'),
     auth: { scheme: 'bearer', token },
   });
-
-  await Promise.allSettled([refused]);
 
   await expect(refused).rejects.toMatchObject({ code: 'unauthorized' });
 

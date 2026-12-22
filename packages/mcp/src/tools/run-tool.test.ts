@@ -269,8 +269,6 @@ test('it spawns nothing top-level when the gone session belongs to a spawn its k
     data: { effectRef: 'spawned-before-restart' },
   });
 
-  await Promise.allSettled([call]);
-
   expect(relay.requests.map((request) => request.params?.['parent'])).toStrictEqual(['parent']);
 });
 
@@ -1486,8 +1484,6 @@ test('it refuses a remote client a stopped session on a target outside its reach
 
   const remote = createTestFleetClient(ctx.caller, { id: 'ops', name: 'ops-console' });
   const refused = runTool(remote, 'atc_session_adopt', { session: id }, { callerSessionID: null });
-
-  await refused.catch(() => null);
 
   await expect(refused).rejects.toMatchObject({ code: 'no_such_session' });
 

@@ -1169,8 +1169,6 @@ test('it answers outcome_unknown for a failed spawn whose killed process outlast
     idempotencyKey: 'k-1',
   });
 
-  await Promise.allSettled([spawned]);
-
   await expect(spawned).rejects.toMatchObject({ code: 'outcome_unknown' });
 });
 

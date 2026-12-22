@@ -136,8 +136,6 @@ test.each([
       ctx.daemon,
     );
 
-    await spawned.catch(() => null);
-
     await expect(spawned).rejects.toMatchObject({
       code: 'auth_target_unsupported',
       data: { agent: 'glm', target: 'local' },

@@ -510,8 +510,6 @@ test('it refuses to revive a revoked session and starts no harness under its old
 
   const adopt = daemon.client.sendRequest('session.adopt', { session: id, cols: 80, rows: 24 });
 
-  await Promise.allSettled([adopt]);
-
   await expect(adopt).rejects.toMatchObject({ code: 'auth_blocked' });
 
   expect(ctx.port.sessionRequests).toHaveLength(1);
@@ -1481,8 +1479,6 @@ test.each([
     writeFileSync(join(root, 'README.md'), 'changed\n');
 
     hold.stop();
-
-    await Promise.allSettled([spawn]);
 
     await expect(spawn).rejects.toMatchObject({
       code: 'workspace_mismatch',

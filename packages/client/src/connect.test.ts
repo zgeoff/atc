@@ -138,8 +138,6 @@ test('it throws the daemon refusal of the hello and leaves no open socket', asyn
 
   await expect(connecting).rejects.toMatchObject({ code: 'unauthorized', data: { why: 'token' } });
 
-  await Promise.allSettled([connecting]);
-
   await waitUntil(() => {
     expect(daemon.openConnections).toBe(0);
   });

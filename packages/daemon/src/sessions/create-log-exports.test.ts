@@ -362,8 +362,6 @@ test('it keeps the previous export when its replacement exceeds the quota', asyn
 
   await expect(replacement).rejects.toMatchObject({ data: { problem: 'export_storage_full' } });
 
-  await Promise.allSettled([replacement]);
-
   const continuation = await exports.readChunk({
     ...request,
     cursor: first.cursor,

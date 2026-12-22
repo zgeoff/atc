@@ -784,8 +784,6 @@ test("it refuses to revive a session whose agent's configured plugin folder is g
 
   const adopted = ctx.adopter.adoptTerminal(session.id, 80, 24);
 
-  await adopted.catch(() => null);
-
   await expect(adopted).rejects.toMatchObject({
     code: 'bad_args',
     message: "plugin folder '/nonexistent/plugins/shared' does not exist",
@@ -847,8 +845,6 @@ test("it refuses to revive a session on a remote target once its agent's config 
   ctx.registry.unrestored.add(session.id);
 
   const adopted = ctx.adopter.adoptTerminal(session.id, 80, 24);
-
-  await adopted.catch(() => null);
 
   await expect(adopted).rejects.toMatchObject({
     code: 'unsupported',
@@ -1018,8 +1014,6 @@ test('it keeps the adapter pin of a session whose brokered harness refuses to st
   const adopted = ctx.adopter.adoptTerminal(session.id, 80, 24);
 
   await expect(adopted).rejects.toThrowWithMessage(Error, 'broker refused start');
-
-  await adopted.catch(() => null);
 
   expect(ctx.registry.findSessionAdapter(session)?.takesMessages).toBe(true);
 });

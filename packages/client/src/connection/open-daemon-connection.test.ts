@@ -111,8 +111,6 @@ test('it throws the daemon refusal of the hello with its code and data, and clos
     data: { daemonMajor: 8 },
   });
 
-  await Promise.allSettled([opening]);
-
   await waitUntil(() => {
     expect(ctx.daemon.openConnections).toBe(0);
   });
@@ -135,8 +133,6 @@ test('it throws timeout with the limit when the hello takes longer than timeoutM
   const opening = openDaemonConnection(ctx.target, { client: 'stu-watcher' }, { timeoutMs: 50 });
 
   await expect(opening).rejects.toMatchObject({ code: 'timeout', data: { timeoutMs: 50 } });
-
-  await Promise.allSettled([opening]);
 
   await waitUntil(() => {
     expect(ctx.daemon.openConnections).toBe(0);
@@ -211,8 +207,6 @@ test('it fails a call that needs a feature the daemon lacks, and sends nothing',
   const calling = connection.request('events.read', { from: 'start' });
 
   await expect(calling).rejects.toMatchObject({ code: 'feature_missing' });
-
-  await Promise.allSettled([calling]);
 
   expect(ctx.daemon.requests.map((request) => request.method)).toStrictEqual(['daemon.hello']);
 });
@@ -377,8 +371,6 @@ test('it rejects a call on a closed connection with connection_lost and sends no
   const calling = connection.request('session.list', {});
 
   await expect(calling).rejects.toMatchObject({ code: 'connection_lost' });
-
-  await Promise.allSettled([calling]);
 
   expect(ctx.daemon.requests.map((request) => request.method)).toStrictEqual(['daemon.hello']);
 });

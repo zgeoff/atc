@@ -445,8 +445,6 @@ test('it refuses a remote spawn on a provider that cannot carry the session brid
     data: { problem: 'no_session_bridge' },
   });
 
-  await spawned.catch(() => null);
-
   expect(provider.prepared).toStrictEqual([]);
 });
 
@@ -539,8 +537,6 @@ test('it refuses a routed launch whose routes do not verify before it readies a 
   });
 
   await expect(spawned).rejects.toThrowWithMessage(Error, 'no route');
-
-  await spawned.catch(() => null);
 
   expect(provider.prepared).toStrictEqual([]);
 });
@@ -1237,8 +1233,6 @@ test('it stops the unwind at an undo that fails and throws that the spawn may st
       throw new Error('the answer could not be built');
     },
   });
-
-  await spawned.catch(() => null);
 
   await expect(spawned).rejects.toThrowWithMessage(
     EffectRemainsError,

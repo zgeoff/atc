@@ -85,8 +85,6 @@ test('it refuses an outdated broker as an unavailable host before it lists any s
     data: { provider: 'stub-remote', problem: 'outdated' },
   });
 
-  await loaded.catch(() => {});
-
   expect(broker.calls).toStrictEqual(['verifyVersion']);
 });
 

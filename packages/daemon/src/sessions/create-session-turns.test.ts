@@ -501,8 +501,6 @@ test('it tries to sleep the host of a headless session when the write of its que
 
   const added = ctx.turns.addTurn(session.id, 'first', null);
 
-  await Promise.allSettled([added]);
-
   await expect(added).rejects.toThrow('the disk is full');
 
   expect({ slept: sleep.mock.calls, queued: runtime.queuedTurns }).toStrictEqual({

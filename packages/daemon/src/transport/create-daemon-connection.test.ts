@@ -615,8 +615,6 @@ test('it refuses a peer request before the handshake and ends the connection', a
     message: 'daemon.hello must be the first request',
   });
 
-  await refused.catch(() => {});
-
   await waitFor(() => {
     expect(client.isClosed()).toBeTrue();
   });
@@ -644,8 +642,6 @@ test('it refuses a peer handshake with no major version and ends the connection'
     message: expect.stringContaining('update or reopen the client'),
     data: { daemonProtocol: PROTOCOL_V, daemonMajor: CONTRACT_MAJOR },
   });
-
-  await refused.catch(() => {});
 
   await waitFor(() => {
     expect(client.isClosed()).toBeTrue();

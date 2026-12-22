@@ -110,8 +110,6 @@ test('it refuses a subscription launch in an existing folder whose settings file
     target: 'box',
   });
 
-  await spawn.catch(() => null);
-
   await expect(spawn).rejects.toMatchObject({
     code: 'auth_target_unsupported',
     data: {
@@ -444,8 +442,6 @@ test.each([
       trustClonedWorkspace: true,
     });
 
-    await spawn.catch(() => null);
-
     await expect(spawn).rejects.toMatchObject({
       code: 'auth_target_unsupported',
       message: expect.not.toInclude('sk-ant-repo-secret'),
@@ -536,8 +532,6 @@ test('it refuses an untrusted subscription clone whose settings set apiKeyHelper
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
-
   await expect(spawn).rejects.toMatchObject({
     code: 'auth_target_unsupported',
     data: {
@@ -626,8 +620,6 @@ test.each(['{"env": {', '[]', '[{"env":{"ANTHROPIC_API_KEY":"x"}}]'])(
       workspace: { kind: 'path', path: ctx.work },
       trustClonedWorkspace: true,
     });
-
-    await spawn.catch(() => null);
 
     await expect(spawn).rejects.toMatchObject({
       code: 'auth_target_unsupported',
@@ -720,8 +712,6 @@ test('it refuses a subscription clone whose settings file is a dangling symlink'
     workspace: { kind: 'path', path: ctx.work },
     trustClonedWorkspace: true,
   });
-
-  await spawn.catch(() => null);
 
   await expect(spawn).rejects.toMatchObject({
     code: 'auth_target_unsupported',
@@ -960,8 +950,6 @@ test('it refuses a subscription launch in an existing folder whose local setting
     target: 'box',
   });
 
-  await spawn.catch(() => null);
-
   await expect(spawn).rejects.toMatchObject({
     code: 'auth_target_unsupported',
     data: {
@@ -1050,8 +1038,6 @@ test('it refuses a trusted gateway clone whose settings set apiKeyHelper', async
     trustClonedWorkspace: true,
   });
 
-  await spawn.catch(() => null);
-
   await expect(spawn).rejects.toMatchObject({
     code: 'auth_target_unsupported',
     data: {
@@ -1139,8 +1125,6 @@ test('it refuses a subscription clone whose settings file is a symlink to an end
     trustClonedWorkspace: true,
   });
 
-  await spawn.catch(() => null);
-
   await expect(spawn).rejects.toMatchObject({
     code: 'auth_target_unsupported',
     data: {
@@ -1221,8 +1205,6 @@ test('it refuses a subscription launch in a subfolder whose repository root hold
     agent: 'claude',
     target: 'box',
   });
-
-  await spawn.catch(() => null);
 
   await expect(spawn).rejects.toMatchObject({
     code: 'auth_target_unsupported',
@@ -1306,8 +1288,6 @@ test('it refuses a subscription launch in a subfolder whose own local settings s
     agent: 'claude',
     target: 'box',
   });
-
-  await spawn.catch(() => null);
 
   await expect(spawn).rejects.toMatchObject({
     code: 'auth_target_unsupported',
@@ -1398,8 +1378,6 @@ test('it refuses a subscription launch in a worktree whose main checkout holds l
     target: 'box',
   });
 
-  await spawn.catch(() => null);
-
   await expect(spawn).rejects.toMatchObject({
     code: 'auth_target_unsupported',
     data: {
@@ -1484,8 +1462,6 @@ test('it refuses a launch path whose symlink and parent step resolve to a folder
     target: 'box',
   });
 
-  await spawn.catch(() => null);
-
   await expect(spawn).rejects.toMatchObject({
     code: 'auth_target_unsupported',
     data: {
@@ -1550,8 +1526,6 @@ test('it refuses a subscription launch in an existing folder whose settings file
     agent: 'claude',
     target: 'box',
   });
-
-  await spawn.catch(() => null);
 
   await expect(spawn).rejects.toMatchObject({
     code: 'auth_target_unsupported',

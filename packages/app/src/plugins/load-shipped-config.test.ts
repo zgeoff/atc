@@ -344,8 +344,6 @@ test('it refuses a spawn without a target when a config file sets agents beside 
 
   const untargeted = daemon.client.sendRequest('session.spawn', { cwd: daemon.directory });
 
-  await untargeted.catch(() => null);
-
   await expect(untargeted).rejects.toMatchObject({
     code: 'target_config_invalid',
     data: {
@@ -383,8 +381,6 @@ test('it refuses a spawn on the local target when a config file sets agents besi
     cwd: daemon.directory,
     target: 'local',
   });
-
-  await local.catch(() => null);
 
   await expect(local).rejects.toMatchObject({
     code: 'target_config_invalid',

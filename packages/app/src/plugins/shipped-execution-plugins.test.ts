@@ -2027,8 +2027,6 @@ test('it keeps the key of a workspace spawn whose host it cannot take back as ou
     idempotencyKey: 'k-1',
   });
 
-  await retried.catch(() => null);
-
   await expect(failed).rejects.toMatchObject({ code: 'outcome_unknown' });
   await expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
 
@@ -2160,8 +2158,6 @@ test("it refuses a sub-session workspace inside its parent's directory before cl
     parent: parentID,
     workspace: { kind: 'path', path: ctx.work },
   });
-
-  await spawn.catch(() => null);
 
   await expect(spawn).rejects.toMatchObject({
     code: 'workspace_overlap',
@@ -2297,8 +2293,6 @@ test('it refuses a git workspace whose credential variable is unset before touch
       credentialRef: { kind: 'env', name: 'ATC_TEST_WORKSPACE_TOKEN' },
     },
   });
-
-  await spawn.catch(() => null);
 
   await expect(spawn).rejects.toMatchObject({
     code: 'credential_missing',
@@ -2817,8 +2811,6 @@ test("it keeps another session's files inside its directory when a workspace spa
   ctx.port.setCommandFailure('tar -x');
   tarHold.stop();
 
-  await outerSpawn.catch(() => null);
-
   await expect(outerSpawn).rejects.toMatchObject({ code: 'transfer_failed' });
 
   expect(readFileSync(join(outer, 'inner', 'keep.txt'), 'utf8')).toBe('kept\n');
@@ -2902,8 +2894,6 @@ test('it refuses a plain sub-session inside a workspace still materializing on t
   await refused.catch(() => null);
 
   tarHold.stop();
-
-  await outerSpawn.catch(() => null);
 
   await expect(refused).rejects.toMatchObject({
     code: 'workspace_overlap',
@@ -3009,8 +2999,6 @@ test('it keeps the files of a plain sub-session still starting through a symlink
 
   ctx.port.stopLeaseHold();
 
-  await plain.catch(() => null);
-
   await expect(outerSpawn).rejects.toMatchObject({ code: 'transfer_failed' });
   await expect(plain).resolves.toContainKey('session');
 
@@ -3102,8 +3090,6 @@ test('it refuses a plain sub-session on the shared host while a workspace rollba
     target: 'box',
     parent: parentID,
   });
-
-  await refused.catch(() => null);
 
   await expect(refused).rejects.toMatchObject({ code: 'workspace_overlap' });
 });
@@ -3317,8 +3303,6 @@ test('it keeps the files of a relative plain sub-session still starting when a w
   ctx.port.setCommandFailure(null);
   ctx.port.stopLeaseHold();
 
-  await plain.catch(() => null);
-
   await expect(outerSpawn).rejects.toMatchObject({ code: 'transfer_failed' });
   await expect(plain).resolves.toContainKey('session');
 
@@ -3434,8 +3418,6 @@ test('it keeps its directory when a workspace rollback cannot resolve a plain su
 
   ctx.port.setCommandFailure(null);
   ctx.port.stopLeaseHold();
-
-  await plain.catch(() => null);
 
   await expect(outerSpawn).rejects.toMatchObject({ data: { leftDir: outer } });
   await expect(plain).resolves.toContainKey('session');
@@ -3558,8 +3540,6 @@ test('it keeps its directory when a workspace rollback cannot resolve a relative
   ctx.port.setCommandFailure(null);
   ctx.port.stopLeaseHold();
 
-  await plain.catch(() => null);
-
   await expect(outerSpawn).rejects.toMatchObject({ data: { leftDir: outer } });
   await expect(plain).resolves.toContainKey('session');
 
@@ -3648,8 +3628,6 @@ test('it removes its directory when a workspace rollback meets a listed relative
     parent: parentID,
     workspace: { kind: 'path', path: ctx.work },
   });
-
-  await outerSpawn.catch(() => null);
 
   await expect(outerSpawn).rejects.toMatchObject({ code: 'transfer_failed' });
   await expect(outerSpawn).rejects.not.toMatchObject({ data: { leftDir: expect.toBeString() } });
@@ -3812,8 +3790,6 @@ test('it removes the directory it claimed when a workspace spawn rolls back on t
   const claimedAtHold = existsSync(outer);
 
   hold.stop();
-
-  await spawn.catch(() => null);
 
   await expect(spawn).rejects.toMatchObject({ code: 'transfer_failed' });
 
@@ -4183,8 +4159,6 @@ test("it removes a sub-session's checkout on its parent's sleeping host when its
 
   hold.stop();
 
-  await spawn.catch(() => null);
-
   await expect(spawn).rejects.toMatchObject({ code: 'broker_not_ready' });
 
   expect(checkedOutAtHold).toBeTrue();
@@ -4356,8 +4330,6 @@ test("it keeps the key of a sub-session's checkout it cannot remove, so a retry 
     idempotencyKey: 'k-1',
   });
 
-  await retried.catch(() => null);
-
   await expect(failed).rejects.toMatchObject({ code: 'outcome_unknown' });
   await expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
 
@@ -4512,8 +4484,6 @@ test("it refuses a workspace destination that a symlink places inside its parent
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
-
   await expect(spawn).rejects.toMatchObject({
     code: 'workspace_overlap',
     data: { directory: destination },
@@ -4591,8 +4561,6 @@ test("it refuses a workspace destination inside its parent's relative directory 
     parent: getRecord(parent, 'session')['id'],
     workspace: { kind: 'path', path: ctx.work },
   });
-
-  await spawn.catch(() => null);
 
   await expect(spawn).rejects.toMatchObject({
     code: 'workspace_overlap',
@@ -4798,8 +4766,6 @@ test('it keeps the key of a workspace spawn whose own host it cannot destroy as 
     idempotencyKey: 'k-1',
   });
 
-  await retried.catch(() => null);
-
   await expect(failed).rejects.toMatchObject({ code: 'outcome_unknown' });
   await expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
 
@@ -4927,8 +4893,6 @@ test('it keeps the key of a spawn whose failed readying leaves an imp it cannot 
     idempotencyKey: 'k-1',
   });
 
-  await retried.catch(() => null);
-
   await expect(failed).rejects.toMatchObject({ code: 'outcome_unknown' });
   await expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
 
@@ -4988,8 +4952,6 @@ test('it refuses a spawn whose readying fails and destroys the imp the readying 
     workspace: { kind: 'path', path: ctx.work },
     idempotencyKey: 'k-1',
   });
-
-  await spawn.catch(() => null);
 
   await expect(spawn).rejects.toMatchObject({ code: 'host_unavailable' });
 
@@ -5098,8 +5060,6 @@ test('it keeps the files of a session listed inside its directory while a worksp
 
   resolveHold.stop();
 
-  await outerSpawn.catch(() => null);
-
   await expect(outerSpawn).rejects.toMatchObject({ code: 'transfer_failed' });
 
   expect(readFileSync(join(outer, 'inner', 'keep.txt'), 'utf8')).toBe('kept\n');
@@ -5154,8 +5114,6 @@ test('it refuses a workspace cwd with a dot-dot segment before touching impd', a
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
-
   await expect(spawn).rejects.toMatchObject({ code: 'bad_args' });
 
   expect(ctx.port.calls).toStrictEqual([]);
@@ -5209,8 +5167,6 @@ test('it refuses a workspace cwd with a control character before touching impd',
     target: 'box',
     workspace: { kind: 'path', path: ctx.work },
   });
-
-  await spawn.catch(() => null);
 
   await expect(spawn).rejects.toMatchObject({ code: 'bad_args' });
 
@@ -5362,8 +5318,6 @@ test('it removes only the directory it created when a symlink in the requested p
   ctx.port.setCommandFailure('tar -x');
   tarHold.stop();
 
-  await spawn.catch(() => null);
-
   await expect(spawn).rejects.toMatchObject({ code: 'transfer_failed' });
   await expect(spawn).rejects.not.toMatchObject({ data: { leftDir: expect.toBeString() } });
 
@@ -5446,8 +5400,6 @@ test('it leaves its directory and reports it when the directory it created no lo
   ctx.port.setCommandFailure('tar -x');
   tarHold.stop();
 
-  await spawn.catch(() => null);
-
   await expect(spawn).rejects.toMatchObject({
     code: 'transfer_failed',
     data: { leftDir: join(safe, 'new') },
@@ -5517,8 +5469,6 @@ test('it refuses an imp spawn of a gateway with auth before touching impd', asyn
     agent: 'glm',
     target: 'box',
   });
-
-  await Promise.allSettled([spawn]);
 
   await expect(spawn).rejects.toMatchObject({ code: 'auth_target_unsupported' });
 
@@ -6684,8 +6634,6 @@ test('it refuses to revive a session whose agent dropped the broker credential w
 
   const adopt = daemon.client.sendRequest('session.adopt', { session: id, cols: 80, rows: 24 });
 
-  await adopt.catch(() => null);
-
   await expect(adopt).rejects.toMatchObject({
     code: 'auth_rebind_required',
     data: { agent: 'glm', state: 'revoked' },
@@ -7069,8 +7017,6 @@ test('it refuses a sub-session spawn that a revoke blocks while it readies the s
 
   stopLeaseHold();
 
-  await child.catch(() => null);
-
   await expect(revoke).rejects.toMatchObject({ code: 'auth_revocation_pending' });
 
   await expect(child).rejects.toMatchObject({
@@ -7256,8 +7202,6 @@ test('it keeps a shared host awake when a revoke refuses a sub-session while ano
   await revoke.catch(() => null);
 
   stopLeaseHold();
-
-  await child.catch(() => null);
 
   await expect(revoke).rejects.toMatchObject({ code: 'auth_revocation_pending' });
   await expect(child).rejects.toMatchObject({ code: 'auth_blocked' });
@@ -7900,8 +7844,6 @@ test('it refuses to revive a session whose grant was revoked outside atc and gra
 
   const adopt = daemon.client.sendRequest('session.adopt', { session: id, cols: 80, rows: 24 });
 
-  await adopt.catch(() => null);
-
   await expect(adopt).rejects.toMatchObject({ code: 'auth_grant_missing' });
 
   expect(ctx.port.sessionRequests.length).toBe(1);
@@ -8166,8 +8108,6 @@ test('it refuses to revive a session revoked while it slept', async () => {
   await daemon.client.sendRequest('session.auth.revoke', { session: id });
 
   const adopt = daemon.client.sendRequest('session.adopt', { session: id, cols: 80, rows: 24 });
-
-  await adopt.catch(() => null);
 
   await expect(adopt).rejects.toMatchObject({ code: 'auth_blocked', data: { state: 'revoked' } });
 
@@ -8922,8 +8862,6 @@ test("it refuses a sub-session without runtime auth in a bound parent's imp", as
     target: 'box',
     parent: getRecord(parent, 'session')['id'],
   });
-
-  await spawn.catch(() => null);
 
   await expect(spawn).rejects.toMatchObject({ code: 'auth_binding_mismatch' });
 

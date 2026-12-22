@@ -359,7 +359,5 @@ test('it refuses and removes the claimed directory when the git identity cannot 
     data: { phase: 'cloning' },
   });
 
-  await materialized.catch(() => {});
-
   expect(removed).toStrictEqual([directory]);
 });

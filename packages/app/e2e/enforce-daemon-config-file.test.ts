@@ -70,8 +70,6 @@ test.each([
       data: { problem: 'config_unreadable', path: ctx.configPath, detail: 'EACCES' },
     });
 
-    await Promise.allSettled([spawn]);
-
     const listed = await client.sendRequest('session.list');
 
     expect(listed).toStrictEqual({ sessions: [] });
