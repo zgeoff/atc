@@ -167,8 +167,6 @@ export function buildScopedContext(
       return target;
     },
     spawnSession: async (plan, keyed) => {
-      const fleet = principal === null ? [] : await ctx.readFleet();
-
       const planned = (): SpawnParams => {
         const params = plan();
 
@@ -184,12 +182,11 @@ export function buildScopedContext(
             !ctx.isResumableByPrincipal(
               { agentSessionID: params.resume, target: params.target, targetIdentity },
               principal,
-              fleet,
             ))
         ) {
           throw new AtcError(
             'unauthorized',
-            `principal '${principal}' resumes only an agent session that a session it spawned on target '${params.target}' holds; ask the daemon's owner to resume any other`,
+            `principal '${principal}' resumes only an agent session that atc bound to a session it spawned on target '${params.target}'; ask the daemon's owner to resume any other`,
           );
         }
 

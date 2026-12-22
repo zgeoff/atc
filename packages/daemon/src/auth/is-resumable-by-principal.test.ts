@@ -2,200 +2,117 @@ import { expect, test } from 'bun:test';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { isResumableByPrincipal } from './is-resumable-by-principal';
 
-test.each([
-  [
-    'whose log its own session holds',
-    [
-      {
-        id: toSessionID('s-1'),
-        parent: null,
-        target: 'local',
-        targetIdentity: 'local-pty:test',
-        spawner: null,
-        spawnerPrincipal: 'service:ledger',
-        agentSessionID: toAgentSessionID('moved'),
-        logAgentSessionID: toAgentSessionID('wanted'),
-      },
-    ],
-  ],
-  [
-    'that its own session moved to',
-    [
-      {
-        id: toSessionID('s-1'),
-        parent: null,
-        target: 'local',
-        targetIdentity: 'local-pty:test',
-        spawner: null,
-        spawnerPrincipal: 'service:ledger',
-        agentSessionID: toAgentSessionID('wanted'),
-      },
-    ],
-  ],
-  [
-    'that a sub-session of its own session holds',
-    [
-      {
-        id: toSessionID('s-1'),
-        target: 'local',
-        targetIdentity: 'local-pty:test',
-        parent: null,
-        spawner: null,
-        spawnerPrincipal: 'service:ledger',
-      },
-      {
-        id: toSessionID('s-2'),
-        parent: toSessionID('s-1'),
-        target: 'local',
-        targetIdentity: 'local-pty:test',
-        spawner: null,
-        agentSessionID: toAgentSessionID('wanted'),
-      },
-    ],
-  ],
-  [
-    "whose log its own session holds beside another principal's",
-    [
-      {
-        id: toSessionID('s-1'),
-        parent: null,
-        target: 'local',
-        targetIdentity: 'local-pty:test',
-        spawner: null,
-        spawnerPrincipal: 'service:ledger',
-        logAgentSessionID: toAgentSessionID('wanted'),
-      },
-      {
-        id: toSessionID('s-2'),
-        parent: null,
-        target: 'local',
-        targetIdentity: 'local-pty:test',
-        spawner: null,
-        spawnerPrincipal: 'service:audit',
-        logAgentSessionID: toAgentSessionID('wanted'),
-      },
-    ],
-  ],
-])('it lets a principal resume an agent session %s', (_label, sessions) => {
-  expect(
-    isResumableByPrincipal(
-      sessions,
-      {
-        agentSessionID: toAgentSessionID('wanted'),
-        target: 'local',
-        targetIdentity: 'local-pty:test',
-      },
-      'service:ledger',
-    ),
-  ).toBeTrue();
+function setupTest() {
+  return {
+    local: { target: 'local', targetIdentity: 'local-pty:test' },
+    wanted: toAgentSessionID('wanted'),
+    moved: toAgentSessionID('moved'),
+  };
+}
+
+test('it lets a principal resume the conversation whose log its own session is bound to', () => {
+  const ctx = setupTest();
+
+  const session = {
+    id: toSessionID('s-1'),
+    parent: null,
+    spawner: null,
+    spawnerPrincipal: 'service:ledger',
+    logAgentSessionID: ctx.wanted,
+    ...ctx.local,
+  };
+
+  const wanted = { agentSessionID: ctx.wanted, ...ctx.local };
+
+  expect(isResumableByPrincipal([session], wanted, 'service:ledger')).toBeTrue();
+});
+
+test('it lets a principal resume a conversation of a sub-session of its own session', () => {
+  const ctx = setupTest();
+
+  const sessions = [
+    {
+      id: toSessionID('s-1'),
+      parent: null,
+      spawner: null,
+      spawnerPrincipal: 'service:ledger',
+      ...ctx.local,
+    },
+    {
+      id: toSessionID('s-2'),
+      parent: toSessionID('s-1'),
+      spawner: null,
+      logAgentSessionID: ctx.wanted,
+      ...ctx.local,
+    },
+  ];
+
+  const wanted = { agentSessionID: ctx.wanted, ...ctx.local };
+
+  expect(isResumableByPrincipal(sessions, wanted, 'service:ledger')).toBeTrue();
 });
 
 test.each([
-  [
-    'that no session holds',
-    [
-      {
-        id: toSessionID('s-1'),
-        parent: null,
-        target: 'local',
-        targetIdentity: 'local-pty:test',
-        spawner: null,
-        spawnerPrincipal: 'service:ledger',
-        agentSessionID: toAgentSessionID('moved'),
-      },
-    ],
-  ],
-  [
-    'that another principal holds',
-    [
-      {
-        id: toSessionID('s-1'),
-        parent: null,
-        target: 'local',
-        targetIdentity: 'local-pty:test',
-        spawner: null,
-        spawnerPrincipal: 'service:audit',
-        agentSessionID: toAgentSessionID('wanted'),
-        logAgentSessionID: toAgentSessionID('wanted'),
-      },
-    ],
-  ],
-  [
-    "that another principal's session moved on from",
-    [
-      {
-        id: toSessionID('s-1'),
-        parent: null,
-        target: 'local',
-        targetIdentity: 'local-pty:test',
-        spawner: null,
-        spawnerPrincipal: 'service:audit',
-        agentSessionID: toAgentSessionID('moved'),
-        logAgentSessionID: toAgentSessionID('wanted'),
-      },
-    ],
-  ],
-  [
-    "that the owner's session holds",
-    [
-      {
-        id: toSessionID('s-1'),
-        parent: null,
-        target: 'local',
-        targetIdentity: 'local-pty:test',
-        spawner: null,
-        agentSessionID: toAgentSessionID('wanted'),
-      },
-    ],
-  ],
-  [
-    'that its own session holds on another target',
-    [
-      {
-        id: toSessionID('s-1'),
-        parent: null,
-        target: 'box',
-        targetIdentity: 'remote:a',
-        spawner: null,
-        spawnerPrincipal: 'service:ledger',
-        logAgentSessionID: toAgentSessionID('wanted'),
-      },
-    ],
-  ],
-  [
-    'that another principal holds and its own session moved to',
-    [
-      {
-        id: toSessionID('s-1'),
-        parent: null,
-        target: 'local',
-        targetIdentity: 'local-pty:test',
-        spawner: null,
-        spawnerPrincipal: 'service:audit',
-        logAgentSessionID: toAgentSessionID('wanted'),
-      },
-      {
-        id: toSessionID('s-2'),
-        parent: null,
-        target: 'local',
-        targetIdentity: 'local-pty:test',
-        spawner: null,
-        spawnerPrincipal: 'service:ledger',
-        agentSessionID: toAgentSessionID('wanted'),
-        logAgentSessionID: toAgentSessionID('moved'),
-      },
-    ],
-  ],
-])('it refuses a principal an agent session %s', (_label, sessions) => {
-  expect(
-    isResumableByPrincipal(
-      sessions,
-      {
-        agentSessionID: toAgentSessionID('wanted'),
-        target: 'local',
-        targetIdentity: 'local-pty:test',
-      },
-      'service:ledger',
-    ),
-  ).toBeFalse();
+  ['another principal', { spawnerPrincipal: 'service:audit' }],
+  ['the owner', {}],
+])('it refuses a principal the conversation of a session that %s spawned', (_label, spawned) => {
+  const ctx = setupTest();
+
+  const session = {
+    id: toSessionID('s-1'),
+    parent: null,
+    spawner: null,
+    logAgentSessionID: ctx.wanted,
+    ...ctx.local,
+    ...spawned,
+  };
+
+  const wanted = { agentSessionID: ctx.wanted, ...ctx.local };
+
+  expect(isResumableByPrincipal([session], wanted, 'service:ledger')).toBeFalse();
+});
+
+test('it refuses a principal a conversation that its own session only moved to', () => {
+  const ctx = setupTest();
+
+  const session = {
+    id: toSessionID('s-1'),
+    parent: null,
+    spawner: null,
+    spawnerPrincipal: 'service:ledger',
+    agentSessionID: ctx.wanted,
+    logAgentSessionID: ctx.moved,
+    ...ctx.local,
+  };
+
+  const wanted = { agentSessionID: ctx.wanted, ...ctx.local };
+
+  expect(isResumableByPrincipal([session], wanted, 'service:ledger')).toBeFalse();
+});
+
+test.each([
+  ['another target', { target: 'box', targetIdentity: 'local-pty:test' }],
+  ['a target of the same name with another identity', { target: 'local', targetIdentity: 'old' }],
+])('it refuses a principal a conversation that its own session holds on %s', (_label, held) => {
+  const ctx = setupTest();
+
+  const session = {
+    id: toSessionID('s-1'),
+    parent: null,
+    spawner: null,
+    spawnerPrincipal: 'service:ledger',
+    logAgentSessionID: ctx.wanted,
+    ...held,
+  };
+
+  const wanted = { agentSessionID: ctx.wanted, ...ctx.local };
+
+  expect(isResumableByPrincipal([session], wanted, 'service:ledger')).toBeFalse();
+});
+
+test('it refuses a principal a conversation that no session holds', () => {
+  const ctx = setupTest();
+  const wanted = { agentSessionID: ctx.wanted, ...ctx.local };
+
+  expect(isResumableByPrincipal([], wanted, 'service:ledger')).toBeFalse();
 });

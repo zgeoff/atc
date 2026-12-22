@@ -358,13 +358,8 @@ export interface DaemonContext {
   // Whether the session, or the session it descends from, was spawned by the principal.
   readonly isSpawnedByPrincipal: (id: SessionID, principal: string) => boolean;
 
-  // Whether the principal may resume the agent session, by the live sessions and the fleet rows of
-  // sessions that no restore has listed yet.
-  readonly isResumableByPrincipal: (
-    wanted: WantedResume,
-    principal: string,
-    fleet: readonly FleetEntry[],
-  ) => boolean;
+  // Whether the principal may resume the agent session on the target.
+  readonly isResumableByPrincipal: (wanted: WantedResume, principal: string) => boolean;
 
   readonly readEvents: (params: ReadEventsParams) => Promise<EventsPage>;
 
