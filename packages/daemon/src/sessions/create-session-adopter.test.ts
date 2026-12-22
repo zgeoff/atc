@@ -1228,3 +1228,34 @@ test('it puts the host back to sleep when the owner stops a sleeping session whi
   expect(provider.harnesses).toStrictEqual([]);
   expect(provider.suspended).toStrictEqual(['s-asleep']);
 });
+
+test('it counts a sleeping sub-session that a restore wakes with its host as started by the restore', async () => {
+  const provider = buildStubMemoryProvider();
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  ctx.registry.replaceAdapters([buildStubHarnessAdapter()]);
+
+  const owner = buildMockSession({
+    id: toSessionID('s-owner'),
+    cwd: ctx.directory,
+    agentSessionID: toAgentSessionID('c-owner'),
+  });
+
+  const asleep = buildMockSession({
+    id: toSessionID('s-asleep'),
+    cwd: ctx.directory,
+    agentSessionID: toAgentSessionID('c-asleep'),
+    hostKey: owner.id,
+    suspended: true,
+  });
+
+  ctx.registry.sessions.push(owner, asleep);
+
+  await ctx.adopter.adoptTerminal(owner.id, 80, 24, { isRestore: true });
+
+  expect(asleep.pty).not.toBeNull();
+  expect(asleep.restoredAtMs).toBeNumber();
+});

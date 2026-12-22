@@ -86,7 +86,7 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
   const adopting = new Set<SessionID>();
 
   // How many stops each session took. An adopt gives up once the count moves past what it began with.
-  const stopCounts = new Map<SessionID, number>();
+  const stopCounts = new WeakMap<Session, number>();
   const restarts = new Map<SessionID, HarnessRestart>();
 
   const registry = deps.registry;
@@ -210,10 +210,7 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
     options: AdoptOptions = {},
   ): Promise<Session | null> => {
     const canProceed = options.canProceed ?? (() => true);
-    const isRestore = options.isRestore ?? false;
     const session = registry.sessions.find((x) => x.id === id);
-    const stopCount = stopCounts.get(id);
-    const isStopped = () => stopCounts.get(id) !== stopCount;
 
     if (
       !session ||
@@ -223,6 +220,9 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
     ) {
       return null;
     }
+
+    const stopCount = stopCounts.get(session);
+    const isStopped = () => stopCounts.get(session) !== stopCount;
 
     // Only a harness that sleeps inside its host restarts when it launched
     // under an older revision: one that runs, such as a harness a restore
@@ -394,7 +394,7 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
         plan = bridged === null ? plan : { ...plan, bin: bridged.bin, args: bridged.args };
       }
 
-      launch = { provider, plan, recordPath, cols, rows, isRestore };
+      launch = { provider, plan, recordPath, cols, rows, isRestore: options.isRestore === true };
       reattachedState = registry.unrestored.has(id) ? session.reattachedState : undefined;
 
       try {
@@ -527,7 +527,7 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
         asleep.target === session.target &&
         asleep.suspended
       ) {
-        await tryAdoptSibling(asleep, session, cols, rows);
+        await tryAdoptSibling(asleep, session, launch);
       }
     }
 
@@ -537,11 +537,10 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
   const tryAdoptSibling = async (
     sibling: Session,
     session: Session,
-    cols: number,
-    rows: number,
+    launch: Pick<HarnessLaunch, 'cols' | 'rows' | 'isRestore'>,
   ): Promise<void> => {
     try {
-      await adoptTerminal(sibling.id, cols, rows);
+      await adoptTerminal(sibling.id, launch.cols, launch.rows, { isRestore: launch.isRestore });
     } catch (error) {
       callbacks.log(
         `atc could not revive session ${sibling.id} beside ${session.id} (${error instanceof Error ? error.message : String(error)})`,
@@ -552,12 +551,13 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
   return {
     stopRestart: async (id) => {
       const restart = restarts.get(id);
+      const session = registry.sessions.find((x) => x.id === id);
 
-      stopCounts.set(id, (stopCounts.get(id) ?? 0) + 1);
+      if (session !== undefined) {
+        stopCounts.set(session, (stopCounts.get(session) ?? 0) + 1);
+      }
 
       if (restart === undefined) {
-        const session = registry.sessions.find((x) => x.id === id);
-
         // A session that is down already has no stop left to record.
         return (
           adopting.has(id) &&

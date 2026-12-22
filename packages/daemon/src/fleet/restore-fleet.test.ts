@@ -4103,7 +4103,7 @@ test('it regroups a revived exited worktree session under its repository', async
     capMs: 0,
   });
 
-  await ctx.manager.adoptTerminal(toSessionID('s-wt'), 80, 24, () => true);
+  await ctx.manager.adoptTerminal(toSessionID('s-wt'), 80, 24);
 
   expect(
     ctx.manager.sessions.map((session) => [session.id, session.pty !== null, session.repoRoot]),

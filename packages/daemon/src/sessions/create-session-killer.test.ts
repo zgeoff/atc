@@ -903,3 +903,17 @@ test('it saves on a second stop a stop whose first save failed', async () => {
 
   expect(fleet).toMatchObject([{ sessionID: 's-unsaved', exited: true, desired: 'stop' }]);
 });
+
+test('it saves the stop of a sub-session that crashed after its parent was stopped', async () => {
+  const ctx = await setupTest({ targets: [buildMockExecutionTarget({ id: 'local' })] });
+
+  const parent = buildMockSession({ id: toSessionID('s-parent'), desired: 'stop' });
+  const child = buildMockSession({ id: toSessionID('s-child'), parent: parent.id });
+
+  ctx.registry.sessions.push(parent, child);
+
+  const outcome = await ctx.killer.kill(parent.id, true);
+
+  expect(outcome).toBe('stopped');
+  expect(child.desired).toBe('stop');
+});
