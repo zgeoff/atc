@@ -479,7 +479,15 @@ export async function startMCPHTTPServer(input: MCPHTTPServerOptions): Promise<M
 
       await server.stop(true);
       await modern.close();
-      await background.stop(BACKGROUND_STOP_MS);
+
+      const stopped = await background.stop(BACKGROUND_STOP_MS);
+
+      if (stopped.unfinished.length > 0) {
+        options.printRequest(
+          `atc mcp --http: closed with work unfinished: ${stopped.unfinished.join(', ')}`,
+        );
+      }
+
       await auth.close();
       await events.destroy();
 
