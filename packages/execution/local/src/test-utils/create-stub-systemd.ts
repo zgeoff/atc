@@ -85,7 +85,8 @@ envargs=()
 log=/dev/null
 while [ $# -gt 0 ]; do
   case "$1" in
-    --setenv=*) envargs+=("\${1#--setenv=}"); shift ;;
+    --setenv=*=*) envargs+=("\${1#--setenv=}"); shift ;;
+    --setenv=*) name="\${1#--setenv=}"; envargs+=("$name=\${!name}"); shift ;;
     --property=StandardOutput=append:*) log="\${1#--property=StandardOutput=append:}"; shift ;;
     --unit) shift 2 ;;
     --) shift; break ;;

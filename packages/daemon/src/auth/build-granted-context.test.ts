@@ -1,8 +1,10 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
+import { buildMockPublishedRecord } from '@atc/protocol/test-utils/build-mock-published-record';
 import { buildMockSessionDescriptor } from '@atc/protocol/test-utils/build-mock-session-descriptor';
 import type { AgentSessionID, GrantScope } from '@atcx/contract';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { buildStubDaemonContext } from '../test-utils/build-stub-daemon-context';
+import type { DaemonContext } from '../types';
 import { buildGrantedContext } from './build-granted-context';
 
 test('it passes a spawn that grants held scopes and resumes an agent session in the subtree', () => {
@@ -33,6 +35,8 @@ test('it passes a spawn that grants held scopes and resumes an agent session in 
       atcAccess: ['read'],
       resume: toAgentSessionID('conversation-child'),
       hasWorkspace: false,
+      hasSkills: false,
+      hasPullRequests: false,
     });
   }).not.toThrow();
 });
@@ -136,6 +140,8 @@ test.each<{
       atcAccess: row.atcAccess,
       resume: row.resume,
       hasWorkspace: row.hasWorkspace,
+      hasSkills: false,
+      hasPullRequests: false,
     });
   }).toThrow(expect.objectContaining({ code: 'unauthorized' }));
 });
@@ -159,4 +165,56 @@ test.each([
   expect(() => granted.resolveSpawnTarget(row.requested)).toThrow(
     expect.objectContaining({ code: 'target_forbidden' }),
   );
+});
+
+test('it adds no pull request to a scope, without reaching the daemon', async () => {
+  const updateSessionScope = mock<DaemonContext['updateSessionScope']>();
+  const ctx = buildStubDaemonContext({ updateSessionScope });
+
+  const granted = buildGrantedContext(
+    ctx,
+    toSessionID('holder'),
+    {
+      scopes: ['kill'],
+      grant: { target: 'box', targetIdentity: 'remote:a' },
+      parent: null,
+      spawner: null,
+    },
+    'session.scope.add',
+  );
+
+  await expect(
+    granted.updateSessionScope(toSessionID('child'), {
+      worktrees: [],
+      branches: [],
+      pullRequests: [{ number: 12, repo: 'acme/site' }],
+    }),
+  ).rejects.toMatchObject({ code: 'unauthorized' });
+
+  expect(updateSessionScope).not.toHaveBeenCalled();
+});
+
+test('it adds branches to the scope of a session in reach', async () => {
+  const record = buildMockPublishedRecord({ session: 'child' });
+  const ctx = buildStubDaemonContext({ updateSessionScope: () => Promise.resolve(record) });
+
+  const granted = buildGrantedContext(
+    ctx,
+    toSessionID('holder'),
+    {
+      scopes: ['kill'],
+      grant: { target: 'box', targetIdentity: 'remote:a' },
+      parent: null,
+      spawner: null,
+    },
+    'session.scope.add',
+  );
+
+  await expect(
+    granted.updateSessionScope(toSessionID('child'), {
+      worktrees: [],
+      branches: [{ name: 'main' }],
+      pullRequests: [],
+    }),
+  ).resolves.toStrictEqual(record);
 });

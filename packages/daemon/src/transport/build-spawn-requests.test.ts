@@ -1,10 +1,11 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AgentAdapter } from '@atc/plugin-api';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID, toDaemonID, toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
+import { AtcError } from '@atcx/contract/light';
 import { systemClock } from '@zgeoff/std';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -19,9 +20,12 @@ import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-tar
 import { buildMockTargetEntry } from '../test-utils/build-mock-target-entry';
 import { buildStubBrokeredAgentAdapter } from '../test-utils/build-stub-brokered-agent-adapter';
 import { buildStubDaemonContext } from '../test-utils/build-stub-daemon-context';
+import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
+import type { DaemonContext } from '../types';
 import { buildSpawnRequests } from './build-spawn-requests';
 import { createIdempotencyLedger } from './create-idempotency-ledger';
+import type { ConnectionIdentity } from './request-deps';
 
 interface SetupConfig {
   readonly adapter: AgentAdapter;
@@ -93,13 +97,26 @@ async function setupTest(config: SetupConfig) {
     spawnSession: (plan, keyed, access) => spawns.spawnSession(plan, keyed, access),
   });
 
-  const requests = buildSpawnRequests({
-    ctx: daemon,
-    client: { sendOutput: () => {}, sendEvent: () => {} },
-    identity: { principal: null, callerSession: null, peerSession: null, helloClient: 'test' },
-  });
+  const buildRequests = (identity: Partial<ConnectionIdentity> = {}) =>
+    buildSpawnRequests({
+      ctx: daemon,
+      client: { sendOutput: () => {}, sendEvent: () => {} },
+      identity: {
+        principal: null,
+        callerSession: null,
+        peerSession: null,
+        helloClient: 'test',
+        ...identity,
+      },
+    });
 
-  return { directory: temporaryDirectory.path, daemon, requests };
+  return {
+    directory: temporaryDirectory.path,
+    daemon,
+    manager,
+    requests: buildRequests(),
+    buildRequests,
+  };
 }
 
 test.each([
@@ -182,4 +199,71 @@ test('it answers a spawn under a parent the daemon does not hold with no_such_se
     code: 'no_such_session',
     message: "no session 's-ghost'",
   });
+});
+
+test('it checks what the caller may spawn before it reads a skill folder', async () => {
+  const ctx = await setupTest({
+    adapter: buildStubHarnessAdapter(),
+    target: buildMockExecutionTarget({
+      id: 'local',
+      identity: 'local-pty:test',
+      provider: buildStubMemoryProvider({ kind: 'local-pty' }),
+    }),
+  });
+
+  const requireSkills = mock<DaemonContext['requireSkills']>();
+
+  const spawned = ctx.requests.applySpawn(
+    {
+      cwd: ctx.directory,
+      name: 'builder',
+      prompt: '',
+      cols: 100,
+      rows: 30,
+      resume: false,
+      skills: ['/srv/skills/absent'],
+    },
+    {
+      ...ctx.daemon,
+      requireSkills,
+      requireGrantedSpawn: (spawn) => {
+        throw new AtcError('unauthorized', `skills: ${spawn.hasSkills}`);
+      },
+    },
+  );
+
+  await expect(spawned).rejects.toMatchObject({ code: 'unauthorized', message: 'skills: true' });
+
+  expect(requireSkills).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['a claimed session in reach', { callerSession: toSessionID('s-caller') }, true, 's-caller'],
+  ['no session for a claim out of reach', { callerSession: toSessionID('s-caller') }, false, null],
+  [
+    'the session the daemon identified, whatever its reach',
+    { callerSession: toSessionID('s-caller'), peerSession: toSessionID('s-caller') },
+    false,
+    's-caller',
+  ],
+])('it records %s as the spawner', async (_label, identity, isVisible, expected) => {
+  const ctx = await setupTest({
+    adapter: buildStubHarnessAdapter(),
+    target: buildMockExecutionTarget({
+      id: 'local',
+      identity: 'local-pty:test',
+      provider: buildStubMemoryProvider({ kind: 'local-pty' }),
+    }),
+  });
+
+  await ctx
+    .buildRequests(identity)
+    .applySpawn(
+      { cwd: ctx.directory, name: 'builder', prompt: '', cols: 100, rows: 30, resume: false },
+      { ...ctx.daemon, isSessionVisible: (id) => isVisible || id !== 's-caller' },
+    );
+
+  expect(ctx.manager.sessions.map((session): string | null => session.spawner)).toStrictEqual([
+    expected,
+  ]);
 });

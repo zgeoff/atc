@@ -11,6 +11,7 @@ import type { DaemonAnswer, DeclaredScope } from '@atc/protocol';
 import type { EventMsg } from '@atc/protocol/wire';
 import type { FleetEntry, MessageRecord, TurnSibling } from '@atc/store';
 import type {
+  AgentSessionID,
   DaemonID,
   GrantScope,
   JsonSchema,
@@ -356,6 +357,14 @@ export interface DaemonContext {
 
   // Whether the session, or the session it descends from, was spawned by the principal.
   readonly isSpawnedByPrincipal: (id: SessionID, principal: string) => boolean;
+
+  // Whether the principal may resume the agent session, by the live sessions and the fleet rows of
+  // sessions that no restore has listed yet.
+  readonly isResumableByPrincipal: (
+    agentSessionID: AgentSessionID,
+    principal: string,
+    fleet: readonly FleetEntry[],
+  ) => boolean;
 
   readonly readEvents: (params: ReadEventsParams) => Promise<EventsPage>;
 

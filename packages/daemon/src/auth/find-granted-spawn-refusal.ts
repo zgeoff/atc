@@ -4,6 +4,8 @@ export interface GrantedSpawn {
   readonly atcAccess: readonly GrantScope[];
   readonly resume: boolean | AgentSessionID;
   readonly hasWorkspace: boolean;
+  readonly hasSkills: boolean;
+  readonly hasPullRequests: boolean;
 }
 
 export interface GrantedSpawnHolder {
@@ -12,9 +14,9 @@ export interface GrantedSpawnHolder {
   readonly isResumable: (agentSessionID: AgentSessionID) => boolean;
 }
 
-// The daemon reads a workspace source with its own host's files and
-// credentials, and the fleet keeps one row per agent session on a target, so
-// neither may reach past the holder's access.
+// The daemon reads a workspace source and a skill folder from its own host, and
+// looks a pull request up with the host's GitHub sign-in. The fleet keeps one row
+// per agent session on a target. None of these may reach past the holder's access.
 export function findGrantedSpawnRefusal(
   holder: GrantedSpawnHolder,
   spawn: GrantedSpawn,
@@ -27,6 +29,14 @@ export function findGrantedSpawnRefusal(
 
   if (spawn.hasWorkspace) {
     return `session '${holder.id}' holds atc access, so its spawn takes no workspace source; check the work out inside the new session`;
+  }
+
+  if (spawn.hasSkills) {
+    return `session '${holder.id}' holds atc access, so its spawn takes no skills; set them on the agent in the daemon's config`;
+  }
+
+  if (spawn.hasPullRequests) {
+    return `session '${holder.id}' holds atc access, so its spawn takes no pull requests in its scope; name their branches, or ask the daemon's owner to add them`;
   }
 
   if (spawn.resume === true) {

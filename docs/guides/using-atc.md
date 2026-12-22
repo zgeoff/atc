@@ -171,7 +171,9 @@ To restart an agent in the same conversation, use `atc_session_stop` followed by
    mid-turn. Wait for any turns whose results you need because atc does not replay interrupted
    prompts.
 2. Run `atc daemon restart`. If atc shows an update is ready, you can open the session list and
-   press `u` instead. For a remote daemon, restart it on its own host.
+   press `u` instead. For a remote daemon, restart it on its own host. If the daemon runs as a
+   systemd unit, you need systemd 250 or later. On an older version, run
+   `systemctl --user restart atc-daemon.service`.
 3. Check the session list after the restart. If you start the daemon with automatic restore off
    (`"restoreFleetOnRestart": false`), press `R` on the home screen to load saved sessions.
    `atc daemon restart` requests a restore itself. You can find a restored session running its old

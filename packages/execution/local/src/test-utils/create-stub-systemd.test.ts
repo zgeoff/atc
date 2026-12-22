@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { dirname, join } from 'node:path';
 import { buildStubRecordingATC } from '@atc/core/test-utils/build-stub-recording-atc';
-import { waitFor } from '@zgeoff/testing';
+import { updateEnv, waitFor } from '@zgeoff/testing';
 import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
@@ -129,6 +129,26 @@ test('it runs the systemd-run command with only the setenv variables and the uni
         .toSorted()
         .filter((line) => line !== ''),
     ).toStrictEqual(['HOME=/h', 'PATH=/usr/bin:/bin']);
+  });
+});
+
+test('it reads a setenv variable given by name alone from the environment of systemd-run', async () => {
+  const ctx = setupTest();
+  const fake = createStubSystemd(['/bin/true']);
+  const out = join(ctx.directory, 'out.log');
+
+  updateEnv('PROBE_NAME', 'from the caller');
+
+  await run([
+    join(fake.binDir, 'systemd-run'),
+    `--property=StandardOutput=append:${out}`,
+    '--setenv=PROBE_NAME',
+    '--',
+    '/usr/bin/env',
+  ]);
+
+  await waitFor(() => {
+    expect(readFileSync(out, 'utf8')).toBe('PROBE_NAME=from the caller\n');
   });
 });
 

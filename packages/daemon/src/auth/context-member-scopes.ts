@@ -33,6 +33,7 @@ export const CONTEXT_MEMBER_SCOPES = {
   findPermissionSession: 'caller-checked',
   isCallerTree: 'caller-checked',
   isSpawnedByPrincipal: 'caller-checked',
+  isResumableByPrincipal: 'caller-checked',
   getEffectiveDims: 'caller-checked',
   resyncClient: 'caller-checked',
   detachClient: 'caller-checked',
