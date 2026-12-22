@@ -5,6 +5,7 @@ import { addFleetATCAccess } from './add-fleet-atc-access';
 import { addFleetHeadlessTurn } from './add-fleet-headless-turn';
 import { addFleetLogAgentSessionID } from './add-fleet-log-agent-session-id';
 import { addFleetLogReportTaken } from './add-fleet-log-report-taken';
+import { addFleetNamedBy } from './add-fleet-named-by';
 import { addFleetSkillsPermissionMode } from './add-fleet-skills-permission-mode';
 import { addFleetSpawnerPrincipal } from './add-fleet-spawner-principal';
 import { addRuntimeAuthGrantHeldGrant } from './add-runtime-auth-grant-held-grant';
@@ -523,4 +524,5 @@ export const MIGRATIONS: Record<string, Migration> = {
   '049_create_session_turns': createSessionTurns,
   '050_add_fleet_skills_permission_mode': addFleetSkillsPermissionMode,
   '051_add_runtime_auth_grant_held_grant': addRuntimeAuthGrantHeldGrant,
+  '052_add_fleet_named_by': addFleetNamedBy,
 };

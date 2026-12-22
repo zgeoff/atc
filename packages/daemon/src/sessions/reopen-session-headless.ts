@@ -25,7 +25,7 @@ export function reopenSessionHeadless(deps: ReopenSessionHeadlessDeps, id: Sessi
   session.lastMsg = 'waiting for a headless turn';
   session.desired = 'run';
   session.suspended = false;
-
+  delete session.ended;
   deps.callbacks.onEvent('state', session);
   deps.fleet.emitChange();
 

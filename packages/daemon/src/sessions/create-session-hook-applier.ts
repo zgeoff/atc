@@ -371,7 +371,7 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
 
     dirty ||= changed;
 
-    // A full fleet write marks every session without a PTY as exited, so use it only when the agent
+    // A full fleet write replaces the row of every listed session, so use it only when the agent
     // session id changed. The row update follows it, so the write cannot drop it.
     if (persist) {
       callbacks.background.run('fleet-write event=failed', () =>

@@ -190,7 +190,11 @@ async function readFailedRows(
         reason: `listed in state ${String(session['state'])} without a terminal: ${String(session['lastMsg'])}`,
       });
 
-      pending ||= outcome.agents === null || outcome.agents.has(String(session['agent']));
+      // A restore lists a row it still has to start as done, so an exited one has had its try.
+      const isTried = outcome.restored && session['state'] === 'exited';
+
+      pending ||=
+        !isTried && (outcome.agents === null || outcome.agents.has(String(session['agent'])));
     }
   }
 

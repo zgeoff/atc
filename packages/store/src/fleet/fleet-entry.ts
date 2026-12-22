@@ -17,6 +17,9 @@ import type {
 export interface FleetEntry {
   readonly sessionID: SessionID;
   readonly name: string;
+
+  // Absent for an automatic name, and for a row that an older daemon wrote.
+  readonly namedBy?: 'user' | 'agent';
   readonly cwd: string;
 
   readonly agentSessionID?: AgentSessionID;

@@ -36,6 +36,7 @@ async function setupTest() {
 
   const emitChange = mock<() => void>();
   const onEvent = mock<(kind: string, session: unknown) => void>();
+  const tryWriteFleet = mock(() => Promise.resolve(true));
 
   return {
     directory: temporaryDirectory.path,
@@ -43,8 +44,16 @@ async function setupTest() {
     provider,
     emitChange,
     onEvent,
+    tryWriteFleet,
     yank: (id: ReturnType<typeof toSessionID>) =>
-      yankSessionHeadless({ registry: manager, fleet: { emitChange }, callbacks: { onEvent } }, id),
+      yankSessionHeadless(
+        {
+          registry: manager,
+          fleet: { emitChange, tryWriteFleet },
+          callbacks: { background: manager.background, onEvent },
+        },
+        id,
+      ),
   };
 }
 
@@ -116,6 +125,23 @@ test('it reports the change of state and of the fleet once a session turns headl
 
   expect(ctx.onEvent).toHaveBeenCalledWith('state', session);
   expect(ctx.emitChange).toHaveBeenCalled();
+});
+
+test('it saves the session it turns headless', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.yank(session.id);
+
+  expect(ctx.tryWriteFleet).toHaveBeenCalledExactlyOnceWith(session.id);
 });
 
 test('it leaves a session that never reported an agent session id as it is', async () => {

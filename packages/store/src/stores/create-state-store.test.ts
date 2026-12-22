@@ -804,6 +804,19 @@ test('it round-trips a fleet row with the principal that spawned the session', a
   expect(fleet).toStrictEqual([spawned, unspawned]);
 });
 
+test('it round-trips a fleet row with who named the session', async () => {
+  const ctx = await setupTest();
+
+  const named = buildMockFleetEntry({ namedBy: 'user' });
+  const unnamed = buildMockFleetEntry();
+
+  await ctx.store.writeFleet([named, unnamed]);
+
+  const fleet = await ctx.store.loadFleet();
+
+  expect(fleet).toStrictEqual([named, unnamed]);
+});
+
 test('it round-trips a fleet row with the agent session whose logs atc reads', async () => {
   const ctx = await setupTest();
 
@@ -1646,6 +1659,7 @@ test('it runs every migration once on the first open of a fresh database', async
     '049_create_session_turns',
     '050_add_fleet_skills_permission_mode',
     '051_add_runtime_auth_grant_held_grant',
+    '052_add_fleet_named_by',
   ]);
 });
 
@@ -3844,7 +3858,7 @@ test('it gives messages sent before SessionStart their agent session id', async 
   const record = buildMockMessageRecord({ atcID: toSessionID('s1') });
 
   await ctx.store.writeMessage(record);
-  await ctx.store.updateMessageOwner(toSessionID('s1'), undefined, toAgentSessionID('a1'));
+  await ctx.store.updateMessageOwner(toSessionID('s1'), undefined, toAgentSessionID('a1'), []);
 
   const found = await ctx.store.readMessage(record.id, {
     atcID: toSessionID('s2'),
@@ -3852,6 +3866,31 @@ test('it gives messages sent before SessionStart their agent session id', async 
   });
 
   expect(found).toStrictEqual({ ...record, agentSessionID: toAgentSessionID('a1') });
+});
+
+test('it leaves a message to another listed session on the agent session they shared', async () => {
+  const ctx = await setupTest();
+
+  const record = buildMockMessageRecord({
+    atcID: toSessionID('s1'),
+    agentSessionID: toAgentSessionID('a1'),
+  });
+
+  await ctx.store.writeMessage(record);
+
+  await ctx.store.updateMessageOwner(
+    toSessionID('s2'),
+    toAgentSessionID('a1'),
+    toAgentSessionID('a2'),
+    [toSessionID('s1')],
+  );
+
+  const found = await ctx.store.readMessage(record.id, {
+    atcID: toSessionID('s1'),
+    agentSessionID: toAgentSessionID('a1'),
+  });
+
+  expect(found).toStrictEqual(record);
 });
 
 test('it moves messages to a changed agent session id', async () => {
@@ -3868,6 +3907,7 @@ test('it moves messages to a changed agent session id', async () => {
     toSessionID('s2'),
     toAgentSessionID('a1'),
     toAgentSessionID('a2'),
+    [toSessionID('s3')],
   );
 
   const found = await ctx.store.readMessage(record.id, {

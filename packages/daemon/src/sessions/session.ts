@@ -101,6 +101,11 @@ export interface Session {
 
   suspended: boolean;
 
+  // Set once the session's agent exited with code 0, or a restore listed it from a row saved as
+  // exited. A restore starts neither again, and starts again a session whose agent crashed or whose
+  // target was missing. A new terminal or a reopened headless session clears it.
+  ended?: true;
+
   // The session whose host the harness runs on: its own id, or its
   // parent's when the parent runs on the same target, so one host serves a
   // top-level session and the sub-sessions beside it.

@@ -191,6 +191,8 @@ export function createSessionHarnesses(deps: SessionHarnessesDeps): SessionHarne
 
         if (reason !== 'exited') {
           unconfirmedEnds.add(session.id);
+        } else if (exit.exitCode === 0) {
+          session.ended = true;
         }
 
         // a session mid-handoff keeps its headless state, since its terminal

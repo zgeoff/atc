@@ -103,16 +103,19 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
       const targetRefusal = findTargetRefusal(entry);
       const restorableAdapter = registry.findAdapter(entry.agent);
 
+      // A session whose hooks never reported still has the id atc launched its agent under.
+      const agentSessionID = entry.agentSessionID ?? entry.logAgentSessionID;
+
       const exited =
-        entry.exited === true || entry.agentSessionID === undefined || targetRefusal !== null;
+        entry.exited === true || agentSessionID === undefined || targetRefusal !== null;
 
       const suspended = exited && (entry.suspended === true || entry.desired === 'sleep');
       let lastMsg = 'waiting to restore';
 
       if (suspended) {
         lastMsg = 'asleep';
-      } else if (entry.exited !== true && entry.agentSessionID === undefined) {
-        lastMsg = 'nothing to resume';
+      } else if (entry.desired !== 'stop' && agentSessionID === undefined) {
+        lastMsg = formatMissingAgentSession(entry);
       } else if (entry.exited !== true && targetRefusal !== null) {
         lastMsg = targetRefusal;
       } else if (exited) {
@@ -133,7 +136,7 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
         pty: null,
         state: exited ? 'exited' : 'done',
         lastMsg,
-        ...(entry.agentSessionID === undefined ? {} : { agentSessionID: entry.agentSessionID }),
+        ...(agentSessionID === undefined ? {} : { agentSessionID }),
         ...(entry.logAgentSessionID === undefined
           ? {}
           : { logAgentSessionID: entry.logAgentSessionID }),
@@ -142,7 +145,7 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
         pinned: entry.pinned ?? false,
         lastAttachedAt: entry.lastAttachedAt ?? callbacks.getClock().now(),
         repoRoot: pickRestoredRepoRoot(entry.cwd, exited, target),
-        namedBy: 'auto',
+        namedBy: entry.namedBy ?? 'auto',
         createdAt: callbacks.getClock().now(),
         parent:
           parent !== null && registry.sessions.some((existing) => existing.id === parent)
@@ -165,6 +168,7 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
         withheldEnv: entry.withheldEnv ?? [],
         desired: entry.desired ?? 'run',
         suspended,
+        ...(entry.exited === true || agentSessionID === undefined ? { ended: true as const } : {}),
         vm: pickRestoredVM(target, suspended),
         attachment: registry.hasHostLifecycle(target) ? 'detached' : 'local',
         hostKey: entry.hostKey ?? entry.sessionID,
@@ -254,6 +258,14 @@ function formatTargetRefusal(code: ErrorCode, target: string, isUnconfirmed: boo
   }
 
   return `target '${target}' cannot start a terminal`;
+}
+
+function formatMissingAgentSession(entry: FleetEntry): string {
+  const cause = `nothing to resume: ${entry.agent} never reported its session id`;
+
+  return entry.transcriptPath === undefined
+    ? cause
+    : `${cause}; its transcript is ${entry.transcriptPath}`;
 }
 
 // An agent the host kept running across the restart still holds the turn or prompt the trail last

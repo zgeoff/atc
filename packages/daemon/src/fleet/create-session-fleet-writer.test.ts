@@ -10,6 +10,7 @@ import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store'
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
+import invariant from 'tiny-invariant';
 import { createSessionRegistry } from '../sessions/create-session-registry';
 import { buildMockSession } from '../test-utils/build-mock-session';
 import { buildSeeder } from '../test-utils/build-seeder';
@@ -271,6 +272,54 @@ test('it persists the clone root the session trusts in its guest config', async 
       trustedRoot: '/work/kiln',
     },
   ]);
+});
+
+test.each([
+  { title: 'that lost its agent', overrides: {}, exited: undefined },
+  { title: 'the owner stopped', overrides: { desired: 'stop' as const }, exited: true },
+  { title: 'the owner put to sleep', overrides: { desired: 'sleep' as const }, exited: true },
+  { title: 'whose agent ended on its own', overrides: { ended: true as const }, exited: true },
+])('it stores a session $title with exited as $exited', async (row) => {
+  const ctx = await setupTest();
+
+  ctx.registry.sessions.push(
+    buildMockSession({
+      id: toSessionID('s-gone'),
+      agentSessionID: toAgentSessionID('c-gone'),
+      mode: 'pty',
+      pty: null,
+      state: 'exited',
+      ...row.overrides,
+    }),
+  );
+
+  await ctx.writer.writeFleet();
+
+  const [stored] = await ctx.store.loadFleet();
+
+  invariant(stored);
+
+  expect(stored.exited).toBe(row.exited);
+});
+
+test.each([
+  { namedBy: 'user' as const, stored: 'user' },
+  { namedBy: 'agent' as const, stored: 'agent' },
+  { namedBy: 'auto' as const, stored: undefined },
+])('it stores a name set by $namedBy as $stored', async (row) => {
+  const ctx = await setupTest();
+
+  ctx.registry.sessions.push(
+    buildMockSession({ id: toSessionID('s-named'), name: 'tide tables', namedBy: row.namedBy }),
+  );
+
+  await ctx.writer.writeFleet();
+
+  const [entry] = await ctx.store.loadFleet();
+
+  invariant(entry);
+
+  expect(entry.namedBy).toBe(row.stored);
 });
 
 test('it persists a harness kept inside a sleeping host as suspended while the operator still wants it running', async () => {

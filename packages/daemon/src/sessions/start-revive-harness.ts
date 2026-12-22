@@ -86,7 +86,7 @@ export function startReviveHarness(
   session.repoRoot = provider.remote ? session.cwd : resolveRepoRoot(session.cwd);
   session.desired = 'run';
   session.suspended = false;
-
+  delete session.ended;
   harnesses.attachHarness(session, pty, registry.hasHostLifecycle(session.target));
   callbacks.onBoot(session, launch.cols, launch.rows);
   callbacks.background.run('fleet-write event=failed', () => fleet.tryWriteFleet(session.id));
