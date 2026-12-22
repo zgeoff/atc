@@ -1,10 +1,12 @@
 import type { MessageBridgeHost, UnsettledMessage } from '@atc/plugin-api';
 import { applyLeftThreadRecovery } from './apply-left-thread-recovery';
 import { applyThreadRecovery } from './apply-thread-recovery';
+import type { AppServerConnection } from './create-app-server-connection';
 import type { UnconfirmedSends } from './create-unconfirmed-sends';
 import type { AppServerTurn } from './parse-app-server-turn';
 import type { LeftThreadRecovery } from './plan-left-thread-recovery';
 import { planThreadRecovery } from './plan-thread-recovery';
+import { readTakenNotices } from './read-taken-notices';
 
 export interface RecoveriesApply {
   readonly config: { readonly session: string; readonly host: MessageBridgeHost };
@@ -12,8 +14,12 @@ export interface RecoveriesApply {
   readonly unsettled: readonly UnsettledMessage[];
   readonly turns: readonly AppServerTurn[];
   readonly thread: string | null;
-  readonly unconfirmed: Pick<UnconfirmedSends, 'setThread' | 'removeMessages'>;
+  readonly unconfirmed: Pick<
+    UnconfirmedSends,
+    'setThread' | 'removeMessages' | 'collectMessages' | 'findThread'
+  >;
   readonly unconfirmedMessages: Parameters<UnconfirmedSends['removeMessages']>[0];
+  readonly conn: AppServerConnection;
   readonly carried: Map<string, string>;
   readonly replies: Map<string, string>;
   readonly settledTurns: Set<string>;
@@ -43,6 +49,16 @@ export async function tryApplyRecoveries(apply: RecoveriesApply): Promise<boolea
       settledTurns: apply.settledTurns,
       host: apply.config.host,
     });
+
+    const takenNotices = await readTakenNotices({
+      conn: apply.conn,
+      unconfirmed: apply.unconfirmed,
+      host: apply.config.host,
+    });
+
+    for (const notice of takenNotices) {
+      await apply.config.host.ackNotice(notice);
+    }
 
     apply.unconfirmed.removeMessages([...apply.unconfirmedMessages, ...recovery.acks]);
   } catch (error) {

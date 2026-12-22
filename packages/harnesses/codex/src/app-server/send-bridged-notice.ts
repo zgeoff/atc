@@ -9,22 +9,30 @@ import type { TurnSendContext } from './turn-send-context';
 
 export interface NoticeSend {
   readonly conn: AppServerConnection;
-  readonly thread: string | null;
+  readonly thread: string;
   readonly notice: BridgedNotice;
 
   readonly resend: () => Promise<void>;
 }
 
 export async function sendBridgedNotice(context: TurnSendContext, send: NoticeSend): Promise<void> {
+  const sendID = `${NOTICE_PREFIX}${send.notice.id}`;
+
+  // Saved before the send, so a bridge that loses the answer, or stops before the ack, looks for
+  // the notice in this thread instead of sending it again.
+  context.unconfirmed.setThread(sendID, send.thread);
+
   try {
     await send.conn.sendRequest('turn/start', {
       threadId: send.thread,
       input: [{ type: 'text', text: renderAtcAnswer(send.notice), text_elements: [] }],
-      clientUserMessageId: `${NOTICE_PREFIX}${send.notice.id}`,
+      clientUserMessageId: sendID,
       ...buildTurnParams(context.turnSettings),
     });
   } catch (error) {
     if (isOverload(error)) {
+      context.unconfirmed.removeMessages([sendID]);
+
       context.host.log(
         `codex app server: the App Server is overloaded; notice ${send.notice.id} stayed queued (${error.message})`,
       );
@@ -45,6 +53,8 @@ export async function sendBridgedNotice(context: TurnSendContext, send: NoticeSe
 
       await context.host.ackNotice(send.notice.id);
 
+      context.unconfirmed.removeMessages([sendID]);
+
       return;
     }
 
@@ -57,4 +67,6 @@ export async function sendBridgedNotice(context: TurnSendContext, send: NoticeSe
   context.resetOverload();
 
   await context.host.ackNotice(send.notice.id);
+
+  context.unconfirmed.removeMessages([sendID]);
 }

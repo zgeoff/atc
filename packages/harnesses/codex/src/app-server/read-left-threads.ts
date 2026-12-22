@@ -1,5 +1,6 @@
 import type { MessageBridgeHost, UnsettledMessage } from '@atc/plugin-api';
 import { AppServerError } from './app-server-error';
+import { INVALID_REQUEST_CODE } from './constants';
 import type { AppServerConnection } from './create-app-server-connection';
 import type { UnconfirmedSends } from './create-unconfirmed-sends';
 import type { AppServerTurn } from './parse-app-server-turn';
@@ -15,10 +16,6 @@ export interface LeftThreadsRead {
 
   readonly isLeft: (message: string) => boolean;
 }
-
-// The JSON-RPC error code a Codex App Server answers a history read with
-// when the thread has no history it can read.
-const INVALID_REQUEST_CODE = -32_600;
 
 export async function readLeftThreads(read: LeftThreadsRead): Promise<LeftThreadRecovery[]> {
   const byThread = new Map<string, UnsettledMessage[]>();
