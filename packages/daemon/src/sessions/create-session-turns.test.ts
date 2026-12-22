@@ -503,7 +503,7 @@ test('it tries to sleep the host of a headless session when the write of its que
 
   await Promise.allSettled([added]);
 
-  expect(added).rejects.toThrow('the disk is full');
+  await expect(added).rejects.toThrow('the disk is full');
 
   expect({ slept: sleep.mock.calls, queued: runtime.queuedTurns }).toStrictEqual({
     slept: [[session]],

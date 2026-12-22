@@ -206,7 +206,7 @@ test('it rejects listening when the host loses the mux before the first welcome'
 
   ctx.guest.end('lost');
 
-  expect(ctx.opened.listening).rejects.toThrow();
+  await expect(ctx.opened.listening).rejects.toThrow();
 });
 
 test('it closes the old bridge connections and renumbers from 1 on a reset after a new relay id', async () => {

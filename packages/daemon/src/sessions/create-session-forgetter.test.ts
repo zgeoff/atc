@@ -271,7 +271,7 @@ test('it refuses a pinned session when the caller asks it to', async () => {
     null,
   );
 
-  expect(forgotten).rejects.toThrowWithMessage(AtcError, /is pinned/u);
+  await expect(forgotten).rejects.toThrowWithMessage(AtcError, /is pinned/u);
 });
 
 test('it forgets a sub-session of a pinned session when its parent asks', async () => {
@@ -341,7 +341,7 @@ test('it refuses a sub-session of a pinned session that another caller asks to f
     null,
   );
 
-  expect(forgotten).rejects.toThrowWithMessage(AtcError, /is pinned/u);
+  await expect(forgotten).rejects.toThrowWithMessage(AtcError, /is pinned/u);
 });
 
 test('it refuses a live session when the caller asks it to', async () => {
@@ -362,7 +362,7 @@ test('it refuses a live session when the caller asks it to', async () => {
     null,
   );
 
-  expect(forgotten).rejects.toThrowWithMessage(AtcError, /is live/u);
+  await expect(forgotten).rejects.toThrowWithMessage(AtcError, /is live/u);
 });
 
 test('it answers a forget of a session the manager does not hold as missing', async () => {
@@ -398,7 +398,7 @@ test('it stops a live session that a kill asks to stop', async () => {
 test('it answers a kill of a session the manager does not hold as missing', async () => {
   const ctx = await setupTest({ destroy: false });
 
-  expect(ctx.forgetter.killSession(toSessionID('s-gone'), false)).resolves.toBe('missing');
+  await expect(ctx.forgetter.killSession(toSessionID('s-gone'), false)).resolves.toBe('missing');
 });
 
 test('it stops the headless run of a session a kill ends', async () => {

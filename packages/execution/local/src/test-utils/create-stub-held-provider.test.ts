@@ -18,13 +18,13 @@ test('it records the host of each preparation in the order it began', () => {
   expect(stub.prepares).toStrictEqual(['h1', 'h2']);
 });
 
-test('it finishes a held host preparation once its host is released', () => {
+test('it finishes a held host preparation once its host is released', async () => {
   const stub = createStubHeldProvider();
   const preparing = stub.provider.prepareHost({ host: 'h1', daemonID: 'd1' });
 
   stub.release('h1');
 
-  expect(preparing).resolves.toBeUndefined();
+  await expect(preparing).resolves.toBeUndefined();
 });
 
 test('it holds the preparation of a host not yet released after an earlier one finishes', async () => {

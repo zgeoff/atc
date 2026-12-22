@@ -327,7 +327,7 @@ test('it refuses a host when a sprite of its name holds no host record', async (
 
   await ctx.sprites.createSprite(ctx.sprite);
 
-  expect(ctx.provider.prepareHost(ctx.request)).rejects.toMatchObject({
+  await expect(ctx.provider.prepareHost(ctx.request)).rejects.toMatchObject({
     code: 'host_unavailable',
     data: { problem: 'host_exists' },
   });
@@ -345,30 +345,30 @@ test('it refuses a host when the record on a sprite of its name names another ho
     0o600,
   );
 
-  expect(ctx.provider.prepareHost(ctx.request)).rejects.toMatchObject({
+  await expect(ctx.provider.prepareHost(ctx.request)).rejects.toMatchObject({
     code: 'host_unavailable',
     data: { problem: 'host_exists' },
   });
 });
 
-test('it refuses a host with the status and message of a Sprites API error', () => {
+test('it refuses a host with the status and message of a Sprites API error', async () => {
   const ctx = setupTest();
 
   ctx.sprites.failAll(500, 'the fleet is on fire');
 
-  expect(ctx.provider.prepareHost(ctx.request)).rejects.toMatchObject({
+  await expect(ctx.provider.prepareHost(ctx.request)).rejects.toMatchObject({
     code: 'host_unavailable',
     data: { status: 500 },
     message: expect.stringContaining('the fleet is on fire'),
   });
 });
 
-test('it refuses a spawn past an org limit with the API message', () => {
+test('it refuses a spawn past an org limit with the API message', async () => {
   const ctx = setupTest();
 
   ctx.sprites.refuseCreate(429, 'concurrent sprite limit of 10 reached');
 
-  expect(ctx.provider.prepareHost(ctx.request)).rejects.toMatchObject({
+  await expect(ctx.provider.prepareHost(ctx.request)).rejects.toMatchObject({
     code: 'host_unavailable',
     message: expect.stringContaining('concurrent sprite limit of 10 reached'),
   });
@@ -385,7 +385,7 @@ test('it deletes the sprite it created when readying it fails afterwards', async
     getBuild: () => 'build-1',
   });
 
-  expect(broken.prepareHost(ctx.request)).rejects.toMatchObject({ code: 'host_unavailable' });
+  await expect(broken.prepareHost(ctx.request)).rejects.toMatchObject({ code: 'host_unavailable' });
 
   await waitFor(() => {
     expect(ctx.sprites.hasSprite(ctx.sprite)).toBeFalse();
@@ -711,7 +711,7 @@ test('it keeps a host awake that a session still runs on', async () => {
 
   await ctx.provider.prepareHost(ctx.request);
 
-  expect(ctx.provider.suspendHost('h1', () => false)).rejects.toMatchObject({
+  await expect(ctx.provider.suspendHost('h1', () => false)).rejects.toMatchObject({
     code: 'host_unavailable',
     data: { problem: 'busy' },
   });
@@ -864,7 +864,7 @@ test('it refuses to delete a sprite that holds no record of its host', async () 
 
   await ctx.sprites.createSprite(ctx.sprite);
 
-  expect(ctx.provider.destroyHost('h1')).rejects.toMatchObject({
+  await expect(ctx.provider.destroyHost('h1')).rejects.toMatchObject({
     data: { problem: 'host_exists' },
   });
 
@@ -924,17 +924,21 @@ test('it writes a record read-only and reports its path in the guest folder', as
   ]);
 });
 
-test('it refuses a record path that leaves the records folder', () => {
+test('it refuses a record path that leaves the records folder', async () => {
   const ctx = setupTest();
 
-  expect(ctx.provider.writeReadOnlyFile('h1', '../escape', 'x')).rejects.toThrow('records folder');
+  await expect(ctx.provider.writeReadOnlyFile('h1', '../escape', 'x')).rejects.toThrow(
+    'records folder',
+  );
 });
 
-test('it refuses a profile whose connector is missing before any sprite exists', () => {
+test('it refuses a profile whose connector is missing before any sprite exists', async () => {
   const ctx = setupTest();
   const router = ctx.provider.credentials.router;
 
-  expect(router.verifyRoutes([{ ...ctx.profile, secret: 'conn_absent' }])).rejects.toMatchObject({
+  await expect(
+    router.verifyRoutes([{ ...ctx.profile, secret: 'conn_absent' }]),
+  ).rejects.toMatchObject({
     code: 'auth_target_unsupported',
     data: { problem: 'route_missing' },
   });
@@ -942,22 +946,22 @@ test('it refuses a profile whose connector is missing before any sprite exists',
   expect(ctx.sprites.hasSprite(ctx.sprite)).toBeFalse();
 });
 
-test('it refuses a profile whose connector has no access policy name prefix', () => {
+test('it refuses a profile whose connector has no access policy name prefix', async () => {
   const ctx = setupTest();
 
   ctx.sprites.addConnector({ id: 'conn_open', provider: 'custom_api', namePrefix: null });
 
-  expect(
+  await expect(
     ctx.provider.credentials.router.verifyRoutes([{ ...ctx.profile, secret: 'conn_open' }]),
   ).rejects.toMatchObject({ code: 'auth_target_unsupported', data: { problem: 'route_missing' } });
 });
 
-test('it refuses a profile whose connector policy does not admit the sprite prefix', () => {
+test('it refuses a profile whose connector policy does not admit the sprite prefix', async () => {
   const ctx = setupTest();
 
   ctx.sprites.addConnector({ id: 'conn_other', provider: 'custom_api', namePrefix: 'team-' });
 
-  expect(
+  await expect(
     ctx.provider.credentials.router.verifyRoutes([{ ...ctx.profile, secret: 'conn_other' }]),
   ).rejects.toMatchObject({ code: 'auth_target_unsupported', data: { problem: 'route_missing' } });
 });
@@ -985,12 +989,12 @@ test('it routes each ctx.profile to the gateway URL of its connector', async () 
   });
 });
 
-test('it refuses a route read with the status and message of an API error', () => {
+test('it refuses a route read with the status and message of an API error', async () => {
   const ctx = setupTest();
 
   ctx.sprites.failAll(401, 'bad token');
 
-  expect(ctx.provider.credentials.router.verifyRoutes([ctx.profile])).rejects.toMatchObject({
+  await expect(ctx.provider.credentials.router.verifyRoutes([ctx.profile])).rejects.toMatchObject({
     code: 'host_unavailable',
     data: { status: 401 },
     message: expect.stringContaining('bad token'),

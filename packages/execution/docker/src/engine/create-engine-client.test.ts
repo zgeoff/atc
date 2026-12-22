@@ -61,15 +61,15 @@ test('it waits for a container that another removal is already taking away', asy
   ]);
 });
 
-test('it refuses a removal the Engine answers with another conflict', () => {
+test('it refuses a removal the Engine answers with another conflict', async () => {
   const ctx = setupTest({
     'DELETE /containers/atc-c1': [{ status: 409, body: { message: 'container atc-c1 is locked' } }],
   });
 
-  expect(ctx.engine.removeContainer('atc-c1')).rejects.toMatchObject({ status: 409 });
+  await expect(ctx.engine.removeContainer('atc-c1')).rejects.toMatchObject({ status: 409 });
 });
 
-test('it refuses a conflict whose message is not a removal in progress, whatever its other fields say', () => {
+test('it refuses a conflict whose message is not a removal in progress, whatever its other fields say', async () => {
   const ctx = setupTest({
     'DELETE /containers/atc-c1': [
       {
@@ -85,7 +85,7 @@ test('it refuses a conflict whose message is not a removal in progress, whatever
     ],
   });
 
-  expect(ctx.engine.removeContainer('atc-c1')).rejects.toMatchObject({ status: 409 });
+  await expect(ctx.engine.removeContainer('atc-c1')).rejects.toMatchObject({ status: 409 });
 });
 
 test('it removes a volume once the Engine lets go of it after its last container', async () => {

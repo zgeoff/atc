@@ -1046,7 +1046,8 @@ test('it stops serving and exits 0 on SIGTERM', async () => {
   await stop();
 
   expect(codes).toStrictEqual([0]);
-  expect(fetch(`http://127.0.0.1:${port}/mcp`, { method: 'POST' })).rejects.toThrow();
+
+  await expect(fetch(`http://127.0.0.1:${port}/mcp`, { method: 'POST' })).rejects.toThrow();
 });
 
 test('it exits 1 with the reason when no daemon answers at its daemon paths', async () => {

@@ -50,26 +50,26 @@ test('it leaves out a member that the scope table does not list', () => {
   expect(scoped).not.toContainKey('unlistedMember');
 });
 
-test('it reads no menu of a session outside the access', () => {
+test('it reads no menu of a session outside the access', async () => {
   const ctx = buildStubDaemonContext({ canSeeSession: () => false });
   const scoped = buildScopedContext(ctx, buildTargetAccessFromGrants([]), 'principal-a');
 
-  expect(scoped.readSessionMenu(toSessionID('s-hidden'))).resolves.toBe('missing');
+  await expect(scoped.readSessionMenu(toSessionID('s-hidden'))).resolves.toBe('missing');
 });
 
-test('it watches a session inside the access', () => {
+test('it watches a session inside the access', async () => {
   const ctx = buildStubDaemonContext({
     watchSession: () => Promise.resolve({ cols: 80, rows: 24, seq: 3, replay: 'build passed' }),
   });
 
   const scoped = buildScopedContext(ctx, buildTargetAccessFromGrants([]), 'principal-a');
 
-  expect(
+  await expect(
     scoped.watchSession({ sendOutput: mock<OutputClient['sendOutput']>() }, toSessionID('s-1')),
   ).resolves.toStrictEqual({ cols: 80, rows: 24, seq: 3, replay: 'build passed' });
 });
 
-test('it watches no session outside the access, without reaching the daemon watch', () => {
+test('it watches no session outside the access, without reaching the daemon watch', async () => {
   const watchSession = mock<DaemonContext['watchSession']>();
   const ctx = buildStubDaemonContext({ canSeeSession: () => false, watchSession });
   const scoped = buildScopedContext(ctx, buildTargetAccessFromGrants([]), 'principal-a');
@@ -79,11 +79,12 @@ test('it watches no session outside the access, without reaching the daemon watc
     toSessionID('s-hidden'),
   );
 
-  expect(watched).resolves.toBe('missing');
+  await expect(watched).resolves.toBe('missing');
+
   expect(watchSession).not.toHaveBeenCalled();
 });
 
-test('it refuses a watch whose session leaves the access while its replay is captured, and ends the watch', () => {
+test('it refuses a watch whose session leaves the access while its replay is captured, and ends the watch', async () => {
   const reply = Promise.withResolvers<SessionWatch>();
   const canSeeSession = mock<DaemonContext['canSeeSession']>(() => true);
   const detachSession = mock<DaemonContext['detachSession']>();
@@ -101,15 +102,16 @@ test('it refuses a watch whose session leaves the access while its replay is cap
   canSeeSession.mockReturnValue(false);
   reply.resolve({ cols: 80, rows: 24, seq: 3, replay: 'sub-session output' });
 
-  expect(watched).resolves.toBe('missing');
+  await expect(watched).resolves.toBe('missing');
+
   expect(detachSession).toHaveBeenCalledExactlyOnceWith(client, toSessionID('s-parent'));
 });
 
-test('it applies no menu choice in a session outside the access', () => {
+test('it applies no menu choice in a session outside the access', async () => {
   const ctx = buildStubDaemonContext({ canSeeSession: () => false });
   const scoped = buildScopedContext(ctx, buildTargetAccessFromGrants([]), 'principal-a');
 
-  expect(
+  await expect(
     scoped.applySessionMenuChoice(toSessionID('s-hidden'), { menuToken: 'm-1', key: 'escape' }),
   ).resolves.toBe('missing');
 });
@@ -304,28 +306,31 @@ test('it resolves a spawn target inside the access to the daemon choice', () => 
   expect(scoped.resolveSpawnTarget(undefined)).toBe('local');
 });
 
-test('it reads no full log of a session outside the access, without reaching the daemon', () => {
+test('it reads no full log of a session outside the access, without reaching the daemon', async () => {
   const loadFullTranscript = mock(() => Promise.resolve('unsupported' as const));
   const ctx = buildStubDaemonContext({ canSeeSession: () => false, loadFullTranscript });
   const scoped = buildScopedContext(ctx, buildTargetAccessFromGrants([]), 'principal-a');
 
-  expect(scoped.loadFullTranscript(toSessionID('s-hidden'), null, null, 50)).resolves.toBe(
+  await expect(scoped.loadFullTranscript(toSessionID('s-hidden'), null, null, 50)).resolves.toBe(
     'missing',
   );
 
   expect(loadFullTranscript).not.toHaveBeenCalled();
 });
 
-test('it exports no log of a session outside the access, without reaching the daemon', () => {
+test('it exports no log of a session outside the access, without reaching the daemon', async () => {
   const exportSessionLog = mock(() => Promise.resolve('unsupported' as const));
   const ctx = buildStubDaemonContext({ canSeeSession: () => false, exportSessionLog });
   const scoped = buildScopedContext(ctx, buildTargetAccessFromGrants([]), 'principal-a');
 
-  expect(scoped.exportSessionLog(toSessionID('s-hidden'), null, null)).resolves.toBe('missing');
+  await expect(scoped.exportSessionLog(toSessionID('s-hidden'), null, null)).resolves.toBe(
+    'missing',
+  );
+
   expect(exportSessionLog).not.toHaveBeenCalled();
 });
 
-test('it gives a principal no full log of a session that it did not spawn', () => {
+test('it gives a principal no full log of a session that it did not spawn', async () => {
   const loadFullTranscript = mock(() => Promise.resolve('unsupported' as const));
 
   const ctx = buildStubDaemonContext({
@@ -341,11 +346,14 @@ test('it gives a principal no full log of a session that it did not spawn', () =
     'service:ledger',
   );
 
-  expect(scoped.loadFullTranscript(toSessionID('s-1'), null, null, 50)).resolves.toBe('missing');
+  await expect(scoped.loadFullTranscript(toSessionID('s-1'), null, null, 50)).resolves.toBe(
+    'missing',
+  );
+
   expect(loadFullTranscript).not.toHaveBeenCalled();
 });
 
-test('it gives a principal no export of a session that it did not spawn', () => {
+test('it gives a principal no export of a session that it did not spawn', async () => {
   const ctx = buildStubDaemonContext({
     canSeeSession: () => true,
     isSpawnedByPrincipal: () => false,
@@ -359,7 +367,7 @@ test('it gives a principal no export of a session that it did not spawn', () => 
     'service:ledger',
   );
 
-  expect(scoped.exportSessionLog(toSessionID('s-1'), null, null)).resolves.toBe('missing');
+  await expect(scoped.exportSessionLog(toSessionID('s-1'), null, null)).resolves.toBe('missing');
 });
 
 test('it gives a principal the full log of a session that it spawned, bound to its own caller key', async () => {
@@ -388,7 +396,7 @@ test('it gives a principal the full log of a session that it spawned, bound to i
   );
 });
 
-test('it answers missing when the caller loses the session while the log is read', () => {
+test('it answers missing when the caller loses the session while the log is read', async () => {
   let visible = true;
 
   const ctx = buildStubDaemonContext({
@@ -402,5 +410,7 @@ test('it answers missing when the caller loses the session while the log is read
 
   const scoped = buildScopedContext(ctx, buildTargetAccessFromGrants([]), 'principal-a');
 
-  expect(scoped.loadFullTranscript(toSessionID('s-1'), null, null, 50)).resolves.toBe('missing');
+  await expect(scoped.loadFullTranscript(toSessionID('s-1'), null, null, 50)).resolves.toBe(
+    'missing',
+  );
 });

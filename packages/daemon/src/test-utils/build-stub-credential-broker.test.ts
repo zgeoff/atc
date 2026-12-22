@@ -43,7 +43,7 @@ test('it refuses to create a host under a name it already holds', async () => {
 
   await broker.createHost('s1');
 
-  expect(broker.createHost('s1')).rejects.toMatchObject({
+  await expect(broker.createHost('s1')).rejects.toMatchObject({
     code: 'refused',
     brokerCode: 'CONFLICT',
   });
@@ -82,20 +82,20 @@ test('it keeps one grant when the same secret is granted twice', async () => {
   expect(grants).toStrictEqual(['glm']);
 });
 
-test('it rejects a grant call on a missing host with a broker error', () => {
+test('it rejects a grant call on a missing host with a broker error', async () => {
   const broker = buildStubCredentialBroker();
 
   broker.createSecret('glm', 'custom', []);
 
-  expect(broker.removeGrant('atc-s1', 'glm')).rejects.toBeInstanceOf(CredentialBrokerError);
+  await expect(broker.removeGrant('atc-s1', 'glm')).rejects.toBeInstanceOf(CredentialBrokerError);
 });
 
-test('it rejects a grant removal on a missing host as not found', () => {
+test('it rejects a grant removal on a missing host as not found', async () => {
   const broker = buildStubCredentialBroker();
 
   broker.createSecret('glm', 'custom', []);
 
-  expect(broker.removeGrant('atc-s1', 'glm')).rejects.toMatchObject({
+  await expect(broker.removeGrant('atc-s1', 'glm')).rejects.toMatchObject({
     code: 'not_found',
     brokerCode: 'NOT_FOUND',
   });
@@ -106,7 +106,7 @@ test('it rejects a grant of a missing secret as not found', async () => {
 
   await broker.createHost('s1');
 
-  expect(broker.createGrant('atc-s1', 'glm')).rejects.toMatchObject({ code: 'not_found' });
+  await expect(broker.createGrant('atc-s1', 'glm')).rejects.toMatchObject({ code: 'not_found' });
 });
 
 test('it resolves the destroy of a host it does not hold', async () => {
@@ -173,12 +173,12 @@ test('it starts with an identity that manages its own hosts', async () => {
   });
 });
 
-test('it refuses the version check as outdated once a test marks it so', () => {
+test('it refuses the version check as outdated once a test marks it so', async () => {
   const broker = buildStubCredentialBroker();
 
   broker.setOutdated(true);
 
-  expect(broker.verifyVersion()).rejects.toMatchObject({
+  await expect(broker.verifyVersion()).rejects.toMatchObject({
     code: 'too_old',
     brokerCode: 'OUTDATED',
   });
@@ -244,7 +244,7 @@ test('it fails the set number of version checks as an unreachable broker, then p
 
   const failed = broker.verifyVersion();
 
-  expect(failed).rejects.toMatchObject({ code: 'unreachable', brokerCode: 'UNREACHABLE' });
+  await expect(failed).rejects.toMatchObject({ code: 'unreachable', brokerCode: 'UNREACHABLE' });
 
   await failed.catch(() => {});
 

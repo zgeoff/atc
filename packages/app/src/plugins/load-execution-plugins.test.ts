@@ -778,7 +778,7 @@ test('it refuses an agent whose binary is missing here on the local target', asy
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'unsupported',
     message: "agent 'claude' is registered but not installed on this host",
   });

@@ -202,7 +202,7 @@ test('it refuses a spawn whose scope holds a free-form key and starts nothing', 
   const ctx = await setupTest();
   const daemon = await ctx.startDaemon();
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.spawn', {
       cwd: ctx.fixture.work,
       target: 'box',
@@ -222,7 +222,7 @@ test('it refuses a spawn whose worktree is not a git worktree and leaves no reco
 
   mkdirSync(plain);
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.spawn', {
       cwd: ctx.fixture.work,
       target: 'box',
@@ -355,7 +355,7 @@ test('it refuses an addition from a client inside the session itself', async () 
   const before = await readJSONRecord(Bun.file(path));
   const own = await daemon.openClient({ session: id });
 
-  expect(
+  await expect(
     own.sendRequest('session.scope.add', { session: id, scope: { branches: [{ name: 'main' }] } }),
   ).rejects.toMatchObject({ code: 'unauthorized' });
 
@@ -385,7 +385,7 @@ test("it refuses an addition from a sub-session to its parent's record", async (
     session: String(getRecord(child, 'session')['id']),
   });
 
-  expect(
+  await expect(
     fromChild.sendRequest('session.scope.add', {
       session: parentID,
       scope: { branches: [{ name: 'main' }] },
@@ -442,7 +442,7 @@ test('it refuses an addition whose entry fails its check and keeps the record', 
 
   const before = await readJSONRecord(Bun.file(join(records, `${id}.json`)));
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.scope.add', {
       session: id,
       scope: { pullRequests: [{ number: 'one' }] },

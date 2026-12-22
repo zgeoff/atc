@@ -59,7 +59,7 @@ test('it unpacks an archive into a directory it creates, past the TAR_OPTIONS th
   ).toBe('packed contents');
 });
 
-test('it rejects an archive tar cannot read', () => {
+test('it rejects an archive tar cannot read', async () => {
   const temporaryDirectory = createTempDir('atc-stub-local-');
   const provider = buildStubLocalProvider();
 
@@ -68,7 +68,7 @@ test('it rejects an archive tar cannot read', () => {
     join(temporaryDirectory.path, 'dest'),
   );
 
-  expect(transfer).rejects.toThrow(/tar exited/u);
+  await expect(transfer).rejects.toThrow(/tar exited/u);
 });
 
 test('it applies the config on top of the defaults', async () => {

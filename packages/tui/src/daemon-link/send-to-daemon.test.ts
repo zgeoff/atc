@@ -22,13 +22,13 @@ test('it sends a request through the client of the daemon it names', async () =>
   expect(asked).toStrictEqual(['box:session.kill', 'local:session.kill']);
 });
 
-test('it rejects with the daemon and its state, and sends nothing, when the link is not up', () => {
+test('it rejects with the daemon and its state, and sends nothing, when the link is not up', async () => {
   const links = {
     clientFor: () => null,
     stateOf: () => ({ kind: 'down', detail: 'the connection dropped' }) as const,
   };
 
-  expect(sendToDaemon(links, 'box', 'session.kill')).rejects.toThrowWithMessage(
+  await expect(sendToDaemon(links, 'box', 'session.kill')).rejects.toThrowWithMessage(
     DaemonUnavailableError,
     'box: down — the connection dropped',
   );

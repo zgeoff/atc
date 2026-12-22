@@ -41,10 +41,10 @@ test('it starts a fresh run once the previous one has settled', async () => {
   expect(second).toBe(2);
 });
 
-test('it rejects the call with the error of a run that rejects', () => {
+test('it rejects the call with the error of a run that rejects', async () => {
   const once = makeSingleFlight(() => Promise.reject(new Error('first run fails')));
 
-  expect(once()).rejects.toThrowWithMessage(Error, 'first run fails');
+  await expect(once()).rejects.toThrowWithMessage(Error, 'first run fails');
 });
 
 test('it starts a fresh run after the previous one rejected', async () => {
@@ -59,6 +59,7 @@ test('it starts a fresh run after the previous one rejected', async () => {
 
   const second = await once();
 
-  expect(first).rejects.toThrowWithMessage(Error, 'first run fails');
+  await expect(first).rejects.toThrowWithMessage(Error, 'first run fails');
+
   expect(second).toBe('second run');
 });

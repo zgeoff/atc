@@ -200,7 +200,7 @@ test("it refuses a request through a session's bridge whose method its atc acces
 
   await client.sendHello('atc/test');
 
-  expect(client.sendRequest('dirs.list', {})).rejects.toMatchObject({
+  await expect(client.sendRequest('dirs.list', {})).rejects.toMatchObject({
     code: 'unauthorized',
     message: "dirs.list is closed to a session's atc access",
   });
@@ -232,7 +232,7 @@ test("it refuses a request through a session's bridge that needs a scope the ses
 
   await client.sendHello('atc/test');
 
-  expect(client.sendRequest('session.ack', { session: 's-1' })).rejects.toMatchObject({
+  await expect(client.sendRequest('session.ack', { session: 's-1' })).rejects.toMatchObject({
     code: 'unauthorized',
     message: "session.ack needs atc scope message, which session 's-1' does not hold",
   });
@@ -266,7 +266,7 @@ test("it refuses a full read through a session's bridge that holds read without 
 
   await client.sendHello('atc/test');
 
-  expect(
+  await expect(
     client.sendRequest('session.readFull', { session: 's-2', limit: 50 }),
   ).rejects.toMatchObject({ code: 'unauthorized' });
 });
@@ -365,7 +365,7 @@ test("it refuses a request through a session's bridge once the session has start
 
   current = false;
 
-  expect(client.sendRequest('session.list', {})).rejects.toMatchObject({
+  await expect(client.sendRequest('session.list', {})).rejects.toMatchObject({
     code: 'unauthorized',
     message: "session 's-1' started or moved again since this connection opened",
   });
@@ -387,7 +387,7 @@ test('it refuses a request through the bridge of a session that holds no atc acc
 
   await client.sendHello('atc/test');
 
-  expect(client.sendRequest('session.list', {})).rejects.toMatchObject({
+  await expect(client.sendRequest('session.list', {})).rejects.toMatchObject({
     code: 'unauthorized',
     message: "session 's-1' holds no atc access",
   });
@@ -407,7 +407,7 @@ test("it refuses a handshake through a session's bridge that acts as a principal
     client.stop();
   });
 
-  expect(client.sendHello('atc/test', { principal: 'chat' })).rejects.toMatchObject({
+  await expect(client.sendHello('atc/test', { principal: 'chat' })).rejects.toMatchObject({
     code: 'unauthorized',
     message: "a session's atc access acts as no principal",
   });
@@ -426,7 +426,7 @@ test('it refuses a peer client request with the code its procedure throws', asyn
 
   await client.sendHello('atc/test');
 
-  expect(client.sendRequest('session.ack', { session: 's-2' })).rejects.toMatchObject({
+  await expect(client.sendRequest('session.ack', { session: 's-2' })).rejects.toMatchObject({
     code: 'no_such_session',
     message: "no session 's-2'",
   });
@@ -453,7 +453,7 @@ test.each([
 
     await client.sendHello('atc/test');
 
-    expect(
+    await expect(
       client.sendRequest('session.adopt', { session: 's-13', cols: 90, rows: 28 }),
     ).rejects.toMatchObject({ code, message });
   },
@@ -472,7 +472,7 @@ test('it refuses peer params the schema refuses with the first issue as bad_args
 
   await client.sendHello('atc/test');
 
-  expect(client.sendRequest('daemon.backup', { path: 'relative.db' })).rejects.toMatchObject({
+  await expect(client.sendRequest('daemon.backup', { path: 'relative.db' })).rejects.toMatchObject({
     code: 'bad_args',
     message: 'daemon.backup path must be an absolute path',
   });
@@ -491,7 +491,7 @@ test('it rejects a message without text as bad_args', async () => {
 
   await client.sendHello('atc/test');
 
-  expect(client.sendRequest('session.message', { session: 's-1' })).rejects.toMatchObject({
+  await expect(client.sendRequest('session.message', { session: 's-1' })).rejects.toMatchObject({
     code: 'bad_args',
     message: 'session.message requires text',
   });
@@ -510,7 +510,7 @@ test('it rejects message.get without a message as bad_args', async () => {
 
   await client.sendHello('atc/test');
 
-  expect(client.sendRequest('message.get', {})).rejects.toMatchObject({
+  await expect(client.sendRequest('message.get', {})).rejects.toMatchObject({
     code: 'bad_args',
     message: 'message.get requires a message',
   });
@@ -529,7 +529,7 @@ test('it refuses a peer method no procedure answers', async () => {
 
   await client.sendHello('atc/test');
 
-  expect(client.sendRequest('session.nope')).rejects.toMatchObject({
+  await expect(client.sendRequest('session.nope')).rejects.toMatchObject({
     code: 'unknown_method',
     message: "unknown method 'session.nope'",
   });
@@ -610,7 +610,7 @@ test('it refuses a peer request before the handshake and ends the connection', a
 
   const refused = client.sendRequest('daemon.ping');
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'unauthorized',
     message: 'daemon.hello must be the first request',
   });
@@ -639,7 +639,7 @@ test('it refuses a peer handshake with no major version and ends the connection'
     major: undefined,
   });
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'protocol_mismatch',
     message: expect.stringContaining('update or reopen the client'),
     data: { daemonProtocol: PROTOCOL_V, daemonMajor: CONTRACT_MAJOR },
@@ -663,7 +663,7 @@ test('it tells a peer client on a later major version to restart the daemon', as
     client.stop();
   });
 
-  expect(
+  await expect(
     client.sendRequest('daemon.hello', { client: 'atc/new', major: CONTRACT_MAJOR + 1 }),
   ).rejects.toMatchObject({
     code: 'protocol_mismatch',
@@ -683,7 +683,7 @@ test('it refuses a peer handshake of another major version with protocol_mismatc
     client.stop();
   });
 
-  expect(
+  await expect(
     client.sendRequest('daemon.hello', {
       client: 'atc/new',
       major: CONTRACT_MAJOR + 1,
@@ -703,7 +703,7 @@ test('it accepts a peer handshake from a client build of another minor version',
     client.stop();
   });
 
-  expect(
+  await expect(
     client.sendRequest('daemon.hello', {
       client: `atc/${CONTRACT_MAJOR}.0.1`,
       protocol: PROTOCOL_V,
@@ -723,7 +723,7 @@ test('it refuses a peer handshake that holds a field the schema lacks with bad_a
     client.stop();
   });
 
-  expect(
+  await expect(
     client.sendRequest('daemon.hello', { client: 'atc/test', lens: 'wide' }),
   ).rejects.toMatchObject({ code: 'bad_args' });
 });
@@ -741,7 +741,7 @@ test('it refuses an owner-only procedure to a peer client that acts as a princip
 
   await client.sendHello('atc/test', { principal: 'narrow' });
 
-  expect(client.sendRequest('daemon.quit')).rejects.toMatchObject({
+  await expect(client.sendRequest('daemon.quit')).rejects.toMatchObject({
     code: 'unauthorized',
     message: "daemon.quit is open to the daemon's owner only",
   });
@@ -1029,7 +1029,7 @@ test.each([
 
   await client.sendHello('atc/test', row.hello);
 
-  expect(client.sendRequest(row.method, row.params, row.as)).rejects.toMatchObject({
+  await expect(client.sendRequest(row.method, row.params, row.as)).rejects.toMatchObject({
     code: 'unauthorized',
     message: `${row.method} is open to the daemon's owner only`,
   });
@@ -1059,7 +1059,8 @@ test.each(['session.auth.revoke', 'session.auth.rebind'])(
 
     const grantsAfter = await session.readGrants();
 
-    expect(refused).rejects.toMatchObject({ code: 'unauthorized' });
+    await expect(refused).rejects.toMatchObject({ code: 'unauthorized' });
+
     expect(grantsAfter).toStrictEqual(grantsBefore);
     expect(session.host.calls).toStrictEqual([]);
   },
@@ -1117,7 +1118,7 @@ test.each([
 
   await client.sendHello('atc/test');
 
-  expect(client.sendRequest(row.method, row.params)).resolves.toStrictEqual(row.answer);
+  await expect(client.sendRequest(row.method, row.params)).resolves.toStrictEqual(row.answer);
 });
 
 test.each(['session.auth.revoke', 'session.auth.rebind'])(
@@ -1141,7 +1142,7 @@ test.each(['session.auth.revoke', 'session.auth.rebind'])(
 
     await client.sendHello('atc/test');
 
-    expect(client.sendRequest(method, {})).rejects.toMatchObject({ code: 'no_such_session' });
+    await expect(client.sendRequest(method, {})).rejects.toMatchObject({ code: 'no_such_session' });
   },
 );
 
@@ -1167,7 +1168,7 @@ test('it keeps answering the owner connection after it refuses an owner-only met
 
   const pinged = await owner.sendRequest('daemon.ping', {});
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'unauthorized',
     message: "fleet.restore is open to the daemon's owner only",
   });
@@ -1234,7 +1235,7 @@ test('it returns a stored restart from events.read to the owner connection', asy
 
   await owner.sendHello('atc/test');
 
-  expect(owner.sendRequest('events.read', { from: 'start' })).resolves.toMatchObject({
+  await expect(owner.sendRequest('events.read', { from: 'start' })).resolves.toMatchObject({
     events: [{ kind: 'daemon-restarted', result: { runID: 'run-willow' } }],
   });
 });
@@ -1264,7 +1265,7 @@ test('it returns no stored restart from events.read to a principal connection re
 
   await principal.sendHello('atc/test', { principal: 'narrow' });
 
-  expect(principal.sendRequest('events.read', { from: 'start' })).resolves.toStrictEqual({
+  await expect(principal.sendRequest('events.read', { from: 'start' })).resolves.toStrictEqual({
     events: [],
     cursor: expect.toBeString(),
     more: false,
@@ -1284,7 +1285,7 @@ test('it answers a method no procedure defines from a principal connection as un
 
   await client.sendHello('atc/test', { principal: 'narrow' });
 
-  expect(client.sendRequest('daemon.nuke', {})).rejects.toMatchObject({
+  await expect(client.sendRequest('daemon.nuke', {})).rejects.toMatchObject({
     code: 'unknown_method',
     message: "unknown method 'daemon.nuke'",
   });
@@ -1501,7 +1502,7 @@ test.each([
     client.stop();
   });
 
-  expect(client.sendHello('atc/test', hello)).rejects.toMatchObject({
+  await expect(client.sendHello('atc/test', hello)).rejects.toMatchObject({
     code: 'unauthorized',
     message,
   });
@@ -1524,8 +1525,8 @@ test('it refuses a TCP peer handshake with a bad token and another major version
 
   const refused = client.sendHello('atc/test', { token: 'tok-wrong' });
 
-  expect(refused).rejects.toMatchObject({ code: 'unauthorized' });
-  expect(refused).rejects.toHaveProperty('data', {});
+  await expect(refused).rejects.toMatchObject({ code: 'unauthorized' });
+  await expect(refused).rejects.toHaveProperty('data', {});
 });
 
 test.each([
@@ -1548,7 +1549,7 @@ test.each([
       client.stop();
     });
 
-    expect(
+    await expect(
       client.sendRequest('daemon.hello', {
         client: 'atc/test',
         auth: { scheme: 'bearer', token: 'tok-good' },
@@ -1614,7 +1615,7 @@ test.each([
 
   await client.sendHello('atc/test', { token: 'tok-good', principal: 'ci' });
 
-  expect(client.sendRequest(row.method, row.params, row.as)).rejects.toMatchObject({
+  await expect(client.sendRequest(row.method, row.params, row.as)).rejects.toMatchObject({
     code: 'unauthorized',
     message: row.message,
   });
@@ -1654,7 +1655,7 @@ test.each([
 
   await client.sendHello('atc/test', { token: 'tok-good' });
 
-  expect(client.sendRequest(row.method, {}, 'ci')).resolves.toStrictEqual(row.answer);
+  await expect(client.sendRequest(row.method, {}, 'ci')).resolves.toStrictEqual(row.answer);
 });
 
 test('it answers a TCP peer request for agents.list from a listed principal with the agents its access reaches', async () => {
@@ -1689,7 +1690,7 @@ test('it answers a TCP peer request for agents.list from a listed principal with
 
   await client.sendHello('atc/test', { token: 'tok-good' });
 
-  expect(client.sendRequest('agents.list', {}, 'ci')).resolves.toMatchObject({
+  await expect(client.sendRequest('agents.list', {}, 'ci')).resolves.toMatchObject({
     agents: [{ id: 'claude', spawnTargets: ['local'] }],
     targets: [{ id: 'local' }],
   });
@@ -1753,7 +1754,7 @@ test.each([
 
     await client.sendHello('atc/test', { token: 'tok-good' });
 
-    expect(client.sendRequest(method, {}, 'ci')).rejects.toMatchObject({ code });
+    await expect(client.sendRequest(method, {}, 'ci')).rejects.toMatchObject({ code });
   },
 );
 
@@ -1832,7 +1833,7 @@ test('it closes a peer client whose event handler throws, with the reason', asyn
     expect(client.isClosed()).toBeTrue();
   });
 
-  expect(client.sendRequest('daemon.ping')).rejects.toMatchObject({
+  await expect(client.sendRequest('daemon.ping')).rejects.toMatchObject({
     code: 'internal',
     message: 'the event subscription failed: the screen is gone',
   });
@@ -2343,7 +2344,7 @@ test('it refuses a handshake on the local socket that gives a viewer without a p
     client.stop();
   });
 
-  expect(client.sendHello('atc/test', { viewer: 'panel' })).rejects.toMatchObject({
+  await expect(client.sendHello('atc/test', { viewer: 'panel' })).rejects.toMatchObject({
     code: 'bad_args',
     message: 'daemon.hello viewer needs a principal',
   });

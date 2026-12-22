@@ -74,5 +74,5 @@ test('it revokes a grant whose id starts with a dash with --revoke=<id> so its a
     stderr: '',
   });
 
-  expect(auth.verify(ctx.grant.accessToken)).resolves.toBeNull();
+  await expect(auth.verify(ctx.grant.accessToken)).resolves.toBeNull();
 });

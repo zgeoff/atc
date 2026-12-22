@@ -142,7 +142,7 @@ test('it refuses a TCP handshake without a token and closes the connection', asy
 
   const hello = client.sendHello('atc/test-gateway');
 
-  expect(hello).rejects.toMatchObject({ code: 'unauthorized' });
+  await expect(hello).rejects.toMatchObject({ code: 'unauthorized' });
 
   await closed.promise;
 });
@@ -170,7 +170,7 @@ test('it refuses a TCP handshake with a wrong token and closes the connection', 
 
   const hello = client.sendHello('atc/test-gateway', { token: 'b'.repeat(40) });
 
-  expect(hello).rejects.toMatchObject({ code: 'unauthorized' });
+  await expect(hello).rejects.toMatchObject({ code: 'unauthorized' });
 
   await closed.promise;
 });
@@ -190,7 +190,7 @@ test('it closes a TCP connection that sends a request before the handshake witho
 
   const client = await daemon.openTCPClient();
 
-  expect(client.sendRequest('session.list', {}, 'gw')).rejects.toMatchObject({
+  await expect(client.sendRequest('session.list', {}, 'gw')).rejects.toMatchObject({
     code: 'internal',
     message: 'connection closed',
   });
@@ -267,7 +267,7 @@ test('it refuses a TCP request that carries no principal to act as', async () =>
 
   await client.sendHello('atc/test-gateway', { token: 'a'.repeat(32) });
 
-  expect(client.sendRequest('session.list', {})).rejects.toMatchObject({
+  await expect(client.sendRequest('session.list', {})).rejects.toMatchObject({
     code: 'unauthorized',
   });
 });
@@ -291,7 +291,7 @@ test.each([['daemon.quit'], ['fleet.restore']])(
 
     await client.sendHello('atc/test-gateway', { token: 'a'.repeat(32) });
 
-    expect(client.sendRequest(method, {}, 'gw')).rejects.toMatchObject({
+    await expect(client.sendRequest(method, {}, 'gw')).rejects.toMatchObject({
       code: 'unauthorized',
       message: `${method} is open to the daemon's owner only`,
     });
@@ -323,7 +323,7 @@ test.each([['daemon.quit'], ['fleet.restore']])(
 
     const pinged = await daemon.client.sendRequest('daemon.ping', {});
 
-    expect(refused).rejects.toMatchObject({
+    await expect(refused).rejects.toMatchObject({
       code: 'unauthorized',
       message: `${method} is open to the daemon's owner only`,
     });
@@ -349,7 +349,7 @@ test('it refuses a TCP request as a principal the principals key does not list',
 
   await client.sendHello('atc/test-gateway', { token: 'a'.repeat(32) });
 
-  expect(client.sendRequest('session.list', {}, 'other')).rejects.toMatchObject({
+  await expect(client.sendRequest('session.list', {}, 'other')).rejects.toMatchObject({
     code: 'unauthorized',
     message: "principal 'other' is not listed in principals",
   });
@@ -374,7 +374,7 @@ test('it refuses every TCP principal when the config has no principals key', asy
 
   await client.sendHello('atc/test-gateway', { token: 'a'.repeat(32) });
 
-  expect(client.sendRequest('session.list', {}, 'gw')).rejects.toMatchObject({
+  await expect(client.sendRequest('session.list', {}, 'gw')).rejects.toMatchObject({
     code: 'unauthorized',
     message: "principal 'gw' is not listed in principals",
   });
@@ -407,7 +407,7 @@ test('it refuses a TCP handshake whose principal the principals key does not lis
     auth: { scheme: 'bearer', token: 'a'.repeat(32) },
   });
 
-  expect(hello).rejects.toMatchObject({ code: 'unauthorized' });
+  await expect(hello).rejects.toMatchObject({ code: 'unauthorized' });
 
   await closed.promise;
 });
@@ -460,7 +460,7 @@ test('it answers a TCP principal reading a session outside its targets as for a 
 
   await client.sendHello('atc/test-gateway', { token: 'a'.repeat(32) });
 
-  expect(client.sendRequest('session.get', { session: id }, 'gw')).rejects.toMatchObject({
+  await expect(client.sendRequest('session.get', { session: id }, 'gw')).rejects.toMatchObject({
     code: 'no_such_session',
     message: `no session '${id}'`,
   });
@@ -490,7 +490,7 @@ test('it answers a TCP principal killing a session outside its targets as for a 
 
   await client.sendHello('atc/test-gateway', { token: 'a'.repeat(32) });
 
-  expect(client.sendRequest('session.kill', { session: id }, 'gw')).rejects.toMatchObject({
+  await expect(client.sendRequest('session.kill', { session: id }, 'gw')).rejects.toMatchObject({
     code: 'no_such_session',
     message: `no session '${id}'`,
   });
@@ -526,7 +526,11 @@ test('it keeps a session that a TCP principal outside its targets tried to kill'
 
   const listed = await daemon.client.sendRequest('session.list', {});
 
-  expect(killed).rejects.toMatchObject({ code: 'no_such_session', message: `no session '${id}'` });
+  await expect(killed).rejects.toMatchObject({
+    code: 'no_such_session',
+    message: `no session '${id}'`,
+  });
+
   expect(listed).toStrictEqual({ sessions: [expect.objectContaining({ id, alive: true })] });
 });
 
@@ -645,7 +649,7 @@ test('it answers a TCP principal reading a session on a target it may not use as
 
   await client.sendHello('atc/test-gateway', { token: 'a'.repeat(32) });
 
-  expect(client.sendRequest('session.get', { session: id }, 'gw')).rejects.toMatchObject({
+  await expect(client.sendRequest('session.get', { session: id }, 'gw')).rejects.toMatchObject({
     code: 'no_such_session',
     message: `no session '${id}'`,
   });
@@ -782,7 +786,7 @@ test('it closes a TCP connection whose token a reload removes', async () => {
 
   await closed.promise;
 
-  expect(removed.sendRequest('session.list', {}, 'gw')).rejects.toMatchObject({
+  await expect(removed.sendRequest('session.list', {}, 'gw')).rejects.toMatchObject({
     code: 'internal',
     message: 'connection closed',
   });
@@ -836,7 +840,9 @@ test('it refuses a handshake with a token a reload removed', async () => {
 
   const client = await daemon.openTCPClient();
 
-  expect(client.sendHello('atc/test-gateway', { token: 'a'.repeat(32) })).rejects.toMatchObject({
+  await expect(
+    client.sendHello('atc/test-gateway', { token: 'a'.repeat(32) }),
+  ).rejects.toMatchObject({
     code: 'unauthorized',
   });
 });
@@ -870,7 +876,7 @@ test('it closes every TCP connection after an invalid reload', async () => {
 
   await closed.promise;
 
-  expect(open.sendRequest('session.list', {}, 'gw')).rejects.toMatchObject({
+  await expect(open.sendRequest('session.list', {}, 'gw')).rejects.toMatchObject({
     code: 'internal',
     message: 'connection closed',
   });
@@ -895,7 +901,9 @@ test('it refuses every handshake after an invalid reload and logs the failed rel
 
   const client = await daemon.openTCPClient();
 
-  expect(client.sendHello('atc/test-gateway', { token: 'a'.repeat(32) })).rejects.toMatchObject({
+  await expect(
+    client.sendHello('atc/test-gateway', { token: 'a'.repeat(32) }),
+  ).rejects.toMatchObject({
     code: 'unauthorized',
   });
 
@@ -1064,12 +1072,12 @@ test('it answers the handshake at once before an address has failed five times',
   expect(clock.collectPending()).toStrictEqual([]);
 });
 
-test('it refuses to start a listener on an address outside the allowed ranges', () => {
+test('it refuses to start a listener on an address outside the allowed ranges', async () => {
   const ctx = setupTest();
 
   writeFileSync(ctx.tokenFile, `${'a'.repeat(32)}\n`);
 
-  expect(
+  await expect(
     startDaemon({
       legacyBrokerPlaceholders: [],
       socketPath: ctx.socketPath,
@@ -1084,12 +1092,12 @@ test('it refuses to start a listener on an address outside the allowed ranges', 
   ).rejects.toMatchObject({ code: 'listen_refused' });
 });
 
-test('it refuses to start a listener whose token file holds a short token', () => {
+test('it refuses to start a listener whose token file holds a short token', async () => {
   const ctx = setupTest();
 
   writeFileSync(ctx.tokenFile, 'short\n');
 
-  expect(
+  await expect(
     startDaemon({
       legacyBrokerPlaceholders: [],
       socketPath: ctx.socketPath,
@@ -1151,7 +1159,8 @@ test('it logs no listener start when the TCP listener cannot bind', async () => 
 
   await Promise.allSettled([started]);
 
-  expect(started).rejects.toMatchObject({ code: 'listen_refused' });
+  await expect(started).rejects.toMatchObject({ code: 'listen_refused' });
+
   expect(logged).toStrictEqual([]);
 });
 
@@ -1198,7 +1207,7 @@ test('it logs no part of the token a refused handshake presents', async () => {
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'unauthorized' });
+  await expect(refused).rejects.toMatchObject({ code: 'unauthorized' });
 
   expect(
     Array.from({ length: presented.length - 7 }, (_, at) => presented.slice(at, at + 8)),
@@ -1311,7 +1320,7 @@ test('it logs no part of a token sent in pieces as a refused principal', async (
 
   await Promise.allSettled([refused]);
 
-  expect(refused).rejects.toMatchObject({ code: 'unauthorized' });
+  await expect(refused).rejects.toMatchObject({ code: 'unauthorized' });
 
   expect(Array.from({ length: token.length - 3 }, (_, at) => token.slice(at, at + 4))).toSatisfyAll(
     (part: string) => !daemon.logs.slice(1).join('\n').includes(part),
@@ -1449,7 +1458,7 @@ test('it folds refusals from peers past the cap of refusal windows into one over
   ]);
 });
 
-test('it refuses a listener whose port another socket holds', () => {
+test('it refuses a listener whose port another socket holds', async () => {
   const ctx = setupTest();
   const held = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data() {} } });
 
@@ -1459,7 +1468,7 @@ test('it refuses a listener whose port another socket holds', () => {
 
   writeFileSync(ctx.tokenFile, `${'a'.repeat(32)}\n`);
 
-  expect(
+  await expect(
     startDaemon({
       legacyBrokerPlaceholders: [],
       socketPath: ctx.socketPath,
@@ -1509,7 +1518,8 @@ test('it releases the daemon lock and leaves no socket or record behind when the
     lock?.dispose();
   });
 
-  expect(started).rejects.toMatchObject({ code: 'listen_refused' });
+  await expect(started).rejects.toMatchObject({ code: 'listen_refused' });
+
   expect(lock).not.toBeNil();
   expect(existsSync(ctx.socketPath)).toBe(false);
   expect(existsSync(statePaths.recordFile)).toBe(false);
@@ -1785,9 +1795,11 @@ test('it refuses at once a handshake that would wait while the cap of delayed ha
   const over = await daemon.openTCPClient();
 
   // The clock never moves, so only a refusal that waits on no delay settles.
-  expect(over.sendHello('atc/test-gateway', { token: 'a'.repeat(32) })).rejects.toMatchObject({
-    code: 'unauthorized',
-  });
+  await expect(over.sendHello('atc/test-gateway', { token: 'a'.repeat(32) })).rejects.toMatchObject(
+    {
+      code: 'unauthorized',
+    },
+  );
 });
 
 test('it answers the held handshakes once the delay passes after the cap refused another', async () => {
@@ -1838,7 +1850,7 @@ test('it answers the held handshakes once the delay passes after the cap refused
 
   const answers = await held;
 
-  expect(refused).rejects.toMatchObject({ code: 'unauthorized' });
+  await expect(refused).rejects.toMatchObject({ code: 'unauthorized' });
 
   expect<readonly unknown[]>(answers).toStrictEqual([
     expect.objectContaining({ daemonID: expect.toBeString() }),

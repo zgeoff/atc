@@ -24,7 +24,7 @@ test('it rejects a tool call whose response holds no result', async () => {
 
   const server = await startMCPStdio({ home: ctx.home, command: [bin] });
 
-  expect(server.sendToolCall('atc_sessions_list', {})).rejects.toThrowWithMessage(
+  await expect(server.sendToolCall('atc_sessions_list', {})).rejects.toThrowWithMessage(
     TypeError,
     'tool call returned an unexpected result: {"jsonrpc":"2.0","id":2,"error":{"code":-32601,"message":"nope"}}',
   );
@@ -44,7 +44,7 @@ test('it rejects a tool call whose result holds no text item', async () => {
 
   const server = await startMCPStdio({ home: ctx.home, command: [bin] });
 
-  expect(server.sendToolCall('atc_sessions_list', {})).rejects.toThrowWithMessage(
+  await expect(server.sendToolCall('atc_sessions_list', {})).rejects.toThrowWithMessage(
     TypeError,
     'tool call returned an unexpected result: {"jsonrpc":"2.0","id":2,"result":{"content":[]}}',
   );
@@ -64,7 +64,7 @@ test('it rejects a tool call whose result holds two text items', async () => {
 
   const server = await startMCPStdio({ home: ctx.home, command: [bin] });
 
-  expect(server.sendToolCall('atc_sessions_list', {})).rejects.toThrowWithMessage(
+  await expect(server.sendToolCall('atc_sessions_list', {})).rejects.toThrowWithMessage(
     TypeError,
     'tool call returned an unexpected result: {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"a"},{"type":"text","text":"b"}]}}',
   );
@@ -84,7 +84,7 @@ test('it rejects a tool call whose structured content is not an object', async (
 
   const server = await startMCPStdio({ home: ctx.home, command: [bin] });
 
-  expect(server.sendToolCall('atc_sessions_list', {})).rejects.toThrowWithMessage(
+  await expect(server.sendToolCall('atc_sessions_list', {})).rejects.toThrowWithMessage(
     TypeError,
     'tool call returned an unexpected result: {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"5"}],"structuredContent":5}}',
   );
@@ -101,7 +101,7 @@ test('it rejects a pending request once the server prints a line that is not JSO
 
   const server = await startMCPStdio({ home: ctx.home, command: [bin] });
 
-  expect(server.sendToolCall('atc_sessions_list', {})).rejects.toThrowWithMessage(
+  await expect(server.sendToolCall('atc_sessions_list', {})).rejects.toThrowWithMessage(
     Error,
     'atc mcp stopped answering before request 2',
   );
@@ -120,7 +120,7 @@ test('it resolves a second stop', async () => {
 
   await mcp.stop();
 
-  expect(mcp.stop()).resolves.toBeUndefined();
+  await expect(mcp.stop()).resolves.toBeUndefined();
 });
 
 test('it stops a server whose initialize fails before rejecting', async () => {
@@ -128,7 +128,10 @@ test('it stops a server whose initialize fails before rejecting', async () => {
   const bin = writeStubProgram(ctx.home, 'bad-init', buildStubMCPStdioServer(['not json']));
   const starting = startMCPStdio({ home: ctx.home, command: [bin] });
 
-  expect(starting).rejects.toThrowWithMessage(Error, 'atc mcp stopped answering before request 1');
+  await expect(starting).rejects.toThrowWithMessage(
+    Error,
+    'atc mcp stopped answering before request 1',
+  );
 
   const recorded = await Bun.file(`${bin}.pid`).text();
 
@@ -150,7 +153,7 @@ test('it stops a server that answers its initialize with an error before rejecti
 
   const starting = startMCPStdio({ home: ctx.home, command: [bin] });
 
-  expect(starting).rejects.toThrowWithMessage(
+  await expect(starting).rejects.toThrowWithMessage(
     Error,
     'atc mcp refused the initialize: {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"bad clientInfo"}}',
   );

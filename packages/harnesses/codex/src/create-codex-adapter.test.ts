@@ -1256,7 +1256,7 @@ test('it seeds no clone trust for an entry without auth', () => {
   expect(adapter.planGuestWorkspaceTrust('/work')).toBeNull();
 });
 
-test('it refuses a resume through the session picker on an App Server', () => {
+test('it refuses a resume through the session picker on an App Server', async () => {
   const ctx = setupTest();
 
   const adapter = createCodexAdapter(
@@ -1265,7 +1265,7 @@ test('it refuses a resume through the session picker on an App Server', () => {
 
   invariant(adapter.startMessageBridge);
 
-  expect(
+  await expect(
     adapter.startMessageBridge({
       session: toSessionID('s-1'),
       cwd: ctx.directory,

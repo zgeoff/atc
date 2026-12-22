@@ -97,8 +97,8 @@ test('it records each hook line with the state passed back for it', () => {
   ]);
 });
 
-test('it loads no name for a session', () => {
-  expect(
+test('it loads no name for a session', async () => {
+  await expect(
     buildStubHarnessAdapter().loadName('/nonexistent', 'agent', {
       files: buildHostFiles(runLocalCommand, 'host-1'),
       agentHome: null,

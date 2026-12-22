@@ -512,7 +512,8 @@ test('it refuses to revive a revoked session and starts no harness under its old
 
   await Promise.allSettled([adopt]);
 
-  expect(adopt).rejects.toMatchObject({ code: 'auth_blocked' });
+  await expect(adopt).rejects.toMatchObject({ code: 'auth_blocked' });
+
   expect(ctx.port.sessionRequests).toHaveLength(1);
 });
 
@@ -723,7 +724,7 @@ test('it refuses a brokered gateway whose env sets a proxy variable before any i
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'auth_target_unsupported',
     data: { agent: 'proxied', problem: 'guest_env_conflict', variable: 'HTTPS_PROXY' },
   });
@@ -925,7 +926,7 @@ test('it refuses a brokered gateway with an unsupported placeholder before mater
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'auth_placeholder_unsupported',
     data: { agent: 'keyed' },
   });
@@ -1022,7 +1023,7 @@ test('it refuses a brokered gateway on the local target before materializing its
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'auth_target_unsupported',
     data: { agent: 'glm', target: 'local' },
   });
@@ -1283,7 +1284,8 @@ test('it refuses trust for an existing folder before touching the imp', async ()
     trustClonedWorkspace: true,
   });
 
-  expect(spawn).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(spawn).rejects.toMatchObject({ code: 'bad_args' });
+
   expect(ctx.port.calls).toStrictEqual([]);
 });
 
@@ -1482,7 +1484,7 @@ test.each([
 
     await Promise.allSettled([spawn]);
 
-    expect(spawn).rejects.toMatchObject({
+    await expect(spawn).rejects.toMatchObject({
       code: 'workspace_mismatch',
       data: { phase: 'verifying' },
     });
@@ -1558,7 +1560,8 @@ test('it refuses clone trust for stock Claude on an imp target before preparing 
     trustClonedWorkspace: true,
   });
 
-  expect(spawn).rejects.toMatchObject({ code: 'unsupported' });
+  await expect(spawn).rejects.toMatchObject({ code: 'unsupported' });
+
   expect(ctx.port.calls).toStrictEqual([]);
   expect(existsSync(root)).toBeFalse();
   expect(existsSync(ctx.starts)).toBeFalse();
@@ -1630,7 +1633,8 @@ test('it refuses clone trust for a gateway on the local target before cloning', 
     trustClonedWorkspace: true,
   });
 
-  expect(spawn).rejects.toMatchObject({ code: 'auth_target_unsupported' });
+  await expect(spawn).rejects.toMatchObject({ code: 'auth_target_unsupported' });
+
   expect(existsSync(root)).toBeFalse();
   expect(existsSync(ctx.starts)).toBeFalse();
 });
@@ -1851,7 +1855,7 @@ test.each([
 
     hold.stop();
 
-    expect(spawn).rejects.toMatchObject({
+    await expect(spawn).rejects.toMatchObject({
       code: 'internal',
       message: `tar exited 1 unpacking into ${guest}`,
     });
@@ -1981,7 +1985,7 @@ test.each([
 
     const parentState = await daemon.client.sendRequest('session.get', { session: parentID });
 
-    expect(failed).rejects.toMatchObject({
+    await expect(failed).rejects.toMatchObject({
       code: 'internal',
       message: `tar exited 1 unpacking into ${guest}`,
     });
@@ -2257,7 +2261,8 @@ test('it refuses an inherited trust default without a clone before touching the 
     target: 'box',
   });
 
-  expect(spawn).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(spawn).rejects.toMatchObject({ code: 'bad_args' });
+
   expect(ctx.port.calls).toStrictEqual([]);
 });
 
@@ -2330,7 +2335,8 @@ test('it refuses inherited clone trust for stock Claude on an imp target', async
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  expect(spawn).rejects.toMatchObject({ code: 'unsupported' });
+  await expect(spawn).rejects.toMatchObject({ code: 'unsupported' });
+
   expect(ctx.port.calls).toStrictEqual([]);
 });
 

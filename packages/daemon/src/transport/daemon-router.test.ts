@@ -43,10 +43,10 @@ test('#session.forget leaves out an answer field the procedure does not declare'
   });
 });
 
-test('#session.ack passes on the refusal the procedure throws', () => {
+test('#session.ack passes on the refusal the procedure throws', async () => {
   const ctx = buildStubDaemonContext({ ackSession: () => false });
 
-  expect(
+  await expect(
     call(
       DAEMON_ROUTER.session.ack,
       { session: 's-2' },
@@ -71,10 +71,10 @@ test('#session.watch answers with the size, the sequence and the replay of the s
 test.each([
   ['missing', 'no_such_session', "no session 's-3'"],
   ['dead', 'session_dead', "session 's-3' has no live process"],
-] as const)('#session.watch refuses a %s session as %s', (result, code, message) => {
+] as const)('#session.watch refuses a %s session as %s', async (result, code, message) => {
   const ctx = buildStubDaemonContext({ watchSession: () => Promise.resolve(result) });
 
-  expect(
+  await expect(
     call(
       DAEMON_ROUTER.session.watch,
       { session: 's-3' },
@@ -117,8 +117,8 @@ test.each([
     { worktrees: Array.from({ length: 65 }, (_, index) => ({ path: `/srv/site-${index}` })) },
     'worktrees holds at most 64 entries',
   ],
-])('#session.scope.add refuses %s as scope_invalid', (_label, scope, message) => {
-  expect(
+])('#session.scope.add refuses %s as scope_invalid', async (_label, scope, message) => {
+  await expect(
     call(
       DAEMON_ROUTER.session.scope.add,
       { session: 's-6', scope },
@@ -131,7 +131,7 @@ test.each([
   ['the session itself', 's-6', 's-6'],
   ['a child of the session', 's-6', 's-child'],
   ['a grandchild of the session', 's-6', 's-grandchild'],
-])('#session.scope.add refuses %s, which sits inside its tree', (_label, session, caller) => {
+])('#session.scope.add refuses %s, which sits inside its tree', async (_label, session, caller) => {
   const isCallerTree = mock<DaemonContext['isCallerTree']>(() => true);
   const ctx = buildStubDaemonContext({ isCallerTree });
 
@@ -152,7 +152,7 @@ test.each([
     { context: buildMockProcedureContext({ ctx, requests }) },
   );
 
-  expect(added).rejects.toMatchObject({
+  await expect(added).rejects.toMatchObject({
     code: 'unauthorized',
     message: `session '${caller}' cannot add to the scope of session '${session}': a session never widens its own scope or that of a session above it`,
   });
@@ -241,10 +241,10 @@ test.each([
     'no_such_session',
     "session 's-9' has no live terminal with a captured agent session id",
   ],
-] as const)('#session.eject refuses a %s eject as %s', (result, code, message) => {
+] as const)('#session.eject refuses a %s eject as %s', async (result, code, message) => {
   const ctx = buildStubDaemonContext({ ejectSession: () => result });
 
-  expect(
+  await expect(
     call(
       DAEMON_ROUTER.session.eject,
       { session: 's-9', prompt: 'keep going' },
@@ -272,10 +272,10 @@ test.each([
     'no_such_session',
     "session 's-11' is not a dead or headless session with a captured agent session id",
   ],
-] as const)('#session.adopt refuses a %s adopt as %s', (result, code, message) => {
+] as const)('#session.adopt refuses a %s adopt as %s', async (result, code, message) => {
   const ctx = buildStubDaemonContext({ adoptSession: () => Promise.resolve(result) });
 
-  expect(
+  await expect(
     call(
       DAEMON_ROUTER.session.adopt,
       { session: 's-11', cols: 90, rows: 28 },
@@ -284,10 +284,10 @@ test.each([
   ).rejects.toMatchObject({ code, message });
 });
 
-test('#session.input refuses input for a missing session as no_such_session', () => {
+test('#session.input refuses input for a missing session as no_such_session', async () => {
   const ctx = buildStubDaemonContext({ writeSessionInput: () => 'missing' });
 
-  expect(
+  await expect(
     call(
       DAEMON_ROUTER.session.input,
       { session: 's-12', data: 'hasty\n' },
@@ -299,16 +299,19 @@ test('#session.input refuses input for a missing session as no_such_session', ()
 test.each([
   ['bad_args', "plugin folder '/plugins/band' does not exist"],
   ['unsupported_operation', 'the agent refuses this start'],
-] as const)('#session.adopt passes on the %s refusal that the session throws', (code, message) => {
-  const ctx = buildStubDaemonContext({
-    adoptSession: () => Promise.reject(new AtcError(code, message)),
-  });
+] as const)(
+  '#session.adopt passes on the %s refusal that the session throws',
+  async (code, message) => {
+    const ctx = buildStubDaemonContext({
+      adoptSession: () => Promise.reject(new AtcError(code, message)),
+    });
 
-  expect(
-    call(
-      DAEMON_ROUTER.session.adopt,
-      { session: 's-13', cols: 90, rows: 28 },
-      { context: buildMockProcedureContext({ ctx }) },
-    ),
-  ).rejects.toMatchObject({ code, message });
-});
+    await expect(
+      call(
+        DAEMON_ROUTER.session.adopt,
+        { session: 's-13', cols: 90, rows: 28 },
+        { context: buildMockProcedureContext({ ctx }) },
+      ),
+    ).rejects.toMatchObject({ code, message });
+  },
+);

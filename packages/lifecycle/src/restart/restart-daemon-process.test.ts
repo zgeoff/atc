@@ -73,8 +73,8 @@ test('it restarts the unit that runs the daemon and leaves the daemon to it', as
   expect(() => process.kill(daemon.pid, 0)).not.toThrow();
 });
 
-test('it rejects with the service manager output when the unit fails to restart', () => {
-  expect(
+test('it rejects with the service manager output when the unit fails to restart', async () => {
+  await expect(
     restartDaemonProcess(
       { pid: 2 ** 22 + 1, unit: 'atc-daemon.service' },
       {

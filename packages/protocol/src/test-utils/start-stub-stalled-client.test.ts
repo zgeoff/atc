@@ -68,7 +68,7 @@ test('it closes its connection once stopped', async () => {
 
   client.stop();
 
-  expect(closed.promise).resolves.toBeUndefined();
+  await expect(closed.promise).resolves.toBeUndefined();
 });
 
 test('it closes its connection once the test finishes without a stop', async () => {

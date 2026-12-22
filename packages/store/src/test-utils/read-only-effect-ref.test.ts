@@ -9,22 +9,22 @@ test('it reads the effect ref of the only claim', async () => {
   expect(ref).toBe('ref-one');
 });
 
-test('it throws when the store holds no claim', () => {
+test('it throws when the store holds no claim', async () => {
   const store = { readIdempotencyKeys: () => Promise.resolve([]) };
 
-  expect(readOnlyEffectRef(store)).rejects.toThrowWithMessage(
+  await expect(readOnlyEffectRef(store)).rejects.toThrowWithMessage(
     Error,
     'expected one idempotency claim, found []',
   );
 });
 
-test('it throws when the store holds several claims', () => {
+test('it throws when the store holds several claims', async () => {
   const store = {
     readIdempotencyKeys: () =>
       Promise.resolve([{ effectRef: 'ref-one' }, { effectRef: 'ref-two' }]),
   };
 
-  expect(readOnlyEffectRef(store)).rejects.toThrowWithMessage(
+  await expect(readOnlyEffectRef(store)).rejects.toThrowWithMessage(
     Error,
     'expected one idempotency claim, found ["ref-one","ref-two"]',
   );

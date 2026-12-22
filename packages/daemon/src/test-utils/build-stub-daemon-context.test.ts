@@ -14,12 +14,12 @@ test('it holds no sessions', () => {
   expect(buildStubDaemonContext().collectSessions()).toStrictEqual([]);
 });
 
-test('it holds an empty fleet', () => {
-  expect(buildStubDaemonContext().readFleet()).resolves.toStrictEqual([]);
+test('it holds an empty fleet', async () => {
+  await expect(buildStubDaemonContext().readFleet()).resolves.toStrictEqual([]);
 });
 
-test('it loads claude as the last agent used', () => {
-  expect(buildStubDaemonContext().loadLastUsedAgent()).resolves.toBe('claude');
+test('it loads claude as the last agent used', async () => {
+  await expect(buildStubDaemonContext().loadLastUsedAgent()).resolves.toBe('claude');
 });
 
 test('it gives every principal access to no target', () => {
@@ -57,10 +57,10 @@ test('it holds a 64 KiB outbound queue', () => {
   expect(buildStubDaemonContext().queueBytes).toBe(65_536);
 });
 
-test('it resyncs a client by doing nothing', () => {
+test('it resyncs a client by doing nothing', async () => {
   const client = { sendOutput: () => {} };
 
-  expect(
+  await expect(
     buildStubDaemonContext().resyncClient(toSessionID('s-1'), client),
   ).resolves.toBeUndefined();
 });

@@ -45,11 +45,11 @@ test('it reads the token a command prints', async () => {
   expect(token).toBe('c'.repeat(32));
 });
 
-test('it rejects a token file it cannot read, with the daemon and the path', () => {
+test('it rejects a token file it cannot read, with the daemon and the path', async () => {
   const ctx = setupTest();
   const missing = join(ctx.directory, 'missing.token');
 
-  expect(
+  await expect(
     readRemoteDaemonToken(
       buildMockRemoteDaemon({ name: 'box', token: { kind: 'file', path: missing } }),
     ),
@@ -59,12 +59,12 @@ test('it rejects a token file it cannot read, with the daemon and the path', () 
   );
 });
 
-test('it rejects a token file that holds two lines, without either line in the message', () => {
+test('it rejects a token file that holds two lines, without either line in the message', async () => {
   const ctx = setupTest();
 
   writeFileSync(ctx.tokenFile, `${'a'.repeat(32)}\n${'b'.repeat(32)}\n`);
 
-  expect(
+  await expect(
     readRemoteDaemonToken(
       buildMockRemoteDaemon({ name: 'box', token: { kind: 'file', path: ctx.tokenFile } }),
     ),
@@ -74,12 +74,12 @@ test('it rejects a token file that holds two lines, without either line in the m
   );
 });
 
-test('it rejects an empty token file', () => {
+test('it rejects an empty token file', async () => {
   const ctx = setupTest();
 
   writeFileSync(ctx.tokenFile, '\n');
 
-  expect(
+  await expect(
     readRemoteDaemonToken(
       buildMockRemoteDaemon({ name: 'box', token: { kind: 'file', path: ctx.tokenFile } }),
     ),
@@ -89,8 +89,8 @@ test('it rejects an empty token file', () => {
   );
 });
 
-test('it rejects a command that exits non-zero, without its output in the message', () => {
-  expect(
+test('it rejects a command that exits non-zero, without its output in the message', async () => {
+  await expect(
     readRemoteDaemonToken(
       buildMockRemoteDaemon({
         name: 'box',
@@ -187,8 +187,8 @@ test('it reads the token of a command whose child keeps stderr open after it exi
   expect(token).toBe('token');
 });
 
-test('it rejects a command that a signal kills with its exit code', () => {
-  expect(
+test('it rejects a command that a signal kills with its exit code', async () => {
+  await expect(
     readRemoteDaemonToken(
       buildMockRemoteDaemon({
         name: 'box',
@@ -198,11 +198,11 @@ test('it rejects a command that a signal kills with its exit code', () => {
   ).rejects.toThrowWithMessage(Error, "daemon 'box': its token command sh exited 143");
 });
 
-test('it rejects a command that cannot start', () => {
+test('it rejects a command that cannot start', async () => {
   const ctx = setupTest();
   const helper = join(ctx.directory, 'no-such-helper');
 
-  expect(
+  await expect(
     readRemoteDaemonToken(
       buildMockRemoteDaemon({ name: 'box', token: { kind: 'command', argv: [helper] } }),
     ),

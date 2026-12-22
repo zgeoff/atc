@@ -78,7 +78,7 @@ test('it declares the capabilities it is told it lacks as missing', () => {
   });
 });
 
-test('it rejects an archive tar cannot unpack', () => {
+test('it rejects an archive tar cannot unpack', async () => {
   const ctx = setupTest();
 
   const transfer = createStubDirProvider().transferArchive(
@@ -86,25 +86,25 @@ test('it rejects an archive tar cannot unpack', () => {
     join(ctx.directory, 'ws'),
   );
 
-  expect(transfer).rejects.toThrowWithMessage(
+  await expect(transfer).rejects.toThrowWithMessage(
     Error,
     new RegExp(`^tar exited [1-9]\\d* unpacking into ${join(ctx.directory, 'ws')}: \\S`, 'u'),
   );
 });
 
-test('it refuses to suspend a host', () => {
+test('it refuses to suspend a host', async () => {
   const provider = createStubDirProvider();
 
-  expect(provider.suspendHost('h1')).rejects.toThrowWithMessage(
+  await expect(provider.suspendHost('h1')).rejects.toThrowWithMessage(
     Error,
     'the fixture-dir provider cannot suspend host h1',
   );
 });
 
-test('it refuses to destroy a host', () => {
+test('it refuses to destroy a host', async () => {
   const provider = createStubDirProvider();
 
-  expect(provider.destroyHost('h1')).rejects.toThrowWithMessage(
+  await expect(provider.destroyHost('h1')).rejects.toThrowWithMessage(
     Error,
     'the fixture-dir provider cannot destroy host h1',
   );

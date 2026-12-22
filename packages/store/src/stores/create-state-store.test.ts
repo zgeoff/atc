@@ -2230,7 +2230,7 @@ test('it ends a fresh database at the same fleet schema as a fully migrated old 
   expect(freshSchema).toStrictEqual(oldSchema);
 });
 
-test('it refuses a database that holds a fleet table but no migration ledger', () => {
+test('it refuses a database that holds a fleet table but no migration ledger', async () => {
   const temporaryDirectory = createTempDir('atc-store-');
   const dbPath = join(temporaryDirectory.path, 'state.db');
 
@@ -2244,7 +2244,7 @@ test('it refuses a database that holds a fleet table but no migration ledger', (
   db.run("INSERT INTO fleet (claude_id, name, cwd) VALUES ('c1', 'first', '/x')");
   db.close();
 
-  expect(createStateStore(dbPath, undefined, { syncs: 'never' })).rejects.toThrowWithMessage(
+  await expect(createStateStore(dbPath, undefined, { syncs: 'never' })).rejects.toThrowWithMessage(
     PreLadderDatabaseError,
     'the state database predates the migration ladder; start atc 4.15.0 against it once to migrate it, then start this release',
   );
@@ -5014,7 +5014,7 @@ test('it rejects a fleet write for a session whose ownership epoch moved on as s
 
   const fleet = await ctx.store.loadFleet();
 
-  expect(write).rejects.toMatchObject({
+  await expect(write).rejects.toMatchObject({
     name: 'StaleOwnershipError',
     sessionID: 's-1',
     ownerEpoch: 2,
@@ -5040,7 +5040,7 @@ test('it rejects a fleet write for a session another daemon owns as stale', asyn
 
   const write = ctx.store.writeFleet([buildMockFleetEntry({ sessionID: toSessionID('s-theirs') })]);
 
-  expect(write).rejects.toMatchObject({
+  await expect(write).rejects.toMatchObject({
     name: 'StaleOwnershipError',
     sessionID: 's-theirs',
     ownerDaemonID: 'd-other',
@@ -5062,7 +5062,9 @@ test('it rejects a fleet row update for a session whose ownership epoch moved on
   other.run("UPDATE session_owner SET owner_epoch = 2 WHERE session_id = 's-1'");
   other.close();
 
-  expect(ctx.store.updateFleetEntry(toSessionID('s-1'), { result: 'late' })).rejects.toMatchObject({
+  await expect(
+    ctx.store.updateFleetEntry(toSessionID('s-1'), { result: 'late' }),
+  ).rejects.toMatchObject({
     name: 'StaleOwnershipError',
     sessionID: 's-1',
     ownerEpoch: 2,
@@ -5905,7 +5907,7 @@ test('it refuses to read a workspace whose withheld variables are malformed', as
 
   writer.run('UPDATE workspace_materialization SET withheld_env = \'{"APP_GIT_TOKEN":true}\'');
 
-  expect(ctx.store.readMaterialization(toSessionID('s-ready'))).rejects.toThrowWithMessage(
+  await expect(ctx.store.readMaterialization(toSessionID('s-ready'))).rejects.toThrowWithMessage(
     Error,
     "the workspace of session 's-ready' holds a malformed list of withheld variables",
   );
@@ -6385,7 +6387,7 @@ test('it closes its connection when disposed', async () => {
 
   await ctx.store[Symbol.asyncDispose]();
 
-  expect(ctx.store.loadFleet()).rejects.toThrow();
+  await expect(ctx.store.loadFleet()).rejects.toThrow();
 });
 
 // SQLite removes the WAL side files only when the last handle on the
@@ -6406,8 +6408,7 @@ test('it stays closed when disposed after a stop', async () => {
   const disposed = ctx.store[Symbol.asyncDispose]();
 
   await expect(disposed).toResolve();
-
-  expect(ctx.store.loadFleet()).rejects.toThrow();
+  await expect(ctx.store.loadFleet()).rejects.toThrow();
 });
 
 test('it round-trips a published record', async () => {
@@ -6531,7 +6532,7 @@ test.each([[''], ['-wal'], ['-shm'], ['-journal']])(
 
     const fleet = await ctx.store.loadFleet();
 
-    expect(refused).rejects.toMatchObject({
+    await expect(refused).rejects.toMatchObject({
       code: 'bad_args',
       message: `${ctx.dbPath}${suffix} is the daemon's own database or one of its log files; back up to another path`,
     });
@@ -6545,7 +6546,7 @@ test('it refuses a backup into a folder that does not exist, naming the folder',
 
   const folder = join(ctx.directory, 'no-such-folder');
 
-  expect(ctx.store.writeBackup(join(folder, 'copy.db'))).rejects.toMatchObject({
+  await expect(ctx.store.writeBackup(join(folder, 'copy.db'))).rejects.toMatchObject({
     code: 'bad_args',
     message: `${folder} is not a folder; create it, or back up to a path in a folder that exists`,
   });
@@ -6558,7 +6559,7 @@ test('it refuses a backup onto its own database through a symlinked directory', 
 
   symlinkSync(ctx.directory, linked);
 
-  expect(ctx.store.writeBackup(join(linked, 'state.db'))).rejects.toMatchObject({
+  await expect(ctx.store.writeBackup(join(linked, 'state.db'))).rejects.toMatchObject({
     code: 'bad_args',
   });
 });
@@ -6575,7 +6576,7 @@ test('it refuses a backup onto the file its database path links to', async () =>
 
   registerTestCleanup(() => store.stop());
 
-  expect(store.writeBackup(`${realPath}-wal`)).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(store.writeBackup(`${realPath}-wal`)).rejects.toMatchObject({ code: 'bad_args' });
 });
 
 test('it removes its staging file when the backup cannot reach its path', async () => {
@@ -6585,7 +6586,8 @@ test('it removes its staging file when the backup cannot reach its path', async 
 
   mkdirSync(backupPath);
 
-  expect(ctx.store.writeBackup(backupPath)).rejects.toThrow();
+  await expect(ctx.store.writeBackup(backupPath)).rejects.toThrow();
+
   expect(readdirSync(ctx.directory).filter((name) => name.includes('.partial'))).toStrictEqual([]);
 });
 

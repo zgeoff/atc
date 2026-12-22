@@ -133,8 +133,9 @@ test('it reports the origin the server issues its tokens under', async () => {
 test('it stops the server and removes its home once the test finishes without a teardown', async () => {
   const setup = await setupMCPHTTP();
 
-  onTestFinished(() => {
-    expect(fetch(setup.url)).rejects.toThrow();
+  onTestFinished(async () => {
+    await expect(fetch(setup.url)).rejects.toThrow();
+
     expect(existsSync(setup.home)).toBeFalse();
   });
 });
@@ -144,6 +145,7 @@ test('it stops the server and removes its home once torn down', async () => {
 
   await setup.teardown();
 
-  expect(fetch(setup.url)).rejects.toThrow();
+  await expect(fetch(setup.url)).rejects.toThrow();
+
   expect(existsSync(setup.home)).toBeFalse();
 });

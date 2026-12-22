@@ -104,7 +104,7 @@ test('it refuses cleanup of a host made again under the recorded name', async ()
 
   const verified = verifyCleanupAuthority(ctx.broker, { name: 'atc-s1', id: created.id });
 
-  expect(verified).rejects.toMatchObject({
+  await expect(verified).rejects.toMatchObject({
     code: 'auth_runtime_mismatch',
     data: { hostName: 'atc-s1', recordedID: created.id, actualID: remade.id },
   });
@@ -126,7 +126,7 @@ test('it refuses cleanup by an identity whose patterns do not cover the recorded
 
   const verified = verifyCleanupAuthority(ctx.broker, { name: 'atc-s1', id: created.id });
 
-  expect(verified).rejects.toMatchObject({
+  await expect(verified).rejects.toMatchObject({
     code: 'auth_host_out_of_scope',
     data: { outside: ['atc-s1'] },
   });
@@ -148,7 +148,7 @@ test('it refuses cleanup by an identity that reaches every host', async () => {
 
   const verified = verifyCleanupAuthority(ctx.broker, { name: 'atc-s1', id: created.id });
 
-  expect(verified).rejects.toMatchObject({ code: 'auth_token_too_broad' });
+  await expect(verified).rejects.toMatchObject({ code: 'auth_token_too_broad' });
 });
 
 test('it refuses cleanup by an identity that cannot manage hosts', async () => {
@@ -165,7 +165,7 @@ test('it refuses cleanup by an identity that cannot manage hosts', async () => {
 
   const verified = verifyCleanupAuthority(ctx.broker, { name: 'atc-s1', id: created.id });
 
-  expect(verified).rejects.toMatchObject({ code: 'auth_token_scope' });
+  await expect(verified).rejects.toMatchObject({ code: 'auth_token_scope' });
 });
 
 test.each([
@@ -220,7 +220,7 @@ test.each([
 
     const verified = verifyCleanupAuthority(ctx.broker, { name: 'atc-s1', id: created.id });
 
-    expect(verified).rejects.toMatchObject({
+    await expect(verified).rejects.toMatchObject({
       code: 'auth_token_too_broad',
       data: { token: 'wide', hosts },
     });

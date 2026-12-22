@@ -381,7 +381,7 @@ test('it trusts no scratch folder for a local plan that holds none', async () =>
   expect(trustLocalScratch).not.toHaveBeenCalled();
 });
 
-test('it refuses the launch when the scratch folder cannot be trusted', () => {
+test('it refuses the launch when the scratch folder cannot be trusted', async () => {
   const adapter = buildMockAgentAdapter({
     id: 'claude',
     planSpawn: () => ({ bin: 'claude', args: [], scratch: '/srv/scratch/session' }),
@@ -408,7 +408,9 @@ test('it refuses the launch when the scratch folder cannot be trusted', () => {
     timer: createStepTimer(),
   });
 
-  expect(setup).rejects.toThrow(/could not trust the session's scratch folder .*config is locked/u);
+  await expect(setup).rejects.toThrow(
+    /could not trust the session's scratch folder .*config is locked/u,
+  );
 });
 
 test('it refuses to hand out an auth binder when the daemon binds no runtime auth', () => {

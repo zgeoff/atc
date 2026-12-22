@@ -18,7 +18,7 @@ test('it lets a scoped identity that may grant every bound secret activate the b
   expect(broker.calls).toStrictEqual(['verifyVersion', 'readIdentity']);
 });
 
-test('it refuses an outdated broker with its version refusal before it checks the token', () => {
+test('it refuses an outdated broker with its version refusal before it checks the token', async () => {
   const broker = buildStubCredentialBroker('atc-');
 
   broker.setOutdated(true);
@@ -32,11 +32,12 @@ test('it refuses an outdated broker with its version refusal before it checks th
 
   const refusal = verifyBrokerAuthority(broker, { hostNames: ['atc-s1'], secrets: ['glm'] });
 
-  expect(refusal).rejects.toMatchObject({ code: 'too_old', brokerCode: 'OUTDATED' });
+  await expect(refusal).rejects.toMatchObject({ code: 'too_old', brokerCode: 'OUTDATED' });
+
   expect(broker.calls).toStrictEqual(['verifyVersion', 'readIdentity']);
 });
 
-test('it refuses an identity below manage scope', () => {
+test('it refuses an identity below manage scope', async () => {
   const broker = buildStubCredentialBroker('atc-');
 
   broker.setIdentity({
@@ -48,11 +49,15 @@ test('it refuses an identity below manage scope', () => {
 
   const refusal = verifyBrokerAuthority(broker, { hostNames: ['atc-s1'], secrets: ['glm'] });
 
-  expect(refusal).rejects.toMatchObject({ code: 'auth_token_scope', data: { scope: 'exec' } });
+  await expect(refusal).rejects.toMatchObject({
+    code: 'auth_token_scope',
+    data: { scope: 'exec' },
+  });
+
   expect(broker.calls).toStrictEqual(['verifyVersion', 'readIdentity']);
 });
 
-test('it refuses an identity that reaches every host', () => {
+test('it refuses an identity that reaches every host', async () => {
   const broker = buildStubCredentialBroker('atc-');
 
   broker.setIdentity({
@@ -64,7 +69,11 @@ test('it refuses an identity that reaches every host', () => {
 
   const refusal = verifyBrokerAuthority(broker, { hostNames: ['atc-s1'], secrets: ['glm'] });
 
-  expect(refusal).rejects.toMatchObject({ code: 'auth_token_too_broad', data: { hosts: null } });
+  await expect(refusal).rejects.toMatchObject({
+    code: 'auth_token_too_broad',
+    data: { hosts: null },
+  });
+
   expect(broker.calls).toStrictEqual(['verifyVersion', 'readIdentity']);
 });
 
@@ -135,7 +144,7 @@ test.each([
   [['atc*'], ['atc*']],
 ])(
   'it refuses an identity whose patterns %p reach hosts outside the namespace',
-  (hosts, offending) => {
+  async (hosts, offending) => {
     const broker = buildStubCredentialBroker('atc-');
 
     broker.setIdentity({
@@ -147,7 +156,7 @@ test.each([
 
     const refusal = verifyBrokerAuthority(broker, { hostNames: ['atc-s1'], secrets: ['glm'] });
 
-    expect(refusal).rejects.toMatchObject({
+    await expect(refusal).rejects.toMatchObject({
       code: 'auth_token_too_broad',
       data: { token: 'wide', hosts, offending },
     });
@@ -171,7 +180,7 @@ test('it lets an identity whose literal host names sit inside the namespace acti
   expect(broker.calls).toStrictEqual(['verifyVersion', 'readIdentity']);
 });
 
-test('it rejects an empty namespace prefix as a broken invariant', () => {
+test('it rejects an empty namespace prefix as a broken invariant', async () => {
   const broker = buildStubCredentialBroker('');
 
   broker.setIdentity({
@@ -183,15 +192,15 @@ test('it rejects an empty namespace prefix as a broken invariant', () => {
 
   const refusal = verifyBrokerAuthority(broker, { hostNames: ['atc-s1'], secrets: ['glm'] });
 
-  expect(refusal).rejects.toThrowWithMessage(
+  await expect(refusal).rejects.toThrowWithMessage(
     Error,
     'the host name prefix of a runtime namespace must not be empty',
   );
 
-  expect(refusal).rejects.not.toBeInstanceOf(BrokerAuthorityError);
+  await expect(refusal).rejects.not.toBeInstanceOf(BrokerAuthorityError);
 });
 
-test('it refuses an identity whose patterns do not cover the host the call touches', () => {
+test('it refuses an identity whose patterns do not cover the host the call touches', async () => {
   const broker = buildStubCredentialBroker('atc-');
 
   broker.setIdentity({
@@ -203,7 +212,7 @@ test('it refuses an identity whose patterns do not cover the host the call touch
 
   const refusal = verifyBrokerAuthority(broker, { hostNames: ['atc-s1'], secrets: ['glm'] });
 
-  expect(refusal).rejects.toMatchObject({
+  await expect(refusal).rejects.toMatchObject({
     code: 'auth_host_out_of_scope',
     data: { outside: ['atc-s1'] },
   });
@@ -226,7 +235,7 @@ test('it checks the host names of the target namespace rather than a fixed prefi
   expect(broker.calls).toStrictEqual(['verifyVersion', 'readIdentity']);
 });
 
-test('it refuses when any one of the hosts the call touches is outside the patterns', () => {
+test('it refuses when any one of the hosts the call touches is outside the patterns', async () => {
   const broker = buildStubCredentialBroker('atc-');
 
   broker.setIdentity({
@@ -241,13 +250,13 @@ test('it refuses when any one of the hosts the call touches is outside the patte
     secrets: ['glm'],
   });
 
-  expect(refusal).rejects.toMatchObject({
+  await expect(refusal).rejects.toMatchObject({
     code: 'auth_host_out_of_scope',
     data: { outside: ['prod-db'] },
   });
 });
 
-test('it refuses an identity that may not grant every bound secret', () => {
+test('it refuses an identity that may not grant every bound secret', async () => {
   const broker = buildStubCredentialBroker('atc-');
 
   broker.setIdentity({
@@ -262,7 +271,7 @@ test('it refuses an identity that may not grant every bound secret', () => {
     secrets: ['glm', 'judge'],
   });
 
-  expect(refusal).rejects.toMatchObject({
+  await expect(refusal).rejects.toMatchObject({
     code: 'auth_secret_not_grantable',
     data: { missing: ['judge'] },
   });

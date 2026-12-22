@@ -222,7 +222,7 @@ test('it names the connector principal and the daemon when the daemon refuses a 
 
   onTestFinished(() => connection.caller.stop());
 
-  expect(
+  await expect(
     connection.caller.sendRequest('session.list', undefined, {
       id: 'phone-app',
       name: 'Phone app',
@@ -265,7 +265,7 @@ test.each([
 
   onTestFinished(() => connection.caller.stop());
 
-  expect(
+  await expect(
     connection.caller.sendRequest('session.list', undefined, row.principal),
   ).rejects.toMatchObject({ code: row.code, message: 'the daemon said no' });
 });

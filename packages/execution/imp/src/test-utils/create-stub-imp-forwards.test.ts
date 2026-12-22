@@ -179,7 +179,7 @@ test('it relays a guest connection again once it stops refusing relays', async (
 
   const run = await ctx.connectGuest();
 
-  expect(run.relay).resolves.toBeObject();
+  await expect(run.relay).resolves.toBeObject();
 });
 
 test('it throws away what a guest writes while it drops guest bytes, and counts them', async () => {

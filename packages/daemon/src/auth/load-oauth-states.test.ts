@@ -80,7 +80,7 @@ test('it refuses an outdated broker as an unavailable host before it lists any s
     }),
   );
 
-  expect(loaded).rejects.toMatchObject({
+  await expect(loaded).rejects.toMatchObject({
     code: 'host_unavailable',
     data: { provider: 'stub-remote', problem: 'outdated' },
   });
@@ -90,7 +90,7 @@ test('it refuses an outdated broker as an unavailable host before it lists any s
   expect(broker.calls).toStrictEqual(['verifyVersion']);
 });
 
-test("it ends an outdated broker's refusal with the broker's name and upgrade step", () => {
+test("it ends an outdated broker's refusal with the broker's name and upgrade step", async () => {
   const broker = {
     ...buildStubCredentialBroker(),
     describe: { name: 'harbor', upgrade: 'upgrade harbord to 4.0.0 or later' },
@@ -111,14 +111,14 @@ test("it ends an outdated broker's refusal with the broker's name and upgrade st
     }),
   );
 
-  expect(loaded).rejects.toMatchObject({
+  await expect(loaded).rejects.toMatchObject({
     code: 'host_unavailable',
     message:
       'the harbor broker refused a runtime auth call: the broker is older than the oldest this atc supports; upgrade harbord to 4.0.0 or later',
   });
 });
 
-test('it refuses a bound oauth secret that the broker does not hold', () => {
+test('it refuses a bound oauth secret that the broker does not hold', async () => {
   const broker = buildStubCredentialBroker();
 
   const loaded = loadOAuthStates(
@@ -134,10 +134,10 @@ test('it refuses a bound oauth secret that the broker does not hold', () => {
     }),
   );
 
-  expect(loaded).rejects.toMatchObject({ code: 'auth_secret_mismatch' });
+  await expect(loaded).rejects.toMatchObject({ code: 'auth_secret_mismatch' });
 });
 
-test('it refuses a bound oauth secret that the broker holds as another kind', () => {
+test('it refuses a bound oauth secret that the broker holds as another kind', async () => {
   const broker = buildStubCredentialBroker();
 
   broker.createSecret('codex-chatgpt', 'custom', [
@@ -157,10 +157,10 @@ test('it refuses a bound oauth secret that the broker holds as another kind', ()
     }),
   );
 
-  expect(loaded).rejects.toMatchObject({ code: 'auth_secret_mismatch' });
+  await expect(loaded).rejects.toMatchObject({ code: 'auth_secret_mismatch' });
 });
 
-test('it turns a call the broker fails into an unavailable host', () => {
+test('it turns a call the broker fails into an unavailable host', async () => {
   const broker = buildStubCredentialBroker();
 
   broker.setVersionFailures(1);
@@ -178,7 +178,7 @@ test('it turns a call the broker fails into an unavailable host', () => {
     }),
   );
 
-  expect(loaded).rejects.toMatchObject({
+  await expect(loaded).rejects.toMatchObject({
     code: 'host_unavailable',
     data: { provider: 'stub-remote', problem: 'unreachable' },
   });

@@ -58,8 +58,8 @@ test('it reads the binary again after a read that failed', async () => {
   expect(gunzipSync(archive)).toStrictEqual(Buffer.from(tar));
 });
 
-test('it rejects a read of a binary that does not exist', () => {
+test('it rejects a read of a binary that does not exist', async () => {
   const ctx = setupTest();
 
-  expect(readGuestATCArchive(join(ctx.directory, 'missing-atc'))).rejects.toThrow();
+  await expect(readGuestATCArchive(join(ctx.directory, 'missing-atc'))).rejects.toThrow();
 });

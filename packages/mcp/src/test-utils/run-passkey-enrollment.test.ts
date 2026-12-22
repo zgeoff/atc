@@ -66,7 +66,7 @@ test('it throws when the token does not reach the passkey prompt', async () => {
 
   const enrolling = runPasskeyEnrollment(ctx, 'atc-enroll-unknown', buildStubAuthenticator());
 
-  expect(enrolling).rejects.toThrowWithMessage(
+  await expect(enrolling).rejects.toThrowWithMessage(
     Error,
     'the enrollment token did not reach the passkey prompt: 400',
   );
@@ -82,5 +82,5 @@ test('it throws when the passkey does not enroll', async () => {
       buildStubAuthenticator().create(options, { origin: 'https://elsewhere.example' }),
   });
 
-  expect(enrolling).rejects.toThrowWithMessage(Error, /^the passkey did not enroll: 400 /u);
+  await expect(enrolling).rejects.toThrowWithMessage(Error, /^the passkey did not enroll: 400 /u);
 });

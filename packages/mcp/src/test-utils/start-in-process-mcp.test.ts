@@ -64,7 +64,7 @@ test('it rejects a request still unanswered when the server stops', async () => 
 
   await mcp.stop();
 
-  expect(listed).rejects.toThrowWithMessage(
+  await expect(listed).rejects.toThrowWithMessage(
     Error,
     'the MCP server closed before it answered request 2',
   );

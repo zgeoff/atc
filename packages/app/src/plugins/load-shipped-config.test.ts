@@ -115,7 +115,7 @@ test('it refuses a spawn without a target when an existing config holds invalid 
 
   const refused = daemon.client.sendRequest('session.spawn', { cwd: daemon.directory });
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'target_config_invalid',
     data: {
       problem: 'config_malformed',
@@ -153,7 +153,7 @@ test('it refuses a spawn on the local target when an existing config holds inval
     target: 'local',
   });
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'target_config_invalid',
     data: {
       problem: 'config_malformed',
@@ -188,7 +188,7 @@ test('it refuses a spawn without a target when the config path is a directory', 
 
   const refused = daemon.client.sendRequest('session.spawn', { cwd: daemon.directory });
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'target_config_invalid',
     data: {
       problem: 'config_unreadable',
@@ -226,7 +226,7 @@ test('it refuses a spawn on the local target when the config path is a directory
     target: 'local',
   });
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'target_config_invalid',
     data: {
       problem: 'config_unreadable',
@@ -266,7 +266,7 @@ test.each([
 
   const refused = daemon.client.sendRequest('session.spawn', { cwd: daemon.directory });
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'target_config_invalid',
     data: {
       problem: 'config_malformed',
@@ -309,7 +309,7 @@ test.each([
     target: 'local',
   });
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'target_config_invalid',
     data: {
       problem: 'config_malformed',
@@ -346,7 +346,7 @@ test('it refuses a spawn without a target when a config file sets agents beside 
 
   await untargeted.catch(() => null);
 
-  expect(untargeted).rejects.toMatchObject({
+  await expect(untargeted).rejects.toMatchObject({
     code: 'target_config_invalid',
     data: {
       problem: 'config_malformed',
@@ -386,7 +386,7 @@ test('it refuses a spawn on the local target when a config file sets agents besi
 
   await local.catch(() => null);
 
-  expect(local).rejects.toMatchObject({
+  await expect(local).rejects.toMatchObject({
     code: 'target_config_invalid',
     data: {
       problem: 'config_malformed',
@@ -437,7 +437,7 @@ test('it refuses input to a restored local session without running a turn when t
 
   const input = daemon.client.sendRequest('session.input', { session: 's-old', data: 'go\r' });
 
-  expect(input).rejects.toMatchObject({
+  await expect(input).rejects.toMatchObject({
     code: 'target_config_invalid',
     data: {
       problem: 'config_malformed',
@@ -510,7 +510,7 @@ test('it lists no sessions and keeps answering when the config holds invalid JSO
     },
   });
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
+  await expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
 });
 
 test('it spawns a session without a target on the local target when no config exists', async () => {
@@ -592,7 +592,7 @@ test('it refuses a spawn of an agent missing from this host with the config prob
     agent: 'codex',
   });
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'target_config_invalid',
     data: {
       problem: 'config_malformed',
@@ -636,7 +636,7 @@ test('it refuses a spawn of an agent missing from this host as not installed whe
     agent: 'codex',
   });
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'unsupported',
     message: "agent 'codex' is registered but not installed on this host",
   });
@@ -679,7 +679,7 @@ test.each([
 
   const refusal = daemon.client.sendRequest('session.spawn', { ...params, cwd: daemon.directory });
 
-  expect(refusal).rejects.toMatchObject({
+  await expect(refusal).rejects.toMatchObject({
     code: 'target_config_invalid',
     message: expect.not.toInclude('sk_fixture_NOT_A_SECRET_1234'),
     data: expect.toSatisfy(

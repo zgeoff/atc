@@ -24,11 +24,11 @@ test('it reads no names under a folder that is not there', async () => {
   expect(names).toStrictEqual([]);
 });
 
-test('it rejects a path that is a file', () => {
+test('it rejects a path that is a file', async () => {
   const temporaryDirectory = createTempDir('atc-subdir-names-');
   const file = join(temporaryDirectory.path, 'status.json');
 
   writeFileSync(file, '{}');
 
-  expect(readSubdirNames(file)).rejects.toThrow();
+  await expect(readSubdirNames(file)).rejects.toThrow();
 });

@@ -31,7 +31,7 @@ test('it opens a live-terminal channel that reads only what its viewer may read'
     channel.stop();
   });
 
-  expect(channel.procedures.session.get({ session: sessionID })).rejects.toMatchObject({
+  await expect(channel.procedures.session.get({ session: sessionID })).rejects.toMatchObject({
     code: 'no_such_session',
   });
 });
@@ -63,7 +63,7 @@ test("it opens the owner's live-terminal channel when the viewer gives no princi
     channel.stop();
   });
 
-  expect(channel.procedures.session.get({ session: sessionID })).resolves.toMatchObject({
+  await expect(channel.procedures.session.get({ session: sessionID })).resolves.toMatchObject({
     session: { name: 'on-local' },
   });
 });

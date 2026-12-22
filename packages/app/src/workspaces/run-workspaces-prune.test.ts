@@ -181,7 +181,7 @@ test('it answers a forget on a host-destroying target with a token and destroys 
 
   expect(provider.destroyed).toBeEmpty();
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [expect.objectContaining({ id })],
   });
 });
@@ -226,8 +226,9 @@ test('it destroys the host and forgets the session when the forget carries its t
   });
 
   expect<readonly unknown[]>(provider.destroyed).toStrictEqual([id]);
-  expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
-  expect(daemon.client.sendRequest('fleet.list')).resolves.toStrictEqual({ fleet: [] });
+
+  await expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
+  await expect(daemon.client.sendRequest('fleet.list')).resolves.toStrictEqual({ fleet: [] });
 });
 
 test('it refuses a forget with internal and keeps the session when the host destroy fails', async () => {
@@ -263,9 +264,9 @@ test('it refuses a forget with internal and keeps the session when the host dest
     confirmToken: offered['confirmToken'],
   });
 
-  expect(failed).rejects.toMatchObject({ code: 'internal' });
+  await expect(failed).rejects.toMatchObject({ code: 'internal' });
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [expect.objectContaining({ id })],
   });
 });
@@ -312,9 +313,9 @@ test('it refuses a confirm token a forget already took', async () => {
     confirmToken: offered['confirmToken'],
   });
 
-  expect(failed).rejects.toMatchObject({ code: 'internal' });
+  await expect(failed).rejects.toMatchObject({ code: 'internal' });
 
-  expect(retried).rejects.toMatchObject({
+  await expect(retried).rejects.toMatchObject({
     code: 'confirm_token_invalid',
     data: { reason: 'used' },
   });
@@ -356,7 +357,7 @@ test('it refuses a confirm token past its lifetime', async () => {
     confirmToken: offered['confirmToken'],
   });
 
-  expect(late).rejects.toMatchObject({
+  await expect(late).rejects.toMatchObject({
     code: 'confirm_token_invalid',
     data: { reason: 'expired' },
   });
@@ -444,7 +445,7 @@ test('it refuses a confirm token handed out for another session', async () => {
     confirmToken: offered['confirmToken'],
   });
 
-  expect(crossed).rejects.toMatchObject({
+  await expect(crossed).rejects.toMatchObject({
     code: 'confirm_token_invalid',
     data: { reason: 'unknown' },
   });
@@ -479,7 +480,7 @@ test('it forgets a session on the local target at once without a token', async (
     workspace: { outcome: 'none' },
   });
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
+  await expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
 });
 
 test('it refuses a forget of a session the daemon does not hold', async () => {
@@ -495,7 +496,7 @@ test('it refuses a forget of a session the daemon does not hold', async () => {
     }),
   });
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.forget', { session: 'no-such-session' }),
   ).rejects.toMatchObject({ code: 'no_such_session' });
 });
@@ -531,9 +532,9 @@ test('it refuses a forget that refuses a pinned session when a pin lands after t
     refuseLive: true,
   });
 
-  expect(refused).rejects.toMatchObject({ code: 'session_pinned', data: { session: id } });
+  await expect(refused).rejects.toMatchObject({ code: 'session_pinned', data: { session: id } });
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [expect.objectContaining({ id, pinned: true })],
   });
 });
@@ -575,9 +576,9 @@ test('it refuses a forget that refuses a pinned session of a sub-session of a pi
     refusePinned: true,
   });
 
-  expect(refused).rejects.toMatchObject({ code: 'session_pinned' });
+  await expect(refused).rejects.toMatchObject({ code: 'session_pinned' });
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [expect.objectContaining({ id: parent }), expect.objectContaining({ id: child })],
   });
 });
@@ -629,7 +630,7 @@ test('it forgets a sub-session of a pinned session when its parent asks and keep
     workspace: { outcome: 'none' },
   });
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [expect.objectContaining({ id: parent, pinned: true })],
   });
 });
@@ -683,7 +684,7 @@ test('it refuses a forget of a sub-session of a pinned session that another sess
     refuseLive: true,
   });
 
-  expect(refused).rejects.toMatchObject({ code: 'session_pinned', data: { session: child } });
+  await expect(refused).rejects.toMatchObject({ code: 'session_pinned', data: { session: child } });
 
   const listed = await daemon.client.sendRequest('session.list');
 
@@ -731,7 +732,7 @@ test('it refuses a forget by its parent of a sub-session pinned on its own', asy
     refuseLive: true,
   });
 
-  expect(refused).rejects.toMatchObject({ code: 'session_pinned', data: { session: child } });
+  await expect(refused).rejects.toMatchObject({ code: 'session_pinned', data: { session: child } });
 
   const listed = await daemon.client.sendRequest('session.list');
 
@@ -870,7 +871,7 @@ test('it forgets a detached sub-session of a pinned session and keeps the former
     workspace: { outcome: 'none' },
   });
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [expect.objectContaining({ id: parent, pinned: true })],
   });
 });
@@ -906,9 +907,9 @@ test('it refuses an update whose parent is not null and leaves the sub-session u
   const child = getRecord(spawnedChild, 'session')['id'];
   const refused = daemon.client.sendRequest('session.update', { session: child, parent });
 
-  expect(refused).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(refused).rejects.toMatchObject({ code: 'bad_args' });
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [
       expect.objectContaining({ id: parent }),
       expect.objectContaining({ id: child, parent }),
@@ -943,9 +944,9 @@ test('it refuses a forget that refuses a live session when the session is live',
     refuseLive: true,
   });
 
-  expect(refused).rejects.toMatchObject({ code: 'session_live', data: { session: id } });
+  await expect(refused).rejects.toMatchObject({ code: 'session_live', data: { session: id } });
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [expect.objectContaining({ id, alive: true })],
   });
 });
@@ -985,7 +986,7 @@ test('it forgets a dead unpinned session when the forget refuses pinned and live
     workspace: { outcome: 'none' },
   });
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
+  await expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
 });
 
 test('it refuses a pinned session on a host-destroying target before it hands out a token', async () => {
@@ -1016,7 +1017,7 @@ test('it refuses a pinned session on a host-destroying target before it hands ou
 
   const refused = daemon.client.sendRequest('session.forget', { session: id, refusePinned: true });
 
-  expect(refused).rejects.toMatchObject({ code: 'session_pinned' });
+  await expect(refused).rejects.toMatchObject({ code: 'session_pinned' });
 });
 
 test('it keeps a headless run going when the forget of its session fails to destroy the host', async () => {
@@ -1067,7 +1068,7 @@ test('it keeps a headless run going when the forget of its session fails to dest
     confirmToken: offered['confirmToken'],
   });
 
-  expect(forgotten).rejects.toMatchObject({ code: 'internal' });
+  await expect(forgotten).rejects.toMatchObject({ code: 'internal' });
 
   expect<readonly unknown[]>(
     headless.turns.map((turn) => ({ request: turn.request, killed: turn.isKilled() })),
@@ -1084,7 +1085,7 @@ test('it keeps a headless run going when the forget of its session fails to dest
     },
   ]);
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [{ id, mode: 'headless' }],
   });
 });
@@ -1118,7 +1119,7 @@ test('it refuses a principal forget without a token of a session on a target it 
 
   const refused = daemon.client.sendRequest('session.forget', { session: id }, 'outsider');
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     name: 'AtcError',
     code: 'no_such_session',
     message: `no session '${id}'`,
@@ -1127,7 +1128,7 @@ test('it refuses a principal forget without a token of a session on a target it 
 
   expect(provider.destroyed).toBeEmpty();
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [expect.objectContaining({ id })],
   });
 });
@@ -1155,7 +1156,7 @@ test('it refuses a principal forget without a token of a session that does not e
     'outsider',
   );
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     name: 'AtcError',
     code: 'no_such_session',
     message: "no session 'no-such-session'",
@@ -1198,7 +1199,7 @@ test('it refuses a principal forget with the owner token of a session on a targe
     'outsider',
   );
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     name: 'AtcError',
     code: 'no_such_session',
     message: `no session '${id}'`,
@@ -1207,7 +1208,7 @@ test('it refuses a principal forget with the owner token of a session on a targe
 
   expect(provider.destroyed).toBeEmpty();
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [expect.objectContaining({ id })],
   });
 });
@@ -1247,7 +1248,7 @@ test('it refuses a principal forget with the owner token of a session that does 
     'outsider',
   );
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     name: 'AtcError',
     code: 'no_such_session',
     message: "no session 'no-such-session'",
@@ -1297,7 +1298,8 @@ test('it destroys the host when a principal that may use its target forgets with
   });
 
   expect<readonly unknown[]>(provider.destroyed).toStrictEqual([id]);
-  expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
+
+  await expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
 });
 
 // A git command a test runs in a workspace the daemon clones passes an identity, since the clone holds none under the test home.

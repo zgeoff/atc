@@ -41,7 +41,7 @@ test('it rejects a spawn the server refuses', async () => {
 
   const mcp = await startMCPStdio({ home: ctx.home });
 
-  expect(mcp.spawnSession({ cwd: ctx.home, agent: 'gemini' })).rejects.toThrowWithMessage(
+  await expect(mcp.spawnSession({ cwd: ctx.home, agent: 'gemini' })).rejects.toThrowWithMessage(
     TypeError,
     /^spawn returned no session id: unsupported: no adapter for agent 'gemini'/u,
   );
@@ -66,5 +66,9 @@ test('it rejects a request still pending when the server stops', async () => {
   const held = mcp.sendToolCall('atc_events_read', { waitMs: 4000 });
 
   void mcp.stop();
-  expect(held).rejects.toThrowWithMessage(Error, /^atc mcp stopped answering before request 2$/u);
+
+  await expect(held).rejects.toThrowWithMessage(
+    Error,
+    /^atc mcp stopped answering before request 2$/u,
+  );
 });

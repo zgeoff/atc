@@ -138,7 +138,7 @@ test.each([
 
     await spawned.catch(() => null);
 
-    expect(spawned).rejects.toMatchObject({
+    await expect(spawned).rejects.toMatchObject({
       code: 'auth_target_unsupported',
       data: { agent: 'glm', target: 'local' },
     });
@@ -180,7 +180,7 @@ test('it answers a spawn under a parent the daemon does not hold with no_such_se
     ctx.daemon,
   );
 
-  expect(spawned).rejects.toMatchObject({
+  await expect(spawned).rejects.toMatchObject({
     code: 'no_such_session',
     message: "no session 's-ghost'",
   });

@@ -147,7 +147,7 @@ test("it keeps the daemon's listings in a cache file of its own beside the local
   expect(caches.get(boxFile)?.readListing('github', 1)).toStrictEqual(listing);
 });
 
-test('it boots the remote daemon with the build the invocation reads', () => {
+test('it boots the remote daemon with the build the invocation reads', async () => {
   const temporaryDirectory = createTempDir('atc-remote-host-');
   const tokenFile = join(temporaryDirectory.path, 'box.token');
 
@@ -174,7 +174,7 @@ test('it boots the remote daemon with the build the invocation reads', () => {
     buildStubListingCache,
   );
 
-  expect(host.daemons[0]?.bootDaemon()).rejects.toThrow(
+  await expect(host.daemons[0]?.bootDaemon()).rejects.toThrow(
     `The daemon answered: atc/remote-host-test speaks protocol v${PROTOCOL_V}`,
   );
 });
@@ -948,7 +948,8 @@ test('it refuses a label that differs from the option and sends nothing', async 
     label: 'Yes',
   });
 
-  expect(chosen).rejects.toMatchObject({ code: 'menu_label_mismatch' });
+  await expect(chosen).rejects.toMatchObject({ code: 'menu_label_mismatch' });
+
   expect(ctx.claude.log).toStrictEqual([]);
 });
 
@@ -972,7 +973,8 @@ test('it refuses an option the menu does not have and sends nothing', async () =
     label: 'No',
   });
 
-  expect(chosen).rejects.toMatchObject({ code: 'menu_label_mismatch' });
+  await expect(chosen).rejects.toMatchObject({ code: 'menu_label_mismatch' });
+
   expect(ctx.claude.log).toStrictEqual([]);
 });
 
@@ -1011,7 +1013,8 @@ test('it refuses a choice on a menu that changed since the read and sends nothin
     label: 'Yes',
   });
 
-  expect(chosen).rejects.toMatchObject({ code: 'menu_changed' });
+  await expect(chosen).rejects.toMatchObject({ code: 'menu_changed' });
+
   expect(ctx.claude.log).toStrictEqual([]);
 });
 
@@ -1066,7 +1069,8 @@ test('it refuses Escape on a menu that changed since the read and sends nothing'
     key: 'escape',
   });
 
-  expect(chosen).rejects.toMatchObject({ code: 'menu_changed' });
+  await expect(chosen).rejects.toMatchObject({ code: 'menu_changed' });
+
   expect(ctx.claude.log).toStrictEqual([]);
 });
 
@@ -1123,7 +1127,8 @@ test('it refuses a choice of the option under the cursor once the session exits 
 
   ctx.claude.exit();
 
-  expect(chosen).rejects.toMatchObject({ code: 'session_dead' });
+  await expect(chosen).rejects.toMatchObject({ code: 'session_dead' });
+
   expect(ctx.claude.log).toStrictEqual([]);
 });
 
@@ -1154,7 +1159,8 @@ test('it refuses Escape once the session exits during the quiet wait', async () 
 
   ctx.claude.exit();
 
-  expect(chosen).rejects.toMatchObject({ code: 'session_dead' });
+  await expect(chosen).rejects.toMatchObject({ code: 'session_dead' });
+
   expect(ctx.claude.log).toStrictEqual([]);
 });
 

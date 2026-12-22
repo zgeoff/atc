@@ -35,11 +35,11 @@ function setupTest() {
   };
 }
 
-test('it refuses a read procedure to a caller without the read scope', () => {
+test('it refuses a read procedure to a caller without the read scope', async () => {
   const caller = buildStubFleetCaller();
   const ctx = setupTest();
 
-  expect(ctx.asGateway(caller, ['message']).session.list({})).rejects.toMatchObject({
+  await expect(ctx.asGateway(caller, ['message']).session.list({})).rejects.toMatchObject({
     code: 'insufficient_scope',
     data: { required: ['read'] },
   });
@@ -47,7 +47,7 @@ test('it refuses a read procedure to a caller without the read scope', () => {
   expect(caller.requests).toStrictEqual([]);
 });
 
-test('it refuses a message procedure to a caller without the message scope', () => {
+test('it refuses a message procedure to a caller without the message scope', async () => {
   const caller = buildStubFleetCaller();
   const ctx = setupTest();
 
@@ -57,7 +57,7 @@ test('it refuses a message procedure to a caller without the message scope', () 
     idempotencyKey: 'job-1',
   });
 
-  expect(call).rejects.toMatchObject({
+  await expect(call).rejects.toMatchObject({
     code: 'insufficient_scope',
     data: { required: ['message'] },
   });
@@ -65,7 +65,7 @@ test('it refuses a message procedure to a caller without the message scope', () 
   expect(caller.requests).toStrictEqual([]);
 });
 
-test('it refuses a spawn procedure to a caller without the spawn scope', () => {
+test('it refuses a spawn procedure to a caller without the spawn scope', async () => {
   const caller = buildStubFleetCaller();
   const ctx = setupTest();
 
@@ -73,7 +73,7 @@ test('it refuses a spawn procedure to a caller without the spawn scope', () => {
     .asGateway(caller, ['read', 'message', 'kill'])
     .session.spawn({ cwd: '/work', idempotencyKey: 'job-1' });
 
-  expect(call).rejects.toMatchObject({
+  await expect(call).rejects.toMatchObject({
     code: 'insufficient_scope',
     data: { required: ['spawn'] },
   });
@@ -81,7 +81,7 @@ test('it refuses a spawn procedure to a caller without the spawn scope', () => {
   expect(caller.requests).toStrictEqual([]);
 });
 
-test('it refuses a kill procedure to a caller without the kill scope', () => {
+test('it refuses a kill procedure to a caller without the kill scope', async () => {
   const caller = buildStubFleetCaller();
   const ctx = setupTest();
 
@@ -89,7 +89,7 @@ test('it refuses a kill procedure to a caller without the kill scope', () => {
     .asGateway(caller, ['read', 'message', 'spawn'])
     .session.kill({ session: 'a.b.s1' });
 
-  expect(call).rejects.toMatchObject({
+  await expect(call).rejects.toMatchObject({
     code: 'insufficient_scope',
     data: { required: ['kill'] },
   });
@@ -97,12 +97,12 @@ test('it refuses a kill procedure to a caller without the kill scope', () => {
   expect(caller.requests).toStrictEqual([]);
 });
 
-test('it refuses a menu read to a caller with only the read scope', () => {
+test('it refuses a menu read to a caller with only the read scope', async () => {
   const caller = buildStubFleetCaller();
   const ctx = setupTest();
   const call = ctx.asGateway(caller, ['read']).session.menu({ session: 'a.b.s1' });
 
-  expect(call).rejects.toMatchObject({
+  await expect(call).rejects.toMatchObject({
     code: 'insufficient_scope',
     data: { required: ['spawn'] },
   });
@@ -129,11 +129,11 @@ test('it answers a note read for a caller with the read scope alone', async () =
   expect(answer).toStrictEqual(note);
 });
 
-test('it refuses a note read to a caller without the read scope', () => {
+test('it refuses a note read to a caller without the read scope', async () => {
   const caller = buildStubFleetCaller();
   const ctx = setupTest();
 
-  expect(
+  await expect(
     ctx.asGateway(caller, ['message', 'spawn']).note.get({ note: 'a.b.n1' }),
   ).rejects.toMatchObject({
     code: 'insufficient_scope',
@@ -143,12 +143,12 @@ test('it refuses a note read to a caller without the read scope', () => {
   expect(caller.requests).toStrictEqual([]);
 });
 
-test('it refuses an owner-only procedure to a caller with a principal', () => {
+test('it refuses an owner-only procedure to a caller with a principal', async () => {
   const caller = buildStubFleetCaller();
   const ctx = setupTest();
   const call = ctx.asGateway(caller, ctx.all).session.auth.rebind({ session: 'a.b.s1' });
 
-  expect(call).rejects.toMatchObject({
+  await expect(call).rejects.toMatchObject({
     code: 'unauthorized',
     message: "session.auth.rebind is open to the daemon's owner only",
   });
@@ -165,7 +165,7 @@ test('it sends an owner-only procedure for a caller with no principal', async ()
   expect(answer).toStrictEqual({ revision: 2, restartPending: [] });
 });
 
-test('it refuses a spawn that grants an atcAccess scope the caller lacks', () => {
+test('it refuses a spawn that grants an atcAccess scope the caller lacks', async () => {
   const caller = buildStubFleetCaller();
   const ctx = setupTest();
 
@@ -175,7 +175,7 @@ test('it refuses a spawn that grants an atcAccess scope the caller lacks', () =>
     idempotencyKey: 'job-1',
   });
 
-  expect(call).rejects.toMatchObject({
+  await expect(call).rejects.toMatchObject({
     code: 'insufficient_scope',
     data: { required: ['kill', 'message'] },
   });
@@ -183,7 +183,7 @@ test('it refuses a spawn that grants an atcAccess scope the caller lacks', () =>
   expect(caller.requests).toStrictEqual([]);
 });
 
-test('it refuses a spawn that names an unheld atcAccess scope twice as insufficient_scope', () => {
+test('it refuses a spawn that names an unheld atcAccess scope twice as insufficient_scope', async () => {
   const caller = buildStubFleetCaller();
   const ctx = setupTest();
 
@@ -193,7 +193,7 @@ test('it refuses a spawn that names an unheld atcAccess scope twice as insuffici
     idempotencyKey: 'job-1',
   });
 
-  expect(call).rejects.toMatchObject({
+  await expect(call).rejects.toMatchObject({
     code: 'insufficient_scope',
     data: { required: ['kill', 'kill'] },
   });
@@ -341,7 +341,7 @@ test('it sends the caller a null principal as no principal', async () => {
   expect(caller.requests).toStrictEqual([{ method: 'session.ack', params: { session: 's1' } }]);
 });
 
-test('it refuses an input its schema rejects as bad_args and sends nothing', () => {
+test('it refuses an input its schema rejects as bad_args and sends nothing', async () => {
   const caller = buildStubFleetCaller();
   const ctx = setupTest();
 
@@ -349,15 +349,18 @@ test('it refuses an input its schema rejects as bad_args and sends nothing', () 
     .asGateway(caller, ctx.all)
     .session.message({ session: 'a.b.s1', text: '', idempotencyKey: 'job-1' });
 
-  expect(call).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(call).rejects.toMatchObject({ code: 'bad_args' });
+
   expect(caller.requests).toStrictEqual([]);
 });
 
-test('it turns an answer that fails its output check into internal', () => {
+test('it turns an answer that fails its output check into internal', async () => {
   const caller = buildStubFleetCaller({ answer: () => ({ stopped: 'yes' }) });
   const ctx = setupTest();
 
-  expect(ctx.asGateway(caller, ctx.all).session.kill({ session: 'a.b.s1' })).rejects.toMatchObject({
+  await expect(
+    ctx.asGateway(caller, ctx.all).session.kill({ session: 'a.b.s1' }),
+  ).rejects.toMatchObject({
     code: 'internal',
   });
 });
@@ -407,7 +410,7 @@ test('it checks a local answer against the local contract, which has no daemons 
   expect([local.status, gateway.status]).toStrictEqual(['fulfilled', 'rejected']);
 });
 
-test('it keeps the code, message and data of an AtcError from the caller', () => {
+test('it keeps the code, message and data of an AtcError from the caller', async () => {
   const caller = buildStubFleetCaller({
     answer: () => {
       throw new AtcError('no_such_session', "no session 's9'", { session: 's9' });
@@ -417,14 +420,14 @@ test('it keeps the code, message and data of an AtcError from the caller', () =>
   const ctx = setupTest();
   const call = ctx.asGateway(caller, ctx.all).session.ack({ session: 'a.b.s9' });
 
-  expect(call).rejects.toMatchObject({
+  await expect(call).rejects.toMatchObject({
     code: 'no_such_session',
     message: "no session 's9'",
     data: { session: 's9' },
   });
 });
 
-test('it keeps the code, message and data of a gateway error that is no AtcError', () => {
+test('it keeps the code, message and data of a gateway error that is no AtcError', async () => {
   const caller = buildStubFleetCaller({
     answer: () => {
       throw Object.assign(new Error('daemon build-box is down'), {
@@ -437,14 +440,14 @@ test('it keeps the code, message and data of a gateway error that is no AtcError
   const ctx = setupTest();
   const call = ctx.asGateway(caller, ctx.all).session.ack({ session: 'a.b.s9' });
 
-  expect(call).rejects.toMatchObject({
+  await expect(call).rejects.toMatchObject({
     code: 'daemon_unavailable',
     message: 'daemon build-box is down',
     data: { reason: 'daemon_changed' },
   });
 });
 
-test('it keeps an error code outside the fleet error map', () => {
+test('it keeps an error code outside the fleet error map', async () => {
   const caller = buildStubFleetCaller({
     answer: () => {
       throw Object.assign(new Error('the connection dropped'), {
@@ -457,14 +460,14 @@ test('it keeps an error code outside the fleet error map', () => {
   const ctx = setupTest();
   const call = ctx.asGateway(caller, ctx.all).session.ack({ session: 'a.b.s9' });
 
-  expect(call).rejects.toMatchObject({
+  await expect(call).rejects.toMatchObject({
     code: 'mystery_failure',
     message: 'the connection dropped',
     data: { retryAfterMs: 500 },
   });
 });
 
-test('it turns an error with no code into internal', () => {
+test('it turns an error with no code into internal', async () => {
   const caller = buildStubFleetCaller({
     answer: () => {
       throw new Error('boom');
@@ -474,10 +477,10 @@ test('it turns an error with no code into internal', () => {
   const ctx = setupTest();
   const call = ctx.asGateway(caller, ctx.all).session.ack({ session: 'a.b.s9' });
 
-  expect(call).rejects.toMatchObject({ code: 'internal', message: 'boom' });
+  await expect(call).rejects.toMatchObject({ code: 'internal', message: 'boom' });
 });
 
-test('it keeps the code, message and data of a plain object the caller throws', () => {
+test('it keeps the code, message and data of a plain object the caller throws', async () => {
   const caller = buildStubFleetCaller({
     answer: () => {
       // oxlint-disable-next-line eslint/no-throw-literal, typescript/only-throw-error -- a client may reject with a plain object
@@ -488,14 +491,14 @@ test('it keeps the code, message and data of a plain object the caller throws', 
   const ctx = setupTest();
   const call = ctx.asGateway(caller, ctx.all).session.ack({ session: 'a.b.s9' });
 
-  expect(call).rejects.toMatchObject({
+  await expect(call).rejects.toMatchObject({
     code: 'no_such_session',
     message: 'no session s9',
     data: { session: 's9' },
   });
 });
 
-test('it keeps data that is no object on an error the caller throws', () => {
+test('it keeps data that is no object on an error the caller throws', async () => {
   const caller = buildStubFleetCaller({
     answer: () => {
       throw Object.assign(new Error('the proxy refused'), {
@@ -508,10 +511,10 @@ test('it keeps data that is no object on an error the caller throws', () => {
   const ctx = setupTest();
   const call = ctx.asGateway(caller, ctx.all).session.ack({ session: 'a.b.s9' });
 
-  expect(call).rejects.toMatchObject({ code: 'connection_lost', data: 'proxy detail' });
+  await expect(call).rejects.toMatchObject({ code: 'connection_lost', data: 'proxy detail' });
 });
 
-test('it keeps a BAD_REQUEST error that the caller throws with its message and data', () => {
+test('it keeps a BAD_REQUEST error that the caller throws with its message and data', async () => {
   const caller = buildStubFleetCaller({
     answer: () => {
       throw new ORPCError('BAD_REQUEST', {
@@ -529,14 +532,14 @@ test('it keeps a BAD_REQUEST error that the caller throws with its message and d
   const ctx = setupTest();
   const call = ctx.asGateway(caller, ctx.all).session.ack({ session: 'a.b.s9' });
 
-  expect(call).rejects.toMatchObject({
+  await expect(call).rejects.toMatchObject({
     code: 'BAD_REQUEST',
     message: 'the daemon refused the params',
     data: { field: 'cwd' },
   });
 });
 
-test('it turns a plain object with no code into internal with its message', () => {
+test('it turns a plain object with no code into internal with its message', async () => {
   const caller = buildStubFleetCaller({
     answer: () => {
       // oxlint-disable-next-line eslint/no-throw-literal, typescript/only-throw-error -- a client may reject with a plain object
@@ -547,18 +550,18 @@ test('it turns a plain object with no code into internal with its message', () =
   const ctx = setupTest();
   const call = ctx.asGateway(caller, ctx.all).session.ack({ session: 'a.b.s9' });
 
-  expect(call).rejects.toMatchObject({ code: 'internal', message: 'the socket closed' });
+  await expect(call).rejects.toMatchObject({ code: 'internal', message: 'the socket closed' });
 });
 
-test('it refuses a caller without a scope with an error the procedure declares', () => {
+test('it refuses a caller without a scope with an error the procedure declares', async () => {
   const caller = buildStubFleetCaller();
   const ctx = setupTest();
   const call = ctx.asGateway(caller, ['message']).dirs.list({});
 
-  expect(call).rejects.toMatchObject({ code: 'insufficient_scope', defined: true });
+  await expect(call).rejects.toMatchObject({ code: 'insufficient_scope', defined: true });
 });
 
-test('it returns an error code of the fleet map from the caller as a declared error', () => {
+test('it returns an error code of the fleet map from the caller as a declared error', async () => {
   const caller = buildStubFleetCaller({
     answer: () => {
       throw new AtcError('no_such_session', 'no session s9');
@@ -568,10 +571,10 @@ test('it returns an error code of the fleet map from the caller as a declared er
   const ctx = setupTest();
   const call = ctx.asGateway(caller, ctx.all).session.ack({ session: 'a.b.s9' });
 
-  expect(call).rejects.toMatchObject({ code: 'no_such_session', defined: true });
+  await expect(call).rejects.toMatchObject({ code: 'no_such_session', defined: true });
 });
 
-test('it returns an error code outside the fleet map as an undeclared error', () => {
+test('it returns an error code outside the fleet map as an undeclared error', async () => {
   const caller = buildStubFleetCaller({
     answer: () => {
       throw Object.assign(new Error('timed out'), { code: 'mystery_failure' });
@@ -581,7 +584,7 @@ test('it returns an error code outside the fleet map as an undeclared error', ()
   const ctx = setupTest();
   const call = ctx.asGateway(caller, ctx.all).session.ack({ session: 'a.b.s9' });
 
-  expect(call).rejects.toMatchObject({ code: 'mystery_failure', defined: false });
+  await expect(call).rejects.toMatchObject({ code: 'mystery_failure', defined: false });
 });
 
 test('it gives each procedure the meta and the error map of its contract', () => {
@@ -604,7 +607,7 @@ test('it gives each procedure the meta and the error map of its contract', () =>
   ]);
 });
 
-test('it turns an up agents answer whose agent list is malformed into internal', () => {
+test('it turns an up agents answer whose agent list is malformed into internal', async () => {
   const caller = buildStubFleetCaller({
     answer: () => ({ daemons: { 'build-box': { state: 'up', agents: 5 } } }),
   });
@@ -612,7 +615,7 @@ test('it turns an up agents answer whose agent list is malformed into internal',
   const ctx = setupTest();
   const call = ctx.asGateway(caller, ctx.all).agents.list({});
 
-  expect(call).rejects.toMatchObject({ code: 'internal' });
+  await expect(call).rejects.toMatchObject({ code: 'internal' });
 });
 
 test('it returns an agents answer for a daemon that is down, or in a state a newer daemon adds', async () => {
@@ -670,7 +673,7 @@ test('it reads the current scopes of a caller once before it reaches the daemon 
   expect(steps).toStrictEqual(['scopes', 'call', 'scopes']);
 });
 
-test('it returns a full read to a caller whose transcript scope still holds after the call', () => {
+test('it returns a full read to a caller whose transcript scope still holds after the call', async () => {
   const caller = buildStubFleetCaller({ answer: () => ({ rows: [], cursor: 'c-1', more: false }) });
 
   const client = createRouterClient(createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }), {
@@ -681,14 +684,14 @@ test('it returns a full read to a caller whose transcript scope still holds afte
     },
   });
 
-  expect(client.session.readFull({ session: 's-1' })).resolves.toStrictEqual({
+  await expect(client.session.readFull({ session: 's-1' })).resolves.toStrictEqual({
     rows: [],
     cursor: 'c-1',
     more: false,
   });
 });
 
-test('it refuses a full read whose caller loses the transcript scope while the call waited', () => {
+test('it refuses a full read whose caller loses the transcript scope while the call waited', async () => {
   const caller = buildStubFleetCaller({ answer: () => ({ rows: [], cursor: 'c-1', more: false }) });
 
   const client = createRouterClient(createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }), {
@@ -699,13 +702,13 @@ test('it refuses a full read whose caller loses the transcript scope while the c
     },
   });
 
-  expect(client.session.readFull({ session: 's-1' })).rejects.toMatchObject({
+  await expect(client.session.readFull({ session: 's-1' })).rejects.toMatchObject({
     code: 'insufficient_scope',
     data: { required: ['transcript'] },
   });
 });
 
-test('it refuses a full read whose caller lost its access while the call waited', () => {
+test('it refuses a full read whose caller lost its access while the call waited', async () => {
   const caller = buildStubFleetCaller({ answer: () => ({ rows: [], cursor: 'c-1', more: false }) });
 
   const client = createRouterClient(createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }), {
@@ -716,12 +719,12 @@ test('it refuses a full read whose caller lost its access while the call waited'
     },
   });
 
-  expect(client.session.readFull({ session: 's-1' })).rejects.toMatchObject({
+  await expect(client.session.readFull({ session: 's-1' })).rejects.toMatchObject({
     code: 'insufficient_scope',
   });
 });
 
-test('it refuses an export whose caller loses the transcript scope while the call waited', () => {
+test('it refuses an export whose caller loses the transcript scope while the call waited', async () => {
   const caller = buildStubFleetCaller({
     answer: () => ({ data: '', offset: 0, size: 0, cursor: null }),
   });
@@ -734,12 +737,12 @@ test('it refuses an export whose caller loses the transcript scope while the cal
     },
   });
 
-  expect(client.session.export({ session: 's-1' })).rejects.toMatchObject({
+  await expect(client.session.export({ session: 's-1' })).rejects.toMatchObject({
     code: 'insufficient_scope',
   });
 });
 
-test('it refuses a summary read whose caller lost its access while the call waited', () => {
+test('it refuses a summary read whose caller lost its access while the call waited', async () => {
   const caller = buildStubFleetCaller({ answer: () => ({ rows: [], cursor: 'c-1', more: false }) });
 
   const client = createRouterClient(createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }), {
@@ -750,13 +753,13 @@ test('it refuses a summary read whose caller lost its access while the call wait
     },
   });
 
-  expect(client.session.read({ session: 's-1' })).rejects.toMatchObject({
+  await expect(client.session.read({ session: 's-1' })).rejects.toMatchObject({
     code: 'insufficient_scope',
     data: { required: ['read'] },
   });
 });
 
-test('it returns a summary read to a caller whose read scope still holds after the call', () => {
+test('it returns a summary read to a caller whose read scope still holds after the call', async () => {
   const caller = buildStubFleetCaller({ answer: () => ({ rows: [], cursor: 'c-1', more: false }) });
 
   const client = createRouterClient(createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }), {
@@ -767,14 +770,14 @@ test('it returns a summary read to a caller whose read scope still holds after t
     },
   });
 
-  expect(client.session.read({ session: 's-1' })).resolves.toStrictEqual({
+  await expect(client.session.read({ session: 's-1' })).resolves.toStrictEqual({
     rows: [],
     cursor: 'c-1',
     more: false,
   });
 });
 
-test('it refuses a kill from a caller whose access is gone, before it reaches a daemon', () => {
+test('it refuses a kill from a caller whose access is gone, before it reaches a daemon', async () => {
   const caller = buildStubFleetCaller();
   const ctx = setupTest();
 
@@ -786,7 +789,7 @@ test('it refuses a kill from a caller whose access is gone, before it reaches a 
     },
   });
 
-  expect(client.session.kill({ session: 'a.b.s1' })).rejects.toMatchObject({
+  await expect(client.session.kill({ session: 'a.b.s1' })).rejects.toMatchObject({
     code: 'insufficient_scope',
     data: { required: ['kill'] },
   });
@@ -794,7 +797,7 @@ test('it refuses a kill from a caller whose access is gone, before it reaches a 
   expect(caller.requests).toStrictEqual([]);
 });
 
-test('it refuses a spawn from a caller that lost the spawn scope, before it reaches a daemon', () => {
+test('it refuses a spawn from a caller that lost the spawn scope, before it reaches a daemon', async () => {
   const caller = buildStubFleetCaller();
   const ctx = setupTest();
 
@@ -806,7 +809,9 @@ test('it refuses a spawn from a caller that lost the spawn scope, before it reac
     },
   });
 
-  expect(client.session.spawn({ cwd: '/work', idempotencyKey: 'job-1' })).rejects.toMatchObject({
+  await expect(
+    client.session.spawn({ cwd: '/work', idempotencyKey: 'job-1' }),
+  ).rejects.toMatchObject({
     code: 'insufficient_scope',
     data: { required: ['spawn'] },
   });
@@ -814,7 +819,7 @@ test('it refuses a spawn from a caller that lost the spawn scope, before it reac
   expect(caller.requests).toStrictEqual([]);
 });
 
-test('it refuses a spawn that grants an atcAccess scope its caller lost, before it reaches a daemon', () => {
+test('it refuses a spawn that grants an atcAccess scope its caller lost, before it reaches a daemon', async () => {
   const caller = buildStubFleetCaller();
   const ctx = setupTest();
 
@@ -832,7 +837,7 @@ test('it refuses a spawn that grants an atcAccess scope its caller lost, before 
     idempotencyKey: 'job-1',
   });
 
-  expect(call).rejects.toMatchObject({
+  await expect(call).rejects.toMatchObject({
     code: 'insufficient_scope',
     data: { required: ['transcript'] },
   });

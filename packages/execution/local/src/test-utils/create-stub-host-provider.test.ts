@@ -24,18 +24,18 @@ test('it declares every capability of a local terminal plus sleeping and destroy
   });
 });
 
-test('it runs a command on this machine', () => {
+test('it runs a command on this machine', async () => {
   const ctx = setupTest();
 
-  expect(
+  await expect(
     createStubHostProvider().runCommand({ argv: ['pwd'], cwd: ctx.directory }),
   ).resolves.toStrictEqual({ exitCode: 0, stdout: `${ctx.directory}\n`, stderr: '' });
 });
 
-test('it puts a host to sleep without doing anything', () => {
-  expect(createStubHostProvider().suspendHost('s-1')).resolves.toBeUndefined();
+test('it puts a host to sleep without doing anything', async () => {
+  await expect(createStubHostProvider().suspendHost('s-1')).resolves.toBeUndefined();
 });
 
-test('it destroys a host without doing anything', () => {
-  expect(createStubHostProvider().destroyHost('s-1')).resolves.toBeUndefined();
+test('it destroys a host without doing anything', async () => {
+  await expect(createStubHostProvider().destroyHost('s-1')).resolves.toBeUndefined();
 });

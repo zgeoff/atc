@@ -37,15 +37,15 @@ test('it initializes the client before it starts the thread', async () => {
   ]);
 });
 
-test('it rejects when no App Server listens on the socket', () => {
+test('it rejects when no App Server listens on the socket', async () => {
   const ctx = setupTest();
 
-  expect(startCodexTerminalThread(ctx.socket)).rejects.toThrow(
+  await expect(startCodexTerminalThread(ctx.socket)).rejects.toThrow(
     `the App Server connection at ${ctx.socket} failed`,
   );
 });
 
-test('it rejects when the App Server closes the connection before it answers', () => {
+test('it rejects when the App Server closes the connection before it answers', async () => {
   const ctx = setupTest();
 
   const answerUpgrade = (request: Request, bunServer: Server<undefined>) =>
@@ -63,7 +63,7 @@ test('it rejects when the App Server closes the connection before it answers', (
 
   onTestFinished(() => server.stop(true));
 
-  expect(startCodexTerminalThread(ctx.socket)).rejects.toThrow(
+  await expect(startCodexTerminalThread(ctx.socket)).rejects.toThrow(
     `the App Server at ${ctx.socket} closed the connection before answering`,
   );
 });

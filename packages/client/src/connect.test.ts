@@ -88,12 +88,12 @@ test('it reads each event through events() and settles closed after close', asyn
   expect(last).toStrictEqual({ done: true, value: undefined });
 });
 
-test('it throws no_daemon with each path it tried when no daemon answers', () => {
+test('it throws no_daemon with each path it tried when no daemon answers', async () => {
   const ctx = setupTest();
 
   ctx.writeRecord('/elsewhere/atc-daemon.sock');
 
-  expect(connect()).rejects.toMatchObject({
+  await expect(connect()).rejects.toMatchObject({
     code: 'no_daemon',
     data: { tried: [ctx.computedSocket, '/elsewhere/atc-daemon.sock'] },
   });
@@ -118,11 +118,14 @@ test('it moves on to the path the daemon record holds when the computed path has
 test.each([
   ['a token', { token: 'tok' }],
   ['a principal', { principal: 'alice' }],
-])('it throws bad_args before it connects when an address has only %s', (_name, credentials) => {
-  expect(
-    connect({ address: { hostname: '127.0.0.1', port: 1 }, ...credentials }),
-  ).rejects.toMatchObject({ code: 'bad_args' });
-});
+])(
+  'it throws bad_args before it connects when an address has only %s',
+  async (_name, credentials) => {
+    await expect(
+      connect({ address: { hostname: '127.0.0.1', port: 1 }, ...credentials }),
+    ).rejects.toMatchObject({ code: 'bad_args' });
+  },
+);
 
 test('it throws the daemon refusal of the hello and leaves no open socket', async () => {
   const daemon = await startStubDaemon({
@@ -133,7 +136,7 @@ test('it throws the daemon refusal of the hello and leaves no open socket', asyn
 
   const connecting = connect({ socketPath: daemon.path });
 
-  expect(connecting).rejects.toMatchObject({ code: 'unauthorized', data: { why: 'token' } });
+  await expect(connecting).rejects.toMatchObject({ code: 'unauthorized', data: { why: 'token' } });
 
   await Promise.allSettled([connecting]);
 

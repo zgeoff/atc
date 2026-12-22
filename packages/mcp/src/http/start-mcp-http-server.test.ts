@@ -821,7 +821,7 @@ test('it grants no scope the client did not request, even one the consent ticks'
     }),
   });
 
-  expect(readJSONRecord(exchanged)).resolves.toMatchObject({ scope: 'read offline_access' });
+  await expect(readJSONRecord(exchanged)).resolves.toMatchObject({ scope: 'read offline_access' });
 });
 
 test('it denies the request when the operator allows nothing', async () => {
@@ -2208,7 +2208,7 @@ test.each([
   ['0.0.0.0', null],
   ['0.0.0.0', 'http://localhost:8414'],
   ['192.168.1.10', null],
-])('it refuses to listen on %p with the public URL %p', (host, publicURL) => {
+])('it refuses to listen on %p with the public URL %p', async (host, publicURL) => {
   const temporaryDirectory = createTempDir('atc-mcp-http-');
 
   const caller = createTransportCaller(
@@ -2234,7 +2234,7 @@ test.each([
     printSecurity: () => {},
   });
 
-  expect(started).rejects.toThrow(/needs an https public URL/u);
+  await expect(started).rejects.toThrow(/needs an https public URL/u);
 });
 
 test('it listens beyond loopback behind an https public URL', async () => {

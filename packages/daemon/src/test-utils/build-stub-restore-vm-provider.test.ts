@@ -65,14 +65,14 @@ test('it creates the VM of a host a prepare finds missing and only that one', as
   expect(provider.created).toStrictEqual(['s-new']);
 });
 
-test('it refuses the next prepare as a lease refusal and leaves no VM behind', () => {
+test('it refuses the next prepare as a lease refusal and leaves no VM behind', async () => {
   const provider = buildStubRestoreVMProvider();
 
   provider.refuseNextPrepare('UNAVAILABLE');
 
   const refused = provider.prepareHost({ host: 's-1', daemonID: 'd-1' });
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'host_unavailable',
     message: 'VM atc-s-1 cannot be used: the VM host refused the lease (UNAVAILABLE)',
     data: { provider: 'remote-vm', problem: 'unavailable' },

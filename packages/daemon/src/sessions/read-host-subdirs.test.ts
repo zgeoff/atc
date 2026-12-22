@@ -27,31 +27,31 @@ test('it lists each folder under a folder, and no file or symlink', async () => 
   ]);
 });
 
-test('it rejects with the host error a folder under a file', () => {
+test('it rejects with the host error a folder under a file', async () => {
   const ctx = setupTest();
   const blocker = join(ctx.directory, 'notes.txt');
 
   writeFileSync(blocker, 'rye\n');
 
-  expect(readHostSubdirs(ctx.provider, join(blocker, 'workspaces'))).rejects.toThrow(
+  await expect(readHostSubdirs(ctx.provider, join(blocker, 'workspaces'))).rejects.toThrow(
     `atc could not list the folders under ${join(blocker, 'workspaces')}: find: `,
   );
 });
 
-test('it rejects with the host error a folder whose name is too long', () => {
+test('it rejects with the host error a folder whose name is too long', async () => {
   const ctx = setupTest();
   const overlong = join(ctx.directory, 'a'.repeat(300));
 
-  expect(readHostSubdirs(ctx.provider, overlong)).rejects.toThrow('File name too long');
+  await expect(readHostSubdirs(ctx.provider, overlong)).rejects.toThrow('File name too long');
 });
 
-test('it rejects with the host error when the folder is a file', () => {
+test('it rejects with the host error when the folder is a file', async () => {
   const ctx = setupTest();
   const notes = join(ctx.directory, 'notes.txt');
 
   writeFileSync(notes, 'rye\n');
 
-  expect(readHostSubdirs(ctx.provider, notes)).rejects.toThrow(
+  await expect(readHostSubdirs(ctx.provider, notes)).rejects.toThrow(
     `atc could not list the folders under ${notes}: find: `,
   );
 });

@@ -46,7 +46,8 @@ test("it undoes each finished step, last first, with the step's result and the f
 
   await spawned.catch(() => null);
 
-  expect(spawned).rejects.toBe(failure);
+  await expect(spawned).rejects.toBe(failure);
+
   expect(undone).toStrictEqual(['host:host-7:true', 'claim:/work/claimed:true']);
 });
 
@@ -87,7 +88,8 @@ test('it runs a step now in the same turn and undoes it with the steps before it
 
   await spawned.catch(() => null);
 
-  expect(spawned).rejects.toThrowWithMessage(Error, 'the session could not be listed');
+  await expect(spawned).rejects.toThrowWithMessage(Error, 'the session could not be listed');
+
   expect(order).toStrictEqual(['harness', 'list', 'microtask']);
   expect(undone).toStrictEqual(['harness', 'bridge']);
 });
@@ -101,7 +103,8 @@ test('it never undoes the step that failed', async () => {
 
   await spawned.catch(() => null);
 
-  expect(spawned).rejects.toThrowWithMessage(Error, 'bridge refused');
+  await expect(spawned).rejects.toThrowWithMessage(Error, 'bridge refused');
+
   expect(undo).not.toHaveBeenCalled();
 });
 

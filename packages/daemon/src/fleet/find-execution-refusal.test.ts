@@ -225,12 +225,13 @@ test('it refuses a spawn to a target this daemon has no provider for with target
     target: 'box',
   });
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'target_unavailable',
     data: { target: 'box', provider: 'remote-vm' },
   });
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
+  await expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
+
   expect(ctx.harnesses).toStrictEqual([]);
 });
 
@@ -254,7 +255,8 @@ test('it refuses a spawn to the local target when the targets map leaves it out'
     target: 'local',
   });
 
-  expect(spawn).rejects.toMatchObject({ code: 'unknown_target' });
+  await expect(spawn).rejects.toMatchObject({ code: 'unknown_target' });
+
   expect(ctx.harnesses).toStrictEqual([]);
 });
 
@@ -272,12 +274,13 @@ test('it refuses a spawn without a target, and starts no terminal, for a malform
 
   const spawn = daemon.client.sendRequest('session.spawn', { cwd: daemon.directory });
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'target_config_invalid',
     data: { problem: 'targets must be a non-empty object of named targets' },
   });
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
+  await expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
+
   expect(ctx.harnesses).toStrictEqual([]);
 });
 
@@ -298,7 +301,11 @@ test('it refuses a spawn to local, and starts no terminal, for a malformed targe
     target: 'local',
   });
 
-  expect(spawn).rejects.toMatchObject({ code: 'target_config_invalid', data: { target: 'local' } });
+  await expect(spawn).rejects.toMatchObject({
+    code: 'target_config_invalid',
+    data: { target: 'local' },
+  });
+
   expect(ctx.harnesses).toStrictEqual([]);
 });
 
@@ -324,7 +331,11 @@ test('it refuses a spawn to a malformed target entry', async () => {
     target: 'box',
   });
 
-  expect(spawn).rejects.toMatchObject({ code: 'target_config_invalid', data: { target: 'box' } });
+  await expect(spawn).rejects.toMatchObject({
+    code: 'target_config_invalid',
+    data: { target: 'box' },
+  });
+
   expect(ctx.harnesses).toStrictEqual([]);
 });
 
@@ -375,7 +386,7 @@ test('it refuses a spawn without a target, and starts no terminal, for an unknow
 
   const spawn = daemon.client.sendRequest('session.spawn', { cwd: daemon.directory });
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'target_config_invalid',
     data: { problem: 'defaultTarget: matches no well-formed target in targets' },
   });
@@ -523,7 +534,8 @@ test.each([
 
     const input = daemon.client.sendRequest('session.input', { session: 's-box', data: 'go\r' });
 
-    expect(input).rejects.toMatchObject({ code, data: { target: 'box' } });
+    await expect(input).rejects.toMatchObject({ code, data: { target: 'box' } });
+
     expect(ctx.headless.turns).toStrictEqual([]);
     expect(ctx.harnesses).toStrictEqual([]);
   },
@@ -564,7 +576,8 @@ test('it refuses input to a restored headless session on local once the targets 
 
   const input = daemon.client.sendRequest('session.input', { session: 's-old', data: 'go\r' });
 
-  expect(input).rejects.toMatchObject({ code: 'unknown_target', data: { target: 'local' } });
+  await expect(input).rejects.toMatchObject({ code: 'unknown_target', data: { target: 'local' } });
+
   expect(ctx.headless.turns).toStrictEqual([]);
   expect(ctx.harnesses).toStrictEqual([]);
 });
@@ -624,7 +637,7 @@ test('it refuses input to a restored headless session whose provider runs no hea
 
   const input = daemon.client.sendRequest('session.input', { session: 's-box', data: 'go\r' });
 
-  expect(input).rejects.toMatchObject({
+  await expect(input).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { provider: 'no-headless', capability: 'headless' },
   });
@@ -665,7 +678,8 @@ test('it refuses input to a killed headless session on a working target, without
 
   const input = daemon.client.sendRequest('session.input', { session: 's-old', data: 'go\r' });
 
-  expect(input).rejects.toMatchObject({ code: 'session_dead' });
+  await expect(input).rejects.toMatchObject({ code: 'session_dead' });
+
   expect(ctx.headless.turns).toStrictEqual([]);
 });
 
@@ -818,7 +832,8 @@ test.each([
 
     const input = daemon.client.sendRequest('session.input', { session: id, data: 'go\r' });
 
-    expect(input).rejects.toMatchObject({ code: 'target_changed', data: { target: 'box' } });
+    await expect(input).rejects.toMatchObject({ code: 'target_changed', data: { target: 'box' } });
+
     expect(ctx.headless.turns.map((run) => run.request.prompt)).toStrictEqual(['carry on']);
     expect(ctx.harnesses).toStrictEqual(['box']);
   },
@@ -904,7 +919,8 @@ test.each([
 
     const adopt = daemon.client.sendRequest('session.adopt', { session: id, cols: 80, rows: 24 });
 
-    expect(adopt).rejects.toMatchObject({ code: 'target_changed', data: { target: 'box' } });
+    await expect(adopt).rejects.toMatchObject({ code: 'target_changed', data: { target: 'box' } });
+
     expect(ctx.harnesses).toStrictEqual(['box']);
   },
 );

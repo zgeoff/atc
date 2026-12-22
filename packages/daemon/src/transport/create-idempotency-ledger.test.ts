@@ -90,7 +90,7 @@ test('it refuses a key reused with a different spawn payload as idempotency_conf
     idempotencyKey: 'k-1',
   });
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.spawn', {
       cwd: join(daemon.directory, 'other'),
       cols: 80,
@@ -132,7 +132,7 @@ test('it answers a spawn retried after an interrupted run with outcome_unknown a
 
   const list = await daemon.client.sendRequest('session.list');
 
-  expect(spawned).rejects.toThrow(
+  await expect(spawned).rejects.toThrow(
     expect.objectContaining({ code: 'outcome_unknown', data: { effectRef: 'never-spawned' } }),
   );
 
@@ -173,7 +173,7 @@ test('it refuses a spawn retried after an interrupted run whose session reached 
 
   await daemon.restart();
 
-  expect(daemon.client.sendRequest('session.spawn', params)).rejects.toThrow(
+  await expect(daemon.client.sendRequest('session.spawn', params)).rejects.toThrow(
     expect.objectContaining({
       code: 'no_such_session',
       data: { effectRef: 'spawned-before-crash' },
@@ -238,7 +238,7 @@ test('it refuses a keyed spawn whose agent fails to start as internal', async ()
 
   const daemon = await ctx.startDaemon(buildMockAgentAdapter({ planSpawn }));
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.spawn', {
       cwd: daemon.directory,
       cols: 80,
@@ -269,7 +269,8 @@ test('it drops the claim of a spawn that failed to start so a retry spawns', asy
 
   const retried = await daemon.client.sendRequest('session.spawn', params);
 
-  expect(failed).rejects.toMatchObject({ code: 'internal' });
+  await expect(failed).rejects.toMatchObject({ code: 'internal' });
+
   expect(planSpawn).toHaveBeenCalledTimes(2);
   expect(retried).toMatchObject({ session: { cwd: daemon.directory } });
 });
@@ -295,7 +296,8 @@ test('it records no claim for a keyed spawn refused before it starts', async () 
 
   const keys = await store.readIdempotencyKeys();
 
-  expect(spawned).rejects.toMatchObject({ code: 'no_such_session' });
+  await expect(spawned).rejects.toMatchObject({ code: 'no_such_session' });
+
   expect(keys).toStrictEqual([]);
 });
 
@@ -346,7 +348,8 @@ test('it refuses a spawn with fractional rows as bad_args before any session sta
 
   const list = await daemon.client.sendRequest('session.list');
 
-  expect(spawned).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(spawned).rejects.toMatchObject({ code: 'bad_args' });
+
   expect(list['sessions']).toStrictEqual([]);
 });
 
@@ -362,7 +365,7 @@ test('it refuses a keyed spawn that fails after its process starts as internal',
 
   const daemon = await ctx.startDaemon(stub.adapter);
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.spawn', {
       cwd: daemon.directory,
       cols: 80,
@@ -417,7 +420,7 @@ test('it answers outcome_unknown when a failed spawn cannot be removed from the 
 
   closeDB();
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.spawn', {
       cwd: daemon.directory,
       cols: 80,
@@ -459,7 +462,8 @@ test('it keeps the key as outcome_unknown when a failed spawn cannot be removed 
 
   const list = await daemon.client.sendRequest('session.list');
 
-  expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
+
   expect(stub.countPlans()).toBe(1);
   expect(list['sessions']).toStrictEqual([]);
 });
@@ -492,7 +496,7 @@ test('it answers outcome_unknown with the session id when the fleet write after 
   const list = await daemon.client.sendRequest('session.list');
   const claim = await readOnlyEffectRef(store);
 
-  expect(spawned).rejects.toMatchObject({
+  await expect(spawned).rejects.toMatchObject({
     code: 'outcome_unknown',
     data: { effectRef: claim },
   });
@@ -537,7 +541,7 @@ test('it keeps the key as outcome_unknown when the fleet write after a successfu
 
   const claims = keys.map((key) => ({ state: key.state, effectRef: key.effectRef }));
 
-  expect(retried).rejects.toMatchObject({
+  await expect(retried).rejects.toMatchObject({
     code: 'outcome_unknown',
     data: { effectRef: ref },
   });
@@ -577,7 +581,7 @@ test('it answers outcome_unknown with the session id when completing the key fai
   const list = await daemon.client.sendRequest('session.list');
   const claim = await readOnlyEffectRef(store);
 
-  expect(spawned).rejects.toMatchObject({
+  await expect(spawned).rejects.toMatchObject({
     code: 'outcome_unknown',
     data: { effectRef: claim },
   });
@@ -624,7 +628,7 @@ test('it keeps the key in progress when completing it fails, so a retry spawns n
 
   const claims = keys.map((key) => ({ state: key.state, effectRef: key.effectRef }));
 
-  expect(retried).rejects.toMatchObject({
+  await expect(retried).rejects.toMatchObject({
     code: 'outcome_unknown',
     data: { effectRef: ref },
   });
@@ -666,7 +670,7 @@ test('it answers outcome_unknown with the session id when the fleet write and th
   const list = await daemon.client.sendRequest('session.list');
   const claim = await readOnlyEffectRef(store);
 
-  expect(spawned).rejects.toMatchObject({
+  await expect(spawned).rejects.toMatchObject({
     code: 'outcome_unknown',
     data: { effectRef: claim },
   });
@@ -715,7 +719,7 @@ test('it keeps the key in progress when the fleet write and the key update both 
 
   const claims = keys.map((key) => ({ state: key.state, effectRef: key.effectRef }));
 
-  expect(retried).rejects.toMatchObject({
+  await expect(retried).rejects.toMatchObject({
     code: 'outcome_unknown',
     data: { effectRef: ref },
   });
@@ -763,7 +767,7 @@ test('it answers outcome_unknown with its claim when a failed spawn cannot leave
 
   const claim = await readOnlyEffectRef(store);
 
-  expect(spawned).rejects.toMatchObject({
+  await expect(spawned).rejects.toMatchObject({
     code: 'outcome_unknown',
     data: { effectRef: claim },
   });
@@ -811,7 +815,7 @@ test('it keeps the key in progress when a failed spawn cannot leave the fleet an
 
   const claims = keys.map((key) => ({ state: key.state, effectRef: key.effectRef }));
 
-  expect(retried).rejects.toMatchObject({
+  await expect(retried).rejects.toMatchObject({
     code: 'outcome_unknown',
     data: { effectRef: ref },
   });
@@ -903,7 +907,7 @@ test('it refuses a message key reused with different text as idempotency_conflic
     idempotencyKey: 'm-key',
   });
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.message', { session, text: 'two', idempotencyKey: 'm-key' }),
   ).rejects.toMatchObject({ code: 'idempotency_conflict' });
 });
@@ -927,7 +931,8 @@ test('it drops the claim of a keyed message its session refuses', async () => {
 
   const keys = await store.readIdempotencyKeys();
 
-  expect(sent).rejects.toMatchObject({ code: 'no_such_session' });
+  await expect(sent).rejects.toMatchObject({ code: 'no_such_session' });
+
   expect(keys).toStrictEqual([]);
 });
 
@@ -997,7 +1002,7 @@ test('it answers a message retried after an interrupted send with outcome_unknow
 
   await daemon.restart();
 
-  expect(daemon.client.sendRequest('session.message', params)).rejects.toMatchObject({
+  await expect(daemon.client.sendRequest('session.message', params)).rejects.toMatchObject({
     code: 'outcome_unknown',
     data: { effectRef: 'm-never-written' },
   });
@@ -1020,7 +1025,8 @@ test('it refuses a replay-only spawn whose key it never held as idempotency_key_
 
   const list = await daemon.client.sendRequest('session.list');
 
-  expect(refused).rejects.toMatchObject({ code: 'idempotency_key_unknown' });
+  await expect(refused).rejects.toMatchObject({ code: 'idempotency_key_unknown' });
+
   expect(list['sessions']).toStrictEqual([]);
 });
 
@@ -1041,7 +1047,8 @@ test('it refuses a replay-only spawn whose completed key was swept and spawns no
 
   const list = await daemon.client.sendRequest('session.list');
 
-  expect(refused).rejects.toMatchObject({ code: 'idempotency_key_unknown' });
+  await expect(refused).rejects.toMatchObject({ code: 'idempotency_key_unknown' });
+
   expect(list['sessions']).toHaveLength(1);
 });
 
@@ -1106,7 +1113,8 @@ test('it refuses a replay-only spawn without an idempotency key as bad_args and 
 
   const list = await daemon.client.sendRequest('session.list');
 
-  expect(refused).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(refused).rejects.toMatchObject({ code: 'bad_args' });
+
   expect(list['sessions']).toStrictEqual([]);
 });
 
@@ -1153,5 +1161,5 @@ test('it refuses a message key whose stored hash covers a from as idempotency_co
     from: 'release-bot',
   });
 
-  expect(retried).rejects.toMatchObject({ code: 'idempotency_conflict' });
+  await expect(retried).rejects.toMatchObject({ code: 'idempotency_conflict' });
 });

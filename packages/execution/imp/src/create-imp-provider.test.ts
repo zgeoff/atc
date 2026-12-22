@@ -113,12 +113,12 @@ test('it reads a running imp as awake', async () => {
 
   await ctx.port.createImp({ name: provider.getImpName('s1') });
 
-  expect(provider.readHostState('s1', new AbortController().signal)).resolves.toStrictEqual(
+  await expect(provider.readHostState('s1', new AbortController().signal)).resolves.toStrictEqual(
     'awake',
   );
 });
 
-test('it reads an imp that impd does not hold as unknown', () => {
+test('it reads an imp that impd does not hold as unknown', async () => {
   const ctx = setupTest();
   const provider = createImpProvider(ctx.port, {}, { version: '1.0.0' });
 
@@ -126,7 +126,7 @@ test('it reads an imp that impd does not hold as unknown', () => {
     provider.dispose();
   });
 
-  expect(provider.readHostState('s1', new AbortController().signal)).resolves.toStrictEqual(
+  await expect(provider.readHostState('s1', new AbortController().signal)).resolves.toStrictEqual(
     'unknown',
   );
 });
@@ -205,7 +205,7 @@ test('it destroys the imp a failed prepare created, since no session holds it', 
   expect(ctx.port.collectImpNames()).toStrictEqual([]);
 });
 
-test('it refuses a prepare that installs atc when the guest atc is missing and the daemon has no binary to copy', () => {
+test('it refuses a prepare that installs atc when the guest atc is missing and the daemon has no binary to copy', async () => {
   const ctx = setupTest();
 
   const provider = createImpProvider(
@@ -218,7 +218,7 @@ test('it refuses a prepare that installs atc when the guest atc is missing and t
     provider.dispose();
   });
 
-  expect(
+  await expect(
     provider.prepareHost({ host: 's1', daemonID: 'd1', installATC: true }),
   ).rejects.toMatchObject({
     code: 'unsupported_operation',
@@ -227,7 +227,7 @@ test('it refuses a prepare that installs atc when the guest atc is missing and t
   });
 });
 
-test("it refuses a prepare that installs atc when the image's atc runs another version and the daemon has no binary to copy", () => {
+test("it refuses a prepare that installs atc when the image's atc runs another version and the daemon has no binary to copy", async () => {
   const ctx = setupTest();
   const guestATC = writeStubProgram(ctx.directory, 'image-atc', '#!/bin/sh\necho 0.9.0\n');
 
@@ -241,7 +241,7 @@ test("it refuses a prepare that installs atc when the image's atc runs another v
     provider.dispose();
   });
 
-  expect(
+  await expect(
     provider.prepareHost({ host: 's1', daemonID: 'd1', installATC: true }),
   ).rejects.toMatchObject({
     code: 'unsupported_operation',
@@ -502,7 +502,7 @@ test("it copies the daemon's atc it compressed for an earlier readying into a la
   );
 });
 
-test("it refuses to copy the daemon's atc into an imp without gzip and leaves bin/atc unwritten", () => {
+test("it refuses to copy the daemon's atc into an imp without gzip and leaves bin/atc unwritten", async () => {
   const ctx = setupTest();
   const atcBinary = writeStubProgram(ctx.directory, 'daemon-atc', '#!/bin/sh\necho 1.0.0\n');
 
@@ -530,7 +530,7 @@ test("it refuses to copy the daemon's atc into an imp without gzip and leaves bi
 
   ctx.port.setGuestPath(bin);
 
-  expect(
+  await expect(
     provider.prepareHost({ host: 's1', daemonID: 'd1', installATC: true }),
   ).rejects.toMatchObject({
     code: 'host_unavailable',
@@ -730,7 +730,7 @@ test("it refuses a new imp whose image's atc lost its execute bit since it ran, 
   rmSync(join(ctx.directory, 'g'), { recursive: true });
   chmodSync(guestATC, 0o644);
 
-  expect(
+  await expect(
     provider.prepareHost({ host: 's2', daemonID: 'd1', installATC: true }),
   ).rejects.toMatchObject({ code: 'unsupported_operation', data: { problem: 'no_guest_atc' } });
 });
@@ -788,7 +788,7 @@ test('it refuses a retried prepare on an imp whose atc runs another version when
     provider.prepareHost({ host: 's1', daemonID: 'd1', installATC: true }),
   ]);
 
-  expect(
+  await expect(
     provider.prepareHost({ host: 's1', daemonID: 'd1', installATC: true }),
   ).rejects.toMatchObject({
     code: 'unsupported_operation',
@@ -851,7 +851,7 @@ test('it keeps an imp that existed before a failed prepare and gives back only i
 
   expect(before).toMatchObject({ name: 'atc-s1', leases: [], otherLeaseCount: 1 });
 
-  expect(prepared).rejects.toMatchObject({
+  await expect(prepared).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { problem: 'no_guest_atc' },
   });
@@ -923,7 +923,7 @@ test('it refuses a read-only file on an imp impd does not hold as the host refus
   await provider.prepareHost({ host: 's1', daemonID: 'd1' });
   await ctx.port.destroyImp('atc-s1');
 
-  expect(provider.writeReadOnlyFile('s1', 'notes/rota.json', '{}')).rejects.toMatchObject({
+  await expect(provider.writeReadOnlyFile('s1', 'notes/rota.json', '{}')).rejects.toMatchObject({
     code: 'host_unavailable',
   });
 });
@@ -1128,7 +1128,7 @@ test('it starts a harness with CAP_SYS_ADMIN on a target that leaves it', async 
   expect(Object.keys(start)).not.toContain('dropSysAdmin');
 });
 
-test('it refuses to ready an imp on an impd older than the oldest it supports, creating nothing', () => {
+test('it refuses to ready an imp on an impd older than the oldest it supports, creating nothing', async () => {
   const ctx = setupTest();
 
   const provider = createImpProvider(
@@ -1143,7 +1143,7 @@ test('it refuses to ready an imp on an impd older than the oldest it supports, c
 
   ctx.port.version = '2.1.0';
 
-  expect(provider.prepareHost({ host: 's1', daemonID: 'd1' })).rejects.toMatchObject({
+  await expect(provider.prepareHost({ host: 's1', daemonID: 'd1' })).rejects.toMatchObject({
     code: 'host_unavailable',
     message:
       'imp atc-s1 cannot be used: impd 2.1.0 is older than 2.2.0, the oldest impd this atc supports; upgrade impd to 2.2.0 or later',
@@ -1211,7 +1211,7 @@ test("it readies atc's folder and listens for hooks under the scratch folder imp
   ]);
 });
 
-test('it refuses to ready an imp on an impd that declares no scratch folder, creating nothing', () => {
+test('it refuses to ready an imp on an impd that declares no scratch folder, creating nothing', async () => {
   const ctx = setupTest();
   const provider = createImpProvider(ctx.port, {}, { atcBinary: null, version: '1.0.0' });
 
@@ -1221,7 +1221,7 @@ test('it refuses to ready an imp on an impd that declares no scratch folder, cre
 
   ctx.port.scratchDir = null;
 
-  expect(provider.prepareHost({ host: 's1', daemonID: 'd1' })).rejects.toMatchObject({
+  await expect(provider.prepareHost({ host: 's1', daemonID: 'd1' })).rejects.toMatchObject({
     code: 'host_unavailable',
     message:
       "imp atc-s1 cannot be used: impd 2.2.0 declares no guest scratch folder; upgrade impd, or set the target's guestDir",
@@ -1251,7 +1251,7 @@ test("it keeps the target's guest folder on an impd that declares no scratch fol
   expect(guest).toStrictEqual({ directory: '/srv/orchard-atc', atc: null, signIn: null });
 });
 
-test("it refuses a guest layout read as the host's refusal on an impd that declares no scratch folder", () => {
+test("it refuses a guest layout read as the host's refusal on an impd that declares no scratch folder", async () => {
   const ctx = setupTest();
   const provider = createImpProvider(ctx.port, {}, { atcBinary: null, version: '1.0.0' });
 
@@ -1261,7 +1261,7 @@ test("it refuses a guest layout read as the host's refusal on an impd that decla
 
   ctx.port.scratchDir = null;
 
-  expect(provider.readGuest('s1')).rejects.toMatchObject({
+  await expect(provider.readGuest('s1')).rejects.toMatchObject({
     code: 'host_unavailable',
     message:
       "imp atc-s1 cannot be used: impd 2.2.0 declares no guest scratch folder; upgrade impd, or set the target's guestDir",
@@ -2094,7 +2094,7 @@ test("it refuses a sleep while another holder's lease stands and keeps atc's lea
 
   const imp = await ctx.port.readImp('atc-s1');
 
-  expect(suspend).rejects.toMatchObject({ code: 'host_leased' });
+  await expect(suspend).rejects.toMatchObject({ code: 'host_leased' });
 
   expect({
     state: imp?.state,
@@ -2410,7 +2410,7 @@ test('it refuses a transfer to an imp without gzip and leaves the directory uncr
 
   const archive = buildTarArchive([{ path: 'a.txt', content: 'never unpacked' }]);
 
-  expect(
+  await expect(
     provider.transferArchive(archive, join(ctx.directory, 'w'), 's1'),
   ).rejects.toThrowWithMessage(
     Error,
@@ -2702,7 +2702,7 @@ test('it listens on the guest socket again when impd refuses the sleep that was 
 
   ctx.port.stopReleaseHold();
 
-  expect(suspend).rejects.toThrow();
+  await expect(suspend).rejects.toThrow();
 
   await waitFor(() => {
     expect(existsSync(join(ctx.directory, 'g', 'run', 's1.sock'))).toBeTrue();
@@ -2776,7 +2776,7 @@ test('it listens on the guest socket again when impd fails the destroy that was 
   ctx.port.setDestroyFailure('SERVICE_UNAVAILABLE');
   ctx.port.stopDestroyHold();
 
-  expect(destroy).rejects.toThrow();
+  await expect(destroy).rejects.toThrow();
 
   await waitFor(() => {
     expect(existsSync(join(ctx.directory, 'g', 'run', 's1.sock'))).toBeTrue();
@@ -2862,7 +2862,8 @@ test('it listens on the guest socket no more when the daemon lets go of the harn
 
   ctx.port.stopReleaseHold();
 
-  expect(Promise.all(suspends)).rejects.toThrow();
+  await expect(Promise.all(suspends)).rejects.toThrow();
+
   expect(existsSync(join(ctx.directory, 'g', 'run', 's1.sock'))).toBeFalse();
 
   expect(ctx.port.calls.filter((call) => call.startsWith('reverse '))).toStrictEqual([
@@ -3437,7 +3438,7 @@ test("it refuses a sleep on impd while another lease stands, and takes atc's lea
 
   const imp = await impd.client.imps.get({ name: 'atc-s1' });
 
-  expect(suspend).rejects.toMatchObject({ code: 'host_leased' });
+  await expect(suspend).rejects.toMatchObject({ code: 'host_leased' });
 
   expect({
     state: imp.state,

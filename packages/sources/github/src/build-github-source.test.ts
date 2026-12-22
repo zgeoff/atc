@@ -69,11 +69,11 @@ test('it lists the configured owner as https clone URLs when the request holds n
   ]);
 });
 
-test('it refuses a scope that is not a GitHub login', () => {
+test('it refuses a scope that is not a GitHub login', async () => {
   const gh = buildStubGHCommand({ replies: {} });
   const source = buildGitHubSource({ id: 'github', run: gh.runCommand, bin: 'gh', owner: null });
 
-  expect(
+  await expect(
     source.list(
       { scope: 'not a login' },
       { target: 'local', readSpawnDirs: () => Promise.resolve([]) },
@@ -81,11 +81,11 @@ test('it refuses a scope that is not a GitHub login', () => {
   ).rejects.toMatchObject({ code: 'bad_args' });
 });
 
-test('it refuses a listing gh cannot give as unavailable with the problem', () => {
+test('it refuses a listing gh cannot give as unavailable with the problem', async () => {
   const gh = buildStubGHCommand({ replies: { api: { stderr: 'sign in first', exitCode: 4 } } });
   const source = buildGitHubSource({ id: 'github', run: gh.runCommand, bin: 'gh', owner: null });
 
-  expect(
+  await expect(
     source.list({}, { target: 'local', readSpawnDirs: () => Promise.resolve([]) }),
   ).rejects.toMatchObject({ code: 'github_unavailable', data: { problem: 'not_authenticated' } });
 });

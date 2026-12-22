@@ -122,12 +122,14 @@ test('it refuses a daemon behind another state identity as daemon_changed and se
     { id: 'gw', name: 'Lantern Notes' },
   );
 
-  expect(spawned).rejects.toMatchObject({
+  await expect(spawned).rejects.toMatchObject({
     code: 'daemon_unavailable',
     data: { daemon: 'cloud', reason: 'daemon_changed' },
   });
 
-  expect(ctx.daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
+  await expect(ctx.daemon.client.sendRequest('session.list')).resolves.toStrictEqual({
+    sessions: [],
+  });
 });
 
 test('it refuses a daemon that rejects the token as daemon_unauthorized', async () => {
@@ -147,7 +149,7 @@ test('it refuses a daemon that rejects the token as daemon_unauthorized', async 
 
   registerTestCleanup(() => caller.stop());
 
-  expect(
+  await expect(
     caller.sendRequest('session.list', {}, { id: 'gw', name: 'Lantern Notes' }),
   ).rejects.toMatchObject({
     code: 'daemon_unauthorized',
@@ -155,7 +157,7 @@ test('it refuses a daemon that rejects the token as daemon_unauthorized', async 
   });
 });
 
-test('it refuses a daemon nothing listens for as daemon_unavailable', () => {
+test('it refuses a daemon nothing listens for as daemon_unavailable', async () => {
   const caller = createGatewayDaemonCaller({
     daemon: buildMockRegistryDaemon({
       name: 'cloud',
@@ -169,7 +171,7 @@ test('it refuses a daemon nothing listens for as daemon_unavailable', () => {
 
   registerTestCleanup(() => caller.stop());
 
-  expect(
+  await expect(
     caller.sendRequest('session.list', {}, { id: 'gw', name: 'Lantern Notes' }),
   ).rejects.toMatchObject({
     code: 'daemon_unavailable',
@@ -195,7 +197,7 @@ test("it passes a daemon's own error through with its code", async () => {
 
   registerTestCleanup(() => caller.stop());
 
-  expect(
+  await expect(
     caller.sendRequest('session.get', { session: 'nope' }, { id: 'gw', name: 'Lantern Notes' }),
   ).rejects.toMatchObject({
     code: 'no_such_session',
@@ -235,7 +237,7 @@ test('it retries a keyed spawn whose response was lost once on the same daemon, 
 
   expect(proxy.countRequests()).toBe(2);
 
-  expect(ctx.daemon.client.sendRequest('session.list')).resolves.toStrictEqual({
+  await expect(ctx.daemon.client.sendRequest('session.list')).resolves.toStrictEqual({
     sessions: [expect.objectContaining({ id: getRecord(spawned, 'session')['id'] })],
   });
 });
@@ -270,7 +272,11 @@ test('it answers outcome_unknown for an unkeyed spawn whose response was lost', 
     { id: 'gw', name: 'Lantern Notes' },
   );
 
-  expect(spawned).rejects.toMatchObject({ code: 'outcome_unknown', data: { daemon: 'cloud' } });
+  await expect(spawned).rejects.toMatchObject({
+    code: 'outcome_unknown',
+    data: { daemon: 'cloud' },
+  });
+
   expect(proxy.countRequests()).toBe(1);
 });
 
@@ -304,7 +310,11 @@ test('it answers outcome_unknown for a keyed spawn whose retry also lost its res
     { id: 'gw', name: 'Lantern Notes' },
   );
 
-  expect(spawned).rejects.toMatchObject({ code: 'outcome_unknown', data: { daemon: 'cloud' } });
+  await expect(spawned).rejects.toMatchObject({
+    code: 'outcome_unknown',
+    data: { daemon: 'cloud' },
+  });
+
   expect(proxy.countRequests()).toBe(2);
 });
 
@@ -361,14 +371,14 @@ test('it retries a keyed spawn whose response timed out on a fresh connection', 
 
   const spawned = await spawning;
 
-  expect(ctx.daemon.client.sendRequest('session.list')).resolves.toStrictEqual({
+  await expect(ctx.daemon.client.sendRequest('session.list')).resolves.toStrictEqual({
     sessions: [expect.objectContaining({ id: getRecord(spawned, 'session')['id'] })],
   });
 
   expect(opener.countOpened()).toBe(2);
 });
 
-test('it refuses a daemon that never answers the handshake as daemon_unavailable once the connect time passes', () => {
+test('it refuses a daemon that never answers the handshake as daemon_unavailable once the connect time passes', async () => {
   const silent = startStubUnansweringListener();
   const clock = buildStubClock(0);
 
@@ -392,7 +402,7 @@ test('it refuses a daemon that never answers the handshake as daemon_unavailable
 
   clock.advance(300);
 
-  expect(listed).rejects.toMatchObject({
+  await expect(listed).rejects.toMatchObject({
     code: 'daemon_unavailable',
     message: "daemon 'cloud' did not answer the connection in time",
   });
@@ -442,10 +452,14 @@ test('it resends a keyed spawn replay-only, so a resend after the daemon swept t
 
   opener.releaseHeld();
 
-  expect(spawned).rejects.toMatchObject({ code: 'outcome_unknown', data: { daemon: 'cloud' } });
+  await expect(spawned).rejects.toMatchObject({
+    code: 'outcome_unknown',
+    data: { daemon: 'cloud' },
+  });
+
   expect(proxy.countRequests()).toBe(2);
 
-  expect(ctx.daemon.client.sendRequest('session.list')).resolves.toStrictEqual({
+  await expect(ctx.daemon.client.sendRequest('session.list')).resolves.toStrictEqual({
     sessions: [expect.anything()],
   });
 });
@@ -668,15 +682,15 @@ test.each([
     { id: 'gw', name: 'Lantern Notes' },
   );
 
-  expect(spawned).rejects.toMatchObject({
+  await expect(spawned).rejects.toMatchObject({
     code: 'daemon_unavailable',
     data: { daemon: 'cloud', reason: 'daemon_mismatched' },
   });
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
+  await expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
 });
 
-test('it refuses a daemon that refuses its protocol version as daemon_mismatched', () => {
+test('it refuses a daemon that refuses its protocol version as daemon_mismatched', async () => {
   const legacy = startStubLegacyDaemon(
     { hostname: '127.0.0.1', port: 0 },
     { protocol: PROTOCOL_V + 1 },
@@ -698,13 +712,13 @@ test('it refuses a daemon that refuses its protocol version as daemon_mismatched
 
   registerTestCleanup(() => caller.stop());
 
-  expect(caller.readHello()).rejects.toMatchObject({
+  await expect(caller.readHello()).rejects.toMatchObject({
     code: 'daemon_unavailable',
     data: { daemon: 'cloud', reason: 'daemon_mismatched' },
   });
 });
 
-test('it refuses a daemon whose handshake lists a feature that is not a string as daemon_mismatched', () => {
+test('it refuses a daemon whose handshake lists a feature that is not a string as daemon_mismatched', async () => {
   const legacy = startStubLegacyDaemon(
     { hostname: '127.0.0.1', port: 0 },
     {
@@ -736,7 +750,7 @@ test('it refuses a daemon whose handshake lists a feature that is not a string a
 
   registerTestCleanup(() => caller.stop());
 
-  expect(caller.readHello()).rejects.toMatchObject({
+  await expect(caller.readHello()).rejects.toMatchObject({
     code: 'daemon_unavailable',
     data: { daemon: 'cloud', reason: 'daemon_mismatched' },
   });

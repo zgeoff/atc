@@ -43,8 +43,8 @@ test('it keeps the handlers the overrides give', () => {
   expect(buildMockProcedureContext({ ctx, requests }).requests).toBe(requests);
 });
 
-test('it refuses a handshake', () => {
-  expect(
+test('it refuses a handshake', async () => {
+  await expect(
     buildMockProcedureContext().answerHello({ client: 'atc/test' }),
   ).rejects.toThrowWithMessage(Error, 'the mock procedure context has no handshake');
 });

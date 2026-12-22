@@ -559,7 +559,7 @@ test('it rejects session.update on an unknown session with no_such_session', asy
 
   const stubbed = await ctx.startStubDaemon();
 
-  expect(
+  await expect(
     stubbed.daemon.client.sendRequest('session.update', { session: 'nope', name: 'x' }),
   ).rejects.toMatchObject({ code: 'no_such_session' });
 });
@@ -675,7 +675,7 @@ test('it answers permission.respond on a keystroke-only request with unsupported
 
   const requested = await waitForEvent(stubbed.daemon.events, { ev: 'PermissionRequested' });
 
-  expect(
+  await expect(
     stubbed.daemon.client.sendRequest('permission.respond', {
       request: getString(requested, 'request'),
       decision: 'allow',
@@ -756,7 +756,7 @@ test.each([
 
   await waitForEvent(stubbed.daemon.events, { ev: 'SessionState', session: { lastMsg: 'killed' } });
 
-  expect(
+  await expect(
     stubbed.daemon.client.sendRequest(method, { session: id, ...params }),
   ).rejects.toMatchObject({
     code: 'session_dead',
@@ -932,7 +932,7 @@ test('it answers outcome_unknown with its claim when killing a failed spawn thro
 
   const claim = await readOnlyEffectRef(store);
 
-  expect(spawned).rejects.toMatchObject({
+  await expect(spawned).rejects.toMatchObject({
     code: 'outcome_unknown',
     data: { effectRef: claim },
   });
@@ -969,7 +969,7 @@ test('it keeps the key as outcome_unknown when killing a failed spawn throws, so
 
   const list = await daemon.client.sendRequest('session.list');
 
-  expect(retried).rejects.toMatchObject({
+  await expect(retried).rejects.toMatchObject({
     code: 'outcome_unknown',
     data: { effectRef: claim },
   });
@@ -1015,7 +1015,8 @@ test('it ends a failed spawn that ignores its kill with a forced kill before it 
 
   const pid = stub.getReadyPID();
 
-  expect(spawned).rejects.toMatchObject({ code: 'internal' });
+  await expect(spawned).rejects.toMatchObject({ code: 'internal' });
+
   expect(() => process.kill(pid, 0)).toThrowWithMessage(Error, /ESRCH/u);
 });
 
@@ -1115,7 +1116,7 @@ test('it answers outcome_unknown and keeps the process of a failed spawn whose p
 
   const claim = await readOnlyEffectRef(store);
 
-  expect(spawned).rejects.toMatchObject({
+  await expect(spawned).rejects.toMatchObject({
     code: 'outcome_unknown',
     data: { effectRef: claim },
   });
@@ -1170,7 +1171,7 @@ test('it answers outcome_unknown for a failed spawn whose killed process outlast
 
   await Promise.allSettled([spawned]);
 
-  expect(spawned).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(spawned).rejects.toMatchObject({ code: 'outcome_unknown' });
 });
 
 test('it keeps the key of a failed spawn whose provider cannot confirm the exit as outcome_unknown, so a retry spawns nothing', async () => {
@@ -1234,7 +1235,7 @@ test('it keeps the key of a failed spawn whose provider cannot confirm the exit 
 
   const retried = daemon.client.sendRequest('session.spawn', params);
 
-  expect(retried).rejects.toMatchObject({
+  await expect(retried).rejects.toMatchObject({
     code: 'outcome_unknown',
     data: { effectRef: claim },
   });
@@ -1310,7 +1311,8 @@ test('it keeps a failed spawn whose provider cannot confirm the exit listed and 
 
   const list = await daemon.client.sendRequest('session.list');
 
-  expect(adopted).rejects.toMatchObject({ code: 'no_such_session' });
+  await expect(adopted).rejects.toMatchObject({ code: 'no_such_session' });
+
   expect(list['sessions']).toStrictEqual([expect.objectContaining({ id: claim })]);
 });
 
@@ -1350,7 +1352,8 @@ test('it answers a failed spawn only once its killed process has exited', async 
 
   const pid = stub.getReadyPID();
 
-  expect(spawned).rejects.toMatchObject({ code: 'internal' });
+  await expect(spawned).rejects.toMatchObject({ code: 'internal' });
+
   expect(() => process.kill(pid, 0)).toThrowWithMessage(Error, /ESRCH/u);
 });
 
@@ -1443,7 +1446,7 @@ test('it refuses to revive a failed spawn while its rollback waits for the kille
   // revive has rejected, so both settle together and neither goes unhandled.
   await Promise.allSettled([adopted, spawned]);
 
-  expect(adopted).rejects.toMatchObject({ code: 'no_such_session' });
+  await expect(adopted).rejects.toMatchObject({ code: 'no_such_session' });
 });
 
 test('it leaves no session behind from a failed spawn whose revive was refused during its rollback', async () => {
@@ -1501,7 +1504,8 @@ test('it leaves no session behind from a failed spawn whose revive was refused d
 
   const list = await daemon.client.sendRequest('session.list');
 
-  expect(spawned).rejects.toMatchObject({ code: 'internal' });
+  await expect(spawned).rejects.toMatchObject({ code: 'internal' });
+
   expect(stub.countPlans()).toBe(1);
   expect(list['sessions']).toStrictEqual([]);
 });
@@ -2058,7 +2062,7 @@ test('it gates a revived session on its own tap, not the tap its previous proces
     expect(listed['sessions']).toPartiallyContain({ id, alive: true, lastMsg: 'revived' });
   });
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.message', { session: id, text: 'hello' }),
   ).rejects.toMatchObject({ code: 'unsupported' });
 });
@@ -3513,5 +3517,5 @@ test('it refuses a Codex spawn that sets tools as an unsupported operation', asy
     tools: ['shell'],
   });
 
-  expect(spawned).rejects.toMatchObject({ code: 'unsupported_operation' });
+  await expect(spawned).rejects.toMatchObject({ code: 'unsupported_operation' });
 });

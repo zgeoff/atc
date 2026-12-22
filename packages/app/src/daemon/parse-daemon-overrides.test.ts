@@ -177,7 +177,7 @@ test.each([['grok'], ['codex']])(
 
     const id = getString(getRecord(ok, 'session'), 'id');
 
-    expect(client.sendRequest('session.read', { session: id })).rejects.toMatchObject({
+    await expect(client.sendRequest('session.read', { session: id })).rejects.toMatchObject({
       code: 'unsupported',
     });
   },

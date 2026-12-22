@@ -460,7 +460,7 @@ test('it rejects the ack and keeps the message queued when its trail entry fails
 
   const emittedBefore = ctx.emitted.length;
 
-  expect(
+  await expect(
     ctx.messages.ackMessage(tap, session.id, toMessageID(answer.message), null),
   ).rejects.toThrow('the trail refuses the entry');
 

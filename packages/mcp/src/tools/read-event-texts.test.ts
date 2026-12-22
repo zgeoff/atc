@@ -549,7 +549,7 @@ test('it gives a note whose text read outlasts the deadline a timeout and stops 
   });
 });
 
-test('it keeps a note text that arrives just inside the deadline', () => {
+test('it keeps a note text that arrives just inside the deadline', async () => {
   const clock = buildStubClock(0);
   const held = Promise.withResolvers<Readonly<Record<string, unknown>>>();
   const caller = buildStubFleetCaller({ answer: () => held.promise });
@@ -587,7 +587,7 @@ test('it keeps a note text that arrives just inside the deadline', () => {
     complete: true,
   });
 
-  expect(reading).resolves.toStrictEqual({
+  await expect(reading).resolves.toStrictEqual({
     events: [
       {
         cursor: 'c1',

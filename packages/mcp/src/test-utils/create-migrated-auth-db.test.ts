@@ -55,12 +55,12 @@ test('it creates a separate file for each call', async () => {
   expect(clients).toStrictEqual([]);
 });
 
-test('it refuses to run outside a test home', () => {
+test('it refuses to run outside a test home', async () => {
   const ctx = setupTest();
 
   updateEnv('ATC_TEST_HOME', undefined);
 
-  expect(createMigratedAuthDB(join(ctx.directory, 'auth.db'))).rejects.toThrowWithMessage(
+  await expect(createMigratedAuthDB(join(ctx.directory, 'auth.db'))).rejects.toThrowWithMessage(
     Error,
     'ATC_TEST_HOME is unset; run the tests through `bun run test`',
   );

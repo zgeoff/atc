@@ -448,7 +448,7 @@ test('it unpacks a tar archive into a directory it creates', async () => {
   );
 });
 
-test('it rejects an archive tar cannot read', () => {
+test('it rejects an archive tar cannot read', async () => {
   const ctx = setupTest();
 
   const transfer = ctx.provider.transferArchive(
@@ -456,7 +456,7 @@ test('it rejects an archive tar cannot read', () => {
     join(ctx.directory, 'dest'),
   );
 
-  expect(transfer).rejects.toThrow(/tar exited/u);
+  await expect(transfer).rejects.toThrow(/tar exited/u);
 });
 
 test('it runs a command in a directory and returns its exit code and output', async () => {

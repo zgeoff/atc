@@ -108,13 +108,13 @@ test('it rejects a wait for text the client never draws with the tail of the cap
 
   await tui.waitForExit();
 
-  expect(tui.waitFor('never drawn', 100)).rejects.toThrowWithMessage(
+  await expect(tui.waitFor('never drawn', 100)).rejects.toThrowWithMessage(
     Error,
     /^timed out after 100 ms: timed out waiting for "never drawn"; tail: "\d+\.\d+\.\d+/su,
   );
 });
 
-test('it rejects a wait made while the client has drawn nothing', () => {
+test('it rejects a wait made while the client has drawn nothing', async () => {
   const clock = buildStubWaitClock();
 
   const tui = startTUIHarness({
@@ -124,7 +124,7 @@ test('it rejects a wait made while the client has drawn nothing', () => {
     wait: clock.wait,
   });
 
-  expect(tui.waitFor('no sessions')).rejects.toThrow(
+  await expect(tui.waitFor('no sessions')).rejects.toThrow(
     'timed out waiting for "no sessions"; the client wrote nothing in 100ms of boot',
   );
 });
@@ -267,14 +267,16 @@ test('it moves the mark past a line the client logs after it', async () => {
   expect(tui.countClientLogLines()).toBe(mark + 1);
 });
 
-test('it rejects a wait for a log line written only before the mark', () => {
+test('it rejects a wait for a log line written only before the mark', async () => {
   const clock = buildStubWaitClock();
   const tui = startTUIHarness({ createStateDB: () => {}, now: clock.now, wait: clock.wait });
 
   updateEnv('ATC_CLIENT_LOG', tui.env.ATC_CLIENT_LOG);
   logClientEvent('ignored H on a session that cannot eject');
 
-  expect(tui.waitForClientLog('ignored H on a session that cannot eject', 1, 200)).rejects.toThrow(
+  await expect(
+    tui.waitForClientLog('ignored H on a session that cannot eject', 1, 200),
+  ).rejects.toThrow(
     'the client log never held "ignored H on a session that cannot eject" after line 1',
   );
 });

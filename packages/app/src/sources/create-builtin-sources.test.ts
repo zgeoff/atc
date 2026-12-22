@@ -416,7 +416,8 @@ test('it refuses a GitHub scope gh could read as an option, running no gh', asyn
 
   const ran = await Bun.file(join(daemon.directory, 'gh-argv')).exists();
 
-  expect(listed).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(listed).rejects.toMatchObject({ code: 'bad_args' });
+
   expect(ran).toBeFalse();
 });
 
@@ -441,7 +442,7 @@ test('it refuses a GitHub listing on a host without gh as github_unavailable', a
 
   const listed = daemon.client.sendRequest('sources.list', { source: 'github' });
 
-  expect(listed).rejects.toMatchObject({
+  await expect(listed).rejects.toMatchObject({
     code: 'github_unavailable',
     data: { problem: 'not_installed' },
   });
@@ -478,7 +479,7 @@ test('it refuses a git source listing for a target that cannot take a workspace'
 
   const listed = daemon.client.sendRequest('sources.list', { source: 'git', target: 'bare' });
 
-  expect(listed).rejects.toMatchObject({ code: 'unsupported_operation' });
+  await expect(listed).rejects.toMatchObject({ code: 'unsupported_operation' });
 });
 
 test('it lists directories for a target that cannot take a workspace', async () => {
@@ -575,7 +576,10 @@ test('it refuses a principal a source listing for the default target it may not 
 
   const listed = alice.sendRequest('sources.list', { source: 'dirs' });
 
-  expect(listed).rejects.toMatchObject({ code: 'target_forbidden', data: { target: 'local' } });
+  await expect(listed).rejects.toMatchObject({
+    code: 'target_forbidden',
+    data: { target: 'local' },
+  });
 });
 
 test('it refuses a source the daemon does not offer as unsupported', async () => {
@@ -592,7 +596,7 @@ test('it refuses a source the daemon does not offer as unsupported', async () =>
 
   const listed = daemon.client.sendRequest('sources.interpret', { source: 'gitlab', input: 'x' });
 
-  expect(listed).rejects.toMatchObject({ code: 'unsupported' });
+  await expect(listed).rejects.toMatchObject({ code: 'unsupported' });
 });
 
 test.each([
@@ -822,7 +826,10 @@ test('it refuses a principal a completion for the default target it may not use'
 
   const completed = alice.sendRequest('sources.complete', { source: 'dirs', input: '~/' });
 
-  expect(completed).rejects.toMatchObject({ code: 'target_forbidden', data: { target: 'local' } });
+  await expect(completed).rejects.toMatchObject({
+    code: 'target_forbidden',
+    data: { target: 'local' },
+  });
 });
 
 test('it completes a principal a path for a target it may use', async () => {
@@ -957,7 +964,10 @@ test('it refuses a principal a probe for a target it may not use', async () => {
 
   const probed = alice.sendRequest('git.probe', { url: git.upstream, target: 'local' });
 
-  expect(probed).rejects.toMatchObject({ code: 'target_forbidden', data: { target: 'local' } });
+  await expect(probed).rejects.toMatchObject({
+    code: 'target_forbidden',
+    data: { target: 'local' },
+  });
 });
 
 test('it refuses a probe for a ref the upstream does not have as ref_not_found', async () => {
@@ -976,7 +986,7 @@ test('it refuses a probe for a ref the upstream does not have as ref_not_found',
 
   const probed = daemon.client.sendRequest('git.probe', { url: git.upstream, ref: 'nope' });
 
-  expect(probed).rejects.toMatchObject({ code: 'ref_not_found' });
+  await expect(probed).rejects.toMatchObject({ code: 'ref_not_found' });
 });
 
 test('it refuses a probe of an upstream git cannot read as clone_failed', async () => {
@@ -995,7 +1005,7 @@ test('it refuses a probe of an upstream git cannot read as clone_failed', async 
 
   const probed = daemon.client.sendRequest('git.probe', { url: `${git.upstream}-missing` });
 
-  expect(probed).rejects.toMatchObject({ code: 'clone_failed', data: {} });
+  await expect(probed).rejects.toMatchObject({ code: 'clone_failed', data: {} });
 });
 
 test("it refuses a GitHub probe git cannot read with the repository's other URL form", async () => {
@@ -1029,7 +1039,7 @@ test("it refuses a GitHub probe git cannot read with the repository's other URL 
 
   const probed = daemon.client.sendRequest('git.probe', { url: 'https://github.com/acme/app.git' });
 
-  expect(probed).rejects.toMatchObject({
+  await expect(probed).rejects.toMatchObject({
     code: 'clone_failed',
     data: { alternates: ['git@github.com:acme/app.git'] },
   });
@@ -1065,7 +1075,7 @@ test('it refuses a probe of the owner/repo shorthand, which only a spawn expands
 
   const probed = daemon.client.sendRequest('git.probe', { url: 'acme/app' });
 
-  expect(probed).rejects.toMatchObject({ code: 'invalid_git_url', data: {} });
+  await expect(probed).rejects.toMatchObject({ code: 'invalid_git_url', data: {} });
 });
 
 test('it refuses a GitHub probe with no alternates when the daemon offers no GitHub source', async () => {
@@ -1088,5 +1098,5 @@ test('it refuses a GitHub probe with no alternates when the daemon offers no Git
 
   const probed = daemon.client.sendRequest('git.probe', { url: 'https://github.com/acme/app.git' });
 
-  expect(probed).rejects.toMatchObject({ code: 'clone_failed', data: {} });
+  await expect(probed).rejects.toMatchObject({ code: 'clone_failed', data: {} });
 });

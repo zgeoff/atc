@@ -42,7 +42,7 @@ test('it rejects a request with the code of the error the server answers', async
     conn.dispose();
   });
 
-  expect(conn.sendRequest('thread/resume', { threadId: 'missing' })).rejects.toMatchObject({
+  await expect(conn.sendRequest('thread/resume', { threadId: 'missing' })).rejects.toMatchObject({
     code: -32_600,
     message: 'thread not loaded',
   });
@@ -67,13 +67,16 @@ test('it rejects a request on a connection that closed', async () => {
   });
 
   expect(conn.isOpen).toBe(false);
-  expect(conn.sendRequest('initialize', {})).rejects.toMatchObject({ code: -1 });
+
+  await expect(conn.sendRequest('initialize', {})).rejects.toMatchObject({ code: -1 });
 });
 
-test('it refuses to open where no server listens', () => {
+test('it refuses to open where no server listens', async () => {
   const ctx = setupTest();
 
-  expect(createAppServerConnection(`ws+unix://${ctx.socket}`)).rejects.toMatchObject({ code: -1 });
+  await expect(createAppServerConnection(`ws+unix://${ctx.socket}`)).rejects.toMatchObject({
+    code: -1,
+  });
 });
 
 test('it hands notifications and server requests to their listeners and sends a result back', async () => {

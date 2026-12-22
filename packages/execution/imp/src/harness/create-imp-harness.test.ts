@@ -382,7 +382,7 @@ test('it takes the session back from another connection that takes it over', asy
     { onStarted: () => {}, onOutput: () => {} },
   );
 
-  expect(other.outcome).resolves.toMatchObject({ kind: 'detached', reason: 'taken_over' });
+  await expect(other.outcome).resolves.toMatchObject({ kind: 'detached', reason: 'taken_over' });
 
   expect<readonly unknown[]>(ctx.port.sessionRequests).toStrictEqual([
     {
@@ -1516,7 +1516,7 @@ test('it rejects its start as broker_not_ready and ends without running when imp
 
   const started = harness.waitForStart();
 
-  expect(started).rejects.toMatchObject({
+  await expect(started).rejects.toMatchObject({
     code: 'broker_not_ready',
     data: { imp: 'imp-b', detail: 'the imp holds no grant' },
   });
@@ -1680,7 +1680,8 @@ test('it refuses a harness whose admission check throws as its connection opens,
 
   const started = harness.waitForStart();
 
-  expect(started).rejects.toMatchObject({ code: 'internal' });
+  await expect(started).rejects.toMatchObject({ code: 'internal' });
+
   expect(ctx.port.sessionRequests).toStrictEqual([]);
 });
 
@@ -1726,7 +1727,7 @@ test('it sends the start of a harness whose admission check passes as its connec
     harness.kill();
   });
 
-  expect(harness.waitForStart()).resolves.toStrictEqual({ created: true });
+  await expect(harness.waitForStart()).resolves.toStrictEqual({ created: true });
 
   expect(ctx.port.sessionRequests).toStrictEqual([
     {
@@ -1987,7 +1988,7 @@ test('it releases the admission ticket of each connection that fails before it o
 
   const started = harness.waitForStart();
 
-  expect(started).rejects.toMatchObject({
+  await expect(started).rejects.toMatchObject({
     code: 'host_unavailable',
     data: { provider: 'imp', problem: 'not_started' },
   });
@@ -2038,7 +2039,8 @@ test('it releases the admission ticket of a connection whose opening throws, unc
 
   const started = harness.waitForStart();
 
-  expect(started).rejects.toMatchObject({ code: 'internal' });
+  await expect(started).rejects.toMatchObject({ code: 'internal' });
+
   expect(release).toHaveBeenCalledOnce();
   expect(check).not.toHaveBeenCalled();
   expect(ctx.port.sessionRequests).toStrictEqual([]);
@@ -2097,7 +2099,7 @@ test('it settles a start that impd answers by attaching to the running process a
     second.kill();
   });
 
-  expect(second.waitForStart()).resolves.toStrictEqual({ created: false });
+  await expect(second.waitForStart()).resolves.toStrictEqual({ created: false });
 });
 
 test('it tells its host the harness is done only after every exit listener has run', async () => {

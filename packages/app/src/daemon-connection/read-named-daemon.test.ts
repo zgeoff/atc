@@ -139,7 +139,7 @@ test('it refuses a submitted line while a permission prompt is pending', async (
 
   await ctx.sendNotification('permission_prompt', 'Claude needs your permission to use Bash');
 
-  expect(
+  await expect(
     ctx.daemon.client.sendRequest('session.submit', {
       session: ctx.sessionID,
       text: 'no',
@@ -213,7 +213,7 @@ test('it keeps refusing a submitted line after a statusline report', async () =>
     expect(JSON.stringify(listed)).toInclude('agent-session-1');
   });
 
-  expect(
+  await expect(
     ctx.daemon.client.sendRequest('session.submit', {
       session: ctx.sessionID,
       text: 'no',
@@ -227,7 +227,7 @@ test('it keeps refusing a submitted line after a notification of another type', 
   await ctx.sendNotification('permission_prompt', 'Claude needs your permission to use Bash');
   await ctx.sendNoticeThatSetsNoState('agent_completed', 'A background agent finished');
 
-  expect(
+  await expect(
     ctx.daemon.client.sendRequest('session.submit', {
       session: ctx.sessionID,
       text: 'no',
@@ -246,7 +246,7 @@ test('it keeps refusing a submitted line after a client attaches', async () => {
     rows: 24,
   });
 
-  expect(
+  await expect(
     ctx.daemon.client.sendRequest('session.submit', {
       session: ctx.sessionID,
       text: 'no',
@@ -328,7 +328,7 @@ test.each<[string, string, Record<string, unknown>, string]>([
       expect(JSON.stringify(listed)).toInclude(shown);
     });
 
-    expect(
+    await expect(
       ctx.daemon.client.sendRequest('session.submit', {
         session: sessionID,
         text: 'no',

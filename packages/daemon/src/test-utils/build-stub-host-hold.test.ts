@@ -21,7 +21,7 @@ test('it reports the entry of an armed operation and holds it until the release'
   expect(Bun.peek.status(held)).toBe('pending');
 });
 
-test('it lets a held operation finish once released', () => {
+test('it lets a held operation finish once released', async () => {
   const stub = buildStubHostHold();
 
   stub.startHold();
@@ -30,7 +30,7 @@ test('it lets a held operation finish once released', () => {
 
   stub.release();
 
-  expect(held).resolves.toBeUndefined();
+  await expect(held).resolves.toBeUndefined();
 });
 
 test('it lets every operation after the release through at once', () => {

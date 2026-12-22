@@ -440,7 +440,7 @@ test('it refuses a remote spawn on a provider that cannot carry the session brid
     target: 'far',
   });
 
-  expect(spawned).rejects.toMatchObject({
+  await expect(spawned).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { problem: 'no_session_bridge' },
   });
@@ -538,7 +538,7 @@ test('it refuses a routed launch whose routes do not verify before it readies a 
     target: 'far',
   });
 
-  expect(spawned).rejects.toThrowWithMessage(Error, 'no route');
+  await expect(spawned).rejects.toThrowWithMessage(Error, 'no route');
 
   await spawned.catch(() => null);
 
@@ -574,8 +574,8 @@ test('it refuses to revoke or rebind the auth of a routed host', async () => {
 
   const expected = { code: 'unsupported_operation', data: { problem: 'routed_auth' } };
 
-  expect(ctx.auth.revokeAuth(session.id)).rejects.toMatchObject(expected);
-  expect(ctx.auth.updateAuth(session.id)).rejects.toMatchObject(expected);
+  await expect(ctx.auth.revokeAuth(session.id)).rejects.toMatchObject(expected);
+  await expect(ctx.auth.updateAuth(session.id)).rejects.toMatchObject(expected);
 });
 
 test('it boots a session before output its harness writes at once can reach it', async () => {
@@ -629,7 +629,8 @@ test('it kills the harness and unlists the session when booting it throws', asyn
 
   const stored = await ctx.store.loadFleet();
 
-  expect(spawned).rejects.toThrowWithMessage(Error, 'the screen could not be built');
+  await expect(spawned).rejects.toThrowWithMessage(Error, 'the screen could not be built');
+
   expect(provider.harnesses[0]?.readExit()).toStrictEqual({ exitCode: 0 });
   expect(ctx.registry.sessions).toStrictEqual([]);
   expect(stored).toStrictEqual([]);
@@ -656,7 +657,8 @@ test('it rejects a spawn of an agent no adapter is registered for', async () => 
     agent: 'zai',
   });
 
-  expect(spawned).rejects.toThrowWithMessage(Error, "no adapter for agent 'zai'");
+  await expect(spawned).rejects.toThrowWithMessage(Error, "no adapter for agent 'zai'");
+
   expect(ctx.registry.sessions).toStrictEqual([]);
 });
 
@@ -683,7 +685,8 @@ test('it rejects a spawn that trusts a cloned workspace without a workspace sour
     },
   });
 
-  expect(spawned).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(spawned).rejects.toMatchObject({ code: 'bad_args' });
+
   expect(ctx.registry.sessions).toStrictEqual([]);
 });
 
@@ -717,7 +720,7 @@ test('it takes clone trust for a brokered agent on a remote target that can trus
     materialize: () => Promise.resolve(null),
   });
 
-  expect(spawned).rejects.toThrowWithMessage(Error, 'the spawn steps started');
+  await expect(spawned).rejects.toThrowWithMessage(Error, 'the spawn steps started');
 });
 
 test.each([
@@ -758,7 +761,7 @@ test.each([
       materialize: () => Promise.resolve(null),
     });
 
-    expect(spawned).rejects.toMatchObject({ code: 'unsupported' });
+    await expect(spawned).rejects.toMatchObject({ code: 'unsupported' });
   },
 );
 
@@ -786,7 +789,7 @@ test('it refuses atc access to an agent that takes no atc MCP server on a remote
     atcAccess: ['read'],
   });
 
-  expect(spawned).rejects.toMatchObject({
+  await expect(spawned).rejects.toMatchObject({
     code: 'bad_args',
     message:
       "agent 'claude' takes no atc MCP server on a remote target, so it cannot take atcAccess",
@@ -817,7 +820,7 @@ test('it starts the spawn steps for atc access to an agent that takes an atc MCP
     atcAccess: ['read'],
   });
 
-  expect(spawned).rejects.toThrowWithMessage(Error, 'the spawn steps started');
+  await expect(spawned).rejects.toThrowWithMessage(Error, 'the spawn steps started');
 });
 
 test('it rejects a spawn whose harness its provider cannot start and lists nothing', async () => {
@@ -841,7 +844,8 @@ test('it rejects a spawn whose harness its provider cannot start and lists nothi
     rows: 24,
   });
 
-  expect(spawned).rejects.toThrowWithMessage(Error, 'harness refused');
+  await expect(spawned).rejects.toThrowWithMessage(Error, 'harness refused');
+
   expect(ctx.registry.sessions).toStrictEqual([]);
 });
 
@@ -868,7 +872,8 @@ test('it drops the stored record of a spawn whose record copy fails to land', as
 
   const stored = await ctx.store.readPublishedRecord(toSessionID('s-copy'));
 
-  expect(spawned).rejects.toThrow();
+  await expect(spawned).rejects.toThrow();
+
   expect(stored).toBeNull();
   expect(ctx.registry.sessions).toStrictEqual([]);
 });
@@ -1149,7 +1154,8 @@ test.each([
 
     const stored = await ctx.store.loadFleet();
 
-    expect(spawned).rejects.toThrowWithMessage(Error, `the ${scenario.failing} step refused`);
+    await expect(spawned).rejects.toThrowWithMessage(Error, `the ${scenario.failing} step refused`);
+
     expect(ran).toStrictEqual([...scenario.undone]);
     expect(ctx.registry.sessions).toStrictEqual([]);
     expect(stored).toStrictEqual([]);
@@ -1234,7 +1240,7 @@ test('it stops the unwind at an undo that fails and throws that the spawn may st
 
   await spawned.catch(() => null);
 
-  expect(spawned).rejects.toThrowWithMessage(
+  await expect(spawned).rejects.toThrowWithMessage(
     EffectRemainsError,
     'spawn of session s-stuck failed and taking back its bridge step failed too',
   );
@@ -1336,6 +1342,6 @@ test.each([
       repo,
     });
 
-    expect(spawned).rejects.toMatchObject(refusal);
+    await expect(spawned).rejects.toMatchObject(refusal);
   },
 );

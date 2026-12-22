@@ -82,7 +82,7 @@ test('it refuses a method the test marks unknown the way a daemon that predates 
 
   const listed = await client.sendRequest('session.list');
 
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'unknown_method',
     message: "unknown method 'agents.list'",
   });
@@ -142,12 +142,12 @@ test('it answers a client whose line another client left half written', async ()
   expect(restored).toStrictEqual({});
 });
 
-test('it stops listening once stopped', () => {
+test('it stops listening once stopped', async () => {
   const ctx = setupTest();
 
   ctx.daemon.stop();
 
-  expect(openDaemonClient(ctx.socketPath)).rejects.toThrow();
+  await expect(openDaemonClient(ctx.socketPath)).rejects.toThrow();
 });
 
 test('it stops listening once the test finishes without a stop', () => {

@@ -19,7 +19,7 @@ test('it refuses a token other than the one it holds', async () => {
   const remote = await startRemoteTestDaemon();
   const client = await remote.openTCPClient();
 
-  expect(
+  await expect(
     client.sendHello('atc/test', { token: 'b'.repeat(32), principal: 'laptop' }),
   ).rejects.toThrow();
 });

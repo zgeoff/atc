@@ -376,7 +376,7 @@ test('it refuses to adopt a session whose agent now takes the broker credential 
 
   const adopted = ctx.handoff.adoptSession(session.id, 100, 30, null);
 
-  expect(adopted).rejects.toMatchObject({ code: 'auth_target_unsupported' });
+  await expect(adopted).rejects.toMatchObject({ code: 'auth_target_unsupported' });
 
   await adopted.catch(() => null);
 
@@ -585,7 +585,7 @@ test('it stops the headless run of a session whose adopt is refused while its te
 
   const adopted = ctx.handoff.adoptSession(session.id, 80, 24, null);
 
-  expect(adopted).rejects.toMatchObject({ code: 'unsupported_operation' });
+  await expect(adopted).rejects.toMatchObject({ code: 'unsupported_operation' });
 
   await adopted.catch(() => null);
 
@@ -622,7 +622,7 @@ test('it keeps the headless run of a session whose adopt is refused for a plugin
 
   const adopted = ctx.handoff.adoptSession(session.id, 80, 24, null);
 
-  expect(adopted).rejects.toMatchObject({
+  await expect(adopted).rejects.toMatchObject({
     code: 'bad_args',
     message: `plugin folder '${folder}' does not exist`,
   });
@@ -665,7 +665,7 @@ test("it keeps the headless run of a session whose adopt is refused for a plugin
 
   const adopted = ctx.handoff.adoptSession(session.id, 80, 24, null);
 
-  expect(adopted).rejects.toMatchObject({
+  await expect(adopted).rejects.toMatchObject({
     code: 'bad_args',
     message: `plugin folder '${folder}' does not exist`,
   });

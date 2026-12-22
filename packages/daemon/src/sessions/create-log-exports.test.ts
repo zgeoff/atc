@@ -136,7 +136,7 @@ test('it refuses the cursor of an export to another caller', async () => {
     readArchive: () => Promise.resolve(ctx.archive(1)),
   });
 
-  expect(outcome).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(outcome).rejects.toMatchObject({ code: 'bad_args' });
 });
 
 test('it refuses the cursor of an export to another session', async () => {
@@ -156,7 +156,7 @@ test('it refuses the cursor of an export to another session', async () => {
     readArchive: () => Promise.resolve(ctx.archive(1)),
   });
 
-  expect(outcome).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(outcome).rejects.toMatchObject({ code: 'bad_args' });
 });
 
 test('it refuses a cursor that another daemon signed', async () => {
@@ -176,7 +176,7 @@ test('it refuses a cursor that another daemon signed', async () => {
     readArchive: () => Promise.resolve(ctx.archive(1)),
   });
 
-  expect(outcome).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(outcome).rejects.toMatchObject({ code: 'bad_args' });
 });
 
 test('it refuses a cursor after the archive went unread for its lifetime', async () => {
@@ -198,7 +198,7 @@ test('it refuses a cursor after the archive went unread for its lifetime', async
     readArchive: () => Promise.resolve(ctx.archive(1)),
   });
 
-  expect(outcome).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(outcome).rejects.toMatchObject({ code: 'bad_args' });
 });
 
 test('it replaces the earlier export of the same caller and session', async () => {
@@ -225,7 +225,7 @@ test('it replaces the earlier export of the same caller and session', async () =
     readArchive: () => Promise.resolve(ctx.archive(1)),
   });
 
-  expect(outcome).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(outcome).rejects.toMatchObject({ code: 'bad_args' });
 });
 
 test('it refuses a third build at once from one caller', async () => {
@@ -254,7 +254,7 @@ test('it refuses a third build at once from one caller', async () => {
     readArchive: () => Promise.resolve(ctx.archive(1)),
   });
 
-  expect(third).rejects.toMatchObject({
+  await expect(third).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { problem: 'export_busy' },
   });
@@ -283,7 +283,7 @@ test('it refuses an archive that would pass the storage the exports may hold', a
     readArchive: () => Promise.resolve(ctx.archive(100)),
   });
 
-  expect(outcome).rejects.toMatchObject({
+  await expect(outcome).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { problem: 'export_storage_full' },
   });
@@ -360,7 +360,7 @@ test('it keeps the previous export when its replacement exceeds the quota', asyn
     readArchive: () => Promise.resolve(ctx.archive(700_002)),
   });
 
-  expect(replacement).rejects.toMatchObject({ data: { problem: 'export_storage_full' } });
+  await expect(replacement).rejects.toMatchObject({ data: { problem: 'export_storage_full' } });
 
   await Promise.allSettled([replacement]);
 

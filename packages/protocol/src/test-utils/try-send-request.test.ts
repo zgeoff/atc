@@ -33,8 +33,8 @@ test('it returns a refusal without data as holding null data', async () => {
   });
 });
 
-test('it rejects with a failure that is not a daemon refusal', () => {
-  expect(
+test('it rejects with a failure that is not a daemon refusal', async () => {
+  await expect(
     trySendRequest(() => Promise.reject(new TypeError('socket closed')), 's-1'),
   ).rejects.toThrowWithMessage(TypeError, 'socket closed');
 });

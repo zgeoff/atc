@@ -399,11 +399,11 @@ test('it reports a folder that is gone as missing', async () => {
   expect(check).toStrictEqual({ kind: 'missing' });
 });
 
-test('it reports a folder that is not a git checkout as foreign', () => {
+test('it reports a folder that is not a git checkout as foreign', async () => {
   const ctx = setupTest();
   const temporaryDirectory = createTempDir('atc-workspace-check-plain-');
 
-  expect(
+  await expect(
     runWorkspaceCheck({
       provider: ctx.provider,
       host: null,
@@ -445,8 +445,8 @@ test('it reports a checkout that lacks the pinned commit as foreign', async () =
   expect(check).toStrictEqual({ kind: 'foreign' });
 });
 
-test('it reports a host that does not answer as unchecked', () => {
-  expect(
+test('it reports a host that does not answer as unchecked', async () => {
+  await expect(
     runWorkspaceCheck({
       provider: { runCommand: () => Promise.reject(new Error('box-7 is unreachable')) },
       host: 'box-7',
@@ -476,8 +476,8 @@ test("it reports a checkout whose index git cannot read as unchecked, with git's
   });
 });
 
-test('it reports an answer that lacks a count as unchecked', () => {
-  expect(
+test('it reports an answer that lacks a count as unchecked', async () => {
+  await expect(
     runWorkspaceCheck({
       provider: {
         runCommand: () =>
@@ -498,8 +498,8 @@ test('it reports an answer that lacks a count as unchecked', () => {
   });
 });
 
-test('it reports an answer with a count it does not know as unchecked', () => {
-  expect(
+test('it reports an answer with a count it does not know as unchecked', async () => {
+  await expect(
     runWorkspaceCheck({
       provider: {
         runCommand: () =>
@@ -520,8 +520,8 @@ test('it reports an answer with a count it does not know as unchecked', () => {
   });
 });
 
-test('it reports an answer whose label names an object built-in as unchecked', () => {
-  expect(
+test('it reports an answer whose label names an object built-in as unchecked', async () => {
+  await expect(
     runWorkspaceCheck({
       provider: {
         runCommand: () =>

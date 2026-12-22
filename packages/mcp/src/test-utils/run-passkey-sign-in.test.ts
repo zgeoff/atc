@@ -108,5 +108,5 @@ test('it throws when the page holds no sign-in ceremony', async () => {
 
   const signingIn = runPasskeySignIn(ctx, new URL(`${ctx.url}/login?client_id=unknown`));
 
-  expect(signingIn).rejects.toThrowWithMessage(Error, 'the page holds no passkey ceremony');
+  await expect(signingIn).rejects.toThrowWithMessage(Error, 'the page holds no passkey ceremony');
 });

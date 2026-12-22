@@ -245,7 +245,7 @@ test('it stops its timers when the stream ends', async () => {
   expect(ctx.clock.countPending()).toBe(0);
 });
 
-test('it answers an error of the source as the program may read it', () => {
+test('it answers an error of the source as the program may read it', async () => {
   const ctx = setupTest();
 
   const source: AsyncIterator<unknown> = {
@@ -257,5 +257,5 @@ test('it answers an error of the source as the program may read it', () => {
 
   const stream = ctx.guard(source, () => Promise.resolve(buildMockServiceAccess(GRANT_SCOPES)));
 
-  expect(stream.next()).rejects.toMatchObject({ code: 'bad_args', data: undefined });
+  await expect(stream.next()).rejects.toMatchObject({ code: 'bad_args', data: undefined });
 });

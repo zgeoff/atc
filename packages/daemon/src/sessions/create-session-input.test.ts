@@ -743,7 +743,8 @@ test('it refuses a menu choice whose token matches no menu on the screen', async
 
   invariant(harness);
 
-  expect(chosen).rejects.toMatchObject({ code: 'menu_changed' });
+  await expect(chosen).rejects.toMatchObject({ code: 'menu_changed' });
+
   expect(harness.written).toBeEmpty();
 });
 

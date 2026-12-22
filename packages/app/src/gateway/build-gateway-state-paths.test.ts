@@ -248,7 +248,7 @@ test('it reads a session through its gateway id from the daemon that holds it', 
     name: 'on-pc',
   });
 
-  expect(ctx.pc.client.sendRequest('session.list')).resolves.toStrictEqual({
+  await expect(ctx.pc.client.sendRequest('session.list')).resolves.toStrictEqual({
     sessions: [expect.objectContaining({ id: id.split('.').at(-1), name: 'on-pc' })],
   });
 });
@@ -270,9 +270,11 @@ test('it replays a keyed spawn from the daemon the key was bound to when the ret
     getRecord(first, 'structuredContent')['id'],
   );
 
-  expect(ctx.cloud.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
+  await expect(ctx.cloud.client.sendRequest('session.list')).resolves.toStrictEqual({
+    sessions: [],
+  });
 
-  expect(ctx.pc.client.sendRequest('session.list')).resolves.toStrictEqual({
+  await expect(ctx.pc.client.sendRequest('session.list')).resolves.toStrictEqual({
     sessions: [expect.anything()],
   });
 });

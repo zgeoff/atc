@@ -701,7 +701,7 @@ test('it stops serving and exits 0 on SIGTERM', async () => {
 
   expect(exits).toStrictEqual([0]);
 
-  expect(
+  await expect(
     fetch(`http://127.0.0.1:${port}/healthz`, { headers: { host: 'atc.example.com' } }),
   ).rejects.toThrow();
 });

@@ -833,7 +833,7 @@ test('it refuses to resume an ephemeral thread, which has no rollout', async () 
 
   await conn.sendRequest('thread/start', { ephemeral: true });
 
-  expect(conn.sendRequest('thread/resume', { threadId: 'thread-1' })).rejects.toThrow(
+  await expect(conn.sendRequest('thread/resume', { threadId: 'thread-1' })).rejects.toThrow(
     'no rollout found for thread id thread-1',
   );
 });

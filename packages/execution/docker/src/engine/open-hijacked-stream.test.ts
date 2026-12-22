@@ -40,8 +40,8 @@ test('it hands a listener the output that arrived in the chunk of the headers', 
   expect(received.join('')).toBe('FIRST_SCREEN');
 });
 
-test('it refuses a request the Engine answers with an error status', () => {
+test('it refuses a request the Engine answers with an error status', async () => {
   const ctx = setupTest('HTTP/1.1 404 Not Found\r\n\r\n');
 
-  expect(ctx.open()).rejects.toThrow(/status 404/u);
+  await expect(ctx.open()).rejects.toThrow(/status 404/u);
 });

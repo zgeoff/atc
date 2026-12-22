@@ -666,7 +666,8 @@ test('it refuses a spawn with unsupported_operation when the provider cannot spa
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawned).rejects.toMatchObject({ code: 'unsupported_operation' });
+  await expect(spawned).rejects.toMatchObject({ code: 'unsupported_operation' });
+
   expect(listed).toStrictEqual({ sessions: [] });
 });
 
@@ -699,7 +700,7 @@ test('it refuses input with unsupported_operation when the provider takes no inp
     data: 'ping\r',
   });
 
-  expect(input).rejects.toMatchObject({ code: 'unsupported_operation' });
+  await expect(input).rejects.toMatchObject({ code: 'unsupported_operation' });
 });
 
 test('it refuses a kill with unsupported_operation when the provider cannot end a harness', async () => {
@@ -729,7 +730,8 @@ test('it refuses a kill with unsupported_operation when the provider cannot end 
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(killed).rejects.toMatchObject({ code: 'unsupported_operation' });
+  await expect(killed).rejects.toMatchObject({ code: 'unsupported_operation' });
+
   expect(listed).toStrictEqual({ sessions: [expect.objectContaining({ id, alive: true })] });
 });
 
@@ -763,7 +765,7 @@ test('it refuses an attach with unsupported_operation when the provider streams 
     rows: 24,
   });
 
-  expect(attach).rejects.toMatchObject({ code: 'unsupported_operation' });
+  await expect(attach).rejects.toMatchObject({ code: 'unsupported_operation' });
 });
 
 test('it takes a resize from an attached client on a provider that cannot resize', async () => {
@@ -886,7 +888,7 @@ test('it refuses a second kill with confirmation_required on a provider that can
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(killedAgain).rejects.toMatchObject({
+  await expect(killedAgain).rejects.toMatchObject({
     code: 'confirmation_required',
     data: { session: id },
   });
@@ -934,7 +936,7 @@ test('it keeps a session running when its host refuses to sleep', async () => {
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(killed).rejects.toMatchObject({
+  await expect(killed).rejects.toMatchObject({
     code: 'host_leased',
     data: { leases: [], otherCount: 1 },
   });
@@ -1098,7 +1100,7 @@ test('it releases its own lease before it puts the imp of a killed session to sl
 
   expect(ctx.port.findState(String(imp))).toBe('sleeping');
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [
       {
         id,
@@ -1136,7 +1138,7 @@ test('it keeps a session running and takes its lease back when another owner lea
 
   const killed = daemon.client.sendRequest('session.kill', { session: id });
 
-  expect(killed).rejects.toMatchObject({
+  await expect(killed).rejects.toMatchObject({
     code: 'host_leased',
     data: { leases: [], otherCount: 1 },
   });
@@ -1149,7 +1151,7 @@ test('it keeps a session running and takes its lease back when another owner lea
 
   expect(ctx.port.findState(String(imp))).toBe('running');
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [{ id, state: 'working', alive: true }],
   });
 });
@@ -1382,7 +1384,7 @@ test('it revives a slept session inside the same process by waking its imp', asy
     ).toInclude(`GOT:again:${pid}`);
   });
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [
       {
         id,
@@ -1421,7 +1423,7 @@ test('it leaves a session whose harness exited by itself restorable and gives it
     expect(ctx.port.calls).toContain(`leases.release ${imp} atc-${String(hello['daemonID'])}`);
   });
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [
       {
         id,
@@ -1466,7 +1468,7 @@ test('it lists a session as reattaching while its connection is lost and as atta
     ).toStrictEqual(['reattaching', 'attached']);
   });
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [{ id, state: 'working', alive: true }],
   });
 });
@@ -2049,7 +2051,7 @@ test('it revives a session that woke its imp even when a sibling on that imp can
 
   await daemon.client.sendRequest('session.adopt', { session: parentID, cols: 80, rows: 24 });
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(daemon.client.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [
       { id: parentID, state: 'working' },
       { id: childID, state: 'exited', lastMsg: 'asleep' },
@@ -2521,7 +2523,8 @@ test('it refuses a rebind from a remote client acting as a principal and binds n
 
   const grants = await ctx.port.readGrants(imp);
 
-  expect(rebound).rejects.toMatchObject({ code: 'unauthorized' });
+  await expect(rebound).rejects.toMatchObject({ code: 'unauthorized' });
+
   expect(grants).toStrictEqual(['glm']);
 });
 

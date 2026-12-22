@@ -91,7 +91,7 @@ test('it spawns an agent that a reload adds, lists it, and changes the config re
   const ctx = await setupTest();
   const before = await ctx.daemon.client.sendRequest('agents.list');
 
-  expect(
+  await expect(
     ctx.daemon.client.sendRequest('session.spawn', {
       cwd: ctx.home,
       agent: 'zai',
@@ -171,7 +171,7 @@ test('it keeps the adapter of a running session when a reload changes its entry'
     text: 'hello',
   });
 
-  expect(refused).rejects.toMatchObject({ code: 'unsupported' });
+  await expect(refused).rejects.toMatchObject({ code: 'unsupported' });
 });
 
 test('it keeps a running session working after a reload removes its entry', async () => {
@@ -203,7 +203,7 @@ test('it keeps a running session working after a reload removes its entry', asyn
     status: 'queued',
   });
 
-  expect(
+  await expect(
     ctx.daemon.client.sendRequest('session.spawn', {
       cwd: ctx.home,
       agent: 'main',

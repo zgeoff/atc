@@ -389,7 +389,7 @@ test('it refuses a spawn whose plugin folder does not exist, naming the path, an
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'bad_args',
     message: `plugin folder '${join(ctx.home, 'plugins', 'missing')}' does not exist`,
   });
@@ -423,7 +423,7 @@ test('it refuses a spawn whose plugin folder is a regular file, naming the path,
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'bad_args',
     message: `plugin folder '${join(ctx.home, 'notes.txt')}' is not a folder`,
   });
@@ -454,7 +454,7 @@ test("it refuses a spawn when a plugin folder the agent's config sets is a regul
 
   const spawn = daemon.client.sendRequest('session.spawn', { cwd: ctx.directory });
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'bad_args',
     message: `plugin folder '${join(ctx.directory, 'shared.txt')}' is not a folder`,
   });
@@ -521,7 +521,7 @@ test("it refuses a spawn when a plugin folder the agent's config sets does not e
 
   const spawn = daemon.client.sendRequest('session.spawn', { cwd: ctx.directory });
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'bad_args',
     message: "plugin folder '/nonexistent/plugins/shared' does not exist",
   });
@@ -558,7 +558,7 @@ test('it refuses to start a session again once its plugin folder is gone, naming
 
   const adopt = daemon.client.sendRequest('session.adopt', { session, cols: 80, rows: 24 });
 
-  expect(adopt).rejects.toMatchObject({
+  await expect(adopt).rejects.toMatchObject({
     code: 'bad_args',
     message: `plugin folder '${join(ctx.home, 'plugins', 'band')}' does not exist`,
   });
@@ -588,7 +588,7 @@ test.each([
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'bad_args',
     message: `pluginDirs entry '${directory}' must be an absolute path or start with ~/, without a .. segment`,
   });
@@ -616,7 +616,7 @@ test('it refuses plugin folders for an agent that takes none', async () => {
     pluginDirs: [ctx.directory],
   });
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'unsupported',
     message: "agent 'grok' takes no pluginDirs",
   });
@@ -661,7 +661,7 @@ test('it refuses plugin folders on a target that runs the agent on another machi
     pluginDirs: [ctx.directory],
   });
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'unsupported',
     message:
       "target 'box' runs the agent on another machine, so it takes no pluginDirs; the agent's config or the spawn sets them",
@@ -710,7 +710,7 @@ test("it refuses a spawn on a target that runs the agent on another machine when
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'unsupported',
     message:
       "target 'box' runs the agent on another machine, so it takes no pluginDirs; the agent's config or the spawn sets them",

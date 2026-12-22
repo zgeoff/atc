@@ -129,7 +129,7 @@ test('it refuses a replay-only submit under a key it never saw as idempotency_ke
     replayOnly: true,
   });
 
-  expect(submitted).rejects.toMatchObject({ code: 'idempotency_key_unknown' });
+  await expect(submitted).rejects.toMatchObject({ code: 'idempotency_key_unknown' });
 });
 
 test('it answers a keyed submit to a missing session with its refusal, and frees the key', async () => {

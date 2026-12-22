@@ -684,7 +684,8 @@ test('it stops the message bridge when the revived terminal fails to start', asy
 
   const adopted = ctx.adopter.adoptTerminal(session.id, 80, 24);
 
-  expect(adopted).rejects.toThrowWithMessage(Error, 'harness refused');
+  await expect(adopted).rejects.toThrowWithMessage(Error, 'harness refused');
+
   expect(ctx.stopMessageBridge).toHaveBeenCalledExactlyOnceWith(toSessionID('s-c-1'));
 });
 
@@ -785,7 +786,7 @@ test("it refuses to revive a session whose agent's configured plugin folder is g
 
   await adopted.catch(() => null);
 
-  expect(adopted).rejects.toMatchObject({
+  await expect(adopted).rejects.toMatchObject({
     code: 'bad_args',
     message: "plugin folder '/nonexistent/plugins/shared' does not exist",
   });
@@ -849,7 +850,7 @@ test("it refuses to revive a session on a remote target once its agent's config 
 
   await adopted.catch(() => null);
 
-  expect(adopted).rejects.toMatchObject({
+  await expect(adopted).rejects.toMatchObject({
     code: 'unsupported',
     message:
       "target 'box' runs the agent on another machine, so it takes no pluginDirs; the agent's config or the spawn sets them",
@@ -1016,7 +1017,7 @@ test('it keeps the adapter pin of a session whose brokered harness refuses to st
 
   const adopted = ctx.adopter.adoptTerminal(session.id, 80, 24);
 
-  expect(adopted).rejects.toThrowWithMessage(Error, 'broker refused start');
+  await expect(adopted).rejects.toThrowWithMessage(Error, 'broker refused start');
 
   await adopted.catch(() => null);
 

@@ -119,14 +119,15 @@ test('it holds no fleet when the primary daemon refuses fleet.list', async () =>
   expect(mirror.fleet).toStrictEqual([]);
 });
 
-test('it keeps the rows of a daemon whose list request fails', () => {
+test('it keeps the rows of a daemon whose list request fails', async () => {
   const mirror = createFleetMirror(null);
 
   mirror.upsert(buildMockMirrorSession({ daemon: 'box', id: 's-1' }));
 
   const refusing = buildStubRequestClient({}, new Error('the connection dropped'));
 
-  expect(mirror.refresh('box', refusing)).rejects.toThrow('the connection dropped');
+  await expect(mirror.refresh('box', refusing)).rejects.toThrow('the connection dropped');
+
   expect(mirror.find({ daemon: 'box', id: 's-1' })).toBeDefined();
 });
 

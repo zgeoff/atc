@@ -8,5 +8,6 @@ test('it answers each request with the next page and then rejects', async () => 
   const second = await caller.sendRequest('events.read');
 
   expect([first, second]).toStrictEqual([{ cursor: 'a' }, { cursor: 'b' }]);
-  expect(caller.sendRequest('events.read')).rejects.toThrow('queued no page');
+
+  await expect(caller.sendRequest('events.read')).rejects.toThrow('queued no page');
 });

@@ -345,7 +345,7 @@ test('it refuses a transcript read of a remote session whose target changed sinc
 
   const read = ctx.reads.loadSessionTranscript(session.id, null, 10);
 
-  expect(read).rejects.toMatchObject({ code: 'target_changed' });
+  await expect(read).rejects.toMatchObject({ code: 'target_changed' });
 });
 
 test('it reads an empty page for a session with no transcript yet', async () => {

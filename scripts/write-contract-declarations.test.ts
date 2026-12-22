@@ -124,8 +124,8 @@ test('it compiles another package with its own build config', async () => {
   expect(runCompiler.mock.calls[0]?.[0]).toContain('/repo/packages/client/tsconfig.build.json');
 });
 
-test('it throws with the compiler output when the compiler fails', () => {
-  expect(
+test('it throws with the compiler output when the compiler fails', async () => {
+  await expect(
     writeContractDeclarations('/repo', '/out', {
       runCompiler: () =>
         Promise.resolve({

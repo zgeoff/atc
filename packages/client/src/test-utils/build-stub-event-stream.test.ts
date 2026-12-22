@@ -21,5 +21,6 @@ test('it errors the stream after its messages when it drops', async () => {
   const text = bytes instanceof Uint8Array ? new TextDecoder().decode(bytes) : '';
 
   expect(text).toContain('id: g1.a');
-  expect(reader?.read()).rejects.toThrow('the connection was cut');
+
+  await expect(reader?.read()).rejects.toThrow('the connection was cut');
 });

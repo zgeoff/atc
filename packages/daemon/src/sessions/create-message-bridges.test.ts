@@ -249,7 +249,7 @@ test('it fails a later stop of a session whose bridge stop failed while that sto
 
   await ctx.bridges.stopBridge(session.id).catch(() => {});
 
-  expect(ctx.bridges.stopBridge(session.id)).rejects.toThrowWithMessage(
+  await expect(ctx.bridges.stopBridge(session.id)).rejects.toThrowWithMessage(
     Error,
     'the app server did not exit',
   );

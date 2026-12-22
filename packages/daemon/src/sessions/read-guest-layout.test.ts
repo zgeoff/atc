@@ -18,10 +18,10 @@ test('it reads the guest layout the provider declares', async () => {
   });
 });
 
-test('it refuses a provider that declares no guest layout', () => {
+test('it refuses a provider that declares no guest layout', async () => {
   const provider = buildStubMemoryProvider({ kind: 'box', remote: true });
 
-  expect(readGuestLayout(provider, 's-1')).rejects.toMatchObject({
+  await expect(readGuestLayout(provider, 's-1')).rejects.toMatchObject({
     code: 'unsupported_operation',
     message: "the box provider declares no folder for atc's files on its host",
     data: { provider: 'box', problem: 'no_guest_layout' },

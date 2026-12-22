@@ -46,7 +46,7 @@ test('it releases the key when a call throws', async () => {
   const failed = withLock('a', () => Promise.reject(new Error('boom')));
   const next = withLock('a', () => Promise.resolve('ran'));
 
-  expect(failed).rejects.toThrow('boom');
+  await expect(failed).rejects.toThrow('boom');
 
   const ran = await next;
 

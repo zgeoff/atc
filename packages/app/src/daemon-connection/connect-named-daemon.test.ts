@@ -183,7 +183,7 @@ test("it hides a session outside the entry principal's targets from a live-termi
 
   const sessionID = String(getRecord(spawned, 'session')['id']);
 
-  expect(channel.procedures.session.get({ session: sessionID })).rejects.toMatchObject({
+  await expect(channel.procedures.session.get({ session: sessionID })).rejects.toMatchObject({
     code: 'no_such_session',
   });
 });
@@ -248,7 +248,7 @@ test('it refuses a live-terminal viewer a watch of a session that only the entry
 
   const sessionID = String(getRecord(spawned, 'session')['id']);
 
-  expect(channel.procedures.session.watch({ session: sessionID })).rejects.toMatchObject({
+  await expect(channel.procedures.session.watch({ session: sessionID })).rejects.toMatchObject({
     code: 'no_such_session',
   });
 });

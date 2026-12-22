@@ -291,16 +291,16 @@ test('it resolves a host directory through its nearest existing directory', asyn
   expect(resolved).toBe('/real/work/new');
 });
 
-test('it refuses to resolve a host directory when the host command fails', () => {
+test('it refuses to resolve a host directory when the host command fails', async () => {
   const provider = buildStubMemoryProvider({
     runCommand: () => Promise.resolve({ exitCode: 1, stdout: '', stderr: 'no such host' }),
   });
 
   const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'remote-vm', provider })] });
 
-  expect(ctx.claims.resolveHostDir(provider, toSessionID('host-1'), '/work')).rejects.toMatchObject(
-    { code: 'host_unavailable' },
-  );
+  await expect(
+    ctx.claims.resolveHostDir(provider, toSessionID('host-1'), '/work'),
+  ).rejects.toMatchObject({ code: 'host_unavailable' });
 });
 
 test('it resolves the host home without its trailing newline', async () => {
@@ -315,14 +315,14 @@ test('it resolves the host home without its trailing newline', async () => {
   expect(home).toBe('/home/remote-vm');
 });
 
-test('it refuses a relative host home', () => {
+test('it refuses a relative host home', async () => {
   const provider = buildStubMemoryProvider({
     runCommand: () => Promise.resolve({ exitCode: 0, stdout: 'remote-vm\n', stderr: '' }),
   });
 
   const ctx = setupTest({ targets: [buildMockExecutionTarget({ id: 'remote-vm', provider })] });
 
-  expect(ctx.claims.resolveHostHome(provider, toSessionID('host-1'))).rejects.toMatchObject({
+  await expect(ctx.claims.resolveHostHome(provider, toSessionID('host-1'))).rejects.toMatchObject({
     code: 'host_unavailable',
   });
 });

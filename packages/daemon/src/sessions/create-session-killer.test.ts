@@ -352,7 +352,7 @@ test("it refuses to forget a restored terminal session suspended inside its pare
 
   const forgotten = ctx.killer.forget(toSessionID('s-guest'));
 
-  expect(forgotten).rejects.toMatchObject({
+  await expect(forgotten).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { problem: 'host_asleep', host: 's-parent' },
   });
@@ -398,7 +398,7 @@ test("it refuses to forget a session kept asleep inside its parent's host and ke
 
   const forgotten = ctx.killer.forget(toSessionID('s-guest'));
 
-  expect(forgotten).rejects.toMatchObject({
+  await expect(forgotten).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { problem: 'host_asleep', host: 's-parent' },
   });
@@ -581,7 +581,7 @@ test('it refuses to kill a dead session on a target that destroys its host witho
 
   const killed = ctx.killer.kill(toSessionID('s-dead'));
 
-  expect(killed).rejects.toMatchObject({
+  await expect(killed).rejects.toMatchObject({
     code: 'confirmation_required',
     data: { session: 's-dead' },
   });

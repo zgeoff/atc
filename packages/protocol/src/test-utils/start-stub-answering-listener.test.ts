@@ -87,7 +87,7 @@ test('it closes every connection it accepted once stopped', async () => {
 
   await listener.stop();
 
-  expect(closed.promise).resolves.toBeUndefined();
+  await expect(closed.promise).resolves.toBeUndefined();
 });
 
 test('it stops listening once stopped', async () => {
@@ -97,7 +97,7 @@ test('it stops listening once stopped', async () => {
 
   await listener.stop();
 
-  expect(Bun.connect({ unix: ctx.path, socket: { data() {} } })).rejects.toThrow();
+  await expect(Bun.connect({ unix: ctx.path, socket: { data() {} } })).rejects.toThrow();
 });
 
 test('it stops listening once the test finishes without a stop', async () => {

@@ -26,7 +26,7 @@ test.each([
 
   await ctx.fleet.createImp({ name: 'imp-a' });
 
-  expect(ctx.leases.acquireLease('imp-a', label, ttlSeconds)).rejects.toMatchObject({
+  await expect(ctx.leases.acquireLease('imp-a', label, ttlSeconds)).rejects.toMatchObject({
     code: 'BAD_REQUEST',
   });
 });

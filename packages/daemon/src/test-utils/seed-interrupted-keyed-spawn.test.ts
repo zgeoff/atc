@@ -24,7 +24,7 @@ test('it leaves a claim that a daemon answers a retried spawn under the key with
     idempotencyKey: 'k-1',
   });
 
-  expect(spawned).rejects.toThrow(
+  await expect(spawned).rejects.toThrow(
     expect.objectContaining({ code: 'outcome_unknown', data: { effectRef: 'never-spawned' } }),
   );
 });

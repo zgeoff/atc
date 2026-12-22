@@ -36,7 +36,7 @@ test('it stops listening once stopped', async () => {
 
   listener.stop();
 
-  expect(Bun.connect({ unix: ctx.path, socket: { data() {} } })).rejects.toThrow();
+  await expect(Bun.connect({ unix: ctx.path, socket: { data() {} } })).rejects.toThrow();
 });
 
 test('it stops listening once the test finishes without a stop', async () => {

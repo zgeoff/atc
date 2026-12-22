@@ -26,10 +26,10 @@ async function setupTest() {
 test('it resolves a wait for the daemon once the daemon accepts its handshake', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.caller.waitForDaemon()).resolves.toBeUndefined();
+  await expect(ctx.caller.waitForDaemon()).resolves.toBeUndefined();
 });
 
-test('it refuses a wait for the daemon when no daemon listens on the socket', () => {
+test('it refuses a wait for the daemon when no daemon listens on the socket', async () => {
   const temporaryDirectory = createTempDir('atc-reconnecting-caller-');
 
   const caller = createTransportCaller(
@@ -40,7 +40,7 @@ test('it refuses a wait for the daemon when no daemon listens on the socket', ()
 
   registerTestCleanup(() => caller.stop());
 
-  expect(caller.waitForDaemon()).rejects.toThrow();
+  await expect(caller.waitForDaemon()).rejects.toThrow();
 });
 
 test('it answers a read-only request sent right after the daemon restarts', async () => {
@@ -75,7 +75,7 @@ test('it closes a connection whose handshake the daemon rejects', async () => {
 
   const first = caller.sendRequest('session.list');
 
-  expect(first).rejects.toMatchObject({ code: 'protocol_mismatch' });
+  await expect(first).rejects.toMatchObject({ code: 'protocol_mismatch' });
 
   await waitFor(() => {
     expect(mismatched.connections).toStrictEqual({ accepted: 1, open: 0 });
@@ -101,7 +101,8 @@ test('it opens a fresh connection for the request after one whose handshake the 
 
   const second = caller.sendRequest('session.list');
 
-  expect(second).rejects.toMatchObject({ code: 'protocol_mismatch' });
+  await expect(second).rejects.toMatchObject({ code: 'protocol_mismatch' });
+
   expect(mismatched.connections.accepted).toBe(2);
 });
 
@@ -116,7 +117,9 @@ test('it closes its connection and refuses later requests once stopped', async (
     expect(ctx.daemon.daemon.countClients()).toBe(1);
   });
 
-  expect(ctx.caller.sendRequest('session.list')).rejects.toThrow('the daemon transport is stopped');
+  await expect(ctx.caller.sendRequest('session.list')).rejects.toThrow(
+    'the daemon transport is stopped',
+  );
 });
 
 test('it retries a spawn on a fresh connection under the key it minted when the connection drops', async () => {
@@ -200,7 +203,7 @@ test('it resends a keyed spawn unchanged, never as replay-only, so a daemon that
   ]);
 });
 
-test('it fails a request that is neither keyed nor read-only when its connection drops', () => {
+test('it fails a request that is neither keyed nor read-only when its connection drops', async () => {
   const temporaryDirectory = createTempDir('atc-reconnecting-caller-');
   const dropping = startStubDroppingDaemon(join(temporaryDirectory.path, 'daemon.sock'));
 
@@ -214,7 +217,11 @@ test('it fails a request that is neither keyed nor read-only when its connection
 
   const kill = caller.sendRequest('session.kill', { session: 's-1' });
 
-  expect(kill).rejects.toMatchObject({ code: 'connection_lost', message: 'the connection closed' });
+  await expect(kill).rejects.toMatchObject({
+    code: 'connection_lost',
+    message: 'the connection closed',
+  });
+
   expect(dropping.keys).toStrictEqual([undefined]);
 });
 
@@ -297,7 +304,7 @@ test('it fails an events read from the start with feature_missing and sends noth
 
   registerTestCleanup(() => caller.stop());
 
-  expect(caller.sendRequest('events.read', { from: 'start' })).rejects.toMatchObject({
+  await expect(caller.sendRequest('events.read', { from: 'start' })).rejects.toMatchObject({
     code: 'feature_missing',
     message: expect.stringContaining('restart the daemon on a newer atc'),
   });

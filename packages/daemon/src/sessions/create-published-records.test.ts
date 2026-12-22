@@ -307,7 +307,7 @@ test('it refuses a spawn whose declared scope fails its check and records nothin
 
   const stored = await ctx.store.readPublishedRecord(session);
 
-  expect(created).rejects.toMatchObject({
+  await expect(created).rejects.toMatchObject({
     code: 'scope_invalid',
     data: { entry: 'scope.branches[0]' },
   });
@@ -553,7 +553,8 @@ test('it rewrites the copy on a rename retry after a failed copy write left the 
 
   const copy = await readJSONRecord(Bun.file(path));
 
-  expect(failed).rejects.toThrow();
+  await expect(failed).rejects.toThrow();
+
   expect(copy).toMatchObject({ revision: 2, name: 'cart rework' });
 });
 
@@ -802,7 +803,7 @@ test('it leaves the record as it was when an added entry fails its check', async
   const text = await Bun.file(path).text();
   const stored = await ctx.store.readPublishedRecord(session);
 
-  expect(updated).rejects.toMatchObject({
+  await expect(updated).rejects.toMatchObject({
     code: 'scope_invalid',
     data: { entry: 'scope.branches[1]' },
   });
@@ -915,7 +916,8 @@ test('it rewrites the copy on a retry after a failed copy write left the store a
   const retried = await ctx.records.updateScope(subject, added);
   const text = await Bun.file(path).text();
 
-  expect(failed).rejects.toThrow();
+  await expect(failed).rejects.toThrow();
+
   expect(retried.revision).toBe(2);
   expect(parsePublishedRecord(text)).toStrictEqual(retried);
 });
@@ -1054,7 +1056,7 @@ test('it refuses a record whose host takes the read-only copy but not its scope 
     { spawner: 's-lead', scratch: null },
   );
 
-  expect(created).rejects.toThrowWithMessage(
+  await expect(created).rejects.toThrowWithMessage(
     Error,
     'the host of session s-half refused its read-only scope file',
   );

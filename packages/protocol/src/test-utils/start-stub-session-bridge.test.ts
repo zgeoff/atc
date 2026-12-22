@@ -217,12 +217,12 @@ test('it counts each read it takes from a connection', async () => {
   });
 });
 
-test('it stops listening once stopped', () => {
+test('it stops listening once stopped', async () => {
   const ctx = setupTest();
 
   startStubSessionBridge(ctx.path, () => []).stop();
 
-  expect(openBridgeSocket(ctx.path, () => {})).rejects.toThrow();
+  await expect(openBridgeSocket(ctx.path, () => {})).rejects.toThrow();
 });
 
 test('it stops listening once the test finishes without a stop', () => {

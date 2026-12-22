@@ -64,7 +64,7 @@ test('it leaves no staging directory behind when the materialization row cannot 
     },
   );
 
-  expect(materialized).rejects.toThrow(
+  await expect(materialized).rejects.toThrow(
     'UNIQUE constraint failed: workspace_materialization.session_id',
   );
 
@@ -190,7 +190,7 @@ test('it holds the phase a refusal failed in when the refusal carries none', asy
     },
   );
 
-  expect(materialized).rejects.toMatchObject({
+  await expect(materialized).rejects.toMatchObject({
     code: 'git_output_open',
     data: { phase: 'resolving' },
   });
@@ -353,7 +353,7 @@ test('it refuses and removes the claimed directory when the git identity cannot 
     },
   );
 
-  expect(materialized).rejects.toMatchObject({
+  await expect(materialized).rejects.toMatchObject({
     code: 'transfer_failed',
     message: expect.toInclude('could not lock config file .git/config'),
     data: { phase: 'cloning' },

@@ -65,7 +65,7 @@ test.each([
 
     const spawn = client.sendRequest('session.spawn', { cwd: ctx.home, target });
 
-    expect(spawn).rejects.toMatchObject({
+    await expect(spawn).rejects.toMatchObject({
       code: 'target_config_invalid',
       data: { problem: 'config_unreadable', path: ctx.configPath, detail: 'EACCES' },
     });

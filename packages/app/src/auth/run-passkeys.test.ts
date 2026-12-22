@@ -49,7 +49,7 @@ test('it keeps the enrolled passkeys when it enrolls without reset', async () =>
     { print: () => {}, printError: () => {}, setExitCode: () => {} },
   );
 
-  expect(ctx.admin.passkeys.list()).resolves.toStrictEqual([
+  await expect(ctx.admin.passkeys.list()).resolves.toStrictEqual([
     {
       id: toTagged<PasskeyID>('cred-phone'),
       createdAt: '2026-10-14T12:00:00.000Z',
@@ -85,7 +85,8 @@ test('it removes every passkey and earlier enrollment token on reset', async () 
     expect.toBeString(),
   ]);
 
-  expect(ctx.admin.passkeys.list()).resolves.toBeEmpty();
+  await expect(ctx.admin.passkeys.list()).resolves.toBeEmpty();
+
   expect(ctx.countEnrollmentTokens()).toBe(1);
 });
 
@@ -162,7 +163,7 @@ test('it removes one passkey and keeps the others', async () => {
 
   expect(printed).toStrictEqual(['Removed passkey cred-lost and ended every browser sign-in']);
 
-  expect(ctx.admin.passkeys.list()).resolves.toStrictEqual([
+  await expect(ctx.admin.passkeys.list()).resolves.toStrictEqual([
     {
       id: toTagged<PasskeyID>('cred-kept'),
       createdAt: '2026-10-14T12:30:00.000Z',
