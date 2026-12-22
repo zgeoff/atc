@@ -6,7 +6,7 @@ import {
   buildDaemonStatePaths,
   loadListenerTokens,
 } from '@atc/config';
-import { claimDaemonLock, readDaemonRecord, writeDaemonRecord } from '@atc/lifecycle';
+import { writeDaemonRecord } from '@atc/lifecycle';
 import type { HarnessRelay } from '@atc/plugin-api';
 import { PROTOCOL_V } from '@atc/protocol/wire';
 import type { EventMsg } from '@atc/protocol/wire';
@@ -17,6 +17,7 @@ import { ignoreRejection, systemClock } from '@zgeoff/std';
 import { isBindingCurrent } from './auth/is-binding-current';
 import type { BridgeBinding } from './auth/is-binding-current';
 import { buildDaemonContext } from './build-daemon-context';
+import { claimDaemonLocks } from './claim-daemon-locks';
 import type { DaemonHandle, ReloadedConfig } from './daemon-handle';
 import { updateEndedFleetMessages } from './fleet/update-ended-fleet-messages';
 import { buildSessionEvent } from './sessions/build-session-event';
@@ -56,7 +57,6 @@ const HANDSHAKE_FAILURE_DELAY_MS = 10_000;
 const MAX_DELAYED_HANDSHAKES = 64;
 const REFUSAL_LOG_INTERVAL_MS = 60_000;
 const MAX_REFUSAL_WINDOWS = 1024;
-const LOCK_WAIT_MS = 2000;
 const BACKGROUND_STOP_MS = 1000;
 
 export type { DaemonHandle } from './daemon-handle';
@@ -73,17 +73,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
   const statePaths = buildDaemonStatePaths(stateDir);
   const recordPath = statePaths.recordFile;
 
-  const lock = await claimDaemonLock(statePaths.lockFile, LOCK_WAIT_MS, clock);
-
-  if (lock === null) {
-    const holder = readDaemonRecord(recordPath);
-    const where = holder === null ? '' : ` (pid ${holder.pid}, socket ${holder.socketPath})`;
-
-    throw Object.assign(
-      new Error(`atc daemon: another daemon already serves ${stateDir}${where}`),
-      { code: 'daemon_locked' },
-    );
-  }
+  const locks = await claimDaemonLocks(opts, clock);
 
   if (opts.pidPath !== undefined) {
     writeFileSync(opts.pidPath, String(process.pid));
@@ -406,7 +396,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
       } catch {}
     }
 
-    lock.dispose();
+    locks.dispose();
   };
 
   const detachConnection = (connection: DaemonConnection) => {
