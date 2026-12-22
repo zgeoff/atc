@@ -285,7 +285,7 @@ export async function createStateStore(
 
   const stop = async () => {
     stopping ??= (async () => {
-      await closeDatabase(db, STOP_LIMIT_MS);
+      await closeDatabase(db, STOP_LIMIT_MS, systemClock);
 
       sqlite.close();
     })();

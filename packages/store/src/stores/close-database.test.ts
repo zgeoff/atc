@@ -1,5 +1,6 @@
 import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
+import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { buildSQLiteDialect } from '@zgeoff/kysely-bun-sqlite';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { Kysely, sql } from 'kysely';
@@ -13,7 +14,10 @@ function setupTest() {
     sqlite.close();
   });
 
-  return { db: new Kysely<StateStoreSchema>({ dialect: buildSQLiteDialect(sqlite) }) };
+  return {
+    db: new Kysely<StateStoreSchema>({ dialect: buildSQLiteDialect(sqlite) }),
+    clock: buildStubClock(1000),
+  };
 }
 
 test('it resolves only after every query queued before it has run', async () => {
@@ -28,9 +32,10 @@ test('it resolves only after every query queued before it has run', async () => 
     })();
   }
 
-  await closeDatabase(ctx.db, 5000);
+  await closeDatabase(ctx.db, 5000, ctx.clock);
 
   expect(ran).toStrictEqual([1, 2, 3]);
+  expect(ctx.clock.collectPending()).toStrictEqual([]);
 });
 
 test('it gives up on a query that never ends once its limit passes', async () => {
@@ -38,6 +43,9 @@ test('it gives up on a query that never ends once its limit passes', async () =>
   const held = Promise.withResolvers<void>();
 
   void ctx.db.connection().execute(() => held.promise);
+  const closed = closeDatabase(ctx.db, 5000, ctx.clock);
 
-  await expect(closeDatabase(ctx.db, 20)).toResolve();
+  ctx.clock.advance(5000);
+
+  await expect(closed).toResolve();
 });

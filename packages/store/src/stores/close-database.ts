@@ -1,12 +1,16 @@
+import type { Clock } from '@zgeoff/std';
 import type { Kysely } from 'kysely';
 import type { StateStoreSchema } from '../sqlite/state-store-schema';
 
-// Waits for the queries already queued on the one connection, then destroys the
-// database. It gives up after the limit, so a query that never ends can't hold
-// a stop open, and the queries still queued then reject once the handle closes.
-export async function closeDatabase(db: Kysely<StateStoreSchema>, limitMs: number): Promise<void> {
+// The limit keeps a query that never ends from holding a stop open. A query still
+// queued behind one stays queued, and rejects only if the connection is released.
+export async function closeDatabase(
+  db: Kysely<StateStoreSchema>,
+  limitMs: number,
+  clock: Pick<Clock, 'schedule'>,
+): Promise<void> {
   const expired = Promise.withResolvers<void>();
-  const timer = setTimeout(expired.resolve, limitMs);
+  const cancelLimit = clock.schedule(expired.resolve, limitMs);
 
   // Kysely hands the connection out in request order, so taking it once waits
   // out every query queued before this call.
@@ -18,6 +22,6 @@ export async function closeDatabase(db: Kysely<StateStoreSchema>, limitMs: numbe
   try {
     await Promise.race([destroyed, expired.promise]);
   } finally {
-    clearTimeout(timer);
+    cancelLimit();
   }
 }
