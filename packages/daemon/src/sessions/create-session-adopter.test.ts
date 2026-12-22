@@ -288,6 +288,105 @@ test('it starts a harness that resumes the agent session of a session without a 
   expect(ctx.callbacks.onBoot).toHaveBeenCalledExactlyOnceWith(session, 100, 30);
 });
 
+test('it gives the launch id to the revive of a session that never took a prompt', async () => {
+  const adapter = buildStubHarnessAdapter({ takesSessionID: true });
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  ctx.registry.replaceAdapters([adapter]);
+
+  const session = buildMockSession({
+    id: toSessionID('s-q-1'),
+    cwd: ctx.directory,
+    mode: 'headless',
+    state: 'done',
+    lastMsg: 'waiting to restore',
+    agentSessionID: toAgentSessionID('q-1'),
+    logAgentSessionID: toAgentSessionID('q-1'),
+    agent: 'claude',
+    target: 'local',
+    targetIdentity: 'local-pty:test',
+  });
+
+  ctx.registry.sessions.push(session);
+  ctx.registry.unrestored.add(session.id);
+
+  await ctx.adopter.adoptTerminal(session.id, 100, 30);
+
+  expect(adapter.spawns[0]?.opts).toStrictEqual({
+    prompt: '',
+    resume: toAgentSessionID('q-1'),
+    launchSessionID: toAgentSessionID('q-1'),
+  });
+});
+
+test('it only resumes a session that was spawned with a prompt', async () => {
+  const adapter = buildStubHarnessAdapter({ takesSessionID: true });
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  ctx.registry.replaceAdapters([adapter]);
+
+  const session = buildMockSession({
+    id: toSessionID('s-q-1'),
+    cwd: ctx.directory,
+    mode: 'headless',
+    state: 'done',
+    lastMsg: 'waiting to restore',
+    agentSessionID: toAgentSessionID('q-1'),
+    logAgentSessionID: toAgentSessionID('q-1'),
+    prompt: 'count the plums',
+    agent: 'claude',
+    target: 'local',
+    targetIdentity: 'local-pty:test',
+  });
+
+  ctx.registry.sessions.push(session);
+  ctx.registry.unrestored.add(session.id);
+
+  await ctx.adopter.adoptTerminal(session.id, 100, 30);
+
+  expect(adapter.spawns[0]?.opts).toStrictEqual({ prompt: '', resume: toAgentSessionID('q-1') });
+});
+
+test('it only resumes a session that took a prompt in its terminal', async () => {
+  const adapter = buildStubHarnessAdapter({ takesSessionID: true });
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  ctx.registry.replaceAdapters([adapter]);
+
+  const session = buildMockSession({
+    id: toSessionID('s-q-1'),
+    cwd: ctx.directory,
+    mode: 'headless',
+    state: 'done',
+    lastMsg: 'waiting to restore',
+    agentSessionID: toAgentSessionID('q-1'),
+    logAgentSessionID: toAgentSessionID('q-1'),
+    lastTurn: 1,
+    agent: 'claude',
+    target: 'local',
+    targetIdentity: 'local-pty:test',
+  });
+
+  ctx.registry.sessions.push(session);
+  ctx.registry.unrestored.add(session.id);
+
+  await ctx.adopter.adoptTerminal(session.id, 100, 30);
+
+  expect(adapter.spawns[0]?.opts).toStrictEqual({ prompt: '', resume: toAgentSessionID('q-1') });
+});
+
 test('it revives as running a restored session that a stop ended before its first terminal', async () => {
   const provider = buildStubMemoryProvider({ kind: 'local-pty' });
 

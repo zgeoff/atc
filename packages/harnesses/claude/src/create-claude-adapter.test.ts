@@ -3662,3 +3662,26 @@ test('it plans a stored-token launch in a config folder of its own, reading the 
     },
   });
 });
+
+test('it starts a revived session that has no transcript under its id again', () => {
+  const ctx = setupTest();
+  const id = toAgentSessionID('a-quiet');
+
+  updateEnv('CLAUDE_CONFIG_DIR', undefined);
+
+  const adapter = createClaudeAdapter(
+    getAgentEntry(parseConfig([CLAUDE_PLUGIN], {}), 'claude'),
+    parseConfig([CLAUDE_PLUGIN], {}),
+    buildMockHostServices(),
+    {
+      bridgeTarget: join(ctx.directory, 'atc-bridge'),
+      stateDir: join(ctx.directory, 'state'),
+      homeDir: join(ctx.directory, 'home'),
+    },
+  );
+
+  const plan = adapter.planSpawn({ prompt: '', resume: id, launchSessionID: id });
+
+  expect(plan.args.slice(0, 2)).toStrictEqual(['--session-id', 'a-quiet']);
+  expect(plan.args).not.toContain('--resume');
+});

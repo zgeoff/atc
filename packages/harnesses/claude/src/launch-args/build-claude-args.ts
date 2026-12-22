@@ -23,7 +23,9 @@ export function buildClaudeArgs(
 
   return [
     ...buildClaudeOverrideArgs(kept, opts),
-    ...(opts.launchSessionID === undefined ? [] : ['--session-id', opts.launchSessionID]),
+    ...(opts.launchSessionID === undefined || typeof opts.resume === 'string'
+      ? []
+      : ['--session-id', opts.launchSessionID]),
     ...paths.leadArgs,
     ...(paths.scratch === null ? [] : ['--add-dir', paths.scratch]),
     '--settings',

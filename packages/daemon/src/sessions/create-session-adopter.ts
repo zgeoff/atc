@@ -261,6 +261,13 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
     let recordPath: string | null;
     const resume = session.agentSessionID;
 
+    // Only a session atc holds no prompt for may start over, so one whose transcript was lost
+    // still fails with the agent's own error.
+    const isUnprompted =
+      session.logAgentSessionID === resume &&
+      session.prompt === undefined &&
+      session.lastTurn === undefined;
+
     // The record is placed again while the host still counts as readying,
     // so a host that lost its copy, such as one that booted cold, has it
     // back before the harness starts.
@@ -275,6 +282,7 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
           spawnOptions: {
             prompt: '',
             resume,
+            ...(isUnprompted && adapter.takesSessionID === true ? { launchSessionID: resume } : {}),
             ...(session.model === undefined ? {} : { model: session.model }),
             ...(session.effort === undefined ? {} : { effort: session.effort }),
             ...(session.pluginDirs === undefined ? {} : { pluginDirs: session.pluginDirs }),

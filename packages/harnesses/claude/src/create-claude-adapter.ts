@@ -56,9 +56,10 @@ import { buildHookSettings } from './hooks/build-hook-settings';
 import type { HookSettingsProfile } from './hooks/build-hook-settings';
 import { buildClaudeArgs } from './launch-args/build-claude-args';
 import { buildClaudeSpawnOptions } from './launch-args/build-claude-spawn-options';
-import { buildRestoreModeArgs } from './launch-args/build-restore-mode-args';
+import { buildSpawnModeArgs } from './launch-args/build-spawn-mode-args';
 import { formatShellWord } from './launch-args/format-shell-word';
 import { parseClaudeToolsFlag } from './launch-args/parse-claude-tools-flag';
+import { resolveReviveOptions } from './launch-args/resolve-revive-options';
 import { resolveClaudeGlobalConfigPath } from './local-trust/resolve-claude-global-config-path';
 import { updateClaudeProjectTrust } from './local-trust/update-claude-project-trust';
 import { buildGuestSkillDirs } from './plugin/build-guest-skill-dirs';
@@ -157,13 +158,6 @@ export function createClaudeAdapter(
 
   const files = createClaudeLaunchFiles(buildSettingsProfile({}, {}), host.atcArgv, options);
   const defaults = buildAgentDefaults(entry, options.homeDir ?? resolveHomeDir());
-
-  // A typed permission mode reaches the launch as its own flag, which wins over a resumed
-  // session's saved mode.
-  const buildModeArgs = (opts: SpawnOptions): string[] =>
-    opts.resume === false || opts.permissionMode !== undefined
-      ? []
-      : buildRestoreModeArgs(entry.args, entry.settings);
 
   const findGuestEnvConflict = (kind: 'broker' | 'routed' | 'stored-token'): string | null => {
     if (kind === 'broker' && entry.auth === undefined) {
@@ -365,7 +359,7 @@ export function createClaudeAdapter(
       command?.(paths) ?? [
         entry.bin,
         ...buildClaudeArgs(entry.args, opts, {
-          leadArgs: [...mcpArgs, ...buildModeArgs(opts)],
+          leadArgs: [...mcpArgs, ...buildSpawnModeArgs(opts, entry.args, entry.settings)],
           scratch,
           ...paths,
           pluginDirs: buildGuestSkillDirs(guest.directory, opts),
@@ -422,7 +416,7 @@ export function createClaudeAdapter(
       command?.(paths) ?? [
         entry.bin,
         ...buildClaudeArgs(entry.args, opts, {
-          leadArgs: [...mcpArgs, ...buildModeArgs(opts)],
+          leadArgs: [...mcpArgs, ...buildSpawnModeArgs(opts, entry.args, entry.settings)],
           scratch,
           ...paths,
           pluginDirs: buildGuestSkillDirs(guest.directory, opts),
@@ -486,14 +480,20 @@ export function createClaudeAdapter(
     takesSessionID: true,
     reportsTurns: true,
 
-    planSpawn: (opts, session?: SessionID) => {
+    planSpawn: (requested, session?: SessionID) => {
+      const opts = resolveReviveOptions(
+        requested,
+        buildSettingsProfile({}, {}).env,
+        options.homeDir,
+      );
+
       const scratch =
         session === undefined ? null : createLocalScratchDir(session, options.stateDir);
 
       return {
         bin: entry.bin,
         args: buildClaudeArgs(entry.args, opts, {
-          leadArgs: buildModeArgs(opts),
+          leadArgs: buildSpawnModeArgs(opts, entry.args, entry.settings),
           scratch,
           settings: files.writeSettings(),
           pluginDir: files.writeBridge(),

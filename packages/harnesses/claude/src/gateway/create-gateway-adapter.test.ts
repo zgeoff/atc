@@ -3146,3 +3146,26 @@ test("it trusts a relative config folder at the path the launch's settings name"
   expect(settings).toMatchObject({ env: { CLAUDE_CONFIG_DIR: configDir } });
   expect(written).toStrictEqual({ projects: { [scratch]: { hasTrustDialogAccepted: true } } });
 });
+
+test('it starts a revived session that has no transcript under its id again', () => {
+  const ctx = setupTest();
+  const id = toAgentSessionID('a-quiet');
+
+  updateEnv('CLAUDE_CONFIG_DIR', undefined);
+
+  const adapter = createGatewayAdapter(
+    buildMockGatewayConfig(),
+    parseConfig([CLAUDE_PLUGIN], {}),
+    buildMockHostServices(),
+    {
+      bridgeTarget: join(ctx.directory, 'atc-bridge'),
+      stateDir: join(ctx.directory, 'state'),
+      homeDir: join(ctx.directory, 'home'),
+    },
+  );
+
+  const plan = adapter.planSpawn({ prompt: '', resume: id, launchSessionID: id });
+
+  expect(plan.args.slice(0, 2)).toStrictEqual(['--session-id', 'a-quiet']);
+  expect(plan.args).not.toContain('--resume');
+});
