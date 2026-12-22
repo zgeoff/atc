@@ -2,6 +2,7 @@ import type { MenuKeys, ScreenMenu } from '@atc/plugin-api';
 import { STANDARD_MENU_KEYS, planTypedLineInput } from '@atc/plugin-api';
 import type { SessionState } from '@atc/protocol';
 import type { MenuView, SessionID } from '@atcx/contract';
+import { toSettledResult } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
 import { applyMenuChoice } from './apply-menu-choice';
 import type { MenuChoice, MenuChoiceResult } from './apply-menu-choice';
@@ -317,10 +318,15 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
       const read = Promise.withResolvers<ScreenMenu | null>();
 
       runtime.input.schedule(async () => {
-        await readWholeMenu(terminal, { clock, timing: menuTiming }).then(
-          read.resolve,
-          read.reject,
+        const result = await toSettledResult(
+          readWholeMenu(terminal, { clock, timing: menuTiming }),
         );
+
+        if (result.status === 'fulfilled') {
+          read.resolve(result.value);
+        } else {
+          read.reject(result.reason);
+        }
       });
 
       const whole = await read.promise;
@@ -363,10 +369,13 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
       const applied = Promise.withResolvers<MenuChoiceResult>();
 
       runtime.input.schedule(async () => {
-        await applyMenuChoice(terminal, choice, clock, menuTiming).then(
-          applied.resolve,
-          applied.reject,
-        );
+        const result = await toSettledResult(applyMenuChoice(terminal, choice, clock, menuTiming));
+
+        if (result.status === 'fulfilled') {
+          applied.resolve(result.value);
+        } else {
+          applied.reject(result.reason);
+        }
       });
 
       return applied.promise;

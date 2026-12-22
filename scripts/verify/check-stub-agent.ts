@@ -1,6 +1,7 @@
 import { access, constants } from 'node:fs/promises';
 import { WringerError } from '@wringer/core';
 import type { Endpoints } from '@wringer/core';
+import { toSettledResult } from '@zgeoff/std';
 import { z } from 'zod';
 import { parseRunEndpoints } from './run-endpoints.ts';
 
@@ -21,12 +22,9 @@ export async function checkStubAgent(endpoints: Endpoints): Promise<{ bin: strin
     });
   }
 
-  const runnable = await access(bin, constants.X_OK).then(
-    () => true,
-    () => false,
-  );
+  const runnable = await toSettledResult(access(bin, constants.X_OK));
 
-  if (!runnable) {
+  if (runnable.status === 'rejected') {
     throw new WringerError('check-failed', { message: `the stand-in ${bin} is not executable` });
   }
 

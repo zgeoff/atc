@@ -1659,23 +1659,18 @@ test('it refuses a second handshake on a TCP connection, which keeps its first p
     'gw-a',
   );
 
-  const second = await client
-    .sendRequest('daemon.hello', {
+  await expect(
+    client.sendRequest('daemon.hello', {
       client: 'atc/test-gateway',
       principal: 'gw-b',
       auth: { scheme: 'bearer', token: 'a'.repeat(32) },
-    })
-    .then(
-      () => null,
-      (error: unknown) => error,
-    );
-
-  const listed = await client.sendRequest('session.list', {}, 'gw-a');
-
-  expect(second).toMatchObject({
+    }),
+  ).rejects.toMatchObject({
     code: 'unauthorized',
     message: 'a connection takes one handshake',
   });
+
+  const listed = await client.sendRequest('session.list', {}, 'gw-a');
 
   expect(listed['sessions']).toHaveLength(1);
 });

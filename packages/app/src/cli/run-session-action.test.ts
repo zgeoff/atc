@@ -1503,15 +1503,14 @@ test('it starts a remote Claude session only once its mod is in the host, so a s
   await write.entered;
 
   // a harness start that skips the wait takes a few milliseconds, so it lands well inside a write held for 500 ms
-  const startedDuringWrite = await waitFor(
-    () => {
-      expect(ctx.port.sessionRequests).not.toBeEmpty();
-    },
-    { timeoutMs: 500 },
-  ).then(
-    () => true,
-    () => false,
-  );
+  await expect(
+    waitFor(
+      () => {
+        expect(ctx.port.sessionRequests).not.toBeEmpty();
+      },
+      { timeoutMs: 500 },
+    ),
+  ).rejects.toThrow();
 
   write.stop();
 
@@ -1533,8 +1532,6 @@ test('it starts a remote Claude session only once its mod is in the host, so a s
     },
     { timeoutMs: 2000 },
   );
-
-  expect(startedDuringWrite).toBeFalse();
 });
 
 test("it takes a remote session's hook reports from a socket that serves that session alone", async () => {

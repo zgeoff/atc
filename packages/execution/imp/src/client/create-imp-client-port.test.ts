@@ -179,20 +179,12 @@ test('it refuses an outdated impd again within 30 seconds from its one call to i
     clock: stub,
   });
 
-  const first = await port.verifyVersion().then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(port.verifyVersion()).rejects.toMatchObject({ code: 'IMPD_OUTDATED' });
 
   stub.advance(29_999);
 
-  const second = await port.verifyVersion().then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(port.verifyVersion()).rejects.toMatchObject({ code: 'IMPD_OUTDATED' });
 
-  expect(first).toMatchObject({ code: 'IMPD_OUTDATED' });
-  expect(second).toMatchObject({ code: 'IMPD_OUTDATED' });
   expect(ctx.calls().map((call) => call.procedure)).toStrictEqual(['system/info']);
 });
 
@@ -233,14 +225,10 @@ test('it calls impd for the version again after impd refused the read before', a
     { times: 1 },
   );
 
-  const refused = await port.verifyVersion().then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(port.verifyVersion()).rejects.toMatchObject({ code: 'UNAVAILABLE' });
 
   await port.verifyVersion();
 
-  expect(refused).toMatchObject({ code: 'UNAVAILABLE' });
   expect(ctx.calls()).toHaveLength(2);
 });
 

@@ -442,16 +442,14 @@ test('it rests no longer than the wait deadline between attempts at a daemon tha
     token: { kind: 'file', path: ctx.tokenFile },
   });
 
-  const failure = await bootRemoteDaemonClient(daemon, 'atc/test-client', {
-    clock,
-    waitForDaemonMs: 2500,
-    onWaitForDaemon: () => {},
-  }).then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(
+    bootRemoteDaemonClient(daemon, 'atc/test-client', {
+      clock,
+      waitForDaemonMs: 2500,
+      onWaitForDaemon: () => {},
+    }),
+  ).rejects.toBeInstanceOf(Error);
 
-  expect(failure).toBeInstanceOf(Error);
   expect(clock.now()).toBe(2500);
 });
 
@@ -501,16 +499,14 @@ test('it ends an attempt that gets no handshake answer at the wait deadline', as
     token: { kind: 'file', path: ctx.tokenFile },
   });
 
-  const failure = await bootRemoteDaemonClient(daemon, 'atc/test-client', {
-    clock,
-    waitForDaemonMs: 3000,
-    answerTimeoutMs: 8000,
-    onWaitForDaemon: () => {},
-  }).then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(
+    bootRemoteDaemonClient(daemon, 'atc/test-client', {
+      clock,
+      waitForDaemonMs: 3000,
+      answerTimeoutMs: 8000,
+      onWaitForDaemon: () => {},
+    }),
+  ).rejects.toBeInstanceOf(Error);
 
-  expect(failure).toBeInstanceOf(Error);
   expect(clock.now()).toBe(3000);
 });

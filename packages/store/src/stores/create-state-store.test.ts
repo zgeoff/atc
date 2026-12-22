@@ -3074,19 +3074,16 @@ test('it leaves the message undelivered when its trail entry fails to write', as
 
   await ctx.store.writeMessage(record);
 
-  const failure = await ctx.store
-    .updateMessageDelivered(record.id, { atcID: record.atcID }, 2000, (marked) => ({
+  await expect(
+    ctx.store.updateMessageDelivered(record.id, { atcID: record.atcID }, 2000, (marked) => ({
       at: Number.NaN,
       atcID: marked.atcID,
       agentSessionID: null,
       kind: 'message-delivered',
       message: marked.id,
       detail: 'hi',
-    }))
-    .then(
-      () => null,
-      (error: unknown) => error,
-    );
+    })),
+  ).rejects.toBeInstanceOf(RangeError);
 
   const db = new Database(ctx.dbPath, { readonly: true });
 
@@ -3097,7 +3094,6 @@ test('it leaves the message undelivered when its trail entry fails to write', as
   const message = db.query('SELECT status, delivered_at FROM messages WHERE id = ?').get(record.id);
   const events = db.query('SELECT kind FROM events WHERE message = ?').all(record.id);
 
-  expect(failure).toBeInstanceOf(RangeError);
   expect(message).toStrictEqual({ status: 'queued', delivered_at: null });
   expect(events).toStrictEqual([]);
 });

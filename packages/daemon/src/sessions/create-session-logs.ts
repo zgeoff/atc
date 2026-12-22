@@ -2,6 +2,7 @@ import { buildTarArchive } from '@atc/core';
 import type { SessionLogSpec } from '@atc/plugin-api';
 import type { FullTranscriptRow, SessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
+import { toSettledResult } from '@zgeoff/std';
 import { buildGuestSessionDirectory } from './build-guest-session-directory';
 import { buildLogCursor } from './build-log-cursor';
 import type { ExportChunk, LogExports } from './create-log-exports';
@@ -78,12 +79,14 @@ export function createSessionLogs(deps: SessionLogsDeps): SessionLogs {
     const provider = manager.requireExecution(session, 'run').provider;
     const isRemote = manager.findProvider(session)?.remote === true;
 
-    const guestSessionDirectory = isRemote
-      ? await readGuestLayout(provider, session.hostKey).then(
-          (layout) => buildGuestSessionDirectory(layout.directory, session.id),
-          () => null,
-        )
+    const layout = isRemote
+      ? await toSettledResult(readGuestLayout(provider, session.hostKey))
       : null;
+
+    const guestSessionDirectory =
+      layout?.status === 'fulfilled'
+        ? buildGuestSessionDirectory(layout.value.directory, session.id)
+        : null;
 
     const home = spec.resolveHome({
       isRemote,

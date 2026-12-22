@@ -354,12 +354,12 @@ test('it writes the bridge mod again for a started remote session that never att
 
   clock.advance(5000);
 
-  const refused = await daemon.client
-    .sendRequest('session.message', { session: id, text: 'before the tap' })
-    .then(
-      () => null,
-      (error: unknown) => error,
-    );
+  await expect(
+    daemon.client.sendRequest('session.message', { session: id, text: 'before the tap' }),
+  ).rejects.toMatchObject({
+    code: 'unsupported',
+    message: `session '${id}' never attached a message tap`,
+  });
 
   const tap = await daemon.openClient();
 
@@ -376,11 +376,6 @@ test('it writes the bridge mod again for a started remote session that never att
       'utf8',
     ),
   ).toBe('export const ATC_CLI = ["/opt/atc/bin/atc"];\n');
-
-  expect(refused).toMatchObject({
-    code: 'unsupported',
-    message: `session '${id}' never attached a message tap`,
-  });
 
   expect(sent).toStrictEqual({ message: expect.toStartWith('m-'), status: 'queued' });
 });

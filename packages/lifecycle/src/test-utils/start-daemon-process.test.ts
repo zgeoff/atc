@@ -123,12 +123,10 @@ test('it reports the daemon stderr when a request rejects with an internal error
     throw new Error('the answer check broke');
   };
 
-  const rejection = await client.sendHello('atc/test').then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(rejection).toMatchObject({ code: 'internal', message: 'Error: the answer check broke' });
+  await expect(client.sendHello('atc/test')).rejects.toMatchObject({
+    code: 'internal',
+    message: 'Error: the answer check broke',
+  });
 
   expect(writeReport).toHaveBeenCalledExactlyOnceWith(
     `the daemon answered an internal error; its stderr:\n${daemon.readStderr()}`,
