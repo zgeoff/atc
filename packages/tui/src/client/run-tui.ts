@@ -48,6 +48,7 @@ import { createStatusScheduler } from './create-status-scheduler';
 import { drawModeScreen } from './draw-mode-screen';
 import { handleResize } from './handle-resize';
 import { isOverSession } from './is-over-session';
+import { registerCrashExit } from './register-crash-exit';
 import type { TUIHost } from './tui-host';
 
 export async function runTUI(host: TUIHost): Promise<void> {
@@ -554,14 +555,11 @@ export async function runTUI(host: TUIHost): Promise<void> {
     });
   });
 
-  process.on('uncaughtException', (err) => {
+  registerCrashExit(() => {
     statusReporter.clear();
     screen.stop();
 
     restoreTerminal(screen.hasKittyKeyboard());
-
-    console.error(err);
-    process.exit(1);
   });
 
   process.on('SIGTERM', () => quit());
