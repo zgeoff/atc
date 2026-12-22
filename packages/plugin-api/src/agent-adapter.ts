@@ -63,6 +63,9 @@ export interface SpawnPlan {
   readonly env?: Readonly<Record<string, string>>;
 
   readonly scratch?: string;
+
+  // The agent session the launch opens, when the adapter knows it before the agent reports it.
+  readonly agentSessionID?: AgentSessionID;
 }
 
 export interface GuestPaths {

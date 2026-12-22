@@ -3,7 +3,7 @@ import { buildHostFiles } from '@atc/plugin-api';
 import type { ExecutionProvider, HookPlan, HostFiles, SessionHost } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
 import type { HookEvent } from '@atc/protocol/session';
-import type { FleetEntryUpdate, FleetStore } from '@atc/store';
+import type { FleetEntryUpdate, StateStore } from '@atc/store';
 import type { AgentSessionID, SessionID } from '@atcx/contract';
 import { match } from 'ts-pattern';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
@@ -11,6 +11,7 @@ import { applySessionState } from './apply-session-state';
 import type { SessionRegistry } from './create-session-registry';
 import type { Session } from './session';
 import type { SessionCallbacks } from './session-callbacks';
+import { updateMessageOwner } from './update-message-owner';
 import { updateRecordIdentity } from './update-record-identity';
 
 interface SessionHookApplierDeps {
@@ -24,7 +25,7 @@ interface SessionHookApplierDeps {
     | 'requireExecution'
   >;
   readonly fleet: Pick<SessionFleetWriter, 'emitChange' | 'tryWriteFleet' | 'tryUpdateFleetEntry'>;
-  readonly store: Pick<FleetStore, 'readAgentSessionHolders'>;
+  readonly store: Pick<StateStore, 'readAgentSessionHolders' | 'updateMessageOwner'>;
   readonly callbacks: Pick<SessionCallbacks, 'background' | 'onEvent' | 'findRecords' | 'log'>;
 }
 
@@ -183,7 +184,17 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
       return;
     }
 
+    const previous = session.agentSessionID;
+
     session.agentSessionID = agentSessionID;
+
+    callbacks.background.run(`message-owner event=unrecorded session=${session.id}`, () =>
+      updateMessageOwner(deps.store, registry.sessions, {
+        session: session.id,
+        previous,
+        next: agentSessionID,
+      }),
+    );
 
     callbacks.background.run('fleet-write event=failed', () => fleet.tryWriteFleet(session.id));
     callbacks.onEvent('state', session);

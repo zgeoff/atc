@@ -9,7 +9,7 @@ import type {
 } from '@atc/plugin-api';
 import type { DeclaredScope, SessionState } from '@atc/protocol';
 import type { HookEvent } from '@atc/protocol/session';
-import type { FleetEntry, FleetStore } from '@atc/store';
+import type { FleetEntry, FleetStore, StateStore } from '@atc/store';
 import type {
   AgentSessionID,
   PublishedRecord,
@@ -213,7 +213,7 @@ export interface SessionManager extends Pick<SessionCallbacks, SessionEventName>
 
 interface CreateSessionManagerOptions {
   readonly fallback?: AgentAdapter | null | undefined;
-  readonly store: FleetStore;
+  readonly store: FleetStore & Pick<StateStore, 'updateMessageOwner'>;
   readonly statusPath?: string | undefined;
   readonly adapters?: readonly AgentAdapter[] | undefined;
   readonly targets?: readonly ExecutionTarget[] | undefined;

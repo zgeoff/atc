@@ -616,6 +616,7 @@ test("it starts the session's App Server and plans the terminal on the bridge's 
       `unix://${join(ctx.directory, 'bridge', 'codex.sock')}`,
       'fix the bug',
     ],
+    agentSessionID: toAgentSessionID('thread-1'),
   });
 });
 

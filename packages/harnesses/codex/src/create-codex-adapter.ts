@@ -38,6 +38,7 @@ import {
   readSkillFiles,
   writeLocalSkillFiles,
 } from '@atc/plugin-api';
+import { toAgentSessionID } from '@atcx/contract';
 import type { AgentSessionID, SessionID } from '@atcx/contract';
 import { AtcError, resolveHomeDir } from '@atcx/contract/light';
 import { startCodexAppServerBridge } from './app-server/start-codex-app-server-bridge';
@@ -212,6 +213,7 @@ export function createCodexAdapter(
         remote,
         ...(opts.prompt === '' ? [] : [opts.prompt]),
       ],
+      agentSessionID: toAgentSessionID(thread),
     };
   };
 

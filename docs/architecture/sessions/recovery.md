@@ -34,9 +34,9 @@ exits unexpectedly, the daemon updates the in-memory session. Leave the fleet en
 next daemon can still try to recover the session. A later write of the whole fleet keeps that
 session recoverable, along with any session whose target is missing. It saves a session as exited
 only after a stop, a suspension or an agent exit with code 0, or when the row was already saved as
-exited. A fleet entry can exist before the agent has reported its session ID. The replacement then
-resumes the ID atc launched the agent under. Keep a row with neither ID so the replacement can
-account for a session it cannot resume.
+exited or has no agent session to resume. A fleet entry can exist before the agent has reported its
+session ID. The replacement then resumes the ID atc launched the agent under. Keep a row with
+neither ID so the replacement can account for a session it cannot resume.
 
 Merge fleet writes into the stored fleet. A spawn or rename can save the live registry before
 restore has loaded the rest of the fleet, so replacing the whole stored fleet would erase sessions

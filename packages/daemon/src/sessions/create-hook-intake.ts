@@ -22,6 +22,7 @@ import type { TapRegistry } from './create-tap-registry';
 import { isOwnHookEvent } from './is-own-hook-event';
 import type { HookScope } from './make-hook-runner';
 import { parseNote } from './parse-note';
+import { updateMessageOwner } from './update-message-owner';
 
 interface HookIntakeDeps {
   readonly manager: Pick<
@@ -253,17 +254,12 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
     )?.agentSessionID;
 
     if (currentAgentSessionID !== undefined && currentAgentSessionID !== previousAgentSessionID) {
-      const others = manager.sessions
-        .filter((session) => session.id !== hookEvent.atcId)
-        .map((session) => session.id);
-
       background.run(`message-owner event=unrecorded session=${loggedID}`, () =>
-        store.updateMessageOwner(
-          hookEvent.atcId,
-          previousAgentSessionID,
-          currentAgentSessionID,
-          others,
-        ),
+        updateMessageOwner(store, manager.sessions, {
+          session: hookEvent.atcId,
+          previous: previousAgentSessionID,
+          next: currentAgentSessionID,
+        }),
       );
 
       background.run(`trail-owner event=unrecorded session=${loggedID}`, () =>
