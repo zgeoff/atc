@@ -65,10 +65,16 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
   };
 
   const settleOnceEnded = async (id: SessionID, pty: HarnessHandle): Promise<void> => {
-    const exited = await waitForKilledExit(pty, deps.readExitWaitMs());
+    try {
+      const exited = await waitForKilledExit(pty, deps.readExitWaitMs());
 
-    if (exited) {
-      settleEndingHarness(id, pty);
+      if (exited) {
+        settleEndingHarness(id, pty);
+      }
+    } catch (error) {
+      callbacks.log(
+        `atc could not check that the stopped harness of session ${id} ended (${error instanceof Error ? error.message : String(error)})`,
+      );
     }
   };
 
@@ -143,7 +149,7 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
         if ((exit.reason ?? 'exited') === 'exited') {
           ignoreRejection(
             settleOnceEnded(session.id, pty),
-            'an exit nobody sees keeps the harness listed as ending, and the next kill checks it again',
+            'settleOnceEnded logs a check that fails, and the harness stays listed as ending',
           );
         }
       });
