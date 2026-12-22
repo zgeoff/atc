@@ -187,7 +187,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
   const endSession = (session: Session, gone: boolean): void => {
     const work = `session=${session.id}`;
 
-    void bridges.stopBridge(session.id);
+    background.run(`bridge-stop event=failed ${work}`, () => bridges.stopBridge(session.id));
 
     background.run(`ended-messages event=unrecorded ${work}`, () =>
       messages.updateEndedSessionMessages(session, gone),
@@ -333,7 +333,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
   const restorer = services.restorer;
 
   const exportSweep = setInterval(() => {
-    void services.logExports.sweep();
+    background.run('log-export-sweep event=failed', () => services.logExports.sweep());
   }, EXPORT_SWEEP_MS);
 
   exportSweep.unref();

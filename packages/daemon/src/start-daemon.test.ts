@@ -21,13 +21,16 @@ import { seedTargetlessCompletedIdempotencyKeys } from '@atc/store/test-utils/se
 import { toSessionID } from '@atcx/contract';
 import type { DaemonEvent } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildMockExecutionTarget } from './test-utils/build-mock-execution-target';
 import { buildStubAttentionAdapter } from './test-utils/build-stub-attention-adapter';
+import { buildStubHarnessAdapter } from './test-utils/build-stub-harness-adapter';
 import { buildStubHostHold } from './test-utils/build-stub-host-hold';
 import { buildStubMemoryProvider } from './test-utils/build-stub-memory-provider';
+import { buildStubMessageBridges } from './test-utils/build-stub-message-bridges';
 import { buildStubTargets } from './test-utils/build-stub-targets';
 import { startTestDaemon } from './test-utils/start-test-daemon';
 
@@ -5117,9 +5120,7 @@ test('it holds events.read open while no event arrives within waitMs', async () 
 
   const read = daemon.client.sendRequest('events.read', { waitMs: 600_000 });
 
-  // The read fails when cleanup closes the client; settling it here keeps
-  // that failure from going unhandled.
-  void Promise.allSettled([read]);
+  ignoreRejection(read, 'the cleanup closes the client, which fails this read');
 
   // The ping goes out after the read on the same connection, so its answer
   // shows the daemon has taken the read and is holding it.
@@ -5456,4 +5457,43 @@ test("it reads the host of a restored headless session on the daemon's clock, an
   clock.advance(15_000);
 
   expect(hostReads).toStrictEqual(['s-vm']);
+});
+
+test('it keeps running and logs the failure when the message bridge of a removed session does not stop', async () => {
+  const stub = buildStubMessageBridges();
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: {
+        ...buildStubHarnessAdapter({ takesMessages: true }),
+        startMessageBridge: stub.startMessageBridge,
+      },
+    }),
+  });
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  const [bridge] = stub.bridges;
+
+  invariant(bridge !== undefined, 'the spawn starts a message bridge');
+
+  bridge.updateStopsFail(true);
+
+  registerTestCleanup(() => {
+    bridge.updateStopsFail(false);
+  });
+
+  await daemon.client.sendRequest('session.kill', { session: id });
+
+  await waitFor(() => {
+    expect(daemon.logs).toContainEqual(
+      expect.stringContaining(`atc bridge-stop event=failed session=${id} error=Error`),
+    );
+  });
+
+  await expect(daemon.client.sendRequest('daemon.ping')).toResolve();
 });
