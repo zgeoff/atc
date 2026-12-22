@@ -176,13 +176,20 @@ export function buildScopedContext(
           return params;
         }
 
+        const targetIdentity = ctx.findTargetIdentity(params.target);
+
         if (
           typeof params.resume === 'string' &&
-          !ctx.isResumableByPrincipal(params.resume, principal, fleet)
+          (targetIdentity === null ||
+            !ctx.isResumableByPrincipal(
+              { agentSessionID: params.resume, target: params.target, targetIdentity },
+              principal,
+              fleet,
+            ))
         ) {
           throw new AtcError(
             'unauthorized',
-            `principal '${principal}' resumes only an agent session that a session it spawned holds; ask the daemon's owner to resume any other`,
+            `principal '${principal}' resumes only an agent session that a session it spawned on target '${params.target}' holds; ask the daemon's owner to resume any other`,
           );
         }
 

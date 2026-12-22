@@ -11,7 +11,6 @@ import type { DaemonAnswer, DeclaredScope } from '@atc/protocol';
 import type { EventMsg } from '@atc/protocol/wire';
 import type { FleetEntry, MessageRecord, TurnSibling } from '@atc/store';
 import type {
-  AgentSessionID,
   DaemonID,
   GrantScope,
   JsonSchema,
@@ -28,6 +27,7 @@ import type {
 } from '@atcx/contract';
 import type { TargetAccess, TargetGrant } from './auth/build-target-access-from-grants';
 import type { GrantedSpawn } from './auth/find-granted-spawn-refusal';
+import type { WantedResume } from './auth/is-resumable-by-principal';
 import type { AuthRebound } from './auth/types';
 import type { FleetEvent } from './fleet/build-fleet-events';
 import type { TargetEntry } from './fleet/build-target-list';
@@ -361,7 +361,7 @@ export interface DaemonContext {
   // Whether the principal may resume the agent session, by the live sessions and the fleet rows of
   // sessions that no restore has listed yet.
   readonly isResumableByPrincipal: (
-    agentSessionID: AgentSessionID,
+    wanted: WantedResume,
     principal: string,
     fleet: readonly FleetEntry[],
   ) => boolean;

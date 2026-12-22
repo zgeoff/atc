@@ -3,6 +3,7 @@ import type { EventMsg } from '@atc/protocol/wire';
 import type { StateStore } from '@atc/store';
 import type { Clock } from '@zgeoff/std';
 import { createBackgroundWork } from '@zgeoff/std';
+import { buildGrantFromFleetEntry } from './auth/build-grant-from-fleet-entry';
 import { buildTargetAccess } from './auth/build-target-access';
 import { collectSessionSubtree } from './auth/collect-session-subtree';
 import { isResumableByPrincipal } from './auth/is-resumable-by-principal';
@@ -186,21 +187,27 @@ export function buildDaemonContext(deps: DaemonContextDeps): DaemonContext {
     exportSessionLog: (id, caller, cursor) =>
       deps.services.logs.exportSessionLog(id, caller ?? OWNER_CALLER, cursor),
     isSpawnedByPrincipal: (id, principal) => isSpawnedByPrincipal(manager.sessions, id, principal),
-    isResumableByPrincipal: (agentSessionID, principal, fleet) => {
+    isResumableByPrincipal: (wanted, principal, fleet) => {
       const live = new Set(manager.sessions.map((session) => session.id));
 
       const stored = fleet
         .filter((entry) => !live.has(entry.sessionID))
-        .map((entry) => ({
-          id: entry.sessionID,
-          parent: entry.parent ?? null,
-          spawner: entry.spawner ?? null,
-          spawnerPrincipal: entry.spawnerPrincipal,
-          agentSessionID: entry.agentSessionID,
-          logAgentSessionID: entry.logAgentSessionID,
-        }));
+        .map((entry) => {
+          const grant = buildGrantFromFleetEntry(entry);
 
-      return isResumableByPrincipal([...manager.sessions, ...stored], agentSessionID, principal);
+          return {
+            id: entry.sessionID,
+            target: grant.target,
+            targetIdentity: grant.targetIdentity,
+            parent: entry.parent ?? null,
+            spawner: entry.spawner ?? null,
+            spawnerPrincipal: entry.spawnerPrincipal,
+            agentSessionID: entry.agentSessionID,
+            logAgentSessionID: entry.logAgentSessionID,
+          };
+        });
+
+      return isResumableByPrincipal([...manager.sessions, ...stored], wanted, principal);
     },
     readEvents: trail.readEvents,
     readNote: (id, access) => trail.readNote(id, access),

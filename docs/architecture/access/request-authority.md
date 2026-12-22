@@ -103,9 +103,9 @@ To read or export a full transcript, a named principal must have spawned the ses
 descends from through parent or spawner links. A shared target can give principals visibility into
 sessions on that target. To see the full logs, they must also meet the transcript rule. Apply that
 rule to the acting principal when a forwarder pools connections. To resume an agent session by its
-ID, a named principal must have spawned a session that holds it, because the daemon gives the
-resumed session that conversation's full log. For scoped calls, the daemon rechecks reach after
-capturing a watch replay or awaiting a full log read or export.
+ID, a named principal must have spawned a session that holds it on that target, because the daemon
+gives the resumed session that conversation's full log. For scoped calls, the daemon rechecks reach
+after capturing a watch replay or awaiting a full log read or export.
 
 ## Remote session grants
 

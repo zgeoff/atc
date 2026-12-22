@@ -199,8 +199,8 @@ async function applySpawn(
     const atcAccess = data.atcAccess ?? [];
     const scope = requireDeclaredScope(data.scope);
 
-    // This check goes before anything that reads the daemon's host, so a refused caller learns
-    // nothing about the files there.
+    // This check goes before anything that reads a path the caller names on the daemon's host, so a
+    // refused caller learns nothing about the files there.
     ctx.requireGrantedSpawn({
       atcAccess,
       resume: data.resume,

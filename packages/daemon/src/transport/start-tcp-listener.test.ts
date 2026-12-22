@@ -299,32 +299,68 @@ test('it refuses a principal a resume of an agent session that another principal
   await expect(listed).rejects.toMatchObject({ code: 'unauthorized' });
 });
 
-test('it refuses a principal a resume of an agent session that a session the daemon has not restored holds', async () => {
+test('it refuses a principal a resume of an agent session that its own session moved to and whose log a session the daemon has not restored holds', async () => {
   const daemon = await startTestDaemon({
     options: () => ({
-      adapter: buildMockAgentAdapter({ takesSessionID: true, canResume: () => true }),
+      adapter: buildMockAgentAdapter({
+        takesSessionID: true,
+        canResume: () => true,
+        planHookEvents: (hook) => ({
+          events: [
+            {
+              kind: 'started',
+              agentSessionID: toAgentSessionID(String(getRecord(hook, 'payload')['session_id'])),
+            },
+          ],
+        }),
+      }),
       defaultTarget: 'local',
       principals: new Map([['audit', ['local']]]),
     }),
   });
 
-  await daemon.client.sendRequest('session.spawn', { cwd: daemon.directory, resume: 'a-1' });
+  const owned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    resume: 'a-1',
+  });
+
+  await daemon.sendHookLines({
+    atcId: String(getRecord(owned, 'session')['id']),
+    event: 'SessionStart',
+    payload: { session_id: 'a-2' },
+  });
 
   await waitFor(async () => {
     const read = await daemon.client.sendRequest('fleet.list');
 
-    expect(read).toMatchObject({ fleet: [{ agentSessionID: 'a-1' }] });
+    expect(read).toMatchObject({ fleet: [{ agentSessionID: 'a-2' }] });
   });
 
   await daemon.restart();
 
-  const spawned = daemon.client.sendRequest(
+  const own = await daemon.client.sendRequest('session.spawn', { cwd: daemon.directory }, 'audit');
+
+  const id = String(getRecord(own, 'session')['id']);
+
+  await daemon.sendHookLines({
+    atcId: id,
+    event: 'SessionStart',
+    payload: { session_id: 'a-1' },
+  });
+
+  await waitFor(async () => {
+    const read = await daemon.client.sendRequest('session.get', { session: id });
+
+    expect(read).toMatchObject({ session: { agentSessionID: 'a-1' } });
+  });
+
+  const resumed = daemon.client.sendRequest(
     'session.spawn',
     { cwd: daemon.directory, resume: 'a-1' },
     'audit',
   );
 
-  await expect(spawned).rejects.toMatchObject({ code: 'unauthorized' });
+  await expect(resumed).rejects.toMatchObject({ code: 'unauthorized' });
 });
 
 test('it lets a principal resume an agent session that its own session holds, and read its full log', async () => {

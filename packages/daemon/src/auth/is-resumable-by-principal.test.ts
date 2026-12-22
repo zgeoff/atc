@@ -9,6 +9,8 @@ test.each([
       {
         id: toSessionID('s-1'),
         parent: null,
+        target: 'local',
+        targetIdentity: 'local-pty:test',
         spawner: null,
         spawnerPrincipal: 'service:ledger',
         agentSessionID: toAgentSessionID('moved'),
@@ -22,6 +24,8 @@ test.each([
       {
         id: toSessionID('s-1'),
         parent: null,
+        target: 'local',
+        targetIdentity: 'local-pty:test',
         spawner: null,
         spawnerPrincipal: 'service:ledger',
         agentSessionID: toAgentSessionID('wanted'),
@@ -31,10 +35,19 @@ test.each([
   [
     'that a sub-session of its own session holds',
     [
-      { id: toSessionID('s-1'), parent: null, spawner: null, spawnerPrincipal: 'service:ledger' },
+      {
+        id: toSessionID('s-1'),
+        target: 'local',
+        targetIdentity: 'local-pty:test',
+        parent: null,
+        spawner: null,
+        spawnerPrincipal: 'service:ledger',
+      },
       {
         id: toSessionID('s-2'),
         parent: toSessionID('s-1'),
+        target: 'local',
+        targetIdentity: 'local-pty:test',
         spawner: null,
         agentSessionID: toAgentSessionID('wanted'),
       },
@@ -46,6 +59,8 @@ test.each([
       {
         id: toSessionID('s-1'),
         parent: null,
+        target: 'local',
+        targetIdentity: 'local-pty:test',
         spawner: null,
         spawnerPrincipal: 'service:ledger',
         logAgentSessionID: toAgentSessionID('wanted'),
@@ -53,6 +68,8 @@ test.each([
       {
         id: toSessionID('s-2'),
         parent: null,
+        target: 'local',
+        targetIdentity: 'local-pty:test',
         spawner: null,
         spawnerPrincipal: 'service:audit',
         logAgentSessionID: toAgentSessionID('wanted'),
@@ -60,7 +77,17 @@ test.each([
     ],
   ],
 ])('it lets a principal resume an agent session %s', (_label, sessions) => {
-  expect(isResumableByPrincipal(sessions, toAgentSessionID('wanted'), 'service:ledger')).toBeTrue();
+  expect(
+    isResumableByPrincipal(
+      sessions,
+      {
+        agentSessionID: toAgentSessionID('wanted'),
+        target: 'local',
+        targetIdentity: 'local-pty:test',
+      },
+      'service:ledger',
+    ),
+  ).toBeTrue();
 });
 
 test.each([
@@ -70,6 +97,8 @@ test.each([
       {
         id: toSessionID('s-1'),
         parent: null,
+        target: 'local',
+        targetIdentity: 'local-pty:test',
         spawner: null,
         spawnerPrincipal: 'service:ledger',
         agentSessionID: toAgentSessionID('moved'),
@@ -82,6 +111,8 @@ test.each([
       {
         id: toSessionID('s-1'),
         parent: null,
+        target: 'local',
+        targetIdentity: 'local-pty:test',
         spawner: null,
         spawnerPrincipal: 'service:audit',
         agentSessionID: toAgentSessionID('wanted'),
@@ -95,6 +126,8 @@ test.each([
       {
         id: toSessionID('s-1'),
         parent: null,
+        target: 'local',
+        targetIdentity: 'local-pty:test',
         spawner: null,
         spawnerPrincipal: 'service:audit',
         agentSessionID: toAgentSessionID('moved'),
@@ -108,8 +141,24 @@ test.each([
       {
         id: toSessionID('s-1'),
         parent: null,
+        target: 'local',
+        targetIdentity: 'local-pty:test',
         spawner: null,
         agentSessionID: toAgentSessionID('wanted'),
+      },
+    ],
+  ],
+  [
+    'that its own session holds on another target',
+    [
+      {
+        id: toSessionID('s-1'),
+        parent: null,
+        target: 'box',
+        targetIdentity: 'remote:a',
+        spawner: null,
+        spawnerPrincipal: 'service:ledger',
+        logAgentSessionID: toAgentSessionID('wanted'),
       },
     ],
   ],
@@ -119,6 +168,8 @@ test.each([
       {
         id: toSessionID('s-1'),
         parent: null,
+        target: 'local',
+        targetIdentity: 'local-pty:test',
         spawner: null,
         spawnerPrincipal: 'service:audit',
         logAgentSessionID: toAgentSessionID('wanted'),
@@ -126,6 +177,8 @@ test.each([
       {
         id: toSessionID('s-2'),
         parent: null,
+        target: 'local',
+        targetIdentity: 'local-pty:test',
         spawner: null,
         spawnerPrincipal: 'service:ledger',
         agentSessionID: toAgentSessionID('wanted'),
@@ -135,6 +188,14 @@ test.each([
   ],
 ])('it refuses a principal an agent session %s', (_label, sessions) => {
   expect(
-    isResumableByPrincipal(sessions, toAgentSessionID('wanted'), 'service:ledger'),
+    isResumableByPrincipal(
+      sessions,
+      {
+        agentSessionID: toAgentSessionID('wanted'),
+        target: 'local',
+        targetIdentity: 'local-pty:test',
+      },
+      'service:ledger',
+    ),
   ).toBeFalse();
 });
