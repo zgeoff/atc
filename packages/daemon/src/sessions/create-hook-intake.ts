@@ -253,8 +253,17 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
     )?.agentSessionID;
 
     if (currentAgentSessionID !== undefined && currentAgentSessionID !== previousAgentSessionID) {
+      const others = manager.sessions
+        .filter((session) => session.id !== hookEvent.atcId)
+        .map((session) => session.id);
+
       background.run(`message-owner event=unrecorded session=${loggedID}`, () =>
-        store.updateMessageOwner(hookEvent.atcId, previousAgentSessionID, currentAgentSessionID),
+        store.updateMessageOwner(
+          hookEvent.atcId,
+          previousAgentSessionID,
+          currentAgentSessionID,
+          others,
+        ),
       );
 
       background.run(`trail-owner event=unrecorded session=${loggedID}`, () =>

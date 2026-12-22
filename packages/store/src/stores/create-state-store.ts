@@ -163,6 +163,7 @@ export interface StateStore {
     atcID: SessionID,
     previous: AgentSessionID | undefined,
     next: AgentSessionID,
+    others: readonly SessionID[],
   ) => Promise<void>;
   readonly updateTrailOwner: (atcID: SessionID, next: AgentSessionID) => Promise<void>;
   readonly readTrailRows: () => Promise<TrailRow[]>;
@@ -401,8 +402,8 @@ export async function createStateStore(
     readPendingNotices: (senderSession) => messages.readPendingNotices(senderSession),
     updateNoticeDelivered: (id, senderSession, at) =>
       messages.updateNoticeDelivered(id, senderSession, at),
-    updateMessageOwner: (atcID, previous, next) =>
-      messages.updateMessageOwner(atcID, previous, next),
+    updateMessageOwner: (atcID, previous, next, others) =>
+      messages.updateMessageOwner(atcID, previous, next, others),
     updateTrailOwner: (atcID, next) => trail.updateTrailOwner(atcID, next),
     readTrailRows: trail.readTrailRows,
     claimIdempotencyKey: (claim) => idempotency.claimIdempotencyKey(claim),

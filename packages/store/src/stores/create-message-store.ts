@@ -69,10 +69,14 @@ export interface MessageStore {
     at: number,
   ) => Promise<MessageRecord | null>;
 
+  // Moves the session's messages to the conversation it changed to, with those addressed to a
+  // session that is gone. A message addressed to one of the other listed sessions stays, because
+  // that session may still be on the previous conversation.
   readonly updateMessageOwner: (
     atcID: SessionID,
     previous: AgentSessionID | undefined,
     next: AgentSessionID,
+    others: readonly SessionID[],
   ) => Promise<void>;
 }
 
@@ -303,16 +307,21 @@ export function createMessageStore(db: Kysely<StateStoreSchema>): MessageStore {
       return row === undefined ? null : toMessageRecord(row);
     },
 
-    updateMessageOwner: async (atcID, previous, next) => {
+    updateMessageOwner: async (atcID, previous, next, others) => {
       await db
         .updateTable('messages')
         .set({ agent_session_id: next })
         .where((eb) => {
           const unstamped = eb.and([eb('atc_id', '=', atcID), eb('agent_session_id', 'is', null)]);
 
-          return previous === undefined
-            ? unstamped
-            : eb.or([unstamped, eb('agent_session_id', '=', previous)]);
+          if (previous === undefined) {
+            return unstamped;
+          }
+
+          const onPrevious = eb('agent_session_id', '=', previous);
+          const isMovable = eb('atc_id', 'not in', others);
+
+          return eb.or([unstamped, eb.and([onPrevious, isMovable])]);
         })
         .execute();
     },
