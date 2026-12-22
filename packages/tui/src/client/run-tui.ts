@@ -45,6 +45,7 @@ import { createLinkReactions } from './create-link-reactions';
 import { createSessionActions } from './create-session-actions';
 import { createStatusNotices } from './create-status-notices';
 import { createStatusScheduler } from './create-status-scheduler';
+import { createTerminalWriter } from './create-terminal-writer';
 import { drawModeScreen } from './draw-mode-screen';
 import { handleResize } from './handle-resize';
 import { isOverSession } from './is-over-session';
@@ -80,6 +81,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
   });
 
   const stdout = process.stdout;
+  const writeTerminal = createTerminalWriter(stdout, (message) => quit(1, message));
   const leader = host.readConfig().leader;
   const keymap = host.readConfig().keymap;
   const isShowingSession = () => isOverSession(getMode(), findRestartConsent(), findFocused());
@@ -87,7 +89,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
 
   const screen = createTUIScreen({
     clock: systemClock,
-    write: (chunk) => void stdout.write(chunk),
+    write: writeTerminal,
     readSize: () => ({ cols: cols(), rows: rows() }),
     env: { colorterm: process.env['COLORTERM'], term: process.env['TERM'] },
     animations: host.readConfig().animations,
@@ -133,7 +135,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
   });
 
   const statusReporter = createStatusReporter({
-    write: (chunk) => void stdout.write(chunk),
+    write: writeTerminal,
     isSupported: () => screen.hasStatusReports(),
     readSessions: () => mirror.sessions,
   });
