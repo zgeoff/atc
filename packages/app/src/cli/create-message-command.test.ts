@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { startInProcessMCP } from '@atc/mcp/test-utils/start-in-process-mcp';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { startStubAgentDaemon } from '../test-utils/start-stub-agent-daemon';
 
@@ -116,9 +117,7 @@ test('it holds a message read open while its wait runs', async () => {
   const message = sent.structured?.['message'];
   const held = ctx.mcp.sendToolCall('atc_message_get', { message, waitMs: 30_000 });
 
-  // The read fails when cleanup stops the server; settling it here keeps
-  // that failure from going unhandled.
-  void Promise.allSettled([held]);
+  ignoreRejection(held, 'the cleanup stops the server, which fails this read');
 
   // The second read goes out after the held one and takes the same path, so
   // its answer shows the held read has reached the daemon's wait.

@@ -22,6 +22,7 @@ import { createClaudeAdapter, createGatewayAdapter } from '@atc/harness-claude';
 import { createStubRecordingClaude } from '@atc/harness-claude/test-utils/create-stub-recording-claude';
 import { getGatewayConfig } from '@atc/harness-claude/test-utils/get-gateway-config';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -1368,8 +1369,7 @@ test.each([
       workspace: { kind: 'path', path: ctx.work },
     });
 
-    // Settling the spawn keeps a failure from the daemon's cleanup from going unhandled.
-    void Promise.allSettled([spawn]);
+    ignoreRejection(spawn, 'the cleanup of the daemon can end this spawn early');
 
     await hold.entered;
 

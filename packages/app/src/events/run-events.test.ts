@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { join } from 'node:path';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { runEvents } from './run-events';
@@ -96,15 +97,18 @@ test('it prints one formatted line per event in pretty mode, across split chunks
 
         socket.flush();
 
-        void (async () => {
-          await firstLine.promise;
+        ignoreRejection(
+          (async () => {
+            await firstLine.promise;
 
-          socket.write(
-            '"lastMsg":"ready"}}\n{"ev":"SessionOutput","sessionID":"s-1"}\n\nnot json\n',
-          );
+            socket.write(
+              '"lastMsg":"ready"}}\n{"ev":"SessionOutput","sessionID":"s-1"}\n\nnot json\n',
+            );
 
-          socket.end();
-        })();
+            socket.end();
+          })(),
+          'the gate only resolves, and the test checks the lines that follow',
+        );
       },
       data() {},
     },

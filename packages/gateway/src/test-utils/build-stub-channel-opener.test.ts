@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { ignoreRejection } from '@zgeoff/std';
 import { buildStubChannelOpener } from './build-stub-channel-opener';
 
 test('it opens each dial with the opener at its position', async () => {
@@ -77,7 +78,7 @@ test('it opens no held dial before it is released', async () => {
     { holdDial: 1 },
   );
 
-  void opener.open('a');
+  ignoreRejection(opener.open('a'), 'the test checks only that the dial is held');
 
   onTestFinished(() => {
     opener.releaseHeld();

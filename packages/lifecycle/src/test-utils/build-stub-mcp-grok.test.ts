@@ -38,7 +38,7 @@ test('it prints its marker and arguments', async () => {
     subprocess.kill();
   });
 
-  void subprocess.stdin.end();
+  await subprocess.stdin.end();
 
   const output = await new Response(subprocess.stdout).text();
 
@@ -58,7 +58,7 @@ test('it records its pid in the home', async () => {
     subprocess.kill();
   });
 
-  void subprocess.stdin.end();
+  await subprocess.stdin.end();
 
   await subprocess.exited;
 
@@ -87,8 +87,8 @@ test('it stays up after reporting, echoing its input back until the input closes
     expect(ctx.lines).toBeArrayOfSize(1);
   });
 
-  void subprocess.stdin.write('ping\n');
-  void subprocess.stdin.end();
+  await subprocess.stdin.write('ping\n');
+  await subprocess.stdin.end();
 
   const output = await new Response(subprocess.stdout).text();
 

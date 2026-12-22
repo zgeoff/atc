@@ -1,6 +1,7 @@
 import { isRecord } from '@atc/core';
 import { readSourceEntry } from '@atc/core/test-utils/read-source-entry';
 import { buildMCPToolCalls } from '@atc/mcp/test-utils/build-mcp-tool-calls';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup } from '@zgeoff/testing';
 
 interface MCPStdioOptions {
@@ -32,7 +33,8 @@ export async function startMCPStdio(options: MCPStdioOptions) {
   // Killing the server leaves the daemon it booted or joined running; the test home's cleanup
   // stops that daemon.
   const stop = registerTestCleanup(async (): Promise<void> => {
-    void subprocess.stdin.end();
+    await subprocess.stdin.end();
+
     subprocess.kill();
 
     await subprocess.exited;
@@ -40,10 +42,14 @@ export async function startMCPStdio(options: MCPStdioOptions) {
 
   const pending = new Map<number, PromiseWithResolvers<Readonly<Record<string, unknown>>>>();
 
-  void readResponses(subprocess.stdout, pending);
+  ignoreRejection(
+    readResponses(subprocess.stdout, pending),
+    'readResponses fails each request that still waits when the output ends',
+  );
+
   let nextID = 0;
 
-  const sendRequest = (
+  const sendRequest = async (
     method: string,
     params?: object,
   ): Promise<Readonly<Record<string, unknown>>> => {
@@ -54,11 +60,11 @@ export async function startMCPStdio(options: MCPStdioOptions) {
 
     pending.set(id, response);
 
-    void subprocess.stdin.write(
+    await subprocess.stdin.write(
       `${JSON.stringify({ jsonrpc: '2.0', id, method, ...(params === undefined ? {} : { params }) })}\n`,
     );
 
-    void subprocess.stdin.flush();
+    await subprocess.stdin.flush();
 
     return response.promise;
   };

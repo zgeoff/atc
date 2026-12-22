@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { setupMCPHome } from '@atc/lifecycle/test-utils/setup-mcp-home';
+import { ignoreRejection } from '@zgeoff/std';
 import { startMCPStdio } from '../src/test-utils/start-mcp-stdio';
 
 function setupTest() {
@@ -65,7 +66,7 @@ test('it rejects a request still pending when the server stops', async () => {
 
   const held = mcp.sendToolCall('atc_events_read', { waitMs: 4000 });
 
-  void mcp.stop();
+  ignoreRejection(mcp.stop(), 'the test checks the request that the stop cuts off');
 
   await expect(held).rejects.toThrowWithMessage(
     Error,

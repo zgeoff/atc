@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 
@@ -30,11 +31,14 @@ async function setupTest() {
 
   const stderr: string[] = [];
 
-  void (async () => {
-    for await (const chunk of subprocess.stderr.pipeThrough(new TextDecoderStream())) {
-      stderr.push(chunk);
-    }
-  })();
+  ignoreRejection(
+    (async () => {
+      for await (const chunk of subprocess.stderr.pipeThrough(new TextDecoderStream())) {
+        stderr.push(chunk);
+      }
+    })(),
+    'a read that fails leaves the text short, which the wait for it reports',
+  );
 
   const read = await subprocess.stdout.getReader().read();
 
