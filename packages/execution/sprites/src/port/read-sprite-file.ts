@@ -26,10 +26,6 @@ export async function readSpriteFile(request: SpriteFileRequest): Promise<Uint8A
     decompress: false,
   });
 
-  if (response.status === 404) {
-    return null;
-  }
-
   const body = await readWholeBody(response);
 
   if (response.ok) {
@@ -38,7 +34,7 @@ export async function readSpriteFile(request: SpriteFileRequest): Promise<Uint8A
 
   const text = new TextDecoder().decode(body);
 
-  if (isMissingFileAnswer(text)) {
+  if (isMissingFileAnswer(response.status, text)) {
     return null;
   }
 
@@ -71,12 +67,22 @@ async function readWholeBody(response: Response): Promise<Uint8Array> {
   return new Uint8Array(unpacked);
 }
 
-const FILE_ERROR_SCHEMA = z.object({ code: z.literal('ENOENT') });
+// The API answers 404 for a missing file with no code. A code beside it, such as EACCES, overrules
+// the status, because a caller writes a new file over one it reads as missing.
+function isMissingFileAnswer(status: number, text: string): boolean {
+  const code = findErrorCode(text);
 
-function isMissingFileAnswer(text: string): boolean {
+  return code === null ? status === 404 : code === 'ENOENT';
+}
+
+const FILE_ERROR_SCHEMA = z.object({ code: z.string().min(1) });
+
+function findErrorCode(text: string): string | null {
   try {
-    return FILE_ERROR_SCHEMA.safeParse(JSON.parse(text)).success;
+    const parsed = FILE_ERROR_SCHEMA.safeParse(JSON.parse(text));
+
+    return parsed.success ? parsed.data.code : null;
   } catch {
-    return false;
+    return null;
   }
 }

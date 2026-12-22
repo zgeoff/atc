@@ -78,6 +78,10 @@ test('it rejects a file in an encoding that atc did not ask for', async () => {
 test.each([
   { answer: 'status 404', build: () => new Response('no such file', { status: 404 }) },
   {
+    answer: 'status 404 and no code',
+    build: () => Response.json({ error: 'missing' }, { status: 404 }),
+  },
+  {
     answer: 'the code ENOENT',
     build: () => Response.json({ error: 'missing', code: 'ENOENT' }, { status: 400 }),
   },
@@ -87,6 +91,14 @@ test.each([
   const content = await ctx.readFile();
 
   expect(content).toBeNull();
+});
+
+test('it rejects a status 404 that names another file error than a missing file', async () => {
+  const ctx = setupTest(() =>
+    Response.json({ error: 'permission denied', code: 'EACCES' }, { status: 404 }),
+  );
+
+  await expect(ctx.readFile()).rejects.toMatchObject({ name: 'SpritesApiError', status: 404 });
 });
 
 test('it rejects with the API status and a message that never holds the token', async () => {
