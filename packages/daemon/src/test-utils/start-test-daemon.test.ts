@@ -127,10 +127,10 @@ test('it reports the build the config gives in the daemon handshake', async () =
     client.stop();
   });
 
-  await expect(client.sendHello('atc/test-client')).resolves.toContainEntry([
+  await expect(client.sendHello('atc/test-client')).resolves.toHaveProperty(
     'daemon',
     'atc/6.2.0+kq81zd',
-  ]);
+  );
 });
 
 test('it refuses a TCP client when the daemon has no listener', async () => {

@@ -98,9 +98,7 @@ export function startGitHTTPServer(
 
 function toCGIResponse(output: Buffer): Response {
   const split = output.indexOf('\r\n\r\n');
-
-  const headers = new Headers();
-
+  const headers: [string, string][] = [];
   let status = 200;
 
   for (const line of output.subarray(0, split).toString('latin1').split('\r\n')) {
@@ -111,7 +109,7 @@ function toCGIResponse(output: Buffer): Response {
     if (name.toLowerCase() === 'status') {
       status = Number(value.split(' ')[0]);
     } else {
-      headers.append(name, value);
+      headers.push([name, value]);
     }
   }
 

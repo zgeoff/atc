@@ -32,7 +32,9 @@ export function startCuttingStreamProxy(targetURL: string) {
       return response;
     }
 
-    return new Response(cutAfterFirstMessage(response.body), { headers: response.headers });
+    return new Response(cutAfterFirstMessage(response.body), {
+      headers: [...response.headers],
+    });
   };
 
   const server = Bun.serve({ port: 0, fetch: forwardRequest });

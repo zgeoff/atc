@@ -46,7 +46,7 @@ export function startStubImpdSockets(options: { readonly upstreamUrl?: string } 
 
     const answer = await upstream.arrayBuffer();
 
-    return new Response(answer, { status: upstream.status, headers });
+    return new Response(answer, { status: upstream.status, headers: [...headers] });
   };
 
   const server = Bun.serve({
