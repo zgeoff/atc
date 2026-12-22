@@ -40,6 +40,7 @@ export const register: Register = (on) => {
     stepHold: null,
     delivering: Promise.resolve(),
     reporting: Promise.resolve(),
+    tapping: Promise.resolve(),
     awaitingTurn: new Map(),
     carried: new Map(),
     unseen: new Set(),
@@ -112,7 +113,7 @@ export const register: Register = (on) => {
 
     const started = await next(e);
 
-    void runTap(toBridgeHost($), state, sessionID);
+    state.tapping = runTap(toBridgeHost($), state, sessionID);
 
     return started;
   });
