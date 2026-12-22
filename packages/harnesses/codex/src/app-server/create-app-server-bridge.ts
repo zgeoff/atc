@@ -296,6 +296,7 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
       left,
       unsettled,
       turns,
+      thread: threadID,
       unconfirmed,
       unconfirmedMessages,
       carried,
