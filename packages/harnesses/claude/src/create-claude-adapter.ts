@@ -156,7 +156,9 @@ export function createClaudeAdapter(
     };
   };
 
-  const files = createClaudeLaunchFiles(buildSettingsProfile({}, {}), host.atcArgv, options);
+  const settingsProfile = buildSettingsProfile({}, {});
+  const configDir = settingsProfile.env?.['CLAUDE_CONFIG_DIR'];
+  const files = createClaudeLaunchFiles(settingsProfile, host.atcArgv, options);
   const defaults = buildAgentDefaults(entry, options.homeDir ?? resolveHomeDir());
 
   const findGuestEnvConflict = (kind: 'broker' | 'routed' | 'stored-token'): string | null => {
@@ -481,11 +483,7 @@ export function createClaudeAdapter(
     reportsTurns: true,
 
     planSpawn: (requested, session?: SessionID) => {
-      const opts = resolveReviveOptions(
-        requested,
-        buildSettingsProfile({}, {}).env,
-        options.homeDir,
-      );
+      const opts = resolveReviveOptions(requested, configDir, options.homeDir);
 
       const scratch =
         session === undefined ? null : createLocalScratchDir(session, options.stateDir);

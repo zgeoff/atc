@@ -1,5 +1,5 @@
 import { existsSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { resolveAgentHome } from '@atc/config/host';
 import type { SpawnOptions } from '@atc/plugin-api';
 
@@ -7,7 +7,7 @@ import type { SpawnOptions } from '@atc/plugin-api';
 // session, and starts it again only under its id. It refuses that id once a transcript exists.
 export function resolveReviveOptions(
   opts: SpawnOptions,
-  env: Readonly<Record<string, string>> | undefined,
+  configDir: string | null | undefined,
   homeDir: string | undefined,
 ): SpawnOptions {
   const id = opts.launchSessionID;
@@ -17,21 +17,28 @@ export function resolveReviveOptions(
   }
 
   // The launch env can move Claude's config folder after Claude starts, so either may hold it.
-  const homes = [resolveAgentHome('CLAUDE_CONFIG_DIR', '.claude', homeDir)];
-  const configured = env?.['CLAUDE_CONFIG_DIR'];
+  const inherited = resolveAgentHome('CLAUDE_CONFIG_DIR', '.claude', homeDir);
+  const homes = [inherited, configDir ?? ''].filter((home) => home !== '');
 
-  if (configured !== undefined && configured !== '') {
-    homes.push(resolve(configured));
-  }
-
-  return homes.some((home) => probeTranscript(home, id)) ? opts : { ...opts, resume: false };
+  return homes.every((home) => probeTranscriptMissing(home, id))
+    ? { ...opts, resume: false }
+    : opts;
 }
 
-function probeTranscript(home: string, id: string): boolean {
+// A folder that can't be read may still hold the transcript. Claude reads a relative one from the
+// session's own directory, so it can't be read from here.
+function probeTranscriptMissing(home: string, id: string): boolean {
+  if (!isAbsolute(home)) {
+    return false;
+  }
+
   const projects = join(home, 'projects');
 
-  return (
-    existsSync(projects) &&
-    readdirSync(projects).some((project) => existsSync(join(projects, project, `${id}.jsonl`)))
-  );
+  try {
+    return !readdirSync(projects).some((project) =>
+      existsSync(join(projects, project, `${id}.jsonl`)),
+    );
+  } catch (error) {
+    return error instanceof Error && 'code' in error && error.code === 'ENOENT';
+  }
 }

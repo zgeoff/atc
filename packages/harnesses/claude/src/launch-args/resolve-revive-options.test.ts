@@ -30,7 +30,7 @@ test('it starts a revived session under its id again when the session has no tra
 
   const options = resolveReviveOptions(
     { prompt: '', resume: id, launchSessionID: id, model: 'haiku' },
-    {},
+    null,
     ctx.directory,
   );
 
@@ -48,7 +48,7 @@ test('it starts a revived session under its id again when Claude has no projects
 
   const options = resolveReviveOptions(
     { prompt: '', resume: id, launchSessionID: id },
-    {},
+    null,
     ctx.directory,
   );
 
@@ -63,7 +63,7 @@ test('it resumes a revived session whose transcript exists', () => {
 
   const options = resolveReviveOptions(
     { prompt: '', resume: id, launchSessionID: id },
-    {},
+    null,
     ctx.directory,
   );
 
@@ -79,7 +79,7 @@ test('it resumes a revived session whose transcript is in the config folder its 
 
   const options = resolveReviveOptions(
     { prompt: '', resume: id, launchSessionID: id },
-    { CLAUDE_CONFIG_DIR: configured },
+    configured,
     ctx.directory,
   );
 
@@ -89,7 +89,36 @@ test('it resumes a revived session whose transcript is in the config folder its 
 test('it resumes an id that came with no launch id, transcript or not', () => {
   const ctx = setupTest();
   const id = toAgentSessionID('a-asked');
-  const options = resolveReviveOptions({ prompt: '', resume: id }, {}, ctx.directory);
+  const options = resolveReviveOptions({ prompt: '', resume: id }, null, ctx.directory);
 
   expect(options).toStrictEqual({ prompt: '', resume: id });
+});
+
+test('it resumes a revived session when its launch sets a relative config folder', () => {
+  const ctx = setupTest();
+  const id = toAgentSessionID('a-unsure');
+
+  const options = resolveReviveOptions(
+    { prompt: '', resume: id, launchSessionID: id },
+    'orchard-config',
+    ctx.directory,
+  );
+
+  expect(options.resume).toBe(id);
+});
+
+test('it resumes a revived session when the projects folder cannot be read', () => {
+  const ctx = setupTest();
+  const id = toAgentSessionID('a-unsure');
+
+  mkdirSync(join(ctx.directory, '.claude'));
+  writeFileSync(join(ctx.directory, '.claude', 'projects'), 'not a folder');
+
+  const options = resolveReviveOptions(
+    { prompt: '', resume: id, launchSessionID: id },
+    null,
+    ctx.directory,
+  );
+
+  expect(options.resume).toBe(id);
 });

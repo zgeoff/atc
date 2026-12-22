@@ -459,7 +459,7 @@ export function createGatewayAdapter(
         throw buildBrokerRefusal('which only a target that reaches one can give it');
       }
 
-      const opts = resolveReviveOptions(requested, gateway.env, options.homeDir);
+      const opts = resolveReviveOptions(requested, localConfigDir, options.homeDir);
 
       const scratch =
         session === undefined ? null : createLocalScratchDir(session, options.stateDir);
