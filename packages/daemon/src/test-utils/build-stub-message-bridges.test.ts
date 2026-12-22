@@ -124,7 +124,7 @@ test('it rejects each stop while the test makes stops fail', async () => {
 
   bridge.updateStopsFail(true);
 
-  expect(bridge.stop()).rejects.toThrowWithMessage(Error, 'the app server did not exit');
+  await expect(bridge.stop()).rejects.toThrowWithMessage(Error, 'the app server did not exit');
 });
 
 test('it keeps a held start pending until the test finishes the starts, and lists its bridge at once', async () => {

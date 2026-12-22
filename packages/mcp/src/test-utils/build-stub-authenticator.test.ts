@@ -87,10 +87,10 @@ test('it writes the ceremony it is given into the assertion', async () => {
   expect(authenticatorData[32]).toBe(0x01);
 });
 
-test('it refuses to sign before it holds a credential', () => {
+test('it refuses to sign before it holds a credential', async () => {
   const authenticator = buildStubAuthenticator();
 
-  expect(
+  await expect(
     authenticator.signAssertion(
       { challenge: 'Y2hhbGxlbmdlLXR3bw', rpId: 'passkeys.example' },
       { origin: 'https://passkeys.example' },

@@ -37,12 +37,13 @@ test('it counts every dial it made', async () => {
   expect(opener.countOpened()).toBe(2);
 });
 
-test('it counts a dial whose opener rejects', () => {
+test('it counts a dial whose opener rejects', async () => {
   const opener = buildStubChannelOpener([
     (address: string) => Promise.reject(new Error(`refused ${address}`)),
   ]);
 
-  expect(opener.open('a')).rejects.toThrowWithMessage(Error, 'refused a');
+  await expect(opener.open('a')).rejects.toThrowWithMessage(Error, 'refused a');
+
   expect(opener.countOpened()).toBe(1);
 });
 
@@ -59,7 +60,7 @@ test('it holds the dial at the hold position until it is released', async () => 
 
   opener.releaseHeld();
 
-  expect(second).resolves.toBe('b');
+  await expect(second).resolves.toBe('b');
 });
 
 test('it opens no held dial before it is released', async () => {

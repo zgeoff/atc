@@ -155,7 +155,7 @@ test('it refuses a replay whose session is neither listed nor stored as no such 
     null,
   );
 
-  expect(replayed).rejects.toMatchObject({
+  await expect(replayed).rejects.toMatchObject({
     code: 'no_such_session',
     data: { effectRef: 's-1' },
   });
@@ -206,7 +206,10 @@ test('it refuses a replay under an access when the key holds no target, naming t
     buildTargetAccessFromGrants([{ target: 'local', targetIdentity: 'local-pty:test' }]),
   );
 
-  expect(replayed).rejects.toMatchObject({ code: 'target_forbidden', data: { target: 'remote' } });
+  await expect(replayed).rejects.toMatchObject({
+    code: 'target_forbidden',
+    data: { target: 'remote' },
+  });
 });
 
 test('it refuses a replay whose target the access may not use', async () => {
@@ -221,7 +224,10 @@ test('it refuses a replay whose target the access may not use', async () => {
     buildTargetAccessFromGrants([{ target: 'local', targetIdentity: 'local-pty:other' }]),
   );
 
-  expect(replayed).rejects.toMatchObject({ code: 'target_forbidden', data: { target: 'local' } });
+  await expect(replayed).rejects.toMatchObject({
+    code: 'target_forbidden',
+    data: { target: 'local' },
+  });
 });
 
 test('it refuses a replay whose stored tree holds a session on a target the access may not use', async () => {
@@ -255,5 +261,8 @@ test('it refuses a replay whose stored tree holds a session on a target the acce
     buildTargetAccessFromGrants([{ target: 'local', targetIdentity: 'local-pty:test' }]),
   );
 
-  expect(replayed).rejects.toMatchObject({ code: 'target_forbidden', data: { target: 'local' } });
+  await expect(replayed).rejects.toMatchObject({
+    code: 'target_forbidden',
+    data: { target: 'local' },
+  });
 });

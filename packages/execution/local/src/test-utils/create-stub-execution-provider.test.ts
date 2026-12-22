@@ -68,17 +68,16 @@ test('it rejects every command with the configured failure without running it', 
   const provider = createStubExecutionProvider({ commandFailure: failure });
   const run = provider.runCommand({ argv: ['touch', marker], cwd: ctx.directory });
 
-  await Promise.allSettled([run]);
+  await expect(run).rejects.toBe(failure);
 
-  expect(run).rejects.toBe(failure);
   expect(existsSync(marker)).toBeFalse();
 });
 
-test('it runs a command on this machine', () => {
+test('it runs a command on this machine', async () => {
   const ctx = setupTest();
   const provider = createStubExecutionProvider();
 
-  expect(provider.runCommand({ argv: ['pwd'], cwd: ctx.directory })).resolves.toStrictEqual({
+  await expect(provider.runCommand({ argv: ['pwd'], cwd: ctx.directory })).resolves.toStrictEqual({
     exitCode: 0,
     stdout: `${ctx.directory}\n`,
     stderr: '',
@@ -96,25 +95,27 @@ test('it records each suspended and destroyed host in order', async () => {
   expect(provider.destroyed).toStrictEqual(['host-b']);
 });
 
-test('it rejects a suspend with the failure it was given and records nothing', () => {
+test('it rejects a suspend with the failure it was given and records nothing', async () => {
   const provider = createStubExecutionProvider();
 
   const failure = new Error('another owner keeps the host awake');
 
   provider.setSuspendFailure(failure);
 
-  expect(provider.suspendHost('host-a')).rejects.toBe(failure);
+  await expect(provider.suspendHost('host-a')).rejects.toBe(failure);
+
   expect(provider.suspended).toBeEmpty();
 });
 
-test('it rejects a destroy with the failure it was given and records nothing', () => {
+test('it rejects a destroy with the failure it was given and records nothing', async () => {
   const provider = createStubExecutionProvider();
 
   const failure = new Error('the remote host is unreachable');
 
   provider.setDestroyFailure(failure);
 
-  expect(provider.destroyHost('host-a')).rejects.toBe(failure);
+  await expect(provider.destroyHost('host-a')).rejects.toBe(failure);
+
   expect(provider.destroyed).toBeEmpty();
 });
 
@@ -133,7 +134,8 @@ test('it suspends again once a suspend failure is cleared', async () => {
 
   await provider.suspendHost('host-a');
 
-  expect(failed).rejects.toBe(failure);
+  await expect(failed).rejects.toBe(failure);
+
   expect(provider.suspended).toStrictEqual(['host-a']);
 });
 
@@ -152,7 +154,8 @@ test('it destroys again once a destroy failure is cleared', async () => {
 
   await provider.destroyHost('host-a');
 
-  expect(failed).rejects.toBe(failure);
+  await expect(failed).rejects.toBe(failure);
+
   expect(provider.destroyed).toStrictEqual(['host-a']);
 });
 

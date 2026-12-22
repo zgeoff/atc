@@ -35,13 +35,13 @@ test('it stops serving once stopped', async () => {
 
   await server.stop();
 
-  expect(fetch(`${server.url}/mcp`, { method: 'POST', body: '{}' })).rejects.toThrow();
+  await expect(fetch(`${server.url}/mcp`, { method: 'POST', body: '{}' })).rejects.toThrow();
 });
 
 test('it stops serving once the test finishes without a stop', () => {
   const server = startStubMCPServer({});
 
-  onTestFinished(() => {
-    expect(fetch(`${server.url}/mcp`)).rejects.toThrow();
+  onTestFinished(async () => {
+    await expect(fetch(`${server.url}/mcp`)).rejects.toThrow();
   });
 });

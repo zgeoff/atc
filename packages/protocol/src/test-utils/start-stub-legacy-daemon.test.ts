@@ -28,7 +28,10 @@ test('it drops a connection on the selected request after answering the handshak
 
   await client.sendHello('atc/test-build');
 
-  expect(client.sendRequest('session.list')).rejects.toThrowWithMessage(Error, 'connection closed');
+  await expect(client.sendRequest('session.list')).rejects.toThrowWithMessage(
+    Error,
+    'connection closed',
+  );
 
   expect(daemon.requests).toStrictEqual([
     {
@@ -113,7 +116,7 @@ test('it refuses a method it was given no reply for', async () => {
 
   await client.sendHello('atc/test-build');
 
-  expect(client.sendRequest('agents.list')).rejects.toMatchObject({
+  await expect(client.sendRequest('agents.list')).rejects.toMatchObject({
     code: 'unknown_method',
   });
 });
@@ -147,7 +150,7 @@ test('it refuses a hello on another protocol version with protocol_mismatch', as
     client.stop();
   });
 
-  expect(client.sendHello('atc/test-build')).rejects.toMatchObject({
+  await expect(client.sendHello('atc/test-build')).rejects.toMatchObject({
     code: 'protocol_mismatch',
     message:
       'atc/test-build speaks protocol v16, daemon atc/legacy-build speaks v3; restart the daemon so both run the same build',
@@ -166,7 +169,7 @@ test('it puts its protocol version in the refusal data when told to', async () =
     client.stop();
   });
 
-  expect(client.sendHello('atc/test-build')).rejects.toMatchObject({
+  await expect(client.sendHello('atc/test-build')).rejects.toMatchObject({
     code: 'protocol_mismatch',
     data: { daemonProtocol: 3 },
   });
@@ -206,13 +209,13 @@ test('it counts a connection the client closed as accepted and no longer open', 
   });
 });
 
-test('it stops listening when stopped', () => {
+test('it stops listening when stopped', async () => {
   const ctx = setupTest();
   const legacy = startStubLegacyDaemon(ctx.socketPath);
 
   legacy.stop();
 
-  expect(openDaemonClient(ctx.socketPath)).rejects.toThrow();
+  await expect(openDaemonClient(ctx.socketPath)).rejects.toThrow();
 });
 
 test('it answers the handshake on the TCP port it bound when given a TCP address', async () => {
@@ -292,7 +295,7 @@ test('it refuses a method with the error it was given', async () => {
 
   await client.sendHello('atc/test-build');
 
-  expect(
+  await expect(
     client.sendRequest('session.input', { session: 's1', data: 'x' }),
   ).rejects.toThrowWithMessage(Error, 'input refused');
 });

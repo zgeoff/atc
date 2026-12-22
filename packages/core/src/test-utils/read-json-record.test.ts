@@ -9,19 +9,19 @@ test('it reads a JSON object body as a record', async () => {
   expect(body).toStrictEqual({ token_type: 'Bearer', expires_in: 3600 });
 });
 
-test('it rejects a JSON array body', () => {
+test('it rejects a JSON array body', async () => {
   const response = new Response('[{"id":"g-1"}]');
 
-  expect(readJSONRecord(response)).rejects.toThrowWithMessage(
+  await expect(readJSONRecord(response)).rejects.toThrowWithMessage(
     TypeError,
     'response body is not a JSON object',
   );
 });
 
-test('it rejects a JSON null body', () => {
+test('it rejects a JSON null body', async () => {
   const response = new Response('null');
 
-  expect(readJSONRecord(response)).rejects.toThrowWithMessage(
+  await expect(readJSONRecord(response)).rejects.toThrowWithMessage(
     TypeError,
     'response body is not a JSON object',
   );

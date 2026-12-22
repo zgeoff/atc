@@ -21,7 +21,9 @@ test('it writes a subscription created at the clock time and live for an hour', 
 
   await seedEventSubscription(ctx, { id: 'sub-one', client_id: created.clientID });
 
-  expect(ctx.db.selectFrom('atc_event_subscription').selectAll().execute()).resolves.toMatchObject([
+  await expect(
+    ctx.db.selectFrom('atc_event_subscription').selectAll().execute(),
+  ).resolves.toMatchObject([
     {
       id: 'sub-one',
       client_id: created.clientID,
@@ -46,7 +48,9 @@ test('it writes the input over the defaults', async () => {
     refresh_before: '2026-10-14T12:30:00.000Z',
   });
 
-  expect(ctx.db.selectFrom('atc_event_subscription').selectAll().execute()).resolves.toMatchObject([
+  await expect(
+    ctx.db.selectFrom('atc_event_subscription').selectAll().execute(),
+  ).resolves.toMatchObject([
     {
       url: 'https://hooks.example.com/hook',
       position: 'cursor-1',

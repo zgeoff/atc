@@ -432,7 +432,7 @@ test('it rejects when the first list gets no answer before the deadline', async 
 
   clock.advance(1000);
 
-  expect(verdict).rejects.toThrowWithMessage(
+  await expect(verdict).rejects.toThrowWithMessage(
     Error,
     'the new daemon stopped answering before the restore deadline',
   );

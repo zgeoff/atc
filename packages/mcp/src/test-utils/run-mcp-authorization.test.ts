@@ -94,7 +94,7 @@ test('it throws when the authorization stops short of the login page', async () 
     ticked: ['read'],
   });
 
-  expect(authorizing).rejects.toThrowWithMessage(
+  await expect(authorizing).rejects.toThrowWithMessage(
     Error,
     /^authorization did not reach the login page: https:\/\/dots\.example\/cb\?error=invalid_scope&/u,
   );
@@ -114,7 +114,7 @@ test('it throws when the login page holds no passkey ceremony', async () => {
     ticked: ['read'],
   });
 
-  expect(authorizing).rejects.toThrowWithMessage(Error, 'the page holds no passkey ceremony');
+  await expect(authorizing).rejects.toThrowWithMessage(Error, 'the page holds no passkey ceremony');
 });
 
 test('it throws when the passkey sign-in does not reach the consent page', async () => {
@@ -138,7 +138,7 @@ test('it throws when the passkey sign-in does not reach the consent page', async
     },
   );
 
-  expect(authorizing).rejects.toThrowWithMessage(
+  await expect(authorizing).rejects.toThrowWithMessage(
     Error,
     `the passkey sign-in did not reach the consent page: ${ctx.url}/`,
   );

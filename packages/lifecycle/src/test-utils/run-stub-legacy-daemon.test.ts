@@ -78,7 +78,7 @@ test('it refuses a handshake on the current protocol with protocol_mismatch', as
     client.stop();
   });
 
-  expect(client.sendHello('atc/test-build')).rejects.toMatchObject({
+  await expect(client.sendHello('atc/test-build')).rejects.toMatchObject({
     code: 'protocol_mismatch',
     message: `atc/test-build speaks protocol v${PROTOCOL_V}, daemon atc/legacy-build speaks v${PROTOCOL_V + 1}; restart the daemon so both run the same build`,
   });
@@ -113,7 +113,9 @@ test('it answers a handshake on the current protocol as an older build when told
     client.stop();
   });
 
-  expect(client.sendHello('atc/test-build')).resolves.toMatchObject({ daemon: 'atc/legacy-build' });
+  await expect(client.sendHello('atc/test-build')).resolves.toMatchObject({
+    daemon: 'atc/legacy-build',
+  });
 });
 
 test('it stops with a usage error when given no socket path and state directory', async () => {

@@ -221,7 +221,7 @@ test('it refuses a refresh whose new refresh time leaves the subscription expire
     Date.parse('2026-10-23T13:00:00.000Z'),
   );
 
-  expect(refreshed).rejects.toThrow('outside the state its move ends in');
+  await expect(refreshed).rejects.toThrow('outside the state its move ends in');
 });
 
 test('it refuses to refresh an expired subscription', async () => {

@@ -198,15 +198,15 @@ test('it resets the client connection when the target refuses its own', async ()
 
   registerTestCleanup(() => client.end());
 
-  expect(failure.promise).resolves.toMatchObject({ code: 'ECONNRESET' });
+  await expect(failure.promise).resolves.toMatchObject({ code: 'ECONNRESET' });
 });
 
 test('it stops listening once the test finishes without a stop', () => {
   const ctx = setupTest();
   const proxy = startStubStallingProxy(ctx.port);
 
-  onTestFinished(() => {
-    expect(
+  onTestFinished(async () => {
+    await expect(
       Bun.connect({ hostname: '127.0.0.1', port: proxy.port, socket: { data() {} } }),
     ).rejects.toThrow();
   });

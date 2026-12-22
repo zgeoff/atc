@@ -265,7 +265,7 @@ test('it refuses the cursor of a full read to another caller', async () => {
 
   const outcome = ctx.local.loadFullTranscript(ctx.session, 'client:other', first.cursor, 50);
 
-  expect(outcome).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(outcome).rejects.toMatchObject({ code: 'bad_args' });
 });
 
 test('it reads an empty page when the session has no log yet', async () => {
@@ -286,34 +286,34 @@ test('it answers missing for an unknown session', async () => {
   expect(read).toBe('missing');
 });
 
-test('it shows no text of the host when the host refuses a read of the log', () => {
+test('it shows no text of the host when the host refuses a read of the log', async () => {
   const ctx = setupTest();
   const outcome = ctx.failing.loadFullTranscript(ctx.session, 'owner', null, 50);
 
-  expect(outcome).rejects.toMatchObject({
+  await expect(outcome).rejects.toMatchObject({
     code: 'internal',
     message: 'the session log could not be read',
   });
 });
 
-test('it shows no config path in a full read that the config file refuses', () => {
+test('it shows no config path in a full read that the config file refuses', async () => {
   const ctx = setupTest();
   const read = ctx.misconfigured.loadFullTranscript(ctx.session, 'owner', null, 50);
   const pathless: unknown = expect.not.stringContaining('/synthetic');
 
-  expect(read).rejects.toMatchObject({
+  await expect(read).rejects.toMatchObject({
     code: 'target_config_invalid',
     message: pathless,
     data: { problem: 'config_malformed' },
   });
 });
 
-test('it shows no config path in an export that the config file refuses', () => {
+test('it shows no config path in an export that the config file refuses', async () => {
   const ctx = setupTest();
   const exported = ctx.misconfigured.exportSessionLog(ctx.session, 'owner', null);
   const pathless: unknown = expect.not.stringContaining('/synthetic');
 
-  expect(exported).rejects.toMatchObject({
+  await expect(exported).rejects.toMatchObject({
     code: 'target_config_invalid',
     message: pathless,
     data: { problem: 'config_malformed' },
@@ -403,47 +403,47 @@ test('it leaves a hard-linked log out of an export', async () => {
   ]);
 });
 
-test('it fails an export when a log shrinks after the listing', () => {
+test('it fails an export when a log shrinks after the listing', async () => {
   const ctx = setupTest();
 
   ctx.writeLogs(ctx.localFolder);
 
   const outcome = ctx.shrinking.exportSessionLog(ctx.session, 'owner', null);
 
-  expect(outcome).rejects.toMatchObject({ code: 'host_unavailable' });
+  await expect(outcome).rejects.toMatchObject({ code: 'host_unavailable' });
 });
 
-test('it names the size when the archive passes the limit of an export', () => {
+test('it names the size when the archive passes the limit of an export', async () => {
   const ctx = setupTest();
 
   writeFileSync(join(ctx.localFolder, `${ctx.agent}.jsonl`), randomBytes(1000));
 
   const outcome = ctx.small.exportSessionLog(ctx.session, 'owner', null);
 
-  expect(outcome).rejects.toMatchObject({
+  await expect(outcome).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { problem: 'export_too_large', size: expect.any(Number), limit: 1000 },
   });
 });
 
-test('it counts the whole blocks it reads toward the limit of an export', () => {
+test('it counts the whole blocks it reads toward the limit of an export', async () => {
   const ctx = setupTest();
 
   writeFileSync(join(ctx.localFolder, `${ctx.agent}.jsonl`), '{"text":1}');
 
   const outcome = ctx.growing.exportSessionLog(ctx.session, 'owner', null);
 
-  expect(outcome).rejects.toMatchObject({
+  await expect(outcome).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { problem: 'export_too_large', size: 65_536, limit: 1000 },
   });
 });
 
-test('it refuses to export a session that has no log yet', () => {
+test('it refuses to export a session that has no log yet', async () => {
   const ctx = setupTest();
   const outcome = ctx.local.exportSessionLog(ctx.session, 'owner', null);
 
-  expect(outcome).rejects.toMatchObject({
+  await expect(outcome).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { problem: 'no_log' },
   });
@@ -458,7 +458,7 @@ test('it names the size when the logs pass the limit of an export', async () => 
 
   const outcome = ctx.local.exportSessionLog(ctx.session, 'owner', null);
 
-  expect(outcome).rejects.toMatchObject({
+  await expect(outcome).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { problem: 'export_too_large', size: 73_400_320 },
   });

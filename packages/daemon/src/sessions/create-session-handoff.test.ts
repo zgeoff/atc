@@ -376,9 +376,7 @@ test('it refuses to adopt a session whose agent now takes the broker credential 
 
   const adopted = ctx.handoff.adoptSession(session.id, 100, 30, null);
 
-  expect(adopted).rejects.toMatchObject({ code: 'auth_target_unsupported' });
-
-  await adopted.catch(() => null);
+  await expect(adopted).rejects.toMatchObject({ code: 'auth_target_unsupported' });
 
   const stored = await ctx.store.readMaterialization(session.id);
 
@@ -585,9 +583,7 @@ test('it stops the headless run of a session whose adopt is refused while its te
 
   const adopted = ctx.handoff.adoptSession(session.id, 80, 24, null);
 
-  expect(adopted).rejects.toMatchObject({ code: 'unsupported_operation' });
-
-  await adopted.catch(() => null);
+  await expect(adopted).rejects.toMatchObject({ code: 'unsupported_operation' });
 
   expect(headless.turns.map((run) => run.isKilled())).toStrictEqual([true]);
   expect(session.mode).toBe('headless');
@@ -622,12 +618,10 @@ test('it keeps the headless run of a session whose adopt is refused for a plugin
 
   const adopted = ctx.handoff.adoptSession(session.id, 80, 24, null);
 
-  expect(adopted).rejects.toMatchObject({
+  await expect(adopted).rejects.toMatchObject({
     code: 'bad_args',
     message: `plugin folder '${folder}' does not exist`,
   });
-
-  await adopted.catch(() => null);
 
   expect(headless.turns.map((run) => run.isKilled())).toStrictEqual([false]);
   expect(session.mode).toBe('headless');
@@ -665,12 +659,10 @@ test("it keeps the headless run of a session whose adopt is refused for a plugin
 
   const adopted = ctx.handoff.adoptSession(session.id, 80, 24, null);
 
-  expect(adopted).rejects.toMatchObject({
+  await expect(adopted).rejects.toMatchObject({
     code: 'bad_args',
     message: `plugin folder '${folder}' does not exist`,
   });
-
-  await adopted.catch(() => null);
 
   expect(headless.turns.map((run) => run.isKilled())).toStrictEqual([false]);
   expect(session.mode).toBe('headless');

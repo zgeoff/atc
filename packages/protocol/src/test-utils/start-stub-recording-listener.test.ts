@@ -71,13 +71,13 @@ test('it hands the test the server side of the first connection', async () => {
   });
 });
 
-test('it stops listening once stopped', () => {
+test('it stops listening once stopped', async () => {
   const ctx = setupTest();
   const listener = startStubRecordingListener(ctx.path);
 
   listener.stop();
 
-  expect(Bun.connect({ unix: ctx.path, socket: { data() {} } })).rejects.toThrow();
+  await expect(Bun.connect({ unix: ctx.path, socket: { data() {} } })).rejects.toThrow();
 });
 
 test('it stops listening once the test finishes without a stop', () => {

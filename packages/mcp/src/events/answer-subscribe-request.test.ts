@@ -420,7 +420,7 @@ test('it refuses a callback that does not echo the challenge and stores no subsc
     },
   );
 
-  expect(subscribed).rejects.toMatchObject({
+  await expect(subscribed).rejects.toMatchObject({
     code: -32_015,
     data: { reason: 'challenge_failed' },
   });
@@ -459,7 +459,7 @@ test('it refuses a cursor the daemon refuses as invalid params', async () => {
     },
   );
 
-  expect(subscribed).rejects.toMatchObject({
+  await expect(subscribed).rejects.toMatchObject({
     code: -32_602,
     message: 'atc does not take that cursor',
   });
@@ -487,7 +487,7 @@ test('it refuses an unknown event type as not found', async () => {
     },
   );
 
-  expect(subscribed).rejects.toMatchObject({ code: -32_023, data: { kind: 'event' } });
+  await expect(subscribed).rejects.toMatchObject({ code: -32_023, data: { kind: 'event' } });
 });
 
 test.each([

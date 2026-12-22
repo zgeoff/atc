@@ -1,5 +1,6 @@
 import type { SessionID, WorkspaceCleanup } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
+import { toSettledResult } from '@zgeoff/std';
 import type { ForgetRefusals, ForgetResult, KillOutcome } from '../types';
 import type { ConfirmTokens } from './create-confirm-tokens';
 import type { ForgetCleanup } from './create-forget-cleanup';
@@ -86,15 +87,11 @@ export function createSessionForgetter(deps: SessionForgetterDeps): SessionForge
     // A message bridge runs beside the daemon and writes in the session's state folder, so its
     // stop must finish even when the session's host is gone.
     const probeHarnessEnded = async (other: Session, hostDestroyed: boolean): Promise<boolean> => {
-      const bridgeStopped = await manager.stopMessageBridge(other.id).then(
-        () => true,
-        () => false,
-      );
-
+      const bridgeStop = await toSettledResult(manager.stopMessageBridge(other.id));
       const harnessEnded = await manager.probeHarnessEnded(other.id);
 
       return isSessionEnded({
-        bridgeStopped,
+        bridgeStopped: bridgeStop.status === 'fulfilled',
         hostDestroyed,
         harnessEnded,
         headless: removal.headlessRunning.has(other),

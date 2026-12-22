@@ -112,10 +112,10 @@ test('it awaits a condition that resolves later', async () => {
   expect(result).toBeTrue();
 });
 
-test('it rejects when the condition throws', () => {
+test('it rejects when the condition throws', async () => {
   const clock = buildStubClock(1000);
 
-  expect(
+  await expect(
     waitUntil(
       () => {
         throw new Error('probe failed');

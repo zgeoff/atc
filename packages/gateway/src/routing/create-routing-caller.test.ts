@@ -122,7 +122,7 @@ async function setupTest() {
 test('it refuses a request that carries no verified client', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.router.sendRequest('dirs.list')).rejects.toThrowWithMessage(
+  await expect(ctx.router.sendRequest('dirs.list')).rejects.toThrowWithMessage(
     Error,
     'the gateway sends a request only as the verified client of the call',
   );
@@ -353,8 +353,8 @@ test("it keeps another call's completed binding when a call that found none is r
     { id: 'gw', name: 'Lantern Notes' },
   );
 
-  expect(retried).rejects.toMatchObject({ code: 'idempotency_conflict' });
-  expect(ctx.pc.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
+  await expect(retried).rejects.toMatchObject({ code: 'idempotency_conflict' });
+  await expect(ctx.pc.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
 });
 
 test('it resends an uncertain keyed spawn replay-only, so a retry after the daemon swept the key spawns nothing and answers outcome_unknown', async () => {
@@ -408,10 +408,11 @@ test('it resends an uncertain keyed spawn replay-only, so a retry after the daem
 
   const retried = router.sendRequest('session.spawn', params, { id: 'gw', name: 'Lantern Notes' });
 
-  expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
+
   expect(proxy.countRequests()).toBe(3);
 
-  expect(ctx.cloud.client.sendRequest('session.list')).resolves.toStrictEqual({
+  await expect(ctx.cloud.client.sendRequest('session.list')).resolves.toStrictEqual({
     sessions: [expect.anything()],
   });
 });
@@ -483,10 +484,11 @@ test('it spawns nothing for a queued keyed resend that reaches the daemon after 
 
   opener.releaseHeld();
 
-  expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
+
   expect(proxy.countRequests()).toBe(3);
 
-  expect(ctx.cloud.client.sendRequest('session.list')).resolves.toStrictEqual({
+  await expect(ctx.cloud.client.sendRequest('session.list')).resolves.toStrictEqual({
     sessions: [expect.anything()],
   });
 });
@@ -544,9 +546,13 @@ test('it spawns nothing for a keyed spawn whose first send never reached the dae
 
   const retried = router.sendRequest('session.spawn', params, { id: 'gw', name: 'Lantern Notes' });
 
-  expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
+
   expect(proxy.countRequests()).toBe(3);
-  expect(ctx.cloud.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
+
+  await expect(ctx.cloud.client.sendRequest('session.list')).resolves.toStrictEqual({
+    sessions: [],
+  });
 
   expect(ctx.store.findBinding('gw', 'session.spawn', 'spawn-dropped')).toStrictEqual({
     principal: 'gw',
@@ -600,7 +606,7 @@ test('it runs one of two concurrent keyed spawns with one key from two gateways 
     other.sendRequest('session.spawn', params, { id: 'gw', name: 'Lantern Notes' }),
   ]);
 
-  expect(ctx.cloud.client.sendRequest('session.list')).resolves.toStrictEqual({
+  await expect(ctx.cloud.client.sendRequest('session.list')).resolves.toStrictEqual({
     sessions: [expect.anything()],
   });
 
@@ -680,7 +686,7 @@ test('it replays the first send of a binding a gateway restart left claimed but 
 
   expect(getRecord(replayed, 'session')['id']).toBe(getRecord(spawned, 'session')['id']);
 
-  expect(ctx.cloud.client.sendRequest('session.list')).resolves.toStrictEqual({
+  await expect(ctx.cloud.client.sendRequest('session.list')).resolves.toStrictEqual({
     sessions: [expect.anything()],
   });
 });
@@ -716,12 +722,14 @@ test('it spawns nothing for a binding a gateway restart left sent but unanswered
     name: 'Lantern Notes',
   });
 
-  expect(retried).rejects.toMatchObject({
+  await expect(retried).rejects.toMatchObject({
     code: 'outcome_unknown',
     data: { effectRef: `cloud.${ctx.cloudID.slice(0, 8)}.s-lost`, effectRefIsCached: true },
   });
 
-  expect(ctx.cloud.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
+  await expect(ctx.cloud.client.sendRequest('session.list')).resolves.toStrictEqual({
+    sessions: [],
+  });
 });
 
 test("it refuses a keyed message as idempotency_conflict when the key's first send gave the client's name as its from", async () => {
@@ -752,7 +760,7 @@ test("it refuses a keyed message as idempotency_conflict when the key's first se
     { id: 'gw', name: 'Lantern Notes' },
   );
 
-  expect(retried).rejects.toMatchObject({ code: 'idempotency_conflict' });
+  await expect(retried).rejects.toMatchObject({ code: 'idempotency_conflict' });
 });
 
 test('it replays a keyed spawn sent before a gateway restart from the key the daemon holds, with no idempotency_conflict', async () => {
@@ -889,9 +897,9 @@ test('it answers outcome_unknown for a keyed spawn sent before a gateway restart
     name: 'Lantern Notes',
   });
 
-  expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
 
-  expect(ctx.cloud.client.sendRequest('session.list')).resolves.toStrictEqual({
+  await expect(ctx.cloud.client.sendRequest('session.list')).resolves.toStrictEqual({
     sessions: [expect.anything()],
   });
 });
@@ -925,7 +933,7 @@ test("it passes each daemon's agent and target broker fields through agents.list
 test('it refuses a daemon param the registry does not hold as bad_args', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     ctx.router.sendRequest('dirs.list', { daemon: 'nope' }, { id: 'gw', name: 'Lantern Notes' }),
   ).rejects.toMatchObject({ code: 'bad_args', message: "no daemon 'nope' in this gateway" });
 });
@@ -933,7 +941,7 @@ test('it refuses a daemon param the registry does not hold as bad_args', async (
 test('it refuses a call whose ids belong to another daemon than its daemon param as bad_args', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     ctx.router.sendRequest(
       'session.get',
       { session: `cloud.${ctx.cloudID.slice(0, 8)}.s1`, daemon: 'pc' },
@@ -1022,7 +1030,7 @@ test('it refuses session.auth.rebind through the gateway as unauthorized, since 
 
   const rebound = fleet.session.auth.rebind({ session: getRecord(spawned, 'session')['id'] });
 
-  expect(rebound).rejects.toMatchObject({ code: 'unauthorized' });
+  await expect(rebound).rejects.toMatchObject({ code: 'unauthorized' });
 });
 
 test('it lists the features of a daemon exactly as its hello reply gave them', async () => {

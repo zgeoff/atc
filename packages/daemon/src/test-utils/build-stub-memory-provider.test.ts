@@ -128,7 +128,7 @@ test('it reports the start the config gives for each harness', async () => {
   expect(start).toStrictEqual({ created: false });
 });
 
-test('it rejects each harness start with the refusal the config gives', () => {
+test('it rejects each harness start with the refusal the config gives', async () => {
   const provider = buildStubMemoryProvider({ harnessStartRefusal: new Error('host gone') });
 
   const harness = provider.spawnHarness({
@@ -142,7 +142,7 @@ test('it rejects each harness start with the refusal the config gives', () => {
     rows: 24,
   });
 
-  expect(harness.waitForStart?.()).rejects.toThrow('host gone');
+  await expect(harness.waitForStart?.()).rejects.toThrow('host gone');
 });
 
 test('it reports no start for a harness when the config gives none', () => {
@@ -501,16 +501,20 @@ test('it records each host it readies, puts to sleep, and destroys', async () =>
   expect(provider.destroyed).toStrictEqual(['box']);
 });
 
-test('it records a host operation and then rejects with the config operation refusal', () => {
+test('it records a host operation and then rejects with the config operation refusal', async () => {
   const provider = buildStubMemoryProvider({
     prepareHost: () => Promise.reject(new Error('no capacity')),
     suspendHost: () => Promise.reject(new Error('leased')),
     destroyHost: () => Promise.reject(new Error('gone')),
   });
 
-  expect(provider.prepareHost({ host: 'box', daemonID: 'd-1' })).rejects.toThrow('no capacity');
-  expect(provider.suspendHost('box')).rejects.toThrow('leased');
-  expect(provider.destroyHost('box')).rejects.toThrow('gone');
+  await expect(provider.prepareHost({ host: 'box', daemonID: 'd-1' })).rejects.toThrow(
+    'no capacity',
+  );
+
+  await expect(provider.suspendHost('box')).rejects.toThrow('leased');
+  await expect(provider.destroyHost('box')).rejects.toThrow('gone');
+
   expect(provider.prepared).toStrictEqual([{ host: 'box', daemonID: 'd-1' }]);
   expect(provider.suspended).toStrictEqual(['box']);
   expect(provider.destroyed).toStrictEqual(['box']);
@@ -535,12 +539,12 @@ test('it counts each disposal', async () => {
   expect(provider.countDisposals()).toBe(2);
 });
 
-test('it answers host state reads through the config', () => {
+test('it answers host state reads through the config', async () => {
   const provider = buildStubMemoryProvider({ readHostState: () => Promise.resolve('asleep') });
 
-  expect(provider.readHostState?.('box', new AbortController().signal)).resolves.toStrictEqual(
-    'asleep',
-  );
+  await expect(
+    provider.readHostState?.('box', new AbortController().signal),
+  ).resolves.toStrictEqual('asleep');
 });
 
 test('it reads no host state when the config gives no answer', () => {

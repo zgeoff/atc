@@ -2,6 +2,7 @@ import { APIError, SpritesClient } from '@fly/sprites';
 import { z } from 'zod';
 import { WRITE_FILE_SCRIPT } from '../guest-scripts/write-file-script';
 import { openExecConnection } from './open-exec-connection';
+import { readSpriteFile } from './read-sprite-file';
 import { scrubToken } from './scrub-token';
 import { SpritesApiError } from './sprites-api-error';
 import type { ConnectorView, ExecConnection, SpriteView, SpritesPort } from './types';
@@ -160,19 +161,7 @@ export function createSpritesApiPort(options: SpritesApiPortOptions): SpritesPor
       }),
 
     readFile: (name, path) =>
-      guard(async (api) => {
-        try {
-          const content = await api.sprite(name).filesystem('/').readFile(path, null);
-
-          return new Uint8Array(content);
-        } catch (error) {
-          if (isMissingFile(error)) {
-            return null;
-          }
-
-          throw error;
-        }
-      }),
+      guard((_api, token) => readSpriteFile({ apiURL: options.apiURL, token, sprite: name, path })),
 
     writeFile: (name, path, content, mode) =>
       guard(async (api) => {
@@ -226,10 +215,4 @@ function toSpriteView(sprite: FlySprite): SpriteView {
   const status = sprite.status === 'running' || sprite.status === 'warm' ? sprite.status : 'cold';
 
   return { id: sprite.id ?? '', name: sprite.name, status };
-}
-
-function isMissingFile(error: unknown): boolean {
-  const hasCode = error instanceof Error && 'code' in error && error.code === 'ENOENT';
-
-  return hasCode || findErrorStatus(error) === 404;
 }

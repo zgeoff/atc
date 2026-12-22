@@ -47,5 +47,5 @@ test('it keeps the TLS checks the request sets', async () => {
     },
   });
 
-  expect(answered).rejects.toThrow();
+  await expect(answered).rejects.toThrow();
 });

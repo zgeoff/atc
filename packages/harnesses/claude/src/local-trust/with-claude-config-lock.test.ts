@@ -33,12 +33,13 @@ test('it holds the lock directory while the callback runs and removes it after',
   expect(existsSync(`${configPath}.lock`)).toBeFalse();
 });
 
-test('it removes the lock directory when the callback throws', () => {
+test('it removes the lock directory when the callback throws', async () => {
   const ctx = setupTest();
   const configPath = join(ctx.directory, '.claude.json');
   const locked = withClaudeConfigLock(configPath, () => Promise.reject(new Error('boom')));
 
-  expect(locked).rejects.toThrowWithMessage(Error, 'boom');
+  await expect(locked).rejects.toThrowWithMessage(Error, 'boom');
+
   expect(existsSync(`${configPath}.lock`)).toBeFalse();
 });
 

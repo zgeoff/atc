@@ -89,15 +89,15 @@ test('it destroys a host through the operation the test gives it', async () => {
   expect(destroyHost).toHaveBeenCalledExactlyOnceWith('h-1');
 });
 
-test('it rejects a sleep as the local provider does when the test gives none', () => {
-  expect(createStubPTYProvider().suspendHost('h-1')).rejects.toThrowWithMessage(
+test('it rejects a sleep as the local provider does when the test gives none', async () => {
+  await expect(createStubPTYProvider().suspendHost('h-1')).rejects.toThrowWithMessage(
     Error,
     'the local-pty provider cannot suspend host h-1',
   );
 });
 
-test('it rejects a destroy as the local provider does when the test gives none', () => {
-  expect(createStubPTYProvider().destroyHost('h-1')).rejects.toThrowWithMessage(
+test('it rejects a destroy as the local provider does when the test gives none', async () => {
+  await expect(createStubPTYProvider().destroyHost('h-1')).rejects.toThrowWithMessage(
     Error,
     'the local-pty provider cannot destroy host h-1',
   );

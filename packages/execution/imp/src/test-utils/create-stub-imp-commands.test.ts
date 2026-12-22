@@ -98,7 +98,7 @@ test('it runs a command with the guest home as HOME and as its working directory
 test('it refuses a command on an imp it does not hold', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.commands.runCommand('imp-b', { argv: ['true'] })).rejects.toMatchObject({
+  await expect(ctx.commands.runCommand('imp-b', { argv: ['true'] })).rejects.toMatchObject({
     code: 'NOT_FOUND',
   });
 });
@@ -108,7 +108,7 @@ test('it refuses a command on an imp that is not running', async () => {
 
   await ctx.fleet.suspendImp('imp-a');
 
-  expect(ctx.commands.runCommand('imp-a', { argv: ['true'] })).rejects.toMatchObject({
+  await expect(ctx.commands.runCommand('imp-a', { argv: ['true'] })).rejects.toMatchObject({
     code: 'INVALID_STATE',
     data: { state: 'sleeping', allowed: ['running'] },
   });

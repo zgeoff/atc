@@ -9,12 +9,12 @@ test('it passes the version check until a test marks it outdated', async () => {
   await expect(buildStubBinderBroker().verifyVersion()).toResolve();
 });
 
-test('it refuses the version check as outdated once a test marks it so', () => {
+test('it refuses the version check as outdated once a test marks it so', async () => {
   const broker = buildStubBinderBroker();
 
   broker.setOutdated(true);
 
-  expect(broker.verifyVersion()).rejects.toMatchObject({
+  await expect(broker.verifyVersion()).rejects.toMatchObject({
     code: 'too_old',
     brokerCode: 'IMPD_OUTDATED',
   });
@@ -27,7 +27,7 @@ test('it refuses to read grant details once a test turns grant scopes off', asyn
 
   broker.setGrantScopes(false);
 
-  expect(broker.readGrantDetails('atc-s1')).rejects.toMatchObject({
+  await expect(broker.readGrantDetails('atc-s1')).rejects.toMatchObject({
     code: 'refused',
     brokerCode: 'IMPD_OUTDATED',
   });
@@ -51,7 +51,7 @@ test('it refuses to create a host under a name it already holds', async () => {
 
   await broker.createHost('s1');
 
-  expect(broker.createHost('s1')).rejects.toMatchObject({
+  await expect(broker.createHost('s1')).rejects.toMatchObject({
     code: 'refused',
     brokerCode: 'CONFLICT',
   });
@@ -183,7 +183,7 @@ test.each([['read'], ['exec']] as const)(
 
     await broker.createHost('s1');
 
-    expect(broker.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
+    await expect(broker.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
       code: 'forbidden',
       brokerCode: 'FORBIDDEN',
       data: { reason: 'scope' },
@@ -205,7 +205,7 @@ test('it refuses a grant on a host outside the identity patterns', async () => {
 
   await broker.createHost('s1');
 
-  expect(broker.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
+  await expect(broker.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
     code: 'forbidden',
     data: { reason: 'imp_out_of_scope' },
   });
@@ -219,7 +219,7 @@ test('it refuses a grant of a secret the identity does not list as grantable', a
 
   await broker.createHost('s1');
 
-  expect(broker.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
+  await expect(broker.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
     code: 'forbidden',
     data: { reason: 'not_grantable' },
   });
@@ -261,7 +261,11 @@ test('it drops the grants of a rebound secret and refuses it until the identity 
   const refused = broker.createGrant('atc-s1', 'glm');
 
   expect(grants).toStrictEqual([]);
-  expect(refused).rejects.toMatchObject({ code: 'forbidden', data: { reason: 'not_grantable' } });
+
+  await expect(refused).rejects.toMatchObject({
+    code: 'forbidden',
+    data: { reason: 'not_grantable' },
+  });
 });
 
 test('it grants a rebound secret again once the identity is set again', async () => {
@@ -315,10 +319,14 @@ test('it drops the grants of a removed secret and refuses one made again under i
   const refused = broker.createGrant('atc-s1', 'glm');
 
   expect(grants).toStrictEqual([]);
-  expect(refused).rejects.toMatchObject({ code: 'forbidden', data: { reason: 'not_grantable' } });
+
+  await expect(refused).rejects.toMatchObject({
+    code: 'forbidden',
+    data: { reason: 'not_grantable' },
+  });
 });
 
-test('it refuses a grant on a host it does not hold as not found', () => {
+test('it refuses a grant on a host it does not hold as not found', async () => {
   const broker = buildStubBinderBroker();
 
   broker.setIdentity({
@@ -330,7 +338,7 @@ test('it refuses a grant on a host it does not hold as not found', () => {
 
   broker.createSecret('glm', 'custom', []);
 
-  expect(broker.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
+  await expect(broker.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
     code: 'not_found',
     brokerCode: 'NOT_FOUND',
   });
@@ -348,16 +356,16 @@ test('it refuses a grant of a secret it does not hold as not found', async () =>
 
   await broker.createHost('s1');
 
-  expect(broker.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
+  await expect(broker.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
     code: 'not_found',
     data: { kind: 'secret', name: 'glm' },
   });
 });
 
-test('it refuses to read the grants of a host it does not hold as not found', () => {
+test('it refuses to read the grants of a host it does not hold as not found', async () => {
   const broker = buildStubBinderBroker();
 
-  expect(broker.readGrants('atc-s1')).rejects.toMatchObject({ code: 'not_found' });
+  await expect(broker.readGrants('atc-s1')).rejects.toMatchObject({ code: 'not_found' });
 });
 
 test('it resolves the removal of a grant the host no longer holds as false', async () => {
@@ -401,19 +409,19 @@ test('it fails every grant removal with the set code and keeps the grant', async
 
   const removed = broker.removeGrant('atc-s1', 'glm');
 
-  expect(removed).rejects.toMatchObject({ code: 'refused', brokerCode: 'INTERNAL' });
+  await expect(removed).rejects.toMatchObject({ code: 'refused', brokerCode: 'INTERNAL' });
 
   const grants = await broker.readGrants('atc-s1');
 
   expect(grants).toStrictEqual(['glm']);
 });
 
-test('it maps an unreachable removal failure to an unreachable broker', () => {
+test('it maps an unreachable removal failure to an unreachable broker', async () => {
   const broker = buildStubBinderBroker();
 
   broker.setGrantRemovalFailure('UNREACHABLE');
 
-  expect(broker.removeGrant('atc-s1', 'glm')).rejects.toMatchObject({
+  await expect(broker.removeGrant('atc-s1', 'glm')).rejects.toMatchObject({
     code: 'unreachable',
     brokerCode: 'UNREACHABLE',
   });

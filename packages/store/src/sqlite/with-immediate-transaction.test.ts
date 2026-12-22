@@ -34,7 +34,7 @@ test('it keeps the writes of a callback that returns', async () => {
   expect(ctx.sqlite.query('SELECT title FROM notes').all()).toStrictEqual([{ title: 'kept' }]);
 });
 
-test('it drops the writes of a callback that throws and rethrows its error', () => {
+test('it drops the writes of a callback that throws and rethrows its error', async () => {
   const ctx = setupTest();
 
   ctx.sqlite.run('CREATE TABLE notes (title TEXT NOT NULL)');
@@ -45,11 +45,12 @@ test('it drops the writes of a callback that throws and rethrows its error', () 
     throw new Error('rebuild failed');
   });
 
-  expect(run).rejects.toThrowWithMessage(Error, 'rebuild failed');
+  await expect(run).rejects.toThrowWithMessage(Error, 'rebuild failed');
+
   expect(ctx.sqlite.query('SELECT title FROM notes').all()).toStrictEqual([]);
 });
 
-test('it rolls back a table rebuild whose callback throws', () => {
+test('it rolls back a table rebuild whose callback throws', async () => {
   const ctx = setupTest();
 
   ctx.sqlite.run('CREATE TABLE notes (title TEXT NOT NULL)');
@@ -60,14 +61,14 @@ test('it rolls back a table rebuild whose callback throws', () => {
     throw new Error('rebuild failed');
   });
 
-  expect(run).rejects.toThrow();
+  await expect(run).rejects.toThrow();
 
   expect(
     ctx.sqlite.query("SELECT name FROM sqlite_master WHERE type = 'table'").all(),
   ).toStrictEqual([{ name: 'notes' }]);
 });
 
-test('it rethrows the error of a callback whose transaction SQLite already ended', () => {
+test('it rethrows the error of a callback whose transaction SQLite already ended', async () => {
   const ctx = setupTest();
 
   // The callback ends the transaction itself, as SQLite does after a full
@@ -78,5 +79,5 @@ test('it rethrows the error of a callback whose transaction SQLite already ended
     throw new Error('disk full');
   });
 
-  expect(run).rejects.toThrowWithMessage(Error, 'disk full');
+  await expect(run).rejects.toThrowWithMessage(Error, 'disk full');
 });

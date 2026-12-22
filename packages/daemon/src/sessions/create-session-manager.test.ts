@@ -1025,7 +1025,7 @@ test("it reports a session's harness as running while a failed spawn's kill of i
     },
   });
 
-  expect(spawn).rejects.toThrow(/taking back its harness step failed/u);
+  await expect(spawn).rejects.toThrow(/taking back its harness step failed/u);
 
   const [session] = manager.sessions;
 

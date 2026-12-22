@@ -78,7 +78,7 @@ test('it connects to a daemon over TCP as the entry principal and lists its flee
   ]);
 });
 
-test('it refuses a viewer on a daemon whose handshake lists no viewer feature, naming the daemon', () => {
+test('it refuses a viewer on a daemon whose handshake lists no viewer feature, naming the daemon', async () => {
   const ctx = setupTest();
 
   writeFileSync(ctx.tokenFile, `${'a'.repeat(32)}\n`);
@@ -102,7 +102,7 @@ test('it refuses a viewer on a daemon whose handshake lists no viewer feature, n
     throw new Error('the stub daemon bound no TCP port');
   }
 
-  expect(
+  await expect(
     bootRemoteDaemonClient(
       buildMockRemoteDaemon({
         name: 'box',
@@ -160,7 +160,7 @@ test('it connects with no viewer to a daemon whose handshake lists no viewer fea
   ]);
 });
 
-test('it rejects an unreachable daemon with its name and address and never waits without being asked', () => {
+test('it rejects an unreachable daemon with its name and address and never waits without being asked', async () => {
   const ctx = setupTest();
 
   writeFileSync(ctx.tokenFile, `${'a'.repeat(32)}\n`);
@@ -170,7 +170,7 @@ test('it rejects an unreachable daemon with its name and address and never waits
 
   freed.stop(true);
 
-  expect(
+  await expect(
     bootRemoteDaemonClient(
       buildMockRemoteDaemon({
         name: 'box',
@@ -186,7 +186,7 @@ test('it rejects an unreachable daemon with its name and address and never waits
   );
 });
 
-test('it rejects a daemon on another protocol with both builds and versions and never offers a restart', () => {
+test('it rejects a daemon on another protocol with both builds and versions and never offers a restart', async () => {
   const ctx = setupTest();
 
   writeFileSync(ctx.tokenFile, `${'a'.repeat(32)}\n`);
@@ -202,7 +202,7 @@ test('it rejects a daemon on another protocol with both builds and versions and 
 
   const onProtocolMismatch = mock(() => Promise.resolve(true));
 
-  expect(
+  await expect(
     bootRemoteDaemonClient(
       buildMockRemoteDaemon({
         name: 'box',
@@ -264,7 +264,7 @@ test.each([
     throw new Error('the test daemon bound no TCP port');
   }
 
-  expect(
+  await expect(
     bootRemoteDaemonClient(
       buildMockRemoteDaemon({
         name: 'box',
@@ -325,14 +325,14 @@ test('it accepts a listed principal with a token the daemon holds', async () => 
   expect(boot.client.principal).toBe('laptop');
 });
 
-test('it rejects a daemon that takes the connection but never answers once the timeout passes', () => {
+test('it rejects a daemon that takes the connection but never answers once the timeout passes', async () => {
   const ctx = setupTest();
 
   writeFileSync(ctx.tokenFile, `${'a'.repeat(32)}\n`);
 
   const listener = startStubUnansweringListener();
 
-  expect(
+  await expect(
     bootRemoteDaemonClient(
       buildMockRemoteDaemon({
         name: 'box',
@@ -349,10 +349,10 @@ test('it rejects a daemon that takes the connection but never answers once the t
   );
 });
 
-test('it rejects a token it cannot read before it connects', () => {
+test('it rejects a token it cannot read before it connects', async () => {
   const ctx = setupTest();
 
-  expect(
+  await expect(
     bootRemoteDaemonClient(
       buildMockRemoteDaemon({
         name: 'box',
@@ -404,7 +404,7 @@ test('it waits for a daemon that drops the handshake, once asked to wait, until 
   expect(onWaitForDaemon).toHaveBeenCalledOnce();
 });
 
-test('it stops waiting for a daemon that drops the handshake once the wait deadline passes', () => {
+test('it stops waiting for a daemon that drops the handshake once the wait deadline passes', async () => {
   const ctx = setupTest();
 
   writeFileSync(ctx.tokenFile, `${'a'.repeat(32)}\n`);
@@ -418,7 +418,7 @@ test('it stops waiting for a daemon that drops the handshake once the wait deadl
     token: { kind: 'file', path: ctx.tokenFile },
   });
 
-  expect(
+  await expect(
     bootRemoteDaemonClient(daemon, 'atc/test-client', {
       clock: buildStubSkipClock(),
       waitForDaemonMs: 3000,
@@ -442,23 +442,21 @@ test('it rests no longer than the wait deadline between attempts at a daemon tha
     token: { kind: 'file', path: ctx.tokenFile },
   });
 
-  const failure = await bootRemoteDaemonClient(daemon, 'atc/test-client', {
-    clock,
-    waitForDaemonMs: 2500,
-    onWaitForDaemon: () => {},
-  }).then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(
+    bootRemoteDaemonClient(daemon, 'atc/test-client', {
+      clock,
+      waitForDaemonMs: 2500,
+      onWaitForDaemon: () => {},
+    }),
+  ).rejects.toBeInstanceOf(Error);
 
-  expect(failure).toBeInstanceOf(Error);
   expect(clock.now()).toBe(2500);
 });
 
 test.each([
   { budget: 'no time', waitForDaemonMs: 0 },
   { budget: 'a negative time', waitForDaemonMs: -500 },
-])('it rejects a wait of $budget before it connects', (row) => {
+])('it rejects a wait of $budget before it connects', async (row) => {
   const ctx = setupTest();
 
   writeFileSync(ctx.tokenFile, `${'a'.repeat(32)}\n`);
@@ -472,7 +470,7 @@ test.each([
     token: { kind: 'file', path: ctx.tokenFile },
   });
 
-  expect(
+  await expect(
     bootRemoteDaemonClient(daemon, 'atc/test-client', {
       clock: buildStubSkipClock(),
       waitForDaemonMs: row.waitForDaemonMs,
@@ -501,16 +499,14 @@ test('it ends an attempt that gets no handshake answer at the wait deadline', as
     token: { kind: 'file', path: ctx.tokenFile },
   });
 
-  const failure = await bootRemoteDaemonClient(daemon, 'atc/test-client', {
-    clock,
-    waitForDaemonMs: 3000,
-    answerTimeoutMs: 8000,
-    onWaitForDaemon: () => {},
-  }).then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(
+    bootRemoteDaemonClient(daemon, 'atc/test-client', {
+      clock,
+      waitForDaemonMs: 3000,
+      answerTimeoutMs: 8000,
+      onWaitForDaemon: () => {},
+    }),
+  ).rejects.toBeInstanceOf(Error);
 
-  expect(failure).toBeInstanceOf(Error);
   expect(clock.now()).toBe(3000);
 });

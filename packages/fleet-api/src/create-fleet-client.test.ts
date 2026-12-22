@@ -26,7 +26,7 @@ test('it calls a procedure of the router as the principal the context names', as
   ]);
 });
 
-test('it refuses a call whose scope the context lacks', () => {
+test('it refuses a call whose scope the context lacks', async () => {
   const caller = buildStubFleetCaller();
 
   const client = createFleetClient(createFleetRouter({ caller, contract: FLEET_CONTRACT }), {
@@ -34,7 +34,7 @@ test('it refuses a call whose scope the context lacks', () => {
     scopes: ['read'],
   });
 
-  expect(client.session.kill({ session: 's1' })).rejects.toMatchObject({
+  await expect(client.session.kill({ session: 's1' })).rejects.toMatchObject({
     code: 'insufficient_scope',
   });
 });

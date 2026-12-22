@@ -62,17 +62,17 @@ test('it refuses a read-only file as AGENT_OUTDATED while it holds no folder for
 
   await ctx.port.createImp({ name: 'imp-a' });
 
-  expect(ctx.port.writeReadOnlyFile('imp-a', 'notes/rota.json', '{}')).rejects.toMatchObject({
+  await expect(ctx.port.writeReadOnlyFile('imp-a', 'notes/rota.json', '{}')).rejects.toMatchObject({
     code: 'AGENT_OUTDATED',
   });
 });
 
-test('it refuses a read-only file for an imp it does not hold as NOT_FOUND', () => {
+test('it refuses a read-only file for an imp it does not hold as NOT_FOUND', async () => {
   const ctx = setupTest();
 
   ctx.port.readOnlyFilesDir = ctx.directory;
 
-  expect(ctx.port.writeReadOnlyFile('imp-a', 'notes/rota.json', '{}')).rejects.toMatchObject({
+  await expect(ctx.port.writeReadOnlyFile('imp-a', 'notes/rota.json', '{}')).rejects.toMatchObject({
     code: 'NOT_FOUND',
   });
 });
@@ -85,7 +85,7 @@ test('it refuses to sleep a leased imp with the leases it shows and a count of t
 
   ctx.port.acquireOtherLease('imp-a', 'token:other', 'build', 60);
 
-  expect(ctx.port.suspendImp('imp-a')).rejects.toMatchObject({
+  await expect(ctx.port.suspendImp('imp-a')).rejects.toMatchObject({
     code: 'LEASED',
     data: {
       leases: [{ owner: { label: 'atc-d1' } }],
@@ -113,7 +113,7 @@ test('it refuses a renewal of a lease a forced sleep ended', async () => {
 
   ctx.port.suspendWithForce('imp-a');
 
-  expect(ctx.port.renewLease('imp-a', 'atc-d1', 60)).rejects.toMatchObject({
+  await expect(ctx.port.renewLease('imp-a', 'atc-d1', 60)).rejects.toMatchObject({
     code: 'LEASE_NOT_HELD',
   });
 });
@@ -127,7 +127,7 @@ test('it refuses a renewal of a lease that has expired', async () => {
 
   clock.advance(60_000);
 
-  expect(port.renewLease('imp-a', 'atc-d1', 60)).rejects.toMatchObject({
+  await expect(port.renewLease('imp-a', 'atc-d1', 60)).rejects.toMatchObject({
     code: 'LEASE_NOT_HELD',
   });
 });
@@ -929,7 +929,7 @@ test('it ends every forward as closed with the code when its forwards stop', asy
 
   ctx.port.stopForwards({ kind: 'closed', code: 1006, reason: '' });
 
-  expect(forward.ended).resolves.toStrictEqual({ kind: 'closed', code: 1006, reason: '' });
+  await expect(forward.ended).resolves.toStrictEqual({ kind: 'closed', code: 1006, reason: '' });
 });
 
 test('it ends every forward as lost when its forwards stop as lost', async () => {
@@ -941,7 +941,7 @@ test('it ends every forward as lost when its forwards stop as lost', async () =>
 
   ctx.port.stopForwards({ kind: 'lost' });
 
-  expect(forward.ended).resolves.toStrictEqual({ kind: 'lost' });
+  await expect(forward.ended).resolves.toStrictEqual({ kind: 'lost' });
 });
 
 test('it removes the guest socket of every forward when its forwards stop', async () => {
@@ -966,7 +966,7 @@ test('it ends a forward as stopped when the forward stops itself', async () => {
 
   forward.stop();
 
-  expect(forward.ended).resolves.toStrictEqual({ kind: 'stopped' });
+  await expect(forward.ended).resolves.toStrictEqual({ kind: 'stopped' });
 });
 
 test('it keeps the first end of a forward that its forwards stop after it stopped itself', async () => {
@@ -979,7 +979,7 @@ test('it keeps the first end of a forward that its forwards stop after it stoppe
   forward.stop();
   ctx.port.stopForwards({ kind: 'closed', code: 1006, reason: '' });
 
-  expect(forward.ended).resolves.toStrictEqual({ kind: 'stopped' });
+  await expect(forward.ended).resolves.toStrictEqual({ kind: 'stopped' });
 });
 
 test('it keeps listening for the next guest connection after it closes every one', async () => {
@@ -1660,12 +1660,12 @@ test('it passes the version check as impd 2.2.0 until the test sets a version', 
   await expect(ctx.port.verifyVersion()).toResolve();
 });
 
-test('it refuses the version check of the outdated version a test set', () => {
+test('it refuses the version check of the outdated version a test set', async () => {
   const ctx = setupTest();
 
   ctx.port.version = '2.1.0';
 
-  expect(ctx.port.verifyVersion()).rejects.toMatchObject({
+  await expect(ctx.port.verifyVersion()).rejects.toMatchObject({
     code: 'IMPD_OUTDATED',
     message: 'impd 2.1.0 is older than 2.2.0, the oldest impd this atc supports',
   });
@@ -1689,12 +1689,12 @@ test('it reads the guest scratch folder a test set', async () => {
   expect(scratchDir).toBe('/var/lib/orchard-scratch');
 });
 
-test('it refuses the guest scratch folder as outdated once the test sets none', () => {
+test('it refuses the guest scratch folder as outdated once the test sets none', async () => {
   const ctx = setupTest();
 
   ctx.port.scratchDir = null;
 
-  expect(ctx.port.readGuestScratchDir()).rejects.toMatchObject({
+  await expect(ctx.port.readGuestScratchDir()).rejects.toMatchObject({
     code: 'IMPD_OUTDATED',
     message:
       "impd 2.2.0 declares no guest scratch folder; upgrade impd, or set the target's guestDir",
@@ -1809,7 +1809,7 @@ test('it refuses a grant of a secret the token may not grant', async () => {
 
   await ctx.port.createImp({ name: 'atc-s1' });
 
-  expect(ctx.port.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
+  await expect(ctx.port.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
     code: 'FORBIDDEN',
     data: { reason: 'not_grantable' },
   });
@@ -1826,7 +1826,7 @@ test('it refuses a grant to an imp outside the token patterns', async () => {
 
   await ctx.port.createImp({ name: 'imp-a' });
 
-  expect(ctx.port.createGrant('imp-a', 'glm')).rejects.toMatchObject({
+  await expect(ctx.port.createGrant('imp-a', 'glm')).rejects.toMatchObject({
     code: 'FORBIDDEN',
     data: { reason: 'imp_out_of_scope' },
   });
@@ -1843,7 +1843,7 @@ test('it refuses a grant from a token without the manage scope', async () => {
 
   await ctx.port.createImp({ name: 'atc-s1' });
 
-  expect(ctx.port.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
+  await expect(ctx.port.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
     code: 'FORBIDDEN',
     data: { reason: 'scope' },
   });
@@ -1856,7 +1856,7 @@ test('it refuses a grant of a secret impd does not hold', async () => {
 
   await ctx.port.createImp({ name: 'atc-s1' });
 
-  expect(ctx.port.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
+  await expect(ctx.port.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
     code: 'NOT_FOUND',
     data: { kind: 'secret', name: 'glm' },
   });
@@ -1878,7 +1878,7 @@ test('it refuses a second secret for a host another grant covers', async () => {
   await ctx.port.createImp({ name: 'atc-s1' });
   await ctx.port.createGrant('atc-s1', 'glm');
 
-  expect(ctx.port.createGrant('atc-s1', 'glm-b')).rejects.toMatchObject({
+  await expect(ctx.port.createGrant('atc-s1', 'glm-b')).rejects.toMatchObject({
     code: 'CONFLICT',
     data: { kind: 'grant', name: 'atc-s1/glm' },
   });
@@ -1951,7 +1951,7 @@ test('it fails every grant removal with the code it is given while removals fail
 
   ctx.port.setGrantRemovalFailure('SERVICE_UNAVAILABLE');
 
-  expect(ctx.port.removeGrant('atc-s1', 'glm')).rejects.toMatchObject({
+  await expect(ctx.port.removeGrant('atc-s1', 'glm')).rejects.toMatchObject({
     code: 'SERVICE_UNAVAILABLE',
     message: 'impd did not remove the grant',
   });
@@ -1979,7 +1979,7 @@ test('it removes grants again once the removal failure is cleared', async () => 
 
   const removed = await ctx.port.removeGrant('atc-s1', 'glm');
 
-  expect(failedRemoval).rejects.toMatchObject({
+  await expect(failedRemoval).rejects.toMatchObject({
     code: 'SERVICE_UNAVAILABLE',
     message: 'impd did not remove the grant',
   });
@@ -2019,7 +2019,7 @@ test('it stops the token granting a rebound secret', async () => {
 
   ctx.port.updateSecret('glm', [{ host: 'api.z.ai', header: 'x-api-key', scheme: 'raw' }]);
 
-  expect(ctx.port.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
+  await expect(ctx.port.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
     code: 'FORBIDDEN',
     data: { reason: 'not_grantable' },
   });
@@ -2090,7 +2090,7 @@ test('it stops the token granting a secret made again under a removed name', asy
     { host: 'api.z.ai', header: 'authorization', scheme: 'bearer' },
   ]);
 
-  expect(ctx.port.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
+  await expect(ctx.port.createGrant('atc-s1', 'glm')).rejects.toMatchObject({
     code: 'FORBIDDEN',
     data: { reason: 'not_grantable' },
   });
@@ -2458,15 +2458,15 @@ test('it refuses a lease whose time to live is under ten seconds', async () => {
 
   await ctx.port.createImp({ name: 'imp-a' });
 
-  expect(ctx.port.acquireLease('imp-a', 'atc-d1', 9)).rejects.toMatchObject({
+  await expect(ctx.port.acquireLease('imp-a', 'atc-d1', 9)).rejects.toMatchObject({
     code: 'BAD_REQUEST',
   });
 });
 
-test('it refuses a lease on an imp it does not hold with NOT_FOUND', () => {
+test('it refuses a lease on an imp it does not hold with NOT_FOUND', async () => {
   const ctx = setupTest();
 
-  expect(ctx.port.acquireLease('imp-a', 'atc-d1', 60)).rejects.toMatchObject({
+  await expect(ctx.port.acquireLease('imp-a', 'atc-d1', 60)).rejects.toMatchObject({
     code: 'NOT_FOUND',
     data: { kind: 'imp', name: 'imp-a' },
   });
@@ -2502,7 +2502,7 @@ test('it refuses to create an imp under a name it already holds with CONFLICT', 
 
   await ctx.port.createImp({ name: 'imp-a' });
 
-  expect(ctx.port.createImp({ name: 'imp-a' })).rejects.toMatchObject({
+  await expect(ctx.port.createImp({ name: 'imp-a' })).rejects.toMatchObject({
     code: 'CONFLICT',
     data: { kind: 'imp', name: 'imp-a' },
   });
@@ -2540,7 +2540,7 @@ test('it fails a lease acquisition with the code it is given once the skipped on
 
   await ctx.port.acquireLease('imp-a', 'atc-d1', 60);
 
-  expect(ctx.port.acquireLease('imp-a', 'atc-d2', 60)).rejects.toMatchObject({
+  await expect(ctx.port.acquireLease('imp-a', 'atc-d2', 60)).rejects.toMatchObject({
     code: 'SERVICE_UNAVAILABLE',
     message: 'impd refused the lease (SERVICE_UNAVAILABLE)',
   });
@@ -2559,7 +2559,7 @@ test('it lets lease acquisitions through again after the one failure', async () 
 
   const lease = await ctx.port.acquireLease('imp-a', 'atc-d1', 60);
 
-  expect(failedAcquire).rejects.toMatchObject({
+  await expect(failedAcquire).rejects.toMatchObject({
     code: 'SERVICE_UNAVAILABLE',
     message: 'impd refused the lease (SERVICE_UNAVAILABLE)',
   });
@@ -2740,7 +2740,7 @@ test('it fails a held imp destroy with the destroy failure set while it was held
   ctx.port.setDestroyFailure('SERVICE_UNAVAILABLE');
   ctx.port.stopDestroyHold();
 
-  expect(destroying).rejects.toMatchObject({
+  await expect(destroying).rejects.toMatchObject({
     code: 'SERVICE_UNAVAILABLE',
     message: 'impd could not destroy imp-a',
   });
@@ -2753,7 +2753,7 @@ test('it fails every imp destroy with the code it is given while destroys fail',
 
   ctx.port.setDestroyFailure('SERVICE_UNAVAILABLE');
 
-  expect(ctx.port.destroyImp('imp-a')).rejects.toMatchObject({
+  await expect(ctx.port.destroyImp('imp-a')).rejects.toMatchObject({
     code: 'SERVICE_UNAVAILABLE',
     message: 'impd could not destroy imp-a',
   });
@@ -2786,7 +2786,7 @@ test('it destroys imps again once the destroy failure is cleared', async () => {
 
   await ctx.port.destroyImp('imp-a');
 
-  expect(failedDestroy).rejects.toMatchObject({
+  await expect(failedDestroy).rejects.toMatchObject({
     code: 'SERVICE_UNAVAILABLE',
     message: 'impd could not destroy imp-a',
   });
@@ -2794,12 +2794,12 @@ test('it destroys imps again once the destroy failure is cleared', async () => {
   expect(ctx.port.collectImpNames()).toStrictEqual([]);
 });
 
-test('it fails the next version checks as an unreachable impd', () => {
+test('it fails the next version checks as an unreachable impd', async () => {
   const ctx = setupTest();
 
   ctx.port.setVersionFailures(1);
 
-  expect(ctx.port.verifyVersion()).rejects.toMatchObject({
+  await expect(ctx.port.verifyVersion()).rejects.toMatchObject({
     code: 'UNREACHABLE',
     message: 'impd did not answer',
   });
@@ -2816,7 +2816,7 @@ test('it passes a version check once the failures are spent', async () => {
 
   const passedCheck = ctx.port.verifyVersion();
 
-  expect(failedCheck).rejects.toMatchObject({
+  await expect(failedCheck).rejects.toMatchObject({
     code: 'UNREACHABLE',
     message: 'impd did not answer',
   });
@@ -2879,10 +2879,10 @@ test('it runs commands again once the command failure is cleared', async () => {
   expect(Buffer.from(result.stdout).toString()).toBe('ran\n');
 });
 
-test('it refuses a command in an imp it does not hold with NOT_FOUND', () => {
+test('it refuses a command in an imp it does not hold with NOT_FOUND', async () => {
   const ctx = setupTest();
 
-  expect(ctx.port.runCommand('imp-a', { argv: ['true'] })).rejects.toMatchObject({
+  await expect(ctx.port.runCommand('imp-a', { argv: ['true'] })).rejects.toMatchObject({
     code: 'NOT_FOUND',
   });
 });
@@ -2893,7 +2893,7 @@ test('it refuses a command in a sleeping imp with INVALID_STATE', async () => {
   await ctx.port.createImp({ name: 'imp-a' });
   await ctx.port.suspendImp('imp-a');
 
-  expect(ctx.port.runCommand('imp-a', { argv: ['true'] })).rejects.toMatchObject({
+  await expect(ctx.port.runCommand('imp-a', { argv: ['true'] })).rejects.toMatchObject({
     code: 'INVALID_STATE',
     data: { state: 'sleeping', allowed: ['running'] },
   });

@@ -28,7 +28,7 @@ test('it writes a passkey the admin lists, never used', async () => {
 
   seedATCPasskey(ctx.sqlite, { id: 'cred-tablet', createdAt: '2026-10-14T12:00:00.000Z' });
 
-  expect(ctx.admin.passkeys.list()).resolves.toStrictEqual([
+  await expect(ctx.admin.passkeys.list()).resolves.toStrictEqual([
     {
       id: toTagged<PasskeyID>('cred-tablet'),
       createdAt: '2026-10-14T12:00:00.000Z',
@@ -46,7 +46,7 @@ test('it writes the last use it is given', async () => {
     lastUsedAt: '2026-10-14T13:00:00.000Z',
   });
 
-  expect(ctx.admin.passkeys.list()).resolves.toStrictEqual([
+  await expect(ctx.admin.passkeys.list()).resolves.toStrictEqual([
     {
       id: toTagged<PasskeyID>('cred-tablet'),
       createdAt: '2026-10-14T12:00:00.000Z',

@@ -1,13 +1,14 @@
 import { AtcError } from '@atcx/contract/light';
+import { toSettledResult } from '@zgeoff/std';
 
 export async function trySendRequest(
   send: () => Promise<Readonly<Record<string, unknown>>>,
   id: string,
 ): Promise<unknown> {
-  const answer = await send().then(
-    (ok) => ({ ok }),
-    (error: unknown) => ({ error: toRefusal(error) }),
-  );
+  const result = await toSettledResult(send());
+
+  const answer =
+    result.status === 'fulfilled' ? { ok: result.value } : { error: toRefusal(result.reason) };
 
   return JSON.parse(JSON.stringify(answer).replaceAll(id, '<id>'));
 }

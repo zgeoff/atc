@@ -30,7 +30,7 @@ export const OUTPUT_SCHEMA_SCHEMA: z.ZodType<JsonSchema> = z
       schema['oneOf'] === undefined &&
       (schema['$schema'] === undefined || DRAFT_07_URIS.has(schema['$schema'])) &&
       isDraft07Schema(schema),
-    { message: OUTPUT_SCHEMA_ERROR },
+    { error: OUTPUT_SCHEMA_ERROR },
   );
 
 const SIMPLE_TYPES: ReadonlySet<JsonValue> = new Set([

@@ -240,8 +240,7 @@ test('it closes for good and rejects the waiting request on a fatal open failure
     isFatal: () => true,
   });
 
-  expect(transport.waitForConnection()).rejects.toThrow('the daemon refused the token');
-
+  await expect(transport.waitForConnection()).rejects.toThrow('the daemon refused the token');
   await expect(transport.waitForConnection()).toReject();
 
   expect(transport.readState()).toBe('closed');
@@ -265,7 +264,7 @@ test('it closes the open connection and rejects later requests once stopped', as
     expect(ctx.daemon.openConnections).toBe(0);
   });
 
-  expect(transport.waitForConnection()).rejects.toThrow('the daemon transport is stopped');
+  await expect(transport.waitForConnection()).rejects.toThrow('the daemon transport is stopped');
 });
 
 test('it closes a connection that finishes opening after the transport stopped', async () => {
@@ -285,7 +284,7 @@ test('it closes a connection that finishes opening after the transport stopped',
   transport.stop();
   gate.resolve(connection);
 
-  expect(connected).rejects.toThrow('the daemon transport is stopped');
+  await expect(connected).rejects.toThrow('the daemon transport is stopped');
 
   await waitFor(() => {
     expect(ctx.daemon.openConnections).toBe(0);

@@ -411,14 +411,14 @@ test('it answers a live-terminal path whose session id holds a broken escape wit
   expect(stack.requests).toContainEqual(expect.toStartWith('GET /sessions/%/pty 400 '));
 });
 
-test('it refuses an owner token file on a bind other machines can reach', () => {
+test('it refuses an owner token file on a bind other machines can reach', async () => {
   const dbPath = join(createTempDir('atc-live-terminal-bind-').path, 'mcp-auth.db');
 
   const caller = createTransportCaller(join(dbPath, 'no.sock'), 'atc/test-build', (path) =>
     createDaemonClient(path),
   );
 
-  expect(
+  await expect(
     startMCPHTTPServer({
       caller,
       router: createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }),

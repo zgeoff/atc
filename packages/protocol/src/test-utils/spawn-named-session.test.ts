@@ -24,14 +24,14 @@ test('it returns the spawned session id from the answer', async () => {
   expect(id).toBe('s1-abc');
 });
 
-test('it throws when the answer carries no session id', () => {
+test('it throws when the answer carries no session id', async () => {
   const attempt = spawnNamedSession(() => Promise.resolve({ session: {} }), 'auth-bug', '/w');
 
-  expect(attempt).rejects.toThrowWithMessage(Error, 'no session in spawn answer');
+  await expect(attempt).rejects.toThrowWithMessage(Error, 'no session in spawn answer');
 });
 
-test('it throws when the answer carries no session', () => {
+test('it throws when the answer carries no session', async () => {
   const attempt = spawnNamedSession(() => Promise.resolve({}), 'auth-bug', '/w');
 
-  expect(attempt).rejects.toThrowWithMessage(Error, 'no session in spawn answer');
+  await expect(attempt).rejects.toThrowWithMessage(Error, 'no session in spawn answer');
 });

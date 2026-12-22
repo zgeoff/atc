@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { isRecord } from '@atc/core';
+import { toSettledResult } from '@zgeoff/std';
 import { z } from 'zod';
 import { withClaudeConfigLock } from './with-claude-config-lock';
 import type { ClaudeConfigLockOptions } from './with-claude-config-lock';
@@ -98,12 +99,9 @@ async function writeClaudeConfig(
   config: Readonly<Record<string, unknown>>,
 ): Promise<void> {
   const target = await realpath(configPath).catch(() => configPath);
+  const found = await toSettledResult(stat(target));
 
-  const mode = await stat(target).then(
-    (stats) => stats.mode & 0o777,
-    () => 0o600,
-  );
-
+  const mode = found.status === 'fulfilled' ? found.value.mode & 0o777 : 0o600;
   const temp = join(dirname(target), `.atc-trust-${randomUUID()}.tmp`);
 
   try {

@@ -6,6 +6,7 @@ import { normalizeHookEventName } from '@atc/protocol/session';
 import type { HookEvent } from '@atc/protocol/session';
 import { toSessionID } from '@atcx/contract';
 import { SESSION_ENV_NAMES } from '@atcx/contract/light';
+import { toSettledResult } from '@zgeoff/std';
 import type { Socket } from 'bun';
 import type { StubMemoryHarness } from './build-stub-memory-provider';
 
@@ -122,15 +123,15 @@ function createStubAgentSession(kind: StubAgentKind, harness: StubMemoryHarness)
     kind,
     harness,
     received,
-    report: (payload) => {
+    report: async (payload) => {
       if (socket === undefined || atcID === undefined) {
-        return Promise.resolve(false);
+        return false;
       }
 
       const rawName = payload['hook_event_name'] ?? payload['hookEventName'];
 
       if (typeof rawName !== 'string') {
-        return Promise.resolve(false);
+        return false;
       }
 
       const line: HookEvent = {
@@ -140,10 +141,9 @@ function createStubAgentSession(kind: StubAgentKind, harness: StubMemoryHarness)
         payload,
       };
 
-      return writeReportLine(socket, `${JSON.stringify(line)}\n`).then(
-        () => true,
-        () => false,
-      );
+      const written = await toSettledResult(writeReportLine(socket, `${JSON.stringify(line)}\n`));
+
+      return written.status === 'fulfilled';
     },
   };
 }

@@ -35,5 +35,5 @@ test('it shares the database with a second admin opened on the same file', async
 
   await first.admin.clients.add('dots', ['https://dots.example/cb']);
 
-  expect(second.admin.clients.list()).resolves.toHaveLength(1);
+  await expect(second.admin.clients.list()).resolves.toHaveLength(1);
 });

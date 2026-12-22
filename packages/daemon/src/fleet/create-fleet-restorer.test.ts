@@ -154,7 +154,7 @@ test('it reports a restore that fails as failed and rejects', async () => {
 
   const restored = ctx.restorer.runFleetRestore(80, 24);
 
-  expect(restored).rejects.toThrow();
+  await expect(restored).rejects.toThrow();
 
   await waitFor(() => {
     expect(ctx.onRestoreSettled).toHaveBeenCalledExactlyOnceWith({

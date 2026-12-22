@@ -480,7 +480,7 @@ test('it refuses a cursor at no trail row as an unknown note', async () => {
 
   const cursor = encodeCursor({ kind: 'events', id: 999_999 });
 
-  expect(ctx.requests.applyNoteGet({ note: cursor }, ctx.daemon)).rejects.toMatchObject({
+  await expect(ctx.requests.applyNoteGet({ note: cursor }, ctx.daemon)).rejects.toMatchObject({
     code: 'bad_args',
     message: `no note '${cursor}'`,
   });
@@ -504,10 +504,12 @@ test('it refuses the cursor of an event that is not a note as an unknown note', 
     return read.events[0];
   });
 
-  expect(ctx.requests.applyNoteGet({ note: event.cursor }, ctx.daemon)).rejects.toMatchObject({
-    code: 'bad_args',
-    message: `no note '${event.cursor}'`,
-  });
+  await expect(ctx.requests.applyNoteGet({ note: event.cursor }, ctx.daemon)).rejects.toMatchObject(
+    {
+      code: 'bad_args',
+      message: `no note '${event.cursor}'`,
+    },
+  );
 });
 
 test("it returns a message's whole answer by the cursor of its answered event", async () => {
@@ -570,7 +572,9 @@ test('it refuses the cursor of an event that is not an answered message as an un
 
   invariant(event);
 
-  expect(ctx.requests.applyAnswerGet({ answer: event.cursor }, ctx.daemon)).rejects.toMatchObject({
+  await expect(
+    ctx.requests.applyAnswerGet({ answer: event.cursor }, ctx.daemon),
+  ).rejects.toMatchObject({
     code: 'bad_args',
     message: `no answer '${event.cursor}'`,
   });
@@ -601,7 +605,7 @@ test('it answers session.readFull for a session out of view as for one that does
     }),
   );
 
-  expect(outcome).rejects.toMatchObject({ code: 'no_such_session' });
+  await expect(outcome).rejects.toMatchObject({ code: 'no_such_session' });
 });
 
 test('it refuses session.export for an agent whose log atc cannot read', async () => {
@@ -615,5 +619,5 @@ test('it refuses session.export for an agent whose log atc cannot read', async (
     }),
   );
 
-  expect(outcome).rejects.toMatchObject({ code: 'unsupported' });
+  await expect(outcome).rejects.toMatchObject({ code: 'unsupported' });
 });

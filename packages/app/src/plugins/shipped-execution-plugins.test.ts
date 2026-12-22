@@ -1140,7 +1140,8 @@ test('it refuses a git source with submodules inside the imp as has_submodules w
     workspace: { kind: 'git', url: ctx.upstream, ref: 'main' },
   });
 
-  expect(spawn).rejects.toMatchObject({ code: 'has_submodules' });
+  await expect(spawn).rejects.toMatchObject({ code: 'has_submodules' });
+
   expect(ctx.port.calls.filter((call) => call.includes('tar -x'))).toStrictEqual([]);
 });
 
@@ -1176,7 +1177,7 @@ test('it refuses a git source that tracks paths through Git LFS inside the imp a
     workspace: { kind: 'git', url: ctx.upstream, ref: 'main' },
   });
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'lfs_unsupported',
     data: { count: 1, paths: ['model.bin'] },
   });
@@ -1491,7 +1492,8 @@ test('it refuses a workspace sub-session under a revoked parent before resolving
 
   const rows = await store.readMaterializations();
 
-  expect(spawn).rejects.toMatchObject({ code: 'auth_blocked', data: { state: 'revoked' } });
+  await expect(spawn).rejects.toMatchObject({ code: 'auth_blocked', data: { state: 'revoked' } });
+
   expect(ctx.port.calls.filter((call) => !call.startsWith('leases.renew'))).toStrictEqual([]);
   expect(listed['sessions']).toStrictEqual([expect.objectContaining({ id: parentID })]);
   expect(rows).toStrictEqual([]);
@@ -1627,7 +1629,7 @@ test('it destroys the host of its own that a spawn readied when its workspace fa
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({ code: 'workspace_exists' });
+  await expect(spawn).rejects.toMatchObject({ code: 'workspace_exists' });
 
   expect(ctx.port.calls.filter((call) => call.startsWith('imps.create'))).toStrictEqual([
     expect.toBeString(),
@@ -1698,7 +1700,7 @@ test('it takes back the imp and binding a brokered spawn provisioned when its wo
 
   const rows = await store.readAuthBindings();
 
-  expect(spawn).rejects.toMatchObject({ code: 'workspace_exists' });
+  await expect(spawn).rejects.toMatchObject({ code: 'workspace_exists' });
 
   expect(ctx.port.calls.filter((call) => call.startsWith('imps.create'))).toStrictEqual([
     expect.toBeString(),
@@ -1763,7 +1765,8 @@ test('it takes back the imp and binding of a brokered spawn whose start is refus
 
   const rows = await store.readAuthBindings();
 
-  expect(spawn).rejects.toMatchObject({ code: 'broker_not_ready' });
+  await expect(spawn).rejects.toMatchObject({ code: 'broker_not_ready' });
+
   expect(ctx.port.collectImpNames()).toStrictEqual([]);
   expect(rows).toStrictEqual([]);
 });
@@ -1835,7 +1838,8 @@ test("it leaves a parent running on its host when a sub-session's workspace fail
 
   const [imp] = ctx.port.collectImpNames();
 
-  expect(spawn).rejects.toMatchObject({ code: 'workspace_exists' });
+  await expect(spawn).rejects.toMatchObject({ code: 'workspace_exists' });
+
   expect(ctx.port.findState(String(imp))).toBe('running');
 
   expect(listed).toStrictEqual({
@@ -1896,7 +1900,7 @@ test('it destroys the host of its own that a plain workspace spawn readied when 
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({ code: 'auth_not_configured' });
+  await expect(spawn).rejects.toMatchObject({ code: 'auth_not_configured' });
 
   expect(ctx.port.calls.filter((call) => call.startsWith('imps.create'))).toStrictEqual([
     expect.toStartWith('imps.create '),
@@ -1958,7 +1962,7 @@ test('it answers outcome_unknown for a workspace spawn whose host it cannot take
     idempotencyKey: 'k-1',
   });
 
-  expect(spawn).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(spawn).rejects.toMatchObject({ code: 'outcome_unknown' });
 });
 
 test('it keeps the key of a workspace spawn whose host it cannot take back as outcome_unknown, so a retry creates no imp', async () => {
@@ -2023,10 +2027,8 @@ test('it keeps the key of a workspace spawn whose host it cannot take back as ou
     idempotencyKey: 'k-1',
   });
 
-  await retried.catch(() => null);
-
-  expect(failed).rejects.toMatchObject({ code: 'outcome_unknown' });
-  expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(failed).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
 
   expect(ctx.port.calls.filter((call) => call.startsWith('imps.create'))).toStrictEqual([
     expect.toStartWith('imps.create '),
@@ -2091,7 +2093,8 @@ test('it refuses a workspace spawn whose host fails its sign-in check and takes 
 
   const rows = await store.readAuthBindings();
 
-  expect(spawn).rejects.toMatchObject({ code: 'auth_not_configured' });
+  await expect(spawn).rejects.toMatchObject({ code: 'auth_not_configured' });
+
   expect(ctx.port.collectImpNames()).toStrictEqual([]);
   expect(rows).toStrictEqual([]);
 });
@@ -2156,9 +2159,7 @@ test("it refuses a sub-session workspace inside its parent's directory before cl
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
-
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'workspace_overlap',
     data: { session: parentID, directory: join(ctx.work, 'new') },
   });
@@ -2293,9 +2294,7 @@ test('it refuses a git workspace whose credential variable is unset before touch
     },
   });
 
-  await spawn.catch(() => null);
-
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'credential_missing',
     data: { phase: 'resolving' },
   });
@@ -2619,12 +2618,12 @@ test('it refuses a workspace spawn inside another one still materializing on the
 
   await Promise.allSettled([outerSpawn, innerSettled]);
 
-  expect(innerSpawn).rejects.toMatchObject({
+  await expect(innerSpawn).rejects.toMatchObject({
     code: 'workspace_overlap',
     data: { directory: inner },
   });
 
-  expect(outerSpawn).resolves.toContainKey('session');
+  await expect(outerSpawn).resolves.toContainKey('session');
 
   expect(
     ctx.port.calls.filter((call) => call.endsWith(` sh ${dirname(inner)} ${inner}`)),
@@ -2812,9 +2811,8 @@ test("it keeps another session's files inside its directory when a workspace spa
   ctx.port.setCommandFailure('tar -x');
   tarHold.stop();
 
-  await outerSpawn.catch(() => null);
+  await expect(outerSpawn).rejects.toMatchObject({ code: 'transfer_failed' });
 
-  expect(outerSpawn).rejects.toMatchObject({ code: 'transfer_failed' });
   expect(readFileSync(join(outer, 'inner', 'keep.txt'), 'utf8')).toBe('kept\n');
 });
 
@@ -2897,14 +2895,12 @@ test('it refuses a plain sub-session inside a workspace still materializing on t
 
   tarHold.stop();
 
-  await outerSpawn.catch(() => null);
-
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'workspace_overlap',
     data: { directory: join(outer, 'b') },
   });
 
-  expect(outerSpawn).resolves.toContainKey('session');
+  await expect(outerSpawn).resolves.toContainKey('session');
 });
 
 test('it keeps the files of a plain sub-session still starting through a symlink when a workspace rolls back', async () => {
@@ -3003,10 +2999,9 @@ test('it keeps the files of a plain sub-session still starting through a symlink
 
   ctx.port.stopLeaseHold();
 
-  await plain.catch(() => null);
+  await expect(outerSpawn).rejects.toMatchObject({ code: 'transfer_failed' });
+  await expect(plain).resolves.toContainKey('session');
 
-  expect(outerSpawn).rejects.toMatchObject({ code: 'transfer_failed' });
-  expect(plain).resolves.toContainKey('session');
   expect(readFileSync(join(outer, 'inner', 'keep.txt'), 'utf8')).toBe('kept\n');
 });
 
@@ -3096,9 +3091,7 @@ test('it refuses a plain sub-session on the shared host while a workspace rollba
     parent: parentID,
   });
 
-  await refused.catch(() => null);
-
-  expect(refused).rejects.toMatchObject({ code: 'workspace_overlap' });
+  await expect(refused).rejects.toMatchObject({ code: 'workspace_overlap' });
 });
 
 test('it starts a plain sub-session on the shared host once a workspace rollback that refused one has removed its directory', async () => {
@@ -3201,8 +3194,9 @@ test('it starts a plain sub-session on the shared host once a workspace rollback
     parent: parentID,
   });
 
-  expect(outerSpawn).rejects.toMatchObject({ code: 'transfer_failed' });
-  expect(refused).rejects.toMatchObject({ code: 'workspace_overlap' });
+  await expect(outerSpawn).rejects.toMatchObject({ code: 'transfer_failed' });
+  await expect(refused).rejects.toMatchObject({ code: 'workspace_overlap' });
+
   expect(getRecord(after, 'session')['alive']).toBe(true);
   expect(existsSync(outer)).toBe(false);
 });
@@ -3309,10 +3303,9 @@ test('it keeps the files of a relative plain sub-session still starting when a w
   ctx.port.setCommandFailure(null);
   ctx.port.stopLeaseHold();
 
-  await plain.catch(() => null);
+  await expect(outerSpawn).rejects.toMatchObject({ code: 'transfer_failed' });
+  await expect(plain).resolves.toContainKey('session');
 
-  expect(outerSpawn).rejects.toMatchObject({ code: 'transfer_failed' });
-  expect(plain).resolves.toContainKey('session');
   expect(readFileSync(join(outer, 'inner', 'keep.txt'), 'utf8')).toBe('kept\n');
 });
 
@@ -3426,10 +3419,9 @@ test('it keeps its directory when a workspace rollback cannot resolve a plain su
   ctx.port.setCommandFailure(null);
   ctx.port.stopLeaseHold();
 
-  await plain.catch(() => null);
+  await expect(outerSpawn).rejects.toMatchObject({ data: { leftDir: outer } });
+  await expect(plain).resolves.toContainKey('session');
 
-  expect(outerSpawn).rejects.toMatchObject({ data: { leftDir: outer } });
-  expect(plain).resolves.toContainKey('session');
   expect(readFileSync(join(outer, 'inner', 'keep.txt'), 'utf8')).toBe('kept\n');
 });
 
@@ -3548,10 +3540,9 @@ test('it keeps its directory when a workspace rollback cannot resolve a relative
   ctx.port.setCommandFailure(null);
   ctx.port.stopLeaseHold();
 
-  await plain.catch(() => null);
+  await expect(outerSpawn).rejects.toMatchObject({ data: { leftDir: outer } });
+  await expect(plain).resolves.toContainKey('session');
 
-  expect(outerSpawn).rejects.toMatchObject({ data: { leftDir: outer } });
-  expect(plain).resolves.toContainKey('session');
   expect(readFileSync(join(outer, 'inner', 'keep.txt'), 'utf8')).toBe('kept\n');
 });
 
@@ -3638,10 +3629,9 @@ test('it removes its directory when a workspace rollback meets a listed relative
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await outerSpawn.catch(() => null);
+  await expect(outerSpawn).rejects.toMatchObject({ code: 'transfer_failed' });
+  await expect(outerSpawn).rejects.not.toMatchObject({ data: { leftDir: expect.toBeString() } });
 
-  expect(outerSpawn).rejects.toMatchObject({ code: 'transfer_failed' });
-  expect(outerSpawn).rejects.not.toMatchObject({ data: { leftDir: expect.toBeString() } });
   expect(existsSync(outer)).toBeFalse();
 });
 
@@ -3725,7 +3715,8 @@ test('it starts a plain sub-session beside a workspace still materializing on th
   await outerSpawn.catch(() => null);
 
   expect(getRecord(plain, 'session')['alive']).toBeTrue();
-  expect(outerSpawn).resolves.toContainKey('session');
+
+  await expect(outerSpawn).resolves.toContainKey('session');
 });
 
 test('it removes the directory it claimed when a workspace spawn rolls back on the shared host', async () => {
@@ -3800,9 +3791,8 @@ test('it removes the directory it claimed when a workspace spawn rolls back on t
 
   hold.stop();
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({ code: 'transfer_failed' });
 
-  expect(spawn).rejects.toMatchObject({ code: 'transfer_failed' });
   expect(claimedAtHold).toBeTrue();
   expect(existsSync(outer)).toBeFalse();
 });
@@ -3880,7 +3870,8 @@ test('it gives back the directory a rolled-back workspace spawn claimed, so a re
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  expect(failed).rejects.toMatchObject({ code: 'transfer_failed' });
+  await expect(failed).rejects.toMatchObject({ code: 'transfer_failed' });
+
   expect(getRecord(retried, 'session')['alive']).toBeTrue();
 });
 
@@ -3967,7 +3958,8 @@ test("it removes a sub-session's checkout but keeps its parent and the files bes
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({ code: 'broker_not_ready' });
+  await expect(spawn).rejects.toMatchObject({ code: 'broker_not_ready' });
+
   expect(checkedOutAtHold).toBeTrue();
   expect(existsSync(destination)).toBe(false);
   expect(readFileSync(join(ctx.directory, 'box', 'beside.txt'), 'utf8')).toBe('kept\n');
@@ -4063,7 +4055,8 @@ test('it spawns a sub-session again on the shared host after its failed start re
 
   const after = await daemon.client.sendRequest('session.list');
 
-  expect(failed).rejects.toMatchObject({ code: 'broker_not_ready' });
+  await expect(failed).rejects.toMatchObject({ code: 'broker_not_ready' });
+
   expect(readFileSync(join(ctx.directory, 'box', 'beside.txt'), 'utf8')).toBe('kept\n');
   expect(readFileSync(join(ctx.work, 'README.md'), 'utf8')).toBe(committed);
   expect<readonly unknown[]>(ctx.port.collectImpNames()).toStrictEqual([imp]);
@@ -4166,9 +4159,8 @@ test("it removes a sub-session's checkout on its parent's sleeping host when its
 
   hold.stop();
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({ code: 'broker_not_ready' });
 
-  expect(spawn).rejects.toMatchObject({ code: 'broker_not_ready' });
   expect(checkedOutAtHold).toBeTrue();
   expect(existsSync(destination)).toBe(false);
   expect(stateBeforeSpawn).toBe('sleeping');
@@ -4251,7 +4243,8 @@ test("it answers outcome_unknown and logs the path of a sub-session's checkout i
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(first).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(first).rejects.toMatchObject({ code: 'outcome_unknown' });
+
   expect(existsSync(join(destination, 'README.md'))).toBe(true);
 
   expect(daemon.logs.filter((line) => line.startsWith(`atc: left ${destination} `))).toStrictEqual([
@@ -4337,10 +4330,8 @@ test("it keeps the key of a sub-session's checkout it cannot remove, so a retry 
     idempotencyKey: 'k-1',
   });
 
-  await retried.catch(() => null);
-
-  expect(failed).rejects.toMatchObject({ code: 'outcome_unknown' });
-  expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(failed).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
 
   expect(daemon.logs.filter((line) => line.startsWith(`atc: left ${destination} `))).toStrictEqual([
     expect.toEndWith('; remove it by hand'),
@@ -4423,8 +4414,9 @@ test("it keeps the claim on a sub-session's checkout it cannot remove, so a spaw
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(failed).rejects.toMatchObject({ code: 'outcome_unknown' });
-  expect(inside).rejects.toMatchObject({ code: 'workspace_overlap' });
+  await expect(failed).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(inside).rejects.toMatchObject({ code: 'workspace_overlap' });
+
   expect(existsSync(join(destination, 'README.md'))).toBe(true);
 
   expect(listed).toStrictEqual({
@@ -4492,9 +4484,7 @@ test("it refuses a workspace destination that a symlink places inside its parent
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
-
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'workspace_overlap',
     data: { directory: destination },
   });
@@ -4572,9 +4562,7 @@ test("it refuses a workspace destination inside its parent's relative directory 
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
-
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'workspace_overlap',
     data: { directory: destination },
   });
@@ -4711,7 +4699,7 @@ test('it answers outcome_unknown for a workspace spawn whose own host it cannot 
     idempotencyKey: 'k-1',
   });
 
-  expect(spawn).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(spawn).rejects.toMatchObject({ code: 'outcome_unknown' });
 });
 
 test('it keeps the key of a workspace spawn whose own host it cannot destroy as outcome_unknown, so a retry creates no imp', async () => {
@@ -4778,10 +4766,8 @@ test('it keeps the key of a workspace spawn whose own host it cannot destroy as 
     idempotencyKey: 'k-1',
   });
 
-  await retried.catch(() => null);
-
-  expect(failed).rejects.toMatchObject({ code: 'outcome_unknown' });
-  expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(failed).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
 
   expect(ctx.port.calls.filter((call) => call.startsWith('imps.create'))).toStrictEqual([
     expect.toStartWith('imps.create '),
@@ -4841,7 +4827,7 @@ test('it answers outcome_unknown for a spawn whose failed readying leaves an imp
     idempotencyKey: 'k-1',
   });
 
-  expect(spawn).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(spawn).rejects.toMatchObject({ code: 'outcome_unknown' });
 });
 
 test('it keeps the key of a spawn whose failed readying leaves an imp it cannot destroy as outcome_unknown, so a retry creates no imp', async () => {
@@ -4907,10 +4893,8 @@ test('it keeps the key of a spawn whose failed readying leaves an imp it cannot 
     idempotencyKey: 'k-1',
   });
 
-  await retried.catch(() => null);
-
-  expect(failed).rejects.toMatchObject({ code: 'outcome_unknown' });
-  expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(failed).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
 
   expect(ctx.port.calls.filter((call) => call.startsWith('imps.create'))).toStrictEqual([
     expect.toStartWith('imps.create '),
@@ -4969,9 +4953,7 @@ test('it refuses a spawn whose readying fails and destroys the imp the readying 
     idempotencyKey: 'k-1',
   });
 
-  await spawn.catch(() => null);
-
-  expect(spawn).rejects.toMatchObject({ code: 'host_unavailable' });
+  await expect(spawn).rejects.toMatchObject({ code: 'host_unavailable' });
 
   expect(ctx.port.calls.filter((call) => call.startsWith('imps.create '))).toStrictEqual([
     expect.toStartWith('imps.create atc-'),
@@ -5078,9 +5060,8 @@ test('it keeps the files of a session listed inside its directory while a worksp
 
   resolveHold.stop();
 
-  await outerSpawn.catch(() => null);
+  await expect(outerSpawn).rejects.toMatchObject({ code: 'transfer_failed' });
 
-  expect(outerSpawn).rejects.toMatchObject({ code: 'transfer_failed' });
   expect(readFileSync(join(outer, 'inner', 'keep.txt'), 'utf8')).toBe('kept\n');
 });
 
@@ -5133,9 +5114,8 @@ test('it refuses a workspace cwd with a dot-dot segment before touching impd', a
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({ code: 'bad_args' });
 
-  expect(spawn).rejects.toMatchObject({ code: 'bad_args' });
   expect(ctx.port.calls).toStrictEqual([]);
 });
 
@@ -5188,9 +5168,8 @@ test('it refuses a workspace cwd with a control character before touching impd',
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({ code: 'bad_args' });
 
-  expect(spawn).rejects.toMatchObject({ code: 'bad_args' });
   expect(ctx.port.calls).toStrictEqual([]);
 });
 
@@ -5339,10 +5318,9 @@ test('it removes only the directory it created when a symlink in the requested p
   ctx.port.setCommandFailure('tar -x');
   tarHold.stop();
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({ code: 'transfer_failed' });
+  await expect(spawn).rejects.not.toMatchObject({ data: { leftDir: expect.toBeString() } });
 
-  expect(spawn).rejects.toMatchObject({ code: 'transfer_failed' });
-  expect(spawn).rejects.not.toMatchObject({ data: { leftDir: expect.toBeString() } });
   expect(readFileSync(join(busy, 'new', 'inner', 'keep.txt'), 'utf8')).toBe('kept\n');
   expect(existsSync(join(safe, 'new'))).toBe(false);
 });
@@ -5422,9 +5400,7 @@ test('it leaves its directory and reports it when the directory it created no lo
   ctx.port.setCommandFailure('tar -x');
   tarHold.stop();
 
-  await spawn.catch(() => null);
-
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'transfer_failed',
     data: { leftDir: join(safe, 'new') },
   });
@@ -5474,9 +5450,9 @@ test('it refuses a workspace spawn on an imp without gzip with a transfer error 
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  expect(spawn).rejects.toMatchObject({ code: 'transfer_failed' });
+  await expect(spawn).rejects.toMatchObject({ code: 'transfer_failed' });
 
-  expect(spawn).rejects.toThrow(
+  await expect(spawn).rejects.toThrow(
     new RegExp(
       `^imp atc-\\w+ has no gzip, which unpacking the archive into ${destination} needs; install gzip in its image$`,
       'u',
@@ -5494,9 +5470,8 @@ test('it refuses an imp spawn of a gateway with auth before touching impd', asyn
     target: 'box',
   });
 
-  await Promise.allSettled([spawn]);
+  await expect(spawn).rejects.toMatchObject({ code: 'auth_target_unsupported' });
 
-  expect(spawn).rejects.toMatchObject({ code: 'auth_target_unsupported' });
   expect(ctx.port.calls).toStrictEqual([]);
   expect(ctx.port.sessionRequests).toStrictEqual([]);
   expect(existsSync(ctx.marker)).toBeFalse();
@@ -6375,7 +6350,7 @@ test('it refuses a brokered spawn whose guest plan sets a proxy variable before 
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'auth_target_unsupported',
     data: { problem: 'guest_env_conflict', variable: 'https_proxy' },
   });
@@ -6438,7 +6413,7 @@ test('it refuses a spawn on an impd older than 2.2.0 after reads alone', async (
 
   const calls: readonly unknown[] = ctx.port.calls;
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'host_unavailable',
     message:
       'the imp broker refused a runtime auth call: impd 2.1.0 is older than 2.2.0, the oldest impd this atc supports; upgrade impd to 2.2.0 or later',
@@ -6522,7 +6497,7 @@ test('it refuses a spawn whose broker is not ready, takes back its imp, and list
 
   const imp = created.slice('imps.create '.length);
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'broker_not_ready',
     data: { detail: 'the broker CA did not install' },
   });
@@ -6659,9 +6634,7 @@ test('it refuses to revive a session whose agent dropped the broker credential w
 
   const adopt = daemon.client.sendRequest('session.adopt', { session: id, cols: 80, rows: 24 });
 
-  await adopt.catch(() => null);
-
-  expect(adopt).rejects.toMatchObject({
+  await expect(adopt).rejects.toMatchObject({
     code: 'auth_rebind_required',
     data: { agent: 'glm', state: 'revoked' },
   });
@@ -6956,9 +6929,9 @@ test('it refuses a revive that a revoke blocks while its host wakes, sending no 
 
   const grants = await ctx.port.readGrants(imp);
 
-  expect(revoke).rejects.toMatchObject({ code: 'auth_revocation_pending' });
+  await expect(revoke).rejects.toMatchObject({ code: 'auth_revocation_pending' });
 
-  expect(adopt).rejects.toMatchObject({
+  await expect(adopt).rejects.toMatchObject({
     code: 'auth_blocked',
     data: { state: 'revocation_pending' },
   });
@@ -7044,11 +7017,9 @@ test('it refuses a sub-session spawn that a revoke blocks while it readies the s
 
   stopLeaseHold();
 
-  await child.catch(() => null);
+  await expect(revoke).rejects.toMatchObject({ code: 'auth_revocation_pending' });
 
-  expect(revoke).rejects.toMatchObject({ code: 'auth_revocation_pending' });
-
-  expect(child).rejects.toMatchObject({
+  await expect(child).rejects.toMatchObject({
     code: 'auth_blocked',
     data: { state: 'revocation_pending' },
   });
@@ -7148,8 +7119,9 @@ test('it puts a shared host back to sleep when a revoke refuses the sub-session 
 
   const grants = await ctx.port.readGrants(imp);
 
-  expect(revoke).rejects.toMatchObject({ code: 'auth_revocation_pending' });
-  expect(child).rejects.toMatchObject({ code: 'auth_blocked' });
+  await expect(revoke).rejects.toMatchObject({ code: 'auth_revocation_pending' });
+  await expect(child).rejects.toMatchObject({ code: 'auth_blocked' });
+
   expect(ctx.port.calls.filter((call) => call.startsWith('imps.destroy'))).toStrictEqual([]);
   expect(grants).toStrictEqual(['glm']);
 });
@@ -7231,10 +7203,9 @@ test('it keeps a shared host awake when a revoke refuses a sub-session while ano
 
   stopLeaseHold();
 
-  await child.catch(() => null);
+  await expect(revoke).rejects.toMatchObject({ code: 'auth_revocation_pending' });
+  await expect(child).rejects.toMatchObject({ code: 'auth_blocked' });
 
-  expect(revoke).rejects.toMatchObject({ code: 'auth_revocation_pending' });
-  expect(child).rejects.toMatchObject({ code: 'auth_blocked' });
   expect(ctx.port.findState(imp)).toBe('running');
   expect(ctx.port.calls.filter((call) => call.startsWith('imps.sleep'))).toStrictEqual([]);
 });
@@ -7334,7 +7305,8 @@ test('it keeps a host awake for a sub-session that readies it while a refused re
 
   const got = await daemon.client.sendRequest('session.get', { session: childID });
 
-  expect(revive).rejects.toMatchObject({ code: 'broker_not_ready' });
+  await expect(revive).rejects.toMatchObject({ code: 'broker_not_ready' });
+
   expect(ctx.port.calls.filter((call) => call.startsWith('imps.sleep'))).toStrictEqual([]);
   expect(ctx.port.findState(imp)).toBe('running');
   expect(getRecord(got, 'session')).toMatchObject({ mode: 'pty', alive: true });
@@ -7419,7 +7391,8 @@ test('it puts a host to sleep after a refused revive when no other launch readie
     expect(ctx.port.findState(imp)).toBe('sleeping');
   });
 
-  expect(revive).rejects.toMatchObject({ code: 'broker_not_ready' });
+  await expect(revive).rejects.toMatchObject({ code: 'broker_not_ready' });
+
   expect(ctx.port.calls.filter((call) => call.startsWith('imps.sleep'))).toHaveLength(1);
 });
 
@@ -7576,9 +7549,9 @@ test('it sends no start for a revive that a revoke blocks while its connection t
 
   const grants = await ctx.port.readGrants(imp);
 
-  expect(revoke).rejects.toMatchObject({ code: 'auth_revocation_pending' });
+  await expect(revoke).rejects.toMatchObject({ code: 'auth_revocation_pending' });
 
-  expect(adopt).rejects.toMatchObject({
+  await expect(adopt).rejects.toMatchObject({
     code: 'auth_blocked',
     data: { state: 'revocation_pending' },
   });
@@ -7871,9 +7844,8 @@ test('it refuses to revive a session whose grant was revoked outside atc and gra
 
   const adopt = daemon.client.sendRequest('session.adopt', { session: id, cols: 80, rows: 24 });
 
-  await adopt.catch(() => null);
+  await expect(adopt).rejects.toMatchObject({ code: 'auth_grant_missing' });
 
-  expect(adopt).rejects.toMatchObject({ code: 'auth_grant_missing' });
   expect(ctx.port.sessionRequests.length).toBe(1);
   expect(ctx.port.calls.filter((call) => call.startsWith('grants.add'))).toStrictEqual([]);
   expect(ctx.port.findState(imp)).toBe('sleeping');
@@ -7939,7 +7911,8 @@ test('it refuses to revive a session whose broker is not ready and puts its host
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(adopt).rejects.toMatchObject({ code: 'broker_not_ready' });
+  await expect(adopt).rejects.toMatchObject({ code: 'broker_not_ready' });
+
   expect(ctx.port.findState(imp)).toBe('sleeping');
 
   expect(listed).toMatchObject({
@@ -8136,9 +8109,8 @@ test('it refuses to revive a session revoked while it slept', async () => {
 
   const adopt = daemon.client.sendRequest('session.adopt', { session: id, cols: 80, rows: 24 });
 
-  await adopt.catch(() => null);
+  await expect(adopt).rejects.toMatchObject({ code: 'auth_blocked', data: { state: 'revoked' } });
 
-  expect(adopt).rejects.toMatchObject({ code: 'auth_blocked', data: { state: 'revoked' } });
   expect(ctx.port.sessionRequests).toHaveLength(1);
 });
 
@@ -8396,13 +8368,14 @@ test('it refuses an adopt whose outdated harness ignores its kill, leaves the se
 
   const adopt = daemon.client.sendRequest('session.adopt', { session: id, cols: 80, rows: 24 });
 
-  expect(adopt).rejects.toMatchObject({ code: 'session_dead' });
+  await expect(adopt).rejects.toMatchObject({ code: 'session_dead' });
 
   const got = await daemon.client.sendRequest('session.get', { session: id });
 
   const again = daemon.client.sendRequest('session.adopt', { session: id, cols: 80, rows: 24 });
 
-  expect(again).rejects.toMatchObject({ code: 'no_such_session' });
+  await expect(again).rejects.toMatchObject({ code: 'no_such_session' });
+
   expect(getRecord(got, 'session')).toMatchObject({ alive: false, lastMsg: 'killed' });
 
   expect(ctx.port.getProcessArgv(started.name, started.session)).toStrictEqual([
@@ -8492,7 +8465,7 @@ test('it records an adopt whose outdated harness ignores its kill as stopped, so
 
   const adopt = daemon.client.sendRequest('session.adopt', { session: id, cols: 80, rows: 24 });
 
-  expect(adopt).rejects.toMatchObject({ code: 'session_dead' });
+  await expect(adopt).rejects.toMatchObject({ code: 'session_dead' });
 
   await daemon.restart();
   await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
@@ -8606,7 +8579,7 @@ test('it leaves a session stopped and starts no fresh harness when a stop lands 
 
   const stopped = await stop;
 
-  expect(adopt).rejects.toMatchObject({ code: 'no_such_session' });
+  await expect(adopt).rejects.toMatchObject({ code: 'no_such_session' });
 
   const got = await daemon.client.sendRequest('session.get', { session: id });
 
@@ -8890,9 +8863,8 @@ test("it refuses a sub-session without runtime auth in a bound parent's imp", as
     parent: getRecord(parent, 'session')['id'],
   });
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({ code: 'auth_binding_mismatch' });
 
-  expect(spawn).rejects.toMatchObject({ code: 'auth_binding_mismatch' });
   expect(ctx.port.sessionRequests).toHaveLength(1);
 });
 
@@ -9281,7 +9253,8 @@ test('it refuses to restore a session whose agent added a profile on a target th
 
   expect(getRecord(got, 'session')['mode']).toBe('headless');
   expect(grants).toStrictEqual(['glm']);
-  expect(adopted).rejects.toMatchObject({ code: 'auth_rebind_required' });
+
+  await expect(adopted).rejects.toMatchObject({ code: 'auth_rebind_required' });
 });
 
 test('it lists a restore refused for a changed auth selection with the rebind hint and reports it in the restart check', async () => {
@@ -9517,7 +9490,8 @@ test('it refuses to restore a session whose agent dropped the broker credential 
 
   expect(getRecord(got, 'session')['mode']).toBe('headless');
   expect(binding).toMatchObject({ state: 'ready', revision: 1 });
-  expect(adopted).rejects.toMatchObject({ code: 'auth_rebind_required' });
+
+  await expect(adopted).rejects.toMatchObject({ code: 'auth_rebind_required' });
 });
 
 test('it refuses to restore a session whose agent added a profile on a target that rebinds a changed selection while another agent shares its host', async () => {
@@ -9604,7 +9578,7 @@ test('it refuses to restore a session whose agent added a profile on a target th
     rows: 24,
   });
 
-  expect(adopted).rejects.toMatchObject({ code: 'auth_rebind_required' });
+  await expect(adopted).rejects.toMatchObject({ code: 'auth_rebind_required' });
 
   const grants = await ctx.port.readGrants(imp);
 

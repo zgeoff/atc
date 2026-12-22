@@ -225,13 +225,14 @@ test('it creates the config when none exists', async () => {
   expect(config).toStrictEqual({ projects: { '/work/clone': { hasTrustDialogAccepted: true } } });
 });
 
-test('it refuses to replace a config that does not parse', () => {
+test('it refuses to replace a config that does not parse', async () => {
   const ctx = setupTest();
   const configPath = join(ctx.directory, '.claude.json');
 
   writeFileSync(configPath, '{"projects":');
 
-  expect(updateClaudeProjectTrust(configPath, '/work/clone')).rejects.toThrow(SyntaxError);
+  await expect(updateClaudeProjectTrust(configPath, '/work/clone')).rejects.toThrow(SyntaxError);
+
   expect(readFileSync(configPath, 'utf8')).toBe('{"projects":');
   expect(readdirSync(ctx.directory)).toStrictEqual(['.claude.json']);
 });

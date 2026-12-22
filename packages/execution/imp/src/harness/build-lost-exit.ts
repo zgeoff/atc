@@ -28,7 +28,7 @@ export function buildLostExit(
 
   const boots = collectColdBoots(LOST_COLD_BOOTS_SCHEMA.safeParse(data).data?.coldBoots ?? []);
   const own = cursor === null ? -1 : boots.findIndex((boot) => boot.bootId === cursor.bootId);
-  const next = own > 0 ? boots[own - 1] : undefined;
+  const next = boots[own - 1];
 
   return next === undefined
     ? { exitCode: 1, reason: 'ended', detail: 'ended, cause unknown' }

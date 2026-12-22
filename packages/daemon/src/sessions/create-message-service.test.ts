@@ -15,6 +15,7 @@ import invariant from 'tiny-invariant';
 import { updateEndedFleetMessages } from '../fleet/update-ended-fleet-messages';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
+import { buildStubLog } from '../test-utils/build-stub-log';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { createEventSignal } from '../transport/create-event-signal';
 import { createEventTrail } from '../transport/create-event-trail';
@@ -76,6 +77,10 @@ async function setupTest(config: SetupTestConfig) {
     manager.detachAll();
   });
 
+  const recorder = buildStubLog();
+
+  manager.log = recorder.log;
+
   const emitted: EventMsg[] = [];
 
   const ended = new Set<SessionID>();
@@ -124,6 +129,7 @@ async function setupTest(config: SetupTestConfig) {
     store,
     clock,
     manager,
+    lines: recorder.lines,
     emitted,
     ended,
     taps,
@@ -460,7 +466,7 @@ test('it rejects the ack and keeps the message queued when its trail entry fails
 
   const emittedBefore = ctx.emitted.length;
 
-  expect(
+  await expect(
     ctx.messages.ackMessage(tap, session.id, toMessageID(answer.message), null),
   ).rejects.toThrow('the trail refuses the entry');
 
@@ -1526,4 +1532,94 @@ test('it refuses a message to a session whose process died even after a tap atta
   });
 
   expect(answer).toBe('dead');
+});
+
+test.each([
+  { kind: 'message-unanswered', owner: 'recipient' },
+  { kind: 'notice-queued', owner: 'sender' },
+] as const)('it logs a $kind trail entry the store refuses to record', async (row) => {
+  const ctx = await setupTest({ takesMessages: true });
+
+  const sessions = {
+    sender: await ctx.seed.session('sender'),
+    recipient: await ctx.seed.session('recipient'),
+  };
+
+  const recipientTap = { sendEvent: mock<TapClient['sendEvent']>() };
+
+  ctx.messages.attachTap(recipientTap, sessions.recipient.id, null, false);
+
+  const sent = await ctx.messages.writeSessionMessage({
+    sessionID: sessions.recipient.id,
+    caller: { kind: 'session', session: sessions.sender.id },
+    text: 'write the release notes',
+    keyed: null,
+    access: null,
+    senderSession: sessions.sender.id,
+  });
+
+  invariant(typeof sent === 'object');
+
+  await ctx.messages.ackMessage(
+    recipientTap,
+    sessions.recipient.id,
+    toMessageID(sent.message),
+    null,
+  );
+
+  const db = new Database(ctx.dbPath);
+
+  registerTestCleanup(() => {
+    db.close();
+  });
+
+  db.run(
+    "CREATE TRIGGER refuse BEFORE INSERT ON events BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END",
+  );
+
+  await ctx.messages.updateEndedSessionMessages(sessions.recipient);
+
+  expect(ctx.lines).toSatisfyAny((line: string) =>
+    line.startsWith(
+      `atc trail event=unrecorded kind=${row.kind} session=${sessions[row.owner].id} error=SQLiteError`,
+    ),
+  );
+});
+
+test('it logs the messages of an ended session the store refuses to settle', async () => {
+  const ctx = await setupTest({ takesMessages: true });
+  const session = await ctx.seed.session('worker');
+
+  const tap = { sendEvent: mock<TapClient['sendEvent']>() };
+
+  ctx.messages.attachTap(tap, session.id, null, false);
+
+  const sent = await ctx.messages.writeSessionMessage({
+    sessionID: session.id,
+    caller: { kind: 'owner' },
+    text: 'check the build',
+    keyed: null,
+    access: null,
+    senderSession: null,
+  });
+
+  invariant(typeof sent === 'object');
+
+  await ctx.messages.ackMessage(tap, session.id, toMessageID(sent.message), null);
+
+  const db = new Database(ctx.dbPath);
+
+  registerTestCleanup(() => {
+    db.close();
+  });
+
+  db.run(
+    "CREATE TRIGGER refuse BEFORE UPDATE ON messages BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END",
+  );
+
+  await ctx.messages.updateEndedSessionMessages(session);
+
+  expect(ctx.lines).toSatisfyAny((line: string) =>
+    line.startsWith(`atc ended-messages event=unrecorded session=${session.id} error=SQLiteError`),
+  );
 });

@@ -21,7 +21,7 @@ function setupTest() {
   return { tokenFile, host: buildMockLifecycleHost() };
 }
 
-test('it rejects with the kind down when the daemon is unreachable', () => {
+test('it rejects with the kind down when the daemon is unreachable', async () => {
   const ctx = setupTest();
 
   const entry = createRemoteDaemonEntry(
@@ -35,10 +35,10 @@ test('it rejects with the kind down when the daemon is unreachable', () => {
     buildStubListingCache,
   );
 
-  expect(entry.bootDaemon()).rejects.toMatchObject({ kind: 'down' });
+  await expect(entry.bootDaemon()).rejects.toMatchObject({ kind: 'down' });
 });
 
-test('it rejects with the kind unauthorized when the token file cannot be read', () => {
+test('it rejects with the kind unauthorized when the token file cannot be read', async () => {
   const ctx = setupTest();
 
   const entry = createRemoteDaemonEntry(
@@ -52,7 +52,7 @@ test('it rejects with the kind unauthorized when the token file cannot be read',
     buildStubListingCache,
   );
 
-  expect(entry.bootDaemon()).rejects.toMatchObject({ kind: 'unauthorized' });
+  await expect(entry.bootDaemon()).rejects.toMatchObject({ kind: 'unauthorized' });
 });
 
 test('it rejects with the kind mismatched and the daemon text when the daemon speaks another protocol', async () => {

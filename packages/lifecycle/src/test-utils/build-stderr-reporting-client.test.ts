@@ -13,7 +13,7 @@ test('it writes the daemon stderr when a request rejects with an internal error'
     writeReport,
   );
 
-  expect(client.sendRequest()).rejects.toThrowWithMessage(Error, 'spawn broke');
+  await expect(client.sendRequest()).rejects.toThrowWithMessage(Error, 'spawn broke');
 
   await Promise.resolve();
 
@@ -38,7 +38,7 @@ test('it writes the daemon stderr for an internal error from a nested procedure'
     writeReport,
   );
 
-  expect(client.procedures.session.spawn()).rejects.toThrowWithMessage(Error, 'spawn broke');
+  await expect(client.procedures.session.spawn()).rejects.toThrowWithMessage(Error, 'spawn broke');
 
   await Promise.resolve();
 
@@ -57,19 +57,19 @@ test('it writes nothing when a request rejects with a refusal of another code', 
     writeReport,
   );
 
-  expect(client.sendRequest()).rejects.toThrowWithMessage(Error, 'no such session');
+  await expect(client.sendRequest()).rejects.toThrowWithMessage(Error, 'no such session');
 
   await Promise.resolve();
 
   expect(writeReport).not.toHaveBeenCalled();
 });
 
-test('it passes a request that resolves through unchanged', () => {
+test('it passes a request that resolves through unchanged', async () => {
   const client = buildStderrReportingClient(
     { sendRequest: () => Promise.resolve({ ok: true }) },
     () => '',
     () => {},
   );
 
-  expect(client.sendRequest()).resolves.toStrictEqual({ ok: true });
+  await expect(client.sendRequest()).resolves.toStrictEqual({ ok: true });
 });

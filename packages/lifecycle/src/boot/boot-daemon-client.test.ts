@@ -51,7 +51,7 @@ test('it leaves a daemon on another protocol running and rejects with both build
   const sessionPID = Number(new TextDecoder().decode(up.value).trim().split(' ')[1]);
   const host = buildMockLifecycleHost({ paths: ctx.paths });
 
-  expect(bootDaemonClient(host)).rejects.toMatchObject({
+  await expect(bootDaemonClient(host)).rejects.toMatchObject({
     code: 'protocol_mismatch',
     message: [
       `the atc daemon (pid ${legacy.pid}, socket ${ctx.sockPath}) speaks another major version than this client, atc/test-build on major version ${CONTRACT_MAJOR}.`,
@@ -92,7 +92,8 @@ test('it leaves a daemon on another protocol running and rejects when the caller
     },
   });
 
-  expect(booting).rejects.toMatchObject({ code: 'protocol_mismatch' });
+  await expect(booting).rejects.toMatchObject({ code: 'protocol_mismatch' });
+
   expect(asked).toStrictEqual([legacy.pid]);
   expect(() => process.kill(legacy.pid, 0)).not.toThrow();
   expect(() => process.kill(sessionPID, 0)).not.toThrow();
@@ -121,7 +122,7 @@ test('it never offers to restart a daemon on a later protocol, and tells the use
     onProtocolMismatch,
   });
 
-  expect(booting).rejects.toMatchObject({
+  await expect(booting).rejects.toMatchObject({
     code: 'protocol_mismatch',
     message: [
       `this client, atc/test-build on major version ${CONTRACT_MAJOR}, is older than the atc daemon (pid ${newer.pid}, socket ${ctx.sockPath}), which runs major version ${CONTRACT_MAJOR + 1}.`,
@@ -136,7 +137,7 @@ test('it never offers to restart a daemon on a later protocol, and tells the use
   expect(() => process.kill(sessionPID, 0)).not.toThrow();
 });
 
-test('it offers to restart a daemon on an earlier protocol that names its version', () => {
+test('it offers to restart a daemon on an earlier protocol that names its version', async () => {
   const ctx = setupTest();
 
   startStubLegacyDaemon(ctx.sockPath, { protocol: PROTOCOL_V - 1, refusalHoldsProtocol: true });
@@ -157,7 +158,7 @@ test('it offers to restart a daemon on an earlier protocol that names its versio
     },
   });
 
-  expect(booting).rejects.toMatchObject({ code: 'protocol_mismatch' });
+  await expect(booting).rejects.toMatchObject({ code: 'protocol_mismatch' });
 
   expect(asked).toStrictEqual([
     {
@@ -203,7 +204,8 @@ test('it never asks to restart a daemon on another protocol whose pid it cannot 
     },
   });
 
-  expect(booting).rejects.toMatchObject({ code: 'protocol_mismatch' });
+  await expect(booting).rejects.toMatchObject({ code: 'protocol_mismatch' });
+
   expect(asked).toStrictEqual([]);
   expect(() => process.kill(legacy.pid, 0)).not.toThrow();
   expect(() => process.kill(sessionPID, 0)).not.toThrow();
@@ -242,7 +244,7 @@ test('it rejects with the socket it waited on, and starts no daemon, when none a
     clock.advance(100);
   }
 
-  expect(booting).rejects.toThrowWithMessage(
+  await expect(booting).rejects.toThrowWithMessage(
     Error,
     `no atc daemon answered at ${ctx.sockPath} within 0.3s, and this process does not start one; start \`atc daemon\` (or the service that runs it) first`,
   );
@@ -276,7 +278,7 @@ test('it rejects when a socket takes the connection but never answers the handsh
 
   clock.advance(step);
 
-  expect(booting).rejects.toThrowWithMessage(
+  await expect(booting).rejects.toThrowWithMessage(
     Error,
     `no atc daemon answered at ${ctx.sockPath} within 0.3s, and this process does not start one; start \`atc daemon\` (or the service that runs it) first`,
   );
@@ -317,7 +319,7 @@ test('it reports the start of a wait once across every poll of that wait', async
     clock.advance(100);
   }
 
-  expect(booting).rejects.toThrowWithMessage(
+  await expect(booting).rejects.toThrowWithMessage(
     Error,
     `no atc daemon answered at ${ctx.sockPath} within 0.5s, and this process does not start one; start \`atc daemon\` (or the service that runs it) first`,
   );
@@ -453,7 +455,7 @@ test('it rejects at the 8 s boot deadline when the daemon it starts never become
     clock.advance(100);
   }
 
-  expect(booting).rejects.toThrowWithMessage(
+  await expect(booting).rejects.toThrowWithMessage(
     Error,
     'the atc daemon did not come up; try `atc daemon` for its output',
   );
@@ -510,7 +512,7 @@ test('it rejects at the 8 s boot deadline when the daemon it starts signals read
     clock.advance(100);
   }
 
-  expect(booting).rejects.toThrowWithMessage(
+  await expect(booting).rejects.toThrowWithMessage(
     Error,
     'the atc daemon did not come up; try `atc daemon` for its output',
   );
@@ -519,10 +521,10 @@ test('it rejects at the 8 s boot deadline when the daemon it starts signals read
   expect(steps).toStrictEqual(Array.from({ length: 80 }, () => 100));
 });
 
-test('it rejects with the socket path it is given when a wait finds no daemon there', () => {
+test('it rejects with the socket path it is given when a wait finds no daemon there', async () => {
   const ctx = setupTest();
 
-  expect(
+  await expect(
     bootDaemonClient(buildMockLifecycleHost(), {
       waitForDaemonMs: 0,
       paths: {
@@ -537,10 +539,10 @@ test('it rejects with the socket path it is given when a wait finds no daemon th
   );
 });
 
-test('it rejects at once, saying a boot given its own paths starts no daemon, when none answers there', () => {
+test('it rejects at once, saying a boot given its own paths starts no daemon, when none answers there', async () => {
   const ctx = setupTest();
 
-  expect(
+  await expect(
     bootDaemonClient(buildMockLifecycleHost(), {
       paths: {
         socketPath: join(ctx.directory, 'given', 'atc-daemon.sock'),
@@ -554,7 +556,7 @@ test('it rejects at once, saying a boot given its own paths starts no daemon, wh
   );
 });
 
-test('it reads the pid of a daemon on another protocol from the pid file at the paths it is given', () => {
+test('it reads the pid of a daemon on another protocol from the pid file at the paths it is given', async () => {
   const ctx = setupTest();
 
   mkdirSync(join(ctx.directory, 'given'));
@@ -565,7 +567,7 @@ test('it reads the pid of a daemon on another protocol from the pid file at the 
 
   writeFileSync(join(ctx.directory, 'given', 'atc-daemon.pid'), '4242');
 
-  expect(
+  await expect(
     bootDaemonClient(buildMockLifecycleHost(), {
       paths: {
         socketPath: join(ctx.directory, 'given', 'atc-daemon.sock'),
@@ -581,7 +583,7 @@ test('it reads the pid of a daemon on another protocol from the pid file at the 
   });
 });
 
-test('it reads the pid of a daemon on another protocol from the record at the paths it is given', () => {
+test('it reads the pid of a daemon on another protocol from the record at the paths it is given', async () => {
   const ctx = setupTest();
 
   mkdirSync(join(ctx.directory, 'given'));
@@ -601,7 +603,7 @@ test('it reads the pid of a daemon on another protocol from the record at the pa
     }),
   );
 
-  expect(
+  await expect(
     bootDaemonClient(buildMockLifecycleHost(), {
       paths: {
         socketPath: join(ctx.directory, 'given', 'atc-daemon.sock'),

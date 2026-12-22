@@ -295,7 +295,7 @@ test('it refuses an outdated VM host as an unavailable host and records nothing'
     }),
   });
 
-  expect(created).rejects.toMatchObject({
+  await expect(created).rejects.toMatchObject({
     code: 'host_unavailable',
     data: { provider: 'remote-vm', problem: 'impd_outdated' },
   });
@@ -335,7 +335,7 @@ test('it refuses a token that reaches every remote VMand records nothing', async
     }),
   });
 
-  expect(created).rejects.toMatchObject({ code: 'auth_token_too_broad' });
+  await expect(created).rejects.toMatchObject({ code: 'auth_token_too_broad' });
 
   const calls = [...ctx.host.calls];
 
@@ -381,7 +381,7 @@ test('it refuses a secret whose rules differ from the binding and creates no rem
     }),
   });
 
-  expect(created).rejects.toMatchObject({ code: 'auth_secret_mismatch' });
+  await expect(created).rejects.toMatchObject({ code: 'auth_secret_mismatch' });
 
   const calls = [...ctx.host.calls];
 
@@ -428,8 +428,8 @@ test('it refuses a remote VMthat already holds the name and grants nothing to it
     }),
   });
 
-  expect(created).rejects.toMatchObject({ code: 'auth_runtime_exists' });
-  expect(created).rejects.toHaveProperty('data', { hostName: 'atc-s1' });
+  await expect(created).rejects.toMatchObject({ code: 'auth_runtime_exists' });
+  await expect(created).rejects.toHaveProperty('data', { hostName: 'atc-s1' });
 
   const calls = [...ctx.host.calls];
 
@@ -486,7 +486,7 @@ test('it takes back the remote VMa refused grant left and drops the record', asy
     }),
   });
 
-  expect(created).rejects.toMatchObject({
+  await expect(created).rejects.toMatchObject({
     code: 'host_unavailable',
     data: { problem: 'forbidden' },
   });
@@ -701,7 +701,7 @@ test('it refuses a host whose grant was revoked outside atc and grants it no mor
     }),
   );
 
-  expect(verified).rejects.toMatchObject({
+  await expect(verified).rejects.toMatchObject({
     code: 'auth_grant_missing',
     data: { missing: ['glm'] },
   });
@@ -769,7 +769,7 @@ test('it refuses a host that holds a grant its binding does not', async () => {
     }),
   );
 
-  expect(verified).rejects.toMatchObject({
+  await expect(verified).rejects.toMatchObject({
     code: 'auth_grants_mismatch',
     data: { extra: ['judge'] },
   });
@@ -834,7 +834,8 @@ test('it refuses a host whose used profiles changed before it reaches the VM hos
     }),
   );
 
-  expect(verified).rejects.toMatchObject({ code: 'auth_rebind_required' });
+  await expect(verified).rejects.toMatchObject({ code: 'auth_rebind_required' });
+
   expect(ctx.host.calls).toStrictEqual([]);
 });
 
@@ -894,7 +895,7 @@ test('it refuses a remote VMmade again under the recorded name', async () => {
     }),
   );
 
-  expect(verified).rejects.toMatchObject({ code: 'auth_runtime_mismatch' });
+  await expect(verified).rejects.toMatchObject({ code: 'auth_runtime_mismatch' });
 });
 
 test('it revokes every grant through the identity checks alone, without reading any secret', async () => {
@@ -1010,7 +1011,11 @@ test('it blocks every launch on a host once its grants are revoked', async () =>
     }),
   );
 
-  expect(verified).rejects.toMatchObject({ code: 'auth_blocked', data: { state: 'revoked' } });
+  await expect(verified).rejects.toMatchObject({
+    code: 'auth_blocked',
+    data: { state: 'revoked' },
+  });
+
   expect(ctx.host.calls).toStrictEqual([]);
 });
 
@@ -1053,7 +1058,7 @@ test('it records the block of a revoke and keeps it pending when the VM host can
 
   const revoked = ctx.binder.revokeBinding(null, toSessionID('s1'));
 
-  expect(revoked).rejects.toMatchObject({
+  await expect(revoked).rejects.toMatchObject({
     code: 'auth_revocation_pending',
     data: { pending: ['glm'] },
   });
@@ -1157,7 +1162,7 @@ test('it keeps a revoke pending when the token cannot revoke a grant the VM host
 
   const revoked = ctx.binder.revokeBinding(ctx.host, toSessionID('s1'));
 
-  expect(revoked).rejects.toMatchObject({ code: 'auth_revocation_pending' });
+  await expect(revoked).rejects.toMatchObject({ code: 'auth_revocation_pending' });
 
   const grants = await ctx.host.readGrants('atc-s1');
   const binding = await ctx.store.readAuthBinding(toSessionID('s1'));
@@ -1333,7 +1338,7 @@ test('it removes only the grants a failed rebind added and keeps the remote VMat
     }),
   );
 
-  expect(rebound).rejects.toMatchObject({ code: 'host_unavailable' });
+  await expect(rebound).rejects.toMatchObject({ code: 'host_unavailable' });
 
   const calls = [...ctx.host.calls];
 
@@ -1587,7 +1592,7 @@ test('it refuses to forget a host whose remote VMwas made again and leaves that 
 
   const forgotten = ctx.binder.forgetBinding(ctx.host, toSessionID('s1'));
 
-  expect(forgotten).rejects.toMatchObject({ code: 'auth_revocation_pending' });
+  await expect(forgotten).rejects.toMatchObject({ code: 'auth_revocation_pending' });
 
   const imps = ctx.host.collectHostNames();
 
@@ -1832,7 +1837,10 @@ test('it refuses to rebind a host whose spawn is still provisioning before it cr
     }),
   );
 
-  expect(rebound).rejects.toMatchObject({ code: 'auth_blocked', data: { state: 'provisioning' } });
+  await expect(rebound).rejects.toMatchObject({
+    code: 'auth_blocked',
+    data: { state: 'provisioning' },
+  });
 });
 
 test('it refuses to take back an attempt through a target whose remote VMprefix changed, and destroys no remote VM', async () => {
@@ -1876,7 +1884,7 @@ test('it refuses to take back an attempt through a target whose remote VMprefix 
 
   const removed = ctx.binder.removeAttempt(renamed, toSessionID('s1'), attemptID);
 
-  expect(removed).rejects.toThrowWithMessage(
+  await expect(removed).rejects.toThrowWithMessage(
     EffectRemainsError,
     /^atc could not take back the runtime auth of host s1 \(/u,
   );
@@ -2158,7 +2166,11 @@ test('it refuses a launch whose admission waits behind a revoke, handing nothing
 
   await Promise.allSettled([admitted, revoked]);
 
-  expect(admitted).rejects.toMatchObject({ code: 'auth_blocked', data: { state: 'revoked' } });
+  await expect(admitted).rejects.toMatchObject({
+    code: 'auth_blocked',
+    data: { state: 'revoked' },
+  });
+
   expect(sent).toStrictEqual([]);
 });
 
@@ -2210,7 +2222,8 @@ test('it refuses a start planned under another binding hash than the ready one',
     },
   );
 
-  expect(admitted).rejects.toMatchObject({ code: 'auth_rebind_required' });
+  await expect(admitted).rejects.toMatchObject({ code: 'auth_rebind_required' });
+
   expect(sent).toStrictEqual([]);
 });
 
@@ -2355,7 +2368,7 @@ test('it refuses to verify a host with no binding as blocked', async () => {
     }),
   );
 
-  expect(verified).rejects.toMatchObject({
+  await expect(verified).rejects.toMatchObject({
     code: 'auth_blocked',
     data: { host: 's1', state: null },
   });
@@ -2373,7 +2386,7 @@ test('it refuses a launch on a host with no binding as blocked, handing nothing 
     send,
   );
 
-  expect(admitted).rejects.toMatchObject({
+  await expect(admitted).rejects.toMatchObject({
     code: 'auth_blocked',
     data: { host: 's1', state: null },
   });
@@ -2400,7 +2413,7 @@ test('it refuses to rebind a host with no binding', async () => {
     }),
   );
 
-  expect(rebound).rejects.toMatchObject({
+  await expect(rebound).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { host: 's1', problem: 'no_auth_binding' },
   });
@@ -2451,7 +2464,7 @@ test('it refuses to rebind a host revoked before its spawn recorded the remote V
     }),
   );
 
-  expect(rebound).rejects.toMatchObject({
+  await expect(rebound).rejects.toMatchObject({
     code: 'auth_runtime_mismatch',
     data: { host: 's1', hostName: 'atc-s1', recordedID: null, actualID: null },
   });
@@ -2492,7 +2505,7 @@ test('it refuses a new remote VM that already holds a grant, grants it nothing a
     }),
   });
 
-  expect(created).rejects.toMatchObject({
+  await expect(created).rejects.toMatchObject({
     code: 'auth_grants_mismatch',
     data: { host: 's1', extra: ['judge'] },
   });
@@ -2569,7 +2582,7 @@ test('it fails a rebind that cannot revoke a secret the new binding drops as rev
     }),
   );
 
-  expect(rebound).rejects.toMatchObject({
+  await expect(rebound).rejects.toMatchObject({
     code: 'auth_revocation_pending',
     data: { host: 's1', pending: ['glm'] },
   });
@@ -2767,7 +2780,7 @@ test('it refuses to forget a host the broker made again under the recorded name 
 
   const forgotten = ctx.binder.forgetBinding(ctx.broker, toSessionID('s1'));
 
-  expect(forgotten).rejects.toMatchObject({ code: 'auth_revocation_pending' });
+  await expect(forgotten).rejects.toMatchObject({ code: 'auth_revocation_pending' });
 
   const host = await ctx.broker.readHost('atc-s1');
   const binding = await ctx.store.readAuthBinding(toSessionID('s1'));
@@ -3027,7 +3040,7 @@ test('it refuses a changed selection at a verify given a rebind when the remote 
     { log: mock<(line: string) => void>() },
   );
 
-  expect(verified).rejects.toMatchObject({ code: 'auth_grant_missing' });
+  await expect(verified).rejects.toMatchObject({ code: 'auth_grant_missing' });
 
   const grants = await ctx.host.readGrants('atc-s1');
   const binding = await ctx.store.readAuthBinding(toSessionID('s1'));
@@ -3098,7 +3111,7 @@ test('it refuses a changed selection at a verify given a rebind when the remote 
     { log: mock<(line: string) => void>() },
   );
 
-  expect(verified).rejects.toMatchObject({ code: 'auth_runtime_mismatch' });
+  await expect(verified).rejects.toMatchObject({ code: 'auth_runtime_mismatch' });
 
   const grants = await ctx.host.readGrants('atc-s1');
 
@@ -3166,7 +3179,7 @@ test('it leaves a rebind that fails at a verify blocked as a failed rebind at th
     { log: mock<(line: string) => void>() },
   );
 
-  expect(verified).rejects.toMatchObject({ code: 'auth_revocation_pending' });
+  await expect(verified).rejects.toMatchObject({ code: 'auth_revocation_pending' });
 
   const binding = await ctx.store.readAuthBinding(toSessionID('s1'));
 
@@ -3740,7 +3753,7 @@ test('it refuses a host bound under an older form whose grants changed since, wi
 
   const verified = ctx.binder.verifyBinding(ctx.host, toSessionID('s1'), changed.binding);
 
-  expect(verified).rejects.toThrowWithMessage(
+  await expect(verified).rejects.toThrowWithMessage(
     AtcError,
     'the auth profiles host s1 uses changed since it was bound; rebind it to adopt them',
   );
@@ -4084,7 +4097,7 @@ test('it refuses a launch on a host that holds a github-app grant under another 
     }),
   );
 
-  expect(verified).rejects.toMatchObject({
+  await expect(verified).rejects.toMatchObject({
     code: 'auth_grants_mismatch',
     data: { host: 's1', rescoped: ['gh-build'] },
   });

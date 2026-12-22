@@ -114,7 +114,7 @@ test('it serves a TCP handshake on the listener the options ask for', async () =
 
   const client = await harness.openTCPClient();
 
-  expect(
+  await expect(
     client.sendHello('atc/test-gateway', { token: 'a-gateway-token-of-at-least-32-bytes' }),
   ).resolves.toContainKey('daemonID');
 });
@@ -127,16 +127,16 @@ test('it reports the build the config gives in the daemon handshake', async () =
     client.stop();
   });
 
-  expect(client.sendHello('atc/test-client')).resolves.toContainEntry([
+  await expect(client.sendHello('atc/test-client')).resolves.toHaveProperty(
     'daemon',
     'atc/6.2.0+kq81zd',
-  ]);
+  );
 });
 
 test('it refuses a TCP client when the daemon has no listener', async () => {
   const harness = await startTestDaemon();
 
-  expect(harness.openTCPClient()).rejects.toThrowWithMessage(
+  await expect(harness.openTCPClient()).rejects.toThrowWithMessage(
     Error,
     'the test daemon started without a TCP listener',
   );
@@ -283,7 +283,7 @@ test('it sends the handshake params a client opens with', async () => {
 
   const client = await harness.openClient({ principal: 'ops' });
 
-  expect(client.sendRequest('daemon.quit')).rejects.toMatchObject({
+  await expect(client.sendRequest('daemon.quit')).rejects.toMatchObject({
     code: 'unauthorized',
     message: "daemon.quit is open to the daemon's owner only",
   });
@@ -382,7 +382,7 @@ test('it closes every client the daemon holds when it stops', async () => {
 
   await harness.stop();
 
-  expect(closed.promise).resolves.toBeUndefined();
+  await expect(closed.promise).resolves.toBeUndefined();
 });
 
 test('it opens no main client when the config turns it off', async () => {
@@ -540,7 +540,8 @@ test('it stops the running daemon and removes its directory once disposed', asyn
 
   await harness.dispose();
 
-  expect(closed.promise).resolves.toBeUndefined();
+  await expect(closed.promise).resolves.toBeUndefined();
+
   expect(existsSync(harness.directory)).toBeFalse();
 });
 
@@ -563,13 +564,13 @@ test('it stops the daemon a restart booted once disposed', async () => {
 
   await harness.dispose();
 
-  expect(closed.promise).resolves.toBeUndefined();
+  await expect(closed.promise).resolves.toBeUndefined();
 });
 
-test('it removes its directory when the daemon fails to boot', () => {
+test('it removes its directory when the daemon fails to boot', async () => {
   const dirs: string[] = [];
 
-  expect(
+  await expect(
     startTestDaemon({
       options: (paths) => {
         dirs.push(paths.directory);

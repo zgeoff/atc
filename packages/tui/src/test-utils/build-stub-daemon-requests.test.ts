@@ -145,7 +145,7 @@ test('it resolves an answer only once the client has reacted to it', async () =>
   expect(reactions).toBe(1);
 });
 
-test('it rejects an answer when no request under the method is sent before the wait ends', () => {
+test('it rejects an answer when no request under the method is sent before the wait ends', async () => {
   const clock = buildStubClock(0);
 
   const daemon = buildStubDaemonRequests({
@@ -161,13 +161,13 @@ test('it rejects an answer when no request under the method is sent before the w
 
   void daemon.sendRequest('sources.list');
 
-  expect(daemon.answer('agents.list', {})).rejects.toThrowWithMessage(
+  await expect(daemon.answer('agents.list', {})).rejects.toThrowWithMessage(
     Error,
     'timed out after 50 ms: no agents.list request is waiting for an answer',
   );
 });
 
-test('it rejects an answer the client never reacts to before the wait ends', () => {
+test('it rejects an answer the client never reacts to before the wait ends', async () => {
   const clock = buildStubClock(0);
 
   const daemon = buildStubDaemonRequests({
@@ -183,7 +183,7 @@ test('it rejects an answer the client never reacts to before the wait ends', () 
 
   void daemon.sendRequest('agents.list');
 
-  expect(daemon.answer('agents.list', {})).rejects.toThrowWithMessage(
+  await expect(daemon.answer('agents.list', {})).rejects.toThrowWithMessage(
     Error,
     'timed out after 50 ms: nothing reacted to the agents.list answer',
   );

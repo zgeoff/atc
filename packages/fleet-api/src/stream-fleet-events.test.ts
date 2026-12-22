@@ -208,7 +208,7 @@ test('it ends with bad_args when the trail refuses the cursor', async () => {
 
   const stream = await ctx.open(caller, { cursor: 'g1.stale' });
 
-  expect(stream.next()).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(stream.next()).rejects.toMatchObject({ code: 'bad_args' });
 });
 
 test('it reads no further page after the request aborts', async () => {
@@ -250,11 +250,11 @@ test('it ends a stream that waits on a read when the request aborts', async () =
   expect(result.done).toBe(true);
 });
 
-test('it refuses a caller without the read scope before it reads the trail', () => {
+test('it refuses a caller without the read scope before it reads the trail', async () => {
   const ctx = setupTest();
   const caller = buildStubFleetCaller();
 
-  expect(ctx.open(caller, {}, {}, ['message'])).rejects.toMatchObject({
+  await expect(ctx.open(caller, {}, {}, ['message'])).rejects.toMatchObject({
     code: 'insufficient_scope',
     data: { required: ['read'] },
   });
@@ -271,7 +271,7 @@ test('it fails an item that does not match the contract as internal', async () =
 
   const stream = await ctx.open(caller, { cursor: 'g1.0' });
 
-  expect(stream.next()).rejects.toMatchObject({ code: 'internal' });
+  await expect(stream.next()).rejects.toMatchObject({ code: 'internal' });
 });
 
 test('it keeps the keys a newer daemon adds to an event', async () => {
@@ -327,7 +327,8 @@ test('it ends an event stream with a refusal once the grant behind it is revoked
   isRevoked = true;
 
   expect(toStreamItemSummary(first.value)).toStrictEqual(['event', 'g1.a', null]);
-  expect(stream.next()).rejects.toMatchObject({ code: 'insufficient_scope' });
+
+  await expect(stream.next()).rejects.toMatchObject({ code: 'insufficient_scope' });
 });
 
 test('it ends an idle event stream with a refusal once the grant behind it is revoked', async () => {
@@ -360,6 +361,7 @@ test('it ends an idle event stream with a refusal once the grant behind it is re
 
   isRevoked = true;
 
-  expect(stream.next()).rejects.toMatchObject({ code: 'insufficient_scope' });
+  await expect(stream.next()).rejects.toMatchObject({ code: 'insufficient_scope' });
+
   expect(caller.requests).toHaveLength(2);
 });

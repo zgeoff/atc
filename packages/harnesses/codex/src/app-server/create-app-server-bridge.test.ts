@@ -691,7 +691,7 @@ test('it closes a connection that opens after the bridge stopped, and uses it fo
 
   opening.resolve(opened);
 
-  expect(open).rejects.toMatchObject({ code: -1 });
+  await expect(open).rejects.toMatchObject({ code: -1 });
 
   await waitFor(() => {
     expect(opened?.isOpen).toBe(false);

@@ -88,7 +88,7 @@ test('it fails with git_output_open, by subcommand only, when a child a git left
 
   bound();
 
-  expect(run).rejects.toMatchObject({
+  await expect(run).rejects.toMatchObject({
     code: 'git_output_open',
     message: 'git hold exited 0, but its output was still open 30000 ms later',
     data: { subcommand: 'hold', exitCode: 0 },

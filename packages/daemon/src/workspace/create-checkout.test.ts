@@ -445,7 +445,7 @@ test('it fails the spawn without a fallback when the clone from the source holds
       }),
   });
 
-  expect(run.result).rejects.toMatchObject({
+  await expect(run.result).rejects.toMatchObject({
     code: 'has_submodules',
     data: { phase: 'cloning' },
   });
@@ -483,7 +483,7 @@ test('it fails the spawn without a fallback when the clone from the source holds
       }),
   });
 
-  expect(run.result).rejects.toMatchObject({
+  await expect(run.result).rejects.toMatchObject({
     code: 'lfs_unsupported',
     data: { phase: 'cloning' },
   });

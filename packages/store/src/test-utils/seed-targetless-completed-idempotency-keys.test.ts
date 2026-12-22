@@ -30,7 +30,7 @@ test('it drops the target of a completed key and keeps its result', async () => 
 
   await seedTargetlessCompletedIdempotencyKeys({ dbPath: ctx.dbPath });
 
-  expect(ctx.store.readIdempotencyKey(id)).resolves.toStrictEqual({
+  await expect(ctx.store.readIdempotencyKey(id)).resolves.toStrictEqual({
     ...id,
     payloadHash: 'h',
     state: 'completed',
@@ -51,7 +51,7 @@ test('it leaves a key in progress as it was', async () => {
 
   await seedTargetlessCompletedIdempotencyKeys({ dbPath: ctx.dbPath });
 
-  expect(ctx.store.readIdempotencyKey(id)).resolves.toStrictEqual({
+  await expect(ctx.store.readIdempotencyKey(id)).resolves.toStrictEqual({
     ...id,
     payloadHash: 'h',
     state: 'in_progress',

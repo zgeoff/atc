@@ -134,24 +134,19 @@ test('it refuses a spawn into the workspace while the check that decides its rem
     expect(ctx.provider.hasHeldCommands()).toBeTrue();
   });
 
-  const spawn = ctx.manager.spawn({
-    cwd: git.work,
-    name: 'late-worker',
-    prompt: '',
-    cols: 80,
-    rows: 24,
-  });
-
-  const refusal = await spawn.then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(
+    ctx.manager.spawn({
+      cwd: git.work,
+      name: 'late-worker',
+      prompt: '',
+      cols: 80,
+      rows: 24,
+    }),
+  ).rejects.toMatchObject({ code: 'workspace_overlap' });
 
   ctx.provider.finishCommands();
 
   await removing;
-
-  expect(refusal).toMatchObject({ code: 'workspace_overlap' });
 });
 
 test('it keeps a workspace with an uncommitted change, removes the state folder, and logs why', async () => {

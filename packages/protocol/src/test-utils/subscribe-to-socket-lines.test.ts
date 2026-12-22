@@ -114,7 +114,7 @@ test('it throws listing the collected lines when the count never arrives', async
     expect(ctx.subscriber.lines).toStrictEqual(['{"a":1}']);
   });
 
-  expect(ctx.subscriber.waitForLine(2, 100)).rejects.toThrowWithMessage(
+  await expect(ctx.subscriber.waitForLine(2, 100)).rejects.toThrowWithMessage(
     Error,
     String.raw`timed out after 100 ms: timed out waiting for 2 lines; got ["{\"a\":1}"]`,
   );
@@ -125,7 +125,7 @@ test('it throws listing the collected lines once the connection closes short of 
 
   ctx.peer.end('only\n');
 
-  expect(ctx.subscriber.waitForLine(2, 600_000)).rejects.toThrowWithMessage(
+  await expect(ctx.subscriber.waitForLine(2, 600_000)).rejects.toThrowWithMessage(
     Error,
     'timed out waiting for 2 lines; got ["only"]',
   );
@@ -168,5 +168,5 @@ test('it ends its connection once unsubscribed', async () => {
 
   ctx.subscriber.unsubscribe();
 
-  expect(ctx.subscriber.closed).resolves.toBeUndefined();
+  await expect(ctx.subscriber.closed).resolves.toBeUndefined();
 });

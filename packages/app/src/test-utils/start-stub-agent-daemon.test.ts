@@ -59,7 +59,7 @@ test('it refuses a message to a started session without a tap once the grace it 
 
   await waitForEvent(stub.daemon.events, { ev: 'SessionState', session: { state: 'blocked' } });
 
-  expect(
+  await expect(
     stub.daemon.client.sendRequest('session.message', { session: id, text: 'hello' }),
   ).rejects.toMatchObject({ code: 'unsupported' });
 });

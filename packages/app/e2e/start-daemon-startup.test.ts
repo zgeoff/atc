@@ -85,7 +85,7 @@ test('it lets exactly one of two daemons started at once serve a state directory
     client.stop();
   });
 
-  expect(client.sendHello('atc/test')).resolves.toContainKey('daemonID');
+  await expect(client.sendHello('atc/test')).resolves.toContainKey('daemonID');
 
   expect(record.socketPath).toBeOneOf([
     join(ctx.home, 'first.sock'),
@@ -120,7 +120,7 @@ test('it refuses a second daemon with the pid and socket of the daemon that serv
 
   ctx.clock.advance(2000);
 
-  expect(refused).rejects.toThrowWithMessage(
+  await expect(refused).rejects.toThrowWithMessage(
     Error,
     `atc daemon: another daemon already serves ${ctx.stateDir} (pid ${process.pid}, socket ${join(ctx.home, 'first.sock')})`,
   );

@@ -61,12 +61,12 @@ test('it starts with a broken config, prints the problem, and refuses every spaw
   const spawn = client.sendRequest('session.spawn', { cwd: ctx.home, target: 'local' });
   const listed = client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'target_config_invalid',
     data: { problem: 'config_malformed', path: ctx.configPath },
   });
 
-  expect(listed).resolves.toStrictEqual({ sessions: [] });
+  await expect(listed).resolves.toStrictEqual({ sessions: [] });
 
   expect(daemon.readStderr()).toInclude(
     `atc daemon: config: ${ctx.configPath} cannot be used (config_malformed: `,

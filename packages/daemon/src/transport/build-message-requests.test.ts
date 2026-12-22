@@ -180,7 +180,7 @@ test('it answers a message for an unknown session with no_such_session', async (
 
   const requests = ctx.buildRequests();
 
-  expect(
+  await expect(
     requests.applySessionMessage({ session: toSessionID('nope'), text: 'hello' }, ctx.daemon, null),
   ).rejects.toMatchObject({ code: 'no_such_session' });
 });
@@ -193,7 +193,7 @@ test('it answers a message for a killed session with session_dead', async () => 
 
   await ctx.manager.kill(session.id);
 
-  expect(
+  await expect(
     requests.applySessionMessage({ session: session.id, text: 'hello' }, ctx.daemon, null),
   ).rejects.toMatchObject({ code: 'session_dead' });
 });
@@ -204,7 +204,7 @@ test('it refuses a message to a session whose agent cannot take messages as unsu
 
   const requests = ctx.buildRequests();
 
-  expect(
+  await expect(
     requests.applySessionMessage({ session: session.id, text: 'hello' }, ctx.daemon, null),
   ).rejects.toMatchObject({ code: 'unsupported' });
 });
@@ -217,7 +217,7 @@ test('it refuses a message once the grace window passes with no tap ever attache
 
   ctx.clock.advance(15_000);
 
-  expect(
+  await expect(
     requests.applySessionMessage({ session: session.id, text: 'late' }, ctx.daemon, null),
   ).rejects.toMatchObject({
     code: 'unsupported',
@@ -283,7 +283,7 @@ test('it refuses an ack from a connection that is not the session tap', async ()
 
   tapper.applyTap({ session: session.id, notices: false }, ctx.daemon);
 
-  expect(
+  await expect(
     other.applyMessageAck({ session: session.id, message: toMessageID(sent.message) }, ctx.daemon),
   ).rejects.toMatchObject({ code: 'bad_args' });
 });
@@ -323,7 +323,7 @@ test('it rejects an ack of an unknown message as bad_args', async () => {
 
   requests.applyTap({ session: session.id, notices: false }, ctx.daemon);
 
-  expect(
+  await expect(
     requests.applyMessageAck(
       { session: session.id, message: toMessageID('m-unknown') },
       ctx.daemon,
@@ -450,7 +450,7 @@ test('it rejects message.get for an unknown message as bad_args', async () => {
 
   const requests = ctx.buildRequests();
 
-  expect(
+  await expect(
     requests.applyMessageGet({ message: toMessageID('m-unknown'), waitMs: 0 }, ctx.daemon),
   ).rejects.toMatchObject({ code: 'bad_args' });
 });
@@ -585,7 +585,7 @@ test('it rejects message.get for a message of a session the caller cannot see as
 
   ctx.hidden.add(session.id);
 
-  expect(
+  await expect(
     requests.applyMessageGet({ message: toMessageID(sent.message), waitMs: 0 }, ctx.daemon),
   ).rejects.toMatchObject({ code: 'bad_args' });
 });

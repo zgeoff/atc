@@ -72,12 +72,12 @@ test('it reads the last snapshot followed by the output after it', async () => {
   expect(viewer.readScreen()).toBe('againsecond');
 });
 
-test('it rejects when the server refuses the upgrade', () => {
+test('it rejects when the server refuses the upgrade', async () => {
   const server = Bun.serve({ port: 0, routes: { '/*': new Response(null, { status: 401 }) } });
 
   registerTestCleanup(() => server.stop(true));
 
-  expect(openPTYViewer(`ws://127.0.0.1:${server.port}/`, { token: 'token' })).rejects.toThrow(
+  await expect(openPTYViewer(`ws://127.0.0.1:${server.port}/`, { token: 'token' })).rejects.toThrow(
     'the socket closed before it opened',
   );
 });

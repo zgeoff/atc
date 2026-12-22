@@ -50,7 +50,7 @@ test('it checks a handshake as a TCP connection when given a TCP peer', async ()
     client.stop();
   });
 
-  expect(client.sendHello('atc/test', { token: 'tok-wrong' })).rejects.toMatchObject({
+  await expect(client.sendHello('atc/test', { token: 'tok-wrong' })).rejects.toMatchObject({
     code: 'unauthorized',
     message: 'daemon.hello over TCP needs a valid bearer token',
   });

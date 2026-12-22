@@ -43,7 +43,7 @@ test('it resolves a spawn with the session id the spawn tool returns', async () 
   });
 });
 
-test('it rejects a spawn whose result holds no session id', () => {
+test('it rejects a spawn whose result holds no session id', async () => {
   const calls = buildMCPToolCalls(() =>
     Promise.resolve({
       jsonrpc: '2.0',
@@ -52,7 +52,7 @@ test('it rejects a spawn whose result holds no session id', () => {
     }),
   );
 
-  expect(calls.spawnSession({ agent: 'nope' })).rejects.toThrowWithMessage(
+  await expect(calls.spawnSession({ agent: 'nope' })).rejects.toThrowWithMessage(
     TypeError,
     'spawn returned no session id: no agent named nope',
   );

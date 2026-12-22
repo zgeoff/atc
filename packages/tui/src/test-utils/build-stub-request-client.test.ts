@@ -20,8 +20,8 @@ test('it answers a method outside its table with nothing', async () => {
   expect(answer).toStrictEqual({});
 });
 
-test('it refuses every request when it is built with a failure', () => {
+test('it refuses every request when it is built with a failure', async () => {
   const client = buildStubRequestClient({}, new Error('the connection dropped'));
 
-  expect(client.sendRequest('session.list')).rejects.toThrow('the connection dropped');
+  await expect(client.sendRequest('session.list')).rejects.toThrow('the connection dropped');
 });

@@ -81,7 +81,7 @@ test('it keeps the access token of each grant valid, and of a refreshed one the 
 
   const auth = await ctx.openAuth();
 
-  expect(
+  await expect(
     Promise.all([auth.verify(kept.accessToken), auth.verify(rotated.accessToken)]),
   ).resolves.toStrictEqual([
     {
@@ -130,7 +130,7 @@ test('it ends only the revoked grant once the migration splits the owner row', a
 
   await auth.grants.revoke(refreshed.grantID);
 
-  expect(
+  await expect(
     Promise.all([auth.verify(rotated.accessToken), auth.verify(kept.accessToken)]),
   ).resolves.toStrictEqual([null, expect.objectContaining({ grantID: kept.grantID })]);
 });
@@ -192,7 +192,7 @@ test('it lists one grant per authorization code a live token carries, with its l
 
   const admin = await ctx.openAdmin();
 
-  expect(admin.grants.list()).resolves.toIncludeSameMembers([
+  await expect(admin.grants.list()).resolves.toIncludeSameMembers([
     {
       grantID: used.grantID,
       clientID: client.clientID,
@@ -231,7 +231,7 @@ test('it leaves out a grant whose tokens are all revoked', async () => {
 
   const admin = await ctx.openAdmin();
 
-  expect(admin.grants.list()).resolves.toStrictEqual([]);
+  await expect(admin.grants.list()).resolves.toStrictEqual([]);
 
   expect(ctx.sqlite.query('select id from "user"').all()).not.toContainEqual({
     id: granted.grantID,
@@ -251,7 +251,7 @@ test('it keeps the clients and passkeys in the tables they were in', async () =>
 
   const admin = await ctx.openAdmin();
 
-  expect(Promise.all([admin.clients.list(), admin.passkeys.list()])).resolves.toStrictEqual([
+  await expect(Promise.all([admin.clients.list(), admin.passkeys.list()])).resolves.toStrictEqual([
     [
       {
         clientID: client.clientID,

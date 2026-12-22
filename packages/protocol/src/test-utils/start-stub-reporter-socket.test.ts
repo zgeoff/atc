@@ -124,22 +124,22 @@ test('it resolves the wait with the first line to arrive', async () => {
   expect(line).toBe('first');
 });
 
-test('it rejects the wait naming the socket when no line arrives in time', () => {
+test('it rejects the wait naming the socket when no line arrives in time', async () => {
   const ctx = setupTest();
   const reporter = startStubReporterSocket(ctx.path);
 
-  expect(reporter.waitForLine(50)).rejects.toThrowWithMessage(
+  await expect(reporter.waitForLine(50)).rejects.toThrowWithMessage(
     Error,
     `timed out after 50 ms: no line has arrived at ${ctx.path}`,
   );
 });
 
-test('it stops listening once stopped', () => {
+test('it stops listening once stopped', async () => {
   const ctx = setupTest();
 
   startStubReporterSocket(ctx.path).stop();
 
-  expect(Bun.connect({ unix: ctx.path, socket: { data() {} } })).rejects.toThrow();
+  await expect(Bun.connect({ unix: ctx.path, socket: { data() {} } })).rejects.toThrow();
 });
 
 test('it stops listening once the test finishes without a stop', () => {

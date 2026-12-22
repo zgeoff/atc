@@ -85,8 +85,8 @@ test('it rejects with the API status and a message that never holds the token', 
   expect(outcome).toHaveProperty('message', expect.not.stringContaining('secret-token'));
 });
 
-test('it treats a sprite the API no longer holds as already deleted', () => {
+test('it treats a sprite the API no longer holds as already deleted', async () => {
   const ctx = setupTest();
 
-  expect(ctx.port.removeSprite('atc-gone')).resolves.toBeUndefined();
+  await expect(ctx.port.removeSprite('atc-gone')).resolves.toBeUndefined();
 });

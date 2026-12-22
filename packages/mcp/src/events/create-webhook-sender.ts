@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { buildPinnedRequest } from './build-pinned-request';
+import { readBodyStart } from './read-body-start';
 import type { WebhookFailure, WebhookSender } from './types';
 
 interface WebhookSenderDeps {
@@ -52,35 +53,6 @@ async function tryResolve(deps: WebhookSenderDeps, hostname: string): Promise<re
   } catch {
     return [];
   }
-}
-
-// A verification answer holds a short challenge, so a longer body is cut.
-const BODY_LIMIT = 4096;
-
-async function readBodyStart(response: Response): Promise<string> {
-  if (response.body === null) {
-    return '';
-  }
-
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-
-  while (size < BODY_LIMIT) {
-    const read = await reader.read();
-
-    if (read.done || !(read.value instanceof Uint8Array)) {
-      break;
-    }
-
-    chunks.push(read.value);
-
-    size += read.value.length;
-  }
-
-  await reader.cancel();
-
-  return new TextDecoder().decode(Buffer.concat(chunks).subarray(0, BODY_LIMIT));
 }
 
 function pickFailure(error: unknown): WebhookFailure {

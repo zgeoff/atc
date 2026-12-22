@@ -103,11 +103,11 @@ test('it leaves every collected event as it arrived', async () => {
   ]);
 });
 
-test('it rejects listing the shape and the events it saw once the deadline passes', () => {
+test('it rejects listing the shape and the events it saw once the deadline passes', async () => {
   const events: EventMsg[] = [{ version: PROTOCOL_V, ev: 'SessionAdded', session: {} }];
   const clock = buildStubWaitClock();
 
-  expect(
+  await expect(
     waitForEvent(
       events,
       { ev: 'SessionRemoved' },

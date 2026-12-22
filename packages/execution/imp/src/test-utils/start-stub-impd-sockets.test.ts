@@ -239,8 +239,8 @@ test('it drops an open WebSocket once stopped', async () => {
 test('it stops serving once the test finishes without a stop', () => {
   const impd = startStubImpdSockets();
 
-  onTestFinished(() => {
-    expect(fetch(`${impd.url}/rpc/system/info`)).rejects.toThrow();
+  onTestFinished(async () => {
+    await expect(fetch(`${impd.url}/rpc/system/info`)).rejects.toThrow();
   });
 });
 

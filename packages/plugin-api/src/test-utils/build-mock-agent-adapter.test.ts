@@ -71,8 +71,8 @@ test('it reads every hook as one heartbeat that keeps no state', () => {
   ).toStrictEqual({ events: [{ kind: 'heartbeat' }] });
 });
 
-test('it loads no name for a session', () => {
-  expect(
+test('it loads no name for a session', async () => {
+  await expect(
     buildMockAgentAdapter().loadName('/nonexistent/transcript.jsonl', 'agent', {
       files: buildHostFiles(runLocalCommand, 'host-1'),
       agentHome: null,

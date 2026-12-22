@@ -129,7 +129,7 @@ test.each([
 test.each([
   ['session_pinned', 'session_pinned: the session is pinned'],
   ['session_live', 'session_live: the session is live'],
-] as const)('it words a forget refused as %s in plain language', (code, text) => {
+] as const)('it words a forget refused as %s in plain language', async (code, text) => {
   const caller = buildStubFleetCaller({
     answer: () => {
       throw new AtcError(code, 'refused');
@@ -143,7 +143,7 @@ test.each([
     { callerSessionID: null },
   );
 
-  expect(call).rejects.toThrow(text);
+  await expect(call).rejects.toThrow(text);
 });
 
 test('it mints a key for a spawn that holds none', async () => {
@@ -264,17 +264,15 @@ test('it spawns nothing top-level when the gone session belongs to a spawn its k
     { callerSessionID: 'parent' },
   );
 
-  expect(call).rejects.toMatchObject({
+  await expect(call).rejects.toMatchObject({
     code: 'no_such_session',
     data: { effectRef: 'spawned-before-restart' },
   });
 
-  await Promise.allSettled([call]);
-
   expect(relay.requests.map((request) => request.params?.['parent'])).toStrictEqual(['parent']);
 });
 
-test('it fails the daemons tool on a local router as an unknown method, which serves no daemons.list', () => {
+test('it fails the daemons tool on a local router as an unknown method, which serves no daemons.list', async () => {
   const caller = buildStubFleetCaller();
 
   const call = runTool(
@@ -284,7 +282,7 @@ test('it fails the daemons tool on a local router as an unknown method, which se
     { callerSessionID: null },
   );
 
-  expect(call).rejects.toMatchObject({
+  await expect(call).rejects.toMatchObject({
     code: 'unknown_method',
     message: "unknown method 'daemons.list'",
   });
@@ -871,7 +869,7 @@ test('it derives the same top-level fallback key when the call is retried', asyn
   ]);
 });
 
-test('it refuses a spawn key longer than 180 characters as bad_args and sends nothing', () => {
+test('it refuses a spawn key longer than 180 characters as bad_args and sends nothing', async () => {
   const caller = buildStubFleetCaller({
     answer: () => ({ session: buildMockSessionDescriptor({ id: toSessionID('s-1') }) }),
   });
@@ -883,11 +881,12 @@ test('it refuses a spawn key longer than 180 characters as bad_args and sends no
     { callerSessionID: null },
   );
 
-  expect(call).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(call).rejects.toMatchObject({ code: 'bad_args' });
+
   expect(caller.requests).toStrictEqual([]);
 });
 
-test('it refuses a message key longer than 180 characters as bad_args and sends nothing', () => {
+test('it refuses a message key longer than 180 characters as bad_args and sends nothing', async () => {
   const caller = buildStubFleetCaller({ answer: () => ({ message: 'm1', status: 'queued' }) });
 
   const call = runTool(
@@ -897,7 +896,8 @@ test('it refuses a message key longer than 180 characters as bad_args and sends 
     { callerSessionID: null },
   );
 
-  expect(call).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(call).rejects.toMatchObject({ code: 'bad_args' });
+
   expect(caller.requests).toStrictEqual([]);
 });
 
@@ -1175,7 +1175,7 @@ test('it sends Escape on a menu with its menu token', async () => {
   ]);
 });
 
-test('it refuses a choice without a menu token and sends nothing', () => {
+test('it refuses a choice without a menu token and sends nothing', async () => {
   const caller = buildStubFleetCaller({ answer: () => ({ pressed: 'enter', menu: null }) });
 
   const chosen = runTool(
@@ -1185,7 +1185,8 @@ test('it refuses a choice without a menu token and sends nothing', () => {
     { callerSessionID: null },
   );
 
-  expect(chosen).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(chosen).rejects.toMatchObject({ code: 'bad_args' });
+
   expect(caller.requests).toStrictEqual([]);
 });
 
@@ -1291,10 +1292,10 @@ test('it answers a mark-read with the text marked read', async () => {
 
 test.each(['atc_report_get', 'atc_resume_command', 'atc_session_kill'])(
   'it no longer runs %s',
-  (name) => {
+  async (name) => {
     const caller = buildStubFleetCaller();
 
-    expect(
+    await expect(
       runTool(createTestFleetClient(caller), name, {}, { callerSessionID: null }),
     ).rejects.toThrow(`unknown tool '${name}'`);
   },
@@ -1367,7 +1368,7 @@ test('it forwards an auth rebind and returns the new revision with the sessions 
   expect(result.structured).toStrictEqual({ revision: 2, restartPending: ['s1'] });
 });
 
-test('it refuses an auth rebind from a remote client acting as a principal and sends nothing', () => {
+test('it refuses an auth rebind from a remote client acting as a principal and sends nothing', async () => {
   const caller = buildStubFleetCaller({ answer: () => ({ revision: 2, restartPending: [] }) });
 
   const rebound = runTool(
@@ -1377,7 +1378,8 @@ test('it refuses an auth rebind from a remote client acting as a principal and s
     { callerSessionID: null },
   );
 
-  expect(rebound).rejects.toMatchObject({ code: 'unauthorized' });
+  await expect(rebound).rejects.toMatchObject({ code: 'unauthorized' });
+
   expect(caller.requests).toStrictEqual([]);
 });
 
@@ -1416,7 +1418,7 @@ test('it starts a stopped local session again with its agent session resumed', a
     toAgentSessionID('agent-session-1'),
   ]);
 
-  expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [{ id, alive: true, mode: 'pty' }],
   });
 });
@@ -1453,7 +1455,7 @@ test('it wakes the host of a session that a stop put to sleep and starts the ses
   expect(slept).toMatchObject({ sessions: [{ id, alive: false, lifecycle: { vm: 'asleep' } }] });
   expect(adopted.structured).toStrictEqual({ adopted: true });
 
-  expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [{ id, alive: true, lifecycle: { vm: 'awake', harness: 'running' } }],
   });
 });
@@ -1483,12 +1485,11 @@ test('it refuses a remote client a stopped session on a target outside its reach
   const remote = createTestFleetClient(ctx.caller, { id: 'ops', name: 'ops-console' });
   const refused = runTool(remote, 'atc_session_adopt', { session: id }, { callerSessionID: null });
 
-  await refused.catch(() => null);
+  await expect(refused).rejects.toMatchObject({ code: 'no_such_session' });
 
-  expect(refused).rejects.toMatchObject({ code: 'no_such_session' });
   expect(ctx.planSpawn.mock.calls).toStrictEqual([]);
 
-  expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [{ id, alive: false }],
   });
 });
@@ -1524,7 +1525,7 @@ test('it lets a remote client wake a stopped session on a target in its reach', 
 
   expect(adopted.structured).toStrictEqual({ adopted: true });
 
-  expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [{ id, alive: true }],
   });
 });
@@ -1560,7 +1561,7 @@ test('it starts a stopped pinned session again, since a pin guards only against 
 
   expect(adopted.structured).toStrictEqual({ adopted: true });
 
-  expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [{ id, alive: true, pinned: true }],
   });
 });
@@ -1591,7 +1592,7 @@ test('it hands out a token and changes nothing for a live session on a host-dest
 
   expect(ctx.stubProvider.destroyed).toBeEmpty();
 
-  expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [expect.objectContaining({ id, alive: true })],
   });
 });
@@ -1630,7 +1631,7 @@ test('it destroys the host and drops the live session when the second call carri
 
   expect<readonly unknown[]>(ctx.stubProvider.destroyed).toStrictEqual([id]);
 
-  expect(
+  await expect(
     runTool(createTestFleetClient(ctx.caller), 'atc_sessions_list', {}, { callerSessionID: null }),
   ).resolves.toStrictEqual({ text: expect.toBeString(), structured: { sessions: [] } });
 });
@@ -1663,7 +1664,7 @@ test('it hands out a token for a dead session on a host-destroying target and ch
 
   expect(ctx.stubProvider.destroyed).toBeEmpty();
 
-  expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [expect.objectContaining({ id, alive: false })],
   });
 });
@@ -1694,7 +1695,7 @@ test('it forgets a dead session on a local target in one call', async () => {
     workspace: { outcome: 'none' },
   });
 
-  expect(
+  await expect(
     runTool(createTestFleetClient(ctx.caller), 'atc_sessions_list', {}, { callerSessionID: null }),
   ).resolves.toStrictEqual({ text: expect.toBeString(), structured: { sessions: [] } });
 });
@@ -1723,7 +1724,7 @@ test('it stops and forgets a live session on a local target in one call when sto
     workspace: { outcome: 'none' },
   });
 
-  expect(
+  await expect(
     runTool(createTestFleetClient(ctx.caller), 'atc_sessions_list', {}, { callerSessionID: null }),
   ).resolves.toStrictEqual({ text: expect.toBeString(), structured: { sessions: [] } });
 });
@@ -1747,9 +1748,9 @@ test('it refuses a live session without stop and leaves it running', async () =>
     { callerSessionID: null },
   );
 
-  expect(refused).rejects.toThrowWithMessage(Error, /^session_live: .*stop: true/u);
+  await expect(refused).rejects.toThrowWithMessage(Error, /^session_live: .*stop: true/u);
 
-  expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [expect.objectContaining({ id, alive: true })],
   });
 });
@@ -1774,9 +1775,9 @@ test('it refuses a pinned session and leaves it listed', async () => {
     { callerSessionID: null },
   );
 
-  expect(refused).rejects.toThrowWithMessage(Error, /^session_pinned: .*atc_session_update/u);
+  await expect(refused).rejects.toThrowWithMessage(Error, /^session_pinned: .*atc_session_update/u);
 
-  expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [expect.objectContaining({ id, pinned: true, alive: true })],
   });
 });
@@ -1810,9 +1811,9 @@ test('it refuses a sub-session of a pinned session and leaves both listed', asyn
     { callerSessionID: null },
   );
 
-  expect(refused).rejects.toThrowWithMessage(Error, /^session_pinned: /u);
+  await expect(refused).rejects.toThrowWithMessage(Error, /^session_pinned: /u);
 
-  expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [expect.objectContaining({ id: parent }), expect.objectContaining({ id: child })],
   });
 });
@@ -1843,9 +1844,9 @@ test('it refuses a session a pin reaches just before the forget does', async () 
     { callerSessionID: null },
   );
 
-  expect(refused).rejects.toThrowWithMessage(Error, /^session_pinned: .*atc_session_update/u);
+  await expect(refused).rejects.toThrowWithMessage(Error, /^session_pinned: .*atc_session_update/u);
 
-  expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [expect.objectContaining({ id, pinned: true, alive: true })],
   });
 });
@@ -1860,7 +1861,7 @@ test('it refuses an unknown session as no_such_session before any token exists',
     { callerSessionID: null },
   );
 
-  expect(refused).rejects.toMatchObject({ code: 'no_such_session' });
+  await expect(refused).rejects.toMatchObject({ code: 'no_such_session' });
 });
 
 test('it refuses a principal a session on a target it cannot use as no_such_session and keeps the session', async () => {
@@ -1882,9 +1883,9 @@ test('it refuses a principal a session on a target it cannot use as no_such_sess
     { callerSessionID: null },
   );
 
-  expect(refused).rejects.toMatchObject({ code: 'no_such_session' });
+  await expect(refused).rejects.toMatchObject({ code: 'no_such_session' });
 
-  expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
+  await expect(ctx.caller.sendRequest('session.list')).resolves.toMatchObject({
     sessions: [expect.objectContaining({ id, alive: true })],
   });
 

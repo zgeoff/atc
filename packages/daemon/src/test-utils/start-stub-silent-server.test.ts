@@ -19,7 +19,7 @@ test('it takes a request and never answers it', async () => {
 
   controller.abort();
 
-  expect(response).rejects.toMatchObject({ name: 'AbortError' });
+  await expect(response).rejects.toMatchObject({ name: 'AbortError' });
 });
 
 test('it records the path of each request in order', async () => {
@@ -55,14 +55,16 @@ test('it stops listening once stopped', async () => {
 
   await server.stop();
 
-  expect(fetch(`${server.url}silent.git`)).rejects.toThrow();
+  await expect(fetch(`${server.url}silent.git`)).rejects.toThrow();
 });
 
 test('it stops listening once the test finishes without a stop', () => {
   const server = startStubSilentServer();
   const port = Number(new URL(server.url).port);
 
-  onTestFinished(() => {
-    expect(Bun.connect({ hostname: '127.0.0.1', port, socket: { data() {} } })).rejects.toThrow();
+  onTestFinished(async () => {
+    await expect(
+      Bun.connect({ hostname: '127.0.0.1', port, socket: { data() {} } }),
+    ).rejects.toThrow();
   });
 });

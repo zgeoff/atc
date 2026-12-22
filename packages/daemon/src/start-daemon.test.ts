@@ -61,7 +61,7 @@ test('it refuses a client a spawn without a target when the local target holds o
     },
   });
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.spawn', { cwd: daemon.directory }, 'client-a'),
   ).rejects.toMatchObject({ code: 'target_forbidden', data: { target: 'local' } });
 });
@@ -91,7 +91,7 @@ test('it hides from a client a session on a local target that holds other option
 
   const id = String(getRecord(idSpawned, 'session')['id']);
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.get', { session: id }, 'client-a'),
   ).rejects.toMatchObject({ code: 'no_such_session' });
 });
@@ -2192,7 +2192,7 @@ test('it lets a principal forget a session on a target it may use', async () => 
     workspace: { outcome: 'none' },
   });
 
-  expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
+  await expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
 });
 
 test('it answers a forget of a dead session with a dead sub-session out of reach as for a session that does not exist, forgetting nothing', async () => {
@@ -2734,11 +2734,12 @@ test('it refuses a connection a spawn on a target only a wider principal than it
 
   const client = await daemon.openClient({ principal: 'narrow' });
 
-  expect(
+  await expect(
     client.sendRequest('session.spawn', { cwd: daemon.directory, target: 'box' }, 'wide'),
   ).rejects.toMatchObject({ code: 'target_forbidden', data: { target: 'box' } });
 
-  expect(client.sendRequest('daemon.ping')).resolves.toStrictEqual({});
+  await expect(client.sendRequest('daemon.ping')).resolves.toStrictEqual({});
+
   expect(ctx.harnesses).toStrictEqual([]);
 });
 
@@ -2769,8 +2770,8 @@ test.each(['daemon.quit', 'fleet.restore'])(
 
     const client = await daemon.openClient({ principal: 'narrow' });
 
-    expect(client.sendRequest(method)).rejects.toMatchObject({ code: 'unauthorized' });
-    expect(client.sendRequest('daemon.ping')).resolves.toStrictEqual({});
+    await expect(client.sendRequest(method)).rejects.toMatchObject({ code: 'unauthorized' });
+    await expect(client.sendRequest('daemon.ping')).resolves.toStrictEqual({});
   },
 );
 
@@ -2854,7 +2855,7 @@ test('it refuses a handshake whose principal it cannot read', async () => {
     client.stop();
   });
 
-  expect(
+  await expect(
     client.sendRequest('daemon.hello', {
       client: 'atc/test-build',
       auth: { scheme: 'none' },
@@ -3019,7 +3020,7 @@ test("it refuses a principal's retry under its idempotency key with another payl
     'client-a',
   );
 
-  expect(
+  await expect(
     daemon.client.sendRequest(
       'session.spawn',
       { cwd: otherDir, idempotencyKey: 'k-1' },
@@ -3234,7 +3235,7 @@ test('it answers a second kill of a dead session with a dead sub-session out of 
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(refused).rejects.toMatchObject({ code: 'no_such_session' });
+  await expect(refused).rejects.toMatchObject({ code: 'no_such_session' });
 
   expect(listed).toMatchObject({
     sessions: [
@@ -3293,7 +3294,7 @@ test('it answers a second kill that would move a live sub-session out of reach a
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(refused).rejects.toMatchObject({ code: 'no_such_session' });
+  await expect(refused).rejects.toMatchObject({ code: 'no_such_session' });
 
   expect(listed).toMatchObject({
     sessions: [
@@ -3356,7 +3357,7 @@ test.each([
 
     const listed = await daemon.client.sendRequest('session.list');
 
-    expect(refused).rejects.toMatchObject({ code: 'no_such_session' });
+    await expect(refused).rejects.toMatchObject({ code: 'no_such_session' });
 
     expect(listed).toMatchObject({
       sessions: [{ id: parent, name: basename(daemon.directory), pinned: false }, {}],
@@ -3480,13 +3481,14 @@ test("it refuses the replay of a held spawn key once its session's tree leaves t
     'narrow',
   );
 
-  expect(replayed).rejects.toThrowWithMessage(
+  await expect(replayed).rejects.toThrowWithMessage(
     AtcError,
     "this client may not use execution target 'local'. Grant it to the client under principals in config.json and restart the daemon",
   );
 
-  expect(replayed).rejects.toHaveProperty('code', 'target_forbidden');
-  expect(replayed).rejects.toHaveProperty('data', { target: 'local' });
+  await expect(replayed).rejects.toHaveProperty('code', 'target_forbidden');
+  await expect(replayed).rejects.toHaveProperty('data', { target: 'local' });
+
   expect(ctx.harnesses).toStrictEqual(['local', 'box']);
 });
 
@@ -3558,13 +3560,14 @@ test("it refuses the replay of a held spawn key after a restart once its stored 
 
   expect(listed).toStrictEqual({ sessions: [] });
 
-  expect(replayed).rejects.toThrowWithMessage(
+  await expect(replayed).rejects.toThrowWithMessage(
     AtcError,
     "this client may not use execution target 'local'. Grant it to the client under principals in config.json and restart the daemon",
   );
 
-  expect(replayed).rejects.toHaveProperty('code', 'target_forbidden');
-  expect(replayed).rejects.toHaveProperty('data', { target: 'local' });
+  await expect(replayed).rejects.toHaveProperty('code', 'target_forbidden');
+  await expect(replayed).rejects.toHaveProperty('data', { target: 'local' });
+
   expect(ctx.harnesses).toStrictEqual(['local', 'box']);
 });
 
@@ -4120,13 +4123,14 @@ test("it refuses the replay of a forgotten session's spawn key once its target h
     'ci',
   );
 
-  expect(replayed).rejects.toThrowWithMessage(
+  await expect(replayed).rejects.toThrowWithMessage(
     AtcError,
     "this client may not use execution target 'box'. Grant it to the client under principals in config.json and restart the daemon",
   );
 
-  expect(replayed).rejects.toHaveProperty('code', 'target_forbidden');
-  expect(replayed).rejects.toHaveProperty('data', { target: 'box' });
+  await expect(replayed).rejects.toHaveProperty('code', 'target_forbidden');
+  await expect(replayed).rejects.toHaveProperty('data', { target: 'box' });
+
   expect(ctx.harnesses).toStrictEqual(['box']);
 });
 
@@ -4248,13 +4252,14 @@ test('it refuses a principal the replay of a held spawn key that records no targ
     'ci',
   );
 
-  expect(replayed).rejects.toThrowWithMessage(
+  await expect(replayed).rejects.toThrowWithMessage(
     AtcError,
     "this client may not use execution target 'box'. Grant it to the client under principals in config.json and restart the daemon",
   );
 
-  expect(replayed).rejects.toHaveProperty('code', 'target_forbidden');
-  expect(replayed).rejects.toHaveProperty('data', { target: 'box' });
+  await expect(replayed).rejects.toHaveProperty('code', 'target_forbidden');
+  await expect(replayed).rejects.toHaveProperty('data', { target: 'box' });
+
   expect(ctx.harnesses).toStrictEqual(['box', 'box']);
 });
 
@@ -4534,7 +4539,9 @@ test('it answers session.kill for an unknown session with no_such_session', asyn
 
   const daemon = await ctx.startDaemon();
 
-  expect(daemon.client.sendRequest('session.kill', { session: 'nope' })).rejects.toMatchObject({
+  await expect(
+    daemon.client.sendRequest('session.kill', { session: 'nope' }),
+  ).rejects.toMatchObject({
     code: 'no_such_session',
   });
 });
@@ -4621,7 +4628,7 @@ test('it answers a stop-only kill of an unknown session with no_such_session', a
 
   const daemon = await ctx.startDaemon();
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.kill', { session: 'nope', stopOnly: true }),
   ).rejects.toMatchObject({ code: 'no_such_session' });
 });
@@ -4631,9 +4638,11 @@ test('it answers session.ack for an unknown session with no_such_session', async
 
   const daemon = await ctx.startDaemon();
 
-  expect(daemon.client.sendRequest('session.ack', { session: 'nope' })).rejects.toMatchObject({
-    code: 'no_such_session',
-  });
+  await expect(daemon.client.sendRequest('session.ack', { session: 'nope' })).rejects.toMatchObject(
+    {
+      code: 'no_such_session',
+    },
+  );
 });
 
 test('it answers session.screen for an unknown session with no_such_session', async () => {
@@ -4641,7 +4650,9 @@ test('it answers session.screen for an unknown session with no_such_session', as
 
   const daemon = await ctx.startDaemon();
 
-  expect(daemon.client.sendRequest('session.screen', { session: 'nope' })).rejects.toMatchObject({
+  await expect(
+    daemon.client.sendRequest('session.screen', { session: 'nope' }),
+  ).rejects.toMatchObject({
     code: 'no_such_session',
   });
 });
@@ -4651,7 +4662,7 @@ test('it answers session.resumeCommand for an unknown session with no_such_sessi
 
   const daemon = await ctx.startDaemon();
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.resumeCommand', { session: 'nope' }),
   ).rejects.toMatchObject({ code: 'no_such_session' });
 });
@@ -4661,7 +4672,7 @@ test('it rejects session.spawn without a cwd as bad_args', async () => {
 
   const daemon = await ctx.startDaemon();
 
-  expect(daemon.client.sendRequest('session.spawn', {})).rejects.toMatchObject({
+  await expect(daemon.client.sendRequest('session.spawn', {})).rejects.toMatchObject({
     code: 'bad_args',
   });
 });
@@ -4685,7 +4696,7 @@ test('it answers session.spawn with an unknown parent as no_such_session', async
 
   const daemon = await ctx.startDaemon();
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.spawn', {
       cwd: daemon.directory,
       parent: 'ghost',
@@ -4770,7 +4781,9 @@ test('it pins a sub-session on its own', async () => {
 
   await daemon.client.sendRequest('session.update', { session: childID, pinned: true });
 
-  expect(daemon.client.sendRequest('session.get', { session: childID })).resolves.toMatchObject({
+  await expect(
+    daemon.client.sendRequest('session.get', { session: childID }),
+  ).resolves.toMatchObject({
     session: { id: childID, pinned: true },
   });
 });
@@ -4790,7 +4803,8 @@ test('it refuses session.spawn with agent grok as unsupported and records no ses
   const list = await daemon.client.sendRequest('session.list');
   const fleet = await daemon.client.sendRequest('fleet.list');
 
-  expect(spawn).rejects.toMatchObject({ code: 'unsupported' });
+  await expect(spawn).rejects.toMatchObject({ code: 'unsupported' });
+
   expect(list).toStrictEqual({ sessions: [] });
   expect(fleet).toStrictEqual({ fleet: [] });
 });
@@ -4800,7 +4814,7 @@ test('it rejects session.spawn with an unregistered agent id as unsupported', as
 
   const daemon = await ctx.startDaemon();
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.spawn', { cwd: daemon.directory, agent: 'gemini' }),
   ).rejects.toMatchObject({ code: 'unsupported' });
 });
@@ -4810,7 +4824,7 @@ test('it rejects session.spawn with an empty agent id as bad_args', async () => 
 
   const daemon = await ctx.startDaemon();
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.spawn', { cwd: daemon.directory, agent: '' }),
   ).rejects.toMatchObject({ code: 'bad_args' });
 });
@@ -4988,9 +5002,11 @@ test('it answers session.get for an unknown session with no_such_session', async
 
   const daemon = await ctx.startDaemon();
 
-  expect(daemon.client.sendRequest('session.get', { session: 'nope' })).rejects.toMatchObject({
-    code: 'no_such_session',
-  });
+  await expect(daemon.client.sendRequest('session.get', { session: 'nope' })).rejects.toMatchObject(
+    {
+      code: 'no_such_session',
+    },
+  );
 });
 
 test("it reads a spawned session's prompt through session.get", async () => {
@@ -5029,7 +5045,9 @@ test('it answers session.read for an unknown session with no_such_session', asyn
 
   const daemon = await ctx.startDaemon();
 
-  expect(daemon.client.sendRequest('session.read', { session: 'nope' })).rejects.toMatchObject({
+  await expect(
+    daemon.client.sendRequest('session.read', { session: 'nope' }),
+  ).rejects.toMatchObject({
     code: 'no_such_session',
   });
 });
@@ -5045,7 +5063,7 @@ test('it answers session.read with unsupported for an agent atc cannot read the 
     daemon.directory,
   );
 
-  expect(daemon.client.sendRequest('session.read', { session: id })).rejects.toMatchObject({
+  await expect(daemon.client.sendRequest('session.read', { session: id })).rejects.toMatchObject({
     code: 'unsupported',
   });
 });
@@ -5055,7 +5073,7 @@ test('it rejects a session.read cursor the daemon never issued with bad_args', a
 
   const daemon = await ctx.startDaemon();
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.read', { session: 'nope', cursor: 'garbage' }),
   ).rejects.toMatchObject({ code: 'bad_args' });
 });
@@ -5066,7 +5084,7 @@ test('it rejects an events cursor passed to session.read with bad_args', async (
   const daemon = await ctx.startDaemon();
   const events = await daemon.client.sendRequest('events.read', {});
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.read', { session: 'nope', cursor: events['cursor'] }),
   ).rejects.toMatchObject({ code: 'bad_args' });
 });
@@ -5078,7 +5096,7 @@ test('it rejects a transcript cursor passed to events.read with bad_args', async
 
   const cursor = encodeCursor({ kind: 'transcript', path: join(daemon.directory, 'x'), offset: 0 });
 
-  expect(daemon.client.sendRequest('events.read', { cursor })).rejects.toMatchObject({
+  await expect(daemon.client.sendRequest('events.read', { cursor })).rejects.toMatchObject({
     code: 'bad_args',
   });
 });
@@ -5300,7 +5318,9 @@ test('it answers a kill whose fleet write meets a moved ownership epoch with sta
     { session_id: String(sessionID), daemon_id: store.daemonID },
   );
 
-  expect(daemon.client.sendRequest('session.kill', { session: sessionID })).rejects.toMatchObject({
+  await expect(
+    daemon.client.sendRequest('session.kill', { session: sessionID }),
+  ).rejects.toMatchObject({
     code: 'stale_epoch',
   });
 });

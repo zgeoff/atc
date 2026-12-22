@@ -271,7 +271,7 @@ test('it reads nothing of a file that has another hard link', async () => {
   expect(window).toBeNull();
 });
 
-test('it fails a listing that cannot read a folder below it', () => {
+test('it fails a listing that cannot read a folder below it', async () => {
   const ctx = setupTest();
   const closed = join(ctx.home, 'projects', 'p1', 'notes');
 
@@ -284,10 +284,10 @@ test('it fails a listing that cannot read a folder below it', () => {
 
   const listed = ctx.host.listFiles({ home: ctx.home, folder: 'projects' }, 3, '*.jsonl');
 
-  expect(listed).rejects.toThrow('the session log could not be read');
+  await expect(listed).rejects.toThrow('the session log could not be read');
 });
 
-test('it fails a listing whose folder exists but cannot be entered', () => {
+test('it fails a listing whose folder exists but cannot be entered', async () => {
   const ctx = setupTest();
   const closed = join(ctx.home, 'projects');
 
@@ -299,7 +299,7 @@ test('it fails a listing whose folder exists but cannot be entered', () => {
 
   const listed = ctx.host.listFiles({ home: ctx.home, folder: 'projects/p1' }, 3, '*.jsonl');
 
-  expect(listed).rejects.toThrow('the session log could not be read');
+  await expect(listed).rejects.toThrow('the session log could not be read');
 });
 
 test('it refuses a pipe at the name it opens, without waiting for a writer', async () => {

@@ -860,7 +860,7 @@ test('it refuses a spawn for an empty registry', async () => {
     },
   });
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.spawn', { cwd: daemon.directory, cols: 80, rows: 24 }),
   ).rejects.toMatchObject({
     code: 'unsupported',
@@ -1413,7 +1413,7 @@ test('it refuses a registered agent whose binary is missing before spawning anyt
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'unsupported',
     message: "agent 'codex' is registered but not installed on this host",
   });
@@ -1455,7 +1455,8 @@ test('it refuses to spawn an agent id the daemon never registered', async () => 
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({ code: 'unsupported' });
+  await expect(spawn).rejects.toMatchObject({ code: 'unsupported' });
+
   expect(listed).toStrictEqual({ sessions: [] });
 });
 
@@ -1478,7 +1479,8 @@ test('it refuses a model shaped like a flag before spawning anything', async () 
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({ code: 'bad_args' });
+  await expect(spawn).rejects.toMatchObject({ code: 'bad_args' });
+
   expect(listed).toStrictEqual({ sessions: [] });
 });
 
@@ -1514,7 +1516,8 @@ test('it refuses a gateway effort outside the levels the CLI accepts', async () 
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({ code: 'unsupported_operation' });
+  await expect(spawn).rejects.toMatchObject({ code: 'unsupported_operation' });
+
   expect(listed).toStrictEqual({ sessions: [] });
 });
 
@@ -1540,7 +1543,7 @@ test('it refuses an effort level the agent does not take', async () => {
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'unsupported_operation',
     message: "agent 'grok' takes effort none, minimal, low, medium, high, xhigh, max; got 'ultra'",
   });
@@ -1570,7 +1573,7 @@ test('it refuses a permission mode the harness does not honour as an unsupported
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'unsupported_operation',
     message:
       "agent 'codex' can't run under permission mode plan; it honours default, bypassPermissions",
@@ -1591,7 +1594,7 @@ test('it refuses a model that is not a string', async () => {
 
   const spawn = daemon.client.sendRequest('session.spawn', { cwd: daemon.directory, model: 7 });
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'bad_args',
     message: 'session.spawn model must be a string',
   });
@@ -2258,7 +2261,8 @@ test('it refuses a local spawn of a gateway with auth and starts no harness', as
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({ code: 'auth_target_unsupported' });
+  await expect(spawn).rejects.toMatchObject({ code: 'auth_target_unsupported' });
+
   expect(listed).toStrictEqual({ sessions: [] });
   expect(existsSync(ctx.marker)).toBeFalse();
 });
@@ -2295,7 +2299,8 @@ test('it refuses a local spawn that resumes a session of a gateway with auth and
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({ code: 'auth_target_unsupported' });
+  await expect(spawn).rejects.toMatchObject({ code: 'auth_target_unsupported' });
+
   expect(listed).toStrictEqual({ sessions: [] });
   expect(existsSync(ctx.marker)).toBeFalse();
 });
@@ -2334,9 +2339,8 @@ test('it refuses to adopt a restored local session of a gateway with auth and st
 
   const adopt = daemon.client.sendRequest('session.adopt', { session: 's1' });
 
-  await Promise.allSettled([adopt]);
+  await expect(adopt).rejects.toMatchObject({ code: 'auth_target_unsupported' });
 
-  expect(adopt).rejects.toMatchObject({ code: 'auth_target_unsupported' });
   expect(existsSync(ctx.marker)).toBeFalse();
 });
 

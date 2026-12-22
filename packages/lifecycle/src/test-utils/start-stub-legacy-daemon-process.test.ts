@@ -40,7 +40,7 @@ test('it starts a daemon on the protocol after the current one', async () => {
     client.stop();
   });
 
-  expect(client.sendHello('atc/test-build')).rejects.toMatchObject({
+  await expect(client.sendHello('atc/test-build')).rejects.toMatchObject({
     code: 'protocol_mismatch',
     message: `atc/test-build speaks protocol v${PROTOCOL_V}, daemon atc/legacy-build speaks v${PROTOCOL_V + 1}; restart the daemon so both run the same build`,
   });
@@ -57,7 +57,7 @@ test('it starts a daemon on the next protocol that puts its version in its refus
     client.stop();
   });
 
-  expect(client.sendHello('atc/test-build')).rejects.toMatchObject({
+  await expect(client.sendHello('atc/test-build')).rejects.toMatchObject({
     code: 'protocol_mismatch',
     data: { daemonProtocol: PROTOCOL_V + 1 },
   });

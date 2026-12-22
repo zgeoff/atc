@@ -250,9 +250,7 @@ test('it fails the spawn when the target checkout has no commit at HEAD, and rem
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
-
-  expect(spawn).rejects.toStrictEqual(
+  await expect(spawn).rejects.toStrictEqual(
     new AtcError(
       'workspace_mismatch',
       `the checkout on target 'box' is at no commit, not ${ctx.sha}`,
@@ -306,7 +304,7 @@ test('it fails the spawn when the target checkout lacks a tracked file, and remo
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toStrictEqual(
+  await expect(spawn).rejects.toStrictEqual(
     new AtcError(
       'workspace_mismatch',
       `the checkout on target 'box' does not match ${ctx.sha} in its tracked files:  D README.md`,
@@ -367,9 +365,8 @@ test('it removes only the directory it created when a symlink in the requested p
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({ code: 'workspace_mismatch' });
 
-  expect(spawn).rejects.toMatchObject({ code: 'workspace_mismatch' });
   expect(readFileSync(join(busy, 'ws', 'inner', 'keep.txt'), 'utf8')).toBe('kept\n');
   expect(existsSync(join(safe, 'ws'))).toBeFalse();
 });
@@ -476,7 +473,11 @@ test('it refuses a path source whose HEAD was never pushed, transferring nothing
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawn).rejects.toMatchObject({ code: 'unpushed_head', data: { phase: 'resolving' } });
+  await expect(spawn).rejects.toMatchObject({
+    code: 'unpushed_head',
+    data: { phase: 'resolving' },
+  });
+
   expect(box.calls).toStrictEqual([]);
   expect(listed).toStrictEqual({ sessions: [] });
 });
@@ -516,9 +517,8 @@ test('it refuses a path source with uncommitted changes as workspace_dirty when 
     workspace: { kind: 'path', path: ctx.work, allowDirty: 'refuse' },
   });
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({ code: 'workspace_dirty' });
 
-  expect(spawn).rejects.toMatchObject({ code: 'workspace_dirty' });
   expect(box.calls).toStrictEqual([]);
 });
 
@@ -674,9 +674,11 @@ test('it refuses a dirty path source whose HEAD was never pushed, transferring n
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({
+    code: 'unpushed_head',
+    data: { phase: 'resolving' },
+  });
 
-  expect(spawn).rejects.toMatchObject({ code: 'unpushed_head', data: { phase: 'resolving' } });
   expect(box.calls).toStrictEqual([]);
 });
 
@@ -721,9 +723,8 @@ test('it refuses a path source that uses submodules, transferring nothing', asyn
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({ code: 'has_submodules' });
 
-  expect(spawn).rejects.toMatchObject({ code: 'has_submodules' });
   expect(box.calls).toStrictEqual([]);
 });
 
@@ -769,9 +770,11 @@ test('it refuses a git source that tracks LFS paths, transferring nothing and le
     workspace: { kind: 'git', url: ctx.upstream, ref: 'main' },
   });
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({
+    code: 'lfs_unsupported',
+    data: { phase: 'cloning' },
+  });
 
-  expect(spawn).rejects.toMatchObject({ code: 'lfs_unsupported', data: { phase: 'cloning' } });
   expect(box.calls).not.toPartiallyContain({ op: 'transfer' });
   expect(existsSync(destination)).toBeFalse();
 });
@@ -814,9 +817,8 @@ test('it refuses a path source whose git config rewrites its origin into a URL w
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({ code: 'credential_in_url' });
 
-  expect(spawn).rejects.toMatchObject({ code: 'credential_in_url' });
   expect(box.calls).toStrictEqual([]);
 });
 
@@ -863,9 +865,8 @@ test('it refuses a path source whose git config rewrites its first of two origin
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({ code: 'credential_in_url' });
 
-  expect(spawn).rejects.toMatchObject({ code: 'credential_in_url' });
   expect(box.calls).toStrictEqual([]);
 });
 
@@ -902,9 +903,8 @@ test('it refuses a git source whose URL carries a token', async () => {
     workspace: { kind: 'git', url: 'https://x-access-token:tok-1@example.com/r.git', ref: 'main' },
   });
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({ code: 'credential_in_url' });
 
-  expect(spawn).rejects.toMatchObject({ code: 'credential_in_url' });
   expect(box.calls).toStrictEqual([]);
 });
 
@@ -1008,7 +1008,7 @@ test("it keeps a workspace credential out of a refusal that carries git's error,
   const state = readdirSync(daemon.directory).filter((name) => name.startsWith('state.db'));
   const stored = state.map((name) => readFileSync(join(daemon.directory, name)).toString('latin1'));
 
-  expect(spawn).rejects.toStrictEqual(
+  await expect(spawn).rejects.toStrictEqual(
     new AtcError('ref_not_found', "origin has no branch or tag '[credential]'", {
       phase: 'cloning',
     }),
@@ -1236,7 +1236,7 @@ test('it fails the spawn when the target checkout is not at the pinned commit, a
     sha: row.sha,
   }));
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'workspace_mismatch',
     data: { phase: 'verifying', expected: pinned.trim(), actual: parent.trim() },
   });
@@ -1294,7 +1294,7 @@ test.each([['transfer'], ['run']] as const)(
 
     const rows = await store.readMaterializations();
 
-    expect(spawn).rejects.toMatchObject({
+    await expect(spawn).rejects.toMatchObject({
       code: 'unsupported_operation',
       data: { provider: 'fixture-dir', capability },
     });
@@ -1493,9 +1493,7 @@ test('it refuses to materialize under a parent it cannot create, with the cause'
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
-
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'transfer_failed',
     message: expect.toStartWith(`cannot create ${parent} on target 'box': `),
     data: { phase: 'resolving', directory: join(parent, 'ws') },
@@ -1542,9 +1540,7 @@ test('it refuses to materialize where a dangling symlink stands and leaves it as
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
-
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'workspace_exists',
     data: { directory: destination },
   });
@@ -1591,9 +1587,7 @@ test('it refuses to materialize into a directory that already exists and leaves 
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
-
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'workspace_exists',
     data: { directory: destination },
   });
@@ -1643,9 +1637,8 @@ test('it removes the checkout it created and keeps the files beside it when its 
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({ code: 'host_unavailable' });
 
-  expect(spawn).rejects.toMatchObject({ code: 'host_unavailable' });
   expect(readdirSync(join(ctx.directory, 'box'))).toStrictEqual(['beside.txt']);
   expect(readFileSync(join(ctx.directory, 'box', 'beside.txt'), 'utf8')).toBe('kept\n');
 });
@@ -1696,7 +1689,8 @@ test('it spawns a retry into the directory a harness that failed to start left',
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  expect(failed).rejects.toMatchObject({ code: 'host_unavailable' });
+  await expect(failed).rejects.toMatchObject({ code: 'host_unavailable' });
+
   expect(getRecord(retried, 'session')['alive']).toBeTrue();
   expect(readFileSync(join(ctx.directory, 'box', 'ws', 'README.md'), 'utf8')).toBe(committed);
 });
@@ -1770,9 +1764,7 @@ test.each([
 
     releaseTransfer();
 
-    await spawn.catch(() => null);
-
-    expect(spawn).rejects.toMatchObject({
+    await expect(spawn).rejects.toMatchObject({
       code: 'workspace_mismatch',
       data: { leftDir: destination },
     });
@@ -1870,10 +1862,13 @@ test.each([
 
     releaseRemoval();
 
-    await spawn.catch(() => null);
+    await expect(local).rejects.toMatchObject({
+      code: 'workspace_overlap',
+      data: { directory: cwd },
+    });
 
-    expect(local).rejects.toMatchObject({ code: 'workspace_overlap', data: { directory: cwd } });
-    expect(spawn).rejects.toMatchObject({ code: 'workspace_mismatch' });
+    await expect(spawn).rejects.toMatchObject({ code: 'workspace_mismatch' });
+
     expect(readdirSync(join(ctx.directory, 'box'))).toStrictEqual(['beside.txt']);
     expect(readFileSync(join(ctx.directory, 'box', 'beside.txt'), 'utf8')).toBe('kept\n');
   },
@@ -1962,14 +1957,13 @@ test('it refuses a local spawn through a symlink into a checkout that a failed w
 
   releaseRemoval();
 
-  await spawn.catch(() => null);
-
-  expect(local).rejects.toMatchObject({
+  await expect(local).rejects.toMatchObject({
     code: 'workspace_overlap',
     data: { directory: join(ctx.directory, 'link') },
   });
 
-  expect(spawn).rejects.toMatchObject({ code: 'workspace_mismatch' });
+  await expect(spawn).rejects.toMatchObject({ code: 'workspace_mismatch' });
+
   expect(existsSync(destination)).toBeFalse();
 });
 
@@ -2055,7 +2049,9 @@ test('it starts a local spawn beside a checkout that a failed workspace spawn re
   await spawn.catch(() => null);
 
   expect(getRecord(local, 'session')['alive']).toBe(true);
-  expect(spawn).rejects.toMatchObject({ code: 'workspace_mismatch' });
+
+  await expect(spawn).rejects.toMatchObject({ code: 'workspace_mismatch' });
+
   expect(existsSync(join(ctx.directory, 'box', 'ws'))).toBeFalse();
   expect(readFileSync(join(ctx.directory, 'elsewhere', 'mine.txt'), 'utf8')).toBe('kept\n');
 });
@@ -2160,7 +2156,7 @@ test('it keeps a checkout that a local spawn still starting runs inside when its
 
   const started = await inside;
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'workspace_mismatch',
     data: { leftDir: destination },
   });
@@ -2281,7 +2277,7 @@ test('it keeps a checkout that a local spawn starts inside while its failed work
 
   const started = await inside;
 
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'workspace_mismatch',
     data: { leftDir: destination },
   });
@@ -2366,14 +2362,12 @@ test('it refuses a local spawn in a relative directory while a failed workspace 
 
   releaseRemoval();
 
-  await spawn.catch(() => null);
-
-  expect(local).rejects.toMatchObject({
+  await expect(local).rejects.toMatchObject({
     code: 'workspace_overlap',
     data: { directory: 'relative' },
   });
 
-  expect(spawn).rejects.toMatchObject({ code: 'workspace_mismatch' });
+  await expect(spawn).rejects.toMatchObject({ code: 'workspace_mismatch' });
 });
 
 test('it refuses a workspace spawn whose cwd is relative before anything runs', async () => {
@@ -2409,9 +2403,8 @@ test('it refuses a workspace spawn whose cwd is relative before anything runs', 
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({ code: 'bad_args' });
 
-  expect(spawn).rejects.toMatchObject({ code: 'bad_args' });
   expect(box.calls).toStrictEqual([]);
 });
 
@@ -2452,9 +2445,8 @@ test('it refuses a directory outside git as the workspace of a target off the da
     workspace: { kind: 'path', path: plain },
   });
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({ code: 'not_a_git_repo' });
 
-  expect(spawn).rejects.toMatchObject({ code: 'not_a_git_repo' });
   expect(box.calls).toStrictEqual([]);
 });
 
@@ -2537,9 +2529,10 @@ test('it refuses to run a local repository in place when git cannot read its con
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
-
-  expect(spawn).rejects.toMatchObject({ code: 'unreadable_tree', data: { phase: 'resolving' } });
+  await expect(spawn).rejects.toMatchObject({
+    code: 'unreadable_tree',
+    data: { phase: 'resolving' },
+  });
 });
 
 test('it refuses to run a local repository in place when git does not trust its owner', async () => {
@@ -2578,9 +2571,10 @@ test('it refuses to run a local repository in place when git does not trust its 
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
-
-  expect(spawn).rejects.toMatchObject({ code: 'unreadable_tree', data: { phase: 'resolving' } });
+  await expect(spawn).rejects.toMatchObject({
+    code: 'unreadable_tree',
+    data: { phase: 'resolving' },
+  });
 });
 
 test('it runs a local spawn without a workspace in a repository git cannot read', async () => {
@@ -2653,9 +2647,8 @@ test('it refuses a local directory outside git as the workspace of a spawn elsew
     workspace: { kind: 'path', path: plain },
   });
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({ code: 'bad_args', data: { phase: 'resolving' } });
 
-  expect(spawn).rejects.toMatchObject({ code: 'bad_args', data: { phase: 'resolving' } });
   expect(existsSync(join(daemon.directory, 'elsewhere'))).toBeFalse();
 });
 
@@ -2943,11 +2936,9 @@ test('it refuses a git source without a cwd whose root it cannot write after one
     workspace: { kind: 'git', url: ctx.upstream, ref: 'main' },
   });
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toBeInstanceOf(AtcError);
 
-  expect(spawn).rejects.toBeInstanceOf(AtcError);
-
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'transfer_failed',
     message: expect.toInclude('Permission denied'),
   });
@@ -2990,9 +2981,7 @@ test('it refuses a spawn without a cwd or a workspace as bad_args', async () => 
 
   const spawn = daemon.client.sendRequest('session.spawn', { target: 'local' });
 
-  await spawn.catch(() => null);
-
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'bad_args',
     message: 'session.spawn requires a cwd',
   });
@@ -3030,9 +3019,7 @@ test('it refuses a spawn without a cwd whose workspace is not a git source befor
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
-
-  expect(spawn).rejects.toMatchObject({
+  await expect(spawn).rejects.toMatchObject({
     code: 'bad_args',
     message: 'session.spawn requires a cwd',
   });
@@ -3223,9 +3210,7 @@ test('it refuses a git source on a local transport before it runs git, transferr
     workspace: { kind: 'git', url: `file://${ctx.upstream}`, ref: 'main' },
   });
 
-  await spawn.catch(() => null);
-
-  expect(spawn).rejects.toStrictEqual(
+  await expect(spawn).rejects.toStrictEqual(
     new AtcError(
       'invalid_git_url',
       "git transport 'file' is not allowed; the daemon fetches over https and ssh",
@@ -3269,9 +3254,7 @@ test('it refuses a path source whose origin is a local repository, in git, trans
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
-
-  expect(spawn).rejects.toStrictEqual(
+  await expect(spawn).rejects.toStrictEqual(
     new AtcError('clone_failed', "fatal: transport 'file' not allowed", { phase: 'cloning' }),
   );
 
@@ -3311,9 +3294,8 @@ test('it holds a probe to the configured transports whatever transports it carri
     gitTransports: ['file'],
   });
 
-  await probe.catch(() => null);
+  await expect(probe).rejects.toMatchObject({ code: 'invalid_git_url' });
 
-  expect(probe).rejects.toMatchObject({ code: 'invalid_git_url' });
   expect(box.calls).toStrictEqual([]);
 });
 
@@ -3350,9 +3332,8 @@ test('it holds a spawn to the configured transports whatever transports it carri
     workspace: { kind: 'git', url: `file://${ctx.upstream}`, ref: 'main' },
   });
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({ code: 'invalid_git_url' });
 
-  expect(spawn).rejects.toMatchObject({ code: 'invalid_git_url' });
   expect(box.calls).toStrictEqual([]);
 });
 
@@ -3393,9 +3374,8 @@ test('it refuses a git source that carries transports of its own as bad_args', a
     },
   });
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({ code: 'bad_args' });
 
-  expect(spawn).rejects.toMatchObject({ code: 'bad_args' });
   expect(box.calls).toStrictEqual([]);
 });
 
@@ -3434,9 +3414,7 @@ test('it holds git to the configured transports whatever the daemon environment 
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await spawn.catch(() => null);
-
-  expect(spawn).rejects.toStrictEqual(
+  await expect(spawn).rejects.toStrictEqual(
     new AtcError('clone_failed', "fatal: transport 'file' not allowed", { phase: 'cloning' }),
   );
 
@@ -3568,9 +3546,7 @@ test('it refuses a probe under an invalid transport list before any git runs', a
     target: 'box',
   });
 
-  await refused.catch(() => null);
-
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'git_transports_invalid',
     message:
       "workspaces.gitTransports in config.json is invalid, so the daemon runs no git: workspaces.gitTransports holds 'ext', which atc never allows because it runs a command or reads a descriptor on the daemon host; the daemon runs no git until it is fixed",
@@ -3622,9 +3598,7 @@ test('it refuses a git spawn under an invalid transport list before any git runs
     workspace: { kind: 'git', url: 'https://example.com/app.git', ref: 'main' },
   });
 
-  await refused.catch(() => null);
-
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'git_transports_invalid',
     message:
       "workspaces.gitTransports in config.json is invalid, so the daemon runs no git: workspaces.gitTransports holds 'ext', which atc never allows because it runs a command or reads a descriptor on the daemon host; the daemon runs no git until it is fixed",
@@ -3719,9 +3693,7 @@ test('it refuses a checkout spawn under an invalid transport list before any git
     workspace: { kind: 'path', path: ctx.work },
   });
 
-  await refused.catch(() => null);
-
-  expect(refused).rejects.toMatchObject({
+  await expect(refused).rejects.toMatchObject({
     code: 'git_transports_invalid',
     message:
       "workspaces.gitTransports in config.json is invalid, so the daemon runs no git: workspaces.gitTransports holds 'ext', which atc never allows because it runs a command or reads a descriptor on the daemon host; the daemon runs no git until it is fixed",
@@ -3858,9 +3830,8 @@ test.each([
     },
   });
 
-  await refused.catch(() => null);
+  await expect(refused).rejects.toMatchObject({ code: 'bad_args' });
 
-  expect(refused).rejects.toMatchObject({ code: 'bad_args' });
   expect(existsSync(join(daemon.directory, 'git-ran'))).toBeFalse();
   expect(box.calls).toStrictEqual([]);
 });
@@ -3912,8 +3883,7 @@ test.each([
     credentialRef: { kind: 'env', name: 'ATC_TEST_WORKSPACE_CRED' },
   });
 
-  await refused.catch(() => null);
+  await expect(refused).rejects.toMatchObject({ code: 'bad_args' });
 
-  expect(refused).rejects.toMatchObject({ code: 'bad_args' });
   expect(existsSync(join(daemon.directory, 'git-ran'))).toBeFalse();
 });

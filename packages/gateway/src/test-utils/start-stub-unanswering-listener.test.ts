@@ -32,12 +32,12 @@ test('it records what a connection sends, answers nothing, and keeps the connect
   expect(events).toStrictEqual([]);
 });
 
-test('it stops listening once stopped', () => {
+test('it stops listening once stopped', async () => {
   const listener = startStubUnansweringListener();
 
   listener.stop();
 
-  expect(
+  await expect(
     Bun.connect({ hostname: '127.0.0.1', port: listener.port, socket: { data() {} } }),
   ).rejects.toThrow();
 });
@@ -45,8 +45,8 @@ test('it stops listening once stopped', () => {
 test('it stops listening once the test finishes without a stop', () => {
   const listener = startStubUnansweringListener();
 
-  onTestFinished(() => {
-    expect(
+  onTestFinished(async () => {
+    await expect(
       Bun.connect({ hostname: '127.0.0.1', port: listener.port, socket: { data() {} } }),
     ).rejects.toThrow();
   });

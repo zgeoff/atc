@@ -106,9 +106,10 @@ test('it throws the daemon refusal of the hello with its code and data, and clos
 
   const opening = openDaemonConnection(ctx.target, { client: 'stu-watcher' });
 
-  expect(opening).rejects.toMatchObject({ code: 'protocol_mismatch', data: { daemonMajor: 8 } });
-
-  await Promise.allSettled([opening]);
+  await expect(opening).rejects.toMatchObject({
+    code: 'protocol_mismatch',
+    data: { daemonMajor: 8 },
+  });
 
   await waitUntil(() => {
     expect(ctx.daemon.openConnections).toBe(0);
@@ -120,7 +121,7 @@ test('it throws protocol_mismatch with no data when the daemon answers with a li
     hello: () => ({ line: '{"version":14,"id":1,"err":{"code":"protocol_mismatch"}}' }),
   });
 
-  expect(openDaemonConnection(ctx.target, { client: 'stu-watcher' })).rejects.toMatchObject({
+  await expect(openDaemonConnection(ctx.target, { client: 'stu-watcher' })).rejects.toMatchObject({
     code: 'protocol_mismatch',
     data: {},
   });
@@ -131,9 +132,7 @@ test('it throws timeout with the limit when the hello takes longer than timeoutM
 
   const opening = openDaemonConnection(ctx.target, { client: 'stu-watcher' }, { timeoutMs: 50 });
 
-  expect(opening).rejects.toMatchObject({ code: 'timeout', data: { timeoutMs: 50 } });
-
-  await Promise.allSettled([opening]);
+  await expect(opening).rejects.toMatchObject({ code: 'timeout', data: { timeoutMs: 50 } });
 
   await waitUntil(() => {
     expect(ctx.daemon.openConnections).toBe(0);
@@ -162,7 +161,7 @@ test('it rejects with the signal reason and leaves no open socket when the signa
 
   await settled;
 
-  expect(opening).rejects.toBe(reason);
+  await expect(opening).rejects.toBe(reason);
 
   await waitUntil(() => {
     expect(ctx.daemon.openConnections).toBe(0);
@@ -189,15 +188,28 @@ test('it closes the connection when the signal aborts after the hello', async ()
   });
 });
 
-test('it throws no_daemon with the path when nothing listens there', () => {
+test('it throws no_daemon with the path when nothing listens there', async () => {
   const opening = openDaemonConnection(
     { path: '/nonexistent/atc.sock' },
     { client: 'stu-watcher' },
   );
 
-  expect(opening).rejects.toMatchObject({
+  await expect(opening).rejects.toMatchObject({
     code: 'no_daemon',
     data: { tried: ['/nonexistent/atc.sock'] },
+  });
+});
+
+test('it throws no_daemon with the address when no network reaches the host', async () => {
+  // The kernel refuses a TCP connection to the broadcast address as an unreachable network.
+  const opening = openDaemonConnection(
+    { hostname: '255.255.255.255', port: 7333 },
+    { client: 'stu-watcher' },
+  );
+
+  await expect(opening).rejects.toMatchObject({
+    code: 'no_daemon',
+    data: { tried: ['255.255.255.255:7333'] },
   });
 });
 
@@ -207,9 +219,7 @@ test('it fails a call that needs a feature the daemon lacks, and sends nothing',
 
   const calling = connection.request('events.read', { from: 'start' });
 
-  expect(calling).rejects.toMatchObject({ code: 'feature_missing' });
-
-  await Promise.allSettled([calling]);
+  await expect(calling).rejects.toMatchObject({ code: 'feature_missing' });
 
   expect(ctx.daemon.requests.map((request) => request.method)).toStrictEqual(['daemon.hello']);
 });
@@ -236,12 +246,12 @@ test('it rejects a pending call with connection_lost, readOnly and keyed when th
 
   await settled;
 
-  expect(reading).rejects.toMatchObject({
+  await expect(reading).rejects.toMatchObject({
     code: 'connection_lost',
     data: { procedure: 'session.list', readOnly: true, keyed: false },
   });
 
-  expect(writing).rejects.toMatchObject({
+  await expect(writing).rejects.toMatchObject({
     code: 'connection_lost',
     data: { procedure: 'session.message', readOnly: false, keyed: true },
   });
@@ -267,7 +277,7 @@ test('it ends every events iterator and settles closed when the socket drops', a
     { done: true, value: undefined },
   ]);
 
-  expect(connection.closed).resolves.toBeUndefined();
+  await expect(connection.closed).resolves.toBeUndefined();
 });
 
 test('it ends every events iterator and rejects a pending call with connection_lost when the daemon ends the event stream', async () => {
@@ -302,7 +312,7 @@ test('it ends every events iterator and rejects a pending call with connection_l
     { done: true, value: undefined },
   ]);
 
-  expect(pending).rejects.toMatchObject({
+  await expect(pending).rejects.toMatchObject({
     code: 'connection_lost',
     message: 'the daemon ended the event subscription',
   });
@@ -340,7 +350,7 @@ test('it delivers the events before an error in the event stream, then rejects a
     { done: true, value: undefined },
   ]);
 
-  expect(pending).rejects.toMatchObject({
+  await expect(pending).rejects.toMatchObject({
     code: 'connection_lost',
     message: 'the event subscription failed: the event trail broke',
   });
@@ -373,9 +383,7 @@ test('it rejects a call on a closed connection with connection_lost and sends no
 
   const calling = connection.request('session.list', {});
 
-  expect(calling).rejects.toMatchObject({ code: 'connection_lost' });
-
-  await Promise.allSettled([calling]);
+  await expect(calling).rejects.toMatchObject({ code: 'connection_lost' });
 
   expect(ctx.daemon.requests.map((request) => request.method)).toStrictEqual(['daemon.hello']);
 });
@@ -395,8 +403,8 @@ test('it rejects pending calls at once when close is called, and a second close 
 
   await settled;
 
-  expect(pending).rejects.toMatchObject({ code: 'connection_lost' });
-  expect(connection.close()).resolves.toBeUndefined();
+  await expect(pending).rejects.toMatchObject({ code: 'connection_lost' });
+  await expect(connection.close()).resolves.toBeUndefined();
 });
 
 test('it opens one event subscription for every iterator and gives each the events from its start', async () => {
@@ -521,7 +529,7 @@ test('it ends one iterator with events_overflow when it falls 10000 events behin
 
   await draining;
 
-  expect(lagging.next()).rejects.toMatchObject({ code: 'events_overflow', data: {} });
+  await expect(lagging.next()).rejects.toMatchObject({ code: 'events_overflow', data: {} });
 
   ctx.daemon.emit({ ev: 'SessionRemoved', sessionID: 's_last' });
 
@@ -611,8 +619,8 @@ test('it ends the connection and rejects each pending call when a write would pa
 
   await connection.closed;
 
-  expect(oversized).rejects.toMatchObject({ code: 'connection_lost' });
-  expect(pending).rejects.toMatchObject({ code: 'connection_lost' });
+  await expect(oversized).rejects.toMatchObject({ code: 'connection_lost' });
+  await expect(pending).rejects.toMatchObject({ code: 'connection_lost' });
 });
 
 test('it delivers a message that is larger than one socket write', async () => {

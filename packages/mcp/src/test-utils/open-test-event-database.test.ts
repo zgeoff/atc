@@ -17,7 +17,7 @@ test('it opens the event tables beside the clients of the authorization server',
     'https://claude.ai/api/mcp/auth_callback',
   ]);
 
-  expect(
+  await expect(
     ctx.store.db.selectFrom('oauthClient').select(['clientId', 'name']).execute(),
   ).resolves.toStrictEqual([{ clientId: client.clientID, name: 'Claude' }]);
 });

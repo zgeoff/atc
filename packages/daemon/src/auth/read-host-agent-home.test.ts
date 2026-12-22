@@ -57,8 +57,8 @@ test('it runs the read on the session host', async () => {
   expect(runCommand).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ host: 'host-1' }));
 });
 
-test('it refuses a host that cannot resolve the agent home', () => {
-  expect(
+test('it refuses a host that cannot resolve the agent home', async () => {
+  await expect(
     readHostAgentHome(
       { runCommand: () => Promise.resolve({ exitCode: 1, stdout: '', stderr: 'no home\n' }) },
       toSessionID('host-1'),

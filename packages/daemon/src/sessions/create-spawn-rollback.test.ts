@@ -156,10 +156,9 @@ test('it rejects, keeps the session listed, and keeps the rollback unsettled whe
 
   ctx.rollback.failedSpawnExitWaitMs = 1;
 
-  expect(ctx.rollback.removeListedSpawn(toSessionID('s-stuck'), null)).rejects.toThrowWithMessage(
-    Error,
-    'session s-stuck did not exit after its kill',
-  );
+  await expect(
+    ctx.rollback.removeListedSpawn(toSessionID('s-stuck'), null),
+  ).rejects.toThrowWithMessage(Error, 'session s-stuck did not exit after its kill');
 
   ctx.rollback.rollingBack.delete(toSessionID('s-stuck'));
 
@@ -266,7 +265,7 @@ test('it throws that the effect remains when destroying the failed spawn host re
     destroyHost: () => Promise.reject(new Error('host unreachable')),
   });
 
-  expect(
+  await expect(
     ctx.rollback.destroyFailedSpawnHost(provider, toSessionID('s-own'), toSessionID('s-own'), null),
   ).rejects.toThrowWithMessage(
     EffectRemainsError,

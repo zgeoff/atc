@@ -121,8 +121,16 @@ test('it finds no headless capability once the failing reads the config holds ar
 
   const runner = stub.adapter.headless;
 
-  expect(firstRead).rejects.toThrowWithMessage(Error, 'adapter failed after the process started');
-  expect(secondRead).rejects.toThrowWithMessage(Error, 'adapter failed after the process started');
+  await expect(firstRead).rejects.toThrowWithMessage(
+    Error,
+    'adapter failed after the process started',
+  );
+
+  await expect(secondRead).rejects.toThrowWithMessage(
+    Error,
+    'adapter failed after the process started',
+  );
+
   expect(runner).toBeNull();
 });
 

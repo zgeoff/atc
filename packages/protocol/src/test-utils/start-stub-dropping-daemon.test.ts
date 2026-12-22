@@ -25,7 +25,7 @@ test('it answers the handshake with its build', async () => {
     client.stop();
   });
 
-  expect(client.sendHello('atc/test-build')).resolves.toStrictEqual({
+  await expect(client.sendHello('atc/test-build')).resolves.toStrictEqual({
     daemon: 'atc/dropping-build',
     daemonID: 'd-stub',
     features: [],
@@ -49,7 +49,9 @@ test('it drops the connection of the first request without answering it', async 
 
   await client.sendHello('atc/test-build');
 
-  expect(client.sendRequest('session.spawn', { idempotencyKey: 'k-1' })).rejects.toMatchObject({
+  await expect(
+    client.sendRequest('session.spawn', { idempotencyKey: 'k-1' }),
+  ).rejects.toMatchObject({
     code: 'internal',
     message: 'connection closed',
   });
@@ -135,13 +137,13 @@ test('it records the principal each request acts as', async () => {
   expect(daemon.principals).toStrictEqual(['web-panel', undefined]);
 });
 
-test('it stops listening when stopped', () => {
+test('it stops listening when stopped', async () => {
   const ctx = setupTest();
   const daemon = startStubDroppingDaemon(ctx.socketPath);
 
   daemon.stop();
 
-  expect(openDaemonClient(ctx.socketPath)).rejects.toThrow();
+  await expect(openDaemonClient(ctx.socketPath)).rejects.toThrow();
 });
 
 test('it counts each read it takes from a connection', async () => {

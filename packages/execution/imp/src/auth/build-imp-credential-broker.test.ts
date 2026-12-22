@@ -80,10 +80,10 @@ test('it reads each secret with its kind and rules', async () => {
   ]);
 });
 
-test('it rejects a grant read on a missing imp as not found, keeping impd code', () => {
+test('it rejects a grant read on a missing imp as not found, keeping impd code', async () => {
   const ctx = setupTest();
 
-  expect(ctx.broker.readGrants('atc-s1')).rejects.toMatchObject({
+  await expect(ctx.broker.readGrants('atc-s1')).rejects.toMatchObject({
     name: 'CredentialBrokerError',
     code: 'not_found',
     brokerCode: 'NOT_FOUND',
@@ -95,18 +95,18 @@ test('it rejects a create under a name impd holds as refused, keeping impd code'
 
   await ctx.broker.createHost('s1');
 
-  expect(ctx.broker.createHost('s1')).rejects.toMatchObject({
+  await expect(ctx.broker.createHost('s1')).rejects.toMatchObject({
     code: 'refused',
     brokerCode: 'CONFLICT',
   });
 });
 
-test('it rejects a version check impd never answered as unreachable', () => {
+test('it rejects a version check impd never answered as unreachable', async () => {
   const ctx = setupTest();
 
   ctx.port.setVersionFailures(1);
 
-  expect(ctx.broker.verifyVersion()).rejects.toMatchObject({
+  await expect(ctx.broker.verifyVersion()).rejects.toMatchObject({
     code: 'unreachable',
     brokerCode: 'UNREACHABLE',
   });
@@ -130,7 +130,9 @@ test('it rejects a grant removal impd forbids as forbidden', async () => {
 
   ctx.port.setGrantRemovalFailure('FORBIDDEN');
 
-  expect(ctx.broker.removeGrant('atc-s1', 'glm')).rejects.toMatchObject({ code: 'forbidden' });
+  await expect(ctx.broker.removeGrant('atc-s1', 'glm')).rejects.toMatchObject({
+    code: 'forbidden',
+  });
 });
 
 test('it rejects the version check of an outdated impd as too old after one system info call', async () => {
@@ -167,7 +169,7 @@ test('it refuses grant scopes on an impd without the grantScopes feature as too 
     destroyImp: (hostKey) => port.destroyImp(`atc-${hostKey}`),
   });
 
-  expect(broker.verifyGrantScopes()).rejects.toMatchObject({
+  await expect(broker.verifyGrantScopes()).rejects.toMatchObject({
     code: 'too_old',
     brokerCode: 'IMPD_OUTDATED',
     message: expect.stringContaining('grantScopes'),

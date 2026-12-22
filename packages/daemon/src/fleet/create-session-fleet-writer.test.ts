@@ -377,7 +377,9 @@ test('it logs nothing for a background fleet write refused as stale_epoch', asyn
   const written = await ctx.writer.tryWriteFleet(toSessionID('s-1'));
 
   expect(written).toBeFalse();
-  expect(ctx.writer.writeFleet()).rejects.toMatchObject({ code: 'stale_epoch' });
+
+  await expect(ctx.writer.writeFleet()).rejects.toMatchObject({ code: 'stale_epoch' });
+
   expect(ctx.lines).toStrictEqual([]);
 });
 

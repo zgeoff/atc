@@ -1,6 +1,7 @@
 import { formatError } from '@atc/core';
 import type { ExecutionProvider } from '@atc/plugin-api';
 import type { SessionID, WorkspaceCleanup } from '@atcx/contract';
+import { toSettledResult } from '@zgeoff/std';
 import type { SessionManager } from './create-session-manager';
 
 interface CheckedWorkspaceRemoval {
@@ -18,21 +19,27 @@ interface CheckedWorkspaceRemoval {
 export async function removeCheckedWorkspace(
   removal: CheckedWorkspaceRemoval,
 ): Promise<WorkspaceCleanup> {
-  const refusal = await removal.manager
-    .removeClaimedDir({
+  const result = await toSettledResult(
+    removal.manager.removeClaimedDir({
       provider: removal.provider,
       id: removal.id,
       hostKey: removal.hostKey,
       target: removal.target,
       directory: removal.path,
-    })
-    .then(
-      (removed) =>
-        removed ? null : "in use: a listed session's directory lies inside it, or it moved",
-      (error: unknown) => `removing it failed: ${formatError(error)}`,
-    );
+    }),
+  );
 
-  return refusal === null
-    ? { outcome: 'removed', path: removal.path, found: removal.found }
-    : { outcome: 'kept', path: removal.path, reasons: [refusal] };
+  if (result.status === 'rejected') {
+    const reason = `removing it failed: ${formatError(result.reason)}`;
+
+    return { outcome: 'kept', path: removal.path, reasons: [reason] };
+  }
+
+  if (!result.value) {
+    const reason = "in use: a listed session's directory lies inside it, or it moved";
+
+    return { outcome: 'kept', path: removal.path, reasons: [reason] };
+  }
+
+  return { outcome: 'removed', path: removal.path, found: removal.found };
 }

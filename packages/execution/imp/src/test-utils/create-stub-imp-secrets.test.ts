@@ -85,7 +85,7 @@ test('it lists the grants of an imp', async () => {
 test('it refuses to list the grants of an imp it does not hold', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.secrets.readGrants('atc-two')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(ctx.secrets.readGrants('atc-two')).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });
 
 test('it refuses a grant from an identity that cannot manage grants', async () => {
@@ -93,7 +93,7 @@ test('it refuses a grant from an identity that cannot manage grants', async () =
 
   ctx.secrets.setIdentity(buildMockImpIdentity({ scope: 'read', grantable: ['token-a'] }));
 
-  expect(ctx.secrets.createGrant('atc-one', 'token-a')).rejects.toMatchObject({
+  await expect(ctx.secrets.createGrant('atc-one', 'token-a')).rejects.toMatchObject({
     code: 'FORBIDDEN',
     data: { reason: 'scope' },
   });
@@ -104,7 +104,7 @@ test('it refuses a grant on an imp outside the identity patterns', async () => {
 
   await ctx.fleet.createImp({ name: 'other-one' });
 
-  expect(ctx.secrets.createGrant('other-one', 'token-a')).rejects.toMatchObject({
+  await expect(ctx.secrets.createGrant('other-one', 'token-a')).rejects.toMatchObject({
     code: 'FORBIDDEN',
     data: { reason: 'imp_out_of_scope' },
   });
@@ -115,7 +115,7 @@ test('it refuses a grant of a secret the identity cannot grant', async () => {
 
   ctx.secrets.createSecret('token-b', 'static', [{ ...ctx.rule, host: 'b.example.test' }]);
 
-  expect(ctx.secrets.createGrant('atc-one', 'token-b')).rejects.toMatchObject({
+  await expect(ctx.secrets.createGrant('atc-one', 'token-b')).rejects.toMatchObject({
     code: 'FORBIDDEN',
     data: { reason: 'not_grantable' },
   });
@@ -124,7 +124,7 @@ test('it refuses a grant of a secret the identity cannot grant', async () => {
 test('it refuses a grant on an imp it does not hold', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.secrets.createGrant('atc-two', 'token-a')).rejects.toMatchObject({
+  await expect(ctx.secrets.createGrant('atc-two', 'token-a')).rejects.toMatchObject({
     code: 'NOT_FOUND',
   });
 });
@@ -134,7 +134,7 @@ test('it refuses a grant of a secret it does not hold', async () => {
 
   ctx.secrets.setIdentity(buildMockImpIdentity({ imps: null, grantable: ['missing'] }));
 
-  expect(ctx.secrets.createGrant('atc-one', 'missing')).rejects.toMatchObject({
+  await expect(ctx.secrets.createGrant('atc-one', 'missing')).rejects.toMatchObject({
     code: 'NOT_FOUND',
     data: { kind: 'secret', name: 'missing' },
   });
@@ -148,7 +148,7 @@ test('it refuses a grant that covers a host another grant of the imp covers', as
 
   await ctx.secrets.createGrant('atc-one', 'token-a');
 
-  expect(ctx.secrets.createGrant('atc-one', 'token-b')).rejects.toMatchObject({
+  await expect(ctx.secrets.createGrant('atc-one', 'token-b')).rejects.toMatchObject({
     code: 'CONFLICT',
     data: { kind: 'grant', name: 'atc-one/token-a' },
   });
@@ -170,7 +170,7 @@ test('it fails every revoke with the code it is given', async () => {
 
   ctx.secrets.setGrantRemovalFailure('UNREACHABLE');
 
-  expect(ctx.secrets.removeGrant('atc-one', 'token-a')).rejects.toMatchObject({
+  await expect(ctx.secrets.removeGrant('atc-one', 'token-a')).rejects.toMatchObject({
     code: 'UNREACHABLE',
   });
 });

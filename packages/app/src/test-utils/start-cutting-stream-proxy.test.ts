@@ -51,5 +51,5 @@ test('it cuts the first event stream after its first message and forwards the ne
     ctx.proxy.streamRequests,
   ]).toStrictEqual([': \n\nid: a\ndata: 1\n\n', ctx.messages, [null, 'a']]);
 
-  expect(reader?.read()).rejects.toThrow();
+  await expect(reader?.read()).rejects.toThrow();
 });

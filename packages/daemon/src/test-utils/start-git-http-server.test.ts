@@ -240,8 +240,8 @@ test('it answers a held request once the callback resolves', async () => {
 test('it stops serving once the test finishes without a stop', () => {
   const server = startGitHTTPServer(import.meta.dir, {});
 
-  onTestFinished(() => {
-    expect(fetch(server.url)).rejects.toThrow();
+  onTestFinished(async () => {
+    await expect(fetch(server.url)).rejects.toThrow();
   });
 });
 
@@ -250,5 +250,5 @@ test('it stops serving once stopped', async () => {
 
   await server.stop();
 
-  expect(fetch(server.url)).rejects.toThrow();
+  await expect(fetch(server.url)).rejects.toThrow();
 });

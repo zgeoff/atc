@@ -179,7 +179,7 @@ test('it rejects and leaves no socket when no App Server comes to listen', async
     { bin, planTerminal: (remote, thread) => ({ bin, args: [remote, thread] }) },
   );
 
-  expect(started).rejects.toMatchObject({ code: -1 });
+  await expect(started).rejects.toMatchObject({ code: -1 });
 
   await waitFor(() => {
     expect(existsSync(join(ctx.bridgeDir, 'codex.sock'))).toBe(false);
@@ -302,7 +302,7 @@ test('it leaves alone a process whose pid the system gave out again', async () =
   expect(other.signalCode).toBeNull();
 });
 
-test('it kills a server that ignores the stop signal once the stop grace ends', () => {
+test('it kills a server that ignores the stop signal once the stop grace ends', async () => {
   const ctx = setupTest();
 
   const bin = writeStubProgram(
@@ -329,7 +329,7 @@ test('it kills a server that ignores the stop signal once the stop grace ends', 
     },
   );
 
-  expect(started).rejects.toMatchObject({ code: -1 });
+  await expect(started).rejects.toMatchObject({ code: -1 });
 
   const pid = Number(readFileSync(join(ctx.directory, 'pid'), 'utf8').trim());
 

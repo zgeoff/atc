@@ -328,9 +328,7 @@ test.each(['pending', 'needs_login'] as const)(
       target: 'box',
     });
 
-    await Promise.allSettled([spawn]);
-
-    expect(spawn).rejects.toMatchObject({
+    await expect(spawn).rejects.toMatchObject({
       code: 'auth_signin_needed',
       message: `agent 'codex' signs in through codex-chatgpt, whose sign-in in the broker is ${status}; sign Codex in again and give the broker the new refresh token for codex-chatgpt; run impz secret add codex-chatgpt --kind oauth ... --replace`,
     });
@@ -689,7 +687,7 @@ test('it refuses local trust for an existing folder', async () => {
   mkdirSync(join(ctx.directory, 'existing'));
   writeFileSync(ctx.claudeConfig, '{"projects":{}}');
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.spawn', {
       trustClonedWorkspace: true,
       cwd: join(ctx.directory, 'existing'),
@@ -863,7 +861,7 @@ test('it refuses a local launch whose harness fails to start after the trust wri
 
   writeFileSync(ctx.claudeConfig, '{"projects":{}}');
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.spawn', {
       trustClonedWorkspace: true,
       cwd: join(ctx.directory, 'clone'),
@@ -1011,7 +1009,7 @@ test('it refuses a local launch whose trust write fails', async () => {
 
   writeFileSync(ctx.claudeConfig, '{"projects":');
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.spawn', {
       trustClonedWorkspace: true,
       cwd: join(ctx.directory, 'clone'),
@@ -1133,7 +1131,7 @@ test('it refuses local trust for a gateway', async () => {
 
   writeFileSync(ctx.claudeConfig, '{"projects":{}}');
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.spawn', {
       trustClonedWorkspace: true,
       cwd: join(ctx.directory, 'clone'),

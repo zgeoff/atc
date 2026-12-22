@@ -83,7 +83,7 @@ test('it refuses impd 2.1.0 as outdated, naming both versions', async () => {
 
   const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
 
-  expect(port.verifyVersion()).rejects.toMatchObject({
+  await expect(port.verifyVersion()).rejects.toMatchObject({
     code: 'IMPD_OUTDATED',
     message: 'impd 2.1.0 is older than 2.2.0, the oldest impd this atc supports',
     data: { version: '2.1.0', minimum: '2.2.0' },
@@ -95,7 +95,7 @@ test('it refuses an impd whose version does not parse as outdated', async () => 
 
   const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
 
-  expect(port.verifyVersion()).rejects.toMatchObject({
+  await expect(port.verifyVersion()).rejects.toMatchObject({
     code: 'IMPD_OUTDATED',
     message:
       "impd reports version 'nightly', which atc cannot compare with 2.2.0, the oldest impd this atc supports",
@@ -120,7 +120,7 @@ test('it refuses the guest scratch folder of an impd that declares none as outda
 
   const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
 
-  expect(port.readGuestScratchDir()).rejects.toMatchObject({
+  await expect(port.readGuestScratchDir()).rejects.toMatchObject({
     code: 'IMPD_OUTDATED',
     message:
       "impd 2.5.0 declares no guest scratch folder; upgrade impd, or set the target's guestDir",
@@ -179,20 +179,12 @@ test('it refuses an outdated impd again within 30 seconds from its one call to i
     clock: stub,
   });
 
-  const first = await port.verifyVersion().then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(port.verifyVersion()).rejects.toMatchObject({ code: 'IMPD_OUTDATED' });
 
   stub.advance(29_999);
 
-  const second = await port.verifyVersion().then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(port.verifyVersion()).rejects.toMatchObject({ code: 'IMPD_OUTDATED' });
 
-  expect(first).toMatchObject({ code: 'IMPD_OUTDATED' });
-  expect(second).toMatchObject({ code: 'IMPD_OUTDATED' });
   expect(ctx.calls().map((call) => call.procedure)).toStrictEqual(['system/info']);
 });
 
@@ -233,14 +225,10 @@ test('it calls impd for the version again after impd refused the read before', a
     { times: 1 },
   );
 
-  const refused = await port.verifyVersion().then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(port.verifyVersion()).rejects.toMatchObject({ code: 'UNAVAILABLE' });
 
   await port.verifyVersion();
 
-  expect(refused).toMatchObject({ code: 'UNAVAILABLE' });
   expect(ctx.calls()).toHaveLength(2);
 });
 
@@ -299,8 +287,9 @@ test('it refuses a reverse forward as unauthorized without reaching impd when th
 
   const forward = port.openReverseForward('imp-a', '/tmp/atc/report.sock', () => {});
 
-  expect(forward.listening).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
-  expect(forward.ended).resolves.toMatchObject({ kind: 'failed', code: 'UNAUTHORIZED' });
+  await expect(forward.listening).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(forward.ended).resolves.toMatchObject({ kind: 'failed', code: 'UNAUTHORIZED' });
+
   expect(ctx.sockets.authorizations).toStrictEqual([]);
 });
 
@@ -415,7 +404,7 @@ test('it ends a reverse forward as closed with the code when impd closes its tun
 
   control.close(4001, 'tunnel gone');
 
-  expect(forward.ended).resolves.toStrictEqual({
+  await expect(forward.ended).resolves.toStrictEqual({
     kind: 'closed',
     code: 4001,
     reason: 'tunnel gone',
@@ -445,7 +434,7 @@ test('it ends a reverse forward as closed once its path to impd stays silent for
   proxy.stall();
   clock.advance(30_000);
 
-  expect(forward.ended).resolves.toStrictEqual({
+  await expect(forward.ended).resolves.toStrictEqual({
     kind: 'closed',
     code: 1006,
     reason: '',
@@ -474,7 +463,7 @@ test('it refuses a read-only file with impd’s code when the imp’s agent is t
 
   const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
 
-  expect(port.writeReadOnlyFile('imp-a', 'atc/records/s1.json', '{}')).rejects.toMatchObject({
+  await expect(port.writeReadOnlyFile('imp-a', 'atc/records/s1.json', '{}')).rejects.toMatchObject({
     code: 'AGENT_OUTDATED',
   });
 });
@@ -549,7 +538,7 @@ test('it rejects a command as unauthorized without reaching impd when the token 
 
   const port = createImpClientPort({ url: ctx.sockets.url, readToken: () => readImpToken(file) });
 
-  expect(port.runCommand('imp-a', { argv: ['true'] })).rejects.toMatchObject({
+  await expect(port.runCommand('imp-a', { argv: ['true'] })).rejects.toMatchObject({
     code: 'UNAUTHORIZED',
   });
 
@@ -567,7 +556,7 @@ test('it rejects a command whose start impd refuses with the refusal', async () 
 
   const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
 
-  expect(port.runCommand('imp-a', { argv: ['true'] })).rejects.toMatchObject({
+  await expect(port.runCommand('imp-a', { argv: ['true'] })).rejects.toMatchObject({
     code: 'PRECONDITION_FAILED',
   });
 });
@@ -961,7 +950,7 @@ test('it refuses grant scopes from an impd without the grantScopes feature, nami
 
   const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
 
-  expect(port.verifyGrantScopes()).rejects.toMatchObject({
+  await expect(port.verifyGrantScopes()).rejects.toMatchObject({
     code: 'IMPD_OUTDATED',
     message: expect.stringContaining('lacks the grantScopes feature'),
     data: { feature: 'grantScopes' },
@@ -1020,7 +1009,7 @@ test('it rejects a revoke on an imp impd does not hold', async () => {
 
   const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
 
-  expect(port.removeGrant('atc-s1', 'glm')).rejects.toMatchObject({
+  await expect(port.removeGrant('atc-s1', 'glm')).rejects.toMatchObject({
     code: 'NOT_FOUND',
     data: { kind: 'imp', name: 'atc-s1' },
   });
@@ -1046,7 +1035,7 @@ test('it rejects a revoke impd forbids with its reason', async () => {
 
   const port = createImpClientPort({ url: ctx.impd.url, readToken: () => token.secret });
 
-  expect(port.removeGrant('atc-s1', 'glm')).rejects.toMatchObject({
+  await expect(port.removeGrant('atc-s1', 'glm')).rejects.toMatchObject({
     code: 'FORBIDDEN',
     data: { reason: 'not_grantable' },
   });
@@ -1101,7 +1090,8 @@ test("it refuses a sleep as leased while another holder's lease stands, and keep
 
   const imp = await port.readImp('atc-s4');
 
-  expect(suspend).rejects.toMatchObject({ code: 'LEASED' });
+  await expect(suspend).rejects.toMatchObject({ code: 'LEASED' });
+
   expect(imp?.state).toBe('running');
 });
 
@@ -1355,7 +1345,7 @@ test('it ends a session connection as closed once its path to impd stays silent 
   connection.resize(120, 40);
   clock.advance(30_000);
 
-  expect(connection.outcome).resolves.toStrictEqual({
+  await expect(connection.outcome).resolves.toStrictEqual({
     kind: 'closed',
     reason: 'code 1006',
     closeCode: 1006,
@@ -1584,5 +1574,5 @@ test('it ends a read of an imp that impd has not answered once its signal aborts
 
   aborted.abort();
 
-  expect(read).rejects.toThrow();
+  await expect(read).rejects.toThrow();
 });

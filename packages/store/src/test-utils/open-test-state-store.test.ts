@@ -58,5 +58,5 @@ test('it keeps the rows of a database that already exists', async () => {
 
   registerTestCleanup(() => second.stop());
 
-  expect(second.loadFleet()).resolves.toStrictEqual([entry]);
+  await expect(second.loadFleet()).resolves.toStrictEqual([entry]);
 });

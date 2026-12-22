@@ -52,7 +52,7 @@ test('it refuses to create an imp whose name is taken', async () => {
 
   await ctx.fleet.createImp({ name: 'imp-a' });
 
-  expect(ctx.fleet.createImp({ name: 'imp-a' })).rejects.toMatchObject({ code: 'CONFLICT' });
+  await expect(ctx.fleet.createImp({ name: 'imp-a' })).rejects.toMatchObject({ code: 'CONFLICT' });
 });
 
 test('it reads null for an imp it does not hold', async () => {
@@ -130,7 +130,7 @@ test('it refuses to put a leased imp to sleep and names its leases', async () =>
     .getImp('imp-a')
     .leases.set('own', { principal: 'atc-daemon', label: 'atc-d1', until: ctx.now + 1 });
 
-  expect(ctx.fleet.suspendImp('imp-a')).rejects.toMatchObject({
+  await expect(ctx.fleet.suspendImp('imp-a')).rejects.toMatchObject({
     code: 'LEASED',
     data: { otherCount: 0 },
   });
@@ -156,10 +156,10 @@ test('it puts a leased imp to sleep when forced, and drops its leases', async ()
   });
 });
 
-test('it refuses to put an imp it does not hold to sleep', () => {
+test('it refuses to put an imp it does not hold to sleep', async () => {
   const ctx = setupTest();
 
-  expect(ctx.fleet.suspendImp('imp-a')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(ctx.fleet.suspendImp('imp-a')).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });
 
 test('it boots an imp cold with a new boot and the cause, newest first', async () => {
@@ -198,10 +198,10 @@ test('it removes a destroyed imp', async () => {
   expect(ctx.fleet.collectImpNames()).toStrictEqual([]);
 });
 
-test('it refuses to destroy an imp it does not hold', () => {
+test('it refuses to destroy an imp it does not hold', async () => {
   const ctx = setupTest();
 
-  expect(ctx.fleet.destroyImp('imp-a')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(ctx.fleet.destroyImp('imp-a')).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });
 
 test('it fails every destroy with the code it is given and keeps the imp', async () => {

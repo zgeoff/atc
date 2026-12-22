@@ -201,7 +201,7 @@ export function buildFleetContract<
                   ? params['option'] !== undefined && params['label'] !== undefined
                   : params['option'] === undefined,
               {
-                message: "session.choose takes an option with its label, or key 'escape', not both",
+                error: "session.choose takes an option with its label, or key 'escape', not both",
               },
             ),
         )
@@ -257,7 +257,7 @@ export function buildFleetContract<
               idempotencyKey: IDEMPOTENCY_KEY,
             })
             .refine((params: Params) => params['text'] !== '', {
-              message: 'session.message requires text',
+              error: 'session.message requires text',
             }),
         )
         .output(MESSAGE_ANSWER_SCHEMA),
@@ -310,7 +310,7 @@ export function buildFleetContract<
               waitMs: PARAMS['message.get'].shape.waitMs,
             })
             .refine((params: Params) => params['message'] !== '', {
-              message: 'message.get requires a message',
+              error: 'message.get requires a message',
             }),
         )
         .output(MESSAGE_VIEW_SCHEMA),
@@ -321,7 +321,7 @@ export function buildFleetContract<
           z
             .object({ ...daemon, note: PARAMS['note.get'].shape.note })
             .refine((params: Params) => params['note'] !== '', {
-              message: 'note.get requires a note',
+              error: 'note.get requires a note',
             }),
         )
         .output(NOTE_VIEW_SCHEMA),
@@ -332,7 +332,7 @@ export function buildFleetContract<
           z
             .object({ ...daemon, answer: PARAMS['answer.get'].shape.answer })
             .refine((params: Params) => params['answer'] !== '', {
-              message: 'answer.get requires an answer',
+              error: 'answer.get requires an answer',
             }),
         )
         .output(ANSWER_VIEW_SCHEMA),

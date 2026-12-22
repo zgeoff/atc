@@ -25,7 +25,7 @@ test('it starts a daemon that answers a handshake on the socket in the home', as
 
   const client = await daemon.openClient();
 
-  expect(client.sendHello('atc/test')).resolves.toContainKey('daemonID');
+  await expect(client.sendHello('atc/test')).resolves.toContainKey('daemonID');
 });
 
 test('it runs the daemon as the user it is given', async () => {
@@ -123,12 +123,10 @@ test('it reports the daemon stderr when a request rejects with an internal error
     throw new Error('the answer check broke');
   };
 
-  const rejection = await client.sendHello('atc/test').then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(rejection).toMatchObject({ code: 'internal', message: 'Error: the answer check broke' });
+  await expect(client.sendHello('atc/test')).rejects.toMatchObject({
+    code: 'internal',
+    message: 'Error: the answer check broke',
+  });
 
   expect(writeReport).toHaveBeenCalledExactlyOnceWith(
     `the daemon answered an internal error; its stderr:\n${daemon.readStderr()}`,
@@ -148,7 +146,7 @@ test('it rejects a client with the daemon stderr when the daemon exits before it
 
   await daemon.subprocess.exited;
 
-  expect(opening).rejects.toThrowWithMessage(
+  await expect(opening).rejects.toThrowWithMessage(
     Error,
     /^the daemon exited \(1\) before it listened:\n.*--listen and --token-file go together/su,
   );
@@ -165,7 +163,7 @@ test('it rejects a client at once with the daemon stderr when the daemon exited 
 
   await daemon.subprocess.exited;
 
-  expect(daemon.openClient()).rejects.toThrowWithMessage(
+  await expect(daemon.openClient()).rejects.toThrowWithMessage(
     Error,
     /^the daemon exited \(1\) before it listened:\n.*--listen and --token-file go together/su,
   );
@@ -249,7 +247,7 @@ test('it opens a client on the socket under the state directory when the config 
 
   const client = await daemon.openClient();
 
-  expect(client.sendHello('atc/test')).resolves.toContainKey('daemonID');
+  await expect(client.sendHello('atc/test')).resolves.toContainKey('daemonID');
 });
 
 test('it removes a variable the config sets to undefined from the environment of the daemon', async () => {
@@ -476,7 +474,7 @@ test('it refuses to restart a stopped daemon', async () => {
 
   await daemon.stop();
 
-  expect(daemon.restart('SIGTERM')).rejects.toThrowWithMessage(
+  await expect(daemon.restart('SIGTERM')).rejects.toThrowWithMessage(
     Error,
     'a stopped daemon process cannot restart',
   );

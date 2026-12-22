@@ -74,7 +74,7 @@ test('it refuses a worktree path outside git', async () => {
 
   mkdirSync(plain);
 
-  expect(
+  await expect(
     checkSessionScope(
       {
         provider: ctx.provider,
@@ -103,7 +103,7 @@ test('it refuses a directory inside a worktree that is not its top level', async
 
   mkdirSync(inner);
 
-  expect(
+  await expect(
     checkSessionScope(
       {
         provider: ctx.provider,
@@ -169,7 +169,7 @@ test('it records a branch that only the origin remote holds', async () => {
 test('it refuses a branch the repository lacks', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     checkSessionScope(
       {
         provider: ctx.provider,
@@ -194,7 +194,7 @@ test('it refuses a branch the repository lacks', async () => {
 test('it refuses a branch name git does not take', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     checkSessionScope(
       {
         provider: ctx.provider,
@@ -303,7 +303,7 @@ test('it refuses a pull request whose base is another repository', async () => {
     }),
   }).path;
 
-  expect(
+  await expect(
     checkSessionScope(
       {
         provider: ctx.provider,
@@ -330,7 +330,7 @@ test('it refuses a pull request gh cannot find', async () => {
     }),
   }).path;
 
-  expect(
+  await expect(
     checkSessionScope(
       {
         provider: ctx.provider,
@@ -351,7 +351,7 @@ test('it refuses a pull request gh cannot find', async () => {
 test("it refuses a pull request without a repo when the session's origin is not on GitHub", async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     checkSessionScope(
       {
         provider: ctx.provider,
@@ -372,7 +372,7 @@ test("it refuses a pull request without a repo when the session's origin is not 
 test('it refuses a pull request when gh is not installed', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     checkSessionScope(
       {
         provider: ctx.provider,

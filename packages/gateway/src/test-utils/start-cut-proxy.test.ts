@@ -57,7 +57,8 @@ test('it closes the connection in place of the answer to a cut request that reac
 
   await closed.promise;
 
-  expect(reply).rejects.toMatchObject({ code: 'internal' });
+  await expect(reply).rejects.toMatchObject({ code: 'internal' });
+
   expect(ctx.seen).toStrictEqual(['session.spawn']);
   expect(proxy.countRequests()).toBe(1);
 });
@@ -199,7 +200,8 @@ test('it forwards the answer once its cuts are spent', async () => {
 
   const answer = await fresh.sendRequest('session.spawn');
 
-  expect(cutReply).rejects.toMatchObject({ code: 'internal' });
+  await expect(cutReply).rejects.toMatchObject({ code: 'internal' });
+
   expect(answer).toStrictEqual({ method: 'session.spawn' });
 });
 
@@ -266,7 +268,8 @@ test('it closes the connection in place of forwarding a cut request in drop mode
 
   await closed.promise;
 
-  expect(reply).rejects.toMatchObject({ code: 'internal' });
+  await expect(reply).rejects.toMatchObject({ code: 'internal' });
+
   expect(ctx.seen).toStrictEqual(['daemon.ping']);
   expect(proxy.countRequests()).toBe(1);
 });
@@ -279,14 +282,14 @@ test('it stops listening once the test finishes without a stop', () => {
     mode: 'close',
   });
 
-  onTestFinished(() => {
-    expect(
+  onTestFinished(async () => {
+    await expect(
       Bun.connect({ hostname: '127.0.0.1', port: proxy.port, socket: { data() {} } }),
     ).rejects.toThrow();
   });
 });
 
-test('it stops listening once stopped', () => {
+test('it stops listening once stopped', async () => {
   const proxy = startCutProxy({
     target: { hostname: '127.0.0.1', port: 1 },
     method: 'session.list',
@@ -296,7 +299,7 @@ test('it stops listening once stopped', () => {
 
   proxy.stop();
 
-  expect(
+  await expect(
     Bun.connect({ hostname: '127.0.0.1', port: proxy.port, socket: { data() {} } }),
   ).rejects.toThrow();
 });

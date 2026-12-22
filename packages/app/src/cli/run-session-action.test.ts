@@ -444,7 +444,8 @@ test('it gives a session spawned without atc access no atc MCP server and closes
     client.stop();
   });
 
-  expect(client.sendHello(ctx.daemon.build, { session })).rejects.toThrow();
+  await expect(client.sendHello(ctx.daemon.build, { session })).rejects.toThrow();
+
   expect(existsSync(join(directory, 'mcp.json'))).toBe(false);
 
   const [request] = ctx.port.sessionRequests;
@@ -801,7 +802,7 @@ test('it refuses a spawn from a session with atc access that resumes an agent se
 
   await client.sendHello(ctx.daemon.build, {});
 
-  expect(
+  await expect(
     client.sendRequest('session.spawn', {
       cwd: ctx.daemon.directory,
       cols: 80,
@@ -830,7 +831,7 @@ test('it refuses a spawn from a session with atc access that resumes the latest 
 
   await client.sendHello(ctx.daemon.build, {});
 
-  expect(
+  await expect(
     client.sendRequest('session.spawn', {
       cwd: ctx.daemon.directory,
       cols: 80,
@@ -973,7 +974,7 @@ test('it refuses a spawn from a session with atc access that names a workspace s
 test('it refuses atc access on a target that runs the agent on the daemon machine', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     ctx.daemon.client.sendRequest('session.spawn', {
       cwd: ctx.daemon.directory,
       cols: 80,
@@ -995,7 +996,7 @@ test('it refuses atc access to a sub-session that shares a host whose session la
 
   const parent = String(getRecord(parentSpawn, 'session')['id']);
 
-  expect(
+  await expect(
     ctx.daemon.client.sendRequest('session.spawn', {
       cwd: ctx.daemon.directory,
       cols: 80,
@@ -1150,12 +1151,12 @@ test('it refuses the command for a session on another machine as unsupported', a
 
   const id = String(getRecord(spawned, 'session')['id']);
 
-  expect(daemon.client.sendRequest('session.resumeCommand', { session: id })).rejects.toMatchObject(
-    {
-      code: 'unsupported',
-      message: `session '${id}' runs on target 'box', so it cannot resume outside atc on this machine`,
-    },
-  );
+  await expect(
+    daemon.client.sendRequest('session.resumeCommand', { session: id }),
+  ).rejects.toMatchObject({
+    code: 'unsupported',
+    message: `session '${id}' runs on target 'box', so it cannot resume outside atc on this machine`,
+  });
 });
 
 test('it refuses the command for an agent that builds none as unsupported', async () => {
@@ -1174,12 +1175,12 @@ test('it refuses the command for an agent that builds none as unsupported', asyn
 
   const id = String(getRecord(spawned, 'session')['id']);
 
-  expect(daemon.client.sendRequest('session.resumeCommand', { session: id })).rejects.toMatchObject(
-    {
-      code: 'unsupported',
-      message: `agent 'claude' of session '${id}' cannot resume outside atc`,
-    },
-  );
+  await expect(
+    daemon.client.sendRequest('session.resumeCommand', { session: id }),
+  ).rejects.toMatchObject({
+    code: 'unsupported',
+    message: `agent 'claude' of session '${id}' cannot resume outside atc`,
+  });
 });
 
 test('it answers a session id the daemon does not hold as no such session', async () => {
@@ -1192,7 +1193,7 @@ test('it answers a session id the daemon does not hold as no such session', asyn
     }),
   });
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.resumeCommand', { session: 'nonexistent' }),
   ).rejects.toMatchObject({ code: 'no_such_session', message: "no session 'nonexistent'" });
 });
@@ -1242,7 +1243,7 @@ test('it refuses a remote Claude spawn when the host has no atc and the daemon h
     rows: 24,
   });
 
-  expect(spawned).rejects.toMatchObject({
+  await expect(spawned).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { provider: 'imp', agent: 'claude', problem: 'no_guest_atc' },
   });
@@ -1503,15 +1504,14 @@ test('it starts a remote Claude session only once its mod is in the host, so a s
   await write.entered;
 
   // a harness start that skips the wait takes a few milliseconds, so it lands well inside a write held for 500 ms
-  const startedDuringWrite = await waitFor(
-    () => {
-      expect(ctx.port.sessionRequests).not.toBeEmpty();
-    },
-    { timeoutMs: 500 },
-  ).then(
-    () => true,
-    () => false,
-  );
+  await expect(
+    waitFor(
+      () => {
+        expect(ctx.port.sessionRequests).not.toBeEmpty();
+      },
+      { timeoutMs: 500 },
+    ),
+  ).rejects.toThrow();
 
   write.stop();
 
@@ -1533,8 +1533,6 @@ test('it starts a remote Claude session only once its mod is in the host, so a s
     },
     { timeoutMs: 2000 },
   );
-
-  expect(startedDuringWrite).toBeFalse();
 });
 
 test("it takes a remote session's hook reports from a socket that serves that session alone", async () => {
@@ -1771,7 +1769,7 @@ test('it refuses a remote spawn whose agent is not signed in on the host, before
     rows: 24,
   });
 
-  expect(spawned).rejects.toMatchObject({
+  await expect(spawned).rejects.toMatchObject({
     code: 'auth_not_configured',
     data: { agent: 'claude', target: 'box' },
   });
@@ -1823,7 +1821,7 @@ test('it destroys the host of its own that a remote spawn readied when its agent
 
   const listed = await daemon.client.sendRequest('session.list');
 
-  expect(spawned).rejects.toMatchObject({ code: 'auth_not_configured' });
+  await expect(spawned).rejects.toMatchObject({ code: 'auth_not_configured' });
 
   expect(ctx.port.calls.filter((call) => call.startsWith('imps.create'))).toStrictEqual([
     expect.toStartWith('imps.create '),
@@ -1869,7 +1867,7 @@ test('it answers outcome_unknown for a spawn whose agent is not signed in on a h
 
   ctx.port.setDestroyFailure('INTERNAL_SERVER_ERROR');
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.spawn', {
       cwd: daemon.directory,
       cols: 80,
@@ -1921,7 +1919,7 @@ test('it keeps the key of a spawn whose agent is not signed in on a host it cann
 
   const retried = daemon.client.sendRequest('session.spawn', params);
 
-  expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
+  await expect(retried).rejects.toMatchObject({ code: 'outcome_unknown' });
 
   expect(ctx.port.calls.filter((call) => call.startsWith('imps.create'))).toStrictEqual([
     expect.toStartWith('imps.create '),
@@ -2043,7 +2041,7 @@ test('it refuses a remote Claude spawn when the atc the target names is missing 
     rows: 24,
   });
 
-  expect(spawned).rejects.toMatchObject({
+  await expect(spawned).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { provider: 'imp', problem: 'no_guest_atc' },
   });
@@ -2086,7 +2084,7 @@ test('it refuses a remote spawn of an agent that never runs remotely, without bl
     }),
   });
 
-  expect(
+  await expect(
     daemon.client.sendRequest('session.spawn', {
       cwd: daemon.directory,
       cols: 80,

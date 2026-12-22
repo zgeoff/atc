@@ -15,23 +15,23 @@ function setupTest() {
   return { env };
 }
 
-test('it refuses a process that with-test-home.sh did not start', () => {
-  expect(runLocalDaemon({})).rejects.toThrow(/with-test-home\.sh/u);
+test('it refuses a process that with-test-home.sh did not start', async () => {
+  await expect(runLocalDaemon({})).rejects.toThrow(/with-test-home\.sh/u);
 });
 
-test('it refuses a run that has no digest of the local client', () => {
+test('it refuses a run that has no digest of the local client', async () => {
   const ctx = setupTest();
 
-  expect(runLocalDaemon(ctx.env)).rejects.toThrowWithMessage(
+  await expect(runLocalDaemon(ctx.env)).rejects.toThrowWithMessage(
     Error,
     `${localDigestEnv} is unset: \`bun verify up\` sets it`,
   );
 });
 
-test('it refuses a run whose digest is empty', () => {
+test('it refuses a run whose digest is empty', async () => {
   const ctx = setupTest();
 
-  expect(runLocalDaemon({ ...ctx.env, [localDigestEnv]: '' })).rejects.toThrow(
+  await expect(runLocalDaemon({ ...ctx.env, [localDigestEnv]: '' })).rejects.toThrow(
     `${localDigestEnv} is unset`,
   );
 });

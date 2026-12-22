@@ -251,7 +251,7 @@ test('it refuses a headless spawn of an agent with no headless capability', asyn
     null,
   );
 
-  expect(spawned).rejects.toMatchObject({
+  await expect(spawned).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { problem: 'agent_not_headless' },
   });
@@ -293,7 +293,7 @@ test.each([
     null,
   );
 
-  expect(spawned).rejects.toMatchObject({
+  await expect(spawned).rejects.toMatchObject({
     code: 'unsupported_operation',
     data: { problem: 'target_not_headless' },
   });
@@ -524,7 +524,7 @@ test('it refuses a spawn under a parent the access does not reach as an unknown 
     buildTargetAccessFromGrants([]),
   );
 
-  expect(spawned).rejects.toMatchObject({ code: 'no_such_session' });
+  await expect(spawned).rejects.toMatchObject({ code: 'no_such_session' });
 });
 
 test('it resolves a spawn that names no target to the default target', async () => {
@@ -938,9 +938,8 @@ test('it refuses a git spawn with a credentialRef the config does not list befor
     null,
   );
 
-  await spawned.catch(() => null);
+  await expect(spawned).rejects.toMatchObject({ code: 'bad_args' });
 
-  expect(spawned).rejects.toMatchObject({ code: 'bad_args' });
   expect(existsSync(join(ctx.directory, 'git-ran'))).toBeFalse();
 });
 
@@ -977,9 +976,8 @@ test('it refuses a spawn to a target the config does not hold and starts no sess
     null,
   );
 
-  await spawn.catch(() => null);
+  await expect(spawn).rejects.toMatchObject({ code: 'unknown_target', data: { target: 'nope' } });
 
-  expect(spawn).rejects.toMatchObject({ code: 'unknown_target', data: { target: 'nope' } });
   expect(ctx.manager.collectDescriptors()).toStrictEqual([]);
   expect(provider.harnesses).toStrictEqual([]);
 });

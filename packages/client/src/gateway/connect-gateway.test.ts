@@ -182,9 +182,7 @@ test.each(['bad_args', 'protocol_mismatch', 'too_many_streams'])(
     const atc = connectGateway({ url: stub.url, token: 't' });
     const opened = atc.events.stream({});
 
-    expect(opened).rejects.toMatchObject({ code });
-
-    await opened.catch(() => {});
+    await expect(opened).rejects.toMatchObject({ code });
 
     expect(stub.requests).toHaveLength(1);
   },
@@ -202,12 +200,10 @@ test('it never retries a stream the gateway refused with HTTP 401', async () => 
   const atc = connectGateway({ url: stub.url, token: 't' });
   const opened = atc.events.stream({});
 
-  expect(opened).rejects.toMatchObject({
+  await expect(opened).rejects.toMatchObject({
     code: 'UNAUTHORIZED',
     cause: { response: { status: 401 } },
   });
-
-  await opened.catch(() => {});
 
   expect(stub.requests).toHaveLength(1);
 });
@@ -226,12 +222,10 @@ test.each([
   const atc = connectGateway({ url: stub.url, token: 't' });
   const opened = atc.events.stream({});
 
-  expect(opened).rejects.toMatchObject({
+  await expect(opened).rejects.toMatchObject({
     code: row.code,
     cause: { response: { status: row.status } },
   });
-
-  await opened.catch(() => {});
 
   expect(stub.requests).toHaveLength(1);
 });
@@ -246,9 +240,7 @@ test('it never retries a call, so a failed spawn surfaces at once', async () => 
   const atc = connectGateway({ url: stub.url, token: 't' });
   const spawned = atc.session.spawn({ cwd: '/work', idempotencyKey: 'k' });
 
-  expect(spawned).rejects.toMatchObject({ code: 'daemon_unavailable' });
-
-  await spawned.catch(() => {});
+  await expect(spawned).rejects.toMatchObject({ code: 'daemon_unavailable' });
 
   expect(stub.requests).toHaveLength(1);
 });

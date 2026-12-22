@@ -66,7 +66,7 @@ test('it refuses a request with the code, message and data the caller gives', as
     client.stop();
   });
 
-  expect(client.sendRequest('session.scope.add', { session: 's-5' })).rejects.toMatchObject({
+  await expect(client.sendRequest('session.scope.add', { session: 's-5' })).rejects.toMatchObject({
     code: 'scope_invalid',
     message: 'the scope does not read',
     data: { entry: 2 },
@@ -84,7 +84,7 @@ test('it ends the connection in place of an answer when the caller says close', 
     client.stop();
   });
 
-  expect(client.sendRequest('daemon.ping')).rejects.toMatchObject({
+  await expect(client.sendRequest('daemon.ping')).rejects.toMatchObject({
     code: 'internal',
     message: 'connection closed',
   });
@@ -150,11 +150,11 @@ test('it answers on the TCP port it bound when given a TCP address', async () =>
   expect(pong).toStrictEqual({});
 });
 
-test('it stops listening when stopped', () => {
+test('it stops listening when stopped', async () => {
   const ctx = setupTest();
   const daemon = startStubPeerDaemon(ctx.socketPath, { answer: () => ({ ok: {} }) });
 
   daemon.stop();
 
-  expect(openDaemonClient(ctx.socketPath)).rejects.toThrow();
+  await expect(openDaemonClient(ctx.socketPath)).rejects.toThrow();
 });

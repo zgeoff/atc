@@ -62,7 +62,7 @@ test('it closes a TCP connection whose token a SIGHUP reload removed', async () 
 
   await closed.promise;
 
-  expect(tcp.sendRequest('session.list')).rejects.toMatchObject({ code: 'internal' });
+  await expect(tcp.sendRequest('session.list')).rejects.toMatchObject({ code: 'internal' });
 });
 
 test('it accepts a TCP handshake with a token a SIGHUP reload kept', async () => {

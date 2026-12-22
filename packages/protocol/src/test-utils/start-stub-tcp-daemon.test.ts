@@ -87,21 +87,21 @@ test('it counts each read it takes from a connection', async () => {
   });
 });
 
-test('it stops listening once stopped', () => {
+test('it stops listening once stopped', async () => {
   const daemon = startStubTCPDaemon();
 
   daemon.stop();
 
   const connecting = openDaemonClient({ hostname: '127.0.0.1', port: daemon.port });
 
-  expect(connecting).rejects.toMatchObject({ code: 'ECONNREFUSED' });
+  await expect(connecting).rejects.toMatchObject({ code: 'ECONNREFUSED' });
 });
 
 test('it stops listening once the test finishes without a stop', () => {
   const daemon = startStubTCPDaemon();
 
-  onTestFinished(() => {
-    expect(
+  onTestFinished(async () => {
+    await expect(
       Bun.connect({ hostname: '127.0.0.1', port: daemon.port, socket: { data() {} } }),
     ).rejects.toThrow();
   });
