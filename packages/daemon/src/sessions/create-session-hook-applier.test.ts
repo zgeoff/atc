@@ -316,3 +316,69 @@ test('it saves that the first report was taken before it checks who holds the id
 
   expect(ctx.rowUpdates).toContainEqual({ id: session.id, update: { logReportTaken: true } });
 });
+
+test("it takes the log of a principal's session from the report that says a conversation began", async () => {
+  const session = buildMockSession({
+    id: toSessionID('local-codex'),
+    agent: 'codex',
+    spawnerPrincipal: 'service:ledger',
+  });
+
+  const ctx = await setupTest({
+    sessions: [session],
+    remote: false,
+    hooks: {
+      UserPromptSubmit: [{ kind: 'working', agentSessionID: toAgentSessionID('a-first') }],
+      SessionStart: [
+        { kind: 'started', agentSessionID: toAgentSessionID('a-first'), isNewConversation: true },
+      ],
+    },
+  });
+
+  ctx.applier.applyHook({ atcId: session.id, event: 'UserPromptSubmit', payload: {} });
+  ctx.applier.applyHook({ atcId: session.id, event: 'SessionStart', payload: {} });
+
+  await waitFor(() => {
+    expect(session.logAgentSessionID).toBe(toAgentSessionID('a-first'));
+  });
+});
+
+test("it takes no log for a principal's session whose first report names an older conversation", async () => {
+  const session = buildMockSession({
+    id: toSessionID('local-codex'),
+    agent: 'codex',
+    spawnerPrincipal: 'service:ledger',
+  });
+
+  const ctx = await setupTest({
+    sessions: [session],
+    remote: false,
+    hooks: { SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('a-old') }] },
+  });
+
+  ctx.applier.applyHook({ atcId: session.id, event: 'SessionStart', payload: {} });
+
+  expect(session.logReportTaken).toBeTrue();
+  expect(ctx.logs).toContainEqual(expect.stringContaining('which it did not start'));
+  expect(session.logAgentSessionID).toBeUndefined();
+  expect(ctx.rowUpdates).toContainEqual({ id: session.id, update: { logReportTaken: true } });
+});
+
+test("it takes no log for a principal's headless session whose turn resumed a conversation", async () => {
+  const session = buildMockSession({
+    id: toSessionID('headless-claude'),
+    mode: 'headless',
+    spawnerPrincipal: 'service:ledger',
+  });
+
+  const ctx = await setupTest({ sessions: [session], remote: false, hooks: {} });
+
+  ctx.applier.takeReportedLogSession(session.id, {
+    agentSessionID: toAgentSessionID('a-old'),
+    origin: 'existing',
+  });
+
+  expect(session.logReportTaken).toBeTrue();
+  expect(ctx.logs).toContainEqual(expect.stringContaining('which it did not start'));
+  expect(session.logAgentSessionID).toBeUndefined();
+});

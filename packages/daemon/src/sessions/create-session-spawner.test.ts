@@ -1395,3 +1395,40 @@ test.each([
     await expect(spawned).rejects.toMatchObject(refusal);
   },
 );
+
+test("it binds no log when a session with atc access has its spawn resume the owner's conversation", async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+  const adapter = buildStubHarnessAdapter({ takesSessionID: true });
+
+  const ctx = await setupTest({
+    adapters: [adapter],
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  ctx.registry.sessions.push(
+    buildMockSession({
+      id: toSessionID('s-owner'),
+      agentSessionID: toAgentSessionID('a-owner'),
+      logAgentSessionID: toAgentSessionID('a-owner'),
+    }),
+    buildMockSession({
+      id: toSessionID('s-holder'),
+      atcAccess: ['spawn', 'transcript'],
+      agentSessionID: toAgentSessionID('a-owner'),
+      logAgentSessionID: toAgentSessionID('a-holder'),
+    }),
+  );
+
+  const session = await ctx.spawner.spawn({
+    cwd: ctx.directory,
+    name: 'work',
+    prompt: '',
+    cols: 120,
+    rows: 40,
+    spawner: toSessionID('s-holder'),
+    resume: toAgentSessionID('a-owner'),
+  });
+
+  expect(session.agentSessionID).toBe(toAgentSessionID('a-owner'));
+  expect(session.logAgentSessionID).toBeUndefined();
+});

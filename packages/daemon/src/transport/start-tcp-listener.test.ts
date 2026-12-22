@@ -312,13 +312,106 @@ test('it refuses a principal a resume of an agent session that its own session m
   await expect(resumed).rejects.toMatchObject({ code: 'unauthorized' });
 });
 
-test('it gives a principal no full log of a conversation picked in the agent itself', async () => {
+test.each([
+  ['in the picker it starts in', true],
+  ['after a plain start', false],
+])(
+  'it gives a principal no full log of a conversation the agent picks up %s',
+  async (_label, resume) => {
+    const daemon = await startTestDaemon({
+      options: (paths) => ({
+        adapter: buildMockAgentAdapter({
+          logFiles: buildTestLogSpec(join(paths.directory, 'agent-home')),
+          planHookEvents: () => ({
+            events: [{ kind: 'started', agentSessionID: toAgentSessionID('a-1') }],
+          }),
+        }),
+        defaultTarget: 'local',
+        principals: new Map([['ledger', ['local']]]),
+      }),
+    });
+
+    const folder = join(daemon.directory, 'agent-home', 'projects', 'p1');
+    const line = JSON.stringify({ text: 'the totals' });
+
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'a-1.jsonl'), `${line}\n`);
+
+    const spawned = await daemon.client.sendRequest(
+      'session.spawn',
+      { cwd: daemon.directory, resume },
+      'ledger',
+    );
+
+    const id = String(getRecord(spawned, 'session')['id']);
+
+    await daemon.sendHookLines({ atcId: id, event: 'SessionStart', payload: {} });
+
+    await waitFor(async () => {
+      const read = await daemon.client.sendRequest('session.get', { session: id });
+
+      expect(read).toMatchObject({ session: { agentSessionID: 'a-1' } });
+    });
+
+    const read = await daemon.client.sendRequest(
+      'session.readFull',
+      { session: id, limit: 50 },
+      'ledger',
+    );
+
+    expect(read).toMatchObject({ rows: [] });
+  },
+);
+
+test('it gives a principal no full log of a picked conversation that the agent copies into the launch id', async () => {
+  const launched: string[] = [];
+
+  const daemon = await startTestDaemon({
+    options: (paths) => ({
+      adapter: buildMockAgentAdapter({
+        takesSessionID: true,
+        logFiles: buildTestLogSpec(join(paths.directory, 'agent-home')),
+        planSpawn: (options) => {
+          launched.push(String(options.launchSessionID));
+
+          return { bin: 'sleep', args: ['30'] };
+        },
+      }),
+      defaultTarget: 'local',
+      principals: new Map([['ledger', ['local']]]),
+    }),
+  });
+
+  const spawned = await daemon.client.sendRequest(
+    'session.spawn',
+    { cwd: daemon.directory, resume: true },
+    'ledger',
+  );
+
+  const folder = join(daemon.directory, 'agent-home', 'projects', 'p1');
+  const line = JSON.stringify({ text: 'the totals' });
+
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, `${launched[0]}.jsonl`), `${line}\n`);
+
+  const read = await daemon.client.sendRequest(
+    'session.readFull',
+    { session: getRecord(spawned, 'session')['id'], limit: 50 },
+    'ledger',
+  );
+
+  expect(read).toMatchObject({ rows: [] });
+});
+
+test('it gives a principal the full log of a conversation the agent began', async () => {
   const daemon = await startTestDaemon({
     options: (paths) => ({
       adapter: buildMockAgentAdapter({
         logFiles: buildTestLogSpec(join(paths.directory, 'agent-home')),
         planHookEvents: () => ({
-          events: [{ kind: 'started', agentSessionID: toAgentSessionID('a-1') }],
+          events: [
+            { kind: 'started', agentSessionID: toAgentSessionID('a-1'), isNewConversation: true },
+          ],
         }),
       }),
       defaultTarget: 'local',
@@ -334,7 +427,7 @@ test('it gives a principal no full log of a conversation picked in the agent its
 
   const spawned = await daemon.client.sendRequest(
     'session.spawn',
-    { cwd: daemon.directory, resume: true },
+    { cwd: daemon.directory },
     'ledger',
   );
 
@@ -343,18 +436,14 @@ test('it gives a principal no full log of a conversation picked in the agent its
   await daemon.sendHookLines({ atcId: id, event: 'SessionStart', payload: {} });
 
   await waitFor(async () => {
-    const read = await daemon.client.sendRequest('session.get', { session: id });
+    const read = await daemon.client.sendRequest(
+      'session.readFull',
+      { session: id, limit: 50 },
+      'ledger',
+    );
 
-    expect(read).toMatchObject({ session: { agentSessionID: 'a-1' } });
+    expect(read).toMatchObject({ rows: [{ blocks: [{ text: 'the totals' }] }] });
   });
-
-  const read = await daemon.client.sendRequest(
-    'session.readFull',
-    { session: id, limit: 50 },
-    'ledger',
-  );
-
-  expect(read).toMatchObject({ rows: [] });
 });
 
 test('it lets a principal resume the agent session atc started for it, and read its full log', async () => {

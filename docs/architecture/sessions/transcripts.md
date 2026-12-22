@@ -36,9 +36,15 @@ headless turn stream. The daemon records that it received the first report and s
 record before checking live sessions and stored fleet records for another session with the same ID.
 Check for a competing binding again after the store responds so two sessions on the same daemon
 cannot claim the same ID. Leave the session unbound if another session holds the ID or the lookup
-fails. When a named principal opens the agent's own resume picker, the daemon leaves the session
-unbound, because the picker offers every conversation on the host. The daemon restores the saved
-summary path, log identity and whether it received the first report.
+fails. The daemon restores the saved summary path, log identity and whether it received the first
+report.
+
+A bound log goes to every named principal and every session with atc access that the session
+descends from. When there is one, the daemon binds a conversation only if it began empty in the
+session, or if all of them already read its log through another session on the target. An agent can
+resume or fork any conversation on its host, so the one a session is on proves nothing about who may
+read it. The adapter passes on whether the agent began the conversation, and the daemon treats a
+report that doesn't say so as an older one.
 
 ## Log discovery on the execution host
 

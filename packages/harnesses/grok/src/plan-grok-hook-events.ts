@@ -17,6 +17,7 @@ import type { GrokHook } from './grok-hooks';
 
 const GROK_HOOK_PAYLOAD_SCHEMA = z.object({
   sessionId: buildOptionalString(),
+  source: buildOptionalString(),
   cwd: buildOptionalString(),
   promptId: buildOptionalString(),
   subagentType: buildOptionalString(),
@@ -110,7 +111,11 @@ function buildGrokEvent(options: BuildGrokEventOptions): AdapterEvent {
     options.payload.promptId !== options.state.latestPromptID;
 
   return match(options.hook)
-    .with('SessionStart', (): AdapterEvent => ({ ...named, kind: 'started' }))
+    .with('SessionStart', (): AdapterEvent => ({
+      ...named,
+      kind: 'started',
+      ...(options.payload.source === 'new' ? { isNewConversation: true as const } : {}),
+    }))
     .with('UserPromptSubmit', () => buildWorkingEvent(named, options.payload.prompt))
     .with('Notification', () => buildNotificationEvent(base, options.payload))
     .with('Stop', () =>

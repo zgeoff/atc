@@ -172,7 +172,12 @@ export interface SessionManager extends Pick<SessionCallbacks, SessionEventName>
   // no process on it was lost without an exit.
   readonly sleepHeadlessHost: (session: Session) => Promise<void>;
 
-  readonly updateAgentSession: (id: SessionID, agentSessionID: AgentSessionID) => void;
+  // A turn that resumed no conversation reports one that began in it.
+  readonly updateAgentSession: (
+    id: SessionID,
+    agentSessionID: AgentSessionID,
+    origin: 'new' | 'existing',
+  ) => void;
 
   readonly updateScope: (
     id: SessionID,
@@ -546,8 +551,8 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
       updateHeadlessLifecycle({ registry, fleet, callbacks, harnesses }, id, changes);
     },
 
-    updateAgentSession: (id, agentSessionID) => {
-      hooks.takeReportedLogSession(id, agentSessionID);
+    updateAgentSession: (id, agentSessionID, origin) => {
+      hooks.takeReportedLogSession(id, { agentSessionID, origin });
 
       updateSessionAgentSession({ registry, fleet, callbacks }, id, agentSessionID);
     },

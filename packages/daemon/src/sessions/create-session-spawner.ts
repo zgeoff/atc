@@ -10,6 +10,7 @@ import { AtcError } from '@atcx/contract/light';
 import { ignoreRejection, pick } from '@zgeoff/std';
 import type { AuthSetup } from '../auth/create-auth-setup';
 import { findHostRepo } from '../auth/find-host-repo';
+import { isLogBindable } from '../auth/is-log-bindable';
 import { isSameHostRepo } from '../auth/is-same-host-repo';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
 import { buildHarnessEnv } from './build-harness-env';
@@ -253,6 +254,17 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
     // launched or resumed. Any other agent gets its log session from its first hook report.
     const launchedID = typeof spawn.resume === 'string' ? spawn.resume : spawn.launchSessionID;
     const logSessionID = adapter.takesSessionID === true ? (launchedID ?? undefined) : undefined;
+
+    // A picker launch copies the picked conversation into the launch id, so only a plain start
+    // begins an empty one.
+    const isLogBound =
+      logSessionID !== undefined &&
+      isLogBindable(
+        registry.sessions,
+        { ...spawn, targetIdentity: spawn.execution.identity },
+        { agentSessionID: logSessionID, isNew: spawn.resume === false },
+      );
+
     const binding = harnesses.mintBridgeBinding(id, target, spawn.execution.identity, hostKey);
     let initialMsg = spawn.prompt;
 
@@ -296,13 +308,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
           state: 'working',
           lastMsg: initialMsg,
           ...(openedID === undefined ? {} : { agentSessionID: openedID }),
-          ...(logSessionID === undefined ? {} : { logAgentSessionID: logSessionID }),
-
-          // The agent's own picker offers every conversation on the host, so a principal's pick
-          // gives it no full log. With the report marked as taken, no hook binds one.
-          ...(spawn.resume === true && spawn.spawnerPrincipal !== null
-            ? { logReportTaken: true as const }
-            : {}),
+          ...(isLogBound ? { logAgentSessionID: logSessionID } : {}),
           agent: spawn.agent,
           pinned: false,
           lastAttachedAt: callbacks.getClock().now(),

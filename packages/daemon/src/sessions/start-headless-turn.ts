@@ -92,6 +92,8 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     { kind: 'started', number: options.number, prompt: options.prompt },
   );
 
+  const resumed = session.agentSessionID;
+  const origin = resumed === undefined ? 'new' : 'existing';
   let turnProcess: ProcessHandle | null = null;
   let isClosed = false;
   let isQuiet = false;
@@ -224,7 +226,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
           readTotals = undefined;
         }
 
-        options.manager.updateAgentSession(options.sessionID, started.agentSessionID);
+        options.manager.updateAgentSession(options.sessionID, started.agentSessionID, origin);
       })
       .with({ kind: 'output' }, (output) => {
         options.manager.onOutput(session, output.text);
@@ -246,7 +248,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   const fields: Omit<TurnRequest, 'directory'> = {
     cwd: session.cwd,
     prompt: options.prompt,
-    ...(session.agentSessionID === undefined ? {} : { resume: session.agentSessionID }),
+    ...(resumed === undefined ? {} : { resume: resumed }),
     ...(session.model === undefined ? {} : { model: session.model }),
     ...(session.effort === undefined ? {} : { effort: session.effort }),
     ...(session.pluginDirs === undefined ? {} : { pluginDirs: session.pluginDirs }),
