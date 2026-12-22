@@ -199,6 +199,10 @@ export async function restoreFleet(params: RestoreFleetParams): Promise<RestoreF
   const hasHeadlessTurnStarted = (session: Session) =>
     markedAtQueue.has(session) && session.pty === null && !manager.isUnrestored(session.id);
 
+  // The owner can stop a session while it waits for its terminal.
+  const canStart = (session: Session) =>
+    session.desired === 'run' && !hasHeadlessTurnStarted(session);
+
   const attached = new Set<SessionID>();
   const startTimes = new Map<SessionID, number>();
   const boots = new Map<SessionID, BootWatch>();
@@ -322,7 +326,7 @@ export async function restoreFleet(params: RestoreFleetParams): Promise<RestoreF
         id: session.id,
         cols,
         rows,
-        canProceed: () => !isStopped() && isEligible(session) && !hasHeadlessTurnStarted(session),
+        canProceed: () => !isStopped() && isEligible(session) && canStart(session),
       });
     } catch (error) {
       failed = true;
@@ -377,7 +381,7 @@ export async function restoreFleet(params: RestoreFleetParams): Promise<RestoreF
       }
 
       const tried =
-        !isEligible(session) || hasHeadlessTurnStarted(session)
+        !isEligible(session) || !canStart(session)
           ? 'skipped'
           : await tryAdoptQueued(session, canRetry, isEligible);
 

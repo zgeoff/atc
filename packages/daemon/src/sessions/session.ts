@@ -106,6 +106,12 @@ export interface Session {
   // missing isn't ended.
   ended?: true;
 
+  // Set when the agent crashed right after a restore started it. The next restore leaves it down.
+  crashed?: true;
+
+  // When a restore started the session's running agent; unset for any other start.
+  restoredAtMs?: number;
+
   // The session whose host the harness runs on: its own id, or its
   // parent's when the parent runs on the same target, so one host serves a
   // top-level session and the sub-sessions beside it.

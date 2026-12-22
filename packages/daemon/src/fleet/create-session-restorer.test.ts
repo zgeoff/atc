@@ -623,3 +623,25 @@ test('it binds a session to a changed identity and resets its message to the res
   expect(session.lastMsg).toBe('waiting to restore');
   expect(ctx.callbacks.onEvent).toHaveBeenCalledExactlyOnceWith('state', session);
 });
+
+test('it lists an entry that crashed right after a restore as crashed, with no terminal queued', () => {
+  const ctx = setupTest({
+    adapters: [buildMockAgentAdapter()],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: buildStubMemoryProvider(),
+      }),
+    ],
+  });
+
+  const session = ctx.restorer.restore(
+    buildMockFleetEntry({ sessionID: toSessionID('s-loop'), exited: true, crashed: true }),
+  );
+
+  expect(session).toMatchObject({ state: 'exited', lastMsg: 'crashed right after a restore' });
+  expect(session.crashed).toBeTrue();
+  expect(ctx.restorer.isUnrestored(session.id)).toBeFalse();
+});

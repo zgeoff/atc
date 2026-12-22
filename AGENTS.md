@@ -231,9 +231,10 @@ State lives in `~/.local/state/atc/`. See the [architecture overview](docs/archi
 for its stores.
 
 - `status.json` stays a plain file, because a script can read it without speaking the protocol.
-- When a session dies without the owner asking, rewrite nothing in the fleet, so a crash leaves a
-  restorable fleet. See [Session recovery](docs/architecture/sessions/recovery.md#the-saved-fleet)
-  for the rules for each rewrite.
+- When a session crashes, rewrite nothing in the fleet, so the next restore tries it again. A
+  session that crashes right after a restore is saved as crashed and stays down. See
+  [Session recovery](docs/architecture/sessions/recovery.md#the-saved-fleet) for the rules for each
+  rewrite.
 
 ## Banned words
 

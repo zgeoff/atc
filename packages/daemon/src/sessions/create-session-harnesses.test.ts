@@ -1,22 +1,27 @@
 import { expect, mock, test } from 'bun:test';
+import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { toSessionID } from '@atcx/contract';
 import { createBackgroundWork } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
 import { buildMockSession } from '../test-utils/build-mock-session';
 import { buildStubLog } from '../test-utils/build-stub-log';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { createSessionHarnesses } from './create-session-harnesses';
 import { createSessionRegistry } from './create-session-registry';
+import type { Session } from './session';
 
 function setupTest(activeTurns: readonly string[] = []) {
   const provider = buildStubMemoryProvider();
   const recorder = buildStubLog();
+  const clock = buildStubClock(1000);
 
   const callbacks = {
     onOutput: mock<() => void>(),
     onEvent: mock<() => void>(),
     onProcessEnded: mock<() => void>(),
     log: recorder.log,
+    getClock: () => clock,
     background: createBackgroundWork({
       onError: (error) => {
         recorder.log(String(error));
@@ -43,7 +48,40 @@ function setupTest(activeTurns: readonly string[] = []) {
     hasActiveTurn: (id) => activeTurns.includes(id),
   });
 
-  return { provider, registry, fleet, killer, callbacks, harnesses, lines: recorder.lines };
+  // Starts an agent for the session and hands back the stand-in that ends it.
+  const start = (session: Session) => {
+    session.pty = provider.spawnHarness({
+      session: session.id,
+      host: session.hostKey,
+      bin: 'claude',
+      args: [],
+      cwd: '/work',
+      env: {},
+      cols: 80,
+      rows: 24,
+    });
+
+    registry.sessions.push(session);
+    harnesses.attachHarness(session, session.pty, false);
+
+    const harness = provider.harnesses.at(-1);
+
+    invariant(harness);
+
+    return harness;
+  };
+
+  return {
+    clock,
+    provider,
+    registry,
+    fleet,
+    killer,
+    callbacks,
+    harnesses,
+    start,
+    lines: recorder.lines,
+  };
 }
 
 test('it mints each bridge binding at a fresh epoch with the fields given', () => {
@@ -156,7 +194,7 @@ test('it passes the output of an attached harness to the output callback', () =>
   expect(ctx.callbacks.onOutput).toHaveBeenCalledExactlyOnceWith(session, 'hello');
 });
 
-test('it marks a session exited and reports its process ended when its harness exits', () => {
+test('it saves a session whose agent quit as soon as it exits', () => {
   const ctx = setupTest();
 
   const session = buildMockSession({
@@ -185,7 +223,60 @@ test('it marks a session exited and reports its process ended when its harness e
   expect(session.lastMsg).toBe('process exited');
   expect(session.pty).toBeNull();
   expect(ctx.callbacks.onProcessEnded).toHaveBeenCalledExactlyOnceWith(session);
+  expect(ctx.fleet.tryWriteFleet).toHaveBeenCalledExactlyOnceWith(session.id);
+});
+
+test('it saves nothing for a session whose agent crashed long after its start', () => {
+  const ctx = setupTest();
+  const session = buildMockSession({ state: 'working', restoredAtMs: 1000 });
+  const harness = ctx.start(session);
+
+  ctx.clock.advance(60_000);
+  harness.emitExit({ exitCode: 1 });
+  ctx.clock.advance(1000);
+
+  expect(session.state).toBe('exited');
+  expect(session.crashed).toBeUndefined();
   expect(ctx.fleet.tryWriteFleet).not.toHaveBeenCalled();
+});
+
+test('it saves a session as crashed when its agent crashes right after a restore', () => {
+  const ctx = setupTest();
+  const session = buildMockSession({ state: 'working', restoredAtMs: 1000 });
+  const harness = ctx.start(session);
+
+  harness.emitExit({ exitCode: 1 });
+  ctx.clock.advance(1000);
+
+  expect(session).toMatchObject({ crashed: true, lastMsg: 'crashed right after a restore' });
+  expect(ctx.fleet.tryWriteFleet).toHaveBeenCalledExactlyOnceWith(session.id);
+});
+
+test('it saves no crash for an agent that ends as the daemon stops', () => {
+  const ctx = setupTest();
+  const session = buildMockSession({ state: 'working', restoredAtMs: 1000 });
+  const harness = ctx.start(session);
+
+  harness.emitExit({ exitCode: 143 });
+  ctx.harnesses.stopCrashChecks();
+  ctx.clock.advance(1000);
+
+  expect(session.crashed).toBeUndefined();
+  expect(ctx.fleet.tryWriteFleet).not.toHaveBeenCalled();
+});
+
+test('it saves no crash for a session the owner stopped right after it', () => {
+  const ctx = setupTest();
+  const session = buildMockSession({ state: 'working', restoredAtMs: 1000 });
+  const harness = ctx.start(session);
+
+  harness.emitExit({ exitCode: 1 });
+
+  session.desired = 'stop';
+
+  ctx.clock.advance(1000);
+
+  expect(session.crashed).toBeUndefined();
 });
 
 test('it marks a session asleep and suspended and writes the fleet without reporting its process ended when its host sleeps', () => {

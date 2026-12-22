@@ -1117,3 +1117,84 @@ test('it keeps the adapter pin of a session whose brokered harness refuses to st
 
   expect(ctx.registry.findSessionAdapter(session)?.takesMessages).toBe(true);
 });
+
+test('it starts nothing for a crashed session the owner stops while its revive readies the host', async () => {
+  const ready = Promise.withResolvers<void>();
+  const provider = buildStubMemoryProvider({ prepareHost: () => ready.promise });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  ctx.registry.replaceAdapters([buildStubHarnessAdapter()]);
+
+  const session = buildMockSession({
+    id: toSessionID('s-crashed'),
+    cwd: ctx.directory,
+    agentSessionID: toAgentSessionID('c-crashed'),
+  });
+
+  ctx.registry.sessions.push(session);
+
+  const adopting = ctx.adopter.adoptTerminal(session.id, 80, 24);
+
+  await waitFor(() => {
+    expect(provider.prepared).toHaveLength(1);
+  });
+
+  const outcome = await ctx.kill(session.id);
+
+  ready.resolve();
+
+  const adopted = await adopting;
+
+  expect(outcome).toBe('stopped');
+  expect(adopted).toBeNull();
+  expect(provider.harnesses).toStrictEqual([]);
+  expect(session).toMatchObject({ state: 'exited', desired: 'stop', lastMsg: 'killed' });
+});
+
+test('it puts the host back to sleep when the owner stops a sleeping session while it wakes', async () => {
+  const ready = Promise.withResolvers<void>();
+
+  const provider = buildStubMemoryProvider({
+    remote: true,
+    capabilities: { suspend: true },
+    guest: { directory: '/guest/atc', atc: null },
+    prepareHost: () => ready.promise,
+  });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'box', identity: 'memory:test', provider })],
+  });
+
+  ctx.registry.replaceAdapters([buildStubHarnessAdapter()]);
+
+  const session = buildMockSession({
+    id: toSessionID('s-asleep'),
+    agentSessionID: toAgentSessionID('c-asleep'),
+    target: 'box',
+    targetIdentity: 'memory:test',
+    desired: 'sleep',
+    suspended: true,
+    vm: 'asleep',
+  });
+
+  ctx.registry.sessions.push(session);
+
+  const adopting = ctx.adopter.adoptTerminal(session.id, 80, 24);
+
+  await waitFor(() => {
+    expect(provider.prepared).toHaveLength(1);
+  });
+
+  const outcome = await ctx.kill(session.id);
+
+  ready.resolve();
+
+  await adopting;
+
+  expect(outcome).toBe('stopped');
+  expect(provider.harnesses).toStrictEqual([]);
+  expect(provider.suspended).toStrictEqual(['s-asleep']);
+});

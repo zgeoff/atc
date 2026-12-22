@@ -35,6 +35,8 @@ interface SessionAdopterDeps {
   readonly harnesses: Pick<
     SessionHarnesses,
     | 'attachHarness'
+    | 'isHostIdle'
+    | 'trySuspendIdleHost'
     | 'mintBridgeBinding'
     | 'updateLaunchRevision'
     | 'waitForAuthStart'
@@ -55,6 +57,7 @@ interface SessionAdopterDeps {
     | 'onRelay'
     | 'log'
     | 'now'
+    | 'getClock'
     | 'getReporterSocketPath'
     | 'findRecords'
     | 'startMessageBridge'
@@ -81,6 +84,9 @@ export interface SessionAdopter {
 
 export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
   const adopting = new Set<SessionID>();
+
+  // The sessions a stop reached while their terminal was still being prepared.
+  const withdrawn = new Set<SessionID>();
   const restarts = new Map<SessionID, HarnessRestart>();
 
   const registry = deps.registry;
@@ -320,6 +326,7 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
       recordPath = setup.recordPath;
     } catch (error) {
       adopting.delete(id);
+      withdrawn.delete(id);
       throw error;
     }
 
@@ -330,6 +337,7 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
     try {
       if (
         !canProceed() ||
+        withdrawn.has(id) ||
         session.pty !== null ||
         !registry.sessions.includes(session) ||
         rollback.rollingBack.has(id) ||
@@ -369,6 +377,7 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
 
         if (
           !canProceed() ||
+          withdrawn.has(id) ||
           session.pty !== null ||
           !registry.sessions.includes(session) ||
           rollback.rollingBack.has(id) ||
@@ -396,6 +405,14 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
       delete session.reattachedState;
     } finally {
       adopting.delete(id);
+
+      if (
+        withdrawn.delete(id) &&
+        provider.capabilities.suspend &&
+        harnesses.isHostIdle(session.hostKey, session.target)
+      ) {
+        await harnesses.trySuspendIdleHost(provider, session.hostKey, session.target);
+      }
     }
 
     let start = await timer.withStep('harness-start', () =>
@@ -443,6 +460,11 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
     // running, and a hook the agent reports in between wins over the saved trail. An owner who
     // attaches in between moves done to idle, which still leaves the saved state to restore.
     const updateReattachedState = (harnessStart: HarnessStart | undefined): void => {
+      // A process the host kept was not started by this restore.
+      if (harnessStart?.created === false && session.pty === startedPty) {
+        delete session.restoredAtMs;
+      }
+
       if (
         reattachedState === undefined ||
         harnessStart?.created !== false ||
@@ -529,6 +551,15 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
       const restart = restarts.get(id);
 
       if (restart === undefined) {
+        if (adopting.has(id)) {
+          withdrawn.add(id);
+
+          // A session that is down already has no stop left to record.
+          const session = registry.sessions.find((x) => x.id === id);
+
+          return session?.state === 'exited' && (session.desired !== 'run' || session.suspended);
+        }
+
         return false;
       }
 

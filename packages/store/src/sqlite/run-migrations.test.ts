@@ -146,7 +146,7 @@ test('#runMigrations upgrades a database from before runtime auth and keeps ever
   ]);
 });
 
-test('#runMigrations keeps the fleet of a database from before stored name sources and reads each name as automatic', async () => {
+test('#runMigrations keeps the fleet of a database from before stored name sources and crashes, and reads each name as automatic', async () => {
   const ctx = setupTest();
   const entry = buildMockFleetEntry({ name: 'tide tables', exited: true });
 
@@ -157,8 +157,9 @@ test('#runMigrations keeps the fleet of a database from before stored name sourc
   await seeded.writeFleet([entry]);
   await seeded.stop();
 
+  ctx.sqlite.run('ALTER TABLE fleet DROP COLUMN crashed');
   ctx.sqlite.run('ALTER TABLE fleet DROP COLUMN named_by');
-  ctx.sqlite.run("DELETE FROM kysely_migration WHERE name = '052_add_fleet_named_by'");
+  ctx.sqlite.run("DELETE FROM kysely_migration WHERE name = '052_add_fleet_named_by_crashed'");
 
   await ctx.migrate();
 

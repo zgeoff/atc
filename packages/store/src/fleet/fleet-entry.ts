@@ -20,6 +20,9 @@ export interface FleetEntry {
 
   // Absent for an automatic name, and for a row that an older daemon wrote.
   readonly namedBy?: 'user' | 'agent';
+
+  // Set on an exited session that crashed right after a restore started it.
+  readonly crashed?: true;
   readonly cwd: string;
 
   readonly agentSessionID?: AgentSessionID;

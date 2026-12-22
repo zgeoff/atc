@@ -7,8 +7,17 @@ import { applySessionState } from './apply-session-state';
 import type { SessionKiller } from './create-session-killer';
 import type { SessionRegistry } from './create-session-registry';
 import { HARNESS_EXIT_TRANSITIONS } from './harness-exit-transitions';
+import { RESTORE_CRASH_MESSAGE } from './restore-crash-message';
 import type { Session } from './session';
 import type { SessionCallbacks } from './session-callbacks';
+
+// An agent that lives this long after a restore started it counts as brought back, so a later crash
+// earns it another restore.
+const RESTORE_CRASH_WINDOW_MS = 60_000;
+
+// systemd signals the agents and the daemon together on a stop. A daemon still running this long
+// after an agent's exit is not stopping, so the agent crashed on its own.
+const CRASH_CONFIRM_MS = 1000;
 
 export interface SpawnReadied {
   readonly attemptID: string | null;
@@ -21,7 +30,7 @@ interface SessionHarnessesDeps {
   readonly killer: Pick<SessionKiller, 'updateSuspended'>;
   readonly callbacks: Pick<
     SessionCallbacks,
-    'background' | 'onOutput' | 'onEvent' | 'onProcessEnded' | 'log'
+    'background' | 'onOutput' | 'onEvent' | 'onProcessEnded' | 'log' | 'getClock'
   >;
 
   // True while a headless turn of the session runs or waits to run.
@@ -43,6 +52,9 @@ export interface SessionHarnesses {
   readonly updateEndConfirmed: (id: SessionID, isConfirmed: boolean) => void;
 
   readonly attachHarness: (session: Session, pty: HarnessHandle, hostLifecycle: boolean) => void;
+
+  // A stopping daemon confirms no crash, so the sessions it ends stay restorable.
+  readonly stopCrashChecks: () => void;
 
   readonly updateLaunchRevision: (
     session: Session,
@@ -89,6 +101,36 @@ export function createSessionHarnesses(deps: SessionHarnessesDeps): SessionHarne
   const killer = deps.killer;
   const callbacks = deps.callbacks;
   const hasActiveTurn = deps.hasActiveTurn ?? (() => false);
+
+  const crashChecks = new Set<() => void>();
+
+  const scheduleCrashCheck = (session: Session): void => {
+    const cancel = callbacks.getClock().schedule(() => {
+      crashChecks.delete(cancel);
+
+      if (
+        session.pty !== null ||
+        session.state !== 'exited' ||
+        session.desired !== 'run' ||
+        !registry.sessions.includes(session)
+      ) {
+        return;
+      }
+
+      session.crashed = true;
+      session.lastMsg = RESTORE_CRASH_MESSAGE;
+
+      callbacks.onEvent('state', session);
+      fleet.emitChange();
+      callbacks.background.run('fleet-write event=failed', () => fleet.tryWriteFleet(session.id));
+    }, CRASH_CONFIRM_MS);
+
+    crashChecks.add(cancel);
+  };
+
+  const isRestoreCrash = (session: Session): boolean =>
+    session.restoredAtMs !== undefined &&
+    callbacks.getClock().now() - session.restoredAtMs < RESTORE_CRASH_WINDOW_MS;
 
   const isHostIdle = (hostKey: SessionID, target: string): boolean =>
     !readying.has(hostKey) &&
@@ -193,6 +235,8 @@ export function createSessionHarnesses(deps: SessionHarnessesDeps): SessionHarne
           unconfirmedEnds.add(session.id);
         } else if (exit.exitCode === 0) {
           session.ended = true;
+        } else if (isRestoreCrash(session)) {
+          scheduleCrashCheck(session);
         }
 
         // a session mid-handoff keeps its headless state, since its terminal
@@ -213,7 +257,8 @@ export function createSessionHarnesses(deps: SessionHarnessesDeps): SessionHarne
         callbacks.onEvent('state', session);
         fleet.emitChange();
 
-        if (transition.writesFleet) {
+        // An agent that quit stays down, even when the daemon dies before its next save.
+        if (transition.writesFleet || session.ended === true) {
           callbacks.background.run('fleet-write event=failed', () =>
             fleet.tryWriteFleet(session.id),
           );
@@ -223,6 +268,14 @@ export function createSessionHarnesses(deps: SessionHarnessesDeps): SessionHarne
           callbacks.onProcessEnded(session);
         }
       });
+    },
+
+    stopCrashChecks: () => {
+      for (const cancel of crashChecks) {
+        cancel();
+      }
+
+      crashChecks.clear();
     },
 
     updateLaunchRevision: (session, revision, heldRevision, created) => {

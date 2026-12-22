@@ -170,6 +170,27 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
     callbacks.onProcessEnded(session);
   };
 
+  // An agent that crashed, or whose target is missing, waits for the next restore to start it. A
+  // stop keeps it down.
+  const updateStoppedWhileDown = (session: Session): boolean => {
+    if (
+      session.pty !== null ||
+      session.state !== 'exited' ||
+      session.desired !== 'run' ||
+      session.suspended ||
+      session.ended === true
+    ) {
+      return false;
+    }
+
+    session.lastMsg = 'killed';
+    session.desired = 'stop';
+    delete session.crashed;
+    callbacks.onEvent('state', session);
+
+    return true;
+  };
+
   const stopHarness = async (session: Session): Promise<void> => {
     const provider = registry.findProvider(session);
 
@@ -192,7 +213,7 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
     if (session.pty === null) {
       const restartStopped = await restarts.stopRestart(session.id);
 
-      if (!restartStopped) {
+      if (!restartStopped && !updateStoppedWhileDown(session)) {
         killTerminal(session);
       }
 
@@ -238,7 +259,15 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
         }
       } else if (stopOnly) {
         if (session.mode !== 'headless' || session.state === 'exited') {
-          return 'unchanged';
+          if (!updateStoppedWhileDown(session)) {
+            return 'unchanged';
+          }
+
+          await fleet.writeFleet();
+
+          fleet.emitChange();
+
+          return 'stopped';
         }
 
         killTerminal(session);

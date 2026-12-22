@@ -345,6 +345,8 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
   const hooks = createSessionHookApplier({ registry, fleet, store: options.store, callbacks });
 
   const detachAll = () => {
+    harnesses.stopCrashChecks();
+
     for (const session of registry.sessions) {
       session.pty?.detach();
     }

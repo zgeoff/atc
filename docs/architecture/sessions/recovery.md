@@ -29,14 +29,21 @@ screen once the daemon has a terminal, see [Terminal attachment](./terminal-atta
 ## The saved fleet
 
 The daemon stores fleet entries and their ownership in SQLite. It saves explicit stops and recorded
-suspensions so recovery can list those sessions without queuing their terminals. When a terminal
-exits unexpectedly, the daemon updates the in-memory session. Leave the fleet entry as it is so the
-next daemon can still try to recover the session. A later write of the whole fleet keeps that
-session recoverable, along with any session whose target is missing. It saves a session as exited
-only after a stop, a suspension or an agent exit with code 0, or when the row was already saved as
-exited or has no agent session to resume. A fleet entry can exist before the agent has reported its
-session ID. The replacement then resumes the ID atc launched the agent under. Keep a row with
-neither ID so the replacement can account for a session it cannot resume.
+suspensions so recovery can list those sessions without queuing their terminals. A stop also holds
+for a session with no running agent, such as one that crashed or one that waits for its terminal.
+The daemon saves an agent exit with code 0 at once, so an agent that quit stays down. When an agent
+crashes, the daemon updates the in-memory session. Leave the fleet entry as it is so the next daemon
+can still try to recover the session. A later write of the whole fleet keeps that session
+recoverable, along with any session whose target is missing.
+
+The daemon tries a crashed session once. When an agent crashes within a minute of the restore that
+started it, the daemon saves the session as exited and crashed, and later restores list it without a
+terminal until a client adopts it. The daemon saves that crash only if it is still running a second
+later, because systemd can signal the agents and the daemon together. Apart from these cases, the
+daemon saves a session as exited only when the row was already saved as exited or has no agent
+session to resume. A fleet entry can exist before the agent has reported its session ID. The
+replacement then resumes the ID atc launched the agent under. Keep a row with neither ID so the
+replacement can account for a session it cannot resume.
 
 Merge fleet writes into the stored fleet. A spawn or rename can save the live registry before
 restore has loaded the rest of the fleet, so replacing the whole stored fleet would erase sessions

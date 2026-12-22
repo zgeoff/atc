@@ -809,7 +809,7 @@ test('it logs a force stop that fails after the harness reports an exit', async 
   expect(ctx.killer.hasEndingHarness(session.id)).toBeTrue();
 });
 
-test('it leaves a dead session unchanged when the kill only stops', async () => {
+test('it leaves a stopped session unchanged when the kill only stops', async () => {
   const ctx = await setupTest({
     targets: [
       buildMockExecutionTarget({
@@ -822,11 +822,57 @@ test('it leaves a dead session unchanged when the kill only stops', async () => 
   });
 
   ctx.registry.sessions.push(
-    buildMockSession({ id: toSessionID('s-dead'), name: 'dead', lastMsg: 'killed', pty: null }),
+    buildMockSession({ id: toSessionID('s-dead'), lastMsg: 'killed', desired: 'stop' }),
   );
 
   const outcome = await ctx.killer.kill(toSessionID('s-dead'), true);
 
   expect(outcome).toBe('unchanged');
   expect(ctx.registry.sessions.map((session) => session.id)).toStrictEqual([toSessionID('s-dead')]);
+});
+
+test('it saves the stop of a session whose agent already crashed', async () => {
+  const ctx = await setupTest({ targets: [buildMockExecutionTarget({ id: 'local' })] });
+
+  ctx.registry.sessions.push(
+    buildMockSession({ id: toSessionID('s-crashed'), lastMsg: 'process exited', crashed: true }),
+  );
+
+  const outcome = await ctx.killer.kill(toSessionID('s-crashed'), true);
+  const [entry] = await ctx.store.loadFleet();
+
+  invariant(entry);
+
+  expect(outcome).toBe('stopped');
+  expect(entry).toMatchObject({ exited: true, desired: 'stop' });
+  expect(entry.crashed).toBeUndefined();
+});
+
+test('it saves the stop of a crashed sub-session when its parent is stopped', async () => {
+  const provider = buildStubMemoryProvider();
+
+  const ctx = await setupTest({ targets: [buildMockExecutionTarget({ id: 'local', provider })] });
+
+  const parent = buildMockSession({
+    id: toSessionID('s-parent'),
+    state: 'working',
+    pty: provider.spawnHarness({
+      session: 's-parent',
+      host: 's-parent',
+      bin: 'claude',
+      args: [],
+      cwd: '/work/proj',
+      env: {},
+      cols: 80,
+      rows: 24,
+    }),
+  });
+
+  const child = buildMockSession({ id: toSessionID('s-child'), parent: parent.id });
+
+  ctx.registry.sessions.push(parent, child);
+
+  await ctx.killer.kill(parent.id, true);
+
+  expect(child).toMatchObject({ desired: 'stop', lastMsg: 'killed' });
 });

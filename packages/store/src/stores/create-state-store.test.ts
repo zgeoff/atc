@@ -817,6 +817,19 @@ test('it round-trips a fleet row with who named the session', async () => {
   expect(fleet).toStrictEqual([named, unnamed]);
 });
 
+test('it round-trips a fleet row of a session that crashed after a restore', async () => {
+  const ctx = await setupTest();
+
+  const crashed = buildMockFleetEntry({ exited: true, crashed: true });
+  const other = buildMockFleetEntry();
+
+  await ctx.store.writeFleet([crashed, other]);
+
+  const fleet = await ctx.store.loadFleet();
+
+  expect(fleet).toStrictEqual([crashed, other]);
+});
+
 test('it round-trips a fleet row with the agent session whose logs atc reads', async () => {
   const ctx = await setupTest();
 
@@ -1659,7 +1672,7 @@ test('it runs every migration once on the first open of a fresh database', async
     '049_create_session_turns',
     '050_add_fleet_skills_permission_mode',
     '051_add_runtime_auth_grant_held_grant',
-    '052_add_fleet_named_by',
+    '052_add_fleet_named_by_crashed',
   ]);
 });
 

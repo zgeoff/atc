@@ -17,7 +17,7 @@ interface ReviveHarnessDeps {
   readonly auth: Pick<AuthSetup, 'buildBrokerSpec'>;
   readonly callbacks: Pick<
     SessionCallbacks,
-    'background' | 'onBoot' | 'onEvent' | 'onRelay' | 'getReporterSocketPath'
+    'background' | 'onBoot' | 'onEvent' | 'onRelay' | 'getClock' | 'getReporterSocketPath'
   >;
 }
 
@@ -75,6 +75,12 @@ export function startReviveHarness(
   // it. Forcing working would show a spinner for a turn that never runs.
   const isRestored = registry.unrestored.delete(session.id);
 
+  if (isRestored) {
+    session.restoredAtMs = callbacks.getClock().now();
+  } else {
+    delete session.restoredAtMs;
+  }
+
   if (!isRestored || session.state === 'exited') {
     applySessionState(session, 'working');
   }
@@ -87,6 +93,7 @@ export function startReviveHarness(
   session.desired = 'run';
   session.suspended = false;
   delete session.ended;
+  delete session.crashed;
   harnesses.attachHarness(session, pty, registry.hasHostLifecycle(session.target));
   callbacks.onBoot(session, launch.cols, launch.rows);
   callbacks.background.run('fleet-write event=failed', () => fleet.tryWriteFleet(session.id));

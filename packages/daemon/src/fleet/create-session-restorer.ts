@@ -6,6 +6,7 @@ import { match } from 'ts-pattern';
 import { LOCAL_TARGET_IDENTITY } from '../sessions/create-session-registry';
 import type { SessionRegistry } from '../sessions/create-session-registry';
 import { resolveRepoRoot } from '../sessions/resolve-repo-root';
+import { RESTORE_CRASH_MESSAGE } from '../sessions/restore-crash-message';
 import type { Session } from '../sessions/session';
 import type { SessionCallbacks } from '../sessions/session-callbacks';
 import type { SessionFleetWriter } from './create-session-fleet-writer';
@@ -119,7 +120,7 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
       } else if (entry.exited !== true && targetRefusal !== null) {
         lastMsg = targetRefusal;
       } else if (exited) {
-        lastMsg = 'killed';
+        lastMsg = entry.crashed === true ? RESTORE_CRASH_MESSAGE : 'killed';
       } else if (restorableAdapter === null) {
         lastMsg = `no adapter for '${entry.agent}'`;
       } else if (entry.mode === 'headless') {
@@ -168,7 +169,10 @@ export function createSessionRestorer(deps: SessionRestorerDeps): SessionRestore
         withheldEnv: entry.withheldEnv ?? [],
         desired: entry.desired ?? 'run',
         suspended,
-        ...(entry.exited === true || agentSessionID === undefined ? { ended: true as const } : {}),
+        ...(entry.crashed !== true && (entry.exited === true || agentSessionID === undefined)
+          ? { ended: true as const }
+          : {}),
+        ...(entry.crashed === true ? { crashed: true as const } : {}),
         vm: pickRestoredVM(target, suspended),
         attachment: registry.hasHostLifecycle(target) ? 'detached' : 'local',
         hostKey: entry.hostKey ?? entry.sessionID,

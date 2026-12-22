@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { getRecords } from '@atc/core/test-utils/get-records';
@@ -931,4 +931,182 @@ test('it revives a restored session that has no model or effort without either f
   expect(entry).not.toContainAnyKeys(['model', 'effort']);
   expect(screen['text']).toInclude('args: --add-dir ');
   expect(screen['text']).toInclude('--resume fake-1');
+});
+
+test('it leaves down across a restart a crashed session that the owner then stopped', async () => {
+  const ctx = setupTest();
+  const claude = join(ctx.home, 'ending-claude');
+
+  // It runs until the test writes the code it ends with, and logs each start.
+  writeFileSync(
+    claude,
+    '#!/bin/sh\necho start >> "$HOME/starts.log"\nwhile [ ! -s "$HOME/end-code" ]; do sleep 0.05; done\nexit "$(cat "$HOME/end-code")"\n',
+    { mode: 0o755 },
+  );
+
+  writeFileSync(
+    ctx.configPath,
+    JSON.stringify({ agents: { claude: { bin: claude } }, restoreFleetOnRestart: false }),
+  );
+
+  const daemon = startDaemonProcess({ command: ctx.atc, home: ctx.home });
+
+  const client = await daemon.openClient();
+
+  const events: DaemonEvent[] = [];
+
+  client.onEvent = (event) => {
+    events.push(event);
+  };
+
+  await client.sendHello('atc/test');
+
+  const spawned = await client.sendRequest('session.spawn', { cwd: ctx.home, cols: 80, rows: 24 });
+
+  const id = getString(getRecord(spawned, 'session'), 'id');
+
+  writeFileSync(join(ctx.home, 'end-code'), '1');
+
+  await waitForEvent(events, { ev: 'SessionState', session: { id, state: 'exited' } });
+
+  const stopped = await client.sendRequest('session.kill', { session: id, stopOnly: true });
+
+  await daemon.restart('SIGKILL');
+
+  const revived = await daemon.openClient();
+
+  await revived.sendHello('atc/test');
+  await revived.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  const listed = await revived.sendRequest('session.list');
+
+  expect(stopped).toStrictEqual({ stopped: true });
+  expect(listed).toMatchObject({ sessions: [{ id, alive: false, lastMsg: 'killed' }] });
+  expect(readFileSync(join(ctx.home, 'starts.log'), 'utf8')).toBe('start\n');
+});
+
+test('it leaves down across a daemon crash a session whose agent quit', async () => {
+  const ctx = setupTest();
+  const claude = join(ctx.home, 'ending-claude');
+
+  // It runs until the test writes the code it ends with, and logs each start.
+  writeFileSync(
+    claude,
+    '#!/bin/sh\necho start >> "$HOME/starts.log"\nwhile [ ! -s "$HOME/end-code" ]; do sleep 0.05; done\nexit "$(cat "$HOME/end-code")"\n',
+    { mode: 0o755 },
+  );
+
+  writeFileSync(
+    ctx.configPath,
+    JSON.stringify({ agents: { claude: { bin: claude } }, restoreFleetOnRestart: false }),
+  );
+
+  const daemon = startDaemonProcess({ command: ctx.atc, home: ctx.home });
+
+  const client = await daemon.openClient();
+
+  const events: DaemonEvent[] = [];
+
+  client.onEvent = (event) => {
+    events.push(event);
+  };
+
+  await client.sendHello('atc/test');
+
+  const spawned = await client.sendRequest('session.spawn', { cwd: ctx.home, cols: 80, rows: 24 });
+
+  const id = getString(getRecord(spawned, 'session'), 'id');
+
+  writeFileSync(join(ctx.home, 'end-code'), '0');
+
+  await waitForEvent(events, { ev: 'SessionState', session: { id, state: 'exited' } });
+
+  const store = await openTestStateStore(daemon.paths.dbFile);
+
+  registerTestCleanup(() => store.stop());
+
+  await waitFor(async () => {
+    const fleet = await store.loadFleet();
+
+    expect(fleet).toMatchObject([{ sessionID: id, exited: true }]);
+  });
+
+  await daemon.restart('SIGKILL');
+
+  const revived = await daemon.openClient();
+
+  await revived.sendHello('atc/test');
+  await revived.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  const listed = await revived.sendRequest('session.list');
+
+  expect(listed).toMatchObject({ sessions: [{ id, alive: false }] });
+  expect(readFileSync(join(ctx.home, 'starts.log'), 'utf8')).toBe('start\n');
+});
+
+test('it starts a session that always crashes once more after a restart, then lists it as crashed', async () => {
+  const ctx = setupTest();
+  const claude = join(ctx.home, 'ending-claude');
+
+  // It runs until the test writes the code it ends with, and logs each start.
+  writeFileSync(
+    claude,
+    '#!/bin/sh\necho start >> "$HOME/starts.log"\nwhile [ ! -s "$HOME/end-code" ]; do sleep 0.05; done\nexit "$(cat "$HOME/end-code")"\n',
+    { mode: 0o755 },
+  );
+
+  writeFileSync(
+    ctx.configPath,
+    JSON.stringify({ agents: { claude: { bin: claude } }, restoreFleetOnRestart: false }),
+  );
+
+  const daemon = startDaemonProcess({ command: ctx.atc, home: ctx.home });
+
+  const client = await daemon.openClient();
+
+  const events: DaemonEvent[] = [];
+
+  client.onEvent = (event) => {
+    events.push(event);
+  };
+
+  await client.sendHello('atc/test');
+
+  const spawned = await client.sendRequest('session.spawn', { cwd: ctx.home, cols: 80, rows: 24 });
+
+  const id = getString(getRecord(spawned, 'session'), 'id');
+
+  writeFileSync(join(ctx.home, 'end-code'), '1');
+
+  await waitForEvent(events, { ev: 'SessionState', session: { id, state: 'exited' } });
+
+  await daemon.restart('SIGKILL');
+
+  const first = await daemon.openClient();
+
+  await first.sendHello('atc/test');
+  await first.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  await waitFor(async () => {
+    const crashed = await first.sendRequest('session.list');
+
+    expect(crashed).toMatchObject({
+      sessions: [{ id, alive: false, lastMsg: 'crashed right after a restore' }],
+    });
+  });
+
+  await daemon.restart('SIGKILL');
+
+  const second = await daemon.openClient();
+
+  await second.sendHello('atc/test');
+  await second.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+
+  const listed = await second.sendRequest('session.list');
+
+  expect(listed).toMatchObject({
+    sessions: [{ id, state: 'exited', alive: false, lastMsg: 'crashed right after a restore' }],
+  });
+
+  expect(readFileSync(join(ctx.home, 'starts.log'), 'utf8')).toBe('start\nstart\n');
 });

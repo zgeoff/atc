@@ -63,9 +63,14 @@ export function createSessionFleetWriter(deps: SessionFleetWriterDeps): SessionF
       const live =
         session.pty !== null || (session.mode === 'headless' && session.state !== 'exited');
 
-      // A session that lost its agent without a stop, a sleep or a clean exit stays restorable.
+      // A session that lost its agent without a stop, a sleep or a clean exit stays restorable,
+      // unless a restore already tried to start it again.
       const exited =
-        !live && (session.desired !== 'run' || session.suspended || session.ended === true);
+        !live &&
+        (session.desired !== 'run' ||
+          session.suspended ||
+          session.ended === true ||
+          session.crashed === true);
 
       fleet.push({
         sessionID: session.id,
@@ -77,6 +82,7 @@ export function createSessionFleetWriter(deps: SessionFleetWriterDeps): SessionF
         ...(session.pinned ? { pinned: true } : {}),
         lastAttachedAt: session.lastAttachedAt,
         ...(exited ? { exited: true } : {}),
+        ...(session.crashed === true ? { crashed: true as const } : {}),
         ...(session.parent === null ? {} : { parent: session.parent }),
         ...(session.prompt === undefined ? {} : { prompt: session.prompt }),
         ...(session.result === undefined ? {} : { result: session.result }),
