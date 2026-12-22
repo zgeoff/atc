@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { brotliCompressSync, deflateSync, zstdCompressSync } from 'node:zlib';
 import { createTestCertificate } from '@atc/core/test-utils/create-test-certificate';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { makeTrustingTransport } from '../test-utils/make-trusting-transport';
@@ -222,4 +223,137 @@ test('it reports a host that does not resolve as refused', async () => {
   const outcome = await send({ url: 'https://hooks.example.com/hook', headers: {}, body: '{}' });
 
   expect(outcome).toStrictEqual({ kind: 'failed', reason: 'connection_refused' });
+});
+
+test.each([
+  { encoding: 'gzip', body: Bun.gzipSync('{"challenge":"pear"}') },
+  { encoding: 'x-gzip', body: Bun.gzipSync('{"challenge":"pear"}') },
+  { encoding: 'deflate', body: deflateSync('{"challenge":"pear"}') },
+  { encoding: 'br', body: brotliCompressSync('{"challenge":"pear"}') },
+  { encoding: 'zstd', body: zstdCompressSync('{"challenge":"pear"}') },
+  { encoding: 'identity', body: '{"challenge":"pear"}' },
+])('it reads an answer that the callback sent as $encoding', async (row) => {
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () => new Response(row.body, { headers: { 'content-encoding': row.encoding } }),
+  });
+
+  registerTestCleanup(() => server.stop(true));
+
+  const send = createWebhookSender({
+    resolveHost: () => Promise.resolve(['127.0.0.1']),
+    isAllowedAddress: (address) => address === '127.0.0.1',
+    transport: (_target, init) => fetch(server.url, init),
+    timeoutMs: 10_000,
+  });
+
+  const outcome = await send({ url: 'https://hooks.example.test/hook', headers: {}, body: '{}' });
+
+  expect(outcome).toStrictEqual({ kind: 'answered', status: 200, body: '{"challenge":"pear"}' });
+});
+
+test.each([
+  { status: 200, encoding: 'gzip', body: Bun.gzipSync('{"ok":true}') },
+  { status: 410, encoding: 'gzip', body: Bun.gzipSync('{"ok":true}') },
+  { status: 200, encoding: 'deflate', body: deflateSync('{"ok":true}') },
+  { status: 200, encoding: 'br', body: brotliCompressSync('{"ok":true}') },
+  { status: 200, encoding: 'zstd', body: zstdCompressSync('{"ok":true}') },
+])('it reports a $status whose $encoding body was cut short as a failure', async (row) => {
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () =>
+      new Response(row.body.slice(0, -5), {
+        status: row.status,
+        headers: { 'content-encoding': row.encoding },
+      }),
+  });
+
+  registerTestCleanup(() => server.stop(true));
+
+  const send = createWebhookSender({
+    resolveHost: () => Promise.resolve(['127.0.0.1']),
+    isAllowedAddress: (address) => address === '127.0.0.1',
+    transport: (_target, init) => fetch(server.url, init),
+    timeoutMs: 10_000,
+  });
+
+  const outcome = await send({ url: 'https://hooks.example.test/hook', headers: {}, body: '{}' });
+
+  expect(outcome).toStrictEqual({ kind: 'failed', reason: 'connection_refused' });
+});
+
+test('it reports a compressed answer that stalls partway as a timeout', async () => {
+  const sent = Bun.gzipSync('{"challenge":"pear"}').slice(0, 12);
+
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () =>
+      new Response(
+        new ReadableStream({
+          start: (controller) => {
+            controller.enqueue(sent);
+          },
+        }),
+        { headers: { 'content-encoding': 'gzip' } },
+      ),
+  });
+
+  registerTestCleanup(() => server.stop(true));
+
+  const send = createWebhookSender({
+    resolveHost: () => Promise.resolve(['127.0.0.1']),
+    isAllowedAddress: (address) => address === '127.0.0.1',
+    transport: (_target, init) => fetch(server.url, init),
+    timeoutMs: 200,
+  });
+
+  const outcome = await send({ url: 'https://hooks.example.test/hook', headers: {}, body: '{}' });
+
+  expect(outcome).toStrictEqual({ kind: 'failed', reason: 'timeout' });
+});
+
+test('it takes an empty answer that names an encoding as answered', async () => {
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () => new Response('', { headers: { 'content-encoding': 'gzip' } }),
+  });
+
+  registerTestCleanup(() => server.stop(true));
+
+  const send = createWebhookSender({
+    resolveHost: () => Promise.resolve(['127.0.0.1']),
+    isAllowedAddress: (address) => address === '127.0.0.1',
+    transport: (_target, init) => fetch(server.url, init),
+    timeoutMs: 10_000,
+  });
+
+  const outcome = await send({ url: 'https://hooks.example.test/hook', headers: {}, body: '{}' });
+
+  expect(outcome).toStrictEqual({ kind: 'answered', status: 200, body: '' });
+});
+
+test('it reads only the start of a compressed answer longer than a challenge needs', async () => {
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () =>
+      new Response(Bun.gzipSync('p'.repeat(200_000)), { headers: { 'content-encoding': 'gzip' } }),
+  });
+
+  registerTestCleanup(() => server.stop(true));
+
+  const send = createWebhookSender({
+    resolveHost: () => Promise.resolve(['127.0.0.1']),
+    isAllowedAddress: (address) => address === '127.0.0.1',
+    transport: (_target, init) => fetch(server.url, init),
+    timeoutMs: 10_000,
+  });
+
+  const outcome = await send({ url: 'https://hooks.example.test/hook', headers: {}, body: '{}' });
+
+  expect(outcome).toStrictEqual({ kind: 'answered', status: 200, body: 'p'.repeat(4096) });
 });

@@ -25,9 +25,15 @@ export function buildPinnedRequest(
     target: `https://${pinnedHost}${port}${url.pathname}${url.search}`,
     init: {
       method: 'POST',
-      headers: { ...request.headers, host: url.host, 'content-type': 'application/json' },
+      headers: {
+        ...request.headers,
+        host: url.host,
+        'content-type': 'application/json',
+        'accept-encoding': 'gzip',
+      },
       body: request.body,
       redirect: 'manual',
+      decompress: false,
       signal,
       tls: {
         // SNI carries only a host name, never an address literal.
