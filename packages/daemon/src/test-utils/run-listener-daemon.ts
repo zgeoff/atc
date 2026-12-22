@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
-import { systemClock } from '@zgeoff/std';
+import { createBackgroundWork, systemClock } from '@zgeoff/std';
 import { startStderrLog } from '../logging/start-stderr-log';
 import { startDaemon } from '../start-daemon';
 import { buildTestStoreOptions } from './build-test-store-options';
@@ -38,13 +38,20 @@ async function main() {
     },
   });
 
+  const stopping = createBackgroundWork({
+    onError: (error) => {
+      console.error(error);
+      process.exit(1);
+    },
+  });
+
   process.on('SIGTERM', () => {
-    void (async () => {
+    stopping.run('stop the daemon', async () => {
       await handle.stop();
       await stderrLog.stop();
 
       process.exit(0);
-    })();
+    });
   });
 
   process.stdout.write(`${String(handle.listenPort)}\n`);

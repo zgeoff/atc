@@ -39,7 +39,7 @@ test('it writes the stand-in claude as an executable', async () => {
     claude.kill();
   });
 
-  void claude.stdin.end();
+  await claude.stdin.end();
 
   const output = await new Response(claude.stdout).text();
 

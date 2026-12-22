@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { createByteLineSplitter, formatRelayFrame, parseGuestFrame } from '@atc/protocol/relay';
 import type { DaemonFrame, GuestFrame } from '@atc/protocol/relay';
-import { systemClock } from '@zgeoff/std';
+import { ignoreRejection, systemClock } from '@zgeoff/std';
 import type { HarnessRelay } from '../execution/execution-provider';
 import type { OpenedRelay, RelayLink, RelayLinkConnection, StreamRelayOptions } from './relay-link';
 
@@ -49,8 +49,11 @@ export function openStreamRelay(
   const relayID = randomUUID();
   const listening = Promise.withResolvers<void>();
 
-  // An unhandled promise rejection would crash the daemon process, so swallow it here.
-  void ignoreRejection(listening.promise);
+  ignoreRejection(
+    listening.promise,
+    'the caller gets the same promise as `listening` and sees its rejection',
+  );
+
   let phase: Phase = 'connecting';
   let heardWelcome = false;
   let gen = 0;
@@ -93,7 +96,10 @@ export function openStreamRelay(
       frames.map((frame) => (typeof frame === 'string' ? frame : formatRelayFrame(frame))).join(''),
     );
 
-    void writeBytes(target, bytes);
+    ignoreRejection(
+      writeBytes(target, bytes),
+      'a failed write is logged and drops the link, which then opens again',
+    );
   };
 
   const writeBytes = async (target: Attempt, bytes: Uint8Array): Promise<void> => {
@@ -276,7 +282,8 @@ export function openStreamRelay(
 
     cancelRetry = clock.schedule(() => {
       cancelRetry = null;
-      void connect();
+
+      ignoreRejection(connect(), 'connect logs a failed open and schedules the next one');
     }, delayMs);
   };
 
@@ -406,7 +413,8 @@ export function openStreamRelay(
     log('relay mux speaks another version; replacing it');
 
     replaceNext = true;
-    void connect();
+
+    ignoreRejection(connect(), 'connect logs a failed open and schedules the next one');
   };
 
   const connect = async (): Promise<void> => {
@@ -478,7 +486,7 @@ export function openStreamRelay(
     ]);
   };
 
-  void connect();
+  ignoreRejection(connect(), 'connect logs a failed open and schedules the next one');
 
   return {
     listening: listening.promise,
@@ -488,12 +496,4 @@ export function openStreamRelay(
       }
     },
   };
-}
-
-async function ignoreRejection(promise: Promise<unknown>): Promise<void> {
-  try {
-    await promise;
-  } catch {
-    // the caller of the promise sees the rejection
-  }
 }

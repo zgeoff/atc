@@ -1,6 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { existsSync } from 'node:fs';
 import { writeStubProgram } from '@atc/core/test-utils/write-stub-program';
 import { buildStubMCPStdioServer } from '@atc/mcp/test-utils/build-stub-mcp-stdio-server';
+import { toSettledResult } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { startMCPStdio } from './start-mcp-stdio';
 
@@ -105,6 +108,38 @@ test('it rejects a pending request once the server prints a line that is not JSO
     Error,
     'atc mcp stopped answering before request 2',
   );
+});
+
+test('it rejects a request whose write is still pending when the server closes its output', async () => {
+  const ctx = setupTest();
+
+  // The server never reads the second request, so its write waits on a full pipe until the stop.
+  const bin = writeStubProgram(
+    ctx.home,
+    'closed-output',
+    `#!/usr/bin/env bash
+read -r _
+printf '%s\\n' '{"jsonrpc":"2.0","id":1,"result":{}}'
+read -r -n 1 _
+exec >&-
+: > "$0.closed"
+exec sleep 60
+`,
+  );
+
+  const server = await startMCPStdio({ home: ctx.home, command: [bin] });
+
+  const request = toSettledResult(server.sendRequest('ping', { padding: 'x'.repeat(4_000_000) }));
+
+  await waitFor(() => {
+    expect(existsSync(`${bin}.closed`)).toBeTrue();
+  });
+
+  await server.stop();
+
+  const settled = await request;
+
+  expect(settled.status).toBe('rejected');
 });
 
 test('it resolves a second stop', async () => {

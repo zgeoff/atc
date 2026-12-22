@@ -3,6 +3,7 @@ import { ORPCError, RPCSerializer } from '@orpc/client';
 import type { StandardLazyRequest, StandardResponse } from '@standard-server/core';
 import { parseStandardUrl } from '@standard-server/core';
 import { ServerPeer, decodePeerMessage, isClientPeerSendMessage } from '@standard-server/peer';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup } from '@zgeoff/testing';
 import type { SocketHandler } from 'bun';
 import { PRINCIPAL_HEADERS, createLineDecoder } from '../wire/index';
@@ -68,7 +69,11 @@ export function startStubPeerDaemon(
     },
     close(socket) {
       connections.open -= 1;
-      void socket.data.peer.close();
+
+      ignoreRejection(
+        socket.data.peer.close(),
+        'the socket is closed, so nobody reads the streams this cancels',
+      );
     },
     data(socket, chunk) {
       reads += 1;
@@ -84,23 +89,26 @@ export function startStubPeerDaemon(
 
         const message = decoded.message;
 
-        void (async () => {
-          try {
-            await socket.data.peer.message(message, async (request) => {
-              const stubRequest = await readStubPeerRequest(request);
+        ignoreRejection(
+          (async () => {
+            try {
+              await socket.data.peer.message(message, async (request) => {
+                const stubRequest = await readStubPeerRequest(request);
 
-              const answer = options.answer(stubRequest);
+                const answer = options.answer(stubRequest);
 
-              if (answer === 'close') {
-                socket.end();
-              }
+                if (answer === 'close') {
+                  socket.end();
+                }
 
-              return buildStubPeerResponse(answer);
-            });
-          } catch {
-            socket.end();
-          }
-        })();
+                return buildStubPeerResponse(answer);
+              });
+            } catch {
+              socket.end();
+            }
+          })(),
+          'a message that fails ends the socket',
+        );
       }
     },
     error() {},

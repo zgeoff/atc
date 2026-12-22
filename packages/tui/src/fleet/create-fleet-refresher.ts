@@ -1,4 +1,5 @@
 import type { DaemonClient } from '@atc/protocol/client';
+import { ignoreRejection } from '@zgeoff/std';
 import type { FleetMirror } from './create-fleet-mirror';
 
 export interface FleetRefresherDeps {
@@ -42,7 +43,8 @@ export function createFleetRefresher(deps: FleetRefresherDeps): FleetRefresher {
       }
 
       isReading = true;
-      void readUntilSettled();
+
+      ignoreRejection(readUntilSettled(), 'the next connect reads the fleet again');
     },
   };
 }

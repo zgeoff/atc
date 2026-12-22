@@ -24,7 +24,10 @@ import type { HookScope } from './make-hook-runner';
 import { parseNote } from './parse-note';
 
 interface HookIntakeDeps {
-  readonly manager: Pick<SessionManager, 'sessions' | 'findSessionAdapter' | 'applyHook' | 'log'>;
+  readonly manager: Pick<
+    SessionManager,
+    'sessions' | 'findSessionAdapter' | 'applyHook' | 'log' | 'background'
+  >;
   readonly store: Pick<
     StateStore,
     | 'recordEvent'
@@ -81,6 +84,7 @@ export interface HookIntake {
 
 export function createHookIntake(deps: HookIntakeDeps): HookIntake {
   const manager = deps.manager;
+  const background = manager.background;
   const store = deps.store;
   const clock = deps.clock;
   const messages = deps.messages;
@@ -109,36 +113,9 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
     ev: Readonly<AdapterEvent> | null,
     turn: TurnRecord,
   ): Promise<void> => {
-    try {
-      await store.recordTurnEvent(hookEvent, ev, clock.now(), turn);
-    } catch (error) {
-      manager.log(
-        `atc turn ${turn.number} event=unrecorded session=${formatLogField(hookEvent.atcId)} error=${formatLogField(String(error))}`,
-      );
-
-      return;
-    }
+    await store.recordTurnEvent(hookEvent, ev, clock.now(), turn);
 
     eventSignal.emit();
-  };
-
-  const logFailedWrite = (label: string, sessionID: SessionID, error: unknown): void => {
-    manager.log(
-      `atc ${label} session=${formatLogField(sessionID)} error=${formatLogField(String(error))}`,
-    );
-  };
-
-  // For a write that nothing awaits: a rejection left unhandled ends the daemon.
-  const runLoggedWrite = async (
-    write: Promise<void>,
-    label: string,
-    sessionID: SessionID,
-  ): Promise<void> => {
-    try {
-      await write;
-    } catch (error) {
-      logFailedWrite(label, sessionID, error);
-    }
   };
 
   const applyNote = async (hookEvent: HookEvent, noteID?: string): Promise<void> => {
@@ -205,13 +182,17 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
         await messages.recordAnswerNotice(record);
       }
     } catch (error) {
-      logFailedWrite(`note event=unrecorded kind=${note.kind}`, hookEvent.atcId, error);
+      manager.log(
+        `atc note event=unrecorded kind=${note.kind} session=${formatLogField(hookEvent.atcId)} error=${formatLogField(String(error))}`,
+      );
     }
   };
 
   const applyHookEvent = (hookEvent: HookEvent): Promise<void> => {
+    const loggedID = formatLogField(hookEvent.atcId);
+
     if (hookEvent.event === 'Note') {
-      void applyNote(hookEvent);
+      background.run(`note event=unrecorded session=${loggedID}`, () => applyNote(hookEvent));
 
       return Promise.resolve();
     }
@@ -255,10 +236,9 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
     const trailEvent = before?.mode === 'headless' ? null : (events.at(-1) ?? null);
 
     if (hookEvent.event !== 'Statusline') {
-      void runLoggedWrite(
-        recordHookEvent(hookEvent, trailEvent),
-        `hook event=unrecorded hook=${formatLogField(hookEvent.event)}`,
-        hookEvent.atcId,
+      background.run(
+        `hook event=unrecorded hook=${formatLogField(hookEvent.event)} session=${loggedID}`,
+        () => recordHookEvent(hookEvent, trailEvent),
       );
     }
 
@@ -273,16 +253,12 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
     )?.agentSessionID;
 
     if (currentAgentSessionID !== undefined && currentAgentSessionID !== previousAgentSessionID) {
-      void runLoggedWrite(
+      background.run(`message-owner event=unrecorded session=${loggedID}`, () =>
         store.updateMessageOwner(hookEvent.atcId, previousAgentSessionID, currentAgentSessionID),
-        'message-owner event=unrecorded',
-        hookEvent.atcId,
       );
 
-      void runLoggedWrite(
+      background.run(`trail-owner event=unrecorded session=${loggedID}`, () =>
         store.updateTrailOwner(hookEvent.atcId, currentAgentSessionID),
-        'trail-owner event=unrecorded',
-        hookEvent.atcId,
       );
     }
 
@@ -312,10 +288,8 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
         if (started !== undefined && runtime !== undefined && runtime.pendingLastUsed) {
           runtime.pendingLastUsed = false;
 
-          void runLoggedWrite(
+          background.run(`last-used-agent event=unrecorded session=${loggedID}`, () =>
             store.writeLastUsedAgent(started.agent),
-            'last-used-agent event=unrecorded',
-            hookEvent.atcId,
           );
         } else if (started !== undefined) {
           onLastUsedUnchanged?.(started.id);
@@ -343,7 +317,10 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
 
       // The store call starts before this returns, so it lands before any fleet write that the
       // caller starts after it.
-      void recordTurnRow(hookEvent, ev, turn);
+      background.run(
+        `turn ${turn.number} event=unrecorded session=${formatLogField(sessionID)}`,
+        () => recordTurnRow(hookEvent, ev, turn),
+      );
     },
 
     recordScreenNeedsInput: async (sessionID, message) => {

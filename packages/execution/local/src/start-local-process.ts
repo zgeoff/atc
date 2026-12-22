@@ -3,6 +3,7 @@ import { createLineFeed } from '@atc/core';
 import type { LineFeed } from '@atc/core';
 import type { ProcessHandle, ProcessSpec } from '@atc/plugin-api';
 import type { Clock } from '@zgeoff/std';
+import { ignoreRejection } from '@zgeoff/std';
 import { findProgramPath } from './find-program-path';
 
 export function startLocalProcess(
@@ -69,7 +70,10 @@ async function waitForExit(
   await subprocess.exited;
 
   const cancelDrain = clock.schedule(() => {
-    void output.cancel();
+    ignoreRejection(
+      output.cancel(),
+      'a stream that has already failed ends the read that this cancel is for',
+    );
   }, DRAIN_AFTER_EXIT_MS);
 
   await reading;

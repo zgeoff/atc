@@ -47,15 +47,15 @@ async function runTapOnce(
   state: BridgeState,
   sessionID: string,
 ): Promise<string | null> {
-  const tap = host.process.spawn({
-    argv: [...ATC_CLI, 'tap', '--session', sessionID, '--notices'],
-    cwd: ATC_CWD,
-  });
-
   let pending = '';
   let stderr = '';
 
   try {
+    const tap = host.process.spawn({
+      argv: [...ATC_CLI, 'tap', '--session', sessionID, '--notices'],
+      cwd: ATC_CWD,
+    });
+
     for await (const chunk of tap) {
       if (chunk.stream !== 'stdout') {
         stderr = `${stderr}${chunk.text}`.slice(-1000);

@@ -9,6 +9,7 @@ import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entr
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
@@ -150,7 +151,10 @@ async function setupTest(config: SetupTestConfig) {
               sentAt: Number(event['sentAt']),
             });
 
-            void messages.ackMessage(client, sessionID, toMessageID(message), null);
+            ignoreRejection(
+              messages.ackMessage(client, sessionID, toMessageID(message), null),
+              'the test checks what the acknowledgement changes',
+            );
           }
         },
       };
@@ -1185,7 +1189,13 @@ test('it hands the sending session one unanswered notice when the recipient of a
     sendEvent: (event) => {
       if (event.ev === 'InboxNotice') {
         notices.push(event);
-        void ctx.messages.ackNotice(senderTap, sender.id, toMessageID(getString(event, 'message')));
+
+        const message = toMessageID(getString(event, 'message'));
+
+        ignoreRejection(
+          ctx.messages.ackNotice(senderTap, sender.id, message),
+          'the test checks what the acknowledgement changes',
+        );
       }
     },
   };

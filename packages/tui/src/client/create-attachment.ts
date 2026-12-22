@@ -1,4 +1,5 @@
 import type { DaemonClient } from '@atc/protocol/client';
+import { ignoreRejection } from '@zgeoff/std';
 import { formatLinkState } from '../daemon-link/daemon-link-state';
 import type { DaemonLinkState } from '../daemon-link/daemon-link-state';
 import { pickReplay } from '../daemon-link/pick-replay';
@@ -75,7 +76,11 @@ export function createAttachment(deps: AttachmentDeps): Attachment {
 
   const detach = () => {
     if (attachedKey !== null) {
-      void deps.sendQuiet(attachedKey.daemon, 'session.detach', { session: attachedKey.id });
+      ignoreRejection(
+        deps.sendQuiet(attachedKey.daemon, 'session.detach', { session: attachedKey.id }),
+        'sendQuiet drops a failure on purpose: a lost connection ends the attachment too',
+      );
+
       attachedKey = null;
     }
 
@@ -89,7 +94,7 @@ export function createAttachment(deps: AttachmentDeps): Attachment {
   };
 
   const reattach = (key: SessionKey) => {
-    void reattachQuietly(key);
+    ignoreRejection(reattachQuietly(key), 'the next reconnect attaches again');
   };
 
   return {
@@ -110,7 +115,10 @@ export function createAttachment(deps: AttachmentDeps): Attachment {
         service.send({ type: 'ATTACH', key });
 
         // The daemon marks a session read and clears its need when it hears an attach.
-        void deps.sendQuiet(key.daemon, 'session.attach', { session: key.id, ...deps.readSize() });
+        ignoreRejection(
+          deps.sendQuiet(key.daemon, 'session.attach', { session: key.id, ...deps.readSize() }),
+          'sendQuiet drops a failure on purpose: the session is already on screen',
+        );
 
         return;
       }

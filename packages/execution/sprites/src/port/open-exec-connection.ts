@@ -1,7 +1,7 @@
+import { ignoreRejection } from '@zgeoff/std';
 import { scrubToken } from './scrub-token';
 import { SpritesApiError } from './sprites-api-error';
 import type { ExecConnection, ExecEnd, ExecRequest } from './types';
-import { waitOut } from './wait-out';
 
 interface ExecConnectionOptions {
   readonly apiURL: string;
@@ -32,8 +32,13 @@ export function openExecConnection(options: ExecConnectionOptions): ExecConnecti
   const execID = Promise.withResolvers<string>();
   const opened = Promise.withResolvers<void>();
 
-  void waitOut(execID.promise);
-  void waitOut(opened.promise);
+  ignoreRejection(
+    execID.promise,
+    'whoever needs the exec id awaits the same promise and sees the failure',
+  );
+
+  ignoreRejection(opened.promise, 'each write awaits the same promise and sees the failure');
+
   let isEnded = false;
   let isDetached = false;
 
@@ -151,7 +156,10 @@ export function openExecConnection(options: ExecConnectionOptions): ExecConnecti
     },
     endInput: () => {
       if (!request.tty) {
-        void waitOut(sendEndOfInput());
+        ignoreRejection(
+          sendEndOfInput(),
+          'a dropped connection ends the attachment, which reports the loss',
+        );
       }
     },
     resize: (cols, rows) => {

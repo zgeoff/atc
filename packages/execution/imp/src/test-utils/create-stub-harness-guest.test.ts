@@ -37,8 +37,7 @@ test('it prints its pid on start, echoes each line, and exits 3 on quit', async 
     subprocess.kill('SIGKILL');
   });
 
-  void subprocess.stdin.write('one\nquit\n');
-
+  await subprocess.stdin.write('one\nquit\n');
   await subprocess.stdin.end();
 
   const stdout = await new Response(subprocess.stdout).text();
@@ -129,8 +128,7 @@ test('it prints the burst on later once a line reaches the burst pipe', async ()
     }),
   );
 
-  void subprocess.stdin.write('later\n');
-
+  await subprocess.stdin.write('later\n');
   await subprocess.stdin.end();
 
   await waitFor(() => {

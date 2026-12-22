@@ -3,6 +3,7 @@ import {
   isPeerRequestMessage,
   isServerPeerSendMessage,
 } from '@standard-server/peer';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup } from '@zgeoff/testing';
 import type { Socket } from 'bun';
 
@@ -64,7 +65,11 @@ export function startCutProxy(options: CutProxyOptions): CutProxy {
         };
 
         links.add(client);
-        void openUpstream(client, options);
+
+        ignoreRejection(
+          openUpstream(client, options),
+          'a client whose upstream does not open sees its own request fail',
+        );
       },
       data(client, buf) {
         client.data.lineBuffer += client.data.decoder.decode(buf, { stream: true });

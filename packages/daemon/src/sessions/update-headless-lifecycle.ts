@@ -10,7 +10,7 @@ import { updateSessionSurfaceState } from './update-session-surface-state';
 interface UpdateHeadlessLifecycleDeps {
   readonly registry: Pick<SessionRegistry, 'sessions' | 'watchedIDs'>;
   readonly fleet: Pick<SessionFleetWriter, 'emitChange' | 'tryUpdateFleetEntry'>;
-  readonly callbacks: Pick<SessionCallbacks, 'onEvent'>;
+  readonly callbacks: Pick<SessionCallbacks, 'background' | 'onEvent'>;
 
   readonly harnesses: Pick<SessionHarnesses, 'unconfirmedEnds' | 'updateEndConfirmed'>;
 }

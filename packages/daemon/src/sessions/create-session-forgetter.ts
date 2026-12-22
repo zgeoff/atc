@@ -1,6 +1,6 @@
 import type { SessionID, WorkspaceCleanup } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
-import { toSettledResult } from '@zgeoff/std';
+import { ignoreRejection, toSettledResult } from '@zgeoff/std';
 import type { ForgetRefusals, ForgetResult, KillOutcome } from '../types';
 import type { ConfirmTokens } from './create-confirm-tokens';
 import type { ForgetCleanup } from './create-forget-cleanup';
@@ -59,7 +59,10 @@ export function createSessionForgetter(deps: SessionForgetterDeps): SessionForge
   const stopEndedHeadlessRuns = (set: readonly Session[]): void => {
     for (const session of set) {
       if (session.state === 'exited') {
-        void findRuntime(session.id)?.stopHeadlessRun('end');
+        ignoreRejection(
+          findRuntime(session.id)?.stopHeadlessRun('end'),
+          'the run records how it ended, and its stop only resolves',
+        );
       }
     }
   };

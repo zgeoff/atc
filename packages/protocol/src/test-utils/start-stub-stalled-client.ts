@@ -1,4 +1,5 @@
 import { createConnection } from 'node:net';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { PROTOCOL_V } from '../wire/index';
 import { buildPeerRequestLine } from './build-peer-request-line';
@@ -30,14 +31,17 @@ export async function startStubStalledClient(
       buildPeerRequestLine('2', '/events/subscribe', {}),
   );
 
-  void (async () => {
-    for await (const chunk of socket) {
-      chunks.push(chunk);
-      first.resolve();
+  ignoreRejection(
+    (async () => {
+      for await (const chunk of socket) {
+        chunks.push(chunk);
+        first.resolve();
 
-      await held.promise;
-    }
-  })();
+        await held.promise;
+      }
+    })(),
+    'a socket that closes ends the read, and the test checks what arrived',
+  );
 
   await first.promise;
 

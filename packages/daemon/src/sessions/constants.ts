@@ -1,3 +1,19 @@
+import type { TurnEnd } from '@atcx/contract';
+
+export const STOPPED_END: TurnEnd = {
+  kind: 'failed',
+  reason: 'stopped',
+  detail: 'the turn was stopped',
+  usage: null,
+};
+
+export const PROCESS_ENDED_END: TurnEnd = {
+  kind: 'failed',
+  reason: 'process_lost',
+  detail: "the turn's process ended",
+  usage: null,
+};
+
 export const NO_TRANSCRIPT_CODE = 3;
 
 // dd's POSIX options skip and count only whole blocks, and GNU's byte offsets are missing on macOS.

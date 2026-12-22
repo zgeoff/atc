@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
 import type { HarnessRelay } from '@atc/plugin-api';
 import { openBridgeSocket } from '@atc/protocol/session';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createStubRelayProvider } from './create-stub-relay-provider';
@@ -38,7 +39,11 @@ test('it relays a guest line to the harness and writes the answer back', async (
 
       relay.onLine((line) => {
         lines.push(line);
-        void relay.writeLine('{"ok":true}');
+
+        ignoreRejection(
+          relay.writeLine('{"ok":true}'),
+          'the test reads the line from the other end of the relay',
+        );
       });
     },
   });

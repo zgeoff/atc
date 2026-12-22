@@ -24,6 +24,7 @@ interface SessionOutputDeps {
   readonly manager: Pick<
     SessionManager,
     | 'sessions'
+    | 'background'
     | 'collectDescriptors'
     | 'findProvider'
     | 'requireExecution'
@@ -296,7 +297,9 @@ export function createSessionOutput(deps: SessionOutputDeps): SessionOutput {
       // dims paints misaligned, and the agent's resize repaint only redraws its
       // live region, never the rows above it
       applyEffectiveDims(sessionID);
-      void sendReplay(sessionID, client);
+
+      manager.background.run('screen-replay event=failed', () => sendReplay(sessionID, client));
+
       const attached = getDescriptor(manager, sessionID);
 
       emitEvent(

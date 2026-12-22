@@ -1,5 +1,5 @@
 import type { StateStore } from '@atc/store';
-import type { Clock } from '@zgeoff/std';
+import type { BackgroundWork, Clock } from '@zgeoff/std';
 
 const EVENT_SWEEP_MS = 60 * 60 * 1000;
 
@@ -9,6 +9,8 @@ interface EventSweepDeps {
   readonly clock: Pick<Clock, 'now' | 'schedule'>;
 
   readonly sweepClock: Pick<Clock, 'now' | 'schedule'>;
+
+  readonly background: Pick<BackgroundWork, 'run'>;
 }
 
 export async function startEventSweep(deps: EventSweepDeps): Promise<() => void> {
@@ -19,7 +21,8 @@ export async function startEventSweep(deps: EventSweepDeps): Promise<() => void>
   const scheduleSweep = () => {
     stop = deps.sweepClock.schedule(() => {
       scheduleSweep();
-      void tryRemoveExpiredEvents(deps);
+
+      deps.background.run('event-sweep event=failed', () => tryRemoveExpiredEvents(deps));
     }, EVENT_SWEEP_MS);
   };
 

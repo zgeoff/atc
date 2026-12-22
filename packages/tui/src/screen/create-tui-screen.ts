@@ -1,5 +1,6 @@
 import { ansi } from '@atc/core';
 import type { Clock } from '@zgeoff/std';
+import { ignoreRejection } from '@zgeoff/std';
 import { createCompositor } from '../compositor/create-compositor';
 import { createFrameClock } from '../compositor/create-frame-clock';
 import type { CursorPlacement, Layer } from '../compositor/types';
@@ -229,7 +230,10 @@ export function createTUIScreen(deps: TUIScreenDeps): TUIScreen {
         compositor.invalidate();
       }
 
-      void writeToScreen(text);
+      ignoreRejection(
+        writeToScreen(text),
+        'the terminal emulator settles each write and never rejects one',
+      );
     },
 
     requestFrame: frameClock.request,
@@ -237,7 +241,10 @@ export function createTUIScreen(deps: TUIScreenDeps): TUIScreen {
     handleResize: () => {
       const next = deps.readSize();
 
-      void resizeScreen(next.cols, next.rows);
+      ignoreRejection(
+        resizeScreen(next.cols, next.rows),
+        'the terminal emulator settles each write and never rejects one',
+      );
     },
 
     syncModes: mirror.sync,

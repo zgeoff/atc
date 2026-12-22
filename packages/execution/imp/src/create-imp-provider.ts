@@ -13,6 +13,7 @@ import type {
 } from '@atc/plugin-api';
 import { EffectRemainsError, isHostNameAllowed } from '@atc/plugin-api';
 import { buildSessionEnv } from '@atc/protocol/session';
+import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { buildImpCredentialBroker } from './auth/build-imp-credential-broker';
@@ -510,7 +511,7 @@ export function createImpProvider(
             host.harnesses -= 1;
 
             if (host.harnesses === 0 && !host.suspending) {
-              void leases.tryReleaseLease(host);
+              ignoreRejection(leases.tryReleaseLease(host), 'an unreleased lease runs out');
             }
           },
         },
@@ -532,9 +533,8 @@ export function createImpProvider(
       // no faster decompressor.
       const compressed = await gzipAsync(archive, { level: GZIP_LEVEL });
 
-      // The archive records the daemon host's owners. Commands in an imp run as
-      // root, and root's tar keeps those owners, which git there then refuses
-      // as dubious ownership, so the unpacked files take the guest user's owner.
+      // The archive records the daemon host's owners. Commands in an imp run as root, and root's tar
+      // keeps those owners, which git refuses, so the files take the guest user's owner.
       const result = await runOnHost(host, {
         argv: ['sh', '-c', UNPACK_SCRIPT, 'sh', archiveDirectory, String(NO_GZIP_CODE)],
         stdin: compressed,

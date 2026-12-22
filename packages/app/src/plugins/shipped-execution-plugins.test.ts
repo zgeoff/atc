@@ -37,7 +37,7 @@ import { buildTargetIdentity } from '@atc/store';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
 import { startTestImpd } from '@impz/testing';
-import { isRecord, systemClock } from '@zgeoff/std';
+import { ignoreRejection, isRecord, systemClock } from '@zgeoff/std';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -2431,7 +2431,7 @@ test('it claims the directory of a workspace sub-session on the shared host befo
   const outer = join(ctx.directory, 'box', 'a');
   const tarHold = ctx.port.startCommandHold('tar -x');
 
-  void Promise.allSettled([
+  ignoreRejection(
     daemon.client.sendRequest('session.spawn', {
       cwd: outer,
       agent: 'glm',
@@ -2439,7 +2439,8 @@ test('it claims the directory of a workspace sub-session on the shared host befo
       parent: getRecord(parent, 'session')['id'],
       workspace: { kind: 'path', path: ctx.work },
     }),
-  ]);
+    'the test holds this spawn, and the cleanup can end it early',
+  );
 
   const held = await tarHold.entered;
 
@@ -2511,7 +2512,7 @@ test('it claims the directory of a workspace sub-session under the home of the s
   const outer = join(home, 'a');
   const tarHold = ctx.port.startCommandHold('tar -x');
 
-  void Promise.allSettled([
+  ignoreRejection(
     daemon.client.sendRequest('session.spawn', {
       cwd: outer,
       agent: 'glm',
@@ -2519,7 +2520,8 @@ test('it claims the directory of a workspace sub-session under the home of the s
       parent: getRecord(parent, 'session')['id'],
       workspace: { kind: 'path', path: ctx.work },
     }),
-  ]);
+    'the test holds this spawn, and the cleanup can end it early',
+  );
 
   const held = await tarHold.entered;
 
@@ -3073,7 +3075,7 @@ test('it refuses a plain sub-session on the shared host while a workspace rollba
 
   await tarHold.entered;
 
-  void Promise.allSettled([outerSpawn]);
+  ignoreRejection(outerSpawn, 'the test makes this spawn fail');
   symlinkSync(outer, join(ctx.directory, 'alias'));
 
   ctx.port.setCommandFailure('tar -x');

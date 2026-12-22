@@ -1,4 +1,5 @@
 import type { AgentEntry, GitProbeResult, SourceEntry, SourceInterpretation } from '@atcx/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { fromPromise } from 'xstate';
 import type { DaemonName } from '../fleet/session-key';
@@ -198,11 +199,14 @@ export function createPickerActors<TMirror extends { readonly id: string }>(
         .with({ kind: 'path' }, () => 'directory listing')
         .with({ kind: 'git' }, (git) => {
           if (sent.answer !== null && Array.isArray(sent.answer['candidates'])) {
-            void deps.getListingCache?.(request.daemon)?.writeListing(git.key, {
-              candidates: sent.answer['candidates'],
-              scope: typeof sent.answer['scope'] === 'string' ? sent.answer['scope'] : git.scope,
-              listedAt: git.requestedAt,
-            });
+            ignoreRejection(
+              deps.getListingCache?.(request.daemon)?.writeListing(git.key, {
+                candidates: sent.answer['candidates'],
+                scope: typeof sent.answer['scope'] === 'string' ? sent.answer['scope'] : git.scope,
+                listedAt: git.requestedAt,
+              }),
+              'a listing that is not cached is read from the daemon again',
+            );
           }
 
           return 'listing';

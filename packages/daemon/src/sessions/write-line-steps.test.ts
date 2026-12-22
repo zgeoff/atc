@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { ignoreRejection } from '@zgeoff/std';
 import { writeLineSteps } from './write-line-steps';
 
 test('it writes every step in order, waiting out each pause, and settles ok', async () => {
@@ -26,16 +27,19 @@ test('it writes the steps before the first pause before the call returns', () =>
   const written: string[] = [];
   const pause = Promise.withResolvers<void>();
 
-  void writeLineSteps(
-    ['name', { pauseMs: 100 }, 'argument'],
-    {
-      write: (data) => {
-        written.push(data);
+  ignoreRejection(
+    writeLineSteps(
+      ['name', { pauseMs: 100 }, 'argument'],
+      {
+        write: (data) => {
+          written.push(data);
+        },
+        isLive: () => true,
+        isPermissionPending: () => false,
       },
-      isLive: () => true,
-      isPermissionPending: () => false,
-    },
-    () => pause.promise,
+      () => pause.promise,
+    ),
+    'the test checks what is written before the first pause',
   );
 
   expect(written).toStrictEqual(['name']);

@@ -1,3 +1,5 @@
+import { ignoreRejection } from '@zgeoff/std';
+
 const CHAINED_TIMEOUT_MS = 1500;
 
 // Runs the user's own status line command and gives back its output. The command runs in a
@@ -39,7 +41,11 @@ export async function runChainedCommand(
   }
 
   clearTimeout(timer);
-  void cancelReader(reader);
+
+  ignoreRejection(
+    reader.cancel(),
+    'the output is already read, and a child that escaped the kill can hold the pipe open, so nothing waits on this',
+  );
 
   return output;
 }
@@ -47,16 +53,5 @@ export async function runChainedCommand(
 function removeProcessGroup(pid: number): void {
   try {
     process.kill(-pid, 'SIGKILL');
-  } catch {}
-}
-
-interface CancellableReader {
-  readonly cancel: () => Promise<void>;
-}
-
-// a child that escaped the kill can keep the pipe open, so the reporter never waits on the cancel
-async function cancelReader(reader: CancellableReader): Promise<void> {
-  try {
-    await reader.cancel();
   } catch {}
 }

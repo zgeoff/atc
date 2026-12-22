@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { join } from 'node:path';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
@@ -105,7 +106,7 @@ test('it leaves a request unanswered when the caller says silent', async () => {
 
   const listed = client.sendRequest('session.list');
 
-  void Promise.allSettled([listed]);
+  ignoreRejection(listed, 'the cleanup closes the client, which fails this request');
 
   await client.sendRequest('daemon.ping');
 

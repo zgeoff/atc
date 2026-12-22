@@ -1,4 +1,5 @@
 import type { makeKeyedLock } from '@atc/core';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ImpHost } from '../port/imp-host';
 import type { ImpPort } from '../port/imp-port';
 import { ImpPortError } from '../port/imp-port-error';
@@ -86,7 +87,10 @@ export function createImpLeases(options: ImpLeasesOptions): ImpLeases {
 
     host.renewTimer = setInterval(
       () => {
-        void refreshLease(host, label);
+        ignoreRejection(
+          refreshLease(host, label),
+          'the next renewal tries again, well before the lease runs out',
+        );
       },
       (leaseSeconds * 1000) / 3,
     );

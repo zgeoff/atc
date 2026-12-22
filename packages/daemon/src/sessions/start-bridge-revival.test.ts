@@ -3,6 +3,7 @@ import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import type { ExecutionProvider } from '@atc/plugin-api';
 import type { HookEvent } from '@atc/protocol/session';
 import { toSessionID } from '@atcx/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { buildMockSession } from '../test-utils/build-mock-session';
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
@@ -140,7 +141,12 @@ test('it writes the bridge mod of a remote session whose tap never attaches in t
   });
 
   ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
-  void ctx.revival.watchAgentStart(id);
+
+  ignoreRejection(
+    ctx.revival.watchAgentStart(id),
+    'the test checks the transfers, and the hold only resolves',
+  );
+
   ctx.clock.advance(10_000);
 
   await waitFor(() => {
@@ -168,7 +174,12 @@ test('it plans each write of the mod with the time of that write', async () => {
   });
 
   ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
-  void ctx.revival.watchAgentStart(id);
+
+  ignoreRejection(
+    ctx.revival.watchAgentStart(id),
+    'the test checks the transfers, and the hold only resolves',
+  );
+
   ctx.clock.advance(10_000);
 
   await waitFor(() => {
@@ -426,7 +437,12 @@ test('it writes nothing when a tap attaches in the 10 s after the agent starts',
   });
 
   ctx.sessions.push(buildMockSession({ id, pty, state: 'working' }));
-  void ctx.revival.watchAgentStart(id);
+
+  ignoreRejection(
+    ctx.revival.watchAgentStart(id),
+    'the test checks the transfers, and the hold only resolves',
+  );
+
   ctx.clock.advance(5000);
   ctx.taps.attach(id, ctx.client);
   ctx.clock.advance(25_000);

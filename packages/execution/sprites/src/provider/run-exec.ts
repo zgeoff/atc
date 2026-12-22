@@ -1,6 +1,6 @@
+import { ignoreRejection } from '@zgeoff/std';
 import { SpritesApiError } from '../port/sprites-api-error';
 import type { ExecEnd, ExecRequest, SpritesPort } from '../port/types';
-import { waitOut } from '../port/wait-out';
 
 export interface ExecResult {
   readonly exitCode: number;
@@ -21,7 +21,10 @@ export async function runExec(
   const stderr: Uint8Array[] = [];
   const ended = Promise.withResolvers<ExecEnd>();
 
-  void waitOut(connection.execID);
+  ignoreRejection(
+    connection.execID,
+    'onEnd reports a connection that ends before it has an exec id',
+  );
 
   connection.onData((data, stream) => {
     (stream === 'stdout' ? stdout : stderr).push(data);

@@ -15,6 +15,7 @@ import type { HostServices } from '@atc/plugin-api';
 import { createStateStore } from '@atc/store/open';
 import { registerRefusedSQLiteName } from '@atc/store/sqlite';
 import { resolveHomeDir, resolveStateDir } from '@atcx/contract/light';
+import { createBackgroundWork } from '@zgeoff/std';
 import { buildAgentAdapters } from '../agents/build-agent-adapters';
 import { buildShippedDaemonOptions } from '../plugins/build-shipped-daemon-options';
 import { createShippedExecutionProvider } from '../plugins/create-shipped-execution-provider';
@@ -84,6 +85,14 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
 
   const stderrLog = await startStderrLog();
 
+  // A daemon that fails to stop holds its lock and sockets, so the process ends anyway.
+  const stopping = createBackgroundWork({
+    onError: (error) => {
+      console.error(error);
+      process.exit(1);
+    },
+  });
+
   let handle: Awaited<ReturnType<typeof startDaemon>>;
 
   try {
@@ -117,7 +126,11 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
         restoreFleetOnRestart: config.restoreFleetOnRestart,
         ...parseDaemonOverrides(invocation.env),
         onQuit: () => {
-          void stderrLog.stop().then(() => process.exit(0));
+          stopping.run('flush the log and exit', async () => {
+            await stderrLog.stop();
+
+            process.exit(0);
+          });
         },
       }),
     );
@@ -151,11 +164,11 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
   });
 
   process.on('SIGTERM', () => {
-    void (async () => {
+    stopping.run('stop the daemon', async () => {
       await handle.stop();
       await stderrLog.stop();
 
       process.exit(0);
-    })();
+    });
   });
 }

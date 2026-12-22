@@ -2,6 +2,7 @@ import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { buildSQLiteDialect } from '@zgeoff/kysely-bun-sqlite';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { Kysely, sql } from 'kysely';
 import type { StateStoreSchema } from '../sqlite/state-store-schema';
@@ -25,11 +26,14 @@ test('it resolves only after every query queued before it has run', async () => 
   const ran: number[] = [];
 
   for (const number of [1, 2, 3]) {
-    void (async () => {
-      await sql`SELECT 1`.execute(ctx.db);
+    ignoreRejection(
+      (async () => {
+        await sql`SELECT 1`.execute(ctx.db);
 
-      ran.push(number);
-    })();
+        ran.push(number);
+      })(),
+      'the test checks which queries ran',
+    );
   }
 
   await closeDatabase(ctx.db, 5000, ctx.clock);
@@ -42,7 +46,11 @@ test('it gives up on a query that never ends once its limit passes', async () =>
   const ctx = setupTest();
   const held = Promise.withResolvers<void>();
 
-  void ctx.db.connection().execute(() => held.promise);
+  ignoreRejection(
+    ctx.db.connection().execute(() => held.promise),
+    'the test closes the database under this query on purpose',
+  );
+
   const closed = closeDatabase(ctx.db, 5000, ctx.clock);
 
   ctx.clock.advance(5000);

@@ -1,3 +1,4 @@
+import { createBackgroundWork } from '@zgeoff/std';
 import { startStubDaemon } from './start-stub-daemon';
 
 // A stub daemon for the checks that run @atcx/client outside the repository: it prints its socket
@@ -14,8 +15,15 @@ async function main(): Promise<void> {
     }
   }, 50);
 
+  const stopping = createBackgroundWork({
+    onError: (error) => {
+      console.error(error);
+      process.exit(1);
+    },
+  });
+
   process.on('SIGTERM', () => {
-    void stopDaemon(daemon.stop);
+    stopping.run('stop the stub', () => stopDaemon(daemon.stop));
   });
 }
 

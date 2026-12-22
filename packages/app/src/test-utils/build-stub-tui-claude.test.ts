@@ -233,8 +233,8 @@ test('it echoes each line it reads', async () => {
 
   const output = startOutputCapture(subprocess.stdout);
 
-  void subprocess.stdin.write('ping\n');
-  void subprocess.stdin.flush();
+  await subprocess.stdin.write('ping\n');
+  await subprocess.stdin.flush();
 
   const printed = await waitFor(() => {
     expect(output.read()).toInclude('GOT:ping\n');

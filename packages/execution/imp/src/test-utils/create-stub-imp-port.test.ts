@@ -12,6 +12,7 @@ import {
 import { join, relative } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { KEYS } from '@atc/core/test-utils/keys';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
@@ -863,7 +864,7 @@ test('it writes every byte the daemon sends to the guest end of a relayed connec
   let received = 0;
 
   ctx.port.openReverseForward('imp-a', guestPath, (connection) => {
-    void connection.write(sent);
+    ignoreRejection(connection.write(sent), 'the test reads the bytes from the other end');
   });
 
   const socket = await Bun.connect({
@@ -1194,7 +1195,10 @@ test('it still writes what the daemon sends to the guest while guest bytes are d
   const received: string[] = [];
 
   ctx.port.openReverseForward('imp-a', guestPath, (connection) => {
-    void connection.write(new TextEncoder().encode('to guest\n'));
+    ignoreRejection(
+      connection.write(new TextEncoder().encode('to guest\n')),
+      'the test reads the bytes from the other end',
+    );
   });
 
   ctx.port.startGuestByteDrop();
@@ -1373,7 +1377,10 @@ test('it holds a matching command and gives the held argv on entry', async () =>
 
   const hold = ctx.port.startCommandHold('echo held');
 
-  void ctx.port.runCommand('imp-a', { argv: ['sh', '-c', 'echo held'] });
+  ignoreRejection(
+    ctx.port.runCommand('imp-a', { argv: ['sh', '-c', 'echo held'] }),
+    'the test checks only that the command is held',
+  );
 
   const held = await hold.entered;
 
@@ -1504,9 +1511,12 @@ test('it reports a command that exited while a child it left holds its output op
 
   const marker = join(temporaryDirectory.path, 'pids');
 
-  void port.runCommand('imp-a', {
-    argv: ['sh', '-c', 'sleep 30 & echo "$$" > "$1"', 'sh', marker],
-  });
+  ignoreRejection(
+    port.runCommand('imp-a', {
+      argv: ['sh', '-c', 'sleep 30 & echo "$$" > "$1"', 'sh', marker],
+    }),
+    'the test stops the port while the command runs',
+  );
 
   const shell = await waitFor(() => {
     const pid = Number(readFileSync(marker, 'utf8').trim());
@@ -1574,9 +1584,12 @@ test('it reports nothing for a running command the port stop cuts short', async 
 
   const marker = join(temporaryDirectory.path, 'started');
 
-  void port.runCommand('imp-a', {
-    argv: ['sh', '-c', 'touch "$1"; exec sleep 30', 'sh', marker],
-  });
+  ignoreRejection(
+    port.runCommand('imp-a', {
+      argv: ['sh', '-c', 'touch "$1"; exec sleep 30', 'sh', marker],
+    }),
+    'the test stops the port while the command runs',
+  );
 
   await waitFor(() => {
     expect(existsSync(marker)).toBeTrue();

@@ -1,4 +1,5 @@
 import type { Clock } from '@zgeoff/std';
+import { ignoreRejection } from '@zgeoff/std';
 import type { VerifiedAccess } from '../auth/types';
 import { buildRPCError } from './build-rpc-error';
 
@@ -41,7 +42,8 @@ export function guardEventStream(
     stopWatch();
     opts.signal?.removeEventListener('abort', finish);
     opts.release();
-    void closeSource(source);
+
+    ignoreRejection(closeSource(source), 'the stream has ended, so nothing reads the source again');
   };
 
   if (opts.signal?.aborted === true) {
@@ -73,12 +75,12 @@ function startBearerWatch(opts: EventStreamGuardOptions, onInvalid: () => void):
     }
 
     cancel = opts.clock.schedule(() => {
-      void tick();
+      ignoreRejection(tick(), 'a failed check counts as an invalid bearer, which ends the stream');
     }, RECHECK_MS);
   };
 
   cancel = opts.clock.schedule(() => {
-    void tick();
+    ignoreRejection(tick(), 'a failed check counts as an invalid bearer, which ends the stream');
   }, RECHECK_MS);
 
   return () => {

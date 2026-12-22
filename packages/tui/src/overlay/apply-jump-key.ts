@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import { toSessionKey } from '../fleet/session-key';
 import type { SessionKey } from '../fleet/session-key';
 import { stepJump } from '../session-list/step-jump';
@@ -74,6 +75,9 @@ export function applyJumpKey(buf: Buffer, deps: JumpKeyDeps): void {
   overlay.render();
 
   if (picked?.alive === true) {
-    void deps.attach(toSessionKey(picked));
+    ignoreRejection(
+      deps.attach(toSessionKey(picked)),
+      'attach shows a failure as a notice and goes back to the list',
+    );
   }
 }

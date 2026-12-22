@@ -7,7 +7,7 @@ import type { GrantScope } from '@atcx/contract';
 import type { ServiceTokenFile } from '@zgeoff/mcp-auth';
 import { createMCPHTTPApp } from '@zgeoff/mcp-auth/elysia';
 import type { Clock } from '@zgeoff/std';
-import { systemClock } from '@zgeoff/std';
+import { createBackgroundWork, systemClock } from '@zgeoff/std';
 import type { Server } from 'bun';
 import { Elysia, NotFound } from 'elysia';
 import invariant from 'tiny-invariant';
@@ -132,6 +132,7 @@ const VIEWER_ACCESS_RECHECK_MS = 5000;
 // cannot hold its watcher.
 const WEBHOOK_TIMEOUT_MS = 10_000;
 const REMOVE_EXPIRED_MS = 10 * 60 * 1000;
+const BACKGROUND_STOP_MS = 2000;
 
 // atc owns paths under this prefix for its live terminals. The server answers these requests
 // itself, so they never reach the adapter's routes.
@@ -452,16 +453,14 @@ export async function startMCPHTTPServer(input: MCPHTTPServerOptions): Promise<M
 
   holder.answerApp = (request) => app.handle(request);
 
-  const removeExpiredRows = async (): Promise<void> => {
-    try {
-      await auth.removeExpired();
-    } catch (error) {
-      options.printRequest(`atc mcp --http: could not remove expired grants: ${String(error)}`);
-    }
-  };
+  const background = createBackgroundWork({
+    onError: (error, label) => {
+      options.printRequest(`atc mcp --http: could not ${label}: ${String(error)}`);
+    },
+  });
 
   const removeExpired = setInterval(() => {
-    void removeExpiredRows();
+    background.run('remove expired grants', () => auth.removeExpired());
   }, REMOVE_EXPIRED_MS);
 
   await deliverer.start();
@@ -480,6 +479,15 @@ export async function startMCPHTTPServer(input: MCPHTTPServerOptions): Promise<M
 
       await server.stop(true);
       await modern.close();
+
+      const stopped = await background.stop(BACKGROUND_STOP_MS);
+
+      if (stopped.unfinished.length > 0) {
+        options.printRequest(
+          `atc mcp --http: closed with work unfinished: ${stopped.unfinished.join(', ')}`,
+        );
+      }
+
       await auth.close();
       await events.destroy();
 

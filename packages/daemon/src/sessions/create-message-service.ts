@@ -38,7 +38,7 @@ import type { MessageView } from './types';
 interface MessageServiceDeps {
   readonly manager: Pick<
     SessionManager,
-    'sessions' | 'findSessionAdapter' | 'isLocalTarget' | 'log'
+    'sessions' | 'findSessionAdapter' | 'isLocalTarget' | 'log' | 'background'
   >;
   readonly store: Pick<
     StateStore,
@@ -229,13 +229,15 @@ export function createMessageService(deps: MessageServiceDeps): MessageService {
     drainInbox(sessionID, inboxSource);
 
   const recordAnswerNotice = async (record: MessageRecord): Promise<void> => {
-    if (record.senderSession === undefined || record.noticeQueuedAt === undefined) {
+    const senderSession = record.senderSession;
+
+    if (senderSession === undefined || record.noticeQueuedAt === undefined) {
       return;
     }
 
     await recordNoticeStatus(record, 'notice-queued');
 
-    void drainSessionInbox(record.senderSession);
+    manager.background.run('inbox-drain event=failed', () => drainSessionInbox(senderSession));
   };
 
   const updateEndedMessages = async (
@@ -508,7 +510,7 @@ export function createMessageService(deps: MessageServiceDeps): MessageService {
         runtime.tapAttached = true;
       }
 
-      void drainSessionInbox(sessionID);
+      manager.background.run('inbox-drain event=failed', () => drainSessionInbox(sessionID));
 
       return 'ok';
     },
@@ -530,7 +532,7 @@ export function createMessageService(deps: MessageServiceDeps): MessageService {
 
       const delivered = await markMessageDelivered(sessionID, messageID, owner);
 
-      void drainSessionInbox(sessionID);
+      manager.background.run('inbox-drain event=failed', () => drainSessionInbox(sessionID));
 
       if (delivered !== null) {
         // A tap can outlive its process, so an ack can arrive after the end marked its messages.
@@ -562,7 +564,7 @@ export function createMessageService(deps: MessageServiceDeps): MessageService {
 
       const delivered = await store.updateNoticeDelivered(messageID, sessionID, clock.now());
 
-      void drainSessionInbox(sessionID);
+      manager.background.run('inbox-drain event=failed', () => drainSessionInbox(sessionID));
 
       if (delivered !== null) {
         await recordNoticeStatus(delivered, 'notice-delivered');

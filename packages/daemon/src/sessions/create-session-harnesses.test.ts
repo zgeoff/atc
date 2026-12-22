@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { toSessionID } from '@atcx/contract';
+import { createBackgroundWork } from '@zgeoff/std';
 import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-target';
 import { buildMockSession } from '../test-utils/build-mock-session';
 import { buildStubLog } from '../test-utils/build-stub-log';
@@ -16,6 +17,11 @@ function setupTest(activeTurns: readonly string[] = []) {
     onEvent: mock<() => void>(),
     onProcessEnded: mock<() => void>(),
     log: recorder.log,
+    background: createBackgroundWork({
+      onError: (error) => {
+        recorder.log(String(error));
+      },
+    }),
   };
 
   const registry = createSessionRegistry({

@@ -3,6 +3,7 @@ import type { ExecutionProvider, GuestLayout } from '@atc/plugin-api';
 import type { HookEvent } from '@atc/protocol/session';
 import type { SessionID } from '@atcx/contract';
 import type { Clock } from '@zgeoff/std';
+import { ignoreRejection } from '@zgeoff/std';
 import { createActor } from 'xstate';
 import type { Actor, SnapshotFrom } from 'xstate';
 import type { TapClient } from '../types';
@@ -65,7 +66,10 @@ export function startBridgeRevival(deps: BridgeRevivalDeps): BridgeRevival {
       },
       actions: {
         writeBridge: () => {
-          void writeBridge(sessionID);
+          ignoreRejection(
+            writeBridge(sessionID),
+            'a failed write is logged, and the revival decides whether to write again',
+          );
         },
       },
     });

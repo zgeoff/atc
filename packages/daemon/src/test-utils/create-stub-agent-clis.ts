@@ -6,7 +6,7 @@ import { normalizeHookEventName } from '@atc/protocol/session';
 import type { HookEvent } from '@atc/protocol/session';
 import { toSessionID } from '@atcx/contract';
 import { SESSION_ENV_NAMES } from '@atcx/contract/light';
-import { toSettledResult } from '@zgeoff/std';
+import { ignoreRejection, toSettledResult } from '@zgeoff/std';
 import type { Socket } from 'bun';
 import type { StubMemoryHarness } from './build-stub-memory-provider';
 
@@ -215,7 +215,10 @@ function runStubAgent(session: StubAgentSession, script: StubAgentScript, home: 
       return;
     }
 
-    void reportStart(session, script, home);
+    ignoreRejection(
+      reportStart(session, script, home),
+      'a start that never reports fails the wait of the test that needs it',
+    );
   }, 0);
 }
 

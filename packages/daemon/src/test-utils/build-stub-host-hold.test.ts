@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { ignoreRejection } from '@zgeoff/std';
 import { buildStubHostHold } from './build-stub-host-hold';
 
 test('it lets an operation through while unarmed', async () => {
@@ -37,7 +38,9 @@ test('it lets every operation after the release through at once', () => {
   const stub = buildStubHostHold();
 
   stub.startHold();
-  void stub.waitForRelease();
+
+  ignoreRejection(stub.waitForRelease(), 'the wait only resolves');
+
   stub.release();
 
   expect(Bun.peek.status(stub.waitForRelease())).toBe('fulfilled');

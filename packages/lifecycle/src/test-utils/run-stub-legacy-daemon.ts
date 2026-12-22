@@ -3,6 +3,7 @@ import { buildDaemonStatePaths } from '@atc/config';
 import { startStubLegacyDaemon } from '@atc/protocol/test-utils/start-stub-legacy-daemon';
 import { PROTOCOL_V } from '@atc/protocol/wire';
 import { CONTRACT_MAJOR } from '@atcx/contract/light';
+import { ignoreRejection } from '@zgeoff/std';
 
 function main() {
   const socketPath = process.argv.at(2);
@@ -32,13 +33,16 @@ function main() {
 
   for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     process.once(signal, () => {
-      void (async () => {
-        session.kill('SIGKILL');
+      ignoreRejection(
+        (async () => {
+          session.kill('SIGKILL');
 
-        await session.exited;
+          await session.exited;
 
-        process.kill(process.pid, signal);
-      })();
+          process.kill(process.pid, signal);
+        })(),
+        'the exit of the stand-in session only resolves',
+      );
     });
   }
 

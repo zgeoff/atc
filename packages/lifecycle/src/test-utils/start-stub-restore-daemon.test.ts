@@ -4,6 +4,7 @@ import { existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openRawDaemonClient as openDaemonClient } from '@atc/protocol/test-utils/open-raw-daemon-client';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { startStubRestoreDaemon } from './start-stub-restore-daemon';
@@ -59,7 +60,7 @@ test('it withholds the answer to a session list once no reply is left', async ()
 
   const listed = client.sendRequest('session.list');
 
-  void Promise.allSettled([listed]);
+  ignoreRejection(listed, 'the cleanup closes the client, which fails this request');
 
   await client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
 

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { AdapterEvent } from '@atc/protocol';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
+import { createBackgroundWork } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { buildMockSession } from '../test-utils/build-mock-session';
@@ -68,6 +69,7 @@ async function setupTest(config: SetupTestConfig) {
       log: (line) => {
         logs.push(line);
       },
+      background: createBackgroundWork({ onError: (error) => logs.push(String(error)) }),
     },
   });
 

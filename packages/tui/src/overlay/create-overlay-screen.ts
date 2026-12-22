@@ -1,6 +1,7 @@
 import type { Config, Keymap } from '@atc/config';
 import type { AgentID } from '@atc/core';
 import type { DaemonClient } from '@atc/protocol/client';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ClientMode } from '../client/build-client-machine';
 import type { DaemonLinks } from '../daemon-link/create-daemon-links';
 import { formatLinkState } from '../daemon-link/daemon-link-state';
@@ -282,7 +283,12 @@ export function createOverlayScreen(deps: OverlayScreenDeps): OverlayScreen {
       self.filter = null;
       self.jump = null;
       self.notice = null;
-      void self.refreshAgents();
+
+      ignoreRejection(
+        self.refreshAgents(),
+        'a failed read keeps the agents that the list already shows',
+      );
+
       const focused = deps.findFocusedKey();
 
       const focusedIndex = self

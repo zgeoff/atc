@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
 import { isRecord } from '@atc/core';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createAppServerConnection } from '../app-server/create-app-server-connection';
@@ -812,7 +813,7 @@ test('it answers no thread read when the scenario holds them', async () => {
     } catch {}
   };
 
-  void readThread();
+  ignoreRejection(readThread(), 'readThread drops a read that the end of the test cuts off');
 
   await conn.sendRequest('thread/inject_items', { threadId: 'thread-1', items: [] });
 

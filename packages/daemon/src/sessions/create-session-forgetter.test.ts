@@ -9,6 +9,7 @@ import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store'
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
@@ -906,7 +907,11 @@ test('it keeps the workspace of a session whose headless turn a stop aborted bef
   });
 
   invariant(started, 'the headless turn did not start');
-  void runtime.stopHeadlessRun('end');
+
+  ignoreRejection(
+    runtime.stopHeadlessRun('end'),
+    'the stop only resolves, and the forget below needs it under way',
+  );
 
   const forgotten = await ctx.forgetter.forgetSession(
     session.id,

@@ -5,7 +5,7 @@ import type { AtcClient } from '@atcx/client';
 import { toMessageID, toSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import type { Clock } from '@zgeoff/std';
-import { systemClock } from '@zgeoff/std';
+import { ignoreRejection, systemClock } from '@zgeoff/std';
 import {
   RemoteDaemonUnreachableError,
   bootRemoteDaemonClient,
@@ -201,14 +201,20 @@ function makeLocalSendConnection(
     closed = true;
   };
 
-  void watchClose();
+  ignoreRejection(
+    watchClose(),
+    'the client settles `closed` when its socket ends and never rejects it',
+  );
 
   return makeSendConnection(
     (method, params) => LOCAL_CALLS[method](client, params),
     {
       isClosed: () => closed,
       stop: () => {
-        void client.close();
+        ignoreRejection(
+          client.close(),
+          'close() never rejects: it ends the socket and waits for its close event',
+        );
       },
     },
     clock,

@@ -82,15 +82,6 @@ async function openReady(
 ): Promise<DaemonConnection> {
   // the socket can connect while the contract loads, so both start before either is awaited
   const [contract] = await Promise.all([import('@atcx/contract'), waitForConnect(socket, target)]);
-  const connection = await startConnection(socket, contract, hello, options);
 
-  options.signal?.addEventListener(
-    'abort',
-    () => {
-      void connection.close();
-    },
-    { once: true },
-  );
-
-  return connection;
+  return startConnection(socket, contract, hello, options);
 }

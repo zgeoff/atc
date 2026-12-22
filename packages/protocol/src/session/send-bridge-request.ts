@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { ignoreRejection } from '@zgeoff/std';
 import { openBridgeSocket } from './open-bridge-socket';
 
 export async function sendBridgeRequest(
@@ -17,11 +18,14 @@ export async function sendBridgeRequest(
       }
     });
 
-    void (async () => {
-      await socket.closed;
+    ignoreRejection(
+      (async () => {
+        await socket.closed;
 
-      answered.resolve(null);
-    })();
+        answered.resolve(null);
+      })(),
+      'the socket settles `closed` when it ends and never rejects it',
+    );
 
     const timer = setTimeout(() => {
       answered.resolve(null);

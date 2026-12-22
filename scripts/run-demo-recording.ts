@@ -7,6 +7,7 @@ import { isSessionOpen } from '@atc/protocol';
 import { createDaemonClient } from '@atc/protocol/client';
 import { DAEMON_EVENT_SCHEMA, SESSION_DESCRIPTOR_SCHEMA } from '@atcx/contract';
 import type { SessionDescriptor } from '@atcx/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import { z } from 'zod';
 import { createHostServices } from '../packages/app/src/daemon/create-host-services';
 
@@ -147,7 +148,10 @@ async function runTape(tape: string, watch: Watch, beats: () => Promise<void>): 
     });
   }
 
-  void watchExit(vhs, watch);
+  ignoreRejection(
+    watchExit(vhs, watch),
+    'the exit of vhs only resolves, with a failure as its exit code',
+  );
 
   try {
     await beats();

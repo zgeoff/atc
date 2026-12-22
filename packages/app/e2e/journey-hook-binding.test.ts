@@ -6,6 +6,7 @@ import { waitForEvent } from '@atc/protocol/test-utils/wait-for-event';
 import { runHookReport } from '@atc/reporters';
 import { runTap } from '@atc/reporters/tap';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { z } from 'zod';
 import { startStubAgentDaemon } from '../src/test-utils/start-stub-agent-daemon';
@@ -269,14 +270,17 @@ test('it keeps a nested codex harness from rebinding or answering for the claude
 
   await waitForEvent(ctx.daemon.events, { ev: 'SessionState', session: { state: 'blocked' } });
 
-  void runTap(id, ctx.daemon.build, {
-    socketPath: ctx.daemon.socketPath,
-    io: {
-      writeStdout: () => Promise.resolve(),
-      printError: () => {},
-      exit: () => {},
-    },
-  });
+  ignoreRejection(
+    runTap(id, ctx.daemon.build, {
+      socketPath: ctx.daemon.socketPath,
+      io: {
+        writeStdout: () => Promise.resolve(),
+        printError: () => {},
+        exit: () => {},
+      },
+    }),
+    'the test checks the messages that reach the tap',
+  );
 
   const sent = await ctx.daemon.client.sendRequest('session.message', {
     session: id,

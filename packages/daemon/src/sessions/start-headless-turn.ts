@@ -10,9 +10,11 @@ import type {
 import type { AdapterEvent } from '@atc/protocol';
 import type { TurnRecord } from '@atc/store';
 import type { SessionID, TurnEnd, TurnUsage } from '@atcx/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { buildHarnessEnv } from './build-harness-env';
 import { buildTurnEndEvent } from './build-turn-end-event';
+import { STOPPED_END } from './constants';
 import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
 import type { TurnHost } from './setup-turn-host';
@@ -38,13 +40,6 @@ interface StartHeadlessTurnOptions {
   // Runs after the turn's end is recorded, so the session's next queued turn can start.
   readonly onEnded: () => void;
 }
-
-const STOPPED_END: TurnEnd = {
-  kind: 'failed',
-  reason: 'stopped',
-  detail: 'the turn was stopped',
-  usage: null,
-};
 
 const RESET_TOTALS: TurnUsage = {
   inputTokens: 0,
@@ -155,7 +150,10 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     // The sleep waits a microtask, so the session's next queued turn starts first and keeps the
     // host awake.
     queueMicrotask(() => {
-      void options.manager.sleepHeadlessHost(session);
+      ignoreRejection(
+        options.manager.sleepHeadlessHost(session),
+        'sleepHeadlessHost logs a host that does not go to sleep',
+      );
     });
 
     finished.resolve();
@@ -333,7 +331,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       finishRun(exited);
     };
 
-    void followExit();
+    ignoreRejection(followExit(), 'the exit resolves for a lost process too, and ends the turn');
   };
 
   const logStartFailure = (error: unknown): void => {
@@ -406,7 +404,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
   };
 
   if (provider.remote) {
-    void launchRemoteTurn();
+    ignoreRejection(launchRemoteTurn(), 'a turn that cannot start is logged and ends as failed');
   } else {
     const directory = join(options.stateDir, 'sessions', options.sessionID);
 
@@ -418,7 +416,10 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
       if (Object.keys(planned.plan.files).length === 0) {
         startPlannedProcess(planned.plan, planned.reader);
       } else {
-        void writeFilesAndStart(directory, planned.plan, planned.reader);
+        ignoreRejection(
+          writeFilesAndStart(directory, planned.plan, planned.reader),
+          'a turn that cannot start is logged and ends as failed',
+        );
       }
     } catch (error) {
       failStart(error);

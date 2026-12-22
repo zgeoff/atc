@@ -1,7 +1,7 @@
 import type { HookEntry, HooksConfig } from '@atc/config';
 import type { EventMsg } from '@atc/protocol/wire';
 import type { Clock } from '@zgeoff/std';
-import { systemClock } from '@zgeoff/std';
+import { ignoreRejection, systemClock } from '@zgeoff/std';
 import type { Subprocess } from 'bun';
 
 export interface HookScope {
@@ -38,7 +38,10 @@ export function makeHookRunner(hooks: HooksConfig, options: HookRunnerOptions = 
       return;
     }
 
-    void runHooks(matched, event, clock, onSettled);
+    ignoreRejection(
+      runHooks(matched, event, clock, onSettled),
+      'a hook that fails is logged where it runs',
+    );
   };
 }
 

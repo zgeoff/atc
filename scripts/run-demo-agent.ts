@@ -4,6 +4,7 @@
 import { existsSync, watch } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { createBackgroundWork } from '@zgeoff/std';
 import { z } from 'zod';
 
 type MCPClient = ReturnType<typeof createMCPClient>;
@@ -161,7 +162,7 @@ async function runOrchestratorLine(line: string): Promise<void> {
 
   writeReply(sendReply);
 
-  mcp.stop();
+  await mcp.stop();
 
   await finishTurn(`Started ${name} and messaged ${peer}.`);
 }
@@ -182,7 +183,7 @@ async function runBuilderUI(peer: string): Promise<void> {
       ? null
       : await mcp.callTool('atc_message_send', { session: peerID, text: BUILDER_UI_QUESTION });
 
-  mcp.stop();
+  await mcp.stop();
 
   const reply =
     sent === null ? `✗ The message to ${peer} failed.` : `Messaged ${peer}: ${BUILDER_UI_QUESTION}`;
@@ -301,7 +302,15 @@ function createMCPClient(daemon: string | null) {
 
   let nextID = 0;
 
-  void (async () => {
+  // Every request would wait for ever once the replies stop, so a failed read ends the stand-in.
+  const background = createBackgroundWork({
+    onError: (error) => {
+      console.error(error);
+      process.exit(1);
+    },
+  });
+
+  background.run('read the replies', async () => {
     for await (const line of readLines(server.stdout)) {
       const reply = JSON_RPC_REPLY_SCHEMA.safeParse(parseJSON(line));
 
@@ -309,16 +318,17 @@ function createMCPClient(daemon: string | null) {
         pending.get(reply.data.id)?.resolve(reply.data.result);
       }
     }
-  })();
+  });
 
-  const sendRequest = (method: string, params: object): Promise<unknown> => {
+  const sendRequest = async (method: string, params: object): Promise<unknown> => {
     nextID += 1;
 
     const response = Promise.withResolvers<unknown>();
 
     pending.set(nextID, response);
-    void server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: nextID, method, params })}\n`);
-    void server.stdin.flush();
+
+    await server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: nextID, method, params })}\n`);
+    await server.stdin.flush();
 
     return response.promise;
   };
@@ -334,8 +344,9 @@ function createMCPClient(daemon: string | null) {
       : null;
   };
 
-  const stop = () => {
-    void server.stdin.end();
+  const stop = async (): Promise<void> => {
+    await server.stdin.end();
+
     server.kill();
   };
 
@@ -345,11 +356,11 @@ function createMCPClient(daemon: string | null) {
 async function writeHookEvent(event: object): Promise<void> {
   const reporter = Bun.spawn(['atc', 'hook-report', '--agent', 'claude'], { stdin: 'pipe' });
 
-  void reporter.stdin.write(
+  await reporter.stdin.write(
     JSON.stringify({ session_id: `demo-${sessionID}`, transcript_path: '/dev/null', ...event }),
   );
 
-  void reporter.stdin.end();
+  await reporter.stdin.end();
 
   await reporter.exited;
 }

@@ -7,6 +7,7 @@ import type { ProtocolMismatch } from '@atc/protocol';
 import { startStubLegacyDaemon } from '@atc/protocol/test-utils/start-stub-legacy-daemon';
 import { PROTOCOL_V } from '@atc/protocol/wire';
 import { CONTRACT_MAJOR } from '@atcx/contract/light';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { buildMockLifecycleHost } from '../test-utils/build-mock-lifecycle-host';
@@ -389,7 +390,10 @@ test('it waits for its own daemon while a boot on the same clock waits for anoth
   const second = setupTest();
   const clock = buildStubClock(0);
 
-  void bootDaemonClient(buildMockLifecycleHost({ paths: first.paths }), { clock });
+  ignoreRejection(
+    bootDaemonClient(buildMockLifecycleHost({ paths: first.paths }), { clock }),
+    'the first boot only has to hold the clock while the second one runs',
+  );
 
   await waitFor(() => {
     if (clock.collectPending().length === 0) {

@@ -2,6 +2,7 @@ import type { AdapterEvent } from '@atc/protocol';
 import type { StateStore, TurnRecord } from '@atc/store';
 import type { SessionID } from '@atcx/contract';
 import type { Clock } from '@zgeoff/std';
+import { ignoreRejection } from '@zgeoff/std';
 import type { SessionManager } from '../sessions/create-session-manager';
 import type { SessionRuntime } from '../sessions/create-session-runtime';
 import { restoreFleet } from './restore-fleet';
@@ -48,33 +49,36 @@ export function createFleetRestorer(deps: FleetRestorerDeps): FleetRestorer {
 
     inFlight = restored.promise;
 
-    void (async () => {
-      try {
-        const result = await restoreFleet({
-          manager: deps.manager,
-          store: deps.store,
-          findRuntime: deps.findRuntime,
-          recordTurnEvent: deps.recordTurnEvent,
-          cols,
-          rows,
-          capMs: deps.capMs,
-          ...(deps.retryDelaysMs === undefined ? {} : { retryDelaysMs: deps.retryDelaysMs }),
-          isStopped: deps.isStopped,
-          clock: deps.clock,
-        });
+    ignoreRejection(
+      (async () => {
+        try {
+          const result = await restoreFleet({
+            manager: deps.manager,
+            store: deps.store,
+            findRuntime: deps.findRuntime,
+            recordTurnEvent: deps.recordTurnEvent,
+            cols,
+            rows,
+            capMs: deps.capMs,
+            ...(deps.retryDelaysMs === undefined ? {} : { retryDelaysMs: deps.retryDelaysMs }),
+            isStopped: deps.isStopped,
+            clock: deps.clock,
+          });
 
-        restored.resolve(result.restored);
+          restored.resolve(result.restored);
 
-        const outcome = await result.settled;
+          const outcome = await result.settled;
 
-        deps.onRestoreSettled?.({ restored: result.restored, outcome });
-      } catch (error) {
-        restored.reject(error);
-        deps.onRestoreSettled?.({ restored: 0, outcome: 'failed' });
-      } finally {
-        inFlight = null;
-      }
-    })();
+          deps.onRestoreSettled?.({ restored: result.restored, outcome });
+        } catch (error) {
+          restored.reject(error);
+          deps.onRestoreSettled?.({ restored: 0, outcome: 'failed' });
+        } finally {
+          inFlight = null;
+        }
+      })(),
+      'the promise this call returns carries the failure to the caller',
+    );
 
     return restored.promise;
   };
@@ -119,7 +123,7 @@ export function createFleetRestorer(deps: FleetRestorerDeps): FleetRestorer {
         return;
       }
 
-      void tryRunFleetRestore();
+      ignoreRejection(tryRunFleetRestore(), 'tryRunFleetRestore logs a restore that fails');
     },
   };
 }

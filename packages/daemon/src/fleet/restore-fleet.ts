@@ -3,7 +3,7 @@ import type { AdapterEvent } from '@atc/protocol';
 import type { FleetEntry, StateStore, TurnRecord } from '@atc/store';
 import type { SessionID, TurnEnd } from '@atcx/contract';
 import type { Clock } from '@zgeoff/std';
-import { systemClock } from '@zgeoff/std';
+import { ignoreRejection, systemClock } from '@zgeoff/std';
 import { buildTurnEndEvent } from '../sessions/build-turn-end-event';
 import type { SessionManager } from '../sessions/create-session-manager';
 import type { SessionRuntime } from '../sessions/create-session-runtime';
@@ -183,7 +183,7 @@ export async function restoreFleet(params: RestoreFleetParams): Promise<RestoreF
     }
   }
 
-  void manager.readHarnessFates();
+  ignoreRejection(manager.readHarnessFates(), 'readHarnessFates logs each host it cannot read');
 
   // A headless session stays headless with no terminal, so its next turn resumes the agent session
   // there.
@@ -258,7 +258,11 @@ export async function restoreFleet(params: RestoreFleetParams): Promise<RestoreF
     };
 
     runtime.bootWaiter = waiter;
-    void watchHarnessStart(session.id, harness, stop);
+
+    ignoreRejection(
+      watchHarnessStart(session.id, harness, stop),
+      'a start that fails releases the boot it holds',
+    );
 
     return { released: released.promise, recorded: recorded.promise, stop };
   };
@@ -469,7 +473,10 @@ export async function restoreFleet(params: RestoreFleetParams): Promise<RestoreF
     const outcome = pickRestoreOutcome(ends, failed);
 
     if (outcome !== 'stopped') {
-      void writeReportOnceBooted();
+      ignoreRejection(
+        writeReportOnceBooted(),
+        'the report waits only on promises that resolve, and is itself the log line',
+      );
     }
 
     return outcome;

@@ -1,4 +1,5 @@
 import type { HarnessRelay } from '@atc/plugin-api';
+import { ignoreRejection } from '@zgeoff/std';
 
 export function createRelayPeerSocket(relay: HarnessRelay, onDrain: () => void) {
   const decoder = new TextDecoder();
@@ -39,7 +40,11 @@ export function createRelayPeerSocket(relay: HarnessRelay, onDrain: () => void) 
 
       for (const line of lines) {
         waiting += 1;
-        void writeRelayLine(line);
+
+        ignoreRejection(
+          writeRelayLine(line),
+          'a relay that takes no more lines closes, which ends the connection',
+        );
       }
 
       return data.length;

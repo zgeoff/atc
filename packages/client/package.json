@@ -26,6 +26,7 @@
     "@standard-server/peer": "catalog:"
   },
   "devDependencies": {
-    "@standard-server/core": "catalog:"
+    "@standard-server/core": "catalog:",
+    "@zgeoff/std": "catalog:"
   }
 }

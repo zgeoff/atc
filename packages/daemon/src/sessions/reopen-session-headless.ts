@@ -7,7 +7,7 @@ import type { SessionCallbacks } from './session-callbacks';
 interface ReopenSessionHeadlessDeps {
   readonly registry: Pick<SessionRegistry, 'sessions'>;
   readonly fleet: Pick<SessionFleetWriter, 'emitChange' | 'tryWriteFleet'>;
-  readonly callbacks: Pick<SessionCallbacks, 'onEvent'>;
+  readonly callbacks: Pick<SessionCallbacks, 'background' | 'onEvent'>;
 }
 
 // A stop leaves a headless session exited with its work kept, and the next submit continues it, so
@@ -28,5 +28,8 @@ export function reopenSessionHeadless(deps: ReopenSessionHeadlessDeps, id: Sessi
 
   deps.callbacks.onEvent('state', session);
   deps.fleet.emitChange();
-  void deps.fleet.tryWriteFleet(session.id);
+
+  deps.callbacks.background.run('fleet-write event=failed', () =>
+    deps.fleet.tryWriteFleet(session.id),
+  );
 }

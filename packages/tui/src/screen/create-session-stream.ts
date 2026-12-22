@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import type { SessionEmulator } from '../emulator/create-session-emulator';
 import type { DaemonName, SessionKey } from '../fleet/session-key';
 import { isSameSessionKey } from '../fleet/session-key';
@@ -113,7 +114,10 @@ export function createSessionStream(deps: SessionStreamDeps): SessionStream {
 
     resize: (cols, rows) => {
       if (active !== null) {
-        void applyResize(active, { cols, rows }, deps.onChange);
+        ignoreRejection(
+          applyResize(active, { cols, rows }, deps.onChange),
+          'the terminal emulator settles each write and never rejects one',
+        );
       }
     },
 
@@ -132,13 +136,22 @@ export function createSessionStream(deps: SessionStreamDeps): SessionStream {
       }
 
       if (event.ev === 'SessionResized') {
-        void applyResize(target, event, deps.onChange);
+        ignoreRejection(
+          applyResize(target, event, deps.onChange),
+          'the terminal emulator settles each write and never rejects one',
+        );
       } else if (event.ev === 'SessionDesync') {
         applyDesync(target);
       } else if (event.ev === 'SessionReplay') {
-        void applyReplay(target, event, deps.onChange);
+        ignoreRejection(
+          applyReplay(target, event, deps.onChange),
+          'the terminal emulator settles each write and never rejects one',
+        );
       } else {
-        void applyOutput(target, event, deps.onChange);
+        ignoreRejection(
+          applyOutput(target, event, deps.onChange),
+          'the terminal emulator settles each write and never rejects one',
+        );
       }
     },
   };
@@ -175,7 +188,11 @@ async function applyReplay(
   onChange: () => void,
 ): Promise<void> {
   if (target.phase !== 'replaying') {
-    void target.emulator.reset();
+    ignoreRejection(
+      target.emulator.reset(),
+      'the terminal emulator settles each write and never rejects one',
+    );
+
     target.phase = 'replaying';
   }
 

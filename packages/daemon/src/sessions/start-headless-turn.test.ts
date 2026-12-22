@@ -11,7 +11,7 @@ import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-sta
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
-import { pick } from '@zgeoff/std';
+import { ignoreRejection, pick } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
@@ -257,11 +257,14 @@ async function setupTest() {
         number: 1,
         prompt,
         recordTurnEvent: (turnSessionID, ev, turn) => {
-          void store.recordTurnEvent(
-            { atcId: turnSessionID, event: 'HeadlessTurn', payload: {} },
-            ev,
-            0,
-            turn,
+          ignoreRejection(
+            store.recordTurnEvent(
+              { atcId: turnSessionID, event: 'HeadlessTurn', payload: {} },
+              ev,
+              0,
+              turn,
+            ),
+            'the test reads the stored turn, so a write that fails shows there',
           );
         },
         reporterSocket: join(temporaryDirectory.path, 'reporter.sock'),
@@ -1359,7 +1362,12 @@ test('it writes no output that a process reports after its turn was stopped past
   });
 
   turn.writeReading({ kind: 'output', text: 'still running\r\n' });
-  void runtime.stopHeadlessRun('start');
+
+  ignoreRejection(
+    runtime.stopHeadlessRun('start'),
+    'the stop only resolves, and the test checks what it changes at once',
+  );
+
   turn.writeReading({ kind: 'output', text: 'late\r\n' });
 
   expect({ output: ctx.output, logged: ctx.logged }).toStrictEqual({
@@ -1386,7 +1394,11 @@ test('it ends a stopped turn as failed with stopped, and kills its process', asy
   const runtime = ctx.runtimes.get(session.id);
 
   invariant(runtime);
-  void runtime.stopHeadlessRun('start');
+
+  ignoreRejection(
+    runtime.stopHeadlessRun('start'),
+    'the stop only resolves, and the test checks what it changes at once',
+  );
 
   expect({
     turn: ctx.recordTurnEvent.mock.lastCall?.[2],
@@ -1491,7 +1503,11 @@ test('it ends the queued turns of a stopped session as stopped', async () => {
   invariant(runtime);
 
   runtime.queuedTurns.push({ number: 2, prompt: 'then this', isStored: true });
-  void runtime.stopHeadlessRun('start');
+
+  ignoreRejection(
+    runtime.stopHeadlessRun('start'),
+    'the stop only resolves, and the test checks what it changes at once',
+  );
 
   const ends = ctx.recordTurnEvent.mock.calls
     .map((call) => call[2])
@@ -1533,7 +1549,12 @@ test("it starts no second turn while a stopped turn's process still runs", async
   const runtime = ctx.runtimes.get(session.id);
 
   invariant(runtime);
-  void runtime.stopHeadlessRun('start');
+
+  ignoreRejection(
+    runtime.stopHeadlessRun('start'),
+    'the stop only resolves, and the test checks what it changes at once',
+  );
+
   const second = ctx.startTurn(session.id, 'then this');
 
   expect({ second, turns: ctx.headless.turns.length }).toStrictEqual({ second: false, turns: 1 });
@@ -1598,7 +1619,12 @@ test('it keeps a turn queued after a stop when the run is stopped again', async 
   const stopping = runtime.stopHeadlessRun('start');
 
   runtime.queuedTurns.push({ number: 2, prompt: 'then this', isStored: true });
-  void runtime.stopHeadlessRun('end');
+
+  ignoreRejection(
+    runtime.stopHeadlessRun('end'),
+    'the stop only resolves, and the test checks what it changes at once',
+  );
+
   turn.exit(null);
 
   await stopping;
@@ -1669,7 +1695,11 @@ test('it keeps a killed session exited when its turn ends after the kill', async
   const runtime = ctx.runtimes.get(session.id);
 
   invariant(runtime);
-  void runtime.stopHeadlessRun('start');
+
+  ignoreRejection(
+    runtime.stopHeadlessRun('start'),
+    'the stop only resolves, and the test checks what it changes at once',
+  );
 
   expect({
     state: session.state,
@@ -1698,7 +1728,11 @@ test("it lists a killed headless session as exited but its harness as running un
   const runtime = ctx.runtimes.get(session.id);
 
   invariant(runtime);
-  void runtime.stopHeadlessRun('start');
+
+  ignoreRejection(
+    runtime.stopHeadlessRun('start'),
+    'the stop only resolves, and the test checks what it changes at once',
+  );
 
   expect(ctx.readLifecycle(session.id)).toStrictEqual({
     state: 'exited',
@@ -2024,7 +2058,11 @@ test('it passes zeroed totals to the next turn after a stopped turn whose conver
   invariant(runtime);
 
   second.writeReading({ kind: 'reset' });
-  void runtime.stopHeadlessRun('start');
+
+  ignoreRejection(
+    runtime.stopHeadlessRun('start'),
+    'the stop only resolves, and the test checks what it changes at once',
+  );
 
   await waitFor(() => {
     expect(ctx.onEnded).toHaveBeenCalledTimes(2);
@@ -2105,7 +2143,12 @@ test("it records the newest end a turn's process wrote when a stop comes before 
   });
 
   turn.writeReading({ kind: 'end', end });
-  void runtime.stopHeadlessRun('start');
+
+  ignoreRejection(
+    runtime.stopHeadlessRun('start'),
+    'the stop only resolves, and the test checks what it changes at once',
+  );
+
   expect(ctx.recordTurnEvent.mock.lastCall?.[2]).toStrictEqual({ kind: 'ended', number: 1, end });
 });
 

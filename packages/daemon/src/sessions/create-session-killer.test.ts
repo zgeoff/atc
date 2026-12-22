@@ -759,6 +759,56 @@ test('it keeps a stopped session as ending while its process still runs after th
   expect(ctx.killer.hasEndingHarness(session.id)).toBeTrue();
 });
 
+test('it logs a force stop that fails after the harness reports an exit', async () => {
+  const local = buildStubMemoryProvider();
+
+  const ctx = await setupTest({
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: local,
+      }),
+    ],
+  });
+
+  const spawned = local.spawnHarness({
+    session: 's-worker',
+    host: 's-worker',
+    bin: 'claude',
+    args: [],
+    cwd: '/work/proj',
+    env: {},
+    cols: 80,
+    rows: 24,
+  });
+
+  const session = buildMockSession({
+    id: toSessionID('s-worker'),
+    state: 'working',
+    pty: {
+      ...spawned,
+      waitForExit: () => Promise.resolve(false),
+      killForced: () => {
+        throw new Error('kill EPERM');
+      },
+    },
+  });
+
+  ctx.registry.sessions.push(session);
+
+  await ctx.killer.kill(session.id, true);
+
+  await waitFor(() => {
+    expect(ctx.callbacks.log).toHaveBeenCalledExactlyOnceWith(
+      'atc could not check that the stopped harness of session s-worker ended (kill EPERM)',
+    );
+  });
+
+  expect(ctx.killer.hasEndingHarness(session.id)).toBeTrue();
+});
+
 test('it leaves a dead session unchanged when the kill only stops', async () => {
   const ctx = await setupTest({
     targets: [

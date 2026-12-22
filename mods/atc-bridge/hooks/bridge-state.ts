@@ -25,6 +25,7 @@ export interface BridgeState {
   stepHold: StepHold | null;
   delivering: Promise<void>;
   reporting: Promise<void>;
+  tapping: Promise<void>;
   // A turn that ends without an answer leaves a submitted message waiting, because the host can still run its queued prompt;
   // only a hook's drop shows it never will.
   readonly awaitingTurn: Map<string, TapMessage>;

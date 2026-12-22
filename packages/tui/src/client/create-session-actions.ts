@@ -1,4 +1,5 @@
 import { formatError } from '@atc/core';
+import { ignoreRejection } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { sendToDaemon } from '../daemon-link/send-to-daemon';
 import type { RequestLinks } from '../daemon-link/send-to-daemon';
@@ -180,7 +181,7 @@ export function createSessionActions(deps: SessionActionsDeps): SessionActions {
           return;
         }
 
-        copyToClipboard(command);
+        await copyToClipboard(command);
 
         const session = deps.mirror.find(key);
 
@@ -189,7 +190,7 @@ export function createSessionActions(deps: SessionActionsDeps): SessionActions {
         }
 
         if (eject) {
-          void killQuietly(key);
+          ignoreRejection(killQuietly(key), 'killQuietly shows a failure as a notice');
         }
 
         renderOverlay();
@@ -202,15 +203,16 @@ export function createSessionActions(deps: SessionActionsDeps): SessionActions {
 }
 
 // OSC 52 works through zellij/tmux/ssh.
-function copyToClipboard(text: string) {
+async function copyToClipboard(text: string): Promise<void> {
   process.stdout.write(`\u001B]52;c;${Buffer.from(text).toString('base64')}\u0007`);
 
   for (const cmd of [['clip.exe'], ['wl-copy'], ['xclip', '-selection', 'clipboard']]) {
     try {
       const subprocess = Bun.spawn(cmd, { stdin: 'pipe', stdout: 'ignore', stderr: 'ignore' });
 
-      void subprocess.stdin.write(text);
-      void subprocess.stdin.end();
+      await subprocess.stdin.write(text);
+      await subprocess.stdin.end();
+
       break;
     } catch {}
   }

@@ -26,9 +26,7 @@ function setupTest(replies: Record<string, EngineReply[]>) {
 
   const server = Bun.serve({ unix: socketPath, fetch: answerRequest });
 
-  onTestFinished(() => {
-    void server.stop(true);
-  });
+  onTestFinished(() => server.stop(true));
 
   return { engine: createEngineClient(socketPath), requests };
 }

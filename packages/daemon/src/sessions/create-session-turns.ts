@@ -2,12 +2,13 @@ import { PROMPT_PREVIEW_LENGTH, buildUnmarkedText } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
 import type { StateStore, TurnRecord } from '@atc/store';
 import type { SessionID, TurnEnd } from '@atcx/contract';
+import { ignoreRejection } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
 
 interface SessionTurnsDeps {
-  readonly manager: Pick<SessionManager, 'sessions' | 'log' | 'sleepHeadlessHost'>;
+  readonly manager: Pick<SessionManager, 'sessions' | 'log' | 'background' | 'sleepHeadlessHost'>;
   readonly store: Pick<StateStore, 'addTurn'>;
   readonly findRuntime: (sessionID: SessionID) => SessionRuntime | undefined;
 
@@ -102,7 +103,10 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
         const unstarted = manager.sessions.find((x) => x.id === sessionID);
 
         if (unstarted !== undefined) {
-          void manager.sleepHeadlessHost(unstarted);
+          ignoreRejection(
+            manager.sleepHeadlessHost(unstarted),
+            'sleepHeadlessHost logs a host that does not go to sleep',
+          );
         }
       }
     }
@@ -202,7 +206,11 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
       }
 
       // A turn that ended while this write ran left its host awake for the queued entry.
-      void manager.sleepHeadlessHost(session);
+      ignoreRejection(
+        manager.sleepHeadlessHost(session),
+        'sleepHeadlessHost logs a host that does not go to sleep',
+      );
+
       throw error;
     }
 
@@ -219,13 +227,9 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
     addTurn,
 
     queueTurn: (sessionID, prompt) => {
-      void (async () => {
-        try {
-          await addTurn(sessionID, prompt, null);
-        } catch (error) {
-          manager.log(`atc could not queue a turn of session ${sessionID}: ${String(error)}`);
-        }
-      })();
+      manager.background.run(`turn event=unqueued session=${sessionID}`, () =>
+        addTurn(sessionID, prompt, null),
+      );
     },
 
     endQueuedTurn: (sessionID, number, end) => {

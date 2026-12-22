@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
+import { ignoreRejection } from '@zgeoff/std';
 import { makeQueuedAnswers } from './make-queued-answers';
 
 test('it rejects a call whose queued answer is a refusal', async () => {
@@ -28,7 +29,8 @@ test('it holds a delayed success until its delay passes', () => {
   const clock = buildStubClock(0);
   const answer = makeQueuedAnswers([{ kind: 'succeed-after', clock, delayMs: 10_000 }]);
 
-  void answer();
+  ignoreRejection(answer(), 'the test checks only that the answer waits');
+
   expect(clock.collectPending()).toStrictEqual([10_000]);
 });
 

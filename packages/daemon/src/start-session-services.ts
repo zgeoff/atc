@@ -7,6 +7,7 @@ import type { StateStore } from '@atc/store';
 import type { SessionID } from '@atcx/contract';
 import { resolveHomeDir } from '@atcx/contract/light';
 import type { Clock } from '@zgeoff/std';
+import { ignoreRejection } from '@zgeoff/std';
 import { createRuntimeAuthBinder } from './auth/create-runtime-auth-binder';
 import type { RuntimeAuthBinder } from './auth/create-runtime-auth-binder';
 import { tryReconcileAuthBindings } from './auth/try-reconcile-auth-bindings';
@@ -333,7 +334,10 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
   });
 
   const reporter = startHookServer((hookEvent) => {
-    void hooks.applyHookEvent(hookEvent);
+    ignoreRejection(
+      hooks.applyHookEvent(hookEvent),
+      'each write the hook starts logs its own failure, and this promise only waits for the agent to start',
+    );
   }, opts.reporterSocketPath);
 
   const spawns = createSpawnService({

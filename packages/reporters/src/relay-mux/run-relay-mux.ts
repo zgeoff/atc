@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import type { RelayMux } from './start-relay-mux';
 import { startRelayMux } from './start-relay-mux';
 
@@ -22,7 +23,10 @@ export async function runRelayMux(socketPath: string): Promise<void> {
 
   for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) {
     process.once(signal, () => {
-      void stopAndExit(mux);
+      ignoreRejection(
+        stopAndExit(mux),
+        'the mux stop only waits for its server to close, which cannot fail',
+      );
     });
   }
 }

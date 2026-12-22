@@ -1,7 +1,7 @@
 import { Database } from 'bun:sqlite';
-import { expect, mock, onTestFinished, test } from 'bun:test';
+import { expect, jest, mock, onTestFinished, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { collectPrincipals, collectTargets } from '@atc/config';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
@@ -18,17 +18,22 @@ import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entr
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { seedLaterEpochSessionOwner } from '@atc/store/test-utils/seed-later-epoch-session-owner';
 import { seedTargetlessCompletedIdempotencyKeys } from '@atc/store/test-utils/seed-targetless-completed-idempotency-keys';
-import { toSessionID } from '@atcx/contract';
+import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import type { DaemonEvent } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
+import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildMockExecutionTarget } from './test-utils/build-mock-execution-target';
 import { buildStubAttentionAdapter } from './test-utils/build-stub-attention-adapter';
+import { buildStubHarnessAdapter } from './test-utils/build-stub-harness-adapter';
 import { buildStubHostHold } from './test-utils/build-stub-host-hold';
+import { buildStubLocalProvider } from './test-utils/build-stub-local-provider';
 import { buildStubMemoryProvider } from './test-utils/build-stub-memory-provider';
+import { buildStubMessageBridges } from './test-utils/build-stub-message-bridges';
 import { buildStubTargets } from './test-utils/build-stub-targets';
+import { buildTestLogSpec } from './test-utils/build-test-log-spec';
 import { startTestDaemon } from './test-utils/start-test-daemon';
 
 function setupTest() {
@@ -5117,9 +5122,7 @@ test('it holds events.read open while no event arrives within waitMs', async () 
 
   const read = daemon.client.sendRequest('events.read', { waitMs: 600_000 });
 
-  // The read fails when cleanup closes the client; settling it here keeps
-  // that failure from going unhandled.
-  void Promise.allSettled([read]);
+  ignoreRejection(read, 'the cleanup closes the client, which fails this read');
 
   // The ping goes out after the read on the same connection, so its answer
   // shows the daemon has taken the read and is holding it.
@@ -5456,4 +5459,176 @@ test("it reads the host of a restored headless session on the daemon's clock, an
   clock.advance(15_000);
 
   expect(hostReads).toStrictEqual(['s-vm']);
+});
+
+test('it keeps running and logs the failure when the message bridge of an ended session does not stop', async () => {
+  const stub = buildStubMessageBridges();
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: {
+        ...buildStubHarnessAdapter({ takesMessages: true }),
+        startMessageBridge: stub.startMessageBridge,
+      },
+    }),
+  });
+
+  const id = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  const [bridge] = stub.bridges;
+
+  invariant(bridge !== undefined, 'the spawn starts a message bridge');
+
+  bridge.updateStopsFail(true);
+
+  registerTestCleanup(() => {
+    bridge.updateStopsFail(false);
+  });
+
+  await daemon.client.sendRequest('session.kill', { session: id });
+
+  await waitFor(() => {
+    expect(daemon.logs).toContainEqual(
+      expect.stringContaining(`atc bridge-stop event=failed session=${id} error=Error`),
+    );
+  });
+
+  await expect(daemon.client.sendRequest('daemon.ping')).toResolve();
+});
+
+test('it disposes a provider only once the work it owns has ended', async () => {
+  const stub = buildStubMessageBridges();
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+  const steps: string[] = [];
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: {
+        ...buildStubHarnessAdapter({ takesMessages: true }),
+        startMessageBridge: stub.startMessageBridge,
+      },
+      targets: [
+        buildMockExecutionTarget({
+          id: 'local',
+          provider: {
+            ...provider,
+            dispose: () => {
+              steps.push('the provider was disposed');
+            },
+          },
+        }),
+      ],
+    }),
+  });
+
+  const killed = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'two',
+    daemon.directory,
+  );
+
+  const [bridge] = stub.bridges;
+
+  invariant(bridge !== undefined, 'the spawn starts a message bridge');
+
+  bridge.holdStops();
+
+  await daemon.client.sendRequest('session.kill', { session: killed });
+
+  const stopping = daemon.stop();
+
+  // The daemon detaches the running session on its way to the wait.
+  await waitFor(() => {
+    expect(provider.harnesses.at(-1)?.isDetached()).toBeTrue();
+  });
+
+  steps.push('the bridge stopped');
+  bridge.finishStops();
+
+  await stopping;
+
+  expect(steps).toStrictEqual(['the bridge stopped', 'the provider was disposed']);
+});
+
+test('it keeps running and logs the failure when the sweep cannot remove an expired export', async () => {
+  jest.useFakeTimers();
+
+  onTestFinished(() => {
+    jest.useRealTimers();
+  });
+
+  const clock = buildStubClock(0);
+
+  const daemon = await startTestDaemon({
+    options: async (paths) => {
+      const store = await openTestStateStore(paths.dbPath);
+
+      const stopStore = registerTestCleanup(() => store.stop());
+
+      await store.writeFleet([
+        buildMockFleetEntry({
+          sessionID: toSessionID('s-1'),
+          cwd: paths.directory,
+          mode: 'headless',
+          target: 'local',
+          targetIdentity: 'local:test',
+          logAgentSessionID: toAgentSessionID('agent-1'),
+        }),
+      ]);
+
+      await stopStore();
+
+      const logs = join(paths.directory, 'home', 'projects', 'p1');
+
+      mkdirSync(logs, { recursive: true });
+      writeFileSync(join(logs, 'agent-1.jsonl'), '{"text":"hello"}\n');
+
+      return {
+        adapter: buildMockAgentAdapter({
+          logFiles: buildTestLogSpec(join(paths.directory, 'home')),
+        }),
+        clock,
+        targets: [
+          buildMockExecutionTarget({
+            id: 'local',
+            identity: 'local:test',
+            provider: buildStubLocalProvider(),
+          }),
+        ],
+      };
+    },
+  });
+
+  await daemon.client.sendRequest('fleet.restore', { cols: 80, rows: 24 });
+  await daemon.client.sendRequest('session.export', { session: 's-1' });
+
+  // A folder in place of the export's file is one thing its removal refuses.
+  const exportsDirectory = join(daemon.directory, 'exports');
+  const [snapshot] = readdirSync(exportsDirectory);
+
+  invariant(snapshot !== undefined, 'the export keeps a snapshot');
+  rmSync(join(exportsDirectory, snapshot));
+  mkdirSync(join(exportsDirectory, snapshot));
+
+  clock.advance(600_000);
+  jest.advanceTimersByTime(60_000);
+  jest.useRealTimers();
+
+  await waitFor(() => {
+    expect(daemon.logs).toContainEqual(
+      expect.stringContaining('atc log-export-sweep event=failed error='),
+    );
+  });
+
+  await expect(daemon.client.sendRequest('daemon.ping')).toResolve();
 });

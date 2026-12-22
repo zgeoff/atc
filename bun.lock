@@ -107,6 +107,7 @@
       },
       "devDependencies": {
         "@standard-server/core": "catalog:",
+        "@zgeoff/std": "catalog:",
       },
     },
     "packages/config": {
@@ -184,6 +185,7 @@
         "@atc/plugin-api": "workspace:*",
         "@atc/protocol": "workspace:*",
         "@atcx/contract": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "tiny-invariant": "catalog:",
         "zod": "catalog:",
       },
@@ -240,6 +242,7 @@
         "@atc/protocol": "workspace:*",
         "@atcx/contract": "workspace:*",
         "@fly/sprites": "catalog:",
+        "@zgeoff/std": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -313,6 +316,7 @@
         "@atc/plugin-api": "workspace:*",
         "@atc/protocol": "workspace:*",
         "@atcx/contract": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },

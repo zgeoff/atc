@@ -159,8 +159,8 @@ test('it reports nothing when the hold-start file exists', async () => {
 
   // The script reports before it starts echoing its input, so an echo comes
   // only after any report it would have sent.
-  void subprocess.stdin.write('ping\n');
-  void subprocess.stdin.flush();
+  await subprocess.stdin.write('ping\n');
+  await subprocess.stdin.flush();
 
   await waitFor(() => {
     expect(output.read()).toInclude('GOT:ping');

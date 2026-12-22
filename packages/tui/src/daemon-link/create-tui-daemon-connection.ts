@@ -6,6 +6,7 @@ import type { DaemonTransport } from '@atc/protocol/wire/transport';
 import type { DaemonEvent } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import type { Clock } from '@zgeoff/std';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ClientActor, ClientMode } from '../client/build-client-machine';
 import type { TUIDaemon } from '../client/tui-host';
 import type { FleetMirror } from '../fleet/create-fleet-mirror';
@@ -107,7 +108,10 @@ export function createTUIDaemonConnection(deps: TUIDaemonConnectionDeps): TUIDae
     }
 
     if (phase === 'tui') {
-      void refreshAfterReconnect(restarted, () => boot.client.isClosed());
+      ignoreRejection(
+        refreshAfterReconnect(restarted, () => boot.client.isClosed()),
+        'a failed refresh is logged, and the wait before it rejects only as the client exits',
+      );
     }
 
     return { boot, restarted };

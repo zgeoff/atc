@@ -1,5 +1,6 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
+import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { buildStubMessageBridgeHost } from '../test-utils/build-stub-message-bridge-host';
@@ -1349,13 +1350,16 @@ test('it sends a message the old thread took nowhere else when the terminal move
       let onNotification = conn.onNotification;
 
       const deliverHeldNotification = (notification: AppServerNotification) => {
-        void (async () => {
-          if (held) {
-            await answer.promise;
-          }
+        ignoreRejection(
+          (async () => {
+            if (held) {
+              await answer.promise;
+            }
 
-          onNotification(notification);
-        })();
+            onNotification(notification);
+          })(),
+          'the test waits for what the notification changes',
+        );
       };
 
       Object.defineProperty(conn, 'onNotification', {

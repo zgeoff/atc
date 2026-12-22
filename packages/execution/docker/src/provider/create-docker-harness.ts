@@ -7,6 +7,7 @@ import type {
   OpenedRelay,
 } from '@atc/plugin-api';
 import { AtcError } from '@atcx/contract/light';
+import { ignoreRejection } from '@zgeoff/std';
 import type { ContainerAttachment, ContainerSpec, DockerEngine } from '../engine/types';
 import { pickHarnessStart } from './pick-harness-start';
 import { requireOwnContainer } from './require-own-container';
@@ -46,7 +47,11 @@ export function createDockerHarness(options: DockerHarnessOptions): DockerHarnes
 
   // Node ends the process on an unhandled rejection, and the start promise can reject before
   // any caller awaits it, so a handler is attached up front.
-  void waitOut(started.promise);
+  ignoreRejection(
+    started.promise,
+    'waitForStart hands the same promise to each caller, which sees the failure',
+  );
+
   let attachment: ContainerAttachment | null = null;
   let isFinished = false;
   let hasExited = false;
@@ -105,12 +110,18 @@ export function createDockerHarness(options: DockerHarnessOptions): DockerHarnes
 
     next.onEnd(() => {
       if (attachment === next && !isFinished) {
-        void restoreAttach();
+        ignoreRejection(
+          restoreAttach(),
+          'a failed attempt is logged, and running out of attempts emits the exit',
+        );
       }
     });
 
     for (const chunk of queuedInput.splice(0)) {
-      void waitOut(next.write(chunk));
+      ignoreRejection(
+        next.write(chunk),
+        'a dropped connection ends the attachment, which reports the loss',
+      );
     }
   };
 
@@ -248,7 +259,7 @@ export function createDockerHarness(options: DockerHarnessOptions): DockerHarnes
     }
   };
 
-  void run();
+  ignoreRejection(run(), 'a failed start emits the exit that the session records');
 
   return {
     onData: (listener) => subscribe(dataListeners, listener),
@@ -263,25 +274,38 @@ export function createDockerHarness(options: DockerHarnessOptions): DockerHarnes
         return;
       }
 
-      void waitOut(attachment.write(bytes));
+      ignoreRejection(
+        attachment.write(bytes),
+        'a dropped connection ends the attachment, which reports the loss',
+      );
     },
     resize: (cols, rows) => {
       size = { cols, rows };
 
       if (isRunning) {
-        void waitOut(engine.resizeContainer(name, cols, rows));
+        ignoreRejection(
+          engine.resizeContainer(name, cols, rows),
+          'a container that has ended needs no size, and an attach sends the size again',
+        );
       }
     },
     kill: () => {
       isKillRequested = true;
 
       if (isRunning) {
-        void waitOut(engine.killContainer(name, 'SIGTERM'));
+        ignoreRejection(
+          engine.killContainer(name, 'SIGTERM'),
+          'a container that has ended needs no signal, and the caller waits for the exit',
+        );
       }
     },
     killForced: () => {
       isKillRequested = true;
-      void waitOut(engine.killContainer(name, 'SIGKILL'));
+
+      ignoreRejection(
+        engine.killContainer(name, 'SIGKILL'),
+        'a container that has ended needs no signal, and the caller waits for the exit',
+      );
     },
     waitForStart: () => started.promise,
     waitForExit: (timeoutMs) => {

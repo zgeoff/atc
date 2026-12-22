@@ -18,7 +18,8 @@ function setupTest() {
 test('it writes nothing until a launch asks for a file', () => {
   const ctx = setupTest();
 
-  void createClaudeLaunchFiles({ id: toAgentID('claude') }, ['/opt/atc/bin/atc'], ctx);
+  createClaudeLaunchFiles({ id: toAgentID('claude') }, ['/opt/atc/bin/atc'], ctx);
+
   expect(existsSync(ctx.stateDir)).toBeFalse();
 });
 

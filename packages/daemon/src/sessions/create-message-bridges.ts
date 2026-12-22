@@ -20,7 +20,7 @@ import { parseNote } from './parse-note';
 import type { MessageBridgeLaunch } from './session-callbacks';
 
 interface MessageBridgesDeps {
-  readonly manager: Pick<SessionManager, 'sessions' | 'log'>;
+  readonly manager: Pick<SessionManager, 'sessions' | 'log' | 'background'>;
   readonly store: Pick<StateStore, 'updateNoticeDelivered' | 'readUnsettledMessages'>;
   readonly clock: Pick<Clock, 'now' | 'schedule'>;
   readonly messages: Pick<
@@ -94,7 +94,9 @@ export function createMessageBridges(deps: MessageBridgesDeps): MessageBridges {
 
         await messages.markMessageDelivered(sessionID, toMessageID(id), owner);
 
-        void messages.drainSessionInbox(sessionID);
+        manager.background.run('inbox-drain event=failed', () =>
+          messages.drainSessionInbox(sessionID),
+        );
       },
       ackNotice: async (id) => {
         const delivered = await store.updateNoticeDelivered(
@@ -107,7 +109,9 @@ export function createMessageBridges(deps: MessageBridgesDeps): MessageBridges {
           await messages.recordNoticeStatus(delivered, 'notice-delivered');
         }
 
-        void messages.drainSessionInbox(sessionID);
+        manager.background.run('inbox-drain event=failed', () =>
+          messages.drainSessionInbox(sessionID),
+        );
       },
       applyNote: async (payload) => {
         if (parseNote(payload) === null) {
@@ -118,7 +122,9 @@ export function createMessageBridges(deps: MessageBridgesDeps): MessageBridges {
 
         // The bridge settles a message the App Server refused without sending an ack, so no ack path
         // drains the inbox. This drain frees the tap for the next queued message.
-        void messages.drainSessionInbox(sessionID);
+        manager.background.run('inbox-drain event=failed', () =>
+          messages.drainSessionInbox(sessionID),
+        );
 
         return true;
       },

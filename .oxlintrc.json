@@ -56,7 +56,9 @@
         "allow": ["jest-extended", "**/augment-bun-test.ts", "./point-bun-pty-at-copy"]
       }
     ],
-    "zgeoff/feature-folders": "error"
+    "zgeoff/feature-folders": "error",
+    "zgeoff/no-void": "error",
+    "typescript/no-floating-promises": ["error", { "ignoreVoid": false }]
   },
   "overrides": [
     {
