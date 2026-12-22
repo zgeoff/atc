@@ -6,6 +6,7 @@
   "categories": { "correctness": "off" },
   // a mod loads a module through an import, and a type through import type
   "rules": {
+    "zgeoff/no-void": "error",
     "typescript/no-require-imports": "error",
     "typescript/consistent-type-imports": [
       "error",
