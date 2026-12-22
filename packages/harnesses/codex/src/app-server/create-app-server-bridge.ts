@@ -301,6 +301,7 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
       thread: threadID,
       unconfirmed,
       unconfirmedMessages,
+      conn: current,
       carried,
       replies,
       settledTurns,
@@ -479,8 +480,9 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
 
   const sendNotice = async (notice: BridgedNotice): Promise<void> => {
     const current = conn;
+    const thread = threadID;
 
-    if (current === null || !ready) {
+    if (current === null || thread === null || !ready) {
       return;
     }
 
@@ -492,7 +494,7 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
 
     await sendBridgedNotice(sendContext, {
       conn: current,
-      thread: threadID,
+      thread,
       notice,
       resend: () => sendNotice(notice),
     });

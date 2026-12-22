@@ -42,10 +42,13 @@ const FIELD_NAMES = [
   'stashes',
   'worktrees',
   'submodules',
+  'paused',
   'branch',
   'tag',
   'notes',
   'detached',
+  'ref',
+  'moved',
 ] as const;
 
 // git status omits paths hidden by a submodule ignore setting or an assume-unchanged or
@@ -73,6 +76,13 @@ const CHECK_FIELDS: Readonly<Record<(typeof FIELD_NAMES)[number], CheckField>> =
     'submodule',
     'submodules',
   ),
+
+  // A paused rebase keeps the edits it stashed at its start outside the stash list.
+  paused: buildCountField(
+    `count=0; for name in rebase-merge rebase-apply MERGE_AUTOSTASH; do path=$(g rev-parse --git-path "$name") || exit ${GIT_FAILED_EXIT}; if [ -e "$path" ]; then count=$((count + 1)); fi; done; echo "$count"`,
+    'paused rebase or merge',
+    'paused rebases or merges',
+  ),
   branch: buildRefField('refs/heads', (ref) => ({
     singular: `unpushed commit on ${ref}`,
     plural: `unpushed commits on ${ref}`,
@@ -95,6 +105,41 @@ fi`,
     describe: () => ({
       singular: 'unpushed commit on a detached HEAD',
       plural: 'unpushed commits on a detached HEAD',
+    }),
+  },
+
+  // The fields above and the stash list cover their own refs.
+  ref: buildRefField(
+    'refs',
+    (ref) => ({
+      singular: `unpushed commit on refs/${ref}`,
+      plural: `unpushed commits on refs/${ref}`,
+    }),
+    ['heads/*', 'tags/*', 'notes/*', 'remotes/*', 'stash'],
+  ),
+
+  // Git calls a linked worktree prunable once its folder is not where git left it, which a moved
+  // folder and a deleted one share. Its branch counts above, and only its record holds the commits
+  // of a detached HEAD.
+  moved: {
+    print: (label) => `out=$(g worktree list --porcelain) || exit ${GIT_FAILED_EXIT}
+printf '%s\\n' "$out" | while read -r key value; do
+  case $key in
+    worktree) tree=$value detached= ;;
+    HEAD) head=$value ;;
+    detached) detached=1 ;;
+    prunable)
+      if [ -n "$detached" ]; then
+        count=$(g rev-list --count "$head" --not --remotes --) || exit ${GIT_FAILED_EXIT}
+        printf '${label} %s %s\\n' "$count" "$tree"
+      fi
+      ;;
+  esac
+done || exit ${GIT_FAILED_EXIT}`,
+    lines: 'per-ref',
+    describe: (tree) => ({
+      singular: `unpushed commit in the missing worktree ${tree ?? ''}`,
+      plural: `unpushed commits in the missing worktree ${tree ?? ''}`,
     }),
   },
 };
@@ -163,14 +208,23 @@ function buildLineCount(gitArgs: string, pattern: string): string {
 
 // git rev-list counts no commits for a ref that points at a tree or a blob, so such a ref would
 // look clean.
-function buildRefField(prefix: string, describe: (ref: string) => CountNouns): CheckField {
+function buildRefField(
+  prefix: string,
+  describe: (ref: string) => CountNouns,
+  covered: readonly string[] = [],
+): CheckField {
+  const skip =
+    covered.length === 0
+      ? ''
+      : `  case $ref in ${covered.map((pattern) => `${prefix}/${pattern}`).join(' | ')}) continue ;; esac\n`;
+
   return {
     print: (
       label,
     ) => `refs=$(g for-each-ref --format='%(refname)' ${prefix}) || exit ${GIT_FAILED_EXIT}
 set -f
 for ref in $refs; do
-  g rev-parse --quiet --verify "$ref^{commit}" > /dev/null || exit ${GIT_FAILED_EXIT}
+${skip}  g rev-parse --quiet --verify "$ref^{commit}" > /dev/null || exit ${GIT_FAILED_EXIT}
   count=$(g rev-list --count "$ref" --not --remotes --) || exit ${GIT_FAILED_EXIT}
   printf '${label} %s %s\\n' "$count" "\${ref#${prefix}/}"
 done`,

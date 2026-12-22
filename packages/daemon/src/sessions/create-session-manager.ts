@@ -9,7 +9,7 @@ import type {
 } from '@atc/plugin-api';
 import type { DeclaredScope, SessionState } from '@atc/protocol';
 import type { HookEvent } from '@atc/protocol/session';
-import type { FleetEntry, FleetStore } from '@atc/store';
+import type { FleetEntry, FleetStore, StateStore } from '@atc/store';
 import type {
   AgentSessionID,
   PublishedRecord,
@@ -53,7 +53,7 @@ import type { SessionCallbacks } from './session-callbacks';
 import type { SessionChanges } from './session-changes';
 import { setupTurnHost } from './setup-turn-host';
 import type { TurnHost } from './setup-turn-host';
-import type { StatusRecord } from './types';
+import type { AdoptOptions, StatusRecord } from './types';
 import { updateHeadlessLifecycle } from './update-headless-lifecycle';
 import type { HeadlessLifecycleChanges } from './update-headless-lifecycle';
 import { updateSession } from './update-session';
@@ -141,7 +141,7 @@ export interface SessionManager extends Pick<SessionCallbacks, SessionEventName>
     id: SessionID,
     cols: number,
     rows: number,
-    canProceed?: () => boolean,
+    options?: AdoptOptions,
   ) => Promise<Session | null>;
 
   readonly spawn: (options: SpawnSessionOptions) => Promise<Session>;
@@ -213,7 +213,7 @@ export interface SessionManager extends Pick<SessionCallbacks, SessionEventName>
 
 interface CreateSessionManagerOptions {
   readonly fallback?: AgentAdapter | null | undefined;
-  readonly store: FleetStore;
+  readonly store: FleetStore & Pick<StateStore, 'updateMessageOwner'>;
   readonly statusPath?: string | undefined;
   readonly adapters?: readonly AgentAdapter[] | undefined;
   readonly targets?: readonly ExecutionTarget[] | undefined;
@@ -345,6 +345,8 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
   const hooks = createSessionHookApplier({ registry, fleet, store: options.store, callbacks });
 
   const detachAll = () => {
+    harnesses.stopCrashChecks();
+
     for (const session of registry.sessions) {
       session.pty?.detach();
     }
@@ -501,8 +503,7 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
 
     updateAuth: (id) => auth.updateAuth(id),
 
-    adoptTerminal: (id, cols, rows, canProceed = () => true) =>
-      adopter.adoptTerminal(id, cols, rows, canProceed),
+    adoptTerminal: adopter.adoptTerminal,
 
     spawn: spawner.spawn,
 

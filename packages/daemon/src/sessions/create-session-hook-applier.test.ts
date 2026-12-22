@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import type { AdapterEvent } from '@atc/protocol';
+import { buildMockMessageRecord } from '@atc/store/test-utils/build-mock-message-record';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { createBackgroundWork } from '@zgeoff/std';
@@ -73,7 +74,7 @@ async function setupTest(config: SetupTestConfig) {
     },
   });
 
-  return { applier, writes, rowUpdates, logs };
+  return { applier, writes, rowUpdates, logs, store };
 }
 
 test('it keeps the first reported log session of a remote session when a later report repeats the id it holds', async () => {
@@ -100,6 +101,40 @@ test('it keeps the first reported log session of a remote session when a later r
   });
 
   expect(session.logAgentSessionID).toBe(toAgentSessionID('a-first'));
+});
+
+test('it moves the messages of a gone session along when a remote session changes conversation', async () => {
+  const session = buildMockSession({
+    id: toSessionID('remote-codex'),
+    agent: 'codex',
+    agentSessionID: toAgentSessionID('a-old'),
+  });
+
+  const ctx = await setupTest({
+    sessions: [session],
+    remote: true,
+    hooks: {
+      SessionStart: [{ kind: 'started', agentSessionID: toAgentSessionID('a-new') }],
+    },
+  });
+
+  const record = buildMockMessageRecord({
+    atcID: toSessionID('s-gone'),
+    agentSessionID: toAgentSessionID('a-old'),
+  });
+
+  await ctx.store.writeMessage(record);
+
+  ctx.applier.applyHook({ atcId: session.id, event: 'SessionStart', payload: {} });
+
+  await waitFor(async () => {
+    const moved = await ctx.store.readMessage(record.id, {
+      atcID: session.id,
+      agentSessionID: toAgentSessionID('a-new'),
+    });
+
+    expect(moved).toStrictEqual({ ...record, agentSessionID: toAgentSessionID('a-new') });
+  });
 });
 
 test('it takes the first reported log session of a headless session whose agent takes a session id', async () => {

@@ -2038,7 +2038,7 @@ test('it gates a revived session on its own tap, not the tap its previous proces
 
   await tap.sendRequest('session.tap', { session: id });
 
-  ctx.harnesses[0]?.emitExit({ exitCode: 0 });
+  ctx.harnesses[0]?.emitExit({ exitCode: 1 });
 
   await waitFor(async () => {
     const listed = await daemon.client.sendRequest('session.list');
@@ -2099,7 +2099,7 @@ test('it queues a message to a revived session before it reports SessionStart ag
     expect(listed['sessions']).toPartiallyContain({ id, agentSessionID: 'agent-1' });
   });
 
-  ctx.harnesses[0]?.emitExit({ exitCode: 0 });
+  ctx.harnesses[0]?.emitExit({ exitCode: 1 });
 
   await waitFor(async () => {
     const listed = await daemon.client.sendRequest('session.list');
@@ -2708,8 +2708,8 @@ test('it hands no second answer notice when the answer is reported again after a
 
 test('it keeps the answer notice of an exited sender queued and hands it over once the sender revives', async () => {
   const planSpawn = mock(() => ({ bin: 'sleep', args: ['30'] })).mockReturnValueOnce({
-    bin: 'head',
-    args: ['-n', '1'],
+    bin: 'sh',
+    args: ['-c', 'read -r _; exit 1'],
   });
 
   const ctx = setupTest();

@@ -288,6 +288,105 @@ test('it starts a harness that resumes the agent session of a session without a 
   expect(ctx.callbacks.onBoot).toHaveBeenCalledExactlyOnceWith(session, 100, 30);
 });
 
+test('it gives the launch id to the revive of a session that never took a prompt', async () => {
+  const adapter = buildStubHarnessAdapter({ takesSessionID: true });
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  ctx.registry.replaceAdapters([adapter]);
+
+  const session = buildMockSession({
+    id: toSessionID('s-q-1'),
+    cwd: ctx.directory,
+    mode: 'headless',
+    state: 'done',
+    lastMsg: 'waiting to restore',
+    agentSessionID: toAgentSessionID('q-1'),
+    logAgentSessionID: toAgentSessionID('q-1'),
+    agent: 'claude',
+    target: 'local',
+    targetIdentity: 'local-pty:test',
+  });
+
+  ctx.registry.sessions.push(session);
+  ctx.registry.unrestored.add(session.id);
+
+  await ctx.adopter.adoptTerminal(session.id, 100, 30);
+
+  expect(adapter.spawns[0]?.opts).toStrictEqual({
+    prompt: '',
+    resume: toAgentSessionID('q-1'),
+    launchSessionID: toAgentSessionID('q-1'),
+  });
+});
+
+test('it only resumes a session that was spawned with a prompt', async () => {
+  const adapter = buildStubHarnessAdapter({ takesSessionID: true });
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  ctx.registry.replaceAdapters([adapter]);
+
+  const session = buildMockSession({
+    id: toSessionID('s-q-1'),
+    cwd: ctx.directory,
+    mode: 'headless',
+    state: 'done',
+    lastMsg: 'waiting to restore',
+    agentSessionID: toAgentSessionID('q-1'),
+    logAgentSessionID: toAgentSessionID('q-1'),
+    prompt: 'count the plums',
+    agent: 'claude',
+    target: 'local',
+    targetIdentity: 'local-pty:test',
+  });
+
+  ctx.registry.sessions.push(session);
+  ctx.registry.unrestored.add(session.id);
+
+  await ctx.adopter.adoptTerminal(session.id, 100, 30);
+
+  expect(adapter.spawns[0]?.opts).toStrictEqual({ prompt: '', resume: toAgentSessionID('q-1') });
+});
+
+test('it only resumes a session that took a prompt in its terminal', async () => {
+  const adapter = buildStubHarnessAdapter({ takesSessionID: true });
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  ctx.registry.replaceAdapters([adapter]);
+
+  const session = buildMockSession({
+    id: toSessionID('s-q-1'),
+    cwd: ctx.directory,
+    mode: 'headless',
+    state: 'done',
+    lastMsg: 'waiting to restore',
+    agentSessionID: toAgentSessionID('q-1'),
+    logAgentSessionID: toAgentSessionID('q-1'),
+    lastTurn: 1,
+    agent: 'claude',
+    target: 'local',
+    targetIdentity: 'local-pty:test',
+  });
+
+  ctx.registry.sessions.push(session);
+  ctx.registry.unrestored.add(session.id);
+
+  await ctx.adopter.adoptTerminal(session.id, 100, 30);
+
+  expect(adapter.spawns[0]?.opts).toStrictEqual({ prompt: '', resume: toAgentSessionID('q-1') });
+});
+
 test('it revives as running a restored session that a stop ended before its first terminal', async () => {
   const provider = buildStubMemoryProvider({ kind: 'local-pty' });
 
@@ -599,7 +698,7 @@ test('it starts nothing when the caller withdraws the revive', async () => {
 
   ctx.registry.sessions.push(session);
 
-  const adopted = await ctx.adopter.adoptTerminal(session.id, 80, 24, () => false);
+  const adopted = await ctx.adopter.adoptTerminal(session.id, 80, 24, { canProceed: () => false });
 
   expect(adopted).toBeNull();
   expect(provider.harnesses).toStrictEqual([]);
@@ -910,7 +1009,7 @@ test('it keeps the adapter pin of a session whose revive the caller withdraws', 
   ctx.registry.pinAdapter(session, started);
   ctx.registry.replaceAdapters([buildStubHarnessAdapter()]);
 
-  await ctx.adopter.adoptTerminal(session.id, 80, 24, () => false);
+  await ctx.adopter.adoptTerminal(session.id, 80, 24, { canProceed: () => false });
 
   expect(ctx.registry.findSessionAdapter(session)).toBe(started);
 });
@@ -939,10 +1038,12 @@ test('it leaves no pin for a session that leaves the registry while its revive i
 
   ctx.registry.sessions.push(session);
 
-  await ctx.adopter.adoptTerminal(session.id, 80, 24, () => {
-    ctx.registry.sessions.splice(ctx.registry.sessions.indexOf(session), 1);
+  await ctx.adopter.adoptTerminal(session.id, 80, 24, {
+    canProceed: () => {
+      ctx.registry.sessions.splice(ctx.registry.sessions.indexOf(session), 1);
 
-    return true;
+      return true;
+    },
   });
 
   ctx.registry.replaceAdapters([later]);
@@ -1017,4 +1118,144 @@ test('it keeps the adapter pin of a session whose brokered harness refuses to st
   await expect(adopted).rejects.toThrowWithMessage(Error, 'broker refused start');
 
   expect(ctx.registry.findSessionAdapter(session)?.takesMessages).toBe(true);
+});
+
+test('it starts nothing for a crashed session the owner stops while its revive readies the host', async () => {
+  const ready = Promise.withResolvers<void>();
+  const provider = buildStubMemoryProvider({ prepareHost: () => ready.promise });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  ctx.registry.replaceAdapters([buildStubHarnessAdapter()]);
+
+  const session = buildMockSession({
+    id: toSessionID('s-crashed'),
+    cwd: ctx.directory,
+    agentSessionID: toAgentSessionID('c-crashed'),
+  });
+
+  ctx.registry.sessions.push(session);
+
+  const adopting = ctx.adopter.adoptTerminal(session.id, 80, 24);
+
+  await waitFor(() => {
+    expect(provider.prepared).toHaveLength(1);
+  });
+
+  const outcome = await ctx.kill(session.id);
+
+  ready.resolve();
+
+  const adopted = await adopting;
+
+  expect(outcome).toBe('stopped');
+  expect(adopted).toBeNull();
+  expect(provider.harnesses).toStrictEqual([]);
+  expect(session).toMatchObject({ state: 'exited', desired: 'stop', lastMsg: 'killed' });
+});
+
+test('it starts nothing for a session the owner stops while an earlier kill of it settles', async () => {
+  const provider = buildStubMemoryProvider();
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  ctx.registry.replaceAdapters([buildStubHarnessAdapter()]);
+
+  const session = buildMockSession({
+    id: toSessionID('s-settling'),
+    cwd: ctx.directory,
+    agentSessionID: toAgentSessionID('c-settling'),
+  });
+
+  ctx.registry.sessions.push(session);
+
+  // The adopt waits on that check before it does anything else, and the stop lands in the wait.
+  const adopting = ctx.adopter.adoptTerminal(session.id, 80, 24);
+
+  const outcome = await ctx.kill(session.id);
+  const adopted = await adopting;
+
+  expect(outcome).toBe('stopped');
+  expect(adopted).toBeNull();
+  expect(session.desired).toBe('stop');
+});
+
+test('it puts the host back to sleep when the owner stops a sleeping session while it wakes', async () => {
+  const ready = Promise.withResolvers<void>();
+
+  const provider = buildStubMemoryProvider({
+    remote: true,
+    capabilities: { suspend: true },
+    guest: { directory: '/guest/atc', atc: null },
+    prepareHost: () => ready.promise,
+  });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'box', identity: 'memory:test', provider })],
+  });
+
+  ctx.registry.replaceAdapters([buildStubHarnessAdapter()]);
+
+  const session = buildMockSession({
+    id: toSessionID('s-asleep'),
+    agentSessionID: toAgentSessionID('c-asleep'),
+    target: 'box',
+    targetIdentity: 'memory:test',
+    desired: 'sleep',
+    suspended: true,
+    vm: 'asleep',
+  });
+
+  ctx.registry.sessions.push(session);
+
+  const adopting = ctx.adopter.adoptTerminal(session.id, 80, 24);
+
+  await waitFor(() => {
+    expect(provider.prepared).toHaveLength(1);
+  });
+
+  const outcome = await ctx.kill(session.id);
+
+  ready.resolve();
+
+  await adopting;
+
+  expect(outcome).toBe('stopped');
+  expect(provider.harnesses).toStrictEqual([]);
+  expect(provider.suspended).toStrictEqual(['s-asleep']);
+});
+
+test('it counts a sleeping sub-session that a restore wakes with its host as started by the restore', async () => {
+  const provider = buildStubMemoryProvider();
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  ctx.registry.replaceAdapters([buildStubHarnessAdapter()]);
+
+  const owner = buildMockSession({
+    id: toSessionID('s-owner'),
+    cwd: ctx.directory,
+    agentSessionID: toAgentSessionID('c-owner'),
+  });
+
+  const asleep = buildMockSession({
+    id: toSessionID('s-asleep'),
+    cwd: ctx.directory,
+    agentSessionID: toAgentSessionID('c-asleep'),
+    hostKey: owner.id,
+    suspended: true,
+  });
+
+  ctx.registry.sessions.push(owner, asleep);
+
+  await ctx.adopter.adoptTerminal(owner.id, 80, 24, { isRestore: true });
+
+  expect(asleep.pty).not.toBeNull();
+  expect(asleep.restoredAtMs).toBeNumber();
 });

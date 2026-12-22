@@ -1,9 +1,9 @@
 import { Database } from 'bun:sqlite';
 import { expect, jest, mock, onTestFinished, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { collectPrincipals, collectTargets } from '@atc/config';
+import { LOCAL_TARGET, collectPrincipals, collectTargets } from '@atc/config';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
@@ -18,19 +18,22 @@ import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entr
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { seedLaterEpochSessionOwner } from '@atc/store/test-utils/seed-later-epoch-session-owner';
 import { seedTargetlessCompletedIdempotencyKeys } from '@atc/store/test-utils/seed-targetless-completed-idempotency-keys';
-import { toAgentSessionID, toSessionID } from '@atcx/contract';
+import { toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
 import type { DaemonEvent } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
+import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { startDaemon } from './start-daemon';
 import { buildMockExecutionTarget } from './test-utils/build-mock-execution-target';
 import { buildStubAttentionAdapter } from './test-utils/build-stub-attention-adapter';
 import { buildStubHarnessAdapter } from './test-utils/build-stub-harness-adapter';
 import { buildStubHostHold } from './test-utils/build-stub-host-hold';
 import { buildStubLocalProvider } from './test-utils/build-stub-local-provider';
 import { buildStubMemoryProvider } from './test-utils/build-stub-memory-provider';
+import type { StubMemoryHarness } from './test-utils/build-stub-memory-provider';
 import { buildStubMessageBridges } from './test-utils/build-stub-message-bridges';
 import { buildStubTargets } from './test-utils/build-stub-targets';
 import { buildTestLogSpec } from './test-utils/build-test-log-spec';
@@ -5631,4 +5634,268 @@ test('it keeps running and logs the failure when the sweep cannot remove an expi
   });
 
   await expect(daemon.client.sendRequest('daemon.ping')).toResolve();
+});
+
+test("it starts a crashed session again after a restart that follows another session's rename", async () => {
+  const harnesses: StubMemoryHarness[] = [];
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      restoreFleetOnRestart: true,
+      adapter: buildMockAgentAdapter(),
+      targets: buildStubTargets([LOCAL_TARGET], {
+        spawned: [],
+        onStart: (harness) => {
+          harnesses.push(harness);
+        },
+      }),
+    }),
+  });
+
+  const crashed = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    resume: 'a-crashed',
+  });
+
+  const other = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    resume: 'a-other',
+  });
+
+  harnesses[0]?.emitExit({ exitCode: 1 });
+
+  await daemon.client.sendRequest('session.update', {
+    session: getRecord(other, 'session')['id'],
+    name: 'tide tables',
+  });
+
+  await daemon.restart();
+
+  await waitFor(async () => {
+    const listed = await daemon.client.sendRequest('session.list');
+
+    expect(listed['sessions']).toPartiallyContain({
+      id: getRecord(crashed, 'session')['id'],
+      alive: true,
+    });
+  });
+});
+
+test('it leaves a session whose agent quit on its own ended after a restart', async () => {
+  const harnesses: StubMemoryHarness[] = [];
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      restoreFleetOnRestart: true,
+      adapter: buildMockAgentAdapter(),
+      targets: buildStubTargets([LOCAL_TARGET], {
+        spawned: [],
+        onStart: (harness) => {
+          harnesses.push(harness);
+        },
+      }),
+    }),
+  });
+
+  await daemon.client.sendRequest('session.spawn', { cwd: daemon.directory, resume: 'a-quit' });
+
+  const other = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    resume: 'a-other',
+  });
+
+  harnesses[0]?.emitExit({ exitCode: 0 });
+
+  await daemon.client.sendRequest('session.update', {
+    session: getRecord(other, 'session')['id'],
+    name: 'tide tables',
+  });
+
+  await daemon.restart();
+
+  await waitFor(async () => {
+    const listed = await daemon.client.sendRequest('session.list');
+
+    expect(listed).toMatchObject({
+      sessions: [{ state: 'exited', alive: false }, { alive: true }],
+    });
+  });
+});
+
+test('it starts a session again once its target is back, after a boot without the target saved the fleet', async () => {
+  const box = buildMockExecutionTarget({
+    id: 'box',
+    identity: 'local-pty:box',
+    provider: buildStubMemoryProvider({ kind: 'local-pty' }),
+  });
+
+  const local = buildMockExecutionTarget({
+    id: 'local',
+    identity: 'local-pty:test',
+    provider: buildStubMemoryProvider({ kind: 'local-pty' }),
+  });
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      restoreFleetOnRestart: true,
+      adapter: buildMockAgentAdapter(),
+      targets: [local, box],
+    }),
+  });
+
+  const stranded = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    resume: 'a-stranded',
+    target: 'box',
+  });
+
+  await daemon.restart(() => ({
+    restoreFleetOnRestart: true,
+    adapter: buildMockAgentAdapter(),
+    targets: [local],
+  }));
+
+  await daemon.client.sendRequest('session.spawn', { cwd: daemon.directory, resume: 'a-other' });
+
+  await daemon.restart(() => ({
+    restoreFleetOnRestart: true,
+    restoreBootTimeoutMs: 10,
+    adapter: buildMockAgentAdapter(),
+    targets: [local, box],
+  }));
+
+  await waitFor(async () => {
+    const listed = await daemon.client.sendRequest('session.list');
+
+    expect(listed['sessions']).toPartiallyContain({
+      id: getRecord(stranded, 'session')['id'],
+      alive: true,
+    });
+  });
+});
+
+test('it keeps a name a person typed as theirs after a restart', async () => {
+  const daemon = await startTestDaemon({
+    options: () => ({ restoreFleetOnRestart: true, adapter: buildMockAgentAdapter() }),
+  });
+
+  const spawned = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    resume: 'a-1',
+  });
+
+  await daemon.client.sendRequest('session.update', {
+    session: getRecord(spawned, 'session')['id'],
+    name: 'tide tables',
+  });
+
+  await daemon.restart();
+
+  const listed = await daemon.client.sendRequest('session.list');
+
+  expect(listed).toMatchObject({ sessions: [{ name: 'tide tables', namedBy: 'user' }] });
+});
+
+test('it keeps a message to one session when another on the same agent session clears', async () => {
+  const payload = z.object({ session_id: z.string() });
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: buildMockAgentAdapter({
+        takesMessages: true,
+        planHookEvents: (hook) => ({
+          events: [
+            {
+              kind: 'heartbeat',
+              agentSessionID: toAgentSessionID(payload.parse(hook.payload).session_id),
+            },
+          ],
+        }),
+      }),
+    }),
+  });
+
+  const clearing = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    resume: 'a-shared',
+  });
+
+  const staying = await daemon.client.sendRequest('session.spawn', {
+    cwd: daemon.directory,
+    resume: 'a-shared',
+  });
+
+  const stayingID = toSessionID(String(getRecord(staying, 'session')['id']));
+
+  const sent = await daemon.client.sendRequest('session.message', {
+    session: stayingID,
+    text: 'check the build',
+  });
+
+  await daemon.sendHookLines({
+    atcId: getRecord(clearing, 'session')['id'],
+    event: 'SessionStart',
+    payload: { session_id: 'a-cleared', source: 'clear' },
+  });
+
+  await waitFor(async () => {
+    const listed = await daemon.client.sendRequest('session.list');
+
+    expect(listed).toMatchObject({ sessions: [{ agentSessionID: 'a-cleared' }, {}] });
+  });
+
+  await daemon.stop();
+
+  const store = await openTestStateStore(daemon.dbPath);
+
+  registerTestCleanup(() => store.stop());
+
+  const held = await store.readMessage(toMessageID(String(sent['message'])), {
+    atcID: stayingID,
+    agentSessionID: toAgentSessionID('a-shared'),
+  });
+
+  invariant(held);
+
+  expect(held.agentSessionID).toBe(toAgentSessionID('a-shared'));
+});
+
+test('it refuses to start on the sockets of a running daemon and leaves them reachable', async () => {
+  const daemon = await startTestDaemon({
+    options: () => ({ adapter: buildMockAgentAdapter() }),
+  });
+
+  const other = createTempDir('atc-daemon-other-home-');
+  const clock = buildStubClock(0);
+
+  const second = startDaemon({
+    adapter: buildMockAgentAdapter(),
+    legacyBrokerPlaceholders: [],
+    targets: [],
+    socketPath: daemon.socketPath,
+    reporterSocketPath: daemon.reporterSocketPath,
+    eventsSocketPath: daemon.eventsSocketPath,
+    stateDir: other.path,
+    pidPath: join(daemon.directory, 'daemon.pid'),
+    openStore: () => openTestStateStore(join(other.path, 'state.db')),
+    statusPath: join(other.path, 'status.json'),
+    build: 'atc/test-build',
+    clock,
+  });
+
+  const refusal = expect(second).rejects.toMatchObject({ code: 'daemon_locked' });
+
+  await waitFor(() => {
+    expect(clock.collectPending()).toStrictEqual([50]);
+  });
+
+  clock.advance(2000);
+
+  await refusal;
+
+  const client = await daemon.openClient();
+  const listed = await client.sendRequest('session.list');
+
+  expect(listed).toStrictEqual({ sessions: [] });
+  expect(existsSync(join(daemon.directory, 'daemon.pid'))).toBeFalse();
 });

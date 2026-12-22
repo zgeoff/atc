@@ -1010,6 +1010,178 @@ test('it keeps a notice the overloaded App Server turns away queued and delivers
   ).toHaveLength(3);
 });
 
+test('it sends a notice the App Server took before the connection dropped only once', async () => {
+  const ctx = setupTest();
+  const server = startStubCodexAppServer(ctx.socket, { dropOnTurnStart: 1 });
+  const stub = buildStubMessageBridgeHost();
+
+  onTestFinished(() => server.stop());
+
+  const bridge = createAppServerBridge({
+    session: 's-1',
+    cwd: '/work/repo',
+    host: stub.host,
+    openConnection: ctx.openConnection,
+    resumeThread: null,
+    retryMs: { first: 10, max: 20 },
+  });
+
+  onTestFinished(() => {
+    bridge.stop();
+  });
+
+  await bridge.open();
+
+  bridge.startDelivery();
+  stub.queueNotice({ id: 'm-1', from: 's-2', status: 'answered', answer: 'the build passes' });
+
+  await waitFor(() => {
+    expect(stub.noticeStatuses.get('m-1')).toBe('delivered');
+    expect(stub.attaches).toBe(2);
+  });
+
+  expect(server.requests.filter((request) => request.method === 'turn/start')).toMatchObject([
+    { params: { clientUserMessageId: 'notice:m-1' } },
+  ]);
+});
+
+test('it sends a notice again when the connection dropped before the App Server took it', async () => {
+  const ctx = setupTest();
+  const server = startStubCodexAppServer(ctx.socket, { dropBeforeTurnStart: 1 });
+  const stub = buildStubMessageBridgeHost();
+
+  onTestFinished(() => server.stop());
+
+  const bridge = createAppServerBridge({
+    session: 's-1',
+    cwd: '/work/repo',
+    host: stub.host,
+    openConnection: ctx.openConnection,
+    resumeThread: null,
+    retryMs: { first: 10, max: 20 },
+  });
+
+  onTestFinished(() => {
+    bridge.stop();
+  });
+
+  await bridge.open();
+
+  bridge.startDelivery();
+  stub.queueNotice({ id: 'm-1', from: 's-2', status: 'answered', answer: 'the build passes' });
+
+  await waitFor(() => {
+    expect(stub.noticeStatuses.get('m-1')).toBe('delivered');
+  });
+
+  expect(server.requests.filter((request) => request.method === 'turn/start')).toMatchObject([
+    { params: { clientUserMessageId: 'notice:m-1' } },
+    { params: { clientUserMessageId: 'notice:m-1' } },
+  ]);
+});
+
+test('it sends a notice the old thread took nowhere else when the terminal moves before the reconnect', async () => {
+  const ctx = setupTest();
+  const taken = Promise.withResolvers<undefined>();
+
+  const server = startStubCodexAppServer(ctx.socket, { dropOnTurnStart: 1 }, (request) => {
+    if (request.method === 'turn/start') {
+      taken.resolve(undefined);
+    }
+  });
+
+  const stub = buildStubMessageBridgeHost();
+
+  onTestFinished(() => server.stop());
+
+  const bridge = createAppServerBridge({
+    session: 's-1',
+    cwd: '/work/repo',
+    host: stub.host,
+    openConnection: ctx.openConnection,
+    resumeThread: null,
+    retryMs: { first: 10, max: 20 },
+  });
+
+  onTestFinished(() => {
+    bridge.stop();
+  });
+
+  const first = await bridge.open();
+
+  bridge.startDelivery();
+
+  const moved = await startCodexTerminalThread(ctx.socket);
+
+  stub.queueNotice({ id: 'm-1', from: 's-2', status: 'answered', answer: 'the build passes' });
+
+  await taken.promise;
+
+  bridge.updateThread(moved);
+
+  await waitFor(() => {
+    expect(stub.noticeStatuses.get('m-1')).toBe('delivered');
+    expect(bridge.threadID).toBe(moved);
+  });
+
+  expect(server.requests.filter((request) => request.method === 'turn/start')).toMatchObject([
+    { params: { threadId: first, clientUserMessageId: 'notice:m-1' } },
+  ]);
+});
+
+test('it sends a notice again when the old thread it may have reached does not read', async () => {
+  const ctx = setupTest();
+  const taken = Promise.withResolvers<undefined>();
+
+  const server = startStubCodexAppServer(
+    ctx.socket,
+    { dropBeforeTurnStart: 1, refuseTurnsListOf: ['thread-1'] },
+    (request) => {
+      if (request.method === 'turn/start') {
+        taken.resolve(undefined);
+      }
+    },
+  );
+
+  const stub = buildStubMessageBridgeHost();
+
+  onTestFinished(() => server.stop());
+
+  const bridge = createAppServerBridge({
+    session: 's-1',
+    cwd: '/work/repo',
+    host: stub.host,
+    openConnection: ctx.openConnection,
+    resumeThread: null,
+    retryMs: { first: 10, max: 20 },
+  });
+
+  onTestFinished(() => {
+    bridge.stop();
+  });
+
+  const first = await bridge.open();
+
+  bridge.startDelivery();
+
+  const moved = await startCodexTerminalThread(ctx.socket);
+
+  stub.queueNotice({ id: 'm-1', from: 's-2', status: 'answered', answer: 'the build passes' });
+
+  await taken.promise;
+
+  bridge.updateThread(moved);
+
+  await waitFor(() => {
+    expect(stub.noticeStatuses.get('m-1')).toBe('delivered');
+  });
+
+  expect(server.requests.filter((request) => request.method === 'turn/start')).toMatchObject([
+    { params: { threadId: first, clientUserMessageId: 'notice:m-1' } },
+    { params: { threadId: moved, clientUserMessageId: 'notice:m-1' } },
+  ]);
+});
+
 test('it starts the thread and each turn on the model the spawn asked for', async () => {
   const ctx = setupTest();
   const server = startStubCodexAppServer(ctx.socket, {});

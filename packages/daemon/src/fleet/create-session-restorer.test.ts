@@ -314,7 +314,100 @@ test('it restores an entry with no agent session id as exited', () => {
   });
 
   expect(session.state).toBe('exited');
-  expect(session.lastMsg).toBe('nothing to resume');
+  expect(session.lastMsg).toBe('nothing to resume: claude never reported its session id');
+});
+
+test('it names the transcript of an entry with no agent session id', () => {
+  const ctx = setupTest({
+    adapters: [buildMockAgentAdapter()],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: buildStubMemoryProvider(),
+      }),
+    ],
+  });
+
+  const session = ctx.restorer.restore({
+    sessionID: toSessionID('s-booting'),
+    name: 'booting',
+    cwd: '/work/proj',
+    agent: 'claude',
+    transcriptPath: '/work/logs/booting.jsonl',
+  });
+
+  expect(session.lastMsg).toBe(
+    'nothing to resume: claude never reported its session id; its transcript is /work/logs/booting.jsonl',
+  );
+});
+
+test('it queues an entry whose hooks never reported for a restore under the id its agent launched with', () => {
+  const ctx = setupTest({
+    adapters: [buildMockAgentAdapter()],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: buildStubMemoryProvider(),
+      }),
+    ],
+  });
+
+  const session = ctx.restorer.restore({
+    sessionID: toSessionID('s-silent'),
+    name: 'silent',
+    cwd: '/work/proj',
+    agent: 'claude',
+    logAgentSessionID: toAgentSessionID('c-launched'),
+  });
+
+  expect(session.agentSessionID).toBe(toAgentSessionID('c-launched'));
+  expect(ctx.restorer.isUnrestored(session.id)).toBeTrue();
+});
+
+test('it marks an entry stored as exited by an older daemon as ended, though its row holds no wish to stop', () => {
+  const ctx = setupTest({
+    adapters: [buildMockAgentAdapter()],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: buildStubMemoryProvider(),
+      }),
+    ],
+  });
+
+  const session = ctx.restorer.restore(
+    buildMockFleetEntry({ sessionID: toSessionID('s-old'), exited: true }),
+  );
+
+  expect(session.ended).toBeTrue();
+  expect(ctx.restorer.isUnrestored(session.id)).toBeFalse();
+});
+
+test.each([
+  { title: 'a person set', stored: { namedBy: 'user' as const }, namedBy: 'user' },
+  { title: 'with no stored source', stored: {}, namedBy: 'auto' },
+])('it restores a name $title as set by $namedBy', (row) => {
+  const ctx = setupTest({
+    adapters: [buildMockAgentAdapter()],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: buildStubMemoryProvider(),
+      }),
+    ],
+  });
+
+  const session = ctx.restorer.restore(buildMockFleetEntry(row.stored));
+
+  expect(session.namedBy).toBe(row.namedBy);
 });
 
 test('it restores an entry on a target this daemon lacks as exited with the target refusal', () => {
@@ -529,4 +622,26 @@ test('it binds a session to a changed identity and resets its message to the res
   expect(session.targetIdentity).toBe('remote-vm:versioned');
   expect(session.lastMsg).toBe('waiting to restore');
   expect(ctx.callbacks.onEvent).toHaveBeenCalledExactlyOnceWith('state', session);
+});
+
+test('it lists an entry that crashed right after a restore as crashed, with no terminal queued', () => {
+  const ctx = setupTest({
+    adapters: [buildMockAgentAdapter()],
+    targets: [
+      buildMockExecutionTarget({
+        id: 'local',
+        kind: 'local-pty',
+        identity: buildTargetIdentity('local-pty', {}),
+        provider: buildStubMemoryProvider(),
+      }),
+    ],
+  });
+
+  const session = ctx.restorer.restore(
+    buildMockFleetEntry({ sessionID: toSessionID('s-loop'), exited: true, crashed: true }),
+  );
+
+  expect(session).toMatchObject({ state: 'exited', lastMsg: 'crashed right after a restore' });
+  expect(session.crashed).toBeTrue();
+  expect(ctx.restorer.isUnrestored(session.id)).toBeFalse();
 });

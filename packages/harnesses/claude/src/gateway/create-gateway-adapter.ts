@@ -47,7 +47,9 @@ import { buildClaudeHookEvent } from '../hooks/build-claude-hook-event';
 import { buildHookSettings } from '../hooks/build-hook-settings';
 import { buildClaudeArgs } from '../launch-args/build-claude-args';
 import { buildRestoreModeArgs } from '../launch-args/build-restore-mode-args';
+import { buildSpawnModeArgs } from '../launch-args/build-spawn-mode-args';
 import { parseClaudeToolsFlag } from '../launch-args/parse-claude-tools-flag';
+import { resolveReviveOptions } from '../launch-args/resolve-revive-options';
 import { resolveClaudeGlobalConfigPath } from '../local-trust/resolve-claude-global-config-path';
 import { updateClaudeProjectTrust } from '../local-trust/update-claude-project-trust';
 import { buildGuestSkillDirs } from '../plugin/build-guest-skill-dirs';
@@ -452,15 +454,12 @@ export function createGatewayAdapter(
       };
     },
 
-    planSpawn: (opts, session?: SessionID) => {
+    planSpawn: (requested, session?: SessionID) => {
       if (isBrokerOnlyGateway(gateway)) {
         throw buildBrokerRefusal('which only a target that reaches one can give it');
       }
 
-      const modeArgs =
-        opts.resume === false || opts.permissionMode !== undefined
-          ? []
-          : buildRestoreModeArgs(gateway.args, gateway.settings);
+      const opts = resolveReviveOptions(requested, localConfigDir, options.homeDir);
 
       const scratch =
         session === undefined ? null : createLocalScratchDir(session, options.stateDir);
@@ -468,7 +467,7 @@ export function createGatewayAdapter(
       return {
         bin: gateway.bin,
         args: buildClaudeArgs(gateway.args, opts, {
-          leadArgs: modeArgs,
+          leadArgs: buildSpawnModeArgs(opts, gateway.args, gateway.settings),
           scratch,
           settings: files.writeSettings(),
           pluginDir: files.writeBridge(),

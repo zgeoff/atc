@@ -228,6 +228,44 @@ test('it fails a row at once with its refusal when its restore was refused for g
   expect(ctx.daemon.methods).toStrictEqual(['fleet.restore', 'agents.list', 'session.list']);
 });
 
+test('it fails a row at once when the restore listed it as exited', async () => {
+  const ctx = await setupTest();
+
+  ctx.daemon.lists.push(
+    { agents: [buildMockListedAgent({ id: 'claude' })] },
+    {
+      sessions: [
+        buildMockSessionDescriptor({
+          id: toSessionID('s-stranded'),
+          agent: 'claude',
+          mode: 'headless',
+          alive: false,
+          state: 'exited',
+          lastMsg: "no target 'box'",
+        }),
+      ],
+    },
+  );
+
+  const outcome = await verifyRestoredFleet(ctx.client, {
+    timeoutSeconds: 60,
+    snapshot: [buildMockStoredRow({ id: 's-stranded', name: 'stranded' })],
+    clock: buildStubClock(0),
+    restoreBootTimeoutMs: 15_000,
+  });
+
+  expect(outcome).toStrictEqual({
+    total: 1,
+    failed: [
+      {
+        name: 'stranded',
+        id: 's-stranded',
+        reason: "listed in state exited without a terminal: no target 'box'",
+      },
+    ],
+  });
+});
+
 test('it keeps waiting on a row whose agent is in the config but not installed yet', async () => {
   const ctx = await setupTest();
 

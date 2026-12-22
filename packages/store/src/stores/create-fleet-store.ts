@@ -86,6 +86,8 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
           'fleet.tools',
           'fleet.skills',
           'fleet.permission_mode',
+          'fleet.named_by',
+          'fleet.crashed',
           sql`(select max(number) from turns where turns.session_id = fleet.session_id)`.as(
             'last_turn',
           ),
@@ -110,7 +112,9 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
         entries.push({
           sessionID: toSessionID(row.session_id),
           name: row.name,
+          ...(row.named_by === 'user' || row.named_by === 'agent' ? { namedBy: row.named_by } : {}),
           cwd: row.cwd,
+          ...(row.crashed === 1 ? { crashed: true as const } : {}),
           ...(row.agent_session_id === null
             ? {}
             : { agentSessionID: toAgentSessionID(row.agent_session_id) }),
@@ -293,6 +297,8 @@ export function createFleetStore(db: Kysely<StateStoreSchema>, daemonID: DaemonI
               tools: entry.tools === undefined ? null : JSON.stringify(entry.tools),
               skills: entry.skills === undefined ? null : JSON.stringify(entry.skills),
               permission_mode: entry.permissionMode ?? null,
+              named_by: entry.namedBy ?? null,
+              crashed: entry.crashed === true ? 1 : null,
             })
             .execute();
 

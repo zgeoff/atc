@@ -41,6 +41,15 @@ test('it passes no session id to a launch that resumes one', () => {
   expect(args.slice(-2)).toStrictEqual(['--resume', 'a-old']);
 });
 
+test('it passes only the resume to a launch that resumes the session id atc picked', () => {
+  const ctx = setupTest();
+  const id = toAgentSessionID('a-picked');
+  const args = buildClaudeArgs([], { prompt: '', resume: id, launchSessionID: id }, ctx.paths);
+
+  expect(args).not.toContain('--session-id');
+  expect(args.slice(-2)).toStrictEqual(['--resume', 'a-picked']);
+});
+
 test('it forks a picker launch into the session id atc picked', () => {
   const ctx = setupTest();
 

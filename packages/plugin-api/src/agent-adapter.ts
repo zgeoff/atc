@@ -23,6 +23,7 @@ export interface SpawnOptions {
   readonly resume: boolean | AgentSessionID;
 
   // The agent session id atc picked for a fresh launch. An agent that takes it starts under it.
+  // A revive gives the same id here and in resume, and the adapter picks which of the two applies.
   readonly launchSessionID?: AgentSessionID;
 
   readonly model?: string;
@@ -63,6 +64,9 @@ export interface SpawnPlan {
   readonly env?: Readonly<Record<string, string>>;
 
   readonly scratch?: string;
+
+  // The agent session the launch opens, when the adapter knows it before the agent reports it.
+  readonly agentSessionID?: AgentSessionID;
 }
 
 export interface GuestPaths {

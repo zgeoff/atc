@@ -244,6 +244,10 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
     await steps.run('reach', spawn.requireInReach);
 
     const launch = bridged ?? { bin: plan.bin, args: plan.args };
+    const resumedID = typeof spawn.resume === 'string' ? spawn.resume : undefined;
+
+    // A bridge opens a new agent session when the one it was asked to resume is gone.
+    const openedID = bridged?.agentSessionID ?? resumedID;
 
     // An agent that starts under the session id atc gives it keeps its logs under the id atc
     // launched or resumed. Any other agent gets its log session from its first hook report.
@@ -291,7 +295,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
           turnRunning: false,
           state: 'working',
           lastMsg: initialMsg,
-          ...(typeof spawn.resume === 'string' ? { agentSessionID: spawn.resume } : {}),
+          ...(openedID === undefined ? {} : { agentSessionID: openedID }),
           ...(logSessionID === undefined ? {} : { logAgentSessionID: logSessionID }),
           agent: spawn.agent,
           pinned: false,

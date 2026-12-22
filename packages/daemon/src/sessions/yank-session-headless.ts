@@ -7,8 +7,8 @@ import type { SessionCallbacks } from './session-callbacks';
 
 interface YankSessionHeadlessDeps {
   readonly registry: Pick<SessionRegistry, 'sessions'>;
-  readonly fleet: Pick<SessionFleetWriter, 'emitChange'>;
-  readonly callbacks: Pick<SessionCallbacks, 'onEvent'>;
+  readonly fleet: Pick<SessionFleetWriter, 'emitChange' | 'tryWriteFleet'>;
+  readonly callbacks: Pick<SessionCallbacks, 'background' | 'onEvent'>;
 }
 
 export function yankSessionHeadless(deps: YankSessionHeadlessDeps, id: SessionID): Session | null {
@@ -33,6 +33,10 @@ export function yankSessionHeadless(deps: YankSessionHeadlessDeps, id: SessionID
   pty.kill();
   deps.callbacks.onEvent('state', session);
   deps.fleet.emitChange();
+
+  deps.callbacks.background.run('fleet-write event=failed', () =>
+    deps.fleet.tryWriteFleet(session.id),
+  );
 
   return session;
 }

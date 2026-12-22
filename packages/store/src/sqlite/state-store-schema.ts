@@ -60,6 +60,10 @@ interface FleetTable {
   skills: string | null;
 
   permission_mode: string | null;
+
+  named_by: string | null;
+
+  crashed: number | null;
 }
 
 interface EventsTable {

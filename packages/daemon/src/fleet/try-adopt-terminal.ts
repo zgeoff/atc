@@ -45,12 +45,10 @@ export async function tryAdoptTerminal(
   options: TryAdoptTerminalOptions,
 ): Promise<AdoptResult> {
   try {
-    const session = await manager.adoptTerminal(
-      options.id,
-      options.cols,
-      options.rows,
-      options.canProceed,
-    );
+    const session = await manager.adoptTerminal(options.id, options.cols, options.rows, {
+      canProceed: options.canProceed,
+      isRestore: true,
+    });
 
     return { kind: 'adopted', session };
   } catch (error) {

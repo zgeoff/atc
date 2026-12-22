@@ -283,7 +283,7 @@ test('it revives a listed dead session in place instead of listing its id twice'
 
   await ctx.manager.writeFleet();
 
-  session.pty?.kill();
+  session.pty?.killForced?.();
 
   await waitFor(() => {
     expect(session.state).toBe('exited');
@@ -4103,7 +4103,7 @@ test('it regroups a revived exited worktree session under its repository', async
     capMs: 0,
   });
 
-  await ctx.manager.adoptTerminal(toSessionID('s-wt'), 80, 24, () => true);
+  await ctx.manager.adoptTerminal(toSessionID('s-wt'), 80, 24);
 
   expect(
     ctx.manager.sessions.map((session) => [session.id, session.pty !== null, session.repoRoot]),
@@ -4296,4 +4296,82 @@ test('it queues no message for the sessions it restores', async () => {
   const pendingB = await ctx.store.readPendingMessages({ atcID: toSessionID('s-b') });
 
   expect([pendingA, pendingB]).toStrictEqual([[], []]);
+});
+
+test('it leaves stopped a session a caller stops while it waits behind an earlier one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.store.writeFleet([
+    buildMockFleetEntry({ sessionID: toSessionID('s-first'), cwd: ctx.directory }),
+    buildMockFleetEntry({ sessionID: toSessionID('s-second'), cwd: ctx.directory }),
+  ]);
+
+  const firstRuntime = createSessionRuntime();
+
+  const restored = await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: (id) => (id === toSessionID('s-first') ? firstRuntime : undefined),
+    recordTurnEvent: () => {},
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+    retryDelaysMs: [],
+  });
+
+  await waitFor(() => {
+    expect(firstRuntime.bootWaiter).not.toBeNull();
+  });
+
+  const outcome = await ctx.manager.kill(toSessionID('s-second'), true);
+
+  firstRuntime.bootWaiter?.();
+
+  await restored.settled;
+
+  expect(outcome).toBe('stopped');
+
+  expect(ctx.manager.sessions).toMatchObject([
+    { id: 's-first', mode: 'pty' },
+    { id: 's-second', state: 'exited', lastMsg: 'killed', desired: 'stop', pty: null },
+  ]);
+});
+
+test('it leaves down a session a later restore started that then crashes', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('c-1'),
+  });
+
+  await ctx.manager.writeFleet();
+
+  session.pty?.killForced?.();
+
+  await waitFor(() => {
+    expect(session.state).toBe('exited');
+  });
+
+  await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  session.pty?.killForced?.();
+
+  await waitFor(async () => {
+    const fleet = await ctx.store.loadFleet();
+
+    expect(fleet).toMatchObject([{ sessionID: session.id, exited: true, crashed: true }]);
+  });
 });

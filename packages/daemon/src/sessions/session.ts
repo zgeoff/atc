@@ -101,6 +101,17 @@ export interface Session {
 
   suspended: boolean;
 
+  // A restore never starts an ended session again: its agent exited with code 0, its row was saved as
+  // exited, or it has no agent session to resume. A session whose agent crashed or whose target was
+  // missing isn't ended.
+  ended?: true;
+
+  // Set when the agent crashed right after a restore started it. The next restore leaves it down.
+  crashed?: true;
+
+  // When a restore started the session's running agent; unset for any other start.
+  restoredAtMs?: number;
+
   // The session whose host the harness runs on: its own id, or its
   // parent's when the parent runs on the same target, so one host serves a
   // top-level session and the sub-sessions beside it.

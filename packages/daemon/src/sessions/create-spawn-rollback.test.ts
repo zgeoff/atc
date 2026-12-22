@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { EffectRemainsError } from '@atc/plugin-api';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toSessionID } from '@atcx/contract';
-import { createBackgroundWork } from '@zgeoff/std';
+import { createBackgroundWork, systemClock } from '@zgeoff/std';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createSessionFleetWriter } from '../fleet/create-session-fleet-writer';
@@ -33,6 +33,7 @@ async function setupTest() {
     onOutput: mock<() => void>(),
     onProcessEnded: mock<() => void>(),
     log: recorder.log,
+    getClock: () => systemClock,
     background: createBackgroundWork({
       onError: (error) => {
         recorder.log(String(error));

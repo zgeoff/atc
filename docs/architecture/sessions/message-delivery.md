@@ -45,6 +45,10 @@ under a different atc session ID. Use only the atc session ID for a tap opened u
 because two sessions that share a conversation can have different grants. Keep that limit when you
 check message ownership for scoped acknowledgements and reads.
 
+When a session changes conversation, the daemon moves its messages to the new conversation ID, along
+with the old conversation's messages to sessions no longer listed. A message addressed to another
+listed session stays, because that session may still be on the old conversation.
+
 ## Acknowledgements
 
 When the daemon drains the inbox, it offers the tap the oldest unclaimed message it read. For

@@ -383,6 +383,61 @@ test("it tags the environment of a local session's message bridge with the sessi
   );
 });
 
+test('it gives a session the agent session its message bridge opened before any hook reports one', async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const ctx = await setupTest({
+    adapters: [buildStubHarnessAdapter()],
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  ctx.startMessageBridge.mockImplementationOnce(() =>
+    Promise.resolve({
+      bin: 'codex',
+      args: ['resume', 'thread-1'],
+      agentSessionID: toAgentSessionID('thread-1'),
+    }),
+  );
+
+  const session = await ctx.spawner.spawn({
+    cwd: ctx.directory,
+    name: 'work',
+    prompt: '',
+    cols: 120,
+    rows: 40,
+  });
+
+  expect(session.agentSessionID).toBe(toAgentSessionID('thread-1'));
+});
+
+test('it saves the agent session a message bridge opened in place of the one it was asked to resume', async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const ctx = await setupTest({
+    adapters: [buildStubHarnessAdapter()],
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  ctx.startMessageBridge.mockImplementationOnce(() =>
+    Promise.resolve({
+      bin: 'codex',
+      args: ['resume', 'thread-2'],
+      agentSessionID: toAgentSessionID('thread-2'),
+    }),
+  );
+
+  const session = await ctx.spawner.spawn({
+    cwd: ctx.directory,
+    name: 'work',
+    prompt: '',
+    cols: 120,
+    rows: 40,
+    resume: toAgentSessionID('thread-1'),
+  });
+
+  expect(session.agentSessionID).toBe(toAgentSessionID('thread-2'));
+});
+
 test("it tags a remote session's telemetry with its ID alone, without the daemon's resource attributes", async () => {
   updateEnv('OTEL_RESOURCE_ATTRIBUTES', 'service.namespace=lab');
 

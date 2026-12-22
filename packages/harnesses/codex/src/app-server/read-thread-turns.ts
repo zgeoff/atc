@@ -1,4 +1,3 @@
-import type { UnsettledMessage } from '@atc/plugin-api';
 import { z } from 'zod';
 import type { AppServerConnection } from './create-app-server-connection';
 import { parseAppServerTurn } from './parse-app-server-turn';
@@ -12,7 +11,7 @@ const TURNS_PAGE_SCHEMA = z.looseObject({
 export async function readThreadTurns(
   conn: AppServerConnection,
   thread: string | null,
-  unsettled: readonly UnsettledMessage[],
+  unsettled: readonly { readonly id: string }[],
 ): Promise<AppServerTurn[]> {
   const open = new Set(unsettled.map((message) => message.id));
 
