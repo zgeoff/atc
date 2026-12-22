@@ -31,9 +31,12 @@ screen once the daemon has a terminal, see [Terminal attachment](./terminal-atta
 The daemon stores fleet entries and their ownership in SQLite. It saves explicit stops and recorded
 suspensions so recovery can list those sessions without queuing their terminals. When a terminal
 exits unexpectedly, the daemon updates the in-memory session. Leave the fleet entry as it is so the
-next daemon can still try to recover the session. A fleet entry can exist before the agent has
-reported its session ID. Keep those rows so the replacement can account for sessions it cannot
-resume.
+next daemon can still try to recover the session. A later write of the whole fleet keeps that
+session recoverable, along with any session whose target is missing. It saves a session as exited
+only after a stop, a suspension or an agent exit with code 0, or when the row was already saved as
+exited. A fleet entry can exist before the agent has reported its session ID. The replacement then
+resumes the ID atc launched the agent under. Keep a row with neither ID so the replacement can
+account for a session it cannot resume.
 
 Merge fleet writes into the stored fleet. A spawn or rename can save the live registry before
 restore has loaded the rest of the fleet, so replacing the whole stored fleet would erase sessions
@@ -54,11 +57,13 @@ flowchart LR
     Check --> Report["Request fleet restore and check the result"]
 ```
 
-The daemon holds a lock for its state directory and refuses a second daemon with `daemon_locked` if
-that daemon cannot acquire the lock in time. On orderly shutdown it closes client connections and
-detaches its session handles without issuing session stops. The local terminal provider requests a
-kill on detach. Remote providers can leave their processes running. The daemon closes the store
-before releasing the lock.
+The daemon holds one lock for its state directory and one for its sockets, and refuses a second
+daemon with `daemon_locked` if that daemon cannot acquire both in time. The state directory follows
+the home directory and the sockets follow `XDG_RUNTIME_DIR`, so two daemons with different homes can
+share a socket path. On orderly shutdown the daemon closes client connections and detaches its
+session handles without issuing session stops. The local terminal provider requests a kill on
+detach. Remote providers can leave their processes running. The daemon closes the store before
+releasing the locks.
 
 When the restart command detects a systemd unit whose main process is the daemon, the worker runs in
 a separate unit so it can keep running when systemd stops the daemon's unit. The worker can finish a
