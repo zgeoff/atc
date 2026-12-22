@@ -245,27 +245,31 @@ function startProcess(
     }
   });
 
+  // bun-pty hands its first output to a listener in a microtask, which can run after the exit
+  // of a process that ends at once.
   pty.onExit((exit) => {
-    if (subprocess.ended) {
-      return;
-    }
+    queueMicrotask(() => {
+      if (subprocess.ended) {
+        return;
+      }
 
-    const exitCode = exit.exitCode;
+      const exitCode = exit.exitCode;
 
-    subprocess.exited = { code: exitCode };
+      subprocess.exited = { code: exitCode };
 
-    imp.previous.set(request.session, {
-      executionGeneration: subprocess.generation,
-      end: subprocess.end,
-      exitCode,
+      imp.previous.set(request.session, {
+        executionGeneration: subprocess.generation,
+        end: subprocess.end,
+        exitCode,
+      });
+
+      const connection = subprocess.connection;
+
+      if (connection !== null) {
+        imp.sessions.delete(request.session);
+        connection.stop({ kind: 'exit', code: exitCode, signal: null, offset: subprocess.end });
+      }
     });
-
-    const connection = subprocess.connection;
-
-    if (connection !== null) {
-      imp.sessions.delete(request.session);
-      connection.stop({ kind: 'exit', code: exitCode, signal: null, offset: subprocess.end });
-    }
   });
 
   return subprocess;

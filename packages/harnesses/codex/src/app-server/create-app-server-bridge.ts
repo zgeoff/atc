@@ -9,8 +9,6 @@ import type { PermissionMode } from '@atcx/contract';
 import { z } from 'zod';
 import { answerToolCall } from './answer-tool-call';
 import { AppServerError } from './app-server-error';
-import { applyLeftThreadRecovery } from './apply-left-thread-recovery';
-import { applyThreadRecovery } from './apply-thread-recovery';
 import { applyTurnCompleted } from './apply-turn-completed';
 import { buildModelParams } from './build-model-params';
 import { buildThreadStartParams } from './build-thread-start-params';
@@ -24,13 +22,13 @@ import { NOTICE_PREFIX } from './notice-prefix';
 import { parseAppServerTurn } from './parse-app-server-turn';
 import type { AppServerTurn } from './parse-app-server-turn';
 import type { LeftThreadRecovery } from './plan-left-thread-recovery';
-import { planThreadRecovery } from './plan-thread-recovery';
 import { probeEphemeralThread } from './probe-ephemeral-thread';
 import { readLeftThreads } from './read-left-threads';
 import { readThreadTurns } from './read-thread-turns';
 import { resumeLastThread } from './resume-last-thread';
 import { sendBridgedMessage } from './send-bridged-message';
 import { sendBridgedNotice } from './send-bridged-notice';
+import { tryApplyRecoveries } from './try-apply-recoveries';
 import type { TurnSendContext } from './turn-send-context';
 
 export interface AppServerBridgeConfig {
@@ -105,6 +103,13 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
     close: () => {},
   };
 
+  const dropConnection = (dropped: AppServerConnection): void => {
+    if (dropped === conn) {
+      detachConnection();
+      scheduleReconnect();
+    }
+  };
+
   const sendContext: TurnSendContext = {
     host: config.host,
     turnSettings: {
@@ -114,12 +119,7 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
     },
     unconfirmed,
     waitOutOverload: (overloaded) => waitOutOverload(overloaded),
-    dropConnection: (dropped) => {
-      if (dropped === conn) {
-        detachConnection();
-        scheduleReconnect();
-      }
-    },
+    dropConnection,
     resetOverload: () => {
       overloadDelay = config.retryMs?.first ?? 500;
     },
@@ -282,10 +282,7 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
         `codex app server: recovery of session ${config.session} stopped, every message kept as it was (${String(error)})`,
       );
 
-      if (current === conn) {
-        detachConnection();
-        scheduleReconnect();
-      }
+      dropConnection(current);
 
       return;
     }
@@ -294,19 +291,22 @@ export function createAppServerBridge(config: AppServerBridgeConfig): AppServerB
       return;
     }
 
-    for (const recovery of left) {
-      await applyLeftThreadRecovery(config.host, recovery);
-    }
-
-    unconfirmed.removeMessages(unconfirmedMessages);
-
-    await applyThreadRecovery({
-      recovery: planThreadRecovery(unsettled, turns),
+    const applied = await tryApplyRecoveries({
+      config,
+      left,
+      unsettled,
+      turns,
+      thread: threadID,
+      unconfirmed,
+      unconfirmedMessages,
       carried,
       replies,
       settledTurns,
-      host: config.host,
     });
+
+    if (!applied) {
+      dropConnection(current);
+    }
 
     if (current !== conn) {
       return;

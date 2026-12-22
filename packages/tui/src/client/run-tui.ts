@@ -248,6 +248,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     readSize: () => ({ cols: cols(), rows: ptyRows() }),
     sendRequest,
     attach,
+    showHomeNotice: notices.showHome,
   });
 
   const quit = (code = 0, message?: string): never => {

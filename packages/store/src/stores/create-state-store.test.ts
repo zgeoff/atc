@@ -351,6 +351,24 @@ test('it answers a read issued between two unawaited writes, and one after them,
   expect(final).toBeOneOf([[first], [second]]);
 });
 
+test('it lands every write queued before a stop', async () => {
+  const ctx = await setupTest();
+
+  const writes = ['/work/a', '/work/b', '/work/c'].map((cwd) =>
+    ctx.store.recordSpawnDir(cwd, { target: 'local', targetIdentity: 'local-pty:test' }, 1000),
+  );
+
+  await ctx.store.stop();
+
+  const results = await Promise.allSettled(writes);
+
+  expect(results.map((result) => result.status)).toStrictEqual([
+    'fulfilled',
+    'fulfilled',
+    'fulfilled',
+  ]);
+});
+
 test('it resolves stop only after an unawaited fleet write lands', async () => {
   const ctx = await setupTest();
 

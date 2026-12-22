@@ -24,6 +24,8 @@ session. A person reads each session's state there, finds a session, and attache
 - Fleet bar: on the last row while attached, one glyph per session, and the count that need you.
 - Restore: `R` on home starts again each saved session that stopped with the daemon. Can't be
   driven: `up --restart` starts a new daemon in a new home, with an empty fleet.
+- Refused restore: when the daemon refuses `R`, a notice on home says why. Can't be driven: no
+  `bun verify` command makes the daemon refuse a restore.
 
 ## How a user reaches it
 

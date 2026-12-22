@@ -122,6 +122,25 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
     eventSignal.emit();
   };
 
+  const logFailedWrite = (label: string, sessionID: SessionID, error: unknown): void => {
+    manager.log(
+      `atc ${label} session=${formatLogField(sessionID)} error=${formatLogField(String(error))}`,
+    );
+  };
+
+  // For a write that nothing awaits: a rejection left unhandled ends the daemon.
+  const runLoggedWrite = async (
+    write: Promise<void>,
+    label: string,
+    sessionID: SessionID,
+  ): Promise<void> => {
+    try {
+      await write;
+    } catch (error) {
+      logFailedWrite(label, sessionID, error);
+    }
+  };
+
   const applyNote = async (hookEvent: HookEvent, noteID?: string): Promise<void> => {
     const note = isRecord(hookEvent.payload) ? parseNote(hookEvent.payload) : null;
 
@@ -185,7 +204,9 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
         await messages.recordMessageStatus(hookEvent.atcId, record);
         await messages.recordAnswerNotice(record);
       }
-    } catch {}
+    } catch (error) {
+      logFailedWrite(`note event=unrecorded kind=${note.kind}`, hookEvent.atcId, error);
+    }
   };
 
   const applyHookEvent = (hookEvent: HookEvent): Promise<void> => {
@@ -234,7 +255,11 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
     const trailEvent = before?.mode === 'headless' ? null : (events.at(-1) ?? null);
 
     if (hookEvent.event !== 'Statusline') {
-      void recordHookEvent(hookEvent, trailEvent);
+      void runLoggedWrite(
+        recordHookEvent(hookEvent, trailEvent),
+        `hook event=unrecorded hook=${formatLogField(hookEvent.event)}`,
+        hookEvent.atcId,
+      );
     }
 
     if (before?.mode === 'pty' && manager.findSessionAdapter(before)?.reportsTurns === true) {
@@ -248,8 +273,17 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
     )?.agentSessionID;
 
     if (currentAgentSessionID !== undefined && currentAgentSessionID !== previousAgentSessionID) {
-      void store.updateMessageOwner(hookEvent.atcId, previousAgentSessionID, currentAgentSessionID);
-      void store.updateTrailOwner(hookEvent.atcId, currentAgentSessionID);
+      void runLoggedWrite(
+        store.updateMessageOwner(hookEvent.atcId, previousAgentSessionID, currentAgentSessionID),
+        'message-owner event=unrecorded',
+        hookEvent.atcId,
+      );
+
+      void runLoggedWrite(
+        store.updateTrailOwner(hookEvent.atcId, currentAgentSessionID),
+        'trail-owner event=unrecorded',
+        hookEvent.atcId,
+      );
     }
 
     // Only a session start shows the terminal on a conversation. A turn of an older conversation can
@@ -277,7 +311,12 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
 
         if (started !== undefined && runtime !== undefined && runtime.pendingLastUsed) {
           runtime.pendingLastUsed = false;
-          void store.writeLastUsedAgent(started.agent);
+
+          void runLoggedWrite(
+            store.writeLastUsedAgent(started.agent),
+            'last-used-agent event=unrecorded',
+            hookEvent.atcId,
+          );
         } else if (started !== undefined) {
           onLastUsedUnchanged?.(started.id);
         }

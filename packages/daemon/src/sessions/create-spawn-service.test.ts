@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite';
 import { expect, mock, test } from 'bun:test';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,7 +8,7 @@ import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store'
 import { toSessionID } from '@atcx/contract';
 import type { SessionID } from '@atcx/contract';
 import { systemClock } from '@zgeoff/std';
-import { registerTestCleanup, updateEnv } from '@zgeoff/testing';
+import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { $ } from 'bun';
@@ -17,6 +18,7 @@ import { buildMockExecutionTarget } from '../test-utils/build-mock-execution-tar
 import { buildStubHarnessAdapter } from '../test-utils/build-stub-harness-adapter';
 import { buildStubHeadlessTurns } from '../test-utils/build-stub-headless-turns';
 import { buildStubLocalProvider } from '../test-utils/build-stub-local-provider';
+import { buildStubLog } from '../test-utils/build-stub-log';
 import { buildStubMemoryProvider } from '../test-utils/build-stub-memory-provider';
 import { createIdempotencyLedger } from '../transport/create-idempotency-ledger';
 import { createSessionManager } from './create-session-manager';
@@ -44,6 +46,12 @@ async function setupTest(config: SetupTestConfig) {
 
   registerTestCleanup(() => store.stop());
 
+  const db = new Database(dbPath);
+
+  registerTestCleanup(() => {
+    db.close();
+  });
+
   const runtimes = new Map<SessionID, SessionRuntime>();
 
   const manager = createSessionManager({
@@ -68,6 +76,10 @@ async function setupTest(config: SetupTestConfig) {
   registerTestCleanup(() => {
     manager.detachAll();
   });
+
+  const recorder = buildStubLog();
+
+  manager.log = recorder.log;
 
   const ledger = createIdempotencyLedger(store, 'local', () => {}, systemClock);
 
@@ -97,7 +109,16 @@ async function setupTest(config: SetupTestConfig) {
     homeDir: '/home/wrangler',
   });
 
-  return { directory: temporaryDirectory.path, store, manager, runtimes, startTurn, spawns };
+  return {
+    directory: temporaryDirectory.path,
+    db,
+    store,
+    manager,
+    lines: recorder.lines,
+    runtimes,
+    startTurn,
+    spawns,
+  };
 }
 
 test('it spawns a session on the target given and answers with its descriptor', async () => {
@@ -320,6 +341,52 @@ test('it records the directory of a spawned session in the spawn history', async
   expect(dirs).toStrictEqual([
     { cwd: ctx.directory, grant: { target: 'local', targetIdentity: 'local-pty:test' } },
   ]);
+});
+
+test('it spawns a session whose folder the store refuses to record', async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+    defaultTarget: 'local',
+  });
+
+  ctx.db.run(
+    "CREATE TRIGGER refuse BEFORE INSERT ON spawn_history BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END",
+  );
+
+  const answer = await ctx.spawns.spawnSession(
+    () => ({
+      cwd: ctx.directory,
+      name: 'builder',
+      prompt: '',
+      cols: 100,
+      rows: 30,
+      resume: false,
+      namedBy: 'user',
+      agent: 'claude',
+      parent: null,
+      spawner: null,
+      atcAccess: null,
+      overrides: {},
+      target: 'local',
+      workspace: null,
+      scope: null,
+      autoDir: false,
+      mode: 'pty',
+      outputSchema: null,
+    }),
+    null,
+    null,
+  );
+
+  await waitFor(() => {
+    expect(ctx.lines).toSatisfyAny((line: string) =>
+      line.startsWith(
+        `atc spawn-dir event=unrecorded session=${answer.session.id} error=SQLiteError`,
+      ),
+    );
+  });
 });
 
 test('it marks a spawned session to write the last-used agent once it starts', async () => {

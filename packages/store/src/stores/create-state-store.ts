@@ -51,6 +51,7 @@ import { openSQLite } from '../sqlite/open-sqlite';
 import type { SQLiteSyncs } from '../sqlite/open-sqlite';
 import { runMigrations } from '../sqlite/run-migrations';
 import type { StateStoreSchema } from '../sqlite/state-store-schema';
+import { closeDatabase } from './close-database';
 import { createAuthBindingStore } from './create-auth-binding-store';
 import { createEventTrailStore } from './create-event-trail-store';
 import type { AttentionKind } from './create-event-trail-store';
@@ -230,6 +231,8 @@ export interface StateStore {
   readonly [Symbol.asyncDispose]: () => Promise<void>;
 }
 
+const STOP_LIMIT_MS = 5000;
+
 interface StateStoreOptions {
   readonly syncs?: SQLiteSyncs | undefined;
 }
@@ -282,7 +285,7 @@ export async function createStateStore(
 
   const stop = async () => {
     stopping ??= (async () => {
-      await db.destroy();
+      await closeDatabase(db, STOP_LIMIT_MS, systemClock);
 
       sqlite.close();
     })();

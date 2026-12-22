@@ -9,6 +9,7 @@ import { AtcError, resolveHomeDir } from '@atcx/contract/light';
 import type { Clock } from '@zgeoff/std';
 import type { TargetAccess } from '../auth/build-target-access-from-grants';
 import { isTreeInReach } from '../auth/is-tree-in-reach';
+import { formatLogField } from '../logging/format-log-field';
 import type { IdempotencyLedger, KeyedRequest } from '../transport/create-idempotency-ledger';
 import type { LiveDefaults, SpawnParams } from '../types';
 import { buildDefaultWorkspaceDir } from '../workspace/build-default-workspace-dir';
@@ -22,6 +23,7 @@ import type { SessionTurns } from './create-session-turns';
 import { createSpawnReplay } from './create-spawn-replay';
 import { mintSessionID } from './mint-session-id';
 import { requirePluginDirsOnTarget } from './require-plugin-dirs-on-target';
+import type { Session } from './session';
 import type { SpawnHostAccess, SpawnMaterializer } from './spawn-materializer';
 
 interface SpawnServiceDeps {
@@ -187,6 +189,23 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
     return descriptor;
   };
 
+  // Nothing awaits this write, and a rejection left unhandled ends the daemon.
+  const recordSpawnDir = async (
+    session: Readonly<Pick<Session, 'id' | 'cwd' | 'target' | 'targetIdentity'>>,
+  ): Promise<void> => {
+    try {
+      await store.recordSpawnDir(
+        session.cwd,
+        { target: session.target, targetIdentity: session.targetIdentity },
+        clock.now(),
+      );
+    } catch (error) {
+      manager.log(
+        `atc spawn-dir event=unrecorded session=${formatLogField(session.id)} error=${formatLogField(String(error))}`,
+      );
+    }
+  };
+
   const startSpawnedSession = async (
     params: SpawnParams,
     id: SessionID,
@@ -228,12 +247,7 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
           runtime.pendingLastUsed = true;
         }
 
-        void store.recordSpawnDir(
-          session.cwd,
-          { target: session.target, targetIdentity: session.targetIdentity },
-          clock.now(),
-        );
-
+        void recordSpawnDir(session);
         answered.descriptor = getDescriptor(session.id);
         answered.reportsTurns = manager.findSessionAdapter(session)?.reportsTurns === true;
       },

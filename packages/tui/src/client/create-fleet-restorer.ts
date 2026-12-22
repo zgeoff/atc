@@ -1,4 +1,6 @@
+import { formatError } from '@atc/core';
 import { sortSessionViews } from '@atc/protocol';
+import { formatDaemonFailure } from '../daemon-link/send-to-daemon';
 import type { FleetMirror } from '../fleet/create-fleet-mirror';
 import type { DaemonName, SessionKey } from '../fleet/session-key';
 
@@ -12,6 +14,7 @@ export interface FleetRestorerDeps {
     params?: Readonly<Record<string, unknown>>,
   ) => Promise<unknown>;
   readonly attach: (key: SessionKey) => Promise<void>;
+  readonly showHomeNotice: (text: string) => void;
 }
 
 // Restores the primary daemon's stored fleet, then attaches the first session that lives.
@@ -19,7 +22,10 @@ export function createFleetRestorer(deps: FleetRestorerDeps): () => Promise<void
   return async () => {
     try {
       await deps.sendRequest(deps.primaryName, 'fleet.restore', deps.readSize());
-    } catch {
+    } catch (error) {
+      // The local daemon's failures have no daemon name to report under, so they show bare.
+      deps.showHomeNotice(formatDaemonFailure(deps.primaryName, error) ?? formatError(error));
+
       return;
     }
 
