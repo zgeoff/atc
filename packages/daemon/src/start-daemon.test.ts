@@ -1092,11 +1092,23 @@ test('it keeps the events of a hidden session from the full trail of a principal
 
   const own = await daemon.client.sendRequest(
     'session.spawn',
-    { cwd: daemon.directory, target: 'local', resume: agentSessionID },
+    { cwd: daemon.directory, target: 'local' },
     'narrow',
   );
 
   const shown = String(getRecord(own, 'session')['id']);
+
+  await daemon.sendHookLines({
+    atcId: shown,
+    event: 'SessionStart',
+    payload: { session_id: agentSessionID },
+  });
+
+  await waitFor(async () => {
+    const read = await daemon.client.sendRequest('session.get', { session: shown });
+
+    expect(read).toMatchObject({ session: { agentSessionID } });
+  });
 
   await daemon.sendHookLines({
     atcId: shown,
@@ -1131,6 +1143,14 @@ test('it keeps the events of a hidden session from the full trail of a principal
 
   expect(all).toStrictEqual({
     events: [
+      {
+        cursor: expect.toBeString(),
+        at: expect.toBeNumber(),
+        session: shown,
+        name: expect.toBeString(),
+        kind: 'started',
+        detail: null,
+      },
       {
         cursor: expect.toBeString(),
         at: expect.toBeNumber(),
@@ -1182,11 +1202,23 @@ test('it keeps the events of a hidden session from the trail a principal reads f
 
   const own = await daemon.client.sendRequest(
     'session.spawn',
-    { cwd: daemon.directory, target: 'local', resume: agentSessionID },
+    { cwd: daemon.directory, target: 'local' },
     'narrow',
   );
 
   const shown = String(getRecord(own, 'session')['id']);
+
+  await daemon.sendHookLines({
+    atcId: shown,
+    event: 'SessionStart',
+    payload: { session_id: agentSessionID },
+  });
+
+  await waitFor(async () => {
+    const read = await daemon.client.sendRequest('session.get', { session: shown });
+
+    expect(read).toMatchObject({ session: { agentSessionID } });
+  });
 
   await daemon.sendHookLines({
     atcId: shown,
@@ -1225,6 +1257,14 @@ test('it keeps the events of a hidden session from the trail a principal reads f
 
   expect(filtered).toStrictEqual({
     events: [
+      {
+        cursor: expect.toBeString(),
+        at: expect.toBeNumber(),
+        session: shown,
+        name: expect.toBeString(),
+        kind: 'started',
+        detail: null,
+      },
       {
         cursor: expect.toBeString(),
         at: expect.toBeNumber(),
@@ -1272,11 +1312,25 @@ test('it keeps the messages of a hidden session from a principal whose live sess
 
   const hidden = String(getRecord(moved, 'session')['id']);
 
-  await daemon.client.sendRequest(
+  const own = await daemon.client.sendRequest(
     'session.spawn',
-    { cwd: daemon.directory, target: 'local', resume: agentSessionID },
+    { cwd: daemon.directory, target: 'local' },
     'narrow',
   );
+
+  const shown = String(getRecord(own, 'session')['id']);
+
+  await daemon.sendHookLines({
+    atcId: shown,
+    event: 'SessionStart',
+    payload: { session_id: agentSessionID },
+  });
+
+  await waitFor(async () => {
+    const read = await daemon.client.sendRequest('session.get', { session: shown });
+
+    expect(read).toMatchObject({ session: { agentSessionID } });
+  });
 
   await daemon.sendHookLines({
     atcId: hidden,
@@ -1346,11 +1400,25 @@ test('it keeps the activity of a hidden session out of the last activity of a pr
 
   const own = await daemon.client.sendRequest(
     'session.spawn',
-    { cwd: daemon.directory, target: 'local', resume: agentSessionID },
+    { cwd: daemon.directory, target: 'local' },
     'narrow',
   );
 
   const shown = String(getRecord(own, 'session')['id']);
+
+  await daemon.sendHookLines({
+    atcId: shown,
+    event: 'SessionStart',
+    payload: { session_id: agentSessionID },
+  });
+
+  await waitFor(async () => {
+    const read = await daemon.client.sendRequest('session.get', { session: shown });
+
+    expect(read).toMatchObject({ session: { agentSessionID } });
+  });
+
+  const before = await daemon.client.sendRequest('session.get', { session: shown }, 'narrow');
 
   await daemon.sendHookLines({
     atcId: hidden,
@@ -1374,7 +1442,7 @@ test('it keeps the activity of a hidden session out of the last activity of a pr
 
   const got = await daemon.client.sendRequest('session.get', { session: shown }, 'narrow');
 
-  expect(got['lastActivityAt']).toBe(getRecord(own, 'session')['createdAt']);
+  expect(got['lastActivityAt']).toBe(before['lastActivityAt']);
 });
 
 test("it lists a principal no message of a hidden session that one turn answered with its own session's", async () => {
@@ -1412,11 +1480,23 @@ test("it lists a principal no message of a hidden session that one turn answered
 
   const own = await daemon.client.sendRequest(
     'session.spawn',
-    { cwd: daemon.directory, target: 'local', resume: agentSessionID },
+    { cwd: daemon.directory, target: 'local' },
     'narrow',
   );
 
   const shown = String(getRecord(own, 'session')['id']);
+
+  await daemon.sendHookLines({
+    atcId: shown,
+    event: 'SessionStart',
+    payload: { session_id: agentSessionID },
+  });
+
+  await waitFor(async () => {
+    const read = await daemon.client.sendRequest('session.get', { session: shown });
+
+    expect(read).toMatchObject({ session: { agentSessionID } });
+  });
 
   const toHidden = await daemon.client.sendRequest('session.message', {
     session: hidden,
@@ -2154,7 +2234,7 @@ test('it spawns a principal that may see the parent beside the sub-session it as
 
   const spawned = await daemon.client.sendRequest(
     'session.spawn',
-    { cwd: daemon.directory, target: 'local', parent: child, resume: `a-${randomUUID()}` },
+    { cwd: daemon.directory, target: 'local', parent: child },
     'wide',
   );
 
@@ -2596,11 +2676,23 @@ test('it names a note by the session that sent it, never a hidden session that r
 
   const own = await daemon.client.sendRequest(
     'session.spawn',
-    { cwd: daemon.directory, target: 'local', resume: agentSessionID },
+    { cwd: daemon.directory, target: 'local' },
     'narrow',
   );
 
   const shown = String(getRecord(own, 'session')['id']);
+
+  await daemon.sendHookLines({
+    atcId: shown,
+    event: 'SessionStart',
+    payload: { session_id: agentSessionID },
+  });
+
+  await waitFor(async () => {
+    const read = await daemon.client.sendRequest('session.get', { session: shown });
+
+    expect(read).toMatchObject({ session: { agentSessionID } });
+  });
 
   await daemon.sendHookLines({
     atcId: shown,
@@ -2609,12 +2701,12 @@ test('it names a note by the session that sent it, never a hidden session that r
   });
 
   const eventEntry = z.object({ cursor: z.string() });
-  const eventList = z.object({ events: z.tuple([eventEntry], z.unknown()) });
+  const eventList = z.object({ events: z.tuple([eventEntry, eventEntry], z.unknown()) });
 
   const event = await waitFor(async () => {
     const read = await daemon.client.sendRequest('events.read', { waitMs: 0 }, 'narrow');
 
-    return eventList.parse(read).events[0];
+    return eventList.parse(read).events[1];
   });
 
   const note = await daemon.client.sendRequest('note.get', { note: event.cursor }, 'narrow');
@@ -3892,7 +3984,7 @@ test('it refuses a principal a spawn under a parent whose tree leaves its reach 
     () =>
       daemon.client.sendRequest(
         'session.spawn',
-        { cwd: daemon.directory, target: 'local', parent, resume: `a-${randomUUID()}` },
+        { cwd: daemon.directory, target: 'local', parent },
         'narrow',
       ),
     parent,
@@ -3915,7 +4007,7 @@ test('it refuses a principal a spawn under a parent whose tree leaves its reach 
     () =>
       daemon.client.sendRequest(
         'session.spawn',
-        { cwd: daemon.directory, target: 'local', parent: missing, resume: `a-${randomUUID()}` },
+        { cwd: daemon.directory, target: 'local', parent: missing },
         'narrow',
       ),
     missing,

@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
@@ -118,7 +117,7 @@ test('it refuses a daemon behind another state identity as daemon_changed and se
 
   const spawned = caller.sendRequest(
     'session.spawn',
-    { cwd: ctx.daemon.directory, resume: `a-${randomUUID()}` },
+    { cwd: ctx.daemon.directory },
     { id: 'gw', name: 'Lantern Notes' },
   );
 
@@ -231,7 +230,7 @@ test('it retries a keyed spawn whose response was lost once on the same daemon, 
 
   const spawned = await caller.sendRequest(
     'session.spawn',
-    { cwd: ctx.daemon.directory, resume: `a-${randomUUID()}`, idempotencyKey: 'spawn-1' },
+    { cwd: ctx.daemon.directory, idempotencyKey: 'spawn-1' },
     { id: 'gw', name: 'Lantern Notes' },
   );
 
@@ -268,7 +267,7 @@ test('it answers outcome_unknown for an unkeyed spawn whose response was lost', 
 
   const spawned = caller.sendRequest(
     'session.spawn',
-    { cwd: ctx.daemon.directory, resume: `a-${randomUUID()}` },
+    { cwd: ctx.daemon.directory },
     { id: 'gw', name: 'Lantern Notes' },
   );
 
@@ -306,7 +305,7 @@ test('it answers outcome_unknown for a keyed spawn whose retry also lost its res
 
   const spawned = caller.sendRequest(
     'session.spawn',
-    { cwd: ctx.daemon.directory, resume: `a-${randomUUID()}`, idempotencyKey: 'spawn-2' },
+    { cwd: ctx.daemon.directory, idempotencyKey: 'spawn-2' },
     { id: 'gw', name: 'Lantern Notes' },
   );
 
@@ -353,7 +352,7 @@ test('it retries a keyed spawn whose response timed out on a fresh connection', 
 
   const spawning = caller.sendRequest(
     'session.spawn',
-    { cwd: ctx.daemon.directory, resume: `a-${randomUUID()}`, idempotencyKey: 'spawn-3' },
+    { cwd: ctx.daemon.directory, idempotencyKey: 'spawn-3' },
     { id: 'gw', name: 'Lantern Notes' },
   );
 
@@ -442,7 +441,7 @@ test('it resends a keyed spawn replay-only, so a resend after the daemon swept t
 
   const spawned = caller.sendRequest(
     'session.spawn',
-    { cwd: ctx.daemon.directory, resume: `a-${randomUUID()}`, idempotencyKey: 'spawn-swept' },
+    { cwd: ctx.daemon.directory, idempotencyKey: 'spawn-swept' },
     { id: 'gw', name: 'Lantern Notes' },
   );
 
@@ -519,7 +518,7 @@ test('it gives a long poll its own waitMs on top of the response time on the sam
 
   const spawned = await caller.sendRequest(
     'session.spawn',
-    { cwd: ctx.daemon.directory, resume: `a-${randomUUID()}` },
+    { cwd: ctx.daemon.directory },
     { id: 'gw', name: 'Lantern Notes' },
   );
 
@@ -573,7 +572,6 @@ test('it sends the name of the principal beside it', async () => {
 
   const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
     cwd: ctx.daemon.directory,
-    resume: `a-${randomUUID()}`,
   });
 
   const sessionID = getRecord(spawned, 'session')['id'];
@@ -678,7 +676,7 @@ test.each([
 
   const spawned = caller.sendRequest(
     'session.spawn',
-    { cwd: daemon.directory, resume: `a-${randomUUID()}` },
+    { cwd: daemon.directory },
     { id: 'gw', name: 'Lantern Notes' },
   );
 
