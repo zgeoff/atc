@@ -361,13 +361,26 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
 
     await services.hostStateReads.stop();
 
-    services.logExports.dispose();
-
     stopEventSweep();
     eventsServer?.stop();
     services.reporter.stop(true);
     revival.stop();
     manager.detachAll();
+
+    // A runtime's headless run and timers start background work, so they end before the wait.
+    for (const runtime of runtimes.values()) {
+      runtime.dispose();
+    }
+
+    runtimes.clear();
+
+    const stopped = await background.stop(BACKGROUND_STOP_MS);
+
+    if (stopped.unfinished.length > 0) {
+      manager.log(`atc shutdown event=work-unfinished work="${stopped.unfinished.join(', ')}"`);
+    }
+
+    services.logExports.dispose();
 
     await Promise.all(
       targets.flatMap((target) => {
@@ -377,21 +390,9 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
       }),
     );
 
-    for (const runtime of runtimes.values()) {
-      runtime.dispose();
-    }
-
-    runtimes.clear();
-
     await bridges.stopAll();
 
     eventSignal.dispose();
-
-    const stopped = await background.stop(BACKGROUND_STOP_MS);
-
-    if (stopped.unfinished.length > 0) {
-      manager.log(`atc shutdown event=work-unfinished work="${stopped.unfinished.join(', ')}"`);
-    }
 
     await store.stop();
 

@@ -5497,3 +5497,63 @@ test('it keeps running and logs the failure when the message bridge of an ended 
 
   await expect(daemon.client.sendRequest('daemon.ping')).toResolve();
 });
+
+test('it disposes a provider only once the work it owns has ended', async () => {
+  const stub = buildStubMessageBridges();
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+  const steps: string[] = [];
+
+  const daemon = await startTestDaemon({
+    options: () => ({
+      adapter: {
+        ...buildStubHarnessAdapter({ takesMessages: true }),
+        startMessageBridge: stub.startMessageBridge,
+      },
+      targets: [
+        buildMockExecutionTarget({
+          id: 'local',
+          provider: {
+            ...provider,
+            dispose: () => {
+              steps.push('the provider was disposed');
+            },
+          },
+        }),
+      ],
+    }),
+  });
+
+  const killed = await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'one',
+    daemon.directory,
+  );
+
+  await spawnNamedSession(
+    (method, params) => daemon.client.sendRequest(method, params),
+    'two',
+    daemon.directory,
+  );
+
+  const [bridge] = stub.bridges;
+
+  invariant(bridge !== undefined, 'the spawn starts a message bridge');
+
+  bridge.holdStops();
+
+  await daemon.client.sendRequest('session.kill', { session: killed });
+
+  const stopping = daemon.stop();
+
+  // The daemon detaches the running session on its way to the wait.
+  await waitFor(() => {
+    expect(provider.harnesses.at(-1)?.isDetached()).toBeTrue();
+  });
+
+  steps.push('the bridge stopped');
+  bridge.finishStops();
+
+  await stopping;
+
+  expect(steps).toStrictEqual(['the bridge stopped', 'the provider was disposed']);
+});
