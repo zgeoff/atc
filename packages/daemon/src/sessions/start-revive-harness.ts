@@ -75,7 +75,7 @@ export function startReviveHarness(
   // it. Forcing working would show a spinner for a turn that never runs.
   const isRestored = registry.unrestored.delete(session.id);
 
-  if (isRestored) {
+  if (launch.isRestore) {
     session.restoredAtMs = callbacks.getClock().now();
   } else {
     delete session.restoredAtMs;

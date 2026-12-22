@@ -876,3 +876,30 @@ test('it saves the stop of a crashed sub-session when its parent is stopped', as
 
   expect(child).toMatchObject({ desired: 'stop', lastMsg: 'killed' });
 });
+
+test('it saves the stop of a crashed sub-session when its crashed parent is stopped', async () => {
+  const ctx = await setupTest({ targets: [buildMockExecutionTarget({ id: 'local' })] });
+
+  const parent = buildMockSession({ id: toSessionID('s-parent') });
+  const child = buildMockSession({ id: toSessionID('s-child'), parent: parent.id });
+
+  ctx.registry.sessions.push(parent, child);
+
+  await ctx.killer.kill(parent.id, true);
+
+  expect(child).toMatchObject({ desired: 'stop', lastMsg: 'killed' });
+});
+
+test('it saves on a second stop a stop whose first save failed', async () => {
+  const ctx = await setupTest({ targets: [buildMockExecutionTarget({ id: 'local' })] });
+
+  ctx.registry.sessions.push(
+    buildMockSession({ id: toSessionID('s-unsaved'), desired: 'stop', lastMsg: 'killed' }),
+  );
+
+  await ctx.killer.kill(toSessionID('s-unsaved'), true);
+
+  const fleet = await ctx.store.loadFleet();
+
+  expect(fleet).toMatchObject([{ sessionID: 's-unsaved', exited: true, desired: 'stop' }]);
+});

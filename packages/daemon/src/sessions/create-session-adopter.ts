@@ -19,7 +19,7 @@ import { requirePluginDirsOnTarget } from './require-plugin-dirs-on-target';
 import type { Session } from './session';
 import type { SessionCallbacks } from './session-callbacks';
 import { startReviveHarness } from './start-revive-harness';
-import type { HarnessLaunch } from './types';
+import type { AdoptOptions, HarnessLaunch } from './types';
 
 interface SessionAdopterDeps {
   readonly registry: Pick<
@@ -78,15 +78,15 @@ export interface SessionAdopter {
     id: SessionID,
     cols: number,
     rows: number,
-    canProceed?: () => boolean,
+    options?: AdoptOptions,
   ) => Promise<Session | null>;
 }
 
 export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
   const adopting = new Set<SessionID>();
 
-  // The sessions a stop reached while their terminal was still being prepared.
-  const withdrawn = new Set<SessionID>();
+  // How many stops each session took. An adopt gives up once the count moves past what it began with.
+  const stopCounts = new Map<SessionID, number>();
   const restarts = new Map<SessionID, HarnessRestart>();
 
   const registry = deps.registry;
@@ -207,9 +207,13 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
     id: SessionID,
     cols: number,
     rows: number,
-    canProceed: () => boolean = () => true,
+    options: AdoptOptions = {},
   ): Promise<Session | null> => {
+    const canProceed = options.canProceed ?? (() => true);
+    const isRestore = options.isRestore ?? false;
     const session = registry.sessions.find((x) => x.id === id);
+    const stopCount = stopCounts.get(id);
+    const isStopped = () => stopCounts.get(id) !== stopCount;
 
     if (
       !session ||
@@ -227,7 +231,7 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
 
     const settled = await rollback.probeRollbackSettled(id);
 
-    if (!settled || !canProceed()) {
+    if (!settled || !canProceed() || isStopped()) {
       return null;
     }
 
@@ -326,7 +330,6 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
       recordPath = setup.recordPath;
     } catch (error) {
       adopting.delete(id);
-      withdrawn.delete(id);
       throw error;
     }
 
@@ -337,7 +340,7 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
     try {
       if (
         !canProceed() ||
-        withdrawn.has(id) ||
+        isStopped() ||
         session.pty !== null ||
         !registry.sessions.includes(session) ||
         rollback.rollingBack.has(id) ||
@@ -377,7 +380,7 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
 
         if (
           !canProceed() ||
-          withdrawn.has(id) ||
+          isStopped() ||
           session.pty !== null ||
           !registry.sessions.includes(session) ||
           rollback.rollingBack.has(id) ||
@@ -391,7 +394,7 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
         plan = bridged === null ? plan : { ...plan, bin: bridged.bin, args: bridged.args };
       }
 
-      launch = { provider, plan, recordPath, cols, rows };
+      launch = { provider, plan, recordPath, cols, rows, isRestore };
       reattachedState = registry.unrestored.has(id) ? session.reattachedState : undefined;
 
       try {
@@ -407,7 +410,7 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
       adopting.delete(id);
 
       if (
-        withdrawn.delete(id) &&
+        isStopped() &&
         provider.capabilities.suspend &&
         harnesses.isHostIdle(session.hostKey, session.target)
       ) {
@@ -550,17 +553,17 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
     stopRestart: async (id) => {
       const restart = restarts.get(id);
 
+      stopCounts.set(id, (stopCounts.get(id) ?? 0) + 1);
+
       if (restart === undefined) {
-        if (adopting.has(id)) {
-          withdrawn.add(id);
+        const session = registry.sessions.find((x) => x.id === id);
 
-          // A session that is down already has no stop left to record.
-          const session = registry.sessions.find((x) => x.id === id);
-
-          return session?.state === 'exited' && (session.desired !== 'run' || session.suspended);
-        }
-
-        return false;
+        // A session that is down already has no stop left to record.
+        return (
+          adopting.has(id) &&
+          session?.state === 'exited' &&
+          (session.desired !== 'run' || session.suspended)
+        );
       }
 
       if (!restart.stopped) {

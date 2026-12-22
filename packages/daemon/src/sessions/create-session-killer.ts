@@ -259,11 +259,20 @@ export function createSessionKiller(deps: SessionKillerDeps): SessionKiller {
         }
       } else if (stopOnly) {
         if (session.mode !== 'headless' || session.state === 'exited') {
-          if (!updateStoppedWhileDown(session)) {
-            return 'unchanged';
+          const isRecorded = updateStoppedWhileDown(session);
+
+          if (isRecorded) {
+            for (const child of children) {
+              updateStoppedWhileDown(child);
+            }
           }
 
+          // An unchanged session is saved too, because the save of its stop may have failed.
           await fleet.writeFleet();
+
+          if (!isRecorded) {
+            return 'unchanged';
+          }
 
           fleet.emitChange();
 

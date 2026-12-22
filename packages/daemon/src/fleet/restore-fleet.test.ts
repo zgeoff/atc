@@ -4336,3 +4336,42 @@ test('it leaves stopped a session a caller stops while it waits behind an earlie
     { id: 's-second', state: 'exited', lastMsg: 'killed', desired: 'stop', pty: null },
   ]);
 });
+
+test('it leaves down a session a later restore started that then crashes', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('c-1'),
+  });
+
+  await ctx.manager.writeFleet();
+
+  session.pty?.killForced?.();
+
+  await waitFor(() => {
+    expect(session.state).toBe('exited');
+  });
+
+  await restoreFleet({
+    manager: ctx.manager,
+    store: ctx.store,
+    findRuntime: ctx.findRuntime,
+    recordTurnEvent: () => {},
+    cols: 80,
+    rows: 24,
+    capMs: 0,
+  });
+
+  session.pty?.killForced?.();
+
+  await waitFor(async () => {
+    const fleet = await ctx.store.loadFleet();
+
+    expect(fleet).toMatchObject([{ sessionID: session.id, exited: true, crashed: true }]);
+  });
+});

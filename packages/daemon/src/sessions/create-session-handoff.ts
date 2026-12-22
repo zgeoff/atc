@@ -129,12 +129,9 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
       // that process to exit.
       await findRuntime(id)?.stopHeadlessRun('end');
 
-      const adopted = await manager.adoptTerminal(
-        id,
-        cols,
-        rows,
-        () => access === null || isTreeInReach(manager.sessions, id, access),
-      );
+      const adopted = await manager.adoptTerminal(id, cols, rows, {
+        canProceed: () => access === null || isTreeInReach(manager.sessions, id, access),
+      });
 
       if (adopted === null) {
         return 'missing';

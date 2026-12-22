@@ -698,7 +698,7 @@ test('it starts nothing when the caller withdraws the revive', async () => {
 
   ctx.registry.sessions.push(session);
 
-  const adopted = await ctx.adopter.adoptTerminal(session.id, 80, 24, () => false);
+  const adopted = await ctx.adopter.adoptTerminal(session.id, 80, 24, { canProceed: () => false });
 
   expect(adopted).toBeNull();
   expect(provider.harnesses).toStrictEqual([]);
@@ -1009,7 +1009,7 @@ test('it keeps the adapter pin of a session whose revive the caller withdraws', 
   ctx.registry.pinAdapter(session, started);
   ctx.registry.replaceAdapters([buildStubHarnessAdapter()]);
 
-  await ctx.adopter.adoptTerminal(session.id, 80, 24, () => false);
+  await ctx.adopter.adoptTerminal(session.id, 80, 24, { canProceed: () => false });
 
   expect(ctx.registry.findSessionAdapter(session)).toBe(started);
 });
@@ -1038,10 +1038,12 @@ test('it leaves no pin for a session that leaves the registry while its revive i
 
   ctx.registry.sessions.push(session);
 
-  await ctx.adopter.adoptTerminal(session.id, 80, 24, () => {
-    ctx.registry.sessions.splice(ctx.registry.sessions.indexOf(session), 1);
+  await ctx.adopter.adoptTerminal(session.id, 80, 24, {
+    canProceed: () => {
+      ctx.registry.sessions.splice(ctx.registry.sessions.indexOf(session), 1);
 
-    return true;
+      return true;
+    },
   });
 
   ctx.registry.replaceAdapters([later]);
@@ -1152,6 +1154,34 @@ test('it starts nothing for a crashed session the owner stops while its revive r
   expect(adopted).toBeNull();
   expect(provider.harnesses).toStrictEqual([]);
   expect(session).toMatchObject({ state: 'exited', desired: 'stop', lastMsg: 'killed' });
+});
+
+test('it starts nothing for a session the owner stops while an earlier kill of it settles', async () => {
+  const provider = buildStubMemoryProvider();
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  ctx.registry.replaceAdapters([buildStubHarnessAdapter()]);
+
+  const session = buildMockSession({
+    id: toSessionID('s-settling'),
+    cwd: ctx.directory,
+    agentSessionID: toAgentSessionID('c-settling'),
+  });
+
+  ctx.registry.sessions.push(session);
+
+  // The adopt waits on that check before it does anything else, and the stop lands in the wait.
+  const adopting = ctx.adopter.adoptTerminal(session.id, 80, 24);
+
+  const outcome = await ctx.kill(session.id);
+  const adopted = await adopting;
+
+  expect(outcome).toBe('stopped');
+  expect(adopted).toBeNull();
+  expect(session.desired).toBe('stop');
 });
 
 test('it puts the host back to sleep when the owner stops a sleeping session while it wakes', async () => {

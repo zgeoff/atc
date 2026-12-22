@@ -105,10 +105,13 @@ export function createSessionHarnesses(deps: SessionHarnessesDeps): SessionHarne
   const crashChecks = new Set<() => void>();
 
   const scheduleCrashCheck = (session: Session): void => {
+    const restoredAtMs = session.restoredAtMs;
+
     const cancel = callbacks.getClock().schedule(() => {
       crashChecks.delete(cancel);
 
       if (
+        session.restoredAtMs !== restoredAtMs ||
         session.pty !== null ||
         session.state !== 'exited' ||
         session.desired !== 'run' ||

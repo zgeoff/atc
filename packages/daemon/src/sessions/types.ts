@@ -20,6 +20,15 @@ export interface HarnessLaunch {
   readonly recordPath: string | null;
   readonly cols: number;
   readonly rows: number;
+
+  readonly isRestore: boolean;
+}
+
+export interface AdoptOptions {
+  readonly canProceed?: () => boolean;
+
+  // Whether a restore of the fleet asks for the terminal, and not a client.
+  readonly isRestore?: boolean;
 }
 
 export type ReportedState = 'idle' | 'working' | 'done' | 'blocked' | 'error';

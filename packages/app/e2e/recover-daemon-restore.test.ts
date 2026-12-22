@@ -937,7 +937,6 @@ test('it leaves down across a restart a crashed session that the owner then stop
   const ctx = setupTest();
   const claude = join(ctx.home, 'ending-claude');
 
-  // It runs until the test writes the code it ends with, and logs each start.
   writeFileSync(
     claude,
     '#!/bin/sh\necho start >> "$HOME/starts.log"\nwhile [ ! -s "$HOME/end-code" ]; do sleep 0.05; done\nexit "$(cat "$HOME/end-code")"\n',
@@ -989,7 +988,6 @@ test('it leaves down across a daemon crash a session whose agent quit', async ()
   const ctx = setupTest();
   const claude = join(ctx.home, 'ending-claude');
 
-  // It runs until the test writes the code it ends with, and logs each start.
   writeFileSync(
     claude,
     '#!/bin/sh\necho start >> "$HOME/starts.log"\nwhile [ ! -s "$HOME/end-code" ]; do sleep 0.05; done\nexit "$(cat "$HOME/end-code")"\n',
@@ -1048,7 +1046,6 @@ test('it starts a session that always crashes once more after a restart, then li
   const ctx = setupTest();
   const claude = join(ctx.home, 'ending-claude');
 
-  // It runs until the test writes the code it ends with, and logs each start.
   writeFileSync(
     claude,
     '#!/bin/sh\necho start >> "$HOME/starts.log"\nwhile [ ! -s "$HOME/end-code" ]; do sleep 0.05; done\nexit "$(cat "$HOME/end-code")"\n',

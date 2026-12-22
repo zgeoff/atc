@@ -48,7 +48,6 @@ function setupTest(activeTurns: readonly string[] = []) {
     hasActiveTurn: (id) => activeTurns.includes(id),
   });
 
-  // Starts an agent for the session and hands back the stand-in that ends it.
   const start = (session: Session) => {
     session.pty = provider.spawnHarness({
       session: session.id,
@@ -430,4 +429,19 @@ test('it takes a session as current when its host holds the revision it launched
   ctx.harnesses.authRevisions.set(toSessionID('h-1'), 2);
 
   expect(ctx.harnesses.isAuthOutdated(session)).toBeFalse();
+});
+
+test('it leaves out of a crash check a session a client revived since', () => {
+  const ctx = setupTest();
+  const session = buildMockSession({ state: 'working', restoredAtMs: 1000 });
+  const restored = ctx.start(session);
+
+  restored.emitExit({ exitCode: 1 });
+  delete session.restoredAtMs;
+  const revived = ctx.start(session);
+
+  revived.emitExit({ exitCode: 1 });
+  ctx.clock.advance(1000);
+
+  expect(session.crashed).toBeUndefined();
 });
