@@ -271,6 +271,85 @@ test('it leaves out a linked worktree whose folder is gone', async () => {
   expect(check).toStrictEqual({ kind: 'checked', path: realpathSync(git.work), findings: [] });
 });
 
+test('it counts the commits on the detached HEAD of a linked worktree whose folder was moved', async () => {
+  const ctx = setupTest();
+
+  const git = await createGitFixture({ prefix: 'atc-workspace-check-' });
+
+  const linked = join(git.directory, 'shop hotfix');
+  const moved = join(git.directory, 'shop-moved');
+
+  await $`git worktree add --quiet --detach ${linked}`.env(git.env).cwd(git.work).quiet();
+  await $`git commit --quiet --allow-empty -m one`.env(git.env).cwd(linked).quiet();
+  await $`mv ${linked} ${moved}`.quiet();
+
+  const check = await runWorkspaceCheck({
+    provider: ctx.provider,
+    host: null,
+    directory: git.work,
+    sha: git.sha,
+  });
+
+  expect(check).toStrictEqual({
+    kind: 'checked',
+    path: realpathSync(git.work),
+    findings: [`1 unpushed commit in the missing worktree ${linked}`],
+  });
+});
+
+test('it counts the commits on a ref outside the branches and tags that no remote holds', async () => {
+  const ctx = setupTest();
+
+  const git = await createGitFixture({ prefix: 'atc-workspace-check-' });
+
+  await $`git switch --quiet --detach`.env(git.env).cwd(git.work).quiet();
+  await $`git commit --quiet --allow-empty -m one`.env(git.env).cwd(git.work).quiet();
+  await $`git update-ref refs/keep/draft HEAD`.env(git.env).cwd(git.work).quiet();
+  await $`git switch --quiet main`.env(git.env).cwd(git.work).quiet();
+
+  const check = await runWorkspaceCheck({
+    provider: ctx.provider,
+    host: null,
+    directory: git.work,
+    sha: git.sha,
+  });
+
+  expect(check).toStrictEqual({
+    kind: 'checked',
+    path: realpathSync(git.work),
+    findings: ['1 unpushed commit on refs/keep/draft'],
+  });
+});
+
+test('it counts a paused rebase that stashed the edits it started with', async () => {
+  const ctx = setupTest();
+
+  const git = await createGitFixture({ prefix: 'atc-workspace-check-' });
+
+  await $`git commit --quiet --allow-empty -m pushed`.env(git.env).cwd(git.work).quiet();
+  await $`git push --quiet origin main`.env(git.env).cwd(git.work).quiet();
+
+  writeFileSync(join(git.work, 'README.md'), 'hello, edited\n');
+
+  await $`git rebase --quiet --interactive --autostash --keep-empty HEAD~1`
+    .env({ ...git.env, GIT_SEQUENCE_EDITOR: 'sed -i.bak s/^pick/edit/' })
+    .cwd(git.work)
+    .quiet();
+
+  const check = await runWorkspaceCheck({
+    provider: ctx.provider,
+    host: null,
+    directory: git.work,
+    sha: git.sha,
+  });
+
+  expect(check).toStrictEqual({
+    kind: 'checked',
+    path: realpathSync(git.work),
+    findings: ['1 paused rebase or merge'],
+  });
+});
+
 test('it counts a committed submodule, whose own work the other checks never see', async () => {
   const ctx = setupTest();
 
@@ -494,7 +573,7 @@ test('it reports an answer that lacks a count as unchecked', async () => {
   ).resolves.toStrictEqual({
     kind: 'unchecked',
     reason:
-      'the check printed an unknown answer: expected exactly one line at hidden; expected exactly one line at worktrees; expected exactly one line at submodules',
+      'the check printed an unknown answer: expected exactly one line at hidden; expected exactly one line at worktrees; expected exactly one line at submodules; expected exactly one line at paused',
   });
 });
 
@@ -506,7 +585,7 @@ test('it reports an answer with a count it does not know as unchecked', async ()
           Promise.resolve({
             exitCode: 0,
             stdout:
-              '/srv/work/shop-main\0changes 0\nhidden 0\nstashes 0\nworktrees 0\nsubmodules 0\nrefunds 2\n',
+              '/srv/work/shop-main\0changes 0\nhidden 0\nstashes 0\nworktrees 0\nsubmodules 0\npaused 0\nrefunds 2\n',
             stderr: '',
           }),
       },
@@ -528,7 +607,7 @@ test('it reports an answer whose label names an object built-in as unchecked', a
           Promise.resolve({
             exitCode: 0,
             stdout:
-              '/srv/work/shop-main\0changes 0\nhidden 0\nstashes 0\nworktrees 0\nsubmodules 0\nconstructor 2\n',
+              '/srv/work/shop-main\0changes 0\nhidden 0\nstashes 0\nworktrees 0\nsubmodules 0\npaused 0\nconstructor 2\n',
             stderr: '',
           }),
       },
