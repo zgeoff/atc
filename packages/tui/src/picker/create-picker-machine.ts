@@ -1,5 +1,5 @@
 import { ansi } from '@atc/core';
-import { machineTypes } from '@zgeoff/std';
+import { ignoreRejection, machineTypes } from '@zgeoff/std';
 import { P, match } from 'ts-pattern';
 import { assertEvent, enqueueActions, raise, setup } from 'xstate';
 import { drawPicker } from '../terminal/draw-picker';
@@ -131,7 +131,10 @@ export function createPickerMachine<TMirror extends { readonly id: string }>(
             })
             .with({ kind: 'attach' }, (attach) => {
               enqueue(() => {
-                void deps.attach(attach.daemon, attach.sessionID);
+                ignoreRejection(
+                  deps.attach(attach.daemon, attach.sessionID),
+                  'attach shows a failure as a notice and goes back to the list',
+                );
               });
             })
             .with({ kind: 'show-base' }, () => {

@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { SessionKey } from '../fleet/session-key';
 import { applyOverlayKey } from '../overlay/apply-overlay-key';
@@ -89,10 +90,9 @@ function applyAttachedKeys(keys: readonly Buffer[], deps: InputKeyDeps): readonl
   const focused = deps.findFocusedKey();
 
   if (focused !== null && sessionKeys.length > 0) {
-    void deps.sendInput(
-      focused,
-      deps.stdinDecoder.decode(Buffer.concat(sessionKeys), { stream: true }),
-    );
+    const data = deps.stdinDecoder.decode(Buffer.concat(sessionKeys), { stream: true });
+
+    ignoreRejection(deps.sendInput(focused, data), 'sendInput shows a failure as a notice');
   }
 
   if (leaderIndex === null) {
@@ -157,7 +157,10 @@ function applyHomeKey(buf: Buffer, deps: InputKeyDeps) {
   }
 
   if (ch === 'R') {
-    void deps.restoreFleet();
+    ignoreRejection(
+      deps.restoreFleet(),
+      'a restore that fails leaves the list as it was, and the key can be pressed again',
+    );
 
     return;
   }

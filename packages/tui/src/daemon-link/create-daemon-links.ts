@@ -6,6 +6,7 @@ import { createDaemonTransport } from '@atc/protocol/wire/transport';
 import type { DaemonTransport } from '@atc/protocol/wire/transport';
 import type { DaemonEvent } from '@atcx/contract';
 import type { Clock } from '@zgeoff/std';
+import { ignoreRejection } from '@zgeoff/std';
 import type { TUIDaemon } from '../client/tui-host';
 import type { FleetMirror } from '../fleet/create-fleet-mirror';
 import type { DaemonName } from '../fleet/session-key';
@@ -140,26 +141,29 @@ export function createDaemonLinks(deps: DaemonLinksDeps): DaemonLinks {
           deps.onEvent(name, event);
         };
 
-        void (async () => {
-          try {
-            await deps.mirror.refresh(name, client);
-            await deps.readAgents(name, client);
-          } catch (error) {
-            if (!client.isClosed()) {
-              deps.logEvent(`daemon ${name}: ${formatError(error)}`);
+        ignoreRejection(
+          (async () => {
+            try {
+              await deps.mirror.refresh(name, client);
+              await deps.readAgents(name, client);
+            } catch (error) {
+              if (!client.isClosed()) {
+                deps.logEvent(`daemon ${name}: ${formatError(error)}`);
 
-              setState(name, { kind: 'down', detail: formatError(error) });
+                setState(name, { kind: 'down', detail: formatError(error) });
 
-              transport.stopConnection(link);
+                transport.stopConnection(link);
+              }
+
+              return;
             }
 
-            return;
-          }
-
-          if (transport.findLatest() === link && !transport.isLost(link)) {
-            setState(name, { kind: 'up' });
-          }
-        })();
+            if (transport.findLatest() === link && !transport.isLost(link)) {
+              setState(name, { kind: 'up' });
+            }
+          })(),
+          'a failed read is logged and marks the daemon down',
+        );
       },
       onLost: () => {
         setState(name, { kind: 'down', detail: 'the connection dropped' });
@@ -174,11 +178,10 @@ export function createDaemonLinks(deps: DaemonLinksDeps): DaemonLinks {
     transports.push(transport);
 
     // The transport retries every failure, so this wait ends only when the link opens or stops.
-    void (async () => {
-      try {
-        await transport.waitForConnection();
-      } catch {}
-    })();
+    ignoreRejection(
+      transport.waitForConnection(),
+      'the transport retries every failure, so this wait rejects only once the links stop',
+    );
   };
 
   return {

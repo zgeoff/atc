@@ -1,5 +1,6 @@
 import type { Keymap } from '@atc/config';
 import { ansi } from '@atc/core';
+import { ignoreRejection } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { ClientActor } from '../client/build-client-machine';
 import type { SessionActions } from '../client/create-session-actions';
@@ -95,7 +96,11 @@ export function createEjectScreen(deps: EjectScreenDeps): EjectScreen {
         })
         .with({ kind: 'submit' }, (submit) => {
           field = buildTextField(submit.value);
-          void yankToHeadless(submit.value.trim());
+
+          ignoreRejection(
+            yankToHeadless(submit.value.trim()),
+            'the action shows its failure in the list or as a notice',
+          );
         })
         .with({ kind: 'input' }, (inputEdit) => {
           field = toTextField(inputEdit);

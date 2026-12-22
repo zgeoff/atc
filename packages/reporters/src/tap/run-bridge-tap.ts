@@ -4,7 +4,7 @@ import { openBridgeSocket } from '@atc/protocol/session';
 import type { BridgeSocket } from '@atc/protocol/session';
 import { MESSAGE_SENDER_SCHEMA } from '@atcx/contract/light';
 import type { Clock } from '@zgeoff/std';
-import { systemClock } from '@zgeoff/std';
+import { ignoreRejection, systemClock } from '@zgeoff/std';
 import { z } from 'zod';
 import { renderMessageLine } from './render-message-line';
 import { renderNoticeLine } from './render-notice-line';
@@ -217,13 +217,16 @@ async function runTapConnection(options: RunTapConnectionOptions): Promise<TapEn
     return 'unreachable';
   }
 
-  void (async () => {
-    await socket.closed;
+  ignoreRejection(
+    (async () => {
+      await socket.closed;
 
-    const end: TapEnd = opened ? 'lost' : 'unreachable';
+      const end: TapEnd = opened ? 'lost' : 'unreachable';
 
-    ended.resolve(end);
-  })();
+      ended.resolve(end);
+    })(),
+    'the socket settles `closed` when it ends and never rejects it',
+  );
 
   const open = options.notices
     ? { version: 1, id: 'tap.open', op: 'tap.open', notices: true }

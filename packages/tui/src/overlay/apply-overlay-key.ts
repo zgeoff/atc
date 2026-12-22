@@ -1,4 +1,5 @@
 import type { DaemonBoot } from '@atc/protocol';
+import { ignoreRejection } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { ClientActor } from '../client/build-client-machine';
 import type { SessionActions } from '../client/create-session-actions';
@@ -203,14 +204,20 @@ function applyListKey(buf: Buffer, deps: OverlayKeyDeps) {
     const target = pickTabTarget(overlay.listVisible(), (key) => deps.mirror.doneAt.get(key));
 
     if (target !== undefined) {
-      void deps.attach(toSessionKey(target));
+      ignoreRejection(
+        deps.attach(toSessionKey(target)),
+        'attach shows a failure as a notice and goes back to the list',
+      );
     }
 
     return;
   }
 
   if (buf[0] === KEY.enter && sel !== undefined && sel.alive) {
-    void deps.attach(toSessionKey(sel));
+    ignoreRejection(
+      deps.attach(toSessionKey(sel)),
+      'attach shows a failure as a notice and goes back to the list',
+    );
 
     return;
   }
@@ -241,7 +248,12 @@ function applyListKey(buf: Buffer, deps: OverlayKeyDeps) {
     const target = pickPinTarget(sel, deps.mirror.sessions);
 
     target.pinned = !target.pinned;
-    void deps.actions.sendPinned(toSessionKey(target), target.pinned);
+
+    ignoreRejection(
+      deps.actions.sendPinned(toSessionKey(target), target.pinned),
+      'the action shows its failure in the list or as a notice',
+    );
+
     overlay.render();
 
     return;
@@ -305,7 +317,10 @@ function applyActionKey(buf: Buffer, deps: OverlayKeyDeps) {
   }
 
   if (ch === 'u' && deps.getBoot().stale) {
-    void deps.restartDaemonOnce();
+    ignoreRejection(
+      deps.restartDaemonOnce(),
+      'a failed restart is logged, and the wait after it rejects only as the client exits',
+    );
 
     return;
   }
@@ -323,7 +338,10 @@ function applyActionKey(buf: Buffer, deps: OverlayKeyDeps) {
   }
 
   if (ch === 'P' && sel !== undefined && sel.resumable && (sel.mode === 'headless' || !sel.alive)) {
-    void deps.actions.adoptSession(toSessionKey(sel));
+    ignoreRejection(
+      deps.actions.adoptSession(toSessionKey(sel)),
+      'the action shows its failure in the list or as a notice',
+    );
 
     return;
   }
@@ -335,7 +353,10 @@ function applyActionKey(buf: Buffer, deps: OverlayKeyDeps) {
   }
 
   if ((ch === 'y' || ch === 'Y') && sel !== undefined) {
-    void deps.actions.yankResume(toSessionKey(sel), ch === 'Y');
+    ignoreRejection(
+      deps.actions.yankResume(toSessionKey(sel), ch === 'Y'),
+      'the action shows its failure in the list or as a notice',
+    );
 
     return;
   }

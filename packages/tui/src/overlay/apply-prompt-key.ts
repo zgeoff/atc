@@ -1,3 +1,4 @@
+import { ignoreRejection } from '@zgeoff/std';
 import type { ClientActor } from '../client/build-client-machine';
 import type { SessionActions } from '../client/create-session-actions';
 import type { DaemonLinks } from '../daemon-link/create-daemon-links';
@@ -32,14 +33,20 @@ export function applyPromptKey(
   if (buf[0] === KEY.y && confirmKey !== null && subject !== undefined) {
     if (confirm === 'kill') {
       if (subject.alive) {
-        void deps.actions.sendKill(toSessionKey(confirmKey));
+        ignoreRejection(
+          deps.actions.sendKill(toSessionKey(confirmKey)),
+          'the action shows its failure in the list or as a notice',
+        );
       }
     } else {
       // The prompt words the machine from the flag as it opened, and the live flag can change
       // before a frame redraws it, so `y` acts on the same captured flag the user read.
       const namesMachine = confirm === 'destroy' || context.confirmNamesMachine;
 
-      void deps.actions.sendEnd(toSessionKey(confirmKey), namesMachine);
+      ignoreRejection(
+        deps.actions.sendEnd(toSessionKey(confirmKey), namesMachine),
+        'the action shows its failure in the list or as a notice',
+      );
     }
   }
 

@@ -3,7 +3,7 @@ import { ansi } from '@atc/core';
 import type { DaemonBoot } from '@atc/protocol';
 import type { DaemonEvent } from '@atcx/contract';
 import { resolveHomeDir } from '@atcx/contract/light';
-import { systemClock } from '@zgeoff/std';
+import { ignoreRejection, systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { createActor } from 'xstate';
 import { createDaemonLinks } from '../daemon-link/create-daemon-links';
@@ -127,7 +127,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
         isPrompting: findRestartConsent() !== null,
       }),
     sendSessionReply: (key, bytes) => {
-      void sendInput(key, bytes);
+      ignoreRejection(sendInput(key, bytes), 'sendInput shows a failure as a notice');
     },
     onStatusReports: () => {
       scheduleStatus();
