@@ -11,6 +11,7 @@ import type { MessageID, SessionID } from '@atcx/contract';
 import type { Clock } from '@zgeoff/std';
 import type { TargetAccess } from '../auth/build-target-access-from-grants';
 import { isTreeInReach } from '../auth/is-tree-in-reach';
+import { formatLogField } from '../logging/format-log-field';
 import type { EventSignal } from '../transport/create-event-signal';
 import type { IdempotencyLedger } from '../transport/create-idempotency-ledger';
 import type { MessageRefusal, TapClient, WriteSessionMessageParams } from '../types';
@@ -35,7 +36,10 @@ import type { Session } from './session';
 import type { MessageView } from './types';
 
 interface MessageServiceDeps {
-  readonly manager: Pick<SessionManager, 'sessions' | 'findSessionAdapter' | 'isLocalTarget'>;
+  readonly manager: Pick<
+    SessionManager,
+    'sessions' | 'findSessionAdapter' | 'isLocalTarget' | 'log'
+  >;
   readonly store: Pick<
     StateStore,
     | 'recordTrailEntry'
@@ -163,7 +167,11 @@ export function createMessageService(deps: MessageServiceDeps): MessageService {
 
     try {
       written = await store.recordTrailEntry(entry);
-    } catch {
+    } catch (error) {
+      manager.log(
+        `atc trail event=unrecorded kind=${entry.kind} session=${formatLogField(entry.atcID)} error=${formatLogField(String(error))}`,
+      );
+
       return false;
     }
 
@@ -225,11 +233,9 @@ export function createMessageService(deps: MessageServiceDeps): MessageService {
       return;
     }
 
-    try {
-      await recordNoticeStatus(record, 'notice-queued');
+    await recordNoticeStatus(record, 'notice-queued');
 
-      void drainSessionInbox(record.senderSession);
-    } catch {}
+    void drainSessionInbox(record.senderSession);
   };
 
   const updateEndedMessages = async (
@@ -248,7 +254,11 @@ export function createMessageService(deps: MessageServiceDeps): MessageService {
         await recordMessageStatus(sessionID, record);
         await recordAnswerNotice(record);
       }
-    } catch {}
+    } catch (error) {
+      manager.log(
+        `atc ended-messages event=unrecorded session=${formatLogField(sessionID)} error=${formatLogField(String(error))}`,
+      );
+    }
   };
 
   const updateEndedSessionMessages = async (session: Session, gone = false): Promise<void> => {
