@@ -253,9 +253,10 @@ export function startConnection(
 
     markClosed('the connection closed');
 
-    await state.peerClosed;
-
+    // A caller whose request just failed reads whether the connection is lost, so this never waits.
     closed.resolve();
+
+    await state.peerClosed;
   };
 
   socket.on('close', () => {
