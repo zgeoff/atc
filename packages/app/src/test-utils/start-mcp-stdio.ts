@@ -33,7 +33,12 @@ export async function startMCPStdio(options: MCPStdioOptions) {
   // Killing the server leaves the daemon it booted or joined running; the test home's cleanup
   // stops that daemon.
   const stop = registerTestCleanup(async (): Promise<void> => {
-    await subprocess.stdin.end();
+    ignoreRejection(
+      (async () => {
+        await subprocess.stdin.end();
+      })(),
+      'the kill below ends a server that takes no more input',
+    );
 
     subprocess.kill();
 
@@ -59,6 +64,11 @@ export async function startMCPStdio(options: MCPStdioOptions) {
     const response = Promise.withResolvers<Readonly<Record<string, unknown>>>();
 
     pending.set(id, response);
+
+    ignoreRejection(
+      response.promise,
+      'the caller gets the same promise after the write, or the failure of the write',
+    );
 
     await subprocess.stdin.write(
       `${JSON.stringify({ jsonrpc: '2.0', id, method, ...(params === undefined ? {} : { params }) })}\n`,
