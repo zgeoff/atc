@@ -1,1 +1,7 @@
-{}
+{
+  "GHSA-q747-mqgr-4gh7": {
+    "package": "better-auth",
+    "reason": "The fix is better-auth 1.7.16, but @zgeoff/mcp-auth@0.5.5 accepts only 1.7.15.",
+    "expires": "2027-01-21"
+  }
+}
