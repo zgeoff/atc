@@ -16,13 +16,14 @@ function setupTest() {
   };
 }
 
-test('it adds a client through atc clients and prints its client ID', async () => {
+test('it adds a client through atc auth client and prints its client ID', async () => {
   const ctx = setupTest();
 
   const added = await run(
     [
       ...ctx.atc,
-      'clients',
+      'auth',
+      'client',
       'add',
       'Claude',
       '--redirect-uri',
@@ -36,7 +37,7 @@ test('it adds a client through atc clients and prints its client ID', async () =
   expect(added.stdout).toMatch(/^Added Claude\. Its client ID is \w+\n$/u);
 });
 
-test('it lists a client with every redirect URI it was given through atc clients', async () => {
+test('it lists a client with every redirect URI it was given through atc auth client', async () => {
   const ctx = setupTest();
   const printed: string[] = [];
 
@@ -49,7 +50,7 @@ test('it lists a client with every redirect URI it was given through atc clients
         'https://claude.com/api/mcp/auth_callback',
       ],
     },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     {
       print: (line) => {
         printed.push(line);
@@ -64,20 +65,20 @@ test('it lists a client with every redirect URI it was given through atc clients
 
   invariant(clientID !== undefined, `no client ID in: ${printed.join('\n')}`);
 
-  const listed = await run([...ctx.atc, 'clients'], { env: ctx.env });
+  const listed = await run([...ctx.atc, 'auth', 'client', 'list'], { env: ctx.env });
 
   expect(listed.stdout).toBe(
     `${clientID}  Claude  https://claude.ai/api/mcp/auth_callback https://claude.com/api/mcp/auth_callback\n`,
   );
 });
 
-test('it removes a client through atc clients', async () => {
+test('it removes a client through atc auth client', async () => {
   const ctx = setupTest();
   const printed: string[] = [];
 
   await runClients(
     { kind: 'add', name: 'Claude', redirectURIs: ['https://claude.ai/api/mcp/auth_callback'] },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     {
       print: (line) => {
         printed.push(line);
@@ -92,7 +93,7 @@ test('it removes a client through atc clients', async () => {
 
   invariant(clientID !== undefined, `no client ID in: ${printed.join('\n')}`);
 
-  const removed = await run([...ctx.atc, 'clients', 'remove', clientID], { env: ctx.env });
+  const removed = await run([...ctx.atc, 'auth', 'client', 'remove', clientID], { env: ctx.env });
 
   expect(removed.stdout).toBe(`Removed client ${clientID} and revoked every grant it held\n`);
 });

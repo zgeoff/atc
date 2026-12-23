@@ -123,13 +123,16 @@ const ATC_CLI_IO: ATCCLIIO = {
     const clients = await import('./auth/run-clients');
     const config = await import('@atc/config');
 
-    await clients.runClients(action, { dbPath: config.mcpAuthDBFile, command: 'atc clients' });
+    await clients.runClients(action, { dbPath: config.mcpAuthDBFile, command: 'atc auth client' });
   },
   runPasskeys: async (action) => {
     const passkeys = await import('./auth/run-passkeys');
     const config = await import('@atc/config');
 
-    await passkeys.runPasskeys(action, { dbPath: config.mcpAuthDBFile, command: 'atc passkeys' });
+    await passkeys.runPasskeys(action, {
+      dbPath: config.mcpAuthDBFile,
+      command: 'atc auth passkey',
+    });
   },
   runSession: async (action, id) => {
     const code = await runSessionCommand(action, id);
@@ -141,10 +144,10 @@ const ATC_CLI_IO: ATCCLIIO = {
 
     process.exit(code);
   },
-  runGrants: async (revoke) => {
+  runGrants: async (action) => {
     const grants = await import('./auth/run-grants');
 
-    await grants.runGrants(revoke);
+    await grants.runGrants(action);
   },
   runDaemon: async (listen, tokenFile) => {
     const daemon = await import('./daemon/run-daemon');

@@ -26,12 +26,14 @@ function setupTest() {
 }
 
 test.each([
-  { before: ['--state-dir', 'flagged', 'clients', 'add'], after: [] },
-  { before: ['--state-dir=flagged', 'clients', 'add'], after: [] },
-  { before: ['clients', '--state-dir', 'flagged', 'add'], after: [] },
-  { before: ['clients', '--state-dir=flagged', 'add'], after: [] },
-  { before: ['clients', 'add'], after: ['--state-dir', 'flagged'] },
-  { before: ['clients', 'add'], after: ['--state-dir=flagged'] },
+  { before: ['--state-dir', 'flagged', 'auth', 'client', 'add'], after: [] },
+  { before: ['--state-dir=flagged', 'auth', 'client', 'add'], after: [] },
+  { before: ['auth', '--state-dir', 'flagged', 'client', 'add'], after: [] },
+  { before: ['auth', '--state-dir=flagged', 'client', 'add'], after: [] },
+  { before: ['auth', 'client', '--state-dir', 'flagged', 'add'], after: [] },
+  { before: ['auth', 'client', '--state-dir=flagged', 'add'], after: [] },
+  { before: ['auth', 'client', 'add'], after: ['--state-dir', 'flagged'] },
+  { before: ['auth', 'client', 'add'], after: ['--state-dir=flagged'] },
 ])(
   'it adds a client to the state directory in $before $after over the environment',
   async (row) => {
@@ -51,18 +53,23 @@ test.each([
 
     expect(ctx.io.runClients).toHaveBeenCalledExactlyOnceWith(
       { kind: 'add', name: 'Claude', redirectURIs: ['https://claude.ai/api/mcp/auth_callback'] },
-      { dbPath: buildGatewayStatePaths('flagged').mcpAuthDBFile, command: 'atc-gateway clients' },
+      {
+        dbPath: buildGatewayStatePaths('flagged').mcpAuthDBFile,
+        command: 'atc-gateway auth client',
+      },
     );
   },
 );
 
 test.each([
-  { args: ['--state-dir', 'flagged', 'clients'] },
-  { args: ['--state-dir=flagged', 'clients', 'list'] },
-  { args: ['clients', '--state-dir', 'flagged'] },
-  { args: ['clients', '--state-dir=flagged', 'list'] },
-  { args: ['clients', 'list', '--state-dir', 'flagged'] },
-  { args: ['clients', 'list', '--state-dir=flagged'] },
+  { args: ['--state-dir', 'flagged', 'auth', 'client', 'list'] },
+  { args: ['--state-dir=flagged', 'auth', 'client', 'list'] },
+  { args: ['auth', '--state-dir', 'flagged', 'client', 'list'] },
+  { args: ['auth', '--state-dir=flagged', 'client', 'list'] },
+  { args: ['auth', 'client', '--state-dir', 'flagged', 'list'] },
+  { args: ['auth', 'client', '--state-dir=flagged', 'list'] },
+  { args: ['auth', 'client', 'list', '--state-dir', 'flagged'] },
+  { args: ['auth', 'client', 'list', '--state-dir=flagged'] },
 ])('it lists the clients in the state directory in $args over the environment', async (row) => {
   const ctx = setupTest();
 
@@ -70,17 +77,19 @@ test.each([
 
   expect(ctx.io.runClients).toHaveBeenCalledExactlyOnceWith(
     { kind: 'list' },
-    { dbPath: buildGatewayStatePaths('flagged').mcpAuthDBFile, command: 'atc-gateway clients' },
+    { dbPath: buildGatewayStatePaths('flagged').mcpAuthDBFile, command: 'atc-gateway auth client' },
   );
 });
 
 test.each([
-  { before: ['--state-dir', 'flagged', 'clients', 'remove'], after: [] },
-  { before: ['--state-dir=flagged', 'clients', 'remove'], after: [] },
-  { before: ['clients', '--state-dir', 'flagged', 'remove'], after: [] },
-  { before: ['clients', '--state-dir=flagged', 'remove'], after: [] },
-  { before: ['clients', 'remove'], after: ['--state-dir', 'flagged'] },
-  { before: ['clients', 'remove'], after: ['--state-dir=flagged'] },
+  { before: ['--state-dir', 'flagged', 'auth', 'client', 'remove'], after: [] },
+  { before: ['--state-dir=flagged', 'auth', 'client', 'remove'], after: [] },
+  { before: ['auth', '--state-dir', 'flagged', 'client', 'remove'], after: [] },
+  { before: ['auth', '--state-dir=flagged', 'client', 'remove'], after: [] },
+  { before: ['auth', 'client', '--state-dir', 'flagged', 'remove'], after: [] },
+  { before: ['auth', 'client', '--state-dir=flagged', 'remove'], after: [] },
+  { before: ['auth', 'client', 'remove'], after: ['--state-dir', 'flagged'] },
+  { before: ['auth', 'client', 'remove'], after: ['--state-dir=flagged'] },
 ])(
   'it removes a client from the state directory in $before $after over the environment',
   async (row) => {
@@ -94,7 +103,10 @@ test.each([
 
     expect(ctx.io.runClients).toHaveBeenCalledExactlyOnceWith(
       { kind: 'remove', client: 'client-1' },
-      { dbPath: buildGatewayStatePaths('flagged').mcpAuthDBFile, command: 'atc-gateway clients' },
+      {
+        dbPath: buildGatewayStatePaths('flagged').mcpAuthDBFile,
+        command: 'atc-gateway auth client',
+      },
     );
   },
 );
@@ -147,7 +159,8 @@ test('it exits 1 on two state directories that differ', async () => {
   await runGatewayCLI(
     [
       '--state-dir=first',
-      'clients',
+      'auth',
+      'client',
       'add',
       'Claude',
       '--redirect-uri',
@@ -171,7 +184,7 @@ test('it exits 1 when a flag takes the state directory flag as its value', async
   const ctx = setupTest();
 
   await runGatewayCLI(
-    ['clients', 'add', 'Claude', '--redirect-uri', '--state-dir', 'flagged'],
+    ['auth', 'client', 'add', 'Claude', '--redirect-uri', '--state-dir', 'flagged'],
     { ATC_GATEWAY_STATE_DIR: 'from-env' },
     ctx.io,
   );
@@ -190,7 +203,8 @@ test('it exits 1 on a flag it does not know at the root', async () => {
   await runGatewayCLI(
     [
       '--stat-dir=flagged',
-      'clients',
+      'auth',
+      'client',
       'add',
       'Claude',
       '--redirect-uri',
@@ -325,12 +339,18 @@ test('it serves with the service token file that --service-token-file names', as
 });
 
 test.each([
-  { args: ['clients'] },
-  { args: ['clients', 'list'] },
+  { args: ['auth', 'client', 'list'] },
   {
-    args: ['clients', 'add', 'Claude', '--redirect-uri', 'https://claude.ai/api/mcp/auth_callback'],
+    args: [
+      'auth',
+      'client',
+      'add',
+      'Claude',
+      '--redirect-uri',
+      'https://claude.ai/api/mcp/auth_callback',
+    ],
   },
-  { args: ['clients', 'remove', 'client-1'] },
+  { args: ['auth', 'client', 'remove', 'client-1'] },
 ])('it exits 1 on $args with no state directory', async (row) => {
   const ctx = setupTest();
 
@@ -347,14 +367,29 @@ test.each([
 test('it prints the usage of the command --help follows and exits 0', async () => {
   const ctx = setupTest();
 
-  await runGatewayCLI(['--state-dir', 'flagged', 'clients', 'add', '--help'], {}, ctx.io);
+  await runGatewayCLI(['--state-dir', 'flagged', 'auth', 'client', 'add', '--help'], {}, ctx.io);
 
   expect(ctx.io.print).toHaveBeenCalledExactlyOnceWith(
-    expect.toInclude('atc-gateway clients add [OPTIONS] --redirect-uri <redirect-uri> <name>'),
+    expect.toInclude('atc-gateway auth client add [OPTIONS] --redirect-uri <redirect-uri> <name>'),
   );
 
   expect(ctx.io.exit).toHaveBeenCalledExactlyOnceWith(0);
   expect(ctx.io.runClients).not.toHaveBeenCalled();
+});
+
+test.each([
+  { args: ['auth', '--help'], usage: 'atc-gateway auth [COMMANDS] [OPTIONS]' },
+  { args: ['auth', 'client', '--help'], usage: 'atc-gateway auth client [COMMANDS] [OPTIONS]' },
+  { args: ['auth', 'passkey', '--help'], usage: 'atc-gateway auth passkey [COMMANDS] [OPTIONS]' },
+  { args: ['auth', 'passkey', 'enroll', '--help'], usage: 'atc-gateway auth passkey enroll' },
+])('it prints the usage of $args and exits 0', async (row) => {
+  const ctx = setupTest();
+
+  await runGatewayCLI(row.args, {}, ctx.io);
+
+  expect(ctx.io.print).toHaveBeenCalledExactlyOnceWith(expect.toInclude(row.usage));
+  expect(ctx.io.printError).not.toHaveBeenCalled();
+  expect(ctx.io.exit).toHaveBeenCalledExactlyOnceWith(0);
 });
 
 test('it prints the usage and the reason and exits 1 on a missing required flag', async () => {
@@ -376,11 +411,10 @@ test('it prints the usage and the reason and exits 1 on a missing required flag'
 });
 
 test.each([
-  { args: ['passkeys'], action: { kind: 'list' } },
-  { args: ['passkeys', 'list'], action: { kind: 'list' } },
-  { args: ['passkeys', 'enroll'], action: { kind: 'enroll', reset: false } },
-  { args: ['passkeys', 'enroll', '--reset'], action: { kind: 'enroll', reset: true } },
-  { args: ['passkeys', 'remove', 'cred-1'], action: { kind: 'remove', id: 'cred-1' } },
+  { args: ['auth', 'passkey', 'list'], action: { kind: 'list' } },
+  { args: ['auth', 'passkey', 'enroll'], action: { kind: 'enroll', reset: false } },
+  { args: ['auth', 'passkey', 'enroll', '--reset'], action: { kind: 'enroll', reset: true } },
+  { args: ['auth', 'passkey', 'remove', 'cred-1'], action: { kind: 'remove', id: 'cred-1' } },
 ])('it hands $args to the passkey command for the state directory', async (row) => {
   const ctx = setupTest();
 
@@ -388,7 +422,7 @@ test.each([
 
   expect(ctx.io.runPasskeys).toHaveBeenCalledExactlyOnceWith(row.action, {
     dbPath: buildGatewayStatePaths('flagged').mcpAuthDBFile,
-    command: 'atc-gateway passkeys',
+    command: 'atc-gateway auth passkey',
   });
 });
 
@@ -397,7 +431,8 @@ test('it adds a client with every redirect URI, in order, in either flag form', 
 
   await runGatewayCLI(
     [
-      'clients',
+      'auth',
+      'client',
       'add',
       'Claude',
       '--redirect-uri',
@@ -419,14 +454,18 @@ test('it adds a client with every redirect URI, in order, in either flag form', 
         'https://claude.com/api/mcp/auth_callback',
       ],
     },
-    { dbPath: buildGatewayStatePaths('flagged').mcpAuthDBFile, command: 'atc-gateway clients' },
+    { dbPath: buildGatewayStatePaths('flagged').mcpAuthDBFile, command: 'atc-gateway auth client' },
   );
 });
 
 test('it exits 1 on an empty state directory flag', async () => {
   const ctx = setupTest();
 
-  await runGatewayCLI(['clients', '--state-dir='], { ATC_GATEWAY_STATE_DIR: 'from-env' }, ctx.io);
+  await runGatewayCLI(
+    ['auth', 'client', 'list', '--state-dir='],
+    { ATC_GATEWAY_STATE_DIR: 'from-env' },
+    ctx.io,
+  );
 
   expect(ctx.io.printError).toHaveBeenCalledExactlyOnceWith(
     'atc-gateway: --state-dir needs a value; write --state-dir=<value>',
@@ -436,28 +475,39 @@ test('it exits 1 on an empty state directory flag', async () => {
   expect(ctx.io.runClients).not.toHaveBeenCalled();
 });
 
-test.each([{ args: [] }, { args: ['--state-dir', 'flagged'] }])(
-  'it prints the usage and exits 1 on $args, which names no command',
-  async (row) => {
-    const ctx = setupTest();
-
-    await runGatewayCLI(row.args, {}, ctx.io);
-
-    expect(ctx.io.print).toHaveBeenCalledExactlyOnceWith(
-      expect.toInclude('atc-gateway [COMMANDS]'),
-    );
-
-    expect(ctx.io.printError).toHaveBeenCalledExactlyOnceWith('No command specified.');
-    expect(ctx.io.exit).toHaveBeenCalledExactlyOnceWith(1);
+test.each([
+  { args: [], usage: 'atc-gateway [COMMANDS]' },
+  { args: ['--state-dir', 'flagged'], usage: 'atc-gateway [COMMANDS]' },
+  { args: ['auth'], usage: 'atc-gateway auth [COMMANDS]' },
+  { args: ['auth', '--state-dir', 'flagged'], usage: 'atc-gateway auth [COMMANDS]' },
+  { args: ['auth', 'client'], usage: 'atc-gateway auth client [COMMANDS]' },
+  {
+    args: ['auth', 'client', '--state-dir', 'flagged'],
+    usage: 'atc-gateway auth client [COMMANDS]',
   },
-);
-
-test('it exits 1 on a command it does not know', async () => {
+  { args: ['auth', 'passkey'], usage: 'atc-gateway auth passkey [COMMANDS]' },
+])('it prints the usage and exits 1 on $args, which names no command', async (row) => {
   const ctx = setupTest();
 
-  await runGatewayCLI(['clients', 'rename', '--state-dir', 'flagged'], {}, ctx.io);
+  await runGatewayCLI(row.args, {}, ctx.io);
 
-  expect(ctx.io.printError).toHaveBeenCalledExactlyOnceWith('Command not found: rename');
+  expect(ctx.io.print).toHaveBeenCalledExactlyOnceWith(expect.toInclude(row.usage));
+  expect(ctx.io.printError).toHaveBeenCalledExactlyOnceWith('No command specified.');
+  expect(ctx.io.exit).toHaveBeenCalledExactlyOnceWith(1);
+  expect(ctx.io.runClients).not.toHaveBeenCalled();
+  expect(ctx.io.runPasskeys).not.toHaveBeenCalled();
+});
+
+test.each([
+  { args: ['auth', 'client', 'rename', '--state-dir', 'flagged'], unknown: 'rename' },
+  { args: ['auth', 'grant', 'list', '--state-dir', 'flagged'], unknown: 'grant' },
+  { args: ['clients', 'list', '--state-dir', 'flagged'], unknown: 'clients' },
+])('it exits 1 on $args, which names a command it does not know', async (row) => {
+  const ctx = setupTest();
+
+  await runGatewayCLI(row.args, {}, ctx.io);
+
+  expect(ctx.io.printError).toHaveBeenCalledExactlyOnceWith(`Command not found: ${row.unknown}`);
   expect(ctx.io.exit).toHaveBeenCalledExactlyOnceWith(1);
   expect(ctx.io.runClients).not.toHaveBeenCalled();
 });
@@ -558,7 +608,7 @@ test("it prints the gateway package's version and exits 0 on --version", async (
 test('it exits 1 when it enrolls a passkey with no state directory', async () => {
   const ctx = setupTest();
 
-  await runGatewayCLI(['passkeys', 'enroll'], {}, ctx.io);
+  await runGatewayCLI(['auth', 'passkey', 'enroll'], {}, ctx.io);
 
   expect(ctx.io.printError).toHaveBeenCalledExactlyOnceWith(
     'atc-gateway: give --state-dir or set ATC_GATEWAY_STATE_DIR',

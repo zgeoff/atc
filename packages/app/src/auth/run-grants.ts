@@ -5,23 +5,27 @@ import { PROCESS_IO } from '../cli/process-io';
 import type { ProcessIO } from '../cli/process-io';
 import { withMCPAuthAdmin } from '../mcp/with-mcp-auth-admin';
 
+export type GrantsAction =
+  | { readonly kind: 'list' }
+  | { readonly kind: 'remove'; readonly id: string };
+
 export async function runGrants(
-  revoke: string | null,
+  action: GrantsAction,
   dbPath: string = mcpAuthDBFile,
   io: Pick<ProcessIO, 'print' | 'printError' | 'setExitCode'> = PROCESS_IO,
 ): Promise<void> {
   await withMCPAuthAdmin(dbPath, async (admin) => {
-    if (revoke !== null) {
-      const revoked = await admin.grants.revoke(toTagged<GrantID>(revoke));
+    if (action.kind === 'remove') {
+      const revoked = await admin.grants.revoke(toTagged<GrantID>(action.id));
 
       if (!revoked) {
-        io.printError(`atc grants: no grant has the ID '${revoke}'`);
+        io.printError(`atc auth grant remove: no grant has the ID '${action.id}'`);
         io.setExitCode(1);
 
         return;
       }
 
-      io.print(`Revoked grant ${revoke}`);
+      io.print(`Revoked grant ${action.id}`);
 
       return;
     }

@@ -45,11 +45,11 @@ function setupTest(grantID: string) {
 }
 
 // A grant ID can start with a dash, the shape an argument parser reads as a group of short flags.
-test('it revokes a grant whose id starts with a dash with --revoke=<id> so its access token stops working', async () => {
+test('it revokes a grant whose id starts with a dash after -- so its access token stops working', async () => {
   const ctx = setupTest('-yZRPpyZlelRN38oFXCrOzyQv3VRUBE1m3h_yIrJvhc');
 
   const revoked = await run(
-    [...ctx.atc, 'grants', '--revoke=-yZRPpyZlelRN38oFXCrOzyQv3VRUBE1m3h_yIrJvhc'],
+    [...ctx.atc, 'auth', 'grant', 'remove', '--', '-yZRPpyZlelRN38oFXCrOzyQv3VRUBE1m3h_yIrJvhc'],
     { env: ctx.env },
   );
 

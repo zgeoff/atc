@@ -1,9 +1,11 @@
 import type { runNote } from '@atc/reporters';
 import { define, lazy } from 'gunshi';
 import pkg from '../../package.json';
-import { createClientsCommand } from '../auth/create-clients-command';
-import { createPasskeysCommand } from '../auth/create-passkeys-command';
+import { createClientCommand } from '../auth/create-client-command';
+import { createGrantCommand } from '../auth/create-grant-command';
+import { createPasskeyCommand } from '../auth/create-passkey-command';
 import type { runClients } from '../auth/run-clients';
+import type { runGrants } from '../auth/run-grants';
 import type { runPasskeys } from '../auth/run-passkeys';
 import { createDaemonCommand } from '../daemon/create-daemon-command';
 import type { DaemonCommandIO } from '../daemon/create-daemon-command';
@@ -20,7 +22,7 @@ export interface ATCCLIIO
   readonly runClients: (action: Parameters<typeof runClients>[0]) => Promise<void>;
   readonly runPasskeys: (action: Parameters<typeof runPasskeys>[0]) => Promise<void>;
   readonly runSession: (action: 'rebind' | 'adopt', id: string) => Promise<void>;
-  readonly runGrants: (revoke: string | null) => Promise<void>;
+  readonly runGrants: (action: Parameters<typeof runGrants>[0]) => Promise<void>;
   readonly runBackup: (path: string) => Promise<void>;
   readonly runWorkspacesPrune: (remove: boolean) => Promise<void>;
   readonly runEvents: (pretty: boolean) => Promise<void>;
@@ -80,16 +82,26 @@ export async function runATCCLI(argv: readonly string[], io: ATCCLIIO): Promise<
 
   const mcp = createMCPCommand(io);
 
-  const clients = createClientsCommand({
-    serverName: 'atc mcp --http',
-    sharedArgs: {},
-    runClients: (action) => io.runClients(action),
-  });
-
-  const passkeys = createPasskeysCommand({
-    serverName: 'atc mcp --http',
-    sharedArgs: {},
-    runPasskeys: (action) => io.runPasskeys(action),
+  const auth = define({
+    name: 'auth',
+    description:
+      'Manage sign-in to atc mcp --http: its clients, the passkeys of its owner, and its grants',
+    subCommands: {
+      client: createClientCommand({
+        io,
+        serverName: 'atc mcp --http',
+        sharedArgs: {},
+        runClients: (action) => io.runClients(action),
+      }),
+      passkey: createPasskeyCommand({
+        io,
+        serverName: 'atc mcp --http',
+        sharedArgs: {},
+        runPasskeys: (action) => io.runPasskeys(action),
+      }),
+      grant: createGrantCommand({ io, runGrants: (action) => io.runGrants(action) }),
+    },
+    run: makeMissingCommandRun(io),
   });
 
   const session = define({
@@ -119,17 +131,6 @@ export async function runATCCLI(argv: readonly string[], io: ATCCLIIO): Promise<
     },
     run: makeMissingCommandRun(io),
   });
-
-  const grants = lazy(
-    () => async (ctx) => {
-      await io.runGrants(ctx.values.revoke ?? null);
-    },
-    {
-      name: 'grants',
-      description: 'List the grants atc mcp --http clients hold, or revoke one with --revoke=<id>',
-      args: { revoke: { type: 'string', description: 'The ID of a grant to revoke' } },
-    },
-  );
 
   const daemon = createDaemonCommand(io);
 
@@ -333,10 +334,8 @@ export async function runATCCLI(argv: readonly string[], io: ATCCLIIO): Promise<
       subCommands: {
         tui,
         mcp,
-        clients,
-        passkeys,
+        auth,
         session,
-        grants,
         daemon,
         backup,
         workspaces,

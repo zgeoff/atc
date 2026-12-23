@@ -22,7 +22,7 @@ test('it prints an enrollment token and how to use it', async () => {
 
   await runPasskeys(
     { kind: 'enroll', reset: false },
-    { dbPath: ctx.dbPath, command: 'atc passkeys' },
+    { dbPath: ctx.dbPath, command: 'atc auth passkey' },
     {
       print: (line) => {
         printed.push(line);
@@ -45,7 +45,7 @@ test('it keeps the enrolled passkeys when it enrolls without reset', async () =>
 
   await runPasskeys(
     { kind: 'enroll', reset: false },
-    { dbPath: ctx.dbPath, command: 'atc passkeys' },
+    { dbPath: ctx.dbPath, command: 'atc auth passkey' },
     { print: () => {}, printError: () => {}, setExitCode: () => {} },
   );
 
@@ -69,7 +69,7 @@ test('it removes every passkey and earlier enrollment token on reset', async () 
 
   await runPasskeys(
     { kind: 'enroll', reset: true },
-    { dbPath: ctx.dbPath, command: 'atc passkeys' },
+    { dbPath: ctx.dbPath, command: 'atc auth passkey' },
     {
       print: (line) => {
         printed.push(line);
@@ -105,7 +105,7 @@ test('it lists each enrolled passkey with when it was enrolled and last used', a
 
   await runPasskeys(
     { kind: 'list' },
-    { dbPath: ctx.dbPath, command: 'atc passkeys' },
+    { dbPath: ctx.dbPath, command: 'atc auth passkey' },
     {
       print: (line) => {
         printed.push(line);
@@ -128,7 +128,7 @@ test('it says how to enroll when no passkey is enrolled', async () => {
 
   await runPasskeys(
     { kind: 'list' },
-    { dbPath: ctx.dbPath, command: 'atc-gateway passkeys' },
+    { dbPath: ctx.dbPath, command: 'atc-gateway auth passkey' },
     {
       print: (line) => {
         printed.push(line);
@@ -138,7 +138,7 @@ test('it says how to enroll when no passkey is enrolled', async () => {
     },
   );
 
-  expect(printed).toStrictEqual(['No passkeys. Enroll one with: atc-gateway passkeys enroll']);
+  expect(printed).toStrictEqual(['No passkeys. Enroll one with: atc-gateway auth passkey enroll']);
 });
 
 test('it removes one passkey and keeps the others', async () => {
@@ -151,7 +151,7 @@ test('it removes one passkey and keeps the others', async () => {
 
   await runPasskeys(
     { kind: 'remove', id: 'cred-lost' },
-    { dbPath: ctx.dbPath, command: 'atc passkeys' },
+    { dbPath: ctx.dbPath, command: 'atc auth passkey' },
     {
       print: (line) => {
         printed.push(line);
@@ -180,7 +180,7 @@ test('it sets exit code 1 when it removes a passkey that does not exist', async 
 
   await runPasskeys(
     { kind: 'remove', id: 'cred-missing' },
-    { dbPath: ctx.dbPath, command: 'atc passkeys' },
+    { dbPath: ctx.dbPath, command: 'atc auth passkey' },
     {
       print: () => {},
       printError: (line) => {
@@ -192,6 +192,6 @@ test('it sets exit code 1 when it removes a passkey that does not exist', async 
     },
   );
 
-  expect(errors).toStrictEqual(["atc passkeys remove: no passkey has the ID 'cred-missing'"]);
+  expect(errors).toStrictEqual(["atc auth passkey remove: no passkey has the ID 'cred-missing'"]);
   expect(codes).toStrictEqual([1]);
 });

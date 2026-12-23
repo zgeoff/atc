@@ -1,8 +1,8 @@
 import { GATEWAY_VERSION } from '@atc/gateway/version';
 import { define, lazy } from 'gunshi';
 import { integer } from 'gunshi/combinators';
-import { createClientsCommand } from '../auth/create-clients-command';
-import { createPasskeysCommand } from '../auth/create-passkeys-command';
+import { createClientCommand } from '../auth/create-client-command';
+import { createPasskeyCommand } from '../auth/create-passkey-command';
 import type { runClients } from '../auth/run-clients';
 import type { runPasskeys } from '../auth/run-passkeys';
 import { PROCESS_IO } from '../cli/process-io';
@@ -121,28 +121,38 @@ export async function runGatewayCLI(
     },
   );
 
-  const clients = createClientsCommand({
+  const client = createClientCommand({
+    io,
     serverName: 'the gateway',
     sharedArgs: STATE_DIR_ARG,
     runClients: (action, values) =>
       withStateDir(values, (stateDir) =>
         io.runClients(action, {
           dbPath: buildGatewayStatePaths(stateDir).mcpAuthDBFile,
-          command: 'atc-gateway clients',
+          command: 'atc-gateway auth client',
         }),
       ),
   });
 
-  const passkeys = createPasskeysCommand({
+  const passkey = createPasskeyCommand({
+    io,
     serverName: 'the gateway',
     sharedArgs: STATE_DIR_ARG,
     runPasskeys: (action, values) =>
       withStateDir(values, (stateDir) =>
         io.runPasskeys(action, {
           dbPath: buildGatewayStatePaths(stateDir).mcpAuthDBFile,
-          command: 'atc-gateway passkeys',
+          command: 'atc-gateway auth passkey',
         }),
       ),
+  });
+
+  const auth = define({
+    name: 'auth',
+    description: 'Manage sign-in to the gateway: its clients and the passkeys of its owner',
+    args: STATE_DIR_ARG,
+    subCommands: { client, passkey },
+    run: makeMissingCommandRun(io),
   });
 
   const entry = define({
@@ -159,7 +169,7 @@ export async function runGatewayCLI(
       name: 'atc-gateway',
       version,
       description: GATEWAY_DESCRIPTION,
-      subCommands: { serve, clients, passkeys },
+      subCommands: { serve, auth },
     },
     io,
   );

@@ -79,15 +79,15 @@ picks a daemon.
 
 ## Connect an assistant
 
-1. As the gateway user, run `atc-gateway clients add <client_name> --redirect-uri <redirect_uri>`
-   with the same `--state-dir` you used to start the gateway. Copy the OAuth client ID that the
-   command prints.
+1. As the gateway user, run
+   `atc-gateway auth client add <client_name> --redirect-uri <redirect_uri>` with the same
+   `--state-dir` you used to start the gateway. Copy the OAuth client ID that the command prints.
 2. Add that ID to [`principals`](./remote-mcp.md#grant-connector-access-to-targets) on each daemon
    the connector needs to use. Restart each daemon whose config you changed. Without that entry, the
    daemon refuses the connector's requests.
-3. Run `atc-gateway passkeys enroll` with the same state directory. Follow
+3. Run `atc-gateway auth passkey enroll` with the same `--state-dir`. Follow
    [passkey enrollment](./remote-mcp.md#enrolling-a-passkey) using the gateway origin. If you lose
-   every passkey, use `atc-gateway passkeys enroll --reset` in that state directory. See
+   every passkey, run `atc-gateway auth passkey enroll --reset` with that `--state-dir`. See
    [passkey recovery](./remote-mcp.md#recovering-from-a-lost-passkey).
 4. Set the connector URL to `https://atc.example.com/mcp` and use the registered client ID. Use your
    passkey to [approve the connection](./remote-mcp.md#approving-a-connection). Keep the grant with

@@ -33,7 +33,8 @@ test('it adds a client in a state directory relative to where it runs over the e
       ...ctx.command,
       '--state-dir',
       'flagged',
-      'clients',
+      'auth',
+      'client',
       'add',
       'Claude',
       '--redirect-uri',
@@ -58,7 +59,7 @@ test('it lists the clients of a state directory relative to where it runs', asyn
     { kind: 'add', name: 'Claude', redirectURIs: ['https://claude.ai/api/mcp/auth_callback'] },
     {
       dbPath: buildGatewayStatePaths(join(ctx.directory, 'flagged')).mcpAuthDBFile,
-      command: 'atc-gateway clients',
+      command: 'atc-gateway auth client',
     },
     {
       print: (line) => {
@@ -74,7 +75,7 @@ test('it lists the clients of a state directory relative to where it runs', asyn
 
   invariant(clientID !== undefined, `no client ID in: ${printed.join('\n')}`);
 
-  const listed = await run([...ctx.command, 'clients', 'list', '--state-dir=flagged'], {
+  const listed = await run([...ctx.command, 'auth', 'client', 'list', '--state-dir=flagged'], {
     cwd: ctx.directory,
     env: ctx.env,
   });
@@ -93,7 +94,7 @@ test('it removes a client from a state directory relative to where it runs', asy
     { kind: 'add', name: 'Claude', redirectURIs: ['https://claude.ai/api/mcp/auth_callback'] },
     {
       dbPath: buildGatewayStatePaths(join(ctx.directory, 'flagged')).mcpAuthDBFile,
-      command: 'atc-gateway clients',
+      command: 'atc-gateway auth client',
     },
     {
       print: (line) => {
@@ -110,7 +111,7 @@ test('it removes a client from a state directory relative to where it runs', asy
   invariant(clientID !== undefined, `no client ID in: ${printed.join('\n')}`);
 
   const removed = await run(
-    [...ctx.command, 'clients', 'remove', clientID, '--state-dir', 'flagged'],
+    [...ctx.command, 'auth', 'client', 'remove', clientID, '--state-dir', 'flagged'],
     { cwd: ctx.directory, env: ctx.env },
   );
 
@@ -120,13 +121,13 @@ test('it removes a client from a state directory relative to where it runs', asy
 test('it lists no clients and how to add one in a state directory with none', async () => {
   const ctx = setupTest();
 
-  const listed = await run([...ctx.command, 'clients', 'list', '--state-dir=flagged'], {
+  const listed = await run([...ctx.command, 'auth', 'client', 'list', '--state-dir=flagged'], {
     cwd: ctx.directory,
     env: ctx.env,
   });
 
   expect(listed.stdout).toBe(
-    'No clients. Add one with: atc-gateway clients add <name> --redirect-uri <uri>\n',
+    'No clients. Add one with: atc-gateway auth client add <name> --redirect-uri <uri>\n',
   );
 });
 
@@ -137,7 +138,8 @@ test('it exits 1 on two state directories that differ', async () => {
     [
       ...ctx.command,
       '--state-dir=first',
-      'clients',
+      'auth',
+      'client',
       'add',
       'Claude',
       '--redirect-uri',

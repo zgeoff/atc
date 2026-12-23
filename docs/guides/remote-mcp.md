@@ -38,11 +38,11 @@ trusted in security logs.
 
 ## Enrolling a passkey
 
-1. On the HTTP server's host, run `atc passkeys enroll` as the server account to get a token.
+1. On the HTTP server's host, run `atc auth passkey enroll` as the server account to get a token.
 2. Open `/enroll` on the public origin and enter the token. Create the passkey when prompted. Expect
    **Passkey enrolled.** If the token expires, run the command again.
-3. Repeat on a second device if you want a backup passkey. Run `atc passkeys` to check that both
-   appear.
+3. Repeat on a second device if you want a backup passkey. Run `atc auth passkey list` to check that
+   both appear.
 
 For same-machine testing, start the server with `--public-url http://localhost:8414` and open
 `http://localhost:8414/enroll`. Use `localhost` when you enroll the passkey.
@@ -59,7 +59,7 @@ For same-machine testing, start the server with `--public-url http://localhost:8
    than one redirect URI.
 
    ```bash
-   atc clients add "<connector_name>" --redirect-uri "<redirect_uri>"
+   atc auth client add "<connector_name>" --redirect-uri "<redirect_uri>"
    ```
 
    Enter the printed client ID and leave the secret blank. Set the server URL to
@@ -69,7 +69,7 @@ For same-machine testing, start the server with `--public-url http://localhost:8
 ## Grant connector access to targets
 
 1. On the daemon host, add the client ID to `principals` in `~/.config/atc/config.json`. Replace
-   `<connector_id>` with the ID from `atc clients add` and `build-box` with a target you have
+   `<connector_id>` with the ID from `atc auth client add` and `build-box` with a target you have
    configured. Use `service:<name>` for a service client.
 
    ```json
@@ -134,20 +134,21 @@ For same-machine testing, start the server with `--public-url http://localhost:8
 
 ## Recovering from a lost passkey
 
-1. On the server host, run `atc passkeys` to find the lost passkey's ID. If you still have another
-   passkey, run `atc passkeys remove <passkey_id>`. Sign in again with the one you kept.
+1. On the server host, run `atc auth passkey list` to find the lost passkey's ID. If you still have
+   another passkey, run `atc auth passkey remove <passkey_id>`. Sign in again with the one you kept.
 2. If you have no usable passkey, reset enrollment from the server account's shell. This removes
    every passkey and unused enrollment token and ends browser sign-ins. Existing grants stay active.
 
    ```bash
-   atc passkeys enroll --reset
+   atc auth passkey enroll --reset
    ```
 
    Use the new token on `/enroll` and check that you can sign in.
 
-3. If someone else could have used the lost passkey, run `atc grants` to identify grants to revoke.
-   Run `atc grants --revoke=<grant_id>` for each one. The client loses that grant on its next
-   request. Anyone watching a terminal under that grant loses access at the next access check.
+3. If someone else could have used the lost passkey, run `atc auth grant list` to identify grants to
+   revoke. Run `atc auth grant remove -- <grant_id>` for each one. Keep the `--`, because a grant ID
+   can start with a dash. The client loses that grant on its next request. Anyone watching a
+   terminal under that grant loses access at the next access check.
 
 ## Connect a service client
 
