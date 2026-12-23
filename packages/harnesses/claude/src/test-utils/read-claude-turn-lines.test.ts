@@ -28,8 +28,12 @@ test('it reads the usage of a resumed turn as its totals minus the prior totals'
 
   const readings = readClaudeTurnLines([JSON.stringify(buildMockClaudeResultLine())], prior.totals);
 
-  expect(readings).toPartiallyContain({
+  expect(readings.at(-1)).toStrictEqual({
     kind: 'end',
-    end: expect.objectContaining({ usage: expect.objectContaining({ inputTokens: 0 }) }),
+    end: expect.objectContaining({
+      kind: 'result',
+      usage: expect.objectContaining({ inputTokens: 0, outputTokens: 0 }),
+    }),
+    totals: expect.objectContaining({ inputTokens: 1000 }),
   });
 });

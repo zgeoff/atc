@@ -17,8 +17,8 @@ kinds.
   `stopped`. To play each end, see "How to drive it".
 - Usage: each turn's end carries its own tokens and cost, which the daemon works out from the agent
   session's running totals.
-- Stop: `stop-session` ends a running turn `failed` with `stopped`, or with its result when the
-  process wrote one, and the session stays listed as exited.
+- Stop: `stop-session` ends a running turn with the last end the daemon read from it, or `failed`
+  with `stopped` before one, and the session stays listed as exited.
 - A background wake: a process that writes a second result after its first keeps its turn `running`
   until it exits. The turn then ends with the last result, and its usage covers both.
 - Eject and adopt: in the TUI's session list, `H` on a live terminal session asks for an

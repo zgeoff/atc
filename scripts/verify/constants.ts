@@ -21,7 +21,5 @@ export const prodOriginEnv = 'ATC_PROD_ORIGIN';
 export const resourceMetadataPath = '/.well-known/oauth-protected-resource/mcp';
 export const gatewayDaemonName = 'verify';
 export const dockerTokenValue = 'verify-not-a-real-token';
-
-// The headless stand-in reads how its turn ends from this file in the run's home, at the start of each run.
 export const standInTurnFile = 'fake-claude-turn';
 export const standInTurns = ['result', 'error', 'no-result', 'background'] as const;

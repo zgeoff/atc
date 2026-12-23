@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { match } from 'ts-pattern';
@@ -14,8 +15,10 @@ export function writeStandInTurn(home: string, turn: StandInTurn): { turn: Stand
     })
     .with('error', 'no-result', 'background', (kind) => {
       // A rename replaces the file whole, so a stand-in that starts mid-write never reads it empty.
-      writeFileSync(`${file}.tmp`, `${kind}\n`);
-      renameSync(`${file}.tmp`, file);
+      const draft = `${file}.${randomUUID()}`;
+
+      writeFileSync(draft, `${kind}\n`);
+      renameSync(draft, file);
     })
     .exhaustive();
 
