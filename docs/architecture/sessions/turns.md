@@ -145,18 +145,20 @@ queues behind the handoff prompt. A session-end report doesn't release the promp
 sends it before its process exits.
 
 - When the process hasn't exited after the exit wait, the daemon force-kills it and waits again.
-- When it still hasn't exited, the daemon ends every queued turn as failed and sets the session to
-  `error` with a message that the handoff failed because the old process didn't exit.
+- When it still hasn't exited, the daemon ends every queued turn as failed, stores no handoff
+  prompt, and sets the session to `error` with a message that the handoff failed because the old
+  process didn't exit. A prompt submitted later queues and starts only once that process exits.
 - When the store can't write the handoff prompt, the daemon ends every queued turn as failed and
   sets the session to `error` with that reason.
 - A stop during the wait ends every queued turn as `stopped`, and the daemon stores the handoff
   prompt with that end. A removal ends them and stores nothing.
-- A prompt submitted after a stop still waits for the old process to exit, and ends as failed when
-  it never exits.
+- A prompt submitted after a stop still waits for the old process to exit. When the forced kill
+  fails, the prompts queued by then end as failed, and later ones wait for the exit.
 
 `session.adopt` of a session whose eject still waits ends the handoff prompt as `stopped`, then
-waits for the old terminal's process to exit. When it never exits, the adopt fails with
-`target_unavailable`, and the next adopt starts the terminal anyway. `session.adopt` checks terminal
+waits for the old terminal's process to exit. While that process outlives its forced kill, each
+adopt fails with `target_unavailable`, so no terminal resumes the conversation beside it. Once the
+process exits or is stopped on its host, the next adopt goes ahead. `session.adopt` checks terminal
 support, target auth policy and plugin folders before stopping the headless run. When adoption
 initiates the stop, the daemon also settles prompts that arrive while the daemon still holds the
 stopped run, so the prompts cannot start when the daemon releases the run. If a stop is in progress,
