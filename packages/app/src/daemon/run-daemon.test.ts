@@ -5,10 +5,13 @@ import { LOCAL_TARGET, buildDaemonStatePaths } from '@atc/config';
 import { buildMockAgentEntry } from '@atc/config/test-utils/build-mock-agent-entry';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { getRecord } from '@atc/core/test-utils/get-record';
+import { getRecords } from '@atc/core/test-utils/get-records';
 import { getString } from '@atc/core/test-utils/get-string';
 import type { RestoreSettled } from '@atc/daemon';
+import { buildMockExecutionTarget } from '@atc/daemon/test-utils/build-mock-execution-target';
 import { buildStubHarnessAdapter } from '@atc/daemon/test-utils/build-stub-harness-adapter';
 import { buildStubHeadlessTurns } from '@atc/daemon/test-utils/build-stub-headless-turns';
+import { buildStubMemoryProvider } from '@atc/daemon/test-utils/build-stub-memory-provider';
 import type { StubMemoryHarness } from '@atc/daemon/test-utils/build-stub-memory-provider';
 import { buildStubTargets } from '@atc/daemon/test-utils/build-stub-targets';
 import { createStubFailingAgentAdapter } from '@atc/daemon/test-utils/create-stub-failing-agent-adapter';
@@ -38,6 +41,7 @@ import type { DaemonEvent } from '@atcx/contract';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
+import invariant from 'tiny-invariant';
 import { startStubAgentDaemon } from '../test-utils/start-stub-agent-daemon';
 import { startTestDaemon } from '../test-utils/start-test-daemon';
 
@@ -220,6 +224,52 @@ function setupTest() {
         turns: headless.turns,
         waitForTurn: headless.waitForTurn,
         spawnTerminal,
+      };
+    },
+
+    // Its terminals are stubs, so a test holds back a terminal's exit.
+    startStubTerminalDaemon: async () => {
+      const headless = buildStubHeadlessTurns();
+
+      const provider = buildStubMemoryProvider({
+        kind: 'local-pty',
+        startProcess: headless.startProcess,
+        onStart: (harness) => {
+          harnesses.push(harness);
+        },
+      });
+
+      const targets = [
+        buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider }),
+      ];
+
+      const daemon = await startTestDaemon({
+        prefix: 'atc-stub-terminal-',
+        options: () => ({
+          adapter: buildMockAgentAdapter({ headless: headless.headless }),
+          targets,
+          ejectExitWaitMs: 10,
+        }),
+      });
+
+      const spawned = await daemon.client.sendRequest('session.spawn', {
+        cwd: daemon.directory,
+        name: 'handoff',
+        resume: 'sess-123',
+        cols: 80,
+        rows: 24,
+      });
+
+      const [terminal] = harnesses;
+
+      invariant(terminal);
+
+      return {
+        daemon,
+        sessionID: toSessionID(String(getRecord(spawned, 'session')['id'])),
+        terminal,
+        turns: headless.turns,
+        waitForTurn: headless.waitForTurn,
       };
     },
   };
@@ -3506,4 +3556,60 @@ test('it refuses a Codex spawn that sets tools as an unsupported operation', asy
   });
 
   await expect(spawned).rejects.toMatchObject({ code: 'unsupported_operation' });
+});
+
+test("it starts a turn submitted to an ejected session only once its terminal exits, after the eject's own turn", async () => {
+  const ctx = await setupTest().startStubTerminalDaemon();
+
+  ctx.terminal.holdExit();
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: ctx.sessionID,
+    prompt: 'keep going',
+  });
+
+  await ctx.daemon.client.sendRequest('session.submit', {
+    session: ctx.sessionID,
+    text: 'then this',
+  });
+
+  const startedBeforeExit = ctx.turns.length;
+
+  ctx.terminal.emitExit({ exitCode: 0 });
+
+  const run = await ctx.waitForTurn(0);
+
+  expect({ startedBeforeExit, prompt: run.request.prompt }).toStrictEqual({
+    startedBeforeExit: 0,
+    prompt: 'keep going',
+  });
+});
+
+test('it keeps an ejected session stopped before its terminal exits as killed, with no turn', async () => {
+  const ctx = await setupTest().startStubTerminalDaemon();
+
+  ctx.terminal.holdExit();
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: ctx.sessionID,
+    prompt: 'keep going',
+  });
+
+  await ctx.daemon.client.sendRequest('session.kill', { session: ctx.sessionID, stopOnly: true });
+
+  // The terminal outlasts both exit waits, so an eject the stop left running would fail the
+  // handoff over the stop once the second wait ends.
+  await waitFor(() => {
+    expect(ctx.terminal.hasExitWaiters()).toBeFalse();
+  });
+
+  const listed = await ctx.daemon.client.sendRequest('session.list');
+
+  const [session] = getRecords(listed, 'sessions');
+
+  expect({
+    state: session?.['state'],
+    lastMsg: session?.['lastMsg'],
+    turns: ctx.turns.length,
+  }).toStrictEqual({ state: 'exited', lastMsg: 'killed', turns: 0 });
 });

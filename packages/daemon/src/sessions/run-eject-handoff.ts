@@ -1,60 +1,72 @@
 import type { HarnessHandle } from '@atc/plugin-api';
-import type { SessionID } from '@atcx/contract';
 import { ignoreRejection, toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { SessionRuntime } from './create-session-runtime';
 import { waitForKilledExit } from './wait-for-killed-exit';
 
 interface EjectHandoffParams {
-  readonly sessionID: SessionID;
-  readonly prompt: string;
   readonly terminal: Pick<HarnessHandle, 'waitForExit' | 'killForced'>;
   readonly exitWaitMs: number;
   readonly runtime: SessionRuntime;
-  readonly queueTurn: (sessionID: SessionID, prompt: string) => void;
-  readonly failHandoff: (sessionID: SessionID, message: string) => void;
+
+  readonly onExited: () => void;
+  readonly onAlive: () => void;
+  readonly onCancelled: () => void;
 }
 
-type EjectOutcome = 'exited' | 'alive' | 'disposed';
-
-const EJECT_ALIVE_MESSAGE =
-  'eject failed: the terminal process did not exit, so the session was not resumed';
+type EjectOutcome = 'exited' | 'alive' | 'cancelled';
 
 export function runEjectHandoff(params: EjectHandoffParams): void {
-  const disposed = Promise.withResolvers<EjectOutcome>();
+  const runtime = params.runtime;
+  const cancelled = Promise.withResolvers<EjectOutcome>();
+  let isCancelled = false;
 
-  const release = (): void => {
-    disposed.resolve('disposed');
+  const cancel = (): void => {
+    isCancelled = true;
+
+    cancelled.resolve('cancelled');
   };
 
-  params.runtime.pendingEject = release;
+  runtime.cancelEject = cancel;
 
   ignoreRejection(
     (async () => {
       // Resuming an agent session while its old process is still shutting down corrupts the
-      // handoff, and a session-end report or a timer proves no exit.
+      // handoff, and the agent reports its session's end before its process exits.
       const exit = (async (): Promise<EjectOutcome> => {
         const exited = await toSettledResult(waitForKilledExit(params.terminal, params.exitWaitMs));
 
-        return exited.status === 'fulfilled' && exited.value ? 'exited' : 'alive';
+        return match(exited)
+          .with({ status: 'fulfilled', value: true }, () => 'exited' as const)
+          .with(
+            { status: 'fulfilled', value: false },
+            { status: 'rejected' },
+            () => 'alive' as const,
+          )
+          .exhaustive();
       })();
 
-      const outcome = await Promise.race([exit, disposed.promise]);
+      const raced = await Promise.race([exit, cancelled.promise]);
 
-      if (params.runtime.pendingEject === release) {
-        params.runtime.pendingEject = null;
+      if (runtime.cancelEject === cancel) {
+        runtime.cancelEject = null;
       }
+
+      // A cancel can land after the exit wins the race and before this line runs.
+      const outcome = isCancelled ? 'cancelled' : raced;
 
       match(outcome)
         .with('exited', () => {
-          params.queueTurn(params.sessionID, params.prompt);
+          params.onExited();
         })
         .with('alive', () => {
-          params.failHandoff(params.sessionID, EJECT_ALIVE_MESSAGE);
+          params.onAlive();
         })
-        .with('disposed', () => {})
+        .with('cancelled', () => {
+          params.onCancelled();
+        })
         .exhaustive();
     })(),
-    'the wait only resolves, and queueTurn logs a turn it cannot queue',
+    'the wait only resolves, and each outcome logs what it cannot record',
   );
 }

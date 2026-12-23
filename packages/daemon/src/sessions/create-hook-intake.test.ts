@@ -2108,14 +2108,17 @@ test('it leaves a pending eject waiting when the session reports its end', async
   const ctx = await setupTest({ hooks: { SessionEnd: [{ kind: 'ended' }] } });
   const session = await ctx.seed.session('one');
 
-  const releaseEject = mock(() => {});
+  const cancelEject = mock(() => {});
   const runtime = ctx.runtimes.get(session.id);
 
   invariant(runtime);
 
-  runtime.pendingEject = releaseEject;
+  runtime.cancelEject = cancelEject;
 
   await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'SessionEnd', payload: {} });
 
-  expect(releaseEject).not.toHaveBeenCalled();
+  expect({ calls: cancelEject.mock.calls, pending: runtime.cancelEject }).toStrictEqual({
+    calls: [],
+    pending: cancelEject,
+  });
 });

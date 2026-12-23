@@ -122,6 +122,31 @@ test('it starts no headless turn queued behind a reserved turn that is not store
   }).toStrictEqual({ numbers: [1, 2], started: [] });
 });
 
+test('it starts no stored headless turn while an eject waits for its terminal to exit', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+
+  ctx.manager.yankHeadless(session.id);
+
+  runtime.cancelEject = () => {};
+
+  await ctx.turns.addTurn(session.id, 'keep going', null);
+
+  expect(ctx.startTurn.mock.calls).toStrictEqual([]);
+});
+
 test('it starts a reserved headless turn once it is stored, ahead of a turn queued behind it', async () => {
   const ctx = await setupTest();
 

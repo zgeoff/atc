@@ -93,7 +93,9 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
       return;
     }
 
-    while (runtime.headlessRun === null) {
+    // A turn queued at a terminal sits ahead of an eject's handoff turn, and resumes the agent
+    // session too, so no turn starts while the ejected terminal's process may still run.
+    while (runtime.headlessRun === null && runtime.cancelEject === null) {
       const [next] = runtime.queuedTurns;
 
       if (next === undefined || !next.isStored) {

@@ -7,6 +7,11 @@ import { hasResumableTranscript } from './has-resumable-transcript';
 import { requireSessionPluginDirs } from './require-session-plugin-dirs';
 import { runEjectHandoff } from './run-eject-handoff';
 
+interface HandoffTurn {
+  readonly number: number;
+  readonly write: () => void;
+}
+
 interface SessionHandoffDeps {
   readonly manager: Pick<
     SessionManager,
@@ -22,10 +27,12 @@ interface SessionHandoffDeps {
   >;
   readonly findRuntime: (sessionID: SessionID) => SessionRuntime | undefined;
 
-  // How long an eject waits for the terminal's process to exit, before and after a forced kill.
   readonly ejectExitWaitMs: number;
 
-  readonly queueTurn: (sessionID: SessionID, prompt: string) => void;
+  // The handoff turn takes its queue place at the eject, so no turn submitted later starts while
+  // the terminal's process still runs.
+  readonly reserveTurn: (sessionID: SessionID, prompt: string) => HandoffTurn;
+  readonly endQueuedTurn: (sessionID: SessionID, number: number, end: TurnEnd) => void;
 
   // Ends the terminal's running turn, since the ejected terminal reports no exit of its own.
   readonly endOpenTurns: (sessionID: SessionID, end: TurnEnd) => void;
@@ -54,11 +61,21 @@ const EJECTED_END: TurnEnd = {
   usage: null,
 };
 
+const UNRESUMED_END: TurnEnd = {
+  kind: 'failed',
+  reason: 'process_lost',
+  detail: 'the terminal process did not exit, so the session was not resumed',
+  usage: null,
+};
+
+const UNRESUMED_MESSAGE = `eject failed: ${UNRESUMED_END.detail}`;
+
 export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
   const manager = deps.manager;
   const findRuntime = deps.findRuntime;
   const ejectExitWaitMs = deps.ejectExitWaitMs;
-  const queueTurn = deps.queueTurn;
+  const reserveTurn = deps.reserveTurn;
+  const endQueuedTurn = deps.endQueuedTurn;
   const endOpenTurns = deps.endOpenTurns;
   const scheduleResize = deps.scheduleResize;
 
@@ -100,15 +117,32 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
         return 'missing';
       }
 
+      const turn = reserveTurn(id, prompt);
+
+      // Every queued turn would resume the agent session, so none outlives a handoff that fails.
+      const endQueuedTurns = (end: TurnEnd): void => {
+        // Ending a turn takes it out of the queue, so the numbers are read first.
+        const numbers = runtime.queuedTurns.map((queued) => queued.number);
+
+        for (const number of numbers) {
+          endQueuedTurn(id, number, end);
+        }
+      };
+
       runEjectHandoff({
-        sessionID: id,
-        prompt,
         terminal,
         exitWaitMs: ejectExitWaitMs,
         runtime,
-        queueTurn,
-        failHandoff: (sessionID, message) => {
-          manager.updateSurfaceState(sessionID, 'error', message);
+        onExited: () => {
+          turn.write();
+        },
+        onAlive: () => {
+          endQueuedTurns(UNRESUMED_END);
+
+          manager.updateSurfaceState(id, 'error', UNRESUMED_MESSAGE);
+        },
+        onCancelled: () => {
+          endQueuedTurns(EJECTED_END);
         },
       });
 

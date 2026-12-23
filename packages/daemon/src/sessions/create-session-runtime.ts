@@ -54,7 +54,7 @@ export interface SessionRuntime {
   // the session's folders.
   headlessStarted: boolean;
 
-  pendingEject: (() => void) | null;
+  cancelEject: (() => void) | null;
 
   bootWaiter: (() => void) | null;
 
@@ -123,7 +123,7 @@ export function createSessionRuntime(): SessionRuntime {
 
     headlessStarted: false,
 
-    pendingEject: null,
+    cancelEject: null,
 
     bootWaiter: null,
 
@@ -176,8 +176,8 @@ export function createSessionRuntime(): SessionRuntime {
       runtime.screen = null;
       runtime.headlessRun?.abandon();
       runtime.headlessRun = null;
-      runtime.pendingEject?.();
-      runtime.pendingEject = null;
+      runtime.cancelEject?.();
+      runtime.cancelEject = null;
       runtime.bootWaiter?.();
       runtime.bootWaiter = null;
     },
