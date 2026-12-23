@@ -63,5 +63,5 @@ nothing of a background wake, so read the turn's row while the process runs, whe
   until you set it back with `--turn result`.
 - `atc events` prints no `turn.ended`; read turn ends with `atc_events_read` or the `turns` table.
 - `atc_terminal_read` refuses a headless session with `session_dead`, since it has no screen.
-- After an eject, the session list stays open with the ejected session selected. Send `P` there:
+- After an eject, the session list stays open. Select the ejected session there and send `P`:
   `ctrl+space` would close the list.
