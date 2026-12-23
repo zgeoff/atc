@@ -331,9 +331,21 @@ test('it finds an input number that must be a multiple of a step now', () => {
       kind: 'breaking',
       method: 'session.spawn',
       path: 'cols',
-      message: 'input: the multipleOf changed or narrowed',
+      message: 'input: multipleOf narrowed',
     },
   ]);
+});
+
+test('it passes an input number whose step divides the old one', () => {
+  const ctx = setupTest();
+  const output = z.object({});
+
+  const changes = ctx.collect(
+    { input: z.object({ cols: z.number().multipleOf(4) }), output },
+    { input: z.object({ cols: z.number().multipleOf(2) }), output },
+  );
+
+  expect(changes).toStrictEqual([]);
 });
 
 test('it passes an event kind that a release adds', () => {

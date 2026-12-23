@@ -145,6 +145,7 @@ test('it passes a contract that did not change since the release', async () => {
 
   expect(checked).toMatchObject({
     exitCode: 0,
+    stderr: '',
     stdout: 'check-contract-compat: against @zgeoff/atc@1.0.0, 0 failures\n',
   });
 });
@@ -159,6 +160,7 @@ test('it passes a breaking release that leaves the contract alone under an uncha
 
   expect(checked).toMatchObject({
     exitCode: 0,
+    stderr: '',
     stdout: 'check-contract-compat: against @zgeoff/atc@1.0.0, 0 failures\n',
   });
 });
@@ -175,6 +177,7 @@ test('it checks against the newest full release when a release candidate of it e
 
   expect(checked).toMatchObject({
     exitCode: 0,
+    stderr: '',
     stdout: 'check-contract-compat: against @zgeoff/atc@1.1.0, 0 failures\n',
   });
 });
@@ -189,6 +192,7 @@ test('it fails a removed field', async () => {
 
   expect(checked).toMatchObject({
     exitCode: 1,
+    stdout: 'check-contract-compat: against @zgeoff/atc@1.0.0, 1 failures\n',
     stderr:
       'session.spawn name: input: the field is removed or renamed; keep the old shape, or raise CONTRACT_MAJOR by one in packages/contract/src/light/contract-major.ts\n',
   });
@@ -207,6 +211,7 @@ test('it fails a new input field that no list holds', async () => {
 
   expect(checked).toMatchObject({
     exitCode: 1,
+    stdout: 'check-contract-compat: against @zgeoff/atc@1.0.0, 1 failures\n',
     stderr:
       'session.spawn region: a new input field with neither a FEATURE_INPUT_FIELDS entry nor a harmless-field entry\n',
   });
@@ -216,12 +221,14 @@ test('it fails a removed field that a commit marks under an unchanged contract m
   const ctx = await setupTest();
 
   await ctx.writeContract('cwd: z.string()');
+  await ctx.writeVersion('2.0.0');
   await ctx.commit('feat!: drop a field');
 
   const checked = await ctx.check();
 
   expect(checked).toMatchObject({
     exitCode: 1,
+    stdout: 'check-contract-compat: against @zgeoff/atc@1.0.0, 1 failures\n',
     stderr:
       'session.spawn name: input: the field is removed or renamed; keep the old shape, or raise CONTRACT_MAJOR by one in packages/contract/src/light/contract-major.ts\n',
   });
@@ -238,6 +245,7 @@ test('it passes a removed field under a raised contract major', async () => {
 
   expect(checked).toMatchObject({
     exitCode: 0,
+    stderr: '',
     stdout: 'check-contract-compat: against @zgeoff/atc@1.0.0, 0 failures\n',
   });
 });
@@ -255,6 +263,7 @@ test('it passes a clone mirror break that PR_TITLE marks', async () => {
 
   expect(checked).toMatchObject({
     exitCode: 0,
+    stderr: '',
     stdout: 'check-contract-compat: against @zgeoff/atc@1.1.0, 0 failures\n',
   });
 });
@@ -273,6 +282,7 @@ test('it passes a clone mirror break that the pull request title marks in the ev
 
   expect(checked).toMatchObject({
     exitCode: 0,
+    stderr: '',
     stdout: 'check-contract-compat: against @zgeoff/atc@1.1.0, 0 failures\n',
   });
 });
@@ -291,6 +301,7 @@ test('it fails a removed event kind', async () => {
 
   expect(checked).toMatchObject({
     exitCode: 1,
+    stdout: 'check-contract-compat: against @zgeoff/atc@1.0.0, 1 failures\n',
     stderr:
       'event: answer: the union variant ev="A" is removed; keep the old shape, or raise CONTRACT_MAJOR by one in packages/contract/src/light/contract-major.ts\n',
   });
@@ -306,6 +317,7 @@ test('it passes a clone mirror entry that the release did not have', async () =>
 
   expect(checked).toMatchObject({
     exitCode: 0,
+    stderr: '',
     stdout: 'check-contract-compat: against @zgeoff/atc@1.0.0, 0 failures\n',
   });
 });
@@ -323,6 +335,7 @@ test('it fails a clone mirror input field that became required', async () => {
 
   expect(checked).toMatchObject({
     exitCode: 1,
+    stdout: 'check-contract-compat: against @zgeoff/atc@1.1.0, 1 failures\n',
     stderr:
       'clone-mirror:fetch sha: input: the field is required now; keep the old shape, or mark the title with !\n',
   });
@@ -343,6 +356,7 @@ test('it reads a release built on oRPC 1 with the oRPC that the release pinned',
 
   expect(checked).toMatchObject({
     exitCode: 0,
+    stderr: '',
     stdout: 'check-contract-compat: against @zgeoff/atc@1.1.0, 0 failures\n',
   });
 });
@@ -362,6 +376,7 @@ test('it fails a field removed since a release built on oRPC 1', async () => {
 
   expect(checked).toMatchObject({
     exitCode: 1,
+    stdout: 'check-contract-compat: against @zgeoff/atc@1.1.0, 1 failures\n',
     stderr:
       'session.spawn name: input: the field is removed or renamed; keep the old shape, or raise CONTRACT_MAJOR by one in packages/contract/src/light/contract-major.ts\n',
   });

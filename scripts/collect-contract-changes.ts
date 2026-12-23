@@ -187,7 +187,7 @@ function compareValues(
     return;
   }
 
-  for (const key of ['pattern', 'format', 'multipleOf']) {
+  for (const key of ['pattern', 'format']) {
     if (before[key] !== after[key] && after[key] !== undefined) {
       addBreaking(walk, path, `the ${key} changed or narrowed`);
     }
@@ -217,6 +217,10 @@ function compareBounds(
     return;
   }
 
+  if (isStepNarrower(before['multipleOf'], after['multipleOf'])) {
+    addBreaking(walk, path, 'multipleOf narrowed');
+  }
+
   for (const key of LOWER_BOUNDS) {
     if (isNarrower(before[key], after[key], 'lower')) {
       addBreaking(walk, path, `${key} narrowed`);
@@ -232,6 +236,15 @@ function compareBounds(
   if (before['additionalProperties'] !== false && after['additionalProperties'] === false) {
     addBreaking(walk, path, 'the object refuses fields it took before');
   }
+}
+
+// Each multiple of 4 is a multiple of 2, so a step that divides the old one takes every old value.
+function isStepNarrower(before: unknown, after: unknown): boolean {
+  if (typeof after !== 'number') {
+    return false;
+  }
+
+  return typeof before !== 'number' || before % after !== 0;
 }
 
 function isNarrower(before: unknown, after: unknown, side: 'lower' | 'upper'): boolean {
