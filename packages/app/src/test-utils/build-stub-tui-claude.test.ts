@@ -221,7 +221,6 @@ test.each(['SIGTERM', 'SIGHUP'] as const)(
       payload: {
         hook_event_name: 'SessionEnd',
         session_id: 'fake-1',
-        transcript_path: join(ctx.directory, 'fake-transcript.jsonl'),
         reason: 'other',
       },
     });
@@ -231,6 +230,45 @@ test.each(['SIGTERM', 'SIGHUP'] as const)(
     expect(exitCode).toBe(0);
   },
 );
+
+test('it reports SessionEnd when it is killed while a resumed run is held', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(join(ctx.directory, 'fake-claude-hold-resume'), '');
+
+  const subprocess = Bun.spawn([ctx.bin, '--resume', 'fake-1'], {
+    env: {
+      HOME: ctx.directory,
+      PATH: '/usr/bin:/bin',
+      ATC_SOCKET: join(ctx.directory, 'report.sock'),
+      ATC_SESSION_ID: 's-1',
+    },
+    stdin: 'pipe',
+    detached: true,
+    stdout: 'ignore',
+  });
+
+  // The stand-in exits on the signal, so its group may be gone by cleanup.
+  registerTestCleanup(() => {
+    killProcessGroup(subprocess.pid);
+  });
+
+  await waitFor(() => {
+    expect(join(ctx.directory, 'fake-claude-resume-held')).toSatisfy(existsSync);
+  });
+
+  subprocess.kill('SIGTERM');
+
+  await waitFor(() => {
+    expect(ctx.lines.map((line): unknown => JSON.parse(line))).toStrictEqual([
+      {
+        atcId: 's-1',
+        event: 'SessionEnd',
+        payload: { hook_event_name: 'SessionEnd', session_id: 'fake-1', reason: 'other' },
+      },
+    ]);
+  });
+});
 
 test('it prints its marker again on SIGWINCH', async () => {
   const ctx = setupTest();

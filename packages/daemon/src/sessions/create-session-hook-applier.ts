@@ -397,6 +397,11 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
           return false;
         }
 
+        // A kill already says why the session stopped, and its agent reports the end only after.
+        if (session.pty === null && session.desired === 'stop') {
+          return false;
+        }
+
         if (session.pty === null) {
           applySessionState(session, 'exited');
         }
