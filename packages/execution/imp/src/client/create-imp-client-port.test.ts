@@ -1112,40 +1112,17 @@ test('it reads the id of the imp it creates', async () => {
   });
 });
 
-test('it rejects a create whose imp does not come up with impd’s code', async () => {
-  const ctx = await setupTest();
+test('it rejects a create that fails after impd took it with impd’s code', async () => {
+  const ctx = await setupTest({ env: { IMP_RAM_BUDGET_MIB: '256' } });
 
   const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
 
-  ctx.impd.fail('operations/wait', {
-    status: 200,
-    body: {
-      json: {
-        id: 'op-1',
-        kind: 'imp.create',
-        impId: null,
-        parentId: null,
-        principal: null,
-        retryKey: null,
-        state: 'failed',
-        currentStep: null,
-        steps: [],
-        result: null,
-        error: { code: 'RAM_BUDGET_EXCEEDED', message: 'not enough RAM' },
-        cancelRequested: false,
-        revision: 3,
-        createdAt: '2026-10-15T08:00:00.000Z',
-        startedAt: null,
-        endedAt: null,
-      },
-      meta: [['date', 'createdAt']],
-    },
+  await expect(port.createImp({ name: 'atc-s2', memoryMib: 512 })).rejects.toMatchObject({
+    name: 'ImpPortError',
+    code: 'RAM_BUDGET_EXCEEDED',
   });
 
-  await expect(port.createImp({ name: 'atc-s2' })).rejects.toMatchObject({
-    code: 'RAM_BUDGET_EXCEEDED',
-    message: 'not enough RAM',
-  });
+  expect(ctx.calls().map((call) => call.procedure)).toContain('operations/wait');
 });
 
 test("it sends impd the new imp's memory and memory max", async () => {

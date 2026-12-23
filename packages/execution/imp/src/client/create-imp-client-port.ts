@@ -241,7 +241,6 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
           ...(spec.maxMemoryMib === undefined ? {} : { maxMemoryMib: spec.maxMemoryMib }),
         });
 
-        // impd answers before the imp runs, and a create that fails later throws impd's code here
         const ended = await waitForOperation(impClient, operation.id);
 
         invariant(ended.impId !== null, 'a create names its imp');
