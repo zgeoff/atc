@@ -83,7 +83,7 @@ function requireCurrentGrant(source: GrantedRequestSource, method: string): Held
   if (needed !== 'any' && !held.scopes.includes(needed)) {
     throw new AtcError(
       'unauthorized',
-      `${method} needs atc scope ${needed}, which session '${source.bridge.holder}' does not hold`,
+      `${method} needs atc scope ${needed}, which session '${source.bridge.holder}' does not hold; ask the owner to start a new session with ${needed} in its atcAccess`,
       { scope: needed },
     );
   }

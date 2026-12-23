@@ -318,7 +318,8 @@ test('it refuses a procedure the token lacks the scope for, with the required sc
       json: {
         defined: true,
         code: 'insufficient_scope',
-        message: 'this token lacks the kill scope',
+        message:
+          "this token lacks the kill scope; ask the owner to add kill to this client's scopes in the service token file",
         data: { required: ['kill'] },
       },
     },

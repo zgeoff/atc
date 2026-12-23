@@ -51,14 +51,15 @@ test.each<{
     atcAccess: ['kill'],
     resume: false,
     hasWorkspace: false,
-    message: /cannot grant kill/u,
+    message: /cannot grant kill; ask the owner to start a new session with kill in its atcAccess$/u,
   },
   {
     label: 'every scope when it holds one',
     atcAccess: ['read', 'message', 'spawn', 'kill'],
     resume: false,
     hasWorkspace: false,
-    message: /cannot grant read, message, kill/u,
+    message:
+      /cannot grant read, message, kill; ask the owner to start a new session with read, message, kill in its atcAccess$/u,
   },
   {
     label: 'a workspace source',

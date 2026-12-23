@@ -40,6 +40,10 @@ test.each(['session.readFull', 'session.export'])(
   },
 );
 
+test('it opens an addition to a session scope only to a session that holds the widen scope', () => {
+  expect(Reflect.get(GRANTED_METHOD_SCOPES, 'session.scope.add')).toBe('widen');
+});
+
 test('it keeps the summary read under the read scope', () => {
   expect(Reflect.get(GRANTED_METHOD_SCOPES, 'session.read')).toBe('read');
 });

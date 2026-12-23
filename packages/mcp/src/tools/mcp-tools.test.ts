@@ -145,9 +145,9 @@ test('it rejects an agents result whose installed flag is not a boolean', () => 
   expect(parsed.error?.issues).toPartiallyContain({ path: ['agents', 0, 'installed'] });
 });
 
-test('it gives every tool one of the five scopes', () => {
+test('it gives every tool one of the six scopes', () => {
   expect(MCP_TOOLS).toSatisfyAll((tool: (typeof MCP_TOOLS)[number]) =>
-    ['read', 'message', 'spawn', 'kill', 'transcript'].includes(tool.scope),
+    ['read', 'message', 'spawn', 'kill', 'transcript', 'widen'].includes(tool.scope),
   );
 });
 
@@ -188,7 +188,7 @@ test('it gives each tool its scope and safety hints as the tool table lists them
       openWorldHint: false,
     },
     atc_session_scope_add: {
-      scope: 'spawn',
+      scope: 'widen',
       readOnlyHint: false,
       destructiveHint: false,
       openWorldHint: false,
@@ -224,7 +224,7 @@ test('it gives each tool its scope and safety hints as the tool table lists them
       openWorldHint: true,
     },
     atc_session_auth_rebind: {
-      scope: 'spawn',
+      scope: 'widen',
       readOnlyHint: false,
       destructiveHint: true,
       openWorldHint: false,

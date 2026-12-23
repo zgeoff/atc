@@ -34,5 +34,6 @@ export const GRANTED_METHOD_SCOPES: Readonly<Record<string, GrantScope | 'any'>>
 
   'session.kill': 'kill',
   'session.forget': 'kill',
-  'session.scope.add': 'kill',
+
+  'session.scope.add': 'widen',
 };

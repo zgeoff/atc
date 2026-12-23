@@ -466,7 +466,8 @@ test('it refuses a write tool to a service client whose scopes lack the scope th
 
   expect(body).toStrictEqual({
     error: 'insufficient_scope',
-    error_description: 'Insufficient scope',
+    error_description:
+      "this token lacks the spawn scope; ask the owner to add spawn to this client's scopes in the service token file",
   });
 });
 

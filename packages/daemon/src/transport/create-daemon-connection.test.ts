@@ -234,7 +234,8 @@ test("it refuses a request through a session's bridge that needs a scope the ses
 
   await expect(client.sendRequest('session.ack', { session: 's-1' })).rejects.toMatchObject({
     code: 'unauthorized',
-    message: "session.ack needs atc scope message, which session 's-1' does not hold",
+    message:
+      "session.ack needs atc scope message, which session 's-1' does not hold; ask the owner to start a new session with message in its atcAccess",
   });
 });
 
