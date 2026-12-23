@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createDaemonClient } from '@atc/protocol/client';
+import { CONTRACT_MAJOR } from '@atcx/contract/light';
 import { ignoreRejection } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -77,6 +78,7 @@ test('it answers a hello on the daemon socket in its test directory', async () =
   expect(hello).toStrictEqual({
     daemon: 'atc/test-build',
     daemonID: expect.toBeString(),
+    major: CONTRACT_MAJOR,
     limits: { maxLine: 1_048_576, maxChunk: 65_536 },
     idempotency: { completedRetentionMs: 86_400_000 },
     lastUsedAgent: 'claude',

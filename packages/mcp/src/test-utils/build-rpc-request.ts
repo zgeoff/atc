@@ -10,7 +10,7 @@ interface RPCRequestOptions {
 }
 
 // A POST to a fleet procedure as an oRPC client sends it: the input in the `json` field, the
-// bearer, and the major version of this build.
+// bearer, and the contract major of this build.
 export function buildRPCRequest(
   procedure: string,
   input: unknown,

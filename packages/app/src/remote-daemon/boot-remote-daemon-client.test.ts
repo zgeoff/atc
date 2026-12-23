@@ -216,9 +216,9 @@ test('it rejects a daemon on another protocol with both builds and versions and 
   ).rejects.toMatchObject({
     code: 'protocol_mismatch',
     message: [
-      `daemon 'box' at 127.0.0.1:${legacy.port} speaks another major version than this client, atc/test-client on major version ${CONTRACT_MAJOR}.`,
+      `daemon 'box' at 127.0.0.1:${legacy.port} speaks another contract major than this client, atc/test-client on contract major ${CONTRACT_MAJOR}.`,
       `The daemon answered: atc/test-client speaks protocol v${PROTOCOL_V}, daemon atc/legacy-build speaks v${PROTOCOL_V + 1}; restart the daemon so both run the same build`,
-      "atc did not fall back to the local daemon. Run an atc build on the daemon's major version here, or update the daemon on its host.",
+      "atc did not fall back to the local daemon. Run the daemon's atc release here, or update the daemon on its host to this client's release.",
     ].join('\n'),
   });
 

@@ -58,6 +58,13 @@ async function setupTest() {
     }),
   );
 
+  const writeContractMajor = (major: number) =>
+    Bun.write(
+      join(directory, 'packages/contract/src/light/index.ts'),
+      `export const CONTRACT_MAJOR = ${major};\n`,
+    );
+
+  await writeContractMajor(1);
   await git('init', '--quiet');
   await writeContract('cwd: z.string(), name: z.string().optional()');
   await git('add', '-A');
@@ -100,6 +107,7 @@ async function setupTest() {
 
   return {
     writeContract,
+    writeContractMajor,
     writeORPC1Contract,
     pinORPC1: () => writeORPCPin('1.16.1'),
     pinWorkspaceORPC: () => writeORPCPin(installed['@orpc/contract']),
@@ -137,6 +145,17 @@ test('it passes a contract that did not change since the release', async () => {
   });
 });
 
+test('it passes a breaking release that leaves the contract alone under an unchanged contract major', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeContract('cwd: z.string(), name: z.string().optional()');
+  await ctx.commit('feat(config)!: rename a setting');
+
+  const checked = await ctx.check();
+
+  expect(checked).toMatchObject({ exitCode: 0 });
+});
+
 test('it checks against the newest full release when a release candidate of it exists', async () => {
   const ctx = await setupTest();
 
@@ -163,7 +182,8 @@ test('it fails a removed field', async () => {
 
   expect(checked).toMatchObject({
     exitCode: 1,
-    stderr: 'session.spawn name: input: the field is removed or renamed\n',
+    stderr:
+      'session.spawn name: input: the field is removed or renamed; keep the old shape, or raise CONTRACT_MAJOR by one in packages/contract/src/light/contract-major.ts\n',
   });
 });
 
@@ -185,7 +205,7 @@ test('it fails a new input field that no list holds', async () => {
   });
 });
 
-test('it passes a removed field when a commit since the release marks a breaking change', async () => {
+test('it fails a removed field that a commit marks under an unchanged contract major', async () => {
   const ctx = await setupTest();
 
   await ctx.writeContract('cwd: z.string()');
@@ -193,42 +213,48 @@ test('it passes a removed field when a commit since the release marks a breaking
 
   const checked = await ctx.check();
 
-  expect(checked).toMatchObject({ exitCode: 0 });
-});
-
-test('it passes a removed field when the pull request title marks a breaking change', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeContract('cwd: z.string()');
-  await ctx.commit('refactor: drop a field');
-
-  const checked = await ctx.check({ PR_TITLE: 'feat(contract)!: drop a field' });
-
-  expect(checked).toMatchObject({ exitCode: 0 });
-});
-
-test('it reads the pull request title from the event payload when PR_TITLE is unset', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeContract('cwd: z.string()');
-  await ctx.commit('refactor: drop a field');
-
-  const eventPath = await ctx.writeEvent('feat(contract)!: drop a field');
-  const checked = await ctx.check({ GITHUB_EVENT_PATH: eventPath });
-
-  expect(checked).toMatchObject({ exitCode: 0 });
-});
-
-test('it fails a removed field when the event payload title marks no breaking change', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeContract('cwd: z.string()');
-  await ctx.commit('refactor: drop a field');
-
-  const eventPath = await ctx.writeEvent('refactor: drop a field');
-  const checked = await ctx.check({ GITHUB_EVENT_PATH: eventPath });
-
   expect(checked).toMatchObject({ exitCode: 1 });
+});
+
+test('it passes a removed field under a raised contract major', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeContract('cwd: z.string()');
+  await ctx.writeContractMajor(2);
+  await ctx.commit('feat!: drop a field');
+
+  const checked = await ctx.check();
+
+  expect(checked).toMatchObject({ exitCode: 0 });
+});
+
+test('it passes a clone mirror break that PR_TITLE marks', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeCloneMirror('url: z.string(), sha: z.string().optional()');
+  await ctx.commit('feat: add the clone mirror entry');
+  await ctx.tag('@zgeoff/atc@1.1.0');
+  await ctx.writeCloneMirror('url: z.string(), sha: z.string()');
+  await ctx.commit('refactor: require the sha');
+
+  const checked = await ctx.check({ PR_TITLE: 'feat(contract)!: require the sha' });
+
+  expect(checked).toMatchObject({ exitCode: 0 });
+});
+
+test('it passes a clone mirror break that the pull request title marks in the event payload', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeCloneMirror('url: z.string(), sha: z.string().optional()');
+  await ctx.commit('feat: add the clone mirror entry');
+  await ctx.tag('@zgeoff/atc@1.1.0');
+  await ctx.writeCloneMirror('url: z.string(), sha: z.string()');
+  await ctx.commit('refactor: require the sha');
+
+  const eventPath = await ctx.writeEvent('feat(contract)!: require the sha');
+  const checked = await ctx.check({ GITHUB_EVENT_PATH: eventPath });
+
+  expect(checked).toMatchObject({ exitCode: 0 });
 });
 
 test('it fails a removed event kind', async () => {
@@ -245,7 +271,8 @@ test('it fails a removed event kind', async () => {
 
   expect(checked).toMatchObject({
     exitCode: 1,
-    stderr: 'event: answer: the union variant ev="A" is removed\n',
+    stderr:
+      'event: answer: the union variant ev="A" is removed; keep the old shape, or raise CONTRACT_MAJOR by one in packages/contract/src/light/contract-major.ts\n',
   });
 });
 
@@ -273,7 +300,8 @@ test('it fails a clone mirror input field that became required', async () => {
 
   expect(checked).toMatchObject({
     exitCode: 1,
-    stderr: 'clone-mirror:fetch sha: input: the field is required now\n',
+    stderr:
+      'clone-mirror:fetch sha: input: the field is required now; keep the old shape, or mark the title with !\n',
   });
 });
 
@@ -311,6 +339,7 @@ test('it fails a field removed since a release built on oRPC 1', async () => {
 
   expect(checked).toMatchObject({
     exitCode: 1,
-    stderr: 'session.spawn name: input: the field is removed or renamed\n',
+    stderr:
+      'session.spawn name: input: the field is removed or renamed; keep the old shape, or raise CONTRACT_MAJOR by one in packages/contract/src/light/contract-major.ts\n',
   });
 });

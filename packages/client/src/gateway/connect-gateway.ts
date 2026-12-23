@@ -25,8 +25,8 @@ const RETRIED_CODES: ReadonlySet<string> = new Set([
   'timeout',
 ]);
 
-// The typed fleet API of an atc-gateway. Each call sends the bearer and the major version of the
-// contract this client was built against, and a dropped event stream opens again after its last
+// The typed fleet API of an atc-gateway. Each call sends the bearer and the contract major this
+// client was built against, and a dropped event stream opens again after its last
 // event id with a fresh token.
 export function connectGateway(options: GatewayOptions): FleetProcedures {
   const send = options.fetch ?? globalThis.fetch;

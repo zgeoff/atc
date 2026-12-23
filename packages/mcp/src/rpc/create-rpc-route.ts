@@ -1,6 +1,6 @@
 import type { FleetContext, FleetRouter } from '@atc/fleet-api';
 import { GATEWAY_MAJOR_HEADER, GATEWAY_PATHS } from '@atcx/contract';
-import { CONTRACT_MAJOR } from '@atcx/contract/light';
+import { CONTRACT_MAJOR, CONTRACT_VERSION } from '@atcx/contract/light';
 import { ORPCError } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
 import type { Requester, SecuritySink } from '@zgeoff/mcp-auth';
@@ -52,7 +52,7 @@ export function createRPCRoute(opts: RPCRouteOptions): (request: Request) => Pro
       async (call) => {
         if (!call.context.isMajorMatching) {
           throw new ORPCError('protocol_mismatch', {
-            message: `this gateway serves contract major ${CONTRACT_MAJOR}; send it as ${GATEWAY_MAJOR_HEADER}`,
+            message: `this gateway speaks contract major ${CONTRACT_MAJOR}; call it with a client that speaks it, such as @atcx/client ${CONTRACT_VERSION}, which sends the number as ${GATEWAY_MAJOR_HEADER}`,
             data: { gatewayMajor: CONTRACT_MAJOR },
           });
         }

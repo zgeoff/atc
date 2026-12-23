@@ -21,13 +21,12 @@ export function checkHelloMajor(
   }
 
   const client = typeof params['client'] === 'string' ? params['client'] : 'unknown client';
-  const protocol = params['protocol'];
   const clientMajor = typeof major === 'number' ? major : null;
   const isClientOlder = clientMajor === null || clientMajor < CONTRACT_MAJOR;
 
   return {
     code: 'protocol_mismatch',
-    message: `${client} is on major version ${clientMajor ?? 'unknown'} and protocol v${typeof protocol === 'number' ? protocol : 'unknown'}, daemon ${build} speaks v${PROTOCOL_V} on major version ${CONTRACT_MAJOR}; ${isClientOlder ? 'update or reopen the client' : 'restart the daemon'} so both run the same major version`,
+    message: `${client} speaks contract major ${clientMajor ?? 'unknown'}, daemon ${build} speaks contract major ${CONTRACT_MAJOR}; ${isClientOlder ? "update the client to the daemon's release and reopen it" : "update the daemon to the client's release and restart it"}`,
     data: { daemonProtocol: PROTOCOL_V, daemonMajor: CONTRACT_MAJOR },
   };
 }

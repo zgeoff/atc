@@ -53,7 +53,7 @@ export interface GatewayDaemonCaller {
   readonly stop: () => Promise<void>;
 }
 
-const HANDSHAKE_SCHEMA = HELLO_RESULT_SCHEMA.pick({ daemon: true, features: true });
+const HANDSHAKE_SCHEMA = HELLO_RESULT_SCHEMA.pick({ daemon: true, major: true, features: true });
 
 export function createGatewayDaemonCaller(opts: GatewayDaemonCallerOptions): GatewayDaemonCaller {
   const scheduleTimeout = (onTimeout: () => void, delayMs: number): (() => void) =>

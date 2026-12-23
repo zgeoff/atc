@@ -34,8 +34,12 @@ export function collectContractSchemas(contract: unknown, cloneMirror?: unknown)
   return { procedures, event };
 }
 
-export function writeContractSchemas(contract: unknown, cloneMirror?: unknown): void {
-  process.stdout.write(JSON.stringify(collectContractSchemas(contract, cloneMirror)));
+export function writeContractSchemas(
+  contract: unknown,
+  major: number,
+  cloneMirror?: unknown,
+): void {
+  process.stdout.write(JSON.stringify({ ...collectContractSchemas(contract, cloneMirror), major }));
 }
 
 function collectSchemas(

@@ -103,8 +103,7 @@ export const REQUEST_PARAM_SCHEMAS = {
     // The protocol number the client speaks. It stays 16 until the next major release drops it.
     protocol: z.number({ error: 'daemon.hello protocol must be a number' }).optional(),
 
-    // The major version of the client's contract, which the daemon accepts when it equals the
-    // major version of its own.
+    // The client's contract major, which the daemon accepts when it equals its own.
     major: z.number({ error: 'daemon.hello major must be a whole number' }).int().optional(),
 
     // The bearer token that the TCP check reads. A client sends it with no schema entry of its

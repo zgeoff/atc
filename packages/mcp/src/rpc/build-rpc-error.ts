@@ -5,7 +5,7 @@ import { findCodedError } from '../errors/find-coded-error';
 import { unwrapUncodedError } from '../errors/unwrap-uncoded-error';
 
 interface RPCErrorOptions {
-  // `protocol_mismatch` alone carries the gateway's major version.
+  // `protocol_mismatch` alone carries the gateway's contract major.
   readonly gatewayMajor?: number;
 }
 

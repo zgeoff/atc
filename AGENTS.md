@@ -147,10 +147,13 @@ prints its own reason, and the rules live where each bullet points.
   snapshots, in `scripts/check-contract.ts`. Pass `--update` after a change to the published types.
 - `bun run check:contract-compat`: each procedure's input and answer schemas and the event schema
   against the latest `@zgeoff/atc@*` tag, in `scripts/check-contract-compat.ts`. It fails a change
-  that is not additive, and a new input field with no entry in `FEATURE_INPUT_FIELDS` or in
-  `scripts/harmless-input-fields.ts`.
-- `breaking-change.yml`: fails a pull request that changes `packages/contract/declarations.snap` or
-  `packages/client/declarations.snap` unless its title has a `!` before the colon. Run
+  that is not additive until `CONTRACT_MAJOR` is higher than that release's, and a new input field
+  with no entry in `FEATURE_INPUT_FIELDS` or in `scripts/harmless-input-fields.ts`. A daemon refuses
+  every client on another `CONTRACT_MAJOR`, so raise it by one, once per full release, and only for
+  a break of the protocol. A break of the clone mirror contract needs a `!` in the title instead.
+- `breaking-change.yml`: fails a pull request that removes or changes a line of
+  `packages/contract/declarations.snap` or `packages/client/declarations.snap` unless its title has
+  a `!` before the colon. A pull request that only adds lines passes without one. Run
   `bun run check:contract --update` and mark the title when you break the published types.
 - `bun run check:bundle`: the execution providers the atc bundle carries, in
   `scripts/check-bundle.ts`.
