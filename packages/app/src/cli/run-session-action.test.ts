@@ -780,7 +780,7 @@ test("it refuses a session with kill but no widen an addition to its sub-session
   });
 
   expect(added.text).toBe(
-    `unauthorized: session.scope.add needs atc scope widen, which session '${holder}' does not hold`,
+    `unauthorized: session.scope.add needs atc scope widen, which session '${holder}' does not hold; ask the owner to start a new session with widen in its atcAccess`,
   );
 });
 

@@ -107,10 +107,24 @@ test('it refuses to add to a session scope for a caller that holds spawn and kil
 
   await expect(call).rejects.toMatchObject({
     code: 'insufficient_scope',
+    message:
+      "this token lacks the widen scope; ask the owner to add widen to this client's scopes in the service token file",
     data: { required: ['widen'] },
   });
 
   expect(caller.requests).toStrictEqual([]);
+});
+
+test('it offers no way to get the scope of an owner-only procedure to a caller without it', async () => {
+  const caller = buildStubFleetCaller();
+  const ctx = setupTest();
+  const call = ctx.asGateway(caller, ['spawn']).session.auth.rebind({ session: 'a.b.s1' });
+
+  await expect(call).rejects.toMatchObject({
+    code: 'insufficient_scope',
+    message:
+      "this token lacks the widen scope; session.auth.rebind is open to the daemon's owner only",
+  });
 });
 
 test('it refuses a menu read to a caller with only the read scope', async () => {

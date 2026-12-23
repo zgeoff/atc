@@ -56,7 +56,7 @@ export function decideSpawnGrant(request: SpawnGrantRequest): SpawnGrantDecision
     return {
       kind: 'refused',
       code: 'unauthorized',
-      message: `the session shares the host of session '${request.hostKey}', which lacks atc scope ${missing.join(', ')}, so the spawn cannot grant it`,
+      message: `the session shares the host of session '${request.hostKey}', which lacks atc scope ${missing.join(', ')}, so the spawn cannot grant it; spawn it under a new session started with ${missing.join(', ')} in its atcAccess`,
     };
   }
 

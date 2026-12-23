@@ -28,4 +28,7 @@ export interface MCPToolDefinition {
 
   // The scope a call needs in place of scope when it sets detail to full.
   readonly fullDetailScope?: GrantScope;
+
+  // The daemon refuses every remote client this tool, whatever scopes it holds.
+  readonly isOwnerOnly?: true;
 }

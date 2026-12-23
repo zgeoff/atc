@@ -24,7 +24,7 @@ export function findGrantedSpawnRefusal(
   const missing = spawn.atcAccess.filter((scope) => !holder.scopes.includes(scope));
 
   if (missing.length > 0) {
-    return `session '${holder.id}' holds atc access ${holder.scopes.join(', ')}, so its spawn cannot grant ${missing.join(', ')}`;
+    return `session '${holder.id}' holds atc access ${holder.scopes.join(', ')}, so its spawn cannot grant ${missing.join(', ')}; ask the owner to start a new session with ${missing.join(', ')} in its atcAccess`;
   }
 
   if (spawn.hasWorkspace) {

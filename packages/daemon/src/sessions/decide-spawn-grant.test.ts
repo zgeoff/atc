@@ -74,7 +74,7 @@ test.each([
     takesAtcMCP: true,
     hostKey: 'host',
     code: 'unauthorized',
-    message: /lacks atc scope spawn/u,
+    message: /lacks atc scope spawn, .* under a new session started with spawn in its atcAccess$/u,
   },
 ])('it refuses access on $label', (row) => {
   const decision = decideSpawnGrant({

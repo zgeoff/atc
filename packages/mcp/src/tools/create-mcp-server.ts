@@ -1,5 +1,5 @@
 import { isRecord } from '@atc/core';
-import { createFleetClient } from '@atc/fleet-api';
+import { createFleetClient, formatScopeRemedy } from '@atc/fleet-api';
 import type { FleetCaller, FleetRouter } from '@atc/fleet-api';
 import type { Principal } from '@atc/protocol';
 import { GRANT_SCOPES } from '@atcx/contract';
@@ -105,7 +105,10 @@ export function createMCPServer(deps: MCPServerDeps): McpServer {
 
           return deps.scopes === undefined || deps.scopes.includes(scope)
             ? undefined
-            : { scopes: [scope] };
+            : {
+                scopes: [scope],
+                errorDescription: formatScopeChallenge(definition, deps.principal, scope),
+              };
         },
       },
       (args: unknown) => answerToolCall(deps, tool.name, args),
@@ -134,6 +137,19 @@ function pickCallScope(definition: MCPToolDefinition, args: unknown): GrantScope
   return definition.fullDetailScope !== undefined && isRecord(args) && args['detail'] === 'full'
     ? definition.fullDetailScope
     : definition.scope;
+}
+
+function formatScopeChallenge(
+  definition: MCPToolDefinition,
+  principal: Principal | null,
+  scope: GrantScope,
+): string {
+  const remedy =
+    definition.isOwnerOnly === true
+      ? "this tool is open to the daemon's owner only"
+      : formatScopeRemedy(principal, [scope]);
+
+  return `this token lacks the ${scope} scope; ${remedy}`;
 }
 
 async function answerToolCall(

@@ -697,12 +697,73 @@ test('it refuses a tool call for a scope the operator left unticked with insuffi
   expect(spawned.status).toBe(403);
 
   expect(spawned.headers.get('www-authenticate')).toBe(
-    `Bearer error="insufficient_scope", error_description="Insufficient scope", scope="spawn", resource_metadata="${ctx.origin}/.well-known/oauth-protected-resource/mcp"`,
+    `Bearer error="insufficient_scope", error_description="this token lacks the spawn scope; ask the owner to approve this connector again with spawn ticked", scope="spawn", resource_metadata="${ctx.origin}/.well-known/oauth-protected-resource/mcp"`,
   );
 
   expect(body).toStrictEqual({
     error: 'insufficient_scope',
-    error_description: 'Insufficient scope',
+    error_description:
+      'this token lacks the spawn scope; ask the owner to approve this connector again with spawn ticked',
+  });
+});
+
+test('it offers a token without widen no way to get the owner-only rebind tool', async () => {
+  const ctx = await setupTest();
+
+  const created = await ctx.admin.clients.add('Claude', [
+    'https://claude.ai/api/mcp/auth_callback',
+  ]);
+
+  const clientID = created.clientID;
+
+  const authorized = await runMCPAuthorization(ctx, {
+    clientID,
+    redirectURI: 'https://claude.ai/api/mcp/auth_callback',
+    scope: 'read spawn',
+    ticked: ['read'],
+  });
+
+  const exchanged = await fetch(`${ctx.url}/oauth2/token`, {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code: authorized.code,
+      redirect_uri: 'https://claude.ai/api/mcp/auth_callback',
+      client_id: clientID,
+      code_verifier: authorized.verifier,
+    }),
+  });
+
+  const tokens = await readJSONRecord(exchanged);
+
+  invariant(
+    tokens['scope'] === 'read offline_access',
+    'the grant holds more than the ticked scope',
+  );
+
+  const answered = await fetch(`${ctx.url}/mcp`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${String(tokens['access_token'])}`,
+      accept: 'application/json, text/event-stream',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: { name: 'atc_session_auth_rebind', arguments: { session: 's-1' } },
+    }),
+  });
+
+  const body: unknown = await answered.json();
+
+  expect(answered.status).toBe(403);
+
+  expect(body).toStrictEqual({
+    error: 'insufficient_scope',
+    error_description:
+      "this token lacks the widen scope; this tool is open to the daemon's owner only",
   });
 });
 
