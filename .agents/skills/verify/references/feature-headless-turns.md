@@ -8,7 +8,7 @@ kinds.
 ## Sub-features
 
 - Spawn: `session.spawn` with `mode: 'headless'` and a prompt starts turn 1 at once. The session
-  reads `working`, then `done` with the turn's result.
+  reads `working`, then `done` when the turn ends with a result.
 - A later turn: `atc_terminal_type` on a headless session submits its `text` as the next turn,
   answers with the turn's number, and resumes the same agent session with `--resume`.
 - A queued turn: a turn submitted while one runs waits, and starts when the running turn's process
@@ -16,7 +16,7 @@ kinds.
 - Turn ends: `result` with the result text, or `failed` with a reason: `agent_error`, `no_result` or
   `stopped`. To play each end, see "How to drive it".
 - Usage: each turn's end carries its own tokens and cost, which the daemon works out from the agent
-  session's running totals.
+  session's running totals. A `no_result` end carries null usage.
 - Stop: `stop-session` ends a running turn with the last end the daemon read from it, or `failed`
   with `stopped` before one, and the session stays listed as exited.
 - A background wake: a process that writes a second result after its first keeps its turn `running`
@@ -64,6 +64,6 @@ open the list in the TUI, send `H` with `terminal type`, type the instruction at
   until you set it back with `--turn result`.
 - `atc events` prints no `turn.ended`; read turn ends with `atc_events_read` or the `turns` table.
 - `atc_terminal_read` refuses a headless session with `session_dead`, since it has no screen.
-- An eject's handoff turn starts about 10 s after `enter`, because the terminal stand-in reports no
-  session end.
+- An eject's handoff turn starts about 4 s after `enter`, when the daemon's eject settle runs out,
+  because the terminal stand-in reports no session end.
 - After an eject, the session list stays open: `ctrl+space` closes it, so send `P` straight away.
