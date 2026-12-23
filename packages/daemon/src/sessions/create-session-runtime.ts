@@ -56,8 +56,8 @@ export interface SessionRuntime {
 
   cancelEject: (() => void) | null;
 
-  // The wait for an ejected terminal's process to exit, which outlasts a cancelled handoff; no
-  // turn starts until it settles.
+  // The wait for an ejected terminal's process to exit, which outlasts a cancelled handoff and a
+  // forced kill that the process survives; no turn starts while it is set.
   ejectedTerminalExit: Promise<TerminalExitOutcome> | null;
 
   bootWaiter: (() => void) | null;
@@ -184,6 +184,7 @@ export function createSessionRuntime(): SessionRuntime {
       runtime.headlessRun = null;
       runtime.cancelEject?.();
       runtime.cancelEject = null;
+      runtime.ejectedTerminalExit = null;
       runtime.bootWaiter?.();
       runtime.bootWaiter = null;
     },

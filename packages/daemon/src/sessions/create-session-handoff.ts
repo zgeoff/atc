@@ -121,20 +121,17 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
 
       // The handoff turn takes its queue place at the eject, so no turn submitted later starts
       // ahead of it.
-      const reservation = turns.reserveTurn(id, prompt);
+      const writeHandoffTurn = turns.reserveTurn(id, prompt);
 
       // Every queued turn would resume the agent session, so none outlives a handoff that fails.
-      // The turns leave the queue at once, so none starts; the handoff turn is stored before its
-      // end is recorded, so the trail shows how the eject's prompt ended.
-      const endQueuedTurns = (end: TurnEnd): void => {
+      // The turns leave the queue at once, so none starts. Only a stop stores the handoff turn,
+      // before its end, since a failed handoff never ran its prompt.
+      const endQueuedTurns = (end: TurnEnd, isHandoffStored: boolean): void => {
         const ended = runtime.queuedTurns.splice(0);
 
-        // A removed session keeps no turn.
-        const isListed = manager.sessions.some((x) => x.id === id);
-
         manager.background.run(`turn event=unended session=${id}`, async () => {
-          if (isListed && ended.some((queued) => queued.number === reservation.number)) {
-            await toSettledResult(reservation.write(null));
+          if (isHandoffStored) {
+            await toSettledResult(writeHandoffTurn(null));
           }
 
           for (const queued of ended) {
@@ -144,7 +141,7 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
       };
 
       const failHandoff = (end: FailedEnd): void => {
-        endQueuedTurns(end);
+        endQueuedTurns(end, false);
 
         manager.updateSurfaceState(id, 'error', `eject failed: ${end.detail}`);
       };
@@ -155,7 +152,7 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
         runtime,
         onExited: () => {
           manager.background.run(`turn event=unqueued session=${id}`, async () => {
-            const written = await toSettledResult(reservation.write(null));
+            const written = await toSettledResult(writeHandoffTurn(null));
 
             match(written)
               .with({ status: 'rejected' }, (rejected) => {
@@ -169,8 +166,14 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
         onAlive: () => {
           failHandoff(UNRESUMED_END);
         },
+
+        // The handoff turn is still queued when the cancel comes, and a removed session keeps no
+        // turn.
         onCancelled: () => {
-          endQueuedTurns(EJECTED_END);
+          endQueuedTurns(
+            EJECTED_END,
+            manager.sessions.some((x) => x.id === id),
+          );
         },
 
         // A stopped session keeps its own state, so only the turns submitted after the stop learn
@@ -181,9 +184,12 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
               turns.runQueuedTurns(id);
             })
             .with('alive', () => {
-              endQueuedTurns(UNRESUMED_END);
+              endQueuedTurns(UNRESUMED_END, false);
             })
             .exhaustive();
+        },
+        onLateExit: () => {
+          turns.runQueuedTurns(id);
         },
       });
 
@@ -210,12 +216,13 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
       // after the terminal, so it goes.
       runtime?.cancelEject?.();
 
-      const ejected = await runtime?.ejectedTerminalExit;
+      await runtime?.ejectedTerminalExit;
 
-      if (ejected === 'alive') {
+      // A process that outlived its forced kill keeps the guard until it exits.
+      if (runtime !== undefined && runtime.ejectedTerminalExit !== null) {
         throw new AtcError(
           'target_unavailable',
-          `the ejected terminal of session ${id} did not exit after a forced kill, so no terminal starts beside it; adopt the session again to start one anyway`,
+          `the ejected terminal of session ${id} is still running after a forced kill, so no terminal starts beside it; adopt the session again once that process has exited or been stopped on its host`,
         );
       }
 

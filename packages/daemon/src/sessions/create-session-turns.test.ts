@@ -111,15 +111,11 @@ test('it starts no headless turn queued behind a reserved turn that is not store
   });
 
   ctx.manager.yankHeadless(session.id);
-
-  const reserved = ctx.turns.reserveTurn(session.id, 'first');
+  ctx.turns.reserveTurn(session.id, 'first');
 
   const later = await ctx.turns.addTurn(session.id, 'second', null);
 
-  expect({
-    numbers: [reserved.number, later],
-    started: ctx.startTurn.mock.calls,
-  }).toStrictEqual({ numbers: [1, 2], started: [] });
+  expect({ later, started: ctx.startTurn.mock.calls }).toStrictEqual({ later: 2, started: [] });
 });
 
 test('it starts no stored headless turn while an eject waits for its terminal to exit', async () => {
@@ -204,10 +200,11 @@ test('it starts a reserved headless turn once it is stored, ahead of a turn queu
     return true;
   });
 
-  const reserved = ctx.turns.reserveTurn(session.id, 'first');
+  const writeFirst = ctx.turns.reserveTurn(session.id, 'first');
 
   await ctx.turns.addTurn(session.id, 'second', null);
-  await reserved.write(null);
+
+  await writeFirst(null);
 
   expect(ctx.startTurn.mock.calls.map(([, number, prompt]) => [number, prompt])).toStrictEqual([
     [1, 'first'],

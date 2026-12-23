@@ -842,6 +842,7 @@ test('it fails the handoff of a session whose terminal survives the forced kill,
     message: session.lastMsg,
     ended: ctx.readEnded(),
     started: ctx.readStarted(),
+    handoffTurn: await ctx.store.readTurn(session.id, 1),
   }).toStrictEqual({
     state: 'error',
     message: 'eject failed: the terminal process did not exit, so the session was not resumed',
@@ -850,6 +851,55 @@ test('it fails the handoff of a session whose terminal survives the forced kill,
       [2, unresumed],
     ],
     started: [],
+    handoffTurn: null,
+  });
+});
+
+test('it starts a turn submitted after a terminal survives its forced kill only once that terminal exits', async () => {
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  const [terminal] = ctx.provider.harnesses;
+
+  invariant(terminal);
+
+  terminal.holdExit();
+  ctx.handoff.yankSession(session.id, 'finish the review');
+  ctx.clock.advance(4000);
+
+  await waitFor(() => {
+    expect(ctx.clock.collectPending()).toStrictEqual([4000]);
+  });
+
+  ctx.clock.advance(4000);
+
+  await waitFor(() => {
+    expect(session.state).toBe('error');
+  });
+
+  await ctx.turns.addTurn(session.id, 'start over', null);
+
+  const startedBeforeExit = ctx.readStarted();
+
+  terminal.emitExit({ exitCode: 137 });
+
+  await waitFor(() => {
+    expect(ctx.readStarted()).toHaveLength(1);
+  });
+
+  expect({ startedBeforeExit, started: ctx.readStarted() }).toStrictEqual({
+    startedBeforeExit: [],
+    started: [[2, 'start over']],
   });
 });
 

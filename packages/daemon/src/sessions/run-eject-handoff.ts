@@ -19,6 +19,9 @@ interface EjectHandoffParams {
   // exit, then calls onReleased.
   readonly onCancelled: () => void;
   readonly onReleased: (outcome: TerminalExitOutcome) => void;
+
+  // A terminal that outlived its forced kill holds every turn until it exits.
+  readonly onLateExit: () => void;
 }
 
 export function runEjectHandoff(params: EjectHandoffParams): void {
@@ -46,15 +49,52 @@ export function runEjectHandoff(params: EjectHandoffParams): void {
   // and the agent reports its session's end before its process exits.
   const exit = toSettledResult(waitForKilledExit(params.terminal, params.exitWaitMs));
 
-  // The guard goes first, so a turn that the outcome stores can start.
-  const settle = (outcome: TerminalExitOutcome, dispatch: () => void): void => {
+  const release = (): void => {
     if (runtime.ejectedTerminalExit === settled.promise) {
       runtime.ejectedTerminalExit = null;
+    }
+  };
+
+  // The process may still hold the agent session, so the guard stays until it exits. A disposed
+  // runtime drops the guard, which ends the watch.
+  const watchLateExit = async (): Promise<void> => {
+    if (runtime.ejectedTerminalExit !== settled.promise) {
+      return;
+    }
+
+    const waited = await toSettledResult(params.terminal.waitForExit(params.exitWaitMs));
+
+    await match(waited)
+      .with({ status: 'fulfilled', value: true }, () => {
+        if (runtime.ejectedTerminalExit === settled.promise) {
+          release();
+
+          params.onLateExit();
+        }
+      })
+      .with({ status: 'fulfilled', value: false }, watchLateExit)
+      .with({ status: 'rejected' }, (rejected) => {
+        throw rejected.reason;
+      })
+      .exhaustive();
+  };
+
+  // On an exit the guard goes first, so a turn that the outcome stores can start.
+  const settle = (outcome: TerminalExitOutcome, dispatch: () => void): void => {
+    if (outcome === 'exited') {
+      release();
     }
 
     dispatch();
 
     settled.resolve(outcome);
+
+    if (outcome === 'alive') {
+      ignoreRejection(
+        watchLateExit(),
+        'a wait that cannot read the process leaves its turns held, and adopt refuses',
+      );
+    }
   };
 
   ignoreRejection(
