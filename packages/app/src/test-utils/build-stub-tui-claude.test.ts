@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { killProcessGroup } from '@atc/core/test-utils/kill-process-group';
 import { readSourceEntry } from '@atc/core/test-utils/read-source-entry';
@@ -277,28 +277,30 @@ test.each([
   },
 );
 
-test('it reports SessionEnd when its group is hung up while the reporter runs', async () => {
+test('it reports SessionEnd over the socket when its group is hung up while the reporter runs', async () => {
   const ctx = setupTest();
-  const calls = join(ctx.directory, 'calls.txt');
-  const hold = join(ctx.directory, 'end-report-hold');
-  const started = join(ctx.directory, 'end-report-started');
-  const release = join(ctx.directory, 'end-report-release');
-  const entry = join(ctx.directory, 'hold-end-report.ts');
+  const holdPath = join(ctx.directory, 'report-hold');
+  const heldPath = join(ctx.directory, 'report-held');
+  const releasePath = join(ctx.directory, 'report-release');
+  const entry = join(ctx.directory, 'held-report.ts');
 
-  // Once the hold file exists, a report waits for the release file, so the hangup lands while it
-  // runs. Each held report counts itself, since a reporter the hangup killed is started again.
+  // The entry runs the real atc CLI, so the report goes over the real socket. Once the hold file
+  // exists, each run notes that it started and waits for the release file first, so the hangup
+  // lands while it runs. A reporter the hangup killed is started again, so each held run counts.
   writeFileSync(
     entry,
     [
       `import { appendFileSync, existsSync } from 'node:fs';`,
-      `if (existsSync(${JSON.stringify(hold)})) {`,
-      `  appendFileSync(${JSON.stringify(started)}, 'held\\n');`,
-      `  while (!existsSync(${JSON.stringify(release)})) await Bun.sleep(10);`,
+      `if (existsSync(${JSON.stringify(holdPath)})) {`,
+      `  appendFileSync(${JSON.stringify(heldPath)}, 'held\\n');`,
+      `  while (!existsSync(${JSON.stringify(releasePath)})) await Bun.sleep(10);`,
       `}`,
-      `appendFileSync(${JSON.stringify(calls)}, (await Bun.stdin.text()) + '\\n');`,
+      `await import(${JSON.stringify(readSourceEntry('atc'))});`,
       '',
     ].join('\n'),
   );
+
+  const readHeld = () => (existsSync(heldPath) ? readFileSync(heldPath, 'utf8') : '');
 
   const bin = writeStubProgram(
     ctx.directory,
@@ -307,7 +309,12 @@ test('it reports SessionEnd when its group is hung up while the reporter runs', 
   );
 
   const subprocess = Bun.spawn([bin], {
-    env: { HOME: ctx.directory, PATH: '/usr/bin:/bin', ATC_SESSION_ID: 's-1' },
+    env: {
+      HOME: ctx.directory,
+      PATH: '/usr/bin:/bin',
+      ATC_SOCKET: join(ctx.directory, 'report.sock'),
+      ATC_SESSION_ID: 's-1',
+    },
     stdin: 'pipe',
     detached: true,
     stdout: 'ignore',
@@ -317,40 +324,44 @@ test('it reports SessionEnd when its group is hung up while the reporter runs', 
     killProcessGroup(subprocess.pid);
   });
 
-  await waitFor(async () => {
-    const called = await Bun.file(calls).text();
-
-    expect(called).toInclude('Notification');
+  await waitFor(() => {
+    expect(ctx.lines).toBeArrayOfSize(2);
   });
 
-  writeFileSync(hold, '');
+  writeFileSync(holdPath, '');
 
   subprocess.kill('SIGTERM');
 
   await waitFor(() => {
-    expect(started).toSatisfy(existsSync);
+    expect(readHeld()).toBe('held\n');
   });
 
   process.kill(-subprocess.pid, 'SIGHUP');
 
-  writeFileSync(release, '');
+  writeFileSync(releasePath, '');
+
+  const sessionEndLine = await waitFor(() => {
+    expect(ctx.lines).toBeArrayOfSize(3);
+
+    return ctx.lines[2] ?? '';
+  });
 
   const exitCode = await subprocess.exited;
-  const called = await Bun.file(calls).text();
-  const heldReports = await Bun.file(started).text();
 
-  expect({
-    sessionEnds: called.split('\n').filter((line) => line.includes('SessionEnd')),
-    heldReports,
-    exitCode,
-  }).toStrictEqual({
-    sessionEnds: ['{"hook_event_name":"SessionEnd","session_id":"fake-1","reason":"other"}'],
+  const sessionEnd: unknown = JSON.parse(sessionEndLine);
+
+  expect({ sessionEnd, heldReports: readHeld(), exitCode }).toStrictEqual({
+    sessionEnd: {
+      atcId: 's-1',
+      event: 'SessionEnd',
+      payload: { hook_event_name: 'SessionEnd', session_id: 'fake-1', reason: 'other' },
+    },
     heldReports: 'held\n',
     exitCode: 0,
   });
 });
 
-test('it reports SessionEnd when bun-pty kills its terminal, as an eject does', async () => {
+test('it reports SessionEnd over the socket when bun-pty kills its terminal, as an eject does', async () => {
   const ctx = setupTest();
 
   const terminal = spawn(ctx.bin, [], {
@@ -374,6 +385,8 @@ test('it reports SessionEnd when bun-pty kills its terminal, as an eject does', 
     expect(ctx.lines).toBeArrayOfSize(2);
   });
 
+  // The kill signals the stand-in and closes the terminal in one call, before the reporter starts,
+  // so the hangup of a running reporter is the group test's case.
   terminal.kill();
 
   const sessionEndLine = await waitFor(() => {
