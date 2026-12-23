@@ -808,21 +808,30 @@ test('it refuses a session with widen an addition to its own scope', async () =>
   );
 });
 
-test("it lets a session with widen add to its sub-session's scope", async () => {
+test("it lets a session with widen alone add to its sub-session's scope", async () => {
   const ctx = await setupTest();
 
   const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
     cwd: ctx.daemon.directory,
     cols: 80,
     rows: 24,
-    atcAccess: ['spawn', 'widen'],
+    atcAccess: ['widen'],
   });
 
   const holder = String(getRecord(spawned, 'session')['id']);
 
   const fixture = await createGitFixture({ prefix: 'atc-access-scope-' });
+
+  const child = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: fixture.work,
+    cols: 80,
+    rows: 24,
+    parent: holder,
+  });
+
+  const worker = String(getRecord(child, 'session')['id']);
+
   const mcp = await ctx.openSessionMCP(holder);
-  const worker = await mcp.spawnSession({ cwd: fixture.work, name: 'worker' });
 
   const added = await mcp.sendToolCall('atc_session_scope_add', {
     session: worker,

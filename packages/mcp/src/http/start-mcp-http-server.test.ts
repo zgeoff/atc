@@ -246,21 +246,21 @@ test('it issues an access and refresh token for an approved authorization code',
   });
 });
 
-test('it lets a client added under an older list of scopes approve a scope atc added since', async () => {
+test('it grants a client added under an older list of scopes only the newer scopes the owner ticks', async () => {
   const ctx = await setupTest();
 
   const client = seedOwnerClient(ctx.sqlite, { name: 'Claude' });
 
   await ctx.restartServer();
 
-  const authorized = await runMCPAuthorization(ctx, {
+  const grant = await runMCPTokenGrant(ctx, {
     clientID: client.clientID,
     redirectURI: 'https://claude.ai/api/mcp/auth_callback',
-    scope: 'read widen',
+    scope: 'read transcript widen',
     ticked: ['read', 'widen'],
   });
 
-  expect(authorized.callback.searchParams.get('code')).toBe(authorized.code);
+  expect(grant.scope).toBe('read widen offline_access');
 });
 
 test('it issues a Bearer token to a client that sends a DPoP proof, and binds it to no key', async () => {

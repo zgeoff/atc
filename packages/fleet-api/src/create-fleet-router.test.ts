@@ -187,13 +187,13 @@ test('it refuses a spawn that grants an atcAccess scope the caller lacks', async
 
   const call = ctx.asGateway(caller, ['spawn', 'read']).session.spawn({
     cwd: '/work',
-    atcAccess: ['read', 'kill', 'message'],
+    atcAccess: ['read', 'kill', 'message', 'widen'],
     idempotencyKey: 'job-1',
   });
 
   await expect(call).rejects.toMatchObject({
     code: 'insufficient_scope',
-    data: { required: ['kill', 'message'] },
+    data: { required: ['kill', 'message', 'widen'] },
   });
 
   expect(caller.requests).toStrictEqual([]);
