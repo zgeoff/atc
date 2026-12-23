@@ -1,11 +1,17 @@
 import type { AgentSessionID, GrantScope, SessionID } from '@atcx/contract';
 
-export interface GrantedSpawn {
+export interface GrantedSpawnRequest {
   readonly atcAccess: readonly GrantScope[];
   readonly resume: boolean | AgentSessionID;
   readonly hasWorkspace: boolean;
   readonly hasSkills: boolean;
   readonly hasPullRequests: boolean;
+}
+
+export interface GrantedSpawn extends GrantedSpawnRequest {
+  // Whether the spawn's target runs the agent on another machine than the daemon's.
+  readonly remote: boolean;
+  readonly hasPathWorkspace: boolean;
 }
 
 export interface GrantedSpawnHolder {
@@ -19,7 +25,7 @@ export interface GrantedSpawnHolder {
 // per agent session on a target. None of these may reach past the holder's access.
 export function findGrantedSpawnRefusal(
   holder: GrantedSpawnHolder,
-  spawn: GrantedSpawn,
+  spawn: GrantedSpawnRequest,
 ): string | null {
   const missing = spawn.atcAccess.filter((scope) => !holder.scopes.includes(scope));
 

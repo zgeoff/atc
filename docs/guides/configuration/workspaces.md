@@ -7,11 +7,7 @@ any work you need from that host before you confirm.
 
 ## Sources
 
-1. If you use `dirs.roots`, `workspaces.githubOwner`, or `workspaces.sources`, migrate them before
-   you add a `sources` map. Use the preview and write steps in
-   [Migrating from the old keys](./agents.md#migrating-from-the-old-keys). If you already have a
-   `sources` map, move the old values into it by hand and remove the old keys.
-2. Set `sources` on the daemon. To list projects and their worktrees, add a GitHub source for one
+1. Set `sources` on the daemon. To list projects and their worktrees, add a GitHub source for one
    organization, and keep the option to type a Git URL, use this example.
 
    ```json
@@ -30,7 +26,7 @@ any work you need from that host before you confirm.
    worktrees stored under `~/wt/<project>/<branch>`. Use one pattern per depth because atc rejects
    `**`.
 
-3. [Restart the daemon](../using-atc.md#restarting-the-daemon) and open the spawn picker with `n`.
+2. [Restart the daemon](../using-atc.md#restarting-the-daemon) and open the spawn picker with `n`.
    Pick a worktree from the directory rows and use a local target to work in place. To make a fresh
    checkout, choose a repository. If a worktree is missing, check that the pattern matches its path
    on the daemon's machine. If a source is missing, check the daemon's startup log. For GitHub,

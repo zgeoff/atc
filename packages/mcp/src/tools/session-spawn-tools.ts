@@ -1,4 +1,4 @@
-import { REQUEST_PARAM_SCHEMAS } from '@atcx/contract';
+import { PERMISSION_MODES, REQUEST_PARAM_SCHEMAS } from '@atcx/contract';
 import { z } from 'zod';
 import { buildSpawnDescriptions } from './build-spawn-descriptions';
 import { DAEMON_FIELD } from './daemon-field';
@@ -11,6 +11,10 @@ import type { MCPToolDefinition } from './types';
 
 const SPAWN_SCHEMA = REQUEST_PARAM_SCHEMAS['session.spawn'];
 const SPAWN_AGENT_DESCRIPTION = buildSpawnDescriptions(null).agent;
+
+// A model that picks bypassPermissions starts a session whose writes and outside actions no stop
+// can undo, so the tool leaves it to a person or a program on /rpc.
+const AGENT_PERMISSION_MODES = z.enum(PERMISSION_MODES).exclude(['bypassPermissions']);
 
 const SPAWN_INPUT: Readonly<Record<string, unknown>> = z.toJSONSchema(
   z.strictObject({
@@ -36,7 +40,7 @@ const SPAWN_INPUT: Readonly<Record<string, unknown>> = z.toJSONSchema(
       'Execution target for the new session, one of the target ids in atc_spawn_options_get. Omit it to run on the default target (spawnDefaults.target). An unknown or unavailable target is refused; atc never runs the session on another target instead.',
     ),
     workspace: SPAWN_SCHEMA.shape.workspace.describe(
-      "Where the session's working directory comes from. Omit it to run the session in cwd as it stands. With it, atc materializes a clean checkout into cwd on the target, which must not exist yet, or for a git source without cwd into a directory atc picks: {kind:'path', path, allowDirty?} checks out the pushed HEAD of a git checkout on the atc host, leaving its uncommitted and untracked changes behind with a warning, or refusing them when allowDirty is 'refuse'; {kind:'git', url, ref or sha, credentialRef?} checks out a branch, tag, or full commit of a repository, with credentialRef {kind:'env', name} naming the atc daemon's environment variable that holds its token; the daemon's config must allow that name for the URL's https or http host, and refuses any other credentialRef with bad_args before it runs git. A directory outside git runs in place only on a target on the atc host itself (provider local-pty), with cwd equal to its path. Submodules and Git LFS are refused, and so is a URL that carries a credential.",
+      "Where the session's working directory comes from. Omit it to run the session in cwd as it stands. With it, atc materializes a clean checkout into cwd on the target, which must not exist yet, or for a git source without cwd into a directory atc picks: {kind:'path', path, allowDirty?} checks out the pushed HEAD of a git checkout on the atc host, leaving its uncommitted and untracked changes behind with a warning, or refusing them when allowDirty is 'refuse', and a remote client gets unauthorized for it on a target that runs the agent on another machine; {kind:'git', url, ref or sha, credentialRef?} checks out a branch, tag, or full commit of a repository, with credentialRef {kind:'env', name} naming the atc daemon's environment variable that holds its token; the daemon's config must allow that name for the URL's https or http host, and refuses any other credentialRef with bad_args before it runs git. A directory outside git runs in place only on a target on the atc host itself (provider local-pty), with cwd equal to its path. Submodules and Git LFS are refused, and so is a URL that carries a credential.",
     ),
     trustClonedWorkspace: SPAWN_SCHEMA.shape.trustClonedWorkspace.describe(
       "Trust the exact verified clone for this launch. An explicit true or false overrides the configured target trustClonedWorkspace default; omitting both keeps trust off. Requires a workspace source and either stock Claude on the local target, which adds trust for the clone root alone to the user's Claude config, or, on a target that signs sessions in through a broker (brokerAuth true in atc_spawn_options_get), an agent signed in through the broker whose isolated guest config takes trust, such as a brokered Claude gateway or stock Claude; other launches are refused, and the refusal lists the ones that work. Accepts repository configuration and helpers without changing tool permission mode. Existing guest config is preserved.",
@@ -50,6 +54,21 @@ const SPAWN_INPUT: Readonly<Record<string, unknown>> = z.toJSONSchema(
       ),
     atcAccess: SPAWN_SCHEMA.shape.atcAccess.describe(
       "Give the new session atc tools of its own, which reach only the session itself, its sub-sessions and the sessions they spawn, plus its parent for messages alone. Each scope opens the tools of that scope: read lists and reads those sessions, their terminals, transcripts, notes and answers; message sends them messages, renames, pins, detaches and marks them read, and sends the parent messages; spawn starts sub-sessions, always on the new session's own target, and types into or answers menus in the sessions it reaches; kill stops or forgets its sub-sessions, never itself; transcript reads those sessions' full transcripts and exports their logs; widen adds worktrees and branches to the scopes of its sub-sessions and the sessions they spawn, never to its own. The new session's own spawns take no workspace, so it checks its work out itself. Omit it for a session with no atc tools. It takes a target that runs the agent on another machine and a Claude Code agent; any other spawn with it is refused with bad_args, since a session on the atc daemon's machine reaches atc as the daemon's owner. A session grants only scopes it holds: a spawn from a session with atc access that names a scope that session lacks is refused with unauthorized, and so is a sub-session that would share a host whose session lacks the scope. A remote client gets insufficient_scope for a scope its token lacks. The access stays across daemon restarts and while the session's host sleeps, and no call changes it while the session lives.",
+    ),
+    mode: SPAWN_SCHEMA.shape.mode.describe(
+      'pty, the default, runs the agent in a terminal. headless runs each prompt as one turn with no terminal: it requires prompt, which starts turn 1 as soon as the session exists, and is refused unless the agent and the target both take it (capabilities.headless of the agent and of the target in atc_spawn_options_get).',
+    ),
+    outputSchema: SPAWN_SCHEMA.shape.outputSchema.describe(
+      "The JSON Schema that each headless turn's structured output must match; the end of each turn holds the value as output. It takes only a JSON Schema draft-07 object: type 'object' at the top, no top-level anyOf or oneOf, and $schema, when set, naming draft-07. For example {type:'object', properties:{answer:{type:'number'}, reason:{type:'string'}}, required:['answer']}. Omit it for turns whose end holds the agent's reply only as text, in result, with output null. Refused without mode headless, and for an agent whose spawnOptions.outputSchema in atc_spawn_options_get is not available.",
+    ),
+    tools: SPAWN_SCHEMA.shape.tools.describe(
+      "The whole set of built-in tools the session may use, at most 128, in the agent CLI's own tool names, such as Read or Grep for Claude Code; each name has no comma and does not start with '-'. Omit it to keep the agent's own set. Refused for an agent whose spawnOptions.tools in atc_spawn_options_get is not available.",
+    ),
+    skills: SPAWN_SCHEMA.shape.skills.describe(
+      "Skill folders the session gets after its agent's own, at most 64, each holding a SKILL.md, an absolute path or one that starts with ~/ on the atc daemon's machine, without a .. segment, such as ['~/skills/review'] for the folder that holds ~/skills/review/SKILL.md. Omit it to keep the agent's own skills and add none. With the spawn scope, a remote client can name the same skill folders as the daemon's owner. A spawn that names skills is refused with unauthorized from inside a session that holds atc access. Refused for an agent whose spawnOptions.skills in atc_spawn_options_get is not available, and when a folder holds no SKILL.md.",
+    ),
+    permissionMode: AGENT_PERMISSION_MODES.optional().describe(
+      "The permission mode the session runs under, in place of the agent's own: default, acceptEdits, plan, auto or dontAsk. Omit it to keep the mode the agent is configured with (spawnOptions.permissionMode.default in atc_spawn_options_get); default names the agent CLI's own default mode, which replaces a configured one. A headless session has no terminal on which a person grants a permission, so pick a mode that allows the tools its turns need. This tool never takes bypassPermissions. Refused when the agent does not honour the mode; spawnOptions.permissionMode.values in atc_spawn_options_get lists the modes it honours.",
     ),
     idempotencyKey: IDEMPOTENCY_KEY_FIELD,
   }),
@@ -93,6 +112,11 @@ const SPAWN_OUTPUT: Readonly<Record<string, unknown>> = {
       items: { type: 'string' },
       description:
         'what the workspace left behind, such as uncommitted changes; absent when there is none, and on a retry with the same idempotencyKey',
+    },
+    turn: {
+      type: 'number',
+      description:
+        'on a headless spawn, the number of the turn its prompt started, 1; read its end in atc_session_get or in its turn.ended event in atc_events_read; absent on a terminal spawn',
     },
   },
 };

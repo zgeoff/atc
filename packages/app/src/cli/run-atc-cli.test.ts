@@ -12,7 +12,6 @@ function setupTest() {
       runPasskeys: mock(() => Promise.resolve()),
       runSession: mock(() => Promise.resolve()),
       runGrants: mock(() => Promise.resolve()),
-      runConfigMigrate: mock(() => Promise.resolve()),
       runDaemon: mock(() => Promise.resolve()),
       runDaemonID: mock(() => Promise.resolve()),
       runDaemonRestart: mock(() => Promise.resolve()),
@@ -139,12 +138,6 @@ test.each([
   { args: ['grants'], run: 'runGrants', with: [null] },
   { args: ['grants', '--revoke', 'grant-1'], run: 'runGrants', with: ['grant-1'] },
   { args: ['grants', '--revoke=-a_b'], run: 'runGrants', with: ['-a_b'] },
-  { args: ['config', 'migrate'], run: 'runConfigMigrate', with: [null, false] },
-  {
-    args: ['config', 'migrate', '--write', '--file', 'old.json'],
-    run: 'runConfigMigrate',
-    with: ['old.json', true],
-  },
   { args: ['daemon'], run: 'runDaemon', with: [null, null] },
   {
     args: ['daemon', '--listen', '127.0.0.1:7000', '--token-file', 'tokens'],
@@ -398,18 +391,15 @@ test('it lists the commands it has when the command line names one it does not',
   expect(ctx.io.printError).toHaveBeenCalledExactlyOnceWith('Command not found: rename');
 });
 
-test.each([{ args: ['session'] }, { args: ['config'] }])(
-  'it prints the usage and exits 1 on $args, which names no command',
-  async (row) => {
-    const ctx = setupTest();
+test('it prints the usage and exits 1 on session, which names no command', async () => {
+  const ctx = setupTest();
 
-    await runATCCLI(row.args, ctx.io);
+  await runATCCLI(['session'], ctx.io);
 
-    expect(ctx.io.print).toHaveBeenCalledExactlyOnceWith(expect.toInclude('USAGE:'));
-    expect(ctx.io.printError).toHaveBeenCalledExactlyOnceWith('No command specified.');
-    expect(ctx.io.exit).toHaveBeenCalledExactlyOnceWith(1);
-  },
-);
+  expect(ctx.io.print).toHaveBeenCalledExactlyOnceWith(expect.toInclude('USAGE:'));
+  expect(ctx.io.printError).toHaveBeenCalledExactlyOnceWith('No command specified.');
+  expect(ctx.io.exit).toHaveBeenCalledExactlyOnceWith(1);
+});
 
 test('it prints the usage of the command --help follows and exits 0', async () => {
   const ctx = setupTest();

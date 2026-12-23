@@ -13,7 +13,6 @@ import type { Clock } from '@zgeoff/std';
 import type { ExecutionTarget } from './fleet/build-execution-targets';
 import type { RestoreSettled } from './fleet/restore-fleet';
 import type { MenuTiming } from './sessions/menu-terminal';
-import type { SettleScheduler } from './sessions/run-eject-handoff';
 import type { ListenOptions } from './transport/listen-options';
 
 export interface DaemonOptions {
@@ -54,9 +53,7 @@ export interface DaemonOptions {
 
   readonly queueBytes?: number;
 
-  readonly ejectSettleMs?: number;
-
-  readonly scheduleEjectSettle?: SettleScheduler;
+  readonly ejectExitWaitMs?: number;
 
   readonly failedSpawnExitWaitMs?: number;
 

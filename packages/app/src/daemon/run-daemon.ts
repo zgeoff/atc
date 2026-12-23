@@ -54,7 +54,7 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
 
   const hostServices = await invocation.loadHostServices();
 
-  const config = loadShippedConfig();
+  const config = loadShippedConfig(configFile, { writeMigration: true });
 
   const plugins = await loadExecutionPlugins(config.targets);
 
@@ -155,7 +155,7 @@ export async function runDaemon(invocation: DaemonInvocation): Promise<void> {
     runConfigReload({
       handle,
       probeConfigFile: () => existsSync(configFile),
-      loadConfig: () => loadShippedConfig(),
+      loadConfig: () => loadShippedConfig(configFile, { writeMigration: true }),
       buildAdapters: (reloaded) => buildAgentAdapters(reloaded, hostServices),
       writeLine: (line) => {
         console.error(line);

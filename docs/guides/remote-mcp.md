@@ -85,6 +85,9 @@ For same-machine testing, start the server with `--public-url http://localhost:8
    named principals can use the built-in local target over the Unix socket. If you set `principals`,
    only listed Unix socket principals can access targets. Add an entry for every TCP principal.
 
+   Grant targets only to clients you trust. A client that may start sessions can use any skill that
+   atc can read on the daemon host.
+
 2. Restart the daemon to apply the grants. If you can't see a session through the connector or get
    `target_forbidden` when spawning one, check its
    [target grants](../architecture/access/request-authority.md#daemon-connection-and-target-grants)

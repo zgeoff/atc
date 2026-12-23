@@ -1,12 +1,15 @@
 import type { SessionID, TurnEnd } from '@atcx/contract';
+import { AtcError } from '@atcx/contract/light';
+import { toSettledResult } from '@zgeoff/std';
+import { match } from 'ts-pattern';
 import type { TargetAccess } from '../auth/build-target-access-from-grants';
 import { isTreeInReach } from '../auth/is-tree-in-reach';
 import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
+import type { SessionTurns } from './create-session-turns';
 import { hasResumableTranscript } from './has-resumable-transcript';
 import { requireSessionPluginDirs } from './require-session-plugin-dirs';
 import { runEjectHandoff } from './run-eject-handoff';
-import type { SettleScheduler } from './run-eject-handoff';
 
 interface SessionHandoffDeps {
   readonly manager: Pick<
@@ -19,16 +22,17 @@ interface SessionHandoffDeps {
     | 'requireAgentTarget'
     | 'yankHeadless'
     | 'adoptTerminal'
+    | 'updateSurfaceState'
+    | 'background'
   >;
   readonly findRuntime: (sessionID: SessionID) => SessionRuntime | undefined;
 
-  readonly ejectSettleMs: number;
-  readonly scheduleEjectSettle: SettleScheduler;
+  readonly ejectExitWaitMs: number;
 
-  readonly queueTurn: (sessionID: SessionID, prompt: string) => void;
-
-  // Ends the terminal's running turn, since the ejected terminal reports no exit of its own.
-  readonly endOpenTurns: (sessionID: SessionID, end: TurnEnd) => void;
+  readonly turns: Pick<
+    SessionTurns,
+    'reserveTurn' | 'endQueuedTurn' | 'endOpenTurns' | 'runQueuedTurns'
+  >;
 
   readonly scheduleResize: (sessionID: SessionID) => void;
 }
@@ -47,6 +51,8 @@ export interface SessionHandoff {
   ) => Promise<'ok' | 'missing' | 'no_transcript'>;
 }
 
+type FailedEnd = Extract<TurnEnd, { readonly kind: 'failed' }>;
+
 const EJECTED_END: TurnEnd = {
   kind: 'failed',
   reason: 'stopped',
@@ -54,13 +60,25 @@ const EJECTED_END: TurnEnd = {
   usage: null,
 };
 
+const UNRESUMED_END: FailedEnd = {
+  kind: 'failed',
+  reason: 'process_lost',
+  detail: 'the terminal process did not exit, so the session was not resumed',
+  usage: null,
+};
+
+const UNSTORED_END: FailedEnd = {
+  kind: 'failed',
+  reason: 'process_lost',
+  detail: 'the eject could not store its turn, so the session was not resumed',
+  usage: null,
+};
+
 export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
   const manager = deps.manager;
   const findRuntime = deps.findRuntime;
-  const ejectSettleMs = deps.ejectSettleMs;
-  const scheduleEjectSettle = deps.scheduleEjectSettle;
-  const queueTurn = deps.queueTurn;
-  const endOpenTurns = deps.endOpenTurns;
+  const ejectExitWaitMs = deps.ejectExitWaitMs;
+  const turns = deps.turns;
   const scheduleResize = deps.scheduleResize;
 
   return {
@@ -86,13 +104,14 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
 
       requireSessionPluginDirs(manager, session, adapter);
 
+      const terminal = session.pty;
       const yanked = manager.yankHeadless(id);
 
-      if (yanked === null) {
+      if (yanked === null || terminal === null) {
         return 'missing';
       }
 
-      endOpenTurns(id, EJECTED_END);
+      turns.endOpenTurns(id, EJECTED_END);
 
       const runtime = findRuntime(id);
 
@@ -100,13 +119,78 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
         return 'missing';
       }
 
+      // The handoff turn takes its queue place at the eject, so no turn submitted later starts
+      // ahead of it.
+      const writeHandoffTurn = turns.reserveTurn(id, prompt);
+
+      // Every queued turn would resume the agent session, so none outlives a handoff that fails.
+      // The turns leave the queue at once, so none starts. Only a stop stores the handoff turn,
+      // before its end, since a failed handoff never ran its prompt.
+      const endQueuedTurns = (end: TurnEnd, isHandoffStored: boolean): void => {
+        const ended = runtime.queuedTurns.splice(0);
+
+        manager.background.run(`turn event=unended session=${id}`, async () => {
+          if (isHandoffStored) {
+            await toSettledResult(writeHandoffTurn(null));
+          }
+
+          for (const queued of ended) {
+            turns.endQueuedTurn(id, queued.number, end);
+          }
+        });
+      };
+
+      const failHandoff = (end: FailedEnd): void => {
+        endQueuedTurns(end, false);
+
+        manager.updateSurfaceState(id, 'error', `eject failed: ${end.detail}`);
+      };
+
       runEjectHandoff({
-        sessionID: id,
-        prompt,
-        settleMs: ejectSettleMs,
-        scheduleSettle: scheduleEjectSettle,
+        terminal,
+        exitWaitMs: ejectExitWaitMs,
         runtime,
-        queueTurn,
+        onExited: () => {
+          manager.background.run(`turn event=unqueued session=${id}`, async () => {
+            const written = await toSettledResult(writeHandoffTurn(null));
+
+            match(written)
+              .with({ status: 'rejected' }, (rejected) => {
+                failHandoff(UNSTORED_END);
+                throw rejected.reason;
+              })
+              .with({ status: 'fulfilled' }, () => {})
+              .exhaustive();
+          });
+        },
+        onAlive: () => {
+          failHandoff(UNRESUMED_END);
+        },
+
+        // The handoff turn is still queued when the cancel comes, and a removed session keeps no
+        // turn.
+        onCancelled: () => {
+          endQueuedTurns(
+            EJECTED_END,
+            manager.sessions.some((x) => x.id === id),
+          );
+        },
+
+        // A stopped session keeps its own state, so only the turns submitted after the stop learn
+        // that the terminal never exited.
+        onReleased: (outcome) => {
+          match(outcome)
+            .with('exited', () => {
+              turns.runQueuedTurns(id);
+            })
+            .with('alive', () => {
+              endQueuedTurns(UNRESUMED_END, false);
+            })
+            .exhaustive();
+        },
+        onLateExit: () => {
+          turns.runQueuedTurns(id);
+        },
       });
 
       return 'ok';
@@ -125,9 +209,24 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
         requireSessionPluginDirs(manager, listed, manager.findAdapter(listed.agent));
       }
 
-      // The terminal resumes the agent session that the turn's process holds, so it waits for
-      // that process to exit.
-      await findRuntime(id)?.stopHeadlessRun('end');
+      const runtime = findRuntime(id);
+
+      // The terminal resumes the agent session that an ejected terminal's process or a turn's
+      // process holds, so it waits for that process to exit. An eject's handoff turn would run
+      // after the terminal, so it goes.
+      runtime?.cancelEject?.();
+
+      await runtime?.ejectedTerminalExit;
+
+      // A process that outlived its forced kill keeps the guard until it exits.
+      if (runtime !== undefined && runtime.ejectedTerminalExit !== null) {
+        throw new AtcError(
+          'target_unavailable',
+          `the ejected terminal of session ${id} is still running after a forced kill, so no terminal starts beside it; adopt the session again once that process has exited or been stopped on its host`,
+        );
+      }
+
+      await runtime?.stopHeadlessRun('end');
 
       const adopted = await manager.adoptTerminal(id, cols, rows, {
         canProceed: () => access === null || isTreeInReach(manager.sessions, id, access),

@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CACHED_EFFECT_REF_MARK } from '@atc/core';
+import { getRecord } from '@atc/core/test-utils/get-record';
 import { readJSONRecord } from '@atc/core/test-utils/read-json-record';
 import { buildStubHeadlessTurns } from '@atc/daemon/test-utils/build-stub-headless-turns';
 import { createFleetRouter } from '@atc/fleet-api';
@@ -17,15 +18,18 @@ import { readEventStream } from '@atc/mcp/test-utils/read-event-stream';
 import { readSecurityEvent } from '@atc/mcp/test-utils/read-security-event';
 import { runMCPTokenGrant } from '@atc/mcp/test-utils/run-mcp-token-grant';
 import { runPasskeyEnrollment } from '@atc/mcp/test-utils/run-passkey-enrollment';
+import { sendMCPRequest } from '@atc/mcp/test-utils/send-mcp-request';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
 import { createDaemonClient } from '@atc/protocol/client';
+import { startStubLegacyDaemon } from '@atc/protocol/test-utils/start-stub-legacy-daemon';
 import { connectGateway } from '@atcx/client/gateway';
 import { FLEET_CONTRACT, GRANT_SCOPES } from '@atcx/contract';
 import { AtcError, CONTRACT_MAJOR, CONTRACT_VERSION } from '@atcx/contract/light';
 import { buildStubAuthenticator } from '@zgeoff/mcp-auth/testing';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
+import invariant from 'tiny-invariant';
 import { openTestAuthAdmin } from './test-utils/open-test-auth-admin';
 import { startTestDaemon } from './test-utils/start-test-daemon';
 
@@ -87,8 +91,39 @@ async function setupTest() {
     token: daemonToken,
   });
 
+  // A daemon on the current contract that predates headless sessions, so it lacks session.headless.
+  const older = startStubLegacyDaemon(
+    { hostname: '127.0.0.1', port: 0 },
+    {
+      replies: {
+        'daemon.hello': {
+          daemon: `atc/${CONTRACT_VERSION}+lq2x9a`,
+          daemonID: 'd-older',
+          features: ['events.read.from-start', 'daemon.hello.viewer'],
+        },
+        'session.get': { session: {} },
+      },
+    },
+  );
+
+  invariant(older.port !== null, 'the older stub daemon bound no TCP port');
+
+  const olderDaemon = buildMockRegistryDaemon({
+    name: 'older',
+    address: { host: '127.0.0.1', port: older.port },
+    daemonID: 'd-older',
+    incarnation: 'd-older',
+    token: daemonToken,
+  });
+
   const gateway = openGatewayCaller({
-    registry: { daemons: new Map([['cloud', cloudDaemon]]), defaultDaemon: 'cloud' },
+    registry: {
+      daemons: new Map([
+        ['cloud', cloudDaemon],
+        ['older', olderDaemon],
+      ]),
+      defaultDaemon: 'cloud',
+    },
     build: 'atc-gateway/test',
     openChannel: (address) => createDaemonClient({ hostname: address.host, port: address.port }),
     bindings,
@@ -194,6 +229,7 @@ async function setupTest() {
     failures,
     store,
     headless,
+    older,
     cloudID: String(hello['daemonID']),
     call: (procedure: string, input: unknown, headers: Record<string, string>) =>
       fetch(`${server.url}/rpc/${procedure}`, {
@@ -231,6 +267,13 @@ test('it answers daemons.list with the gateway build and contract and each daemo
         build: expect.toBeString(),
         daemonID: ctx.cloudID,
         features: expect.toBeArray(),
+      },
+      {
+        name: 'older',
+        state: 'up',
+        build: `atc/${CONTRACT_VERSION}+lq2x9a`,
+        daemonID: 'd-older',
+        features: ['events.read.from-start', 'daemon.hello.viewer'],
       },
     ],
   });
@@ -433,6 +476,106 @@ test('it spawns a headless session for a gateway client, which follows its turn 
         end: expect.objectContaining({ kind: 'result', result: 'the diff looks right' }),
       }),
     ],
+  });
+});
+
+test("it spawns a headless session as turn 1 through the gateway's MCP route and hands the agent its outputSchema", async () => {
+  const ctx = await setupTest();
+
+  const spawned = await sendMCPRequest(ctx.url, ctx.staticToken, 'tools/call', {
+    name: 'atc_session_spawn',
+    arguments: {
+      cwd: ctx.directory,
+      prompt: 'What is two plus two?',
+      mode: 'headless',
+      outputSchema: {
+        type: 'object',
+        properties: { answer: { type: 'number' } },
+        required: ['answer'],
+      },
+    },
+  });
+
+  const run = await ctx.headless.waitForTurn(0);
+
+  expect({
+    turn: getRecord(spawned, 'structuredContent')['turn'],
+    outputSchema: run.request.outputSchema,
+  }).toStrictEqual({
+    turn: 1,
+    outputSchema: {
+      type: 'object',
+      properties: { answer: { type: 'number' } },
+      required: ['answer'],
+    },
+  });
+});
+
+test("it reads the structured output of a headless session's ended first turn through the gateway's MCP route", async () => {
+  const ctx = await setupTest();
+
+  const spawned = await sendMCPRequest(ctx.url, ctx.staticToken, 'tools/call', {
+    name: 'atc_session_spawn',
+    arguments: {
+      cwd: ctx.directory,
+      prompt: 'What is two plus two?',
+      mode: 'headless',
+      outputSchema: {
+        type: 'object',
+        properties: { answer: { type: 'number' } },
+        required: ['answer'],
+      },
+    },
+  });
+
+  const run = await ctx.headless.waitForTurn(0);
+
+  run.writeReading({
+    kind: 'end',
+    end: { kind: 'result', result: '4', output: { answer: 4 }, usage: buildMockTurnUsage() },
+  });
+
+  run.exit(0);
+
+  const session = getRecord(spawned, 'structuredContent')['id'];
+
+  const got = await waitFor(async () => {
+    const read = await sendMCPRequest(ctx.url, ctx.staticToken, 'tools/call', {
+      name: 'atc_session_get',
+      arguments: { session },
+    });
+
+    expect(read).toMatchObject({ structuredContent: { turn: { state: 'ended' } } });
+
+    return read;
+  });
+
+  expect(getRecord(got, 'structuredContent')['turn']).toStrictEqual({
+    number: 1,
+    state: 'ended',
+    end: expect.objectContaining({ kind: 'result', output: { answer: 4 } }),
+  });
+});
+
+test("it refuses a read of a given turn on a daemon without headless sessions as feature_missing through the gateway's MCP route, and sends the daemon nothing", async () => {
+  const ctx = await setupTest();
+
+  const read = await sendMCPRequest(ctx.url, ctx.staticToken, 'tools/call', {
+    name: 'atc_session_get',
+    arguments: { session: 'older.d-older.s-old', turn: 1 },
+  });
+
+  expect({
+    read,
+    sent: ctx.older.requests
+      .map((request) => request.method)
+      .filter((method) => method !== 'daemon.hello'),
+  }).toStrictEqual({
+    read: expect.objectContaining({
+      isError: true,
+      structuredContent: { code: 'feature_missing' },
+    }),
+    sent: [],
   });
 });
 

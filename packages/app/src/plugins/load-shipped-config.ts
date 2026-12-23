@@ -5,10 +5,14 @@ import { SHIPPED_HARNESS_PLUGINS } from './shipped-harness-plugins';
 
 export function loadShippedConfig(
   file?: string,
-  paths: { readonly home?: string; readonly state?: string } = {},
+  options: {
+    readonly home?: string;
+    readonly state?: string;
+    readonly writeMigration?: boolean;
+  } = {},
 ): Config {
   return loadConfig(SHIPPED_HARNESS_PLUGINS, file ?? configFile, {
-    ...paths,
+    ...options,
     legacyBrokerPlaceholders: SHIPPED_LEGACY_BROKER_PLACEHOLDERS,
   });
 }

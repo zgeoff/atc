@@ -135,16 +135,36 @@ daemon returns `session_dead`. See [transcripts](transcripts.md).
 `session.eject` requires a terminal handle, headless support, the target's kill and headless
 capabilities, and usable plugin folders. The daemon clears the terminal handle and switches mode
 before killing the terminal, so a late exit callback cannot mark the headless session exited. The
-daemon settles the running terminal turn as `stopped` and responds without waiting to queue the
-handoff prompt. The daemon releases that prompt when it gets a session-end report or the wait times
-out. Callers making ordinary submits can use the headless queue as soon as the mode changes.
+daemon settles the running terminal turn as `stopped` and responds without waiting for the
+terminal's process to exit.
 
-`session.adopt` checks terminal support, target auth policy and plugin folders before stopping the
-headless run. When adoption initiates the stop, the daemon also settles prompts that arrive while
-the daemon still holds the stopped run, so the prompts cannot start when the daemon releases the
-run. If a stop is in progress, the daemon waits for it and keeps its original queue policy. Terminal
-setup can still fail after the stop, including if access changes while setup is pending. If launch
-succeeds, the agent resumes the conversation in a terminal under the same atc session ID.
+The handoff prompt takes the first place in the headless queue at once, and the daemon stores it
+only once the terminal's process has exited, because resuming the conversation while the old process
+still runs corrupts the handoff. Until then no turn starts, so a prompt submitted during the wait
+queues behind the handoff prompt. A session-end report doesn't release the prompt, since the agent
+sends it before its process exits.
+
+- When the process hasn't exited after the exit wait, the daemon force-kills it and waits again.
+- When it still hasn't exited, the daemon ends every queued turn as failed, stores no handoff
+  prompt, and sets the session to `error` with a message that the handoff failed because the old
+  process didn't exit. A prompt submitted later queues and starts only once that process exits.
+- When the store can't write the handoff prompt, the daemon ends every queued turn as failed and
+  sets the session to `error` with that reason.
+- A stop during the wait ends every queued turn as `stopped`, and the daemon stores the handoff
+  prompt with that end. A removal ends them and stores nothing.
+- A prompt submitted after a stop still waits for the old process to exit. When the forced kill
+  fails, the prompts queued by then end as failed, and later ones wait for the exit.
+
+`session.adopt` of a session whose eject still waits ends the handoff prompt as `stopped`, then
+waits for the old terminal's process to exit. While that process outlives its forced kill, each
+adopt fails with `target_unavailable`, so no terminal resumes the conversation beside it. Once the
+process exits or is stopped on its host, the next adopt goes ahead. `session.adopt` checks terminal
+support, target auth policy and plugin folders before stopping the headless run. When adoption
+initiates the stop, the daemon also settles prompts that arrive while the daemon still holds the
+stopped run, so the prompts cannot start when the daemon releases the run. If a stop is in progress,
+the daemon waits for it and keeps its original queue policy. Terminal setup can still fail after the
+stop, including if access changes while setup is pending. If launch succeeds, the agent resumes the
+conversation in a terminal under the same atc session ID.
 
 ## Stored ends
 

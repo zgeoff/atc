@@ -45,7 +45,7 @@ bun verify action spawn-headless-session --name wv-headless --prompt 'check the 
 bun verify db query "select session_id, number, state, turn_end from turns"
 ```
 
-With the spawn's `data.id` as `session`, read the turn with
+With the `spawn-headless-session` action's `data.id` as `session`, read the turn with
 `bun verify mcp call atc_session_get --server atc --args '{"session":"<id>"}'`, which returns
 `result` and `turn`. Call `atc_events_read` with the same `--args`, which returns a `turn.ended`
 event per turn. Submit the next turn with `atc_terminal_type` and a `text`.
@@ -64,6 +64,7 @@ open the list in the TUI, send `H` with `terminal type`, type the instruction at
   until you set it back with `--turn result`.
 - `atc events` prints no `turn.ended`; read turn ends with `atc_events_read` or the `turns` table.
 - `atc_terminal_read` refuses a headless session with `session_dead`, since it has no screen.
-- An eject's handoff turn starts about 4 s after `enter`, because the terminal stand-in reports no
-  session end and the daemon waits that long for one.
+- An eject's handoff turn starts only once the terminal's process has exited. The stand-in exits on
+  the kill, so the turn starts about a second after `enter`, and a turn submitted during that wait
+  can't be reached here.
 - After an eject, the session list stays open: `ctrl+space` closes it, so send `P` straight away.

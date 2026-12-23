@@ -141,7 +141,6 @@ test('it spawns a session on the target the spawn names and records it in the fl
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
-      ejectSettleMs: 0,
       ...buildTargetOptionsFromConfig(
         {
           targets: { local: { provider: 'local-pty' }, box: { provider: 'local-pty', size: 2 } },
@@ -188,7 +187,6 @@ test('it spawns a session without a target on the local target when the config s
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
-      ejectSettleMs: 0,
       ...buildTargetOptionsFromConfig({}, ctx.providers),
     }),
   });
@@ -210,7 +208,6 @@ test('it refuses a spawn to a target this daemon has no provider for with target
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
-      ejectSettleMs: 0,
       ...buildTargetOptionsFromConfig(
         {
           targets: { local: { provider: 'local-pty' }, box: { provider: 'remote-vm' } },
@@ -242,7 +239,6 @@ test('it refuses a spawn to the local target when the targets map leaves it out'
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
-      ejectSettleMs: 0,
       ...buildTargetOptionsFromConfig(
         { targets: { box: { provider: 'local-pty' } } },
         ctx.providers,
@@ -267,7 +263,6 @@ test('it refuses a spawn without a target, and starts no terminal, for a malform
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
-      ejectSettleMs: 0,
       ...buildTargetOptionsFromConfig({ targets: ['local'] }, ctx.providers),
     }),
   });
@@ -291,7 +286,6 @@ test('it refuses a spawn to local, and starts no terminal, for a malformed targe
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
-      ejectSettleMs: 0,
       ...buildTargetOptionsFromConfig({ targets: 'local' }, ctx.providers),
     }),
   });
@@ -316,7 +310,6 @@ test('it refuses a spawn to a malformed target entry', async () => {
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
-      ejectSettleMs: 0,
       ...buildTargetOptionsFromConfig(
         {
           targets: { local: { provider: 'local-pty' }, box: { image: 'dev' } },
@@ -346,7 +339,6 @@ test('it spawns on a well-formed target beside a malformed target entry', async 
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
-      ejectSettleMs: 0,
       ...buildTargetOptionsFromConfig(
         {
           targets: { local: { provider: 'local-pty' }, box: { image: 'dev' } },
@@ -373,7 +365,6 @@ test('it refuses a spawn without a target, and starts no terminal, for an unknow
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
-      ejectSettleMs: 0,
       ...buildTargetOptionsFromConfig(
         {
           targets: { local: { provider: 'local-pty' } },
@@ -401,7 +392,6 @@ test('it lists each target and each config error', async () => {
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
-      ejectSettleMs: 0,
       ...buildTargetOptionsFromConfig(
         {
           targets: { local: { provider: 'local-pty' }, box: { provider: 'remote-vm' }, bad: 3 },
@@ -524,7 +514,6 @@ test.each([
 
         return {
           adapter: ctx.adapter,
-          ejectSettleMs: 0,
           ...buildTargetOptionsFromConfig({ targets }, ctx.providers),
         };
       },
@@ -563,7 +552,6 @@ test('it refuses input to a restored headless session on local once the targets 
 
       return {
         adapter: ctx.adapter,
-        ejectSettleMs: 0,
         ...buildTargetOptionsFromConfig(
           { targets: { box: { provider: 'local-pty' } } },
           ctx.providers,
@@ -622,7 +610,6 @@ test('it refuses input to a restored headless session whose provider runs no hea
 
       return {
         adapter: ctx.adapter,
-        ejectSettleMs: 0,
         ...buildTargetOptionsFromConfig(
           {
             targets: { local: { provider: 'local-pty' }, box: { provider: 'no-headless' } },
@@ -668,7 +655,6 @@ test('it refuses input to a killed headless session on a working target, without
 
       return {
         adapter: ctx.adapter,
-        ejectSettleMs: 0,
         ...buildTargetOptionsFromConfig({}, ctx.providers),
       };
     },
@@ -690,7 +676,6 @@ test('it runs a local headless turn through a process once per request', async (
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
-      ejectSettleMs: 0,
       ...buildTargetOptionsFromConfig({}, ctx.providers),
     }),
   });
@@ -779,7 +764,6 @@ test.each([
       prefix: 'atc-daemon-targets-',
       options: () => ({
         adapter: ctx.adapter,
-        ejectSettleMs: 0,
         ...buildTargetOptionsFromConfig(
           {
             targets: { local: { provider: 'local-pty' }, box: { provider: 'local-pty' } },
@@ -821,7 +805,6 @@ test.each([
 
     await daemon.restart(() => ({
       adapter: ctx.adapter,
-      ejectSettleMs: 0,
       ...buildTargetOptionsFromConfig(
         { targets: { local: { provider: 'local-pty' }, box: changed } },
         providers,
@@ -866,7 +849,6 @@ test.each([
       prefix: 'atc-daemon-targets-',
       options: () => ({
         adapter: ctx.adapter,
-        ejectSettleMs: 0,
         ...buildTargetOptionsFromConfig(
           {
             targets: { local: { provider: 'local-pty' }, box: { provider: 'local-pty' } },
@@ -908,7 +890,6 @@ test.each([
 
     await daemon.restart(() => ({
       adapter: ctx.adapter,
-      ejectSettleMs: 0,
       ...buildTargetOptionsFromConfig(
         { targets: { local: { provider: 'local-pty' }, box: changed } },
         providers,
@@ -952,7 +933,6 @@ test.each([
       prefix: 'atc-daemon-targets-',
       options: () => ({
         adapter: ctx.adapter,
-        ejectSettleMs: 0,
         ...buildTargetOptionsFromConfig(
           {
             targets: { local: { provider: 'local-pty' }, box: { provider: 'local-pty' } },
@@ -994,7 +974,6 @@ test.each([
 
     await daemon.restart(() => ({
       adapter: ctx.adapter,
-      ejectSettleMs: 0,
       ...buildTargetOptionsFromConfig(
         { targets: { local: { provider: 'local-pty' }, box: changed } },
         providers,
@@ -1020,7 +999,6 @@ test('it revives a session on its target after a restart with the config unchang
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
-      ejectSettleMs: 0,
       ...buildTargetOptionsFromConfig(
         {
           targets: { local: { provider: 'local-pty' }, box: { provider: 'local-pty' } },
@@ -1046,7 +1024,6 @@ test('it revives a session on its target after a restart with the config unchang
 
   await daemon.restart(() => ({
     adapter: ctx.adapter,
-    ejectSettleMs: 0,
     ...buildTargetOptionsFromConfig(
       {
         targets: { local: { provider: 'local-pty' }, box: { provider: 'local-pty' } },
@@ -1070,7 +1047,6 @@ test('it spawns a new session on the default a restart changed', async () => {
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
-      ejectSettleMs: 0,
       ...buildTargetOptionsFromConfig(
         {
           targets: { local: { provider: 'local-pty' }, box: { provider: 'local-pty' } },
@@ -1096,7 +1072,6 @@ test('it spawns a new session on the default a restart changed', async () => {
 
   await daemon.restart(() => ({
     adapter: ctx.adapter,
-    ejectSettleMs: 0,
     ...buildTargetOptionsFromConfig(
       {
         targets: { local: { provider: 'local-pty' }, box: { provider: 'local-pty' } },
@@ -1125,7 +1100,6 @@ test('it keeps a restored session on its target after a restart changed the defa
     prefix: 'atc-daemon-targets-',
     options: () => ({
       adapter: ctx.adapter,
-      ejectSettleMs: 0,
       ...buildTargetOptionsFromConfig(
         {
           targets: { local: { provider: 'local-pty' }, box: { provider: 'local-pty' } },
@@ -1151,7 +1125,6 @@ test('it keeps a restored session on its target after a restart changed the defa
 
   await daemon.restart(() => ({
     adapter: ctx.adapter,
-    ejectSettleMs: 0,
     ...buildTargetOptionsFromConfig(
       {
         targets: { local: { provider: 'local-pty' }, box: { provider: 'local-pty' } },
@@ -1191,7 +1164,6 @@ test('it revives a restored session without a stored target on the implicit loca
 
       return {
         adapter: ctx.adapter,
-        ejectSettleMs: 0,
         ...buildTargetOptionsFromConfig({}, ctx.providers),
       };
     },

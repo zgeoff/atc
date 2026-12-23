@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { isRecord } from '@atc/core';
 import type { FleetClient } from '@atc/fleet-api';
 import { AtcError } from '@atcx/contract/light';
+import { toExactOptional } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { findCodedError } from '../errors/find-coded-error';
 import { parseIdempotencyKey } from './parse-idempotency-key';
@@ -41,38 +42,47 @@ export function runTool(
       const nested = args['detached'] !== true && ctx.callerSessionID !== null;
       const key = parseIdempotencyKey(args['idempotencyKey']);
 
-      const params = {
+      const params = toExactOptional({
         ...pickDaemon(client, args),
-        ...(args['cwd'] === undefined ? {} : { cwd: args['cwd'] }),
-        ...(typeof args['name'] === 'string' ? { name: args['name'] } : {}),
-        ...(typeof args['prompt'] === 'string' ? { prompt: args['prompt'] } : {}),
-        ...(rawAgent === undefined ? {} : { agent: rawAgent }),
-        ...(args['model'] === undefined ? {} : { model: args['model'] }),
-        ...(args['effort'] === undefined ? {} : { effort: args['effort'] }),
-        ...(args['pluginDirs'] === undefined ? {} : { pluginDirs: args['pluginDirs'] }),
+        cwd: args['cwd'],
+        name: typeof args['name'] === 'string' ? args['name'] : undefined,
+        prompt: typeof args['prompt'] === 'string' ? args['prompt'] : undefined,
+        agent: rawAgent,
+        model: args['model'],
+        effort: args['effort'],
+        pluginDirs: args['pluginDirs'],
         idempotencyKey: key ?? randomUUID(),
-        ...(args['target'] === undefined ? {} : { target: args['target'] }),
-        ...(args['workspace'] === undefined ? {} : { workspace: args['workspace'] }),
-        ...(args['trustClonedWorkspace'] === undefined
-          ? {}
-          : { trustClonedWorkspace: args['trustClonedWorkspace'] }),
-        ...(args['scope'] === undefined ? {} : { scope: args['scope'] }),
-        ...(args['atcAccess'] === undefined ? {} : { atcAccess: args['atcAccess'] }),
-      };
+        target: args['target'],
+        workspace: args['workspace'],
+        trustClonedWorkspace: args['trustClonedWorkspace'],
+        scope: args['scope'],
+        atcAccess: args['atcAccess'],
+        mode: args['mode'],
+        outputSchema: args['outputSchema'],
+        tools: args['tools'],
+        skills: args['skills'],
+        permissionMode: args['permissionMode'],
+      });
 
       const ok =
         nested && ctx.callerSessionID !== null
           ? await sendNestedSpawn(client, params, ctx.callerSessionID)
           : await client.session.spawn(params);
 
-      // The daemon puts warnings about changes a workspace left behind outside the session
-      // object in its spawn reply, so they are copied into the session the caller gets.
+      // The daemon puts the warnings and the turn outside the session object in its spawn reply,
+      // so they are copied into the session the caller gets; a terminal spawn keeps the result
+      // it had before headless spawns, without its turn.
       const warnings = ok['warnings'];
+      const turn = args['mode'] === 'headless' ? ok['turn'] : undefined;
 
       const session =
-        warnings === undefined || !isRecord(ok['session'])
+        (warnings === undefined && turn === undefined) || !isRecord(ok['session'])
           ? ok['session']
-          : { ...ok['session'], warnings };
+          : {
+              ...ok['session'],
+              ...(warnings === undefined ? {} : { warnings }),
+              ...(turn === undefined ? {} : { turn }),
+            };
 
       return buildObjectResult(session);
     })
@@ -213,7 +223,10 @@ export function runTool(
       return buildObjectResult(ok);
     })
     .with('atc_session_get', async () => {
-      const ok = await client.session.get({ session: args['session'] });
+      const ok = await client.session.get({
+        session: args['session'],
+        ...(typeof args['turn'] === 'number' ? { turn: args['turn'] } : {}),
+      });
 
       return buildObjectResult(ok);
     })

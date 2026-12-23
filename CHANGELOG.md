@@ -1,5 +1,32 @@
 # Changelog
 
+## [10.0.0-rc.6](https://github.com/zgeoff/atc/compare/@zgeoff/atc@10.0.0-rc.5...@zgeoff/atc@10.0.0-rc.6) (2026-12-23)
+
+### ⚠ BREAKING CHANGES
+
+- **config:** the published CONFIG_FILE_SCHEMA no longer holds the old dirs key.
+
+### Features
+
+- **config:** migrate old setting names automatically
+  ([#1694](https://github.com/zgeoff/atc/issues/1694))
+  ([2cdc81a](https://github.com/zgeoff/atc/commit/2cdc81a28139721fd2fe897ac86d12b0077dfb73))
+- **mcp:** let atc_session_get read a given turn
+  ([b672556](https://github.com/zgeoff/atc/commit/b672556d723985f53fb10888219274e5a3ce06de))
+- **mcp:** spawn headless sessions through the spawn tool
+  ([0412592](https://github.com/zgeoff/atc/commit/04125929054f352ffbe0cb0062eb44b56aa1c964))
+- **plugin-api:** load every skill of a folder from one path
+  ([#1689](https://github.com/zgeoff/atc/issues/1689))
+  ([030449d](https://github.com/zgeoff/atc/commit/030449d48ca5e7a1ee574aca0221376925ac074c))
+
+### Bug Fixes
+
+- **daemon:** let a client name skills on any granted target
+  ([#1700](https://github.com/zgeoff/atc/issues/1700))
+  ([55f530b](https://github.com/zgeoff/atc/commit/55f530b687293496e12ebe622c8e1e1183ecd074))
+- **daemon:** resume an ejected session once its terminal exits
+  ([e98d0c6](https://github.com/zgeoff/atc/commit/e98d0c653d5dd61d16cf1be08efb0acf4e42a7b6))
+
 ## [10.0.0-rc.5](https://github.com/zgeoff/atc/compare/@zgeoff/atc@10.0.0-rc.4...@zgeoff/atc@10.0.0-rc.5) (2026-12-23)
 
 ### ⚠ BREAKING CHANGES

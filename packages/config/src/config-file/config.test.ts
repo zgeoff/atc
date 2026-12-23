@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isRecord } from '@atc/core';
 import { createTempDir } from '@zgeoff/testing/fs';
+import invariant from 'tiny-invariant';
 import { buildStubHarnessPlugins } from '../test-utils/build-stub-harness-plugins';
 import { loadConfig, parseConfig, renderDefaultConfig } from './config';
 import type { Keymap } from './config';
@@ -66,8 +68,7 @@ test('#parseConfig leaves every target unusable, local included, and grants no p
     keymap: 'vim',
     keymapErrors: [],
     list: { grouping: 'flat' },
-    removedKeys: [],
-    deprecations: [],
+    migration: null,
   });
 });
 
@@ -135,8 +136,11 @@ test('#parseConfig falls back field by field when a field is wrong-typed instead
     keymap: 'vim',
     keymapErrors: [],
     list: { grouping: 'flat' },
-    removedKeys: [],
-    deprecations: ["config.json uses dirs; run 'atc config migrate' to move it into sources"],
+    migration: {
+      renames: [{ from: 'dirs', to: 'sources.dirs' }],
+      leftOut: [],
+      write: null,
+    },
   });
 });
 
@@ -170,94 +174,45 @@ test.each<[unknown, Keymap, string[]]>([
   });
 });
 
-test('#parseConfig leaves every target unusable and names the migrate command for a config that sets old agent keys', () => {
-  const config = parseConfig(
-    buildStubHarnessPlugins(),
-    {
-      claudeBin: '/opt/claude',
-      claudeArgs: ['--verbose'],
-      gateways: { zai: { baseURL: 'https://api.z.ai/api/anthropic' } },
-    },
-    '/c.json',
-  );
+test('#parseConfig reads the old agent keys as the agents they became and reports each rename', () => {
+  const config = parseConfig(buildStubHarnessPlugins(), {
+    claudeBin: '/opt/claude',
+    claudeArgs: ['--verbose'],
+    gateways: { tern: { baseURL: 'https://tern.example.com' } },
+  });
 
-  expect(config).toStrictEqual({
+  expect({
+    agents: config.agents.map((agent) => [agent.id, agent.bin, agent.args, agent.baseURL]),
+    agentErrors: config.agentErrors,
+    targetErrors: config.targetErrors,
+    migration: config.migration,
+  }).toStrictEqual({
     agents: [
-      {
-        id: 'claude',
-        kind: 'claude',
-        label: 'Claude',
-        mark: 'c',
-        bin: 'claude',
-        args: [],
-        env: {},
-      },
+      ['claude', '/opt/claude', ['--verbose'], undefined],
+      ['grok', 'grok', [], undefined],
+      ['codex', 'codex', [], undefined],
+      ['tern', '/opt/claude', ['--verbose'], 'https://tern.example.com'],
     ],
     agentErrors: [],
-    defaultAgent: 'claude',
-    sources: [
-      { id: 'dirs', kind: 'dirs', roots: [] },
-      { id: 'github', kind: 'github', owner: null, bin: 'gh' },
-      { id: 'git', kind: 'git' },
-    ],
-    sourceErrors: [],
-    workspaces: {
-      gitTransports: ['https', 'ssh'],
-      root: null,
-      targetRoots: new Map(),
-      cleanup: { enabled: true, check: 'unpushed' },
-      gitCredentials: new Map(),
+    targetErrors: [],
+    migration: {
+      renames: [
+        { from: 'claudeBin', to: 'agents.claude.bin' },
+        { from: 'claudeArgs', to: 'agents.claude.args' },
+        { from: 'gateways', to: 'agents' },
+      ],
+      leftOut: [],
+      write: null,
     },
-    authProfiles: new Map(),
-    authProfileErrors: [],
-    hooks: {},
-    leader: { code: 0, label: '^Space' },
-    targets: [],
-    defaultTarget: null,
-    targetErrors: [
-      {
-        scope: 'config',
-        problem: 'config_malformed',
-        path: '/c.json',
-        detail:
-          "config.json uses the old agent keys (claudeBin, claudeArgs, gateways); run 'atc config migrate' to move them into agents",
-      },
-    ],
-    principals: new Map(),
-    principalErrors: [],
-    workspaceErrors: [],
-    daemons: new Map(),
-    daemonErrors: [],
-    restoreFleetOnRestart: true,
-    animations: true,
-    keymap: 'vim',
-    keymapErrors: [],
-    list: { grouping: 'flat' },
-    removedKeys: [],
-    deprecations: [],
   });
 });
 
-test.each([
-  ['claudeBin', 'claude'],
-  ['claudeArgs', []],
-  ['claudeAuth', {}],
-  ['grokBin', 'grok'],
-  ['grokArgs', []],
-  ['codexBin', 'codex'],
-  ['codexArgs', []],
-  ['gateways', {}],
-])('#parseConfig refuses the old agent key %s, whatever its value', (key, value) => {
-  expect(
-    parseConfig(buildStubHarnessPlugins(), { [key]: value }, '/c.json').targetErrors,
-  ).toStrictEqual([
-    {
-      scope: 'config',
-      problem: 'config_malformed',
-      path: '/c.json',
-      detail: `config.json uses the old agent keys (${key}); run 'atc config migrate' to move them into agents`,
-    },
-  ]);
+test('#parseConfig names the field of a migrated gateway that agents refuses', () => {
+  const config = parseConfig(buildStubHarnessPlugins(), {
+    gateways: { tern: { baseURL: 'https://tern.example.com', label: 7 } },
+  });
+
+  expect(config.agentErrors).toStrictEqual(['agents.tern: label must be a non-empty string']);
 });
 
 test('#parseConfig collects the configured hooks map', () => {
@@ -281,14 +236,14 @@ test('#parseConfig loads exactly the sources a sources map holds, in its order, 
   expect({
     sources: config.sources,
     sourceErrors: config.sourceErrors,
-    deprecations: config.deprecations,
+    migration: config.migration,
   }).toStrictEqual({
     sources: [
       { id: 'dirs', kind: 'dirs', roots: ['/home/someone/code'] },
       { id: 'git', kind: 'git' },
     ],
     sourceErrors: [],
-    deprecations: [],
+    migration: null,
   });
 });
 
@@ -318,7 +273,7 @@ test('#parseConfig offers no source for an empty sources map', () => {
   });
 });
 
-test('#parseConfig builds the sources from the old keys as before, with a deprecation that names only the keys the file sets', () => {
+test('#parseConfig reads the old source keys as the sources they became, with what it left out', () => {
   const config = parseConfig(
     buildStubHarnessPlugins(),
     {
@@ -332,54 +287,21 @@ test('#parseConfig builds the sources from the old keys as before, with a deprec
   expect({
     sources: config.sources,
     sourceErrors: config.sourceErrors,
-    deprecations: config.deprecations,
+    migration: config.migration,
   }).toStrictEqual({
     sources: [
       { id: 'git', kind: 'git' },
       { id: 'dirs', kind: 'dirs', roots: ['/home/someone/projects', '/srv/work'] },
     ],
     sourceErrors: [],
-    deprecations: [
-      "config.json uses dirs and workspaces.sources; run 'atc config migrate' to move them into sources",
-    ],
-  });
-});
-
-test('#parseConfig gives a null source list from the old keys all three built-in sources, with the owner on the github entry', () => {
-  const config = parseConfig(buildStubHarnessPlugins(), {
-    workspaces: { githubOwner: 'acme-tools', sources: null },
-  });
-
-  expect({ sources: config.sources, deprecations: config.deprecations }).toStrictEqual({
-    sources: [
-      { id: 'dirs', kind: 'dirs', roots: [] },
-      { id: 'github', kind: 'github', owner: 'acme-tools', bin: 'gh' },
-      { id: 'git', kind: 'git' },
-    ],
-    deprecations: [
-      "config.json uses workspaces.githubOwner and workspaces.sources; run 'atc config migrate' to move them into sources",
-    ],
-  });
-});
-
-test('#parseConfig names one old key alone in the deprecation', () => {
-  const config = parseConfig(buildStubHarnessPlugins(), { dirs: { roots: [] } });
-
-  expect(config.deprecations).toStrictEqual([
-    "config.json uses dirs; run 'atc config migrate' to move it into sources",
-  ]);
-});
-
-test('#parseConfig leaves out an id the old source list holds that atc has no source for', () => {
-  const config = parseConfig(buildStubHarnessPlugins(), {
-    workspaces: { sources: ['forge', 'git'] },
-  });
-
-  expect({ sources: config.sources, sourceErrors: config.sourceErrors }).toStrictEqual({
-    sources: [{ id: 'git', kind: 'git' }],
-    sourceErrors: [
-      "workspaces.sources holds 'forge', which is not a source atc offers; it is left out",
-    ],
+    migration: {
+      renames: [
+        { from: 'dirs', to: 'sources.dirs' },
+        { from: 'workspaces.sources', to: 'sources' },
+      ],
+      leftOut: ['each value in dirs.roots that is not a non-empty string is left out'],
+      write: null,
+    },
   });
 });
 
@@ -389,9 +311,9 @@ test.each([
     'workspaces.githubOwner',
     { workspaces: { githubOwner: 'south-labs' }, sources: { github: { owner: 'north-labs' } } },
   ],
-  ['workspaces.sources', { sources: { git: {} }, workspaces: { sources: null }, dirs: {} }],
+  ['workspaces.sources', { sources: { git: {} }, workspaces: { sources: null } }],
 ])(
-  '#parseConfig leaves every target unusable for a file that sets sources, naming its first old key %s',
+  '#parseConfig leaves every target unusable for a file that sets sources, naming the old key %s',
   (key, raw) => {
     const config = parseConfig(buildStubHarnessPlugins(), raw, '/c.json');
 
@@ -402,7 +324,7 @@ test.each([
           scope: 'config',
           problem: 'config_malformed',
           path: '/c.json',
-          detail: `${key} cannot be set together with sources; move it into sources and remove it`,
+          detail: `config.json sets sources and also ${key}, an old name for settings that sources now holds; copy any value you still need into sources, then delete ${key}`,
         },
       ],
     });
@@ -477,8 +399,7 @@ test('#parseConfig reads the targets and default target a config sets', () => {
     keymap: 'vim',
     keymapErrors: [],
     list: { grouping: 'flat' },
-    removedKeys: [],
-    deprecations: [],
+    migration: null,
   });
 });
 
@@ -533,8 +454,7 @@ test('#parseConfig reads the principals a config sets', () => {
     keymap: 'vim',
     keymapErrors: [],
     list: { grouping: 'flat' },
-    removedKeys: [],
-    deprecations: [],
+    migration: null,
   });
 });
 
@@ -626,8 +546,7 @@ test('#parseConfig holds no targets and an error instead of throwing for a malfo
     keymap: 'vim',
     keymapErrors: [],
     list: { grouping: 'flat' },
-    removedKeys: [],
-    deprecations: [],
+    migration: null,
   });
 });
 
@@ -678,8 +597,7 @@ test('#parseConfig reads the config a first run writes back as the defaults, wit
     keymap: 'vim',
     keymapErrors: [],
     list: { grouping: 'flat' },
-    removedKeys: [],
-    deprecations: [],
+    migration: null,
   });
 });
 
@@ -732,8 +650,7 @@ test('#parseConfig gives a file with no agent keys at all the three built-in age
     keymap: 'vim',
     keymapErrors: [],
     list: { grouping: 'flat' },
-    removedKeys: [],
-    deprecations: [],
+    migration: null,
   });
 });
 
@@ -787,8 +704,7 @@ test('#parseConfig loads exactly the agents an agents map holds and records no o
     keymap: 'vim',
     keymapErrors: [],
     list: { grouping: 'flat' },
-    removedKeys: [],
-    deprecations: [],
+    migration: null,
   });
 });
 
@@ -835,8 +751,7 @@ test('#parseConfig keeps reporting claude as the default agent for an empty regi
     keymap: 'vim',
     keymapErrors: [],
     list: { grouping: 'flat' },
-    removedKeys: [],
-    deprecations: [],
+    migration: null,
   });
 });
 
@@ -877,8 +792,7 @@ test('#parseConfig leaves the registry empty with one error when agents is not a
     keymap: 'vim',
     keymapErrors: [],
     list: { grouping: 'flat' },
-    removedKeys: [],
-    deprecations: [],
+    migration: null,
   });
 });
 
@@ -924,7 +838,7 @@ test('#parseConfig refuses a config that sets agents beside an old agent key', (
         problem: 'config_malformed',
         path: '/c.json',
         detail:
-          "claudeArgs cannot be set together with agents; move them into agents or run 'atc config migrate'",
+          'config.json sets agents and also claudeArgs, an old name for settings that agents now holds; copy any value you still need into agents, then delete claudeArgs',
       },
     ],
     principals: new Map(),
@@ -937,27 +851,8 @@ test('#parseConfig refuses a config that sets agents beside an old agent key', (
     keymap: 'vim',
     keymapErrors: [],
     list: { grouping: 'flat' },
-    removedKeys: [],
-    deprecations: [],
+    migration: null,
   });
-});
-
-test('#parseConfig lists every old key a mixed config sets, in file order', () => {
-  const config = parseConfig(
-    buildStubHarnessPlugins(),
-    { gateways: {}, agents: {}, claudeBin: 'x', codexArgs: [] },
-    '/c.json',
-  );
-
-  expect(config.targetErrors).toStrictEqual([
-    {
-      scope: 'config',
-      problem: 'config_malformed',
-      path: '/c.json',
-      detail:
-        "gateways, claudeBin and codexArgs cannot be set together with agents; move them into agents or run 'atc config migrate'",
-    },
-  ]);
 });
 
 test('#parseConfig restores the fleet on restart by default', () => {
@@ -1009,8 +904,7 @@ test('#parseConfig restores the fleet on restart by default', () => {
     keymap: 'vim',
     keymapErrors: [],
     list: { grouping: 'flat' },
-    removedKeys: [],
-    deprecations: [],
+    migration: null,
   });
 });
 
@@ -1020,7 +914,7 @@ test('#parseConfig reads restoreFleetOnRestart set to false', () => {
   ).toBe(false);
 });
 
-test('#parseConfig loads a config that holds the old placeholder with one deprecation warning', () => {
+test('#parseConfig loads a config that holds the old placeholder and reports it once', () => {
   const config = parseConfig(
     buildStubHarnessPlugins(),
     {
@@ -1045,8 +939,8 @@ test('#parseConfig loads a config that holds the old placeholder with one deprec
     VAULT_SECRET: 'broker-placeholder',
   });
 
-  expect(config.deprecations).toStrictEqual([
-    'config.json holds the placeholder old-broker-placeholder, which atc reads as broker-placeholder; write broker-placeholder instead, since a later release stops reading the old value',
+  expect(config.migration?.renames).toStrictEqual([
+    { from: 'old-broker-placeholder', to: 'broker-placeholder' },
   ]);
 });
 
@@ -1072,12 +966,12 @@ test('#parseConfig reads each placeholder of the legacy list as the current plac
     VAULT_TOKEN: 'broker-placeholder',
   });
 
-  expect(config.deprecations).toStrictEqual([
-    'config.json holds the placeholder older-broker-placeholder, which atc reads as broker-placeholder; write broker-placeholder instead, since a later release stops reading the old value',
+  expect(config.migration?.renames).toStrictEqual([
+    { from: 'older-broker-placeholder', to: 'broker-placeholder' },
   ]);
 });
 
-test('#parseConfig keeps a secret name equal to the deprecated placeholder as written', () => {
+test('#parseConfig keeps a secret name equal to the old placeholder as written', () => {
   const config = parseConfig(
     buildStubHarnessPlugins(),
     {
@@ -1095,10 +989,10 @@ test('#parseConfig keeps a secret name equal to the deprecated placeholder as wr
     dependencies: [],
   });
 
-  expect(config.deprecations).toStrictEqual([]);
+  expect(config.migration).toBeNull();
 });
 
-test('#parseConfig records no deprecation for a config that holds the current placeholder', () => {
+test('#parseConfig reports no migration for a config that holds the current placeholder', () => {
   const config = parseConfig(buildStubHarnessPlugins(), {
     authProfiles: {
       vault: {
@@ -1115,7 +1009,7 @@ test('#parseConfig records no deprecation for a config that holds the current pl
     VAULT_TOKEN: 'broker-placeholder',
   });
 
-  expect(config.deprecations).toStrictEqual([]);
+  expect(config.migration).toBeNull();
 });
 
 test('#parseConfig loads a config that still sets resumeInterruptedTurns and reports the key without its value', () => {
@@ -1170,8 +1064,11 @@ test('#parseConfig loads a config that still sets resumeInterruptedTurns and rep
     keymap: 'vim',
     keymapErrors: [],
     list: { grouping: 'flat' },
-    removedKeys: ['resumeInterruptedTurns'],
-    deprecations: [],
+    migration: {
+      renames: [{ from: 'resumeInterruptedTurns', to: null }],
+      leftOut: [],
+      write: null,
+    },
   });
 });
 
@@ -1287,8 +1184,7 @@ test('#loadConfig returns the defaults when the file is missing', () => {
     keymap: 'vim',
     keymapErrors: [],
     list: { grouping: 'flat' },
-    removedKeys: [],
-    deprecations: [],
+    migration: null,
   });
 });
 
@@ -1350,8 +1246,7 @@ test('#loadConfig reads an existing file against the home it is given', () => {
     keymap: 'vim',
     keymapErrors: [],
     list: { grouping: 'flat' },
-    removedKeys: [],
-    deprecations: [],
+    migration: null,
   });
 });
 
@@ -1439,8 +1334,7 @@ test('#loadConfig leaves every target unusable when the file cannot be read', ()
     keymap: 'vim',
     keymapErrors: [],
     list: { grouping: 'flat' },
-    removedKeys: [],
-    deprecations: [],
+    migration: null,
   });
 });
 
@@ -1507,8 +1401,7 @@ test('#loadConfig leaves every target unusable when the file is not valid JSON',
     keymap: 'vim',
     keymapErrors: [],
     list: { grouping: 'flat' },
-    removedKeys: [],
-    deprecations: [],
+    migration: null,
   });
 });
 
@@ -1541,4 +1434,84 @@ test.each<{
   { name: 'flat when the file sets a wrong type', file: { list: 'place' }, expected: 'flat' },
 ])('#parseConfig reads the list grouping as $name', (row) => {
   expect(parseConfig(buildStubHarnessPlugins(), row.file).list.grouping).toBe(row.expected);
+});
+
+test('#loadConfig migrates a file in memory and leaves it as it was unless asked to write it', () => {
+  const ctx = setupTest();
+  const file = join(ctx.directory, 'config.json');
+
+  writeFileSync(file, '{"claudeBin":"/opt/claude"}');
+
+  const config = loadConfig(buildStubHarnessPlugins(), file, {
+    legacyBrokerPlaceholders: [],
+    state: join(ctx.directory, 'state'),
+  });
+
+  expect({
+    bin: config.agents[0]?.bin,
+    write: config.migration?.write,
+    text: readFileSync(file, 'utf8'),
+  }).toStrictEqual({ bin: '/opt/claude', write: null, text: '{"claudeBin":"/opt/claude"}' });
+});
+
+test('#loadConfig writes the migrated file with every key it did not move, one it does not know included', () => {
+  const ctx = setupTest();
+  const file = join(ctx.directory, 'config.json');
+
+  writeFileSync(
+    file,
+    JSON.stringify({
+      mcpHTTP: { port: 7000 },
+      dirs: { roots: ['~/code'] },
+      keymap: 'standard',
+      walrus: 1,
+    }),
+  );
+
+  const config = loadConfig(buildStubHarnessPlugins(), file, {
+    legacyBrokerPlaceholders: [],
+    state: join(ctx.directory, 'state'),
+    writeMigration: true,
+  });
+
+  const written: unknown = JSON.parse(readFileSync(file, 'utf8'));
+
+  invariant(isRecord(written), 'the config is not an object');
+
+  expect({
+    kind: config.migration?.write?.kind,
+    entries: Object.entries(written),
+  }).toStrictEqual({
+    kind: 'written',
+    entries: [
+      ['mcpHTTP', { port: 7000 }],
+      ['sources', { dirs: { roots: ['~/code'] }, github: {}, git: {} }],
+      ['keymap', 'standard'],
+      ['walrus', 1],
+    ],
+  });
+});
+
+test.each([
+  ['a current file', '{"agents":{"claude":{}}}'],
+  ['a file with an old and a new name', '{"agents":{},"claudeBin":"x"}'],
+  ['a file with no setting at all', '{}'],
+])('#loadConfig writes nothing for %s', (_label, text) => {
+  const ctx = setupTest();
+  const directory = join(ctx.directory, 'atc');
+  const file = join(directory, 'config.json');
+
+  mkdirSync(directory);
+  writeFileSync(file, text);
+
+  loadConfig(buildStubHarnessPlugins(), file, {
+    legacyBrokerPlaceholders: [],
+    state: join(ctx.directory, 'state'),
+    writeMigration: true,
+  });
+
+  expect({ text: readFileSync(file, 'utf8'), files: readdirSync(directory) }).toStrictEqual({
+    text,
+    files: ['config.json'],
+  });
 });

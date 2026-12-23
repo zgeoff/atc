@@ -7,7 +7,6 @@ import { buildOptionalString } from '../schema/build-optional-string';
 export const CONFIG_FILE_SCHEMA = z.object({
   agents: z.unknown().optional(),
   sources: z.unknown().optional(),
-  dirs: z.unknown().optional(),
   workspaces: z.unknown().optional(),
   authProfiles: z.unknown().optional(),
   hooks: z.unknown().optional(),

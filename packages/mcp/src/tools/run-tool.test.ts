@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { isRecord } from '@atc/core';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { getRecord } from '@atc/core/test-utils/get-record';
+import { buildStubHeadlessTurns } from '@atc/daemon/test-utils/build-stub-headless-turns';
 import { buildStubMemoryProvider } from '@atc/daemon/test-utils/build-stub-memory-provider';
 import { seedInterruptedKeyedSpawn } from '@atc/daemon/test-utils/seed-interrupted-keyed-spawn';
 import { startTestDaemon } from '@atc/daemon/test-utils/start-test-daemon';
@@ -11,13 +12,16 @@ import { createStubExecutionProvider } from '@atc/execution-local/test-utils/cre
 import { buildStubFleetCaller } from '@atc/fleet-api/test-utils/build-stub-fleet-caller';
 import { buildStubFleetClient } from '@atc/fleet-api/test-utils/build-stub-fleet-client';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
+import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
 import { createDaemonClient } from '@atc/protocol/client';
 import { buildMockSessionDescriptor } from '@atc/protocol/test-utils/build-mock-session-descriptor';
 import { spawnNamedSession } from '@atc/protocol/test-utils/spawn-named-session';
+import { startStubLegacyDaemon } from '@atc/protocol/test-utils/start-stub-legacy-daemon';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
+import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { createTestFleetClient } from '../test-utils/create-test-fleet-client';
 import { createTransportCaller } from './create-transport-caller';
@@ -41,10 +45,16 @@ async function setupTest() {
     capabilities: { suspend: true, destroy: true },
   });
 
+  const headless = buildStubHeadlessTurns();
+
   const daemon = await startTestDaemon({
     prefix: 'atc-run-tool-',
     options: (paths) => ({
-      adapter: buildMockAgentAdapter({ takesMessages: true, planSpawn }),
+      adapter: buildMockAgentAdapter({
+        takesMessages: true,
+        planSpawn,
+        headless: headless.headless,
+      }),
       gitTransports: ['file'],
       homeDir: join(paths.directory, 'home'),
       targets: [
@@ -53,7 +63,10 @@ async function setupTest() {
           kind: 'local-pty',
           options: {},
           identity: 'test:local',
-          provider: createStubExecutionProvider({ kind: 'local-pty' }),
+          provider: createStubExecutionProvider({
+            kind: 'local-pty',
+            startProcess: headless.startProcess,
+          }),
         },
         {
           id: 'box',
@@ -85,7 +98,7 @@ async function setupTest() {
 
   registerTestCleanup(() => caller.stop());
 
-  return { caller, planSpawn, stubProvider, daemon, directory: daemon.directory };
+  return { caller, planSpawn, stubProvider, headless, daemon, directory: daemon.directory };
 }
 
 test('it sends stopOnly on a stop, which the router adds and the tool leaves out', async () => {
@@ -394,6 +407,52 @@ test('it forwards an events session filter to the daemon', async () => {
       params: { waitMs: 1000, session: 's1', limit: 50 },
     },
   ]);
+});
+
+test.each([
+  ['with no turn key when the call gives none', { session: 's1' }, { session: 's1' }],
+  ['with the turn the call gives', { session: 's1', turn: 3 }, { session: 's1', turn: 3 }],
+])('it sends a session read %s', async (_case, args, params) => {
+  const caller = buildStubFleetCaller({
+    answer: () => ({
+      session: buildMockSessionDescriptor({ id: toSessionID('s1') }),
+      prompt: null,
+      lastActivityAt: 1,
+      pending: null,
+      result: null,
+      sessionRecord: null,
+      turn: null,
+    }),
+  });
+
+  await runTool(createTestFleetClient(caller), 'atc_session_get', args, {
+    callerSessionID: null,
+  });
+
+  expect(caller.requests).toStrictEqual([{ method: 'session.get', params }]);
+});
+
+test('it refuses a session read of a given turn as feature_missing on a daemon too old for it, and sends nothing', async () => {
+  const temporaryDirectory = createTempDir('atc-run-tool-legacy-');
+  const socketPath = join(temporaryDirectory.path, 'daemon.sock');
+  const older = startStubLegacyDaemon(socketPath, { replies: { 'session.get': { session: {} } } });
+
+  const caller = createTransportCaller(socketPath, 'atc/test-build', (path) =>
+    createDaemonClient(path),
+  );
+
+  registerTestCleanup(() => caller.stop());
+
+  const read = runTool(
+    createTestFleetClient(caller),
+    'atc_session_get',
+    { session: 's1', turn: 1 },
+    { callerSessionID: null },
+  );
+
+  await expect(read).rejects.toMatchObject({ code: 'feature_missing' });
+
+  expect(older.requests.map((request) => request.method)).toStrictEqual(['daemon.hello']);
 });
 
 test('it reads the whole text of each note of an events page by default', async () => {
@@ -995,6 +1054,144 @@ test('it returns the warnings a workspace spawn left with the session', async ()
   );
 
   expect(result.structured).toStrictEqual({ ...descriptor, warnings: ['changes stay behind'] });
+});
+
+test('it returns a terminal spawn as the session alone when the daemon answers its turn', async () => {
+  const descriptor = buildMockSessionDescriptor({ id: toSessionID('s-1') });
+  const caller = buildStubFleetCaller({ answer: () => ({ session: descriptor, turn: 1 }) });
+
+  const result = await runTool(
+    createTestFleetClient(caller),
+    'atc_session_spawn',
+    { cwd: '/work', prompt: 'hello' },
+    { callerSessionID: null },
+  );
+
+  expect(result.structured).toStrictEqual(descriptor);
+});
+
+test('it spawns a headless session as turn 1 and hands the agent its prompt and outputSchema', async () => {
+  const ctx = await setupTest();
+
+  const spawned = await runTool(
+    createTestFleetClient(ctx.caller),
+    'atc_session_spawn',
+    {
+      cwd: ctx.directory,
+      prompt: 'What is two plus two?',
+      mode: 'headless',
+      outputSchema: {
+        type: 'object',
+        properties: { answer: { type: 'number' } },
+        required: ['answer'],
+      },
+    },
+    { callerSessionID: null },
+  );
+
+  const run = await ctx.headless.waitForTurn(0);
+
+  expect({
+    turn: spawned.structured?.['turn'],
+    request: { prompt: run.request.prompt, outputSchema: run.request.outputSchema },
+  }).toStrictEqual({
+    turn: 1,
+    request: {
+      prompt: 'What is two plus two?',
+      outputSchema: {
+        type: 'object',
+        properties: { answer: { type: 'number' } },
+        required: ['answer'],
+      },
+    },
+  });
+});
+
+test("it returns the structured output of a headless session's ended first turn from atc_session_get", async () => {
+  const ctx = await setupTest();
+
+  const client = createTestFleetClient(ctx.caller);
+
+  const spawned = await runTool(
+    client,
+    'atc_session_spawn',
+    {
+      cwd: ctx.directory,
+      prompt: 'What is two plus two?',
+      mode: 'headless',
+      outputSchema: {
+        type: 'object',
+        properties: { answer: { type: 'number' } },
+        required: ['answer'],
+      },
+    },
+    { callerSessionID: null },
+  );
+
+  const run = await ctx.headless.waitForTurn(0);
+
+  run.writeReading({
+    kind: 'end',
+    end: { kind: 'result', result: '4', output: { answer: 4 }, usage: buildMockTurnUsage() },
+  });
+
+  run.exit(0);
+
+  const session = spawned.structured?.['id'];
+
+  const got = await waitFor(async () => {
+    const read = await runTool(client, 'atc_session_get', { session }, { callerSessionID: null });
+
+    expect(read.structured).toMatchObject({ turn: { state: 'ended' } });
+
+    return read;
+  });
+
+  expect(got.structured?.['turn']).toStrictEqual({
+    number: 1,
+    state: 'ended',
+    end: expect.objectContaining({ kind: 'result', output: { answer: 4 } }),
+  });
+});
+
+test('it returns the daemon refusal of an outputSchema without headless mode as bad_args', async () => {
+  const ctx = await setupTest();
+
+  const call = runTool(
+    createTestFleetClient(ctx.caller),
+    'atc_session_spawn',
+    {
+      cwd: ctx.directory,
+      prompt: 'What is two plus two?',
+      outputSchema: { type: 'object', properties: { answer: { type: 'number' } } },
+    },
+    { callerSessionID: null },
+  );
+
+  await expect(call).rejects.toMatchObject({ code: 'bad_args' });
+});
+
+test('it returns the daemon refusal of tools for an agent with no tool inventory', async () => {
+  const ctx = await setupTest();
+
+  const call = runTool(
+    createTestFleetClient(ctx.caller),
+    'atc_session_spawn',
+    {
+      cwd: ctx.directory,
+      prompt: 'What is two plus two?',
+      mode: 'headless',
+      tools: ['Read', 'Grep'],
+      skills: ['~/skills/review'],
+      permissionMode: 'dontAsk',
+    },
+    { callerSessionID: null },
+  );
+
+  await expect(call).rejects.toMatchObject({
+    code: 'unsupported_operation',
+    data: { problem: 'no_tool_inventory' },
+  });
 });
 
 test('it answers a spawn under a minted key with the fields of a spawn under no key', async () => {

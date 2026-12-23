@@ -1,7 +1,16 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { resolvePaths } from '@atc/config';
+import { isRecord } from '@atc/core';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { getRecords } from '@atc/core/test-utils/get-records';
 import { resolveATCCommand } from '@atc/core/test-utils/resolve-atc-command';
@@ -14,6 +23,7 @@ import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store'
 import { toAgentSessionID } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
+import invariant from 'tiny-invariant';
 import { createStubComposer } from '../src/test-utils/create-stub-composer';
 
 function setupTest() {
@@ -31,6 +41,7 @@ function setupTest() {
       XDG_RUNTIME_DIR: temporaryDirectory.path,
     }),
     atc,
+    configDir,
     configPath: join(configDir, 'config.json'),
     claude: createStubClaude(temporaryDirectory.path, { atc, composer }),
     grok: createStubGrok(temporaryDirectory.path, { atc, composer }),
@@ -73,21 +84,16 @@ test('it starts with a broken config, prints the problem, and refuses every spaw
   );
 });
 
-test('it leaves every target unusable and names the migrate command for a config with the old agent keys', async () => {
+test('it updates a config with old setting names at start, keeps the old file, and says what it changed once', async () => {
   const ctx = setupTest();
 
-  writeFileSync(
-    ctx.configPath,
-    JSON.stringify({
-      claudeBin: ctx.claude,
-      claudeArgs: [],
-      grokBin: ctx.grok,
-      grokArgs: [],
-      codexBin: ctx.codex,
-      codexArgs: [],
-      gateways: { zai: { baseURL: 'http://127.0.0.1:9' } },
-    }),
-  );
+  const original = JSON.stringify({
+    claudeBin: ctx.claude,
+    dirs: { roots: ['~/code'] },
+    mcpHTTP: { port: 7000 },
+  });
+
+  writeFileSync(ctx.configPath, original);
 
   const daemon = startDaemonProcess({ command: ctx.atc, home: ctx.home });
 
@@ -97,17 +103,100 @@ test('it leaves every target unusable and names the migrate command for a config
 
   const listed = await client.sendRequest('agents.list');
 
-  expect(listed['targets']).toStrictEqual([]);
+  const backup = readdirSync(ctx.configDir).find((name) => name !== 'config.json');
+  const updated: unknown = JSON.parse(readFileSync(ctx.configPath, 'utf8'));
 
-  expect(listed['targetErrors']).toStrictEqual([
-    {
-      scope: 'config',
-      problem: 'config_malformed',
-      path: ctx.configPath,
-      detail:
-        "config.json uses the old agent keys (claudeBin, claudeArgs, grokBin, grokArgs, codexBin, codexArgs, gateways); run 'atc config migrate' to move them into agents",
+  invariant(backup !== undefined, 'the daemon wrote no backup');
+
+  expect({
+    targetErrors: listed['targetErrors'],
+    config: updated,
+    backup: readFileSync(join(ctx.configDir, backup), 'utf8'),
+  }).toStrictEqual({
+    targetErrors: [],
+    config: {
+      agents: { claude: { bin: ctx.claude }, grok: {}, codex: {} },
+      sources: { dirs: { roots: ['~/code'] }, github: {}, git: {} },
+      mcpHTTP: { port: 7000 },
     },
-  ]);
+    backup: original,
+  });
+
+  expect(daemon.readStderr()).toInclude(
+    `atc daemon: config: config.json is updated to the current setting names: claudeBin is now agents.claude.bin, dirs is now sources.dirs; the old file is kept at ${realpathSync(join(ctx.configDir, backup))}`,
+  );
+
+  // a dotfiles tool puts the old file back
+  writeFileSync(ctx.configPath, original);
+
+  await daemon.restart('SIGTERM');
+  await daemon.openClient();
+
+  const rewritten: unknown = JSON.parse(readFileSync(ctx.configPath, 'utf8'));
+
+  invariant(isRecord(rewritten), 'the config is not an object');
+
+  expect({
+    files: readdirSync(ctx.configDir).toSorted(),
+    names: Object.keys(rewritten),
+    reported: daemon.readStderr().includes('setting names'),
+  }).toStrictEqual({
+    files: ['config.json', backup],
+    names: ['agents', 'sources', 'mcpHTTP'],
+    reported: false,
+  });
+});
+
+test('it runs on a read-only config with old setting names, leaves the file alone, and names each change', async () => {
+  const ctx = setupTest();
+  const original = JSON.stringify({ claudeBin: ctx.claude, workspaces: { githubOwner: 'acme' } });
+
+  writeFileSync(ctx.configPath, original);
+  chmodSync(ctx.configPath, 0o444);
+
+  const daemon = startDaemonProcess({ command: ctx.atc, home: ctx.home });
+
+  const client = await daemon.openClient();
+
+  await client.sendHello('atc/test');
+  await client.sendRequest('session.spawn', { cwd: ctx.home, target: 'local' });
+
+  const listed = await client.sendRequest('session.list');
+
+  expect({
+    sessions: getRecords(listed, 'sessions').length,
+    files: readdirSync(ctx.configDir),
+    text: readFileSync(ctx.configPath, 'utf8'),
+  }).toStrictEqual({ sessions: 1, files: ['config.json'], text: original });
+
+  expect(daemon.readStderr()).toInclude(
+    'atc daemon: config: config.json uses old setting names, and atc reads them as the current ones because it cannot update the file (the file is read-only): claudeBin is now agents.claude.bin, workspaces.githubOwner is now sources.github.owner',
+  );
+});
+
+test('it starts two daemons at once on one old config and leaves one whole file and one backup', async () => {
+  const ctx = setupTest();
+  const other = createTempDir('atc-e2e-config-other-');
+
+  mkdirSync(join(other.path, '.config'));
+  symlinkSync(ctx.configDir, join(other.path, '.config', 'atc'));
+  writeFileSync(ctx.configPath, JSON.stringify({ claudeBin: ctx.claude }));
+
+  const daemons = [ctx.home, other.path].map((home) =>
+    startDaemonProcess({ command: ctx.atc, home }),
+  );
+
+  await Promise.all(daemons.map((daemon) => daemon.openClient()));
+
+  const updated: unknown = JSON.parse(readFileSync(ctx.configPath, 'utf8'));
+
+  expect({
+    config: updated,
+    count: readdirSync(ctx.configDir).length,
+  }).toStrictEqual({
+    config: { agents: { claude: { bin: ctx.claude }, grok: {}, codex: {} } },
+    count: 2,
+  });
 });
 
 test('it leaves each imp target unusable and the local target usable for a profile whose secret name impd refuses', async () => {
@@ -390,7 +479,7 @@ test('it starts with an empty fleet beside a fleet.json and no state database', 
   expect(fleet).toStrictEqual([]);
 });
 
-test('it starts on a config that holds the placeholder an earlier release wrote and tells the owner to change it', async () => {
+test('it starts on a config that holds the placeholder an earlier release wrote and replaces it in the file', async () => {
   const ctx = setupTest();
 
   writeFileSync(
@@ -416,6 +505,8 @@ test('it starts on a config that holds the placeholder an earlier release wrote 
   await client.sendHello('atc/test');
 
   expect(daemon.readStderr()).toInclude(
-    'config.json holds the placeholder imp-broker-placeholder, which atc reads as broker-placeholder; write broker-placeholder instead, since a later release stops reading the old value',
+    'config.json is updated to the current setting names: imp-broker-placeholder is now broker-placeholder;',
   );
+
+  expect(readFileSync(ctx.configPath, 'utf8')).toInclude('"VAULT_TOKEN": "broker-placeholder"');
 });

@@ -50,7 +50,6 @@ test('it bans the imp words in the app source, except in the files that ship the
     'packages/app/src/plugins/load-execution-plugins.test.ts',
     'packages/app/src/plugins/load-shipped-config.test.ts',
     'packages/app/src/plugins/pick-provider-state-dir.test.ts',
-    'packages/app/src/plugins/run-shipped-config-migrate.test.ts',
     'packages/app/src/plugins/shipped-execution-plugins.test.ts',
     'packages/app/src/plugins/shipped-execution-plugins.ts',
     'packages/app/src/plugins/shipped-harness-plugins.test.ts',
