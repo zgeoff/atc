@@ -125,6 +125,25 @@ test('it leaves a read-only file alone in a folder it could write', () => {
   });
 });
 
+test('it leaves a file alone that another user owns', () => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.file, 'old');
+
+  const otherUserID = statSync(ctx.file).uid + 1;
+  const result = writeMigratedConfig(ctx.file, 'old', { agents: {} }, otherUserID);
+
+  expect({
+    result,
+    files: readdirSync(ctx.directory),
+    text: readFileSync(ctx.file, 'utf8'),
+  }).toStrictEqual({
+    result: { kind: 'failed', cause: 'another user owns the file' },
+    files: ['config.json'],
+    text: 'old',
+  });
+});
+
 test('it writes the file a symlink names and keeps the link', () => {
   const ctx = setupTest();
   const real = join(ctx.directory, 'dotfiles', 'atc.json');

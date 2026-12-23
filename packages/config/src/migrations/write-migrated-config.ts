@@ -26,15 +26,22 @@ export function writeMigratedConfig(
   file: string,
   oldText: string,
   config: Readonly<Record<string, unknown>>,
+  userID: number | undefined = process.geteuid?.(),
 ): ConfigWrite {
   try {
     // a rename onto a symlink would replace the link and leave the file it names as it was
     const target = realpathSync(file);
-    const mode = statSync(target).mode & 0o777;
+    const stats = statSync(target);
+    const mode = stats.mode & 0o777;
 
     // a rename needs only a writable folder, and root passes every access check
     if ((mode & 0o222) === 0) {
       return { kind: 'failed', cause: 'the file is read-only' };
+    }
+
+    // the new file would belong to this user, and could lock its owner out
+    if (stats.uid !== userID) {
+      return { kind: 'failed', cause: 'another user owns the file' };
     }
 
     accessSync(target, constants.W_OK);
