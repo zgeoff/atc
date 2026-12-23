@@ -36,6 +36,14 @@ ${writeTranscript}case "$ARGS" in *--resume*)
 esac
 paint() { echo "FAKE_CLAUDE_UP args: $ARGS"; }
 trap paint WINCH
+# Real Claude reports SessionEnd when it is killed, and an eject waits for that report. The kill
+# closes the terminal, which sends SIGHUP to the reporter too, so the reporter ignores SIGHUP.
+end() {
+  trap '' HUP TERM
+  printf '{"hook_event_name":"SessionEnd","session_id":"'"$SID"'","transcript_path":"'"$TRANSCRIPT"'","reason":"other"}' | ${report}
+  exit 0
+}
+trap end HUP TERM
 paint
 printf '{"hook_event_name":"SessionStart","session_id":"'"$SID"'","transcript_path":"'"$TRANSCRIPT"'"}' | ${report}
 # The tap prints each message the session gets to the terminal, as one JSON line.

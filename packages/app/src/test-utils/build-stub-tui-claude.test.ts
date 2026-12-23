@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { killProcessGroup } from '@atc/core/test-utils/kill-process-group';
 import { readSourceEntry } from '@atc/core/test-utils/read-source-entry';
 import { startOutputCapture } from '@atc/core/test-utils/start-output-capture';
 import { writeStubProgram } from '@atc/core/test-utils/write-stub-program';
@@ -179,6 +180,57 @@ test('it reports the events file in place of the notification', async () => {
     payload: { hook_event_name: 'Stop', session_id: 'fake-1' },
   });
 });
+
+test.each(['SIGTERM', 'SIGHUP'] as const)(
+  'it reports SessionEnd with its session id and exits when it gets %s',
+  async (signal) => {
+    const ctx = setupTest();
+
+    const subprocess = Bun.spawn([ctx.bin], {
+      env: {
+        HOME: ctx.directory,
+        PATH: '/usr/bin:/bin',
+        ATC_SOCKET: join(ctx.directory, 'report.sock'),
+        ATC_SESSION_ID: 's-1',
+      },
+      stdin: 'pipe',
+      detached: true,
+      stdout: 'ignore',
+    });
+
+    // The stand-in exits on the signal, so its group may be gone by cleanup.
+    registerTestCleanup(() => {
+      killProcessGroup(subprocess.pid);
+    });
+
+    await waitFor(() => {
+      expect(ctx.lines).toBeArrayOfSize(2);
+    });
+
+    subprocess.kill(signal);
+
+    const ended = await waitFor(() => {
+      expect(ctx.lines).toBeArrayOfSize(3);
+
+      return ctx.lines[2] ?? '';
+    });
+
+    expect(JSON.parse(ended)).toStrictEqual({
+      atcId: 's-1',
+      event: 'SessionEnd',
+      payload: {
+        hook_event_name: 'SessionEnd',
+        session_id: 'fake-1',
+        transcript_path: join(ctx.directory, 'fake-transcript.jsonl'),
+        reason: 'other',
+      },
+    });
+
+    const exitCode = await subprocess.exited;
+
+    expect(exitCode).toBe(0);
+  },
+);
 
 test('it prints its marker again on SIGWINCH', async () => {
   const ctx = setupTest();
