@@ -1,0 +1,67 @@
+# headless-turns
+
+A headless session runs its agent with no terminal, one turn per prompt. A script spawns it with a
+first prompt, submits later turns, and reads each turn's end and the tokens it used. See
+[Session turns](../../../../docs/architecture/sessions/turns.md) for the turn queue and the end
+kinds.
+
+## Sub-features
+
+- Spawn: `session.spawn` with `mode: 'headless'` and a prompt starts turn 1 at once. The session
+  reads `working`, then `done` with the turn's result.
+- A later turn: `atc_terminal_type` on a headless session submits its `text` as the next turn,
+  answers with the turn's number, and resumes the same agent session with `--resume`.
+- A queued turn: a turn submitted while one runs waits, and starts when the running turn's process
+  exits.
+- Turn ends: `result` with the result text, or `failed` with a reason: `agent_error`, `no_result` or
+  `stopped`. The stand-in plays each, as "How to drive it" says.
+- Usage: each turn's end carries its own tokens and cost, which the daemon works out from the agent
+  session's running totals.
+- Stop: `stop-session` ends a running turn `failed` with `stopped`, and the session stays listed as
+  exited.
+- A background wake: a process that writes a second result after its first keeps its turn `running`
+  until it exits. The turn then ends with the last result, and its usage covers both.
+- Eject and adopt: in the TUI's session list, `H` on a live terminal session asks for an
+  instruction, and hands the session to a headless turn that runs it. `P` on the ejected session
+  starts its terminal again with `--resume`.
+- Can't be driven: a `process_lost` end and a usage-limit end. The stand-in exits cleanly and
+  reports no rate limit.
+
+## How a user reaches it
+
+- A script calls `session.spawn` with `mode: 'headless'` and a prompt, through `@atcx/client`.
+  `atc_session_spawn` takes no mode.
+- An agent calls `atc_terminal_type` to submit a turn, and `atc_session_get` or `atc_events_read` to
+  read it.
+- In the TUI, `ctrl+space` opens the session list, where `H` ejects and `P` adopts.
+
+## How to drive it
+
+Pick how the next headless turns end, then spawn one:
+
+```wringer
+bun verify action set-stand-in-turn --turn result
+bun verify action spawn-headless-session --name wv-headless --prompt 'check the hangar'
+bun verify db query "select session_id, number, state, turn_end from turns"
+```
+
+With the spawn's `data.id` as `session`, read the turn with
+`bun verify mcp call atc_session_get --server atc --args '{"session":"<id>"}'`, which returns
+`result` and `turn`, and with `atc_events_read`, which returns a `turn.ended` event per turn. Submit
+the next turn with `atc_terminal_type` and a `text`.
+
+`set-stand-in-turn` takes `error`, `no-result` or `background` for the other ends. For a background
+wake, the daemon's log shows nothing of it, so read the turn's row before and after the process
+exits. For the eject, spawn a terminal session with `spawn-session`, open the list in the TUI, send
+`H` with `terminal type`, type the instruction at `eject: headless instruction`, and press `enter`.
+
+## Gotchas
+
+- A turn takes about 2 s, and a `background` turn about 8 s: read `turns` after that.
+- The turn kind holds for every later headless run of every session, until you set it back with
+  `--turn result`.
+- `atc events` prints no `turn.ended`; read turn ends with `atc_events_read` or the `turns` table.
+- `atc_terminal_read` refuses a headless session with `session_dead`, since it has no screen.
+- An eject's handoff turn starts about 10 s after `enter`, because the terminal stand-in reports no
+  session end.
+- After an eject, the session list stays open: `ctrl+space` closes it, so send `P` straight away.
