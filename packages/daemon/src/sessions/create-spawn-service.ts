@@ -19,7 +19,7 @@ import { readSourceRepo } from '../workspace/read-source-repo';
 import { requireGitCredential } from '../workspace/require-git-credential';
 import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
-import type { SessionTurns, TurnReservation } from './create-session-turns';
+import type { ReservedTurnWrite, SessionTurns } from './create-session-turns';
 import { createSpawnReplay } from './create-spawn-replay';
 import { mintSessionID } from './mint-session-id';
 import { requirePluginDirsOnTarget } from './require-plugin-dirs-on-target';
@@ -198,9 +198,9 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
     const answered: {
       descriptor: SessionDescriptor | null;
       reportsTurns: boolean;
-      reservation: TurnReservation | null;
+      writeTurn: ReservedTurnWrite | null;
       turn: number | null;
-    } = { descriptor: null, reportsTurns: false, reservation: null, turn: null };
+    } = { descriptor: null, reportsTurns: false, writeTurn: null, turn: null };
 
     await manager.spawn({
       cwd: params.cwd,
@@ -231,7 +231,7 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
       listed:
         params.mode === 'headless'
           ? (session) => {
-              answered.reservation = turns.reserveTurn(session.id, params.prompt);
+              answered.writeTurn = turns.reserveTurn(session.id, params.prompt);
             }
           : null,
       answer: async (session) => {
@@ -256,8 +256,8 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
 
         // The answer is the spawn's last step, so a first turn the store cannot hold unwinds the
         // spawn, and a retry with the same key finds no session left behind.
-        if (answered.reservation !== null) {
-          answered.turn = await answered.reservation.write(null);
+        if (answered.writeTurn !== null) {
+          answered.turn = await answered.writeTurn(null);
         }
       },
     });

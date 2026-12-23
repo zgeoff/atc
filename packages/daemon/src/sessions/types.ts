@@ -53,3 +53,10 @@ export type StatusMessage =
 // What a headless stop does with a turn submitted while the stopped process still runs: 'end' ends
 // it as stopped, for a stop that a terminal follows; 'start' starts it once the process exits.
 export type LaterTurns = 'end' | 'start';
+
+// The result of an ejected terminal's wait for its exit: true once the process exited.
+export type TerminalExitResult =
+  | PromiseFulfilledResult<boolean>
+  | { readonly status: 'rejected'; readonly reason: unknown };
+
+export type TerminalExitOutcome = 'exited' | 'alive';

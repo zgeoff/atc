@@ -156,7 +156,6 @@ test('it refuses a spawn without a target when an existing config holds invalid 
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -191,7 +190,6 @@ test('it refuses a spawn on the local target when an existing config holds inval
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -229,7 +227,6 @@ test('it refuses a spawn without a target when the config path is a directory', 
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -264,7 +261,6 @@ test('it refuses a spawn on the local target when the config path is a directory
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -307,7 +303,6 @@ test.each([
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -347,7 +342,6 @@ test.each([
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -385,7 +379,6 @@ test('it refuses a spawn without a target when a config file sets agents beside 
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -420,7 +413,6 @@ test('it refuses a spawn on the local target when a config file sets agents besi
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -472,7 +464,6 @@ test('it refuses input to a restored local session without running a turn when t
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -509,7 +500,6 @@ test('it lists the config problem, no targets, and no default target when the co
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -549,7 +539,6 @@ test('it lists no sessions and keeps answering when the config holds invalid JSO
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -570,7 +559,6 @@ test('it spawns a session without a target on the local target when no config ex
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -626,7 +614,6 @@ test('it refuses a spawn of an agent missing from this host with the config prob
       return {
         adapter: ctx.claude,
         adapters: [codex],
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -670,7 +657,6 @@ test('it refuses a spawn of an agent missing from this host as not installed whe
       return {
         adapter: ctx.claude,
         adapters: [codex],
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -716,7 +702,6 @@ test.each([
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -750,7 +735,6 @@ test('it keeps a config value out of the listed target error of a config that is
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -799,7 +783,6 @@ test.each([
 
         return {
           adapter: ctx.claude,
-          ejectSettleMs: 0,
           targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
           defaultTarget: loaded.defaultTarget,
           targetErrors: loaded.targetErrors,
@@ -857,7 +840,6 @@ test.each([
 
         return {
           adapter: ctx.claude,
-          ejectSettleMs: 0,
           targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
           defaultTarget: loaded.defaultTarget,
           targetErrors: loaded.targetErrors,
@@ -898,7 +880,6 @@ test('it gives a principal legacy rights over a restored local session when no c
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -947,7 +928,6 @@ test.each([
 
         return {
           adapter: ctx.claude,
-          ejectSettleMs: 0,
           targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
           defaultTarget: loaded.defaultTarget,
           targetErrors: loaded.targetErrors,
@@ -989,7 +969,6 @@ test('it hides a restored local session from a principal when the config path is
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,

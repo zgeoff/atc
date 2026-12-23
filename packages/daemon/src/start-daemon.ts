@@ -191,8 +191,10 @@ export async function startDaemon(opts: DaemonOptions): Promise<DaemonHandle> {
 
     runtime?.endProcess();
 
-    // A kill of a headless session ends its running turn.
+    // A kill of a headless session ends its running turn, and the handoff turn an eject still
+    // holds back.
     if (session.mode === 'headless' && session.state === 'exited') {
+      runtime?.cancelEject?.();
       ignoreRejection(runtime?.stopHeadlessRun('start'), 'the stop of a run only resolves');
     }
 
