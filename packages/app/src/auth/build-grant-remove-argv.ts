@@ -4,13 +4,9 @@ const GRANT_REMOVE_WORDS = ['auth', 'grant', 'remove'] as const;
 // the v or h in it would print the version or the help. gunshi has no setting that turns
 // flag groups off, and it takes only what follows `--` as it is written.
 export function buildGrantRemoveArgv(argv: readonly string[]): readonly string[] {
-  const start = argv.findIndex((_, index) =>
-    GRANT_REMOVE_WORDS.every((word, offset) => argv[index + offset] === word),
-  );
+  const start = countDaemonArgs(argv);
 
-  const followsOptions = argv[0]?.startsWith('-') === true;
-
-  if (start === -1 || (start > 0 && !followsOptions)) {
+  if (!GRANT_REMOVE_WORDS.every((word, offset) => argv[start + offset] === word)) {
     return argv;
   }
 
@@ -31,6 +27,15 @@ export function buildGrantRemoveArgv(argv: readonly string[]): readonly string[]
     ...dashed,
     ...literal,
   ];
+}
+
+// the command comes first, or right after a --daemon that names the machine
+function countDaemonArgs(argv: readonly string[]): number {
+  if (argv[0] === '--daemon') {
+    return 2;
+  }
+
+  return argv[0]?.startsWith('--daemon=') === true ? 1 : 0;
 }
 
 function isDashedID(arg: string): boolean {

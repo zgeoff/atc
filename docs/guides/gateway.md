@@ -88,7 +88,10 @@ picks a daemon.
 3. Run `atc-gateway auth passkey enroll` with the same `--state-dir`. Follow
    [passkey enrollment](./remote-mcp.md#enrolling-a-passkey) using the gateway origin. If you lose
    every passkey, run `atc-gateway auth passkey enroll --reset` with that `--state-dir`. See
-   [passkey recovery](./remote-mcp.md#recovering-from-a-lost-passkey).
+   [passkey recovery](./remote-mcp.md#recovering-from-a-lost-passkey), and run its passkey commands
+   as `atc-gateway auth passkey` with that `--state-dir`. The gateway has no `grant` command: to
+   revoke a client's grants, remove the client with `atc-gateway auth client remove <client>`, then
+   repeat these steps from the first.
 4. Set the connector URL to `https://atc.example.com/mcp` and use the registered client ID. Use your
    passkey to [approve the connection](./remote-mcp.md#approving-a-connection). Keep the grant with
    the connector because a session holding the token can act under the connector's name.

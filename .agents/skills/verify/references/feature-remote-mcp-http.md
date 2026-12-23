@@ -13,8 +13,8 @@ the clients and their grants with `atc auth client` and `atc auth grant`.
 - Tools: the same tools as `atc mcp`, such as `atc_sessions_list` and `atc_session_spawn`. The run's
   client holds the `read`, `message`, `spawn` and `kill` scopes on the `local` target.
 - Clients: `atc auth client list` lists the OAuth clients,
-  `atc auth client add <name> --redirect-uri <uri>` adds one and prints its id, and
-  `atc auth client remove <client>` takes the id or the name, and removes the client and its grants.
+  `atc auth client add <name> --redirect-uri <uri>` adds one and prints its ID, and
+  `atc auth client remove <client>` takes the ID or the name, and removes the client and its grants.
 - Grants: `atc auth grant list` lists the grants that clients hold, and `atc auth grant remove <id>`
   revokes one. Put `--` before an ID that starts with two dashes.
 - Owner sign-in in a browser, with a passkey. Can't be driven: no command drives a browser or an

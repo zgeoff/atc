@@ -23,6 +23,10 @@ test.each([
     built: ['auth', 'grant', 'remove', '--', '-wabv', '--a_b'],
   },
   {
+    given: ['--daemon=box', 'auth', 'grant', 'remove', '-wabv'],
+    built: ['--daemon=box', 'auth', 'grant', 'remove', '--', '-wabv'],
+  },
+  {
     given: ['--daemon', 'box', 'auth', 'grant', 'remove', '-wabv'],
     built: ['--daemon', 'box', 'auth', 'grant', 'remove', '--', '-wabv'],
   },
@@ -43,6 +47,7 @@ test.each([
   { argv: ['auth', 'grant', 'list', '-wabv'] },
   { argv: ['auth', 'client', 'remove', '-wabv'] },
   { argv: ['send', 'auth', 'grant', 'remove', '-wabv'] },
+  { argv: ['--daemon', 'box', 'send', '--key', 'auth', 'grant', 'remove', '-wabv'] },
 ])('it leaves $argv as it is', (row) => {
   expect(buildGrantRemoveArgv(row.argv)).toStrictEqual(row.argv);
 });
