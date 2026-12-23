@@ -95,7 +95,8 @@
           // provider's test checks a session's host against the client's identity checker
           "imp-client-files": [
             "packages/execution/imp/src/{client/create-imp-client-port,client/open-command-in-chunks,client/to-command-error,impd/impd-procedure}.ts",
-            "packages/execution/imp/src/create-imp-provider.test.ts"
+            "packages/execution/imp/src/create-imp-provider.test.ts",
+            "packages/execution/imp/src/test-utils/start-stub-impd-guest{,.test}.ts"
           ],
           // the Sprites SDK's client, which only the port's adapter loads
           "sprites-sdk-files": ["packages/execution/sprites/src/port/create-sprites-api-port.ts"],
