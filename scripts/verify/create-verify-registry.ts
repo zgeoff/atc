@@ -343,6 +343,12 @@ export function createVerifyRegistry(): Wringer {
             "Spawn a headless session, submit turns to it, and read each turn's end and usage, a second result after a background wake included",
         },
         {
+          name: 'headless-sessions',
+          area: 'Scripts',
+          summary:
+            'Eject a session from the session list to run headless, run a turn to its end, and read its mode, state, `alive` and lifecycle',
+        },
+        {
           name: 'cli-send',
           area: 'Scripts',
           summary:

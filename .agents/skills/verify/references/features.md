@@ -15,6 +15,8 @@
   starts, changes and stops
 - [headless-turns](feature-headless-turns.md): Spawn a headless session, submit turns to it, and
   read each turn's end and usage, a second result after a background wake included
+- [headless-sessions](feature-headless-sessions.md): Eject a session from the session list to run
+  headless, run a turn to its end, and read its mode, state, `alive` and lifecycle
 - [cli-send](feature-cli-send.md): Send a session a message with `atc send`, then read and wait on
   it with `atc message get`
 - [state-backup](feature-state-backup.md): Write a copy of the running daemon's state database with

@@ -21,9 +21,9 @@ kinds.
   with `stopped` before one, and the session stays listed as exited.
 - A background wake: a process that writes a second result after its first keeps its turn `running`
   until it exits. The turn then ends with the last result, and its usage covers both.
-- Eject and adopt: in the TUI's session list, `H` on a live terminal session asks for an
-  instruction, and hands the session to a headless turn that runs it. `P` on the ejected session
-  starts its terminal again with `--resume`.
+- Eject and adopt: in the TUI's session list, `H` hands a terminal session to a headless turn, as
+  [headless-sessions](feature-headless-sessions.md) says. `P` on the ejected session starts its
+  terminal again with `--resume`.
 - Can't be driven: a `process_lost` end and a usage-limit end. The stand-in exits cleanly and
   reports no rate limit.
 
@@ -52,9 +52,8 @@ event per turn. Submit the next turn with `atc_terminal_type` and a `text`.
 
 `set-stand-in-turn` takes `error`, `no-result` or `background` for the other ends. The daemon logs
 nothing of a background wake, so read the turn's row while the process runs, where it reads
-`running`, and again once it exits. For the eject, spawn a terminal session with `spawn-session`,
-open the list in the TUI, send `H` with `terminal type`, type the instruction at
-`eject: headless instruction`, and press `enter`.
+`running`, and again once it exits. To eject a session first, follow the
+[headless-sessions](feature-headless-sessions.md) map.
 
 ## Gotchas
 
@@ -64,7 +63,4 @@ open the list in the TUI, send `H` with `terminal type`, type the instruction at
   until you set it back with `--turn result`.
 - `atc events` prints no `turn.ended`; read turn ends with `atc_events_read` or the `turns` table.
 - `atc_terminal_read` refuses a headless session with `session_dead`, since it has no screen.
-- An eject's handoff turn starts only once the terminal's process has exited. The stand-in exits on
-  the kill, so the turn starts about a second after `enter`, and a turn submitted during that wait
-  can't be reached here.
 - After an eject, the session list stays open: `ctrl+space` closes it, so send `P` straight away.
