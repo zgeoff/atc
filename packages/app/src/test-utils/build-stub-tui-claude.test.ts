@@ -8,6 +8,7 @@ import { writeStubProgram } from '@atc/core/test-utils/write-stub-program';
 import { startStubReporterSocket } from '@atc/protocol/test-utils/start-stub-reporter-socket';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { spawn } from 'bun-pty';
 import { buildStubTUIClaude } from './build-stub-tui-claude';
 
 function setupTest(agentSessionIDs: 'shared' | 'per-session' = 'shared') {
@@ -130,18 +131,25 @@ test('it reports SessionStart from a home whose path holds a quote and a backsla
   });
 
   registerTestCleanup(() => {
-    process.kill(-subprocess.pid, 'SIGKILL');
+    killProcessGroup(subprocess.pid);
   });
 
-  const first = await waitFor(() => {
+  const sessionStartLine = await waitFor(() => {
     expect(ctx.lines).toBeArrayOfSize(2);
 
     return ctx.lines[0] ?? '';
   });
 
-  expect(JSON.parse(first)).toMatchObject({
+  const sessionStart: unknown = JSON.parse(sessionStartLine);
+
+  expect(sessionStart).toStrictEqual({
+    atcId: 's-1',
     event: 'SessionStart',
-    payload: { transcript_path: join(home, 'fake-transcript.jsonl') },
+    payload: {
+      hook_event_name: 'SessionStart',
+      session_id: 'fake-1',
+      transcript_path: join(home, 'fake-transcript.jsonl'),
+    },
   });
 });
 
@@ -215,10 +223,15 @@ test('it reports the events file in place of the notification', async () => {
   });
 });
 
-test.each(['SIGTERM', 'SIGHUP'] as const)(
-  'it reports SessionEnd with its session id and exits when it gets %s',
-  async (signal) => {
-    const ctx = setupTest();
+test.each([
+  ['SIGTERM', 'shared', 'fake-1'],
+  ['SIGHUP', 'shared', 'fake-1'],
+  ['SIGTERM', 'per-session', 'fake-s-1'],
+  ['SIGHUP', 'per-session', 'fake-s-1'],
+] as const)(
+  'it reports SessionEnd with its session id and exits 0 on %s, when the ids are %s',
+  async (signal, agentSessionIDs, sessionID) => {
+    const ctx = setupTest(agentSessionIDs);
 
     const subprocess = Bun.spawn([ctx.bin], {
       env: {
@@ -243,34 +256,147 @@ test.each(['SIGTERM', 'SIGHUP'] as const)(
 
     subprocess.kill(signal);
 
-    const ended = await waitFor(() => {
+    const sessionEndLine = await waitFor(() => {
       expect(ctx.lines).toBeArrayOfSize(3);
 
       return ctx.lines[2] ?? '';
     });
 
-    expect(JSON.parse(ended)).toStrictEqual({
-      atcId: 's-1',
-      event: 'SessionEnd',
-      payload: {
-        hook_event_name: 'SessionEnd',
-        session_id: 'fake-1',
-        reason: 'other',
-      },
-    });
-
     const exitCode = await subprocess.exited;
 
-    expect(exitCode).toBe(0);
+    const sessionEnd: unknown = JSON.parse(sessionEndLine);
+
+    expect({ sessionEnd, exitCode }).toStrictEqual({
+      sessionEnd: {
+        atcId: 's-1',
+        event: 'SessionEnd',
+        payload: { hook_event_name: 'SessionEnd', session_id: sessionID, reason: 'other' },
+      },
+      exitCode: 0,
+    });
   },
 );
 
-test('it reports SessionEnd when it is killed while a resumed run is held', async () => {
+test('it reports SessionEnd when its group is hung up while the reporter runs', async () => {
+  const ctx = setupTest();
+  const calls = join(ctx.directory, 'calls.txt');
+  const hold = join(ctx.directory, 'end-report-hold');
+  const started = join(ctx.directory, 'end-report-started');
+  const release = join(ctx.directory, 'end-report-release');
+  const entry = join(ctx.directory, 'hold-end-report.ts');
+
+  // Once the hold file exists, a report waits for the release file, so the hangup lands while it
+  // runs. Each held report counts itself, since a reporter the hangup killed is started again.
+  writeFileSync(
+    entry,
+    [
+      `import { appendFileSync, existsSync } from 'node:fs';`,
+      `if (existsSync(${JSON.stringify(hold)})) {`,
+      `  appendFileSync(${JSON.stringify(started)}, 'held\\n');`,
+      `  while (!existsSync(${JSON.stringify(release)})) await Bun.sleep(10);`,
+      `}`,
+      `appendFileSync(${JSON.stringify(calls)}, (await Bun.stdin.text()) + '\\n');`,
+      '',
+    ].join('\n'),
+  );
+
+  const bin = writeStubProgram(
+    ctx.directory,
+    'held-end',
+    buildStubTUIClaude(entry, 'shared', 0.01),
+  );
+
+  const subprocess = Bun.spawn([bin], {
+    env: { HOME: ctx.directory, PATH: '/usr/bin:/bin', ATC_SESSION_ID: 's-1' },
+    stdin: 'pipe',
+    detached: true,
+    stdout: 'ignore',
+  });
+
+  registerTestCleanup(() => {
+    killProcessGroup(subprocess.pid);
+  });
+
+  await waitFor(async () => {
+    const called = await Bun.file(calls).text();
+
+    expect(called).toInclude('Notification');
+  });
+
+  writeFileSync(hold, '');
+
+  subprocess.kill('SIGTERM');
+
+  await waitFor(() => {
+    expect(started).toSatisfy(existsSync);
+  });
+
+  process.kill(-subprocess.pid, 'SIGHUP');
+
+  writeFileSync(release, '');
+
+  const exitCode = await subprocess.exited;
+  const called = await Bun.file(calls).text();
+  const heldReports = await Bun.file(started).text();
+
+  expect({
+    sessionEnds: called.split('\n').filter((line) => line.includes('SessionEnd')),
+    heldReports,
+    exitCode,
+  }).toStrictEqual({
+    sessionEnds: ['{"hook_event_name":"SessionEnd","session_id":"fake-1","reason":"other"}'],
+    heldReports: 'held\n',
+    exitCode: 0,
+  });
+});
+
+test('it reports SessionEnd when bun-pty kills its terminal, as an eject does', async () => {
+  const ctx = setupTest();
+
+  const terminal = spawn(ctx.bin, [], {
+    cols: 80,
+    rows: 24,
+    cwd: ctx.directory,
+    env: {
+      HOME: ctx.directory,
+      PATH: '/usr/bin:/bin',
+      ATC_SOCKET: join(ctx.directory, 'report.sock'),
+      ATC_SESSION_ID: 's-1',
+    },
+  });
+
+  // The kill reaps the terminal's leader, and the group's other processes end with it.
+  registerTestCleanup(() => {
+    killProcessGroup(terminal.pid);
+  });
+
+  await waitFor(() => {
+    expect(ctx.lines).toBeArrayOfSize(2);
+  });
+
+  terminal.kill();
+
+  const sessionEndLine = await waitFor(() => {
+    expect(ctx.lines).toBeArrayOfSize(3);
+
+    return ctx.lines[2] ?? '';
+  });
+
+  const sessionEnd: unknown = JSON.parse(sessionEndLine);
+
+  expect(sessionEnd).toStrictEqual({
+    atcId: 's-1',
+    event: 'SessionEnd',
+    payload: { hook_event_name: 'SessionEnd', session_id: 'fake-1', reason: 'other' },
+  });
+});
+
+test('it reports SessionEnd for the conversation it was asked to resume when it is killed while held', async () => {
   const ctx = setupTest();
 
   writeFileSync(join(ctx.directory, 'fake-claude-hold-resume'), '');
 
-  const subprocess = Bun.spawn([ctx.bin, '--resume', 'fake-1'], {
+  const subprocess = Bun.spawn([ctx.bin, '--resume', 'fake-asked'], {
     env: {
       HOME: ctx.directory,
       PATH: '/usr/bin:/bin',
@@ -294,13 +420,20 @@ test('it reports SessionEnd when it is killed while a resumed run is held', asyn
   subprocess.kill('SIGTERM');
 
   await waitFor(() => {
-    expect(ctx.lines.map((line): unknown => JSON.parse(line))).toStrictEqual([
+    expect(ctx.lines).toBeArrayOfSize(1);
+  });
+
+  const exitCode = await subprocess.exited;
+
+  expect({ reports: ctx.lines.map((line): unknown => JSON.parse(line)), exitCode }).toStrictEqual({
+    reports: [
       {
         atcId: 's-1',
         event: 'SessionEnd',
-        payload: { hook_event_name: 'SessionEnd', session_id: 'fake-1', reason: 'other' },
+        payload: { hook_event_name: 'SessionEnd', session_id: 'fake-asked', reason: 'other' },
       },
-    ]);
+    ],
+    exitCode: 0,
   });
 });
 

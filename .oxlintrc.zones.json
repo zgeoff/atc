@@ -79,14 +79,15 @@
           ],
 
           // sessions, the fake impd's guests and the TUI harness's client run
-          // in real PTYs, and the stub composer's raw-mode reads need a real
-          // terminal
+          // in real PTYs, the stub composer's raw-mode reads need a real
+          // terminal, and the stand-in claude's test kills one as an eject does
           "pty-files": [
             "packages/execution/local/src/pty-library/bun-pty-spawn.ts",
             "packages/execution/imp/src/test-utils/{answer-stub-session,stub-imp,try-kill}.ts",
             "packages/execution/imp/src/test-utils/try-kill.test.ts",
             "packages/app/src/test-utils/start-tui-harness.ts",
             "packages/app/src/test-utils/create-stub-composer.test.ts",
+            "packages/app/src/test-utils/build-stub-tui-claude.test.ts",
             "scripts/write-delete-only-push-mark.test.ts"
           ],
           // the real port calls impd through the client, and the contract
