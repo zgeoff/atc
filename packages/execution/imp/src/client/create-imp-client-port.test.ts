@@ -10,6 +10,7 @@ import invariant from 'tiny-invariant';
 import { readImpToken } from '../auth/read-imp-token';
 import { acquireSharedImpd } from '../test-utils/acquire-shared-impd';
 import { buildMockImpSessionRequest } from '../test-utils/build-mock-imp-session-request';
+import { startStubImpd } from '../test-utils/start-stub-impd';
 import { startStubImpdSockets } from '../test-utils/start-stub-impd-sockets';
 import { startStubStallingProxy } from '../test-utils/start-stub-stalling-proxy';
 import { createImpClientPort } from './create-imp-client-port';
@@ -839,7 +840,7 @@ test('it lists the secrets granted to the named imp', async () => {
     ctx.impd.calls
       .slice(arranged)
       .map((call) => ({ procedure: call.procedure, input: call.input })),
-  ).toStrictEqual([{ procedure: 'grants/list', input: { name: 'atc-s1' } }]);
+  ).toStrictEqual([{ procedure: 'grants/details', input: { name: 'atc-s1' } }]);
 });
 
 test('it grants a secret to the named imp', async () => {
@@ -1575,4 +1576,63 @@ test('it ends a read of an imp that impd has not answered once its signal aborts
   aborted.abort();
 
   await expect(read).rejects.toThrow();
+});
+
+test("it fails a create that impd ends in the background with impd's code and message", async () => {
+  const impd = startStubImpd({
+    'imps/create': [
+      Response.json({
+        json: {
+          id: 'op-1',
+          kind: 'imp.create',
+          impId: 'imp-1',
+          state: 'queued',
+          revision: 0,
+          error: null,
+        },
+      }),
+    ],
+    'operations/wait': [
+      Response.json({
+        json: {
+          id: 'op-1',
+          kind: 'imp.create',
+          impId: 'imp-1',
+          state: 'failed',
+          revision: 4,
+          error: { code: 'RAM_BUDGET_EXCEEDED', message: 'not enough RAM' },
+        },
+      }),
+    ],
+  });
+
+  const port = createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN });
+
+  await expect(port.createImp({ name: 'atc-s1' })).rejects.toMatchObject({
+    name: 'ImpPortError',
+    code: 'RAM_BUDGET_EXCEEDED',
+    message: 'not enough RAM',
+  });
+});
+
+test('it refuses to follow a redirect of a renamed call', async () => {
+  const impd = startStubImpd({
+    'imps/remove': [new Response(null, { status: 307, headers: { location: '/rpc/imps/get' } })],
+    'imps/get': [Response.json({ json: {} })],
+  });
+
+  const port = createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN });
+
+  await expect(port.destroyImp('atc-s1')).rejects.toMatchObject({ code: 'UNEXPECTED_ANSWER' });
+
+  expect(impd.calls.map((call) => call.procedure)).toStrictEqual(['imps/destroy', 'imps/remove']);
+});
+
+test('it fails a call that impd knows under neither name', async () => {
+  const impd = startStubImpd({});
+  const port = createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN });
+
+  await expect(port.destroyImp('atc-s1')).rejects.toMatchObject({
+    message: expect.stringContaining('imps.destroy'),
+  });
 });

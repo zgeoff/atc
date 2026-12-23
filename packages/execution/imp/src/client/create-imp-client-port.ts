@@ -4,6 +4,7 @@ import type { Clock } from '@zgeoff/std';
 import { systemClock } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { sendToEitherImpd } from '../either-impd/send-to-either-impd';
 import type { ImpdOutput } from '../impd/impd-procedure';
 import { requireImpdVersion } from '../impd/require-impd-version';
 import type {
@@ -57,7 +58,11 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
     if (client === null || client.token !== token) {
       client = {
         token,
-        client: createImpClient({ url, ...(token === null ? {} : { token }) }),
+        client: createImpClient({
+          url,
+          fetch: sendToEitherImpd,
+          ...(token === null ? {} : { token }),
+        }),
       };
     }
 
@@ -155,9 +160,9 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
     },
 
     readGrants: async (name) => {
-      const grants = await tryCall((impClient) => impClient.grants.list({ name }));
+      const grants = await tryCall((impClient) => impClient.grants.details({ name }));
 
-      return [...grants];
+      return grants.map((grant) => grant.secret);
     },
 
     readGrantDetails: async (name) => {
