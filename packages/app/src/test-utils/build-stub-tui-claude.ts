@@ -28,6 +28,8 @@ export function buildStubTUIClaude(
 ${headless}ARGS="$*"
 SID="${sessionID}"
 TRANSCRIPT="${transcript}"
+# The path goes into JSON, so its quotes and backslashes are escaped.
+TRANSCRIPT_JSON=$(printf '%s' "$TRANSCRIPT" | sed 's/[\\\\"]/\\\\&/g')
 ${writeTranscript}# Real Claude reports SessionEnd when it is killed, and an eject waits for that report. The kill
 # closes the terminal, which sends SIGHUP to the reporter too, so the reporter ignores SIGHUP.
 end() {
@@ -45,7 +47,7 @@ esac
 paint() { echo "FAKE_CLAUDE_UP args: $ARGS"; }
 trap paint WINCH
 paint
-printf '{"hook_event_name":"SessionStart","session_id":"'"$SID"'","transcript_path":"'"$TRANSCRIPT"'"}' | ${report}
+printf '%s' '{"hook_event_name":"SessionStart","session_id":"'"$SID"'","transcript_path":"'"$TRANSCRIPT_JSON"'"}' | ${report}
 # The tap prints each message the session gets to the terminal, as one JSON line.
 if [ -f "$HOME/fake-claude-tap" ]; then ${tap} & fi
 if [ -f "$HOME/fake-claude-events.jsonl" ]; then

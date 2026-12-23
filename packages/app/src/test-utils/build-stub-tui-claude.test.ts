@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { killProcessGroup } from '@atc/core/test-utils/kill-process-group';
 import { readSourceEntry } from '@atc/core/test-utils/read-source-entry';
@@ -109,6 +109,40 @@ test('it reports SessionStart and then a permission notification through the rep
       },
     },
   ]);
+});
+
+test('it reports SessionStart from a home whose path holds a quote and a backslash', async () => {
+  const ctx = setupTest();
+  const home = join(ctx.directory, String.raw`a"b\c`);
+
+  mkdirSync(home);
+
+  const subprocess = Bun.spawn([ctx.bin], {
+    env: {
+      HOME: home,
+      PATH: '/usr/bin:/bin',
+      ATC_SOCKET: join(ctx.directory, 'report.sock'),
+      ATC_SESSION_ID: 's-1',
+    },
+    stdin: 'pipe',
+    detached: true,
+    stdout: 'ignore',
+  });
+
+  registerTestCleanup(() => {
+    process.kill(-subprocess.pid, 'SIGKILL');
+  });
+
+  const first = await waitFor(() => {
+    expect(ctx.lines).toBeArrayOfSize(2);
+
+    return ctx.lines[0] ?? '';
+  });
+
+  expect(JSON.parse(first)).toMatchObject({
+    event: 'SessionStart',
+    payload: { transcript_path: join(home, 'fake-transcript.jsonl') },
+  });
 });
 
 test('it reports an agent session id of its own atc session, and writes its transcript, when the ids are per session', async () => {
