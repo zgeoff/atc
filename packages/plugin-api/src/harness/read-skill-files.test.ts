@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
-import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { readSkillFiles } from './read-skill-files';
+import { readSkillFiles, readSkillFolderProblem } from './read-skill-files';
 
 function setupTest() {
   const temporaryDirectory = createTempDir('atc-read-skill-files-');
@@ -92,4 +92,55 @@ test('it copies a skill whose own folder is a link to it', () => {
   expect(readSkillFiles([join(ctx.directory, 'release-notes')])).toStrictEqual({
     'atc-skills/skills/release-notes/SKILL.md': Buffer.from('Write the notes.\n'),
   });
+});
+
+test('it copies every skill of a folder whose path ends in /*, and leaves out what it cannot copy', () => {
+  const ctx = setupTest();
+  const shared = join(ctx.directory, 'shared');
+
+  for (const name of ['.draft', 'changelog', 'leaky', 'long', 'release-notes']) {
+    mkdirSync(join(shared, name), { recursive: true });
+    writeFileSync(join(shared, name, 'SKILL.md'), `Write the ${name}.\n`);
+  }
+
+  writeFileSync(join(ctx.directory, 'outside.md'), 'A private note.\n');
+  symlinkSync(join(ctx.directory, 'outside.md'), join(shared, 'leaky', 'notes.md'));
+  writeFileSync(join(shared, 'long', 'n'.repeat(101)), 'A name no archive takes.\n');
+  mkdirSync(join(shared, 'no-skill'));
+  writeFileSync(join(shared, 'README.md'), 'The shared skills.\n');
+  symlinkSync(shared, join(ctx.directory, 'current'));
+
+  expect(readSkillFiles([join(ctx.directory, 'current', '*')])).toStrictEqual({
+    'atc-skills/skills/changelog/SKILL.md': Buffer.from('Write the changelog.\n'),
+    'atc-skills/skills/release-notes/SKILL.md': Buffer.from('Write the release-notes.\n'),
+  });
+});
+
+test('it copies the skills of the folder that a link before /* now points at', () => {
+  const ctx = setupTest();
+
+  mkdirSync(join(ctx.directory, 'old', 'changelog'), { recursive: true });
+  mkdirSync(join(ctx.directory, 'new', 'release-notes'), { recursive: true });
+  writeFileSync(join(ctx.directory, 'old', 'changelog', 'SKILL.md'), 'Write the changelog.\n');
+  writeFileSync(join(ctx.directory, 'new', 'release-notes', 'SKILL.md'), 'Write the notes.\n');
+  symlinkSync('old', join(ctx.directory, 'current'));
+  readSkillFiles([join(ctx.directory, 'current', '*')]);
+  unlinkSync(join(ctx.directory, 'current'));
+  symlinkSync('new', join(ctx.directory, 'current'));
+
+  expect(readSkillFiles([join(ctx.directory, 'current', '*')])).toStrictEqual({
+    'atc-skills/skills/release-notes/SKILL.md': Buffer.from('Write the notes.\n'),
+  });
+});
+
+test('it copies nothing for a path that ends in /* whose folder is missing', () => {
+  const ctx = setupTest();
+
+  expect(readSkillFiles([join(ctx.directory, 'absent', '*')])).toStrictEqual({});
+});
+
+test('#readSkillFolderProblem finds none in a path that ends in /*, even when its folder is missing', () => {
+  const ctx = setupTest();
+
+  expect(readSkillFolderProblem(join(ctx.directory, 'absent', '*'))).toBeNull();
 });

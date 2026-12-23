@@ -490,7 +490,7 @@ function buildCodexSpawnOptions(entry: AgentEntry, defaults: AgentDefaults): Spa
       examples: [],
       default: null,
       backendEffect: 'applied',
-      note: "Skill folders on the daemon's machine, each holding a SKILL.md. atc copies them into the skills folder of a Codex home of the session's own, beside the owner's skills.",
+      note: "Skill folders on the daemon's machine, each holding a SKILL.md. A path that ends in /* names every skill in that folder. atc copies them into the skills folder of a Codex home of the session's own, beside the owner's skills.",
     },
     permissionMode: {
       supported: true,

@@ -41,7 +41,10 @@ profile with different defaults. Reload the daemon and start a session with the 
 Use `env` for variables specific to an entry. See
 [session variables](./targets.md#session-variables) for variables you set on an imp target. To load
 a skill, add its folder to `skills`. Use absolute paths or paths starting with `~/` on the daemon's
-machine. Include a `SKILL.md` in each folder.
+machine. Include a `SKILL.md` in each folder. To load every skill in a folder, end its path with
+`/*`, as in `~/skills/*`. atc reads that folder at each launch and leaves out each skill it can't
+copy. A headless or remote session keeps a skill you removed from the folder until you start a new
+session.
 
 ### Set the permission mode
 
