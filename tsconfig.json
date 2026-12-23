@@ -6,7 +6,8 @@
     "types": ["bun", "@zgeoff/bun-test-extended"]
   },
   // a wildcard skips a dot-named folder
-  "include": ["**/*", ".claude/hooks/*.ts"],
-  // Claude Code ships the types that the mods import, and no npm package holds them
+  "include": ["**/*", ".claude/hooks/**/*.ts"],
+  // git ignores dist and tmp; Claude Code ships the types that the mods import, and no npm package
+  // holds them
   "exclude": ["**/dist", "tmp", "mods"]
 }
