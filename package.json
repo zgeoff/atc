@@ -53,7 +53,7 @@
       "@zgeoff/format-codemod": "0.4.2",
       "@zgeoff/kysely-bun-sqlite": "0.5.5",
       "@zgeoff/mcp-auth": "0.5.7",
-      "@zgeoff/oxlint-config": "0.16.17",
+      "@zgeoff/oxlint-config": "0.16.21",
       "@zgeoff/rig": "0.3.21",
       "@zgeoff/std": "0.8.4",
       "@zgeoff/storyboard": "0.2.19",
