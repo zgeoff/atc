@@ -1,6 +1,6 @@
 export interface StubTUIClaudeOptions {
   // the command that a run with `-p` first, a headless turn, execs with its arguments
-  readonly headless?: readonly string[];
+  readonly headless?: readonly [string, ...string[]];
 }
 
 // `shared` gives every stand-in the agent session id `fake-1` and a transcript path with no file,

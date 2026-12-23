@@ -15,6 +15,7 @@ export interface HeadlessStream {
   readonly lines: readonly string[];
   readonly result: string | null;
   readonly wakeLines: readonly string[];
+  readonly unitsAfterResult: number;
   readonly unitsAfter: number;
 }
 
@@ -31,15 +32,23 @@ export function buildHeadlessStream(input: HeadlessStreamInput): HeadlessStream 
       lines,
       result: buildSuccessLine(`GOT:${input.prompt}`, units + 1),
       wakeLines: [],
+      unitsAfterResult: units + 1,
       unitsAfter: units + 1,
     }))
     .with('error', () => ({
       lines,
       result: buildErrorLine(units + 1),
       wakeLines: [],
+      unitsAfterResult: units + 1,
       unitsAfter: units + 1,
     }))
-    .with('no-result', () => ({ lines, result: null, wakeLines: [], unitsAfter: units }))
+    .with('no-result', () => ({
+      lines,
+      result: null,
+      wakeLines: [],
+      unitsAfterResult: units,
+      unitsAfter: units,
+    }))
     .with('background', () => ({
       lines,
       result: buildSuccessLine(`GOT:${input.prompt}`, units + 1),
@@ -47,6 +56,7 @@ export function buildHeadlessStream(input: HeadlessStreamInput): HeadlessStream 
         buildAssistantLine(input.agentSessionID, 'stand-in woke'),
         buildSuccessLine(`WOKE:${input.prompt}`, units + 2),
       ],
+      unitsAfterResult: units + 1,
       unitsAfter: units + 2,
     }))
     .exhaustive();

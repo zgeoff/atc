@@ -4,6 +4,7 @@ import { isOneOf, readOptionalText } from '@zgeoff/std';
 import { buildHeadlessStream } from './build-headless-stream.ts';
 import type { StandInTurn } from './build-headless-stream.ts';
 import { standInTurnFile, standInTurns } from './constants.ts';
+import { pickAgentSession } from './pick-agent-session.ts';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -15,9 +16,14 @@ const WAKE_DELAY_MS = 6000;
 
 // The stand-in claude of `bun verify` runs this in place of its terminal loop when atc runs it with
 // `-p`, for a headless turn. Its arguments are the atc CLI entry, then claude's own arguments.
-export async function runHeadlessStandIn(cliEntry: string, env: Env): Promise<void> {
+export async function runHeadlessStandIn(
+  cliEntry: string,
+  args: readonly string[],
+  env: Env,
+): Promise<void> {
   const home = env['HOME'] ?? '';
-  const agentSessionID = `fake-${env['ATC_SESSION_ID'] ?? ''}`;
+  const session = pickAgentSession(args, env['ATC_SESSION_ID'] ?? '');
+  const agentSessionID = session.agentSessionID;
 
   const prompt = await Bun.stdin.text();
 
@@ -30,8 +36,8 @@ export async function runHeadlessStandIn(cliEntry: string, env: Env): Promise<vo
   const stream = buildHeadlessStream({
     turn: pickStandInTurn(turnText),
     agentSessionID,
-    prompt: prompt.trim(),
-    unitsBefore: pickUnits(unitsText),
+    prompt,
+    unitsBefore: session.isResumed ? pickUnits(unitsText) : 0,
   });
 
   writeFileSync(transcript, '', { flag: 'a' });
@@ -47,13 +53,14 @@ export async function runHeadlessStandIn(cliEntry: string, env: Env): Promise<vo
   if (stream.result !== null) {
     await Bun.sleep(RESULT_DELAY_MS);
 
-    writeFileSync(unitsFile, String(stream.unitsAfter));
+    writeFileSync(unitsFile, String(stream.unitsAfterResult));
     writeLines([stream.result]);
   }
 
   if (stream.wakeLines.length > 0) {
     await Bun.sleep(WAKE_DELAY_MS);
 
+    writeFileSync(unitsFile, String(stream.unitsAfter));
     writeLines(stream.wakeLines);
   }
 }
@@ -90,5 +97,5 @@ function writeLines(lines: readonly string[]): void {
 }
 
 if (import.meta.main) {
-  await runHeadlessStandIn(process.argv[2] ?? '', process.env);
+  await runHeadlessStandIn(process.argv[2] ?? '', process.argv.slice(3), process.env);
 }

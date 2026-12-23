@@ -17,8 +17,8 @@ kinds.
   `stopped`. To play each end, see "How to drive it".
 - Usage: each turn's end carries its own tokens and cost, which the daemon works out from the agent
   session's running totals.
-- Stop: `stop-session` ends a running turn `failed` with `stopped`, and the session stays listed as
-  exited.
+- Stop: `stop-session` ends a running turn `failed` with `stopped`, or with its result when the
+  process wrote one, and the session stays listed as exited.
 - A background wake: a process that writes a second result after its first keeps its turn `running`
   until it exits. The turn then ends with the last result, and its usage covers both.
 - Eject and adopt: in the TUI's session list, `H` on a live terminal session asks for an
@@ -59,7 +59,7 @@ open the list in the TUI, send `H` with `terminal type`, type the instruction at
 ## Gotchas
 
 - A turn's row reads `running` for about 2 s, and a `background` turn's for about 8 s, until its
-  process exits.
+  process exits. A `no-result` turn ends at once.
 - The end you pick with `set-stand-in-turn` holds for every later headless run of every session,
   until you set it back with `--turn result`.
 - `atc events` prints no `turn.ended`; read turn ends with `atc_events_read` or the `turns` table.

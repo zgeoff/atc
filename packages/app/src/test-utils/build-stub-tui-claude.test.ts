@@ -392,7 +392,7 @@ test('it hands a run with -p first to the headless command, with its arguments',
 
   writeFileSync(
     entry,
-    `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(calls)}, process.argv.slice(2).join(' ') + '\\n');\n`,
+    `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(calls)}, JSON.stringify(process.argv.slice(2)));\n`,
   );
 
   const bin = writeStubProgram(
@@ -412,7 +412,7 @@ test('it hands a run with -p first to the headless command, with its arguments',
   // The script execs the headless command, which starts no process of its own, so it leaves none.
   await subprocess.exited;
 
-  const called = await Bun.file(calls).text();
+  const called: unknown = await Bun.file(calls).json();
 
-  expect(called).toBe("it's given -p --output-format stream-json\n");
+  expect(called).toStrictEqual(["it's given", '-p', '--output-format', 'stream-json']);
 });

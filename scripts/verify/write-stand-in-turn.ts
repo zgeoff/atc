@@ -1,5 +1,6 @@
-import { rmSync, writeFileSync } from 'node:fs';
+import { renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { match } from 'ts-pattern';
 import type { StandInTurn } from './build-headless-stream.ts';
 import { standInTurnFile } from './constants.ts';
 
@@ -7,11 +8,16 @@ import { standInTurnFile } from './constants.ts';
 export function writeStandInTurn(home: string, turn: StandInTurn): { turn: StandInTurn } {
   const file = join(home, standInTurnFile);
 
-  if (turn === 'result') {
-    rmSync(file, { force: true });
-  } else {
-    writeFileSync(file, `${turn}\n`);
-  }
+  match(turn)
+    .with('result', () => {
+      rmSync(file, { force: true });
+    })
+    .with('error', 'no-result', 'background', (kind) => {
+      // A rename replaces the file whole, so a stand-in that starts mid-write never reads it empty.
+      writeFileSync(`${file}.tmp`, `${kind}\n`);
+      renameSync(`${file}.tmp`, file);
+    })
+    .exhaustive();
 
   return { turn };
 }

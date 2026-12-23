@@ -70,10 +70,16 @@ test("it gives a background turn's wake a second result after the first", () => 
 
   invariant(stream.result !== null);
 
-  expect(readClaudeTurnLines([stream.result, ...stream.wakeLines]).at(-1)).toStrictEqual({
-    kind: 'end',
-    end: expect.objectContaining({ kind: 'result', result: 'WOKE:check the hangar' }),
-    totals: expect.objectContaining({ inputTokens: 200, outputTokens: 20 }),
+  expect({
+    end: readClaudeTurnLines([stream.result, ...stream.wakeLines]).at(-1),
+    unitsAfterResult: stream.unitsAfterResult,
+  }).toStrictEqual({
+    end: {
+      kind: 'end',
+      end: expect.objectContaining({ kind: 'result', result: 'WOKE:check the hangar' }),
+      totals: expect.objectContaining({ inputTokens: 200, outputTokens: 20 }),
+    },
+    unitsAfterResult: 1,
   });
 });
 
@@ -102,8 +108,30 @@ test("it reports running totals, so a later turn's usage reads as one unit", () 
 
   invariant(secondEnd?.kind === 'end');
 
-  expect(secondEnd.end).toMatchObject({
+  expect(secondEnd.end).toStrictEqual({
     kind: 'result',
-    usage: { inputTokens: 100, outputTokens: 10, costUsd: 0.01 },
+    result: 'GOT:two',
+    output: null,
+    usage: {
+      inputTokens: 100,
+      outputTokens: 10,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      costUsd: 0.01,
+      turns: 1,
+      durationMs: 0,
+      models: {
+        'stand-in': {
+          inputTokens: 100,
+          outputTokens: 10,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          costUsd: 0.01,
+          turns: null,
+          durationMs: 0,
+          models: {},
+        },
+      },
+    },
   });
 });
