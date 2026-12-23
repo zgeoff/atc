@@ -21,9 +21,9 @@ kinds.
   with `stopped` before one, and the session stays listed as exited.
 - A background wake: a process that writes a second result after its first keeps its turn `running`
   until it exits. The turn then ends with the last result, and its usage covers both.
-- Eject and adopt: in the TUI's session list, `H` hands a terminal session to a headless turn, as
-  [headless-sessions](feature-headless-sessions.md) says. `P` on the ejected session starts its
-  terminal again with `--resume`.
+- Eject and adopt: in the TUI's session list, `H` hands a terminal session to a headless turn, and
+  `P` on the ejected session starts its terminal again with `--resume`. For the eject, see
+  [headless-sessions](feature-headless-sessions.md).
 - Can't be driven: a `process_lost` end and a usage-limit end. The stand-in exits cleanly and
   reports no rate limit.
 
