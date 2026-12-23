@@ -35,7 +35,7 @@ async function setupTest() {
 test('it stops a headless session in the middle of its turn, and the daemon keeps it listed', async () => {
   const ctx = await setupTest();
 
-  await ctx.daemon.client.procedures.session.spawn({
+  const spawned = await ctx.daemon.client.procedures.session.spawn({
     cwd: ctx.daemon.directory,
     name: 'wv-headless',
     mode: 'headless',
@@ -44,11 +44,21 @@ test('it stops a headless session in the middle of its turn, and the daemon keep
 
   await ctx.headless.waitForTurn(0);
 
-  await stopSession(ctx.endpoints, 'wv-headless');
-
+  const stopped = await stopSession(ctx.endpoints, 'wv-headless');
   const listed = await ctx.daemon.client.procedures.session.list({});
 
-  expect(
-    listed.sessions.map((session) => ({ name: session.name, alive: session.alive })),
-  ).toStrictEqual([{ name: 'wv-headless', alive: false }]);
+  const got = await ctx.daemon.client.procedures.session.get({
+    session: spawned.session.id,
+    turn: 1,
+  });
+
+  expect({
+    stopped,
+    listed: listed.sessions.map((session) => ({ id: session.id, alive: session.alive })),
+    end: got.turn?.end,
+  }).toStrictEqual({
+    stopped: { id: spawned.session.id },
+    listed: [{ id: spawned.session.id, alive: false }],
+    end: expect.objectContaining({ kind: 'failed', reason: 'stopped' }),
+  });
 });
