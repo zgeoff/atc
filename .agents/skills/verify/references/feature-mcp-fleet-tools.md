@@ -59,11 +59,14 @@ the screen shows `GOT:`, set it back with `--start permission`: the stand-in rea
 boots, after the spawn has answered.
 
 To read a given turn, spawn a headless session with
-`bun verify action spawn-headless-session --name wv-turns --prompt 'check the hangar'`, and submit a
-second turn with `atc_terminal_type` and its `data.id` as `session`. Then call `atc_session_get`
-with `turn: 1`, which returns turn 1 ended with `GOT:check the hangar` in `turn.end.result`, then
-without `turn`, which returns turn 2, then with `turn: 99`, which returns `turn` null. When the
-session holds only one turn, drive `turn: 1` and `turn: 99`, and say so in `done`.
+`bun verify action spawn-headless-session --name wv-turns --prompt 'check the hangar'`. An action
+returns the session id in `data.id`, where an MCP spawn returns it in `structuredContent.id`. On a
+headless session, `atc_terminal_type` submits its `text` as the next turn and answers with the
+turn's number, as [headless-turns](feature-headless-turns.md) says, so call it once with that id to
+make turn 2. Then call `atc_session_get` with `turn: 1`, which returns turn 1 ended with
+`GOT:check the hangar` in `turn.end.result`, then without `turn`, which returns turn 2, then with
+`turn: 99`, which returns `turn` null. When `atc_terminal_type` answers with no `turn`, the session
+holds only turn 1: drive `turn: 1` and `turn: 99`, and say so in `done`.
 
 ## Gotchas
 
