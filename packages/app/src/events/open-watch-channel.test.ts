@@ -9,12 +9,12 @@ import { buildStubMemoryProvider } from '@atc/daemon/test-utils/build-stub-memor
 import { startTestDaemon } from '@atc/daemon/test-utils/start-test-daemon';
 import { createFleetRouter } from '@atc/fleet-api';
 import { createTransportCaller, startMCPHTTPServer } from '@atc/mcp';
-import { buildStubAuthenticator } from '@atc/mcp/test-utils/build-stub-authenticator';
 import { runMCPTokenGrant } from '@atc/mcp/test-utils/run-mcp-token-grant';
 import { runPasskeyEnrollment } from '@atc/mcp/test-utils/run-passkey-enrollment';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { createDaemonClient } from '@atc/protocol/client';
 import { LOCAL_FLEET_CONTRACT } from '@atcx/contract';
+import { buildStubAuthenticator } from '@zgeoff/mcp-auth/testing';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';

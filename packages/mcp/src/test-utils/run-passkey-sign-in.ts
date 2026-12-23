@@ -1,5 +1,5 @@
-import type { buildStubAuthenticator } from './build-stub-authenticator';
-import { parsePasskeyPage } from './parse-passkey-page';
+import { parsePasskeyPage } from '@zgeoff/mcp-auth/testing';
+import type { buildStubAuthenticator } from '@zgeoff/mcp-auth/testing';
 
 interface SignInServer {
   readonly url: string;

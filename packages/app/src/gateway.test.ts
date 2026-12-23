@@ -11,7 +11,6 @@ import { buildMockKeyBindingClaim } from '@atc/gateway/test-utils/build-mock-key
 import { buildMockRegistryDaemon } from '@atc/gateway/test-utils/build-mock-registry-daemon';
 import { openTestBindingDatabase } from '@atc/gateway/test-utils/open-test-binding-database';
 import { mintServiceSecret, startMCPHTTPServer } from '@atc/mcp';
-import { buildStubAuthenticator } from '@atc/mcp/test-utils/build-stub-authenticator';
 import { createMigratedAuthDB } from '@atc/mcp/test-utils/create-migrated-auth-db';
 import { openTestAuthDatabase } from '@atc/mcp/test-utils/open-test-auth-database';
 import { readEventStream } from '@atc/mcp/test-utils/read-event-stream';
@@ -24,6 +23,7 @@ import { createDaemonClient } from '@atc/protocol/client';
 import { connectGateway } from '@atcx/client/gateway';
 import { FLEET_CONTRACT, GRANT_SCOPES } from '@atcx/contract';
 import { AtcError, CONTRACT_MAJOR, CONTRACT_VERSION } from '@atcx/contract/light';
+import { buildStubAuthenticator } from '@zgeoff/mcp-auth/testing';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { openTestAuthAdmin } from './test-utils/open-test-auth-admin';

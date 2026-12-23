@@ -42,6 +42,7 @@
     "@faker-js/faker": "catalog:",
     "@impz/testing": "catalog:",
     "@xterm/headless": "catalog:",
+    "@zgeoff/mcp-auth": "catalog:",
     "@zgeoff/testing": "catalog:",
     "bun-pty": "catalog:"
   }
