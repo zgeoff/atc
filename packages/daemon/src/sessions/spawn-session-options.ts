@@ -29,7 +29,8 @@ export interface SpawnSessionOptions {
   readonly requireInReach?: (() => void) | undefined;
   readonly autoDir?: boolean | undefined;
   readonly scope?: DeclaredScope | null | undefined;
-  readonly answer?: ((session: Session) => void) | null | undefined;
+  readonly answer?: ((session: Session) => Promise<void> | void) | null | undefined;
+  readonly listed?: ((session: Session) => void) | null | undefined;
   readonly mode?: 'pty' | 'headless' | undefined;
   readonly outputSchema?: JsonSchema | null | undefined;
 }

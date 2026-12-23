@@ -37,7 +37,7 @@ function setupTest() {
   };
 }
 
-test('it loads a config that holds the old imp placeholder as the current placeholder, with a deprecation warning', () => {
+test('it loads a config that holds the old imp placeholder as the current placeholder and reports the change', () => {
   const ctx = setupTest();
 
   writeFileSync(
@@ -61,12 +61,64 @@ test('it loads a config that holds the old imp placeholder as the current placeh
     VAULT_TOKEN: 'broker-placeholder',
   });
 
-  expect(config.deprecations).toStrictEqual([
-    'config.json holds the placeholder imp-broker-placeholder, which atc reads as broker-placeholder; write broker-placeholder instead, since a later release stops reading the old value',
+  expect(config.migration?.renames).toStrictEqual([
+    { from: 'imp-broker-placeholder', to: 'broker-placeholder' },
   ]);
 });
 
-test('it loads a config that holds the current placeholder with no warning', () => {
+test("it reads claudeAuth's MCP servers into the claude agent it became", () => {
+  const ctx = setupTest();
+
+  writeFileSync(
+    ctx.file,
+    JSON.stringify({
+      claudeAuth: {
+        profiles: ['claude', 'notes'],
+        mcpServers: { notes: { url: 'https://mcp.notes.example/mcp', profile: 'notes' } },
+      },
+      authProfiles: {
+        claude: {
+          secret: 'claude-setup-token',
+          host: 'api.anthropic.com',
+          header: 'authorization',
+          scheme: 'bearer',
+        },
+        notes: {
+          secret: 'notes-token',
+          host: 'mcp.notes.example',
+          header: 'authorization',
+          scheme: 'bearer',
+        },
+      },
+    }),
+  );
+
+  const config = loadShippedConfig(ctx.file, { home: ctx.directory, state: ctx.stateDir });
+
+  expect({ claude: config.agents[0], errors: config.agentErrors }).toStrictEqual({
+    claude: {
+      id: 'claude',
+      kind: 'claude',
+      label: 'Claude',
+      mark: 'c',
+      bin: 'claude',
+      args: [],
+      env: {},
+      auth: { profiles: ['claude', 'notes'], placeholderEnv: {} },
+      mcpServers: [
+        {
+          name: 'notes',
+          url: 'https://mcp.notes.example/mcp',
+          profile: 'notes',
+          header: 'authorization',
+        },
+      ],
+    },
+    errors: [],
+  });
+});
+
+test('it loads a config that holds the current placeholder with no migration', () => {
   const ctx = setupTest();
 
   writeFileSync(
@@ -90,7 +142,7 @@ test('it loads a config that holds the current placeholder with no warning', () 
     VAULT_TOKEN: 'broker-placeholder',
   });
 
-  expect(config.deprecations).toStrictEqual([]);
+  expect(config.migration).toBeNull();
 });
 
 test('it refuses a spawn without a target when an existing config holds invalid JSON', async () => {
@@ -104,7 +156,6 @@ test('it refuses a spawn without a target when an existing config holds invalid 
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -139,7 +190,6 @@ test('it refuses a spawn on the local target when an existing config holds inval
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -177,7 +227,6 @@ test('it refuses a spawn without a target when the config path is a directory', 
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -212,7 +261,6 @@ test('it refuses a spawn on the local target when the config path is a directory
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -255,7 +303,6 @@ test.each([
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -295,7 +342,6 @@ test.each([
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -333,7 +379,6 @@ test('it refuses a spawn without a target when a config file sets agents beside 
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -350,7 +395,7 @@ test('it refuses a spawn without a target when a config file sets agents beside 
       problem: 'config_malformed',
       path: ctx.file,
       detail:
-        "claudeArgs cannot be set together with agents; move them into agents or run 'atc config migrate'",
+        'config.json sets agents and also claudeArgs, an old name for settings that agents now holds; copy any value you still need into agents, then delete claudeArgs',
     },
   });
 
@@ -368,7 +413,6 @@ test('it refuses a spawn on the local target when a config file sets agents besi
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -388,7 +432,7 @@ test('it refuses a spawn on the local target when a config file sets agents besi
       problem: 'config_malformed',
       path: ctx.file,
       detail:
-        "claudeArgs cannot be set together with agents; move them into agents or run 'atc config migrate'",
+        'config.json sets agents and also claudeArgs, an old name for settings that agents now holds; copy any value you still need into agents, then delete claudeArgs',
     },
   });
 
@@ -420,7 +464,6 @@ test('it refuses input to a restored local session without running a turn when t
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -457,7 +500,6 @@ test('it lists the config problem, no targets, and no default target when the co
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -497,7 +539,6 @@ test('it lists no sessions and keeps answering when the config holds invalid JSO
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -518,7 +559,6 @@ test('it spawns a session without a target on the local target when no config ex
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -574,7 +614,6 @@ test('it refuses a spawn of an agent missing from this host with the config prob
       return {
         adapter: ctx.claude,
         adapters: [codex],
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -618,7 +657,6 @@ test('it refuses a spawn of an agent missing from this host as not installed whe
       return {
         adapter: ctx.claude,
         adapters: [codex],
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -664,7 +702,6 @@ test.each([
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -698,7 +735,6 @@ test('it keeps a config value out of the listed target error of a config that is
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -747,7 +783,6 @@ test.each([
 
         return {
           adapter: ctx.claude,
-          ejectSettleMs: 0,
           targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
           defaultTarget: loaded.defaultTarget,
           targetErrors: loaded.targetErrors,
@@ -805,7 +840,6 @@ test.each([
 
         return {
           adapter: ctx.claude,
-          ejectSettleMs: 0,
           targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
           defaultTarget: loaded.defaultTarget,
           targetErrors: loaded.targetErrors,
@@ -846,7 +880,6 @@ test('it gives a principal legacy rights over a restored local session when no c
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,
@@ -895,7 +928,6 @@ test.each([
 
         return {
           adapter: ctx.claude,
-          ejectSettleMs: 0,
           targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
           defaultTarget: loaded.defaultTarget,
           targetErrors: loaded.targetErrors,
@@ -937,7 +969,6 @@ test('it hides a restored local session from a principal when the config path is
 
       return {
         adapter: ctx.claude,
-        ejectSettleMs: 0,
         targets: buildStubTargets(loaded.targets, { spawned: ctx.harnesses }),
         defaultTarget: loaded.defaultTarget,
         targetErrors: loaded.targetErrors,

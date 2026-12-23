@@ -1,7 +1,7 @@
 import type { MockOverrides } from '@atc/core/test-utils/mock-overrides';
 import { faker } from '@faker-js/faker';
 import { mergeDeep } from '@zgeoff/std';
-import type { GatewayConfig } from '../config/collect-gateways';
+import type { GatewayConfig } from '../config/gateway-config';
 
 type DefaultedKey = 'id' | 'label' | 'mark' | 'bin' | 'args' | 'baseURL' | 'env';
 

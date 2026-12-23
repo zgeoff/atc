@@ -98,6 +98,119 @@ test('it numbers the turns of a session from 1 in the order they arrive', async 
   expect(numbers).toStrictEqual([1, 2]);
 });
 
+test('it starts no headless turn queued behind a reserved turn that is not stored yet', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.turns.reserveTurn(session.id, 'first');
+
+  const later = await ctx.turns.addTurn(session.id, 'second', null);
+
+  expect({ later, started: ctx.startTurn.mock.calls }).toStrictEqual({ later: 2, started: [] });
+});
+
+test('it starts no stored headless turn while an eject waits for its terminal to exit', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+
+  ctx.manager.yankHeadless(session.id);
+
+  runtime.ejectedTerminalExit = Promise.withResolvers<'exited'>().promise;
+
+  await ctx.turns.addTurn(session.id, 'keep going', null);
+
+  expect(ctx.startTurn.mock.calls).toStrictEqual([]);
+});
+
+test('#runQueuedTurns starts the stored turns that an ejected terminal held back, in order', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+
+  ctx.manager.yankHeadless(session.id);
+
+  runtime.ejectedTerminalExit = Promise.withResolvers<'exited'>().promise;
+
+  await ctx.turns.addTurn(session.id, 'first', null);
+  await ctx.turns.addTurn(session.id, 'second', null);
+
+  runtime.ejectedTerminalExit = null;
+
+  ctx.turns.runQueuedTurns(session.id);
+
+  expect(ctx.startTurn.mock.calls.map(([, number, prompt]) => [number, prompt])).toStrictEqual([
+    [1, 'first'],
+    [2, 'second'],
+  ]);
+});
+
+test('it starts a reserved headless turn once it is stored, ahead of a turn queued behind it', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+
+  ctx.startTurn.mockImplementation(() => {
+    runtime.headlessRun = { stop: () => Promise.resolve(), abandon: () => {} };
+
+    return true;
+  });
+
+  const writeFirst = ctx.turns.reserveTurn(session.id, 'first');
+
+  await ctx.turns.addTurn(session.id, 'second', null);
+
+  await writeFirst(null);
+
+  expect(ctx.startTurn.mock.calls.map(([, number, prompt]) => [number, prompt])).toStrictEqual([
+    [1, 'first'],
+  ]);
+});
+
 test('it stores a turn with the effect ref of the submit that queued it', async () => {
   const ctx = await setupTest();
 

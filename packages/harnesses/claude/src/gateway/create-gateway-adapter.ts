@@ -35,7 +35,7 @@ import type { AgentSessionID, SessionID, TranscriptRow } from '@atcx/contract';
 import { AtcError, resolveHomeDir } from '@atcx/contract/light';
 import { buildGuestBridgeFiles } from '../bridge/build-guest-bridge-files';
 import type { ClaudeAdapterOptions } from '../claude-adapter-options';
-import type { GatewayConfig } from '../config/collect-gateways';
+import type { GatewayConfig } from '../config/gateway-config';
 import { createClaudeLaunchFiles } from '../create-claude-launch-files';
 import { ATC_MCP_ENV } from '../guest/atc-mcp-env';
 import { buildClaudeConfigSeed } from '../guest/build-claude-config-seed';

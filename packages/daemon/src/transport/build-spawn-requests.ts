@@ -207,6 +207,8 @@ async function applySpawn(
       hasWorkspace: data.workspace !== undefined,
       hasSkills: data.skills !== undefined && data.skills.length > 0,
       hasPullRequests: scope !== null && scope.pullRequests.length > 0,
+      remote,
+      hasPathWorkspace: data.workspace?.kind === 'path',
     });
 
     const pluginDirs = ctx.requirePluginDirs(

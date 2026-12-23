@@ -286,7 +286,8 @@ export const REQUEST_PARAM_SCHEMAS = {
         .max(128, 'session.spawn tools takes at most 128 tools')
         .optional(),
 
-      // Skill folders, each holding a SKILL.md, which the session gets after its agent's own.
+      // Skill folders, each holding a SKILL.md, which the session gets after its agent's own. A path
+      // that ends in /* names every skill in that folder.
       skills: z
         .array(
           z

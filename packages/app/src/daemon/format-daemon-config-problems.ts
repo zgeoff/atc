@@ -1,4 +1,5 @@
 import type { Config, TargetConfigError } from '@atc/config';
+import { formatConfigMigration } from '../config/format-config-migration';
 
 export function formatDaemonConfigProblems(
   config: Config,
@@ -18,16 +19,9 @@ export function formatDaemonConfigProblems(
     ...config.agentErrors,
     ...config.sourceErrors,
     ...config.keymapErrors,
-    ...config.deprecations,
+    ...(config.migration === null ? [] : formatConfigMigration(config.migration)),
+    ...sourceProblems,
   );
-
-  if (config.removedKeys.length > 0) {
-    lines.push(
-      `config.json sets ${config.removedKeys.join(', ')}, which atc no longer reads; run 'atc config migrate' to drop it`,
-    );
-  }
-
-  lines.push(...sourceProblems);
 
   return lines.map((line) => `atc daemon: config: ${line}`);
 }

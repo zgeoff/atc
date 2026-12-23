@@ -92,6 +92,10 @@ export function buildAgentList(
 
     const spawnable = spawnTargets.length > 0;
 
+    const headless =
+      adapter.headless !== null &&
+      targets.some((target) => target.headless && spawnTargets.includes(target.id));
+
     // a plugin folder is checked on the daemon's machine, so only a target
     // that runs the agent there takes one
     const takesPluginDirs = targets.some(
@@ -111,9 +115,7 @@ export function buildAgentList(
       capabilities: {
         // a terminal spawn, which the TUI's picker offers
         spawn: spawnable,
-        headless:
-          adapter.headless !== null &&
-          targets.some((target) => target.headless && spawnTargets.includes(target.id)),
+        headless,
         readTranscript: adapter.parseTranscriptLine !== undefined,
         message: adapter.takesMessages,
 
@@ -129,7 +131,7 @@ export function buildAgentList(
         tools: buildSpawnOptionEntry(profile?.spawnOptions.tools, spawnable),
         skills: buildSpawnOptionEntry(profile?.spawnOptions.skills, spawnable),
         permissionMode: buildSpawnOptionEntry(profile?.spawnOptions.permissionMode, spawnable),
-        outputSchema: buildSpawnOptionEntry(outputSchema, spawnable),
+        outputSchema: buildSpawnOptionEntry(outputSchema, headless),
       },
     };
   });

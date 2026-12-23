@@ -431,3 +431,108 @@ test('it withholds the data of a full transcript read whose caller lost the tran
     result: { isError: true, structuredContent: { code: 'insufficient_scope' } },
   });
 });
+
+test('it passes the mode, outputSchema, tools, skills and permissionMode of a spawn to the daemon', async () => {
+  const descriptor = buildMockSessionDescriptor({ id: toSessionID('s-3') });
+  const caller = buildStubFleetCaller({ answer: () => ({ session: descriptor, turn: 1 }) });
+
+  const ctx = await setupTest(caller);
+
+  await ctx.client.send({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/call',
+    params: {
+      name: 'atc_session_spawn',
+      arguments: {
+        cwd: '/work/repo',
+        prompt: 'What is two plus two?',
+        mode: 'headless',
+        outputSchema: {
+          type: 'object',
+          properties: { answer: { type: 'number' } },
+          required: ['answer'],
+        },
+        tools: ['Read', 'Grep'],
+        skills: ['~/skills/review'],
+        permissionMode: 'dontAsk',
+      },
+    },
+  });
+
+  await waitFor(() => {
+    expect(ctx.answers).toPartiallyContain({ id: 1 });
+  });
+
+  expect({ requests: caller.requests, answer: ctx.answers.at(-1) }).toStrictEqual({
+    requests: [
+      {
+        method: 'session.spawn',
+        params: {
+          cwd: '/work/repo',
+          name: '',
+          prompt: 'What is two plus two?',
+          idempotencyKey: expect.toBeString(),
+          cols: 100,
+          rows: 30,
+          mode: 'headless',
+          outputSchema: {
+            type: 'object',
+            properties: { answer: { type: 'number' } },
+            required: ['answer'],
+          },
+          tools: ['Read', 'Grep'],
+          skills: ['~/skills/review'],
+          permissionMode: 'dontAsk',
+        },
+      },
+    ],
+    answer: {
+      jsonrpc: '2.0',
+      id: 1,
+      result: {
+        content: [{ type: 'text', text: JSON.stringify({ ...descriptor, turn: 1 }, null, 2) }],
+        structuredContent: { ...descriptor, turn: 1 },
+      },
+    },
+  });
+});
+
+test('it refuses a spawn with permissionMode bypassPermissions before it reaches the daemon', async () => {
+  const caller = buildStubFleetCaller();
+
+  const ctx = await setupTest(caller);
+
+  await ctx.client.send({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/call',
+    params: {
+      name: 'atc_session_spawn',
+      arguments: { cwd: '/work/repo', permissionMode: 'bypassPermissions' },
+    },
+  });
+
+  await waitFor(() => {
+    expect(ctx.answers).toPartiallyContain({ id: 1 });
+  });
+
+  expect({ answer: ctx.answers.at(-1), requests: caller.requests }).toStrictEqual({
+    answer: {
+      jsonrpc: '2.0',
+      id: 1,
+      result: {
+        content: [
+          {
+            type: 'text',
+            text: expect.toInclude(
+              'data/permissionMode must be equal to one of the allowed values',
+            ),
+          },
+        ],
+        isError: true,
+      },
+    },
+    requests: [],
+  });
+});

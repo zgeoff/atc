@@ -21,7 +21,6 @@ export interface ATCCLIIO
   readonly runPasskeys: (action: Parameters<typeof runPasskeys>[0]) => Promise<void>;
   readonly runSession: (action: 'rebind' | 'adopt', id: string) => Promise<void>;
   readonly runGrants: (revoke: string | null) => Promise<void>;
-  readonly runConfigMigrate: (file: string | null, write: boolean) => Promise<void>;
   readonly runBackup: (path: string) => Promise<void>;
   readonly runWorkspacesPrune: (remove: boolean) => Promise<void>;
   readonly runEvents: (pretty: boolean) => Promise<void>;
@@ -131,35 +130,6 @@ export async function runATCCLI(argv: readonly string[], io: ATCCLIIO): Promise<
       args: { revoke: { type: 'string', description: 'The ID of a grant to revoke' } },
     },
   );
-
-  const config = define({
-    name: 'config',
-    description: "Work on atc's config.json",
-    subCommands: {
-      migrate: lazy(
-        () => async (ctx) => {
-          await io.runConfigMigrate(ctx.values.file ?? null, ctx.values.write);
-        },
-        {
-          name: 'migrate',
-          description:
-            'Move the old agent keys of config.json into agents: print the result, or rewrite the file with --write',
-          args: {
-            write: {
-              type: 'boolean',
-              default: false,
-              description: 'Back the file up beside itself, then rewrite it in place',
-            },
-            file: {
-              type: 'string',
-              description: 'The config file to migrate (default ~/.config/atc/config.json)',
-            },
-          },
-        },
-      ),
-    },
-    run: makeMissingCommandRun(io),
-  });
 
   const daemon = createDaemonCommand(io);
 
@@ -367,7 +337,6 @@ export async function runATCCLI(argv: readonly string[], io: ATCCLIIO): Promise<
         passkeys,
         session,
         grants,
-        config,
         daemon,
         backup,
         workspaces,

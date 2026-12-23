@@ -276,10 +276,6 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
     let startHold = Promise.resolve();
 
     for (const ev of events) {
-      if (ev.kind === 'ended') {
-        runtime?.pendingEject?.();
-      }
-
       if (ev.kind === 'started') {
         if (runtime !== undefined) {
           runtime.startedAt = clock.now();

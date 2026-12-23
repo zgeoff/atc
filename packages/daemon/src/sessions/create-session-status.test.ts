@@ -329,6 +329,25 @@ test('it keeps the message of the last report when the session-ended hook arrive
   expect(ctx.session.lastMsg).toBe('Thinking');
 });
 
+test('it keeps the message of a kill when the session-ended hook arrives after it', async () => {
+  const ctx = await setupTest({ hooks: { SessionEnd: [{ kind: 'ended' }] } });
+
+  await ctx.manager.kill(ctx.session.id, true);
+
+  ctx.manager.applyHook({ atcId: ctx.session.id, event: 'SessionEnd', payload: {} });
+
+  expect([ctx.session.state, ctx.session.lastMsg]).toStrictEqual(['exited', 'killed']);
+});
+
+test('it marks a session ended when the session-ended hook arrives with no kill', async () => {
+  const ctx = await setupTest({ hooks: { SessionEnd: [{ kind: 'ended' }] } });
+
+  ctx.harness.emitExit({ exitCode: 0 });
+  ctx.manager.applyHook({ atcId: ctx.session.id, event: 'SessionEnd', payload: {} });
+
+  expect(ctx.session.lastMsg).toBe('session ended');
+});
+
 test('it announces a change that a hook makes only to the detail of a session that reports', async () => {
   const ctx = await setupTest({
     hooks: { PreToolUse: [{ kind: 'working', detail: 'Bash: ls' }] },

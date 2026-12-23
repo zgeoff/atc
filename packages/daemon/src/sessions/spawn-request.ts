@@ -45,5 +45,8 @@ export interface SpawnRequest {
   readonly outputSchema: JsonSchema | null;
 
   // Runs as the spawn's last step, after the harness started, so a failure here unwinds the spawn.
-  readonly answer: ((session: Session) => void) | null;
+  readonly answer: ((session: Session) => Promise<void> | void) | null;
+
+  // Runs in the same turn that lists the session, before any other caller can reach it.
+  readonly listed: ((session: Session) => void) | null;
 }
