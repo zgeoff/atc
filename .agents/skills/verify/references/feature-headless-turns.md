@@ -29,8 +29,8 @@ kinds.
 
 ## How a user reaches it
 
-- A script calls `session.spawn` with `mode: 'headless'` and a prompt, through `@atcx/client`.
-  `atc_session_spawn` takes no mode.
+- A script calls `session.spawn` with `mode: 'headless'` and a prompt, through `@atcx/client`, and
+  an agent calls `atc_session_spawn` with the same two fields.
 - An agent calls `atc_terminal_type` to submit a turn, and `atc_session_get` or `atc_events_read` to
   read it.
 - In the TUI, `ctrl+space` opens the session list, where `H` ejects and `P` adopts.
