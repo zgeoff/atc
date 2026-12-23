@@ -273,11 +273,12 @@ export function buildScopedContext(
     },
     writeSessionInput: (sessionID, data) =>
       canSee(sessionID) ? ctx.writeSessionInput(sessionID, data) : 'missing',
-    writeSessionLine: (sessionID, text, keyed) =>
+    writeSessionLine: (sessionID, text, keyed, outer) =>
       canSee(sessionID)
-        ? ctx.writeSessionLine(sessionID, text, buildPrincipalKey(keyed))
+        ? ctx.writeSessionLine(sessionID, text, buildPrincipalKey(keyed), mergeAccess(outer))
         : Promise.resolve('missing'),
-    ejectSession: (id, prompt) => (canSee(id) ? ctx.ejectSession(id, prompt) : 'missing'),
+    ejectSession: (id, prompt, outer) =>
+      canSee(id) ? ctx.ejectSession(id, prompt, mergeAccess(outer)) : Promise.resolve('missing'),
     adoptSession: (id, cols, rows, outer) =>
       canSee(id)
         ? ctx.adoptSession(id, cols, rows, mergeAccess(outer))

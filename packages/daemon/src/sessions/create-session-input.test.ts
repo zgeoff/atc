@@ -205,7 +205,7 @@ test('it starts the next turn of a stopped headless session from its line, and l
 
   await ctx.manager.kill(session.id, true);
 
-  const written = await ctx.input.writeSessionLine(session.id, 'count the notes', null);
+  const written = await ctx.input.writeSessionLine(session.id, 'count the notes', null, () => true);
 
   expect(written).toStrictEqual({ turn: 1 });
 
@@ -237,7 +237,7 @@ test('it starts a turn for a headless session that a restart cut before its agen
     mode: 'headless',
   });
 
-  const written = await ctx.input.writeSessionLine(session.id, 'write the notes', null);
+  const written = await ctx.input.writeSessionLine(session.id, 'write the notes', null, () => true);
 
   expect(written).toStrictEqual({ turn: 1 });
 });
@@ -263,12 +263,12 @@ test('it queues input for a headless session behind its running turn', async () 
 
   runtime.headlessRun = { stop: () => Promise.resolve(), abandon: () => {} };
 
-  const written = await ctx.input.writeSessionLine(session.id, 'run the linter', null);
+  const written = await ctx.input.writeSessionLine(session.id, 'run the linter', null, () => true);
 
   expect(written).toStrictEqual({ turn: 1 });
 
   expect(runtime.queuedTurns).toStrictEqual([
-    { number: 1, prompt: 'run the linter', isStored: true },
+    { number: 1, prompt: 'run the linter', isHandoff: false, isStored: true },
   ]);
 
   expect(ctx.startTurn).not.toHaveBeenCalled();
@@ -321,7 +321,7 @@ test('it ends a headless turn that cannot start as failed', async () => {
   ctx.manager.yankHeadless(session.id);
   ctx.startTurn.mockReturnValue(false);
 
-  await ctx.input.writeSessionLine(session.id, 'run the linter', null);
+  await ctx.input.writeSessionLine(session.id, 'run the linter', null, () => true);
 
   expect(ctx.recordTurn).toHaveBeenCalledExactlyOnceWith(session.id, null, {
     kind: 'ended',
@@ -346,7 +346,12 @@ test("it stores a terminal line's turn before it types the line, for an agent th
     rows: 24,
   });
 
-  const written = await ctx.input.writeSessionLine(session.id, 'fix the build', 'turn-e1');
+  const written = await ctx.input.writeSessionLine(
+    session.id,
+    'fix the build',
+    'turn-e1',
+    () => true,
+  );
 
   expect(written).toStrictEqual({ turn: 1 });
 
@@ -373,7 +378,7 @@ test('it ends the queued turn of a line that never reached the terminal', async 
     rows: 24,
   });
 
-  const written = ctx.input.writeSessionLine(session.id, 'fix the build', null);
+  const written = ctx.input.writeSessionLine(session.id, 'fix the build', null, () => true);
 
   await waitFor(() => {
     expect(ctx.provider.harnesses[0]?.written).toStrictEqual(['fix the build']);
@@ -409,7 +414,7 @@ test('it types a line and its submit key into the terminal', async () => {
     rows: 24,
   });
 
-  const written = await ctx.input.writeSessionLine(session.id, 'fix the build', null);
+  const written = await ctx.input.writeSessionLine(session.id, 'fix the build', null, () => true);
 
   const [harness] = ctx.provider.harnesses;
 
@@ -435,7 +440,7 @@ test('it types a line as the agent plans it', async () => {
     rows: 24,
   });
 
-  await ctx.input.writeSessionLine(session.id, 'fix the build', null);
+  await ctx.input.writeSessionLine(session.id, 'fix the build', null, () => true);
 
   const [harness] = ctx.provider.harnesses;
 
@@ -463,7 +468,7 @@ test.each(['claude', 'codex', 'grok'])(
     session.state = 'blocked';
     session.kind = 'permission';
 
-    const written = await ctx.input.writeSessionLine(session.id, 'fix the build', null);
+    const written = await ctx.input.writeSessionLine(session.id, 'fix the build', null, () => true);
 
     const [harness] = ctx.provider.harnesses;
 
@@ -491,8 +496,8 @@ test('it refuses a queued line when a permission prompt opens before its turn', 
     rows: 24,
   });
 
-  const first = ctx.input.writeSessionLine(session.id, 'first line', null);
-  const second = ctx.input.writeSessionLine(session.id, 'second line', null);
+  const first = ctx.input.writeSessionLine(session.id, 'first line', null, () => true);
+  const second = ctx.input.writeSessionLine(session.id, 'second line', null, () => true);
 
   session.state = 'blocked';
   session.kind = 'permission';
@@ -527,7 +532,7 @@ test.each(['claude', 'codex', 'grok'])(
     session.state = 'blocked';
     session.kind = 'permission';
 
-    const written = await ctx.input.writeSessionLine(session.id, 'fix the build', null);
+    const written = await ctx.input.writeSessionLine(session.id, 'fix the build', null, () => true);
 
     const [harness] = ctx.provider.harnesses;
 
@@ -540,7 +545,13 @@ test.each(['claude', 'codex', 'grok'])(
 
 test('it refuses a line for a session the manager does not hold', async () => {
   const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
-  const written = await ctx.input.writeSessionLine(toSessionID('s-gone'), 'fix the build', null);
+
+  const written = await ctx.input.writeSessionLine(
+    toSessionID('s-gone'),
+    'fix the build',
+    null,
+    () => true,
+  );
 
   expect(written).toBe('missing');
 });
@@ -813,7 +824,7 @@ test('it refuses a terminal line whose terminal exits while its turn is stored',
 
   invariant(harness);
 
-  const written = ctx.input.writeSessionLine(session.id, 'fix the build', null);
+  const written = ctx.input.writeSessionLine(session.id, 'fix the build', null, () => true);
 
   harness.emitExit({ exitCode: 1 });
 

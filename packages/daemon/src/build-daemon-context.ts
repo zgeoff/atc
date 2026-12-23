@@ -1,9 +1,11 @@
 import { PROTOCOL_V } from '@atc/protocol/wire';
 import type { EventMsg } from '@atc/protocol/wire';
 import type { StateStore } from '@atc/store';
+import type { SessionID } from '@atcx/contract';
 import type { Clock } from '@zgeoff/std';
 import { createBackgroundWork } from '@zgeoff/std';
 import { buildTargetAccess } from './auth/build-target-access';
+import type { TargetAccess } from './auth/build-target-access-from-grants';
 import { collectSessionSubtree } from './auth/collect-session-subtree';
 import { isResumableByPrincipal } from './auth/is-resumable-by-principal';
 import { isSpawnedByPrincipal } from './auth/is-spawned-by-principal';
@@ -56,6 +58,9 @@ export function buildDaemonContext(deps: DaemonContextDeps): DaemonContext {
   const reads = deps.services.reads;
   const trail = deps.services.trail;
   const messages = deps.services.messages;
+
+  const canReach = (id: SessionID, access: TargetAccess | null): boolean =>
+    access === null || isTreeInReach(manager.sessions, id, access);
 
   // A daemon that fails to stop holds its lock and sockets, so the process ends anyway.
   const quitting = createBackgroundWork({
@@ -143,7 +148,8 @@ export function buildDaemonContext(deps: DaemonContextDeps): DaemonContext {
       forgetter.forgetSession(id, confirmToken, refuse, caller),
     revokeSessionAuth: (id) => manager.revokeAuth(id),
     updateSessionAuth: (id) => manager.updateAuth(id),
-    ejectSession: (id, prompt) => handoff.yankSession(id, prompt),
+    ejectSession: (id, prompt, access) =>
+      handoff.yankSession(id, prompt, () => canReach(id, access)),
     adoptSession: (id, cols, rows, access) => handoff.adoptSession(id, cols, rows, access),
     ackSession: (id) => {
       if (!manager.sessions.some((session) => session.id === id)) {
@@ -170,8 +176,10 @@ export function buildDaemonContext(deps: DaemonContextDeps): DaemonContext {
       output.detachClient(client);
     },
     writeSessionInput: (sessionID, data) => input.writeSessionInput(sessionID, data),
-    writeSessionLine: (sessionID, text, keyed) =>
-      deps.services.submits.submitSessionLine(sessionID, text, keyed),
+    writeSessionLine: (sessionID, text, keyed, access) =>
+      deps.services.submits.submitSessionLine(sessionID, text, keyed, () =>
+        canReach(sessionID, access),
+      ),
     resizeSession: (client, sessionID, dims) => output.updateSessionDims(client, sessionID, dims),
     resyncClient: (sessionID, client) => output.sendReplay(sessionID, client),
     ...(opts.queueBytes === undefined ? {} : { queueBytes: opts.queueBytes }),

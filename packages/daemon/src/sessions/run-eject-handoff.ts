@@ -1,37 +1,81 @@
-import type { SessionID } from '@atcx/contract';
-import { ignoreRejection, systemClock } from '@zgeoff/std';
+import type { SessionID, TurnEnd } from '@atcx/contract';
+import { systemClock } from '@zgeoff/std';
+import { STOPPED_END } from './constants';
 import type { SessionRuntime } from './create-session-runtime';
 
 export type SettleScheduler = (onTimeout: () => void, delayMs: number) => () => void;
 
 interface EjectHandoffParams {
   readonly sessionID: SessionID;
-  readonly prompt: string;
   readonly settleMs: number;
   readonly runtime: SessionRuntime;
-  readonly queueTurn: (sessionID: SessionID, prompt: string) => void;
+  readonly runQueuedTurns: (sessionID: SessionID) => void;
+  readonly endQueuedTurns: (sessionID: SessionID, end: TurnEnd) => void;
 
   readonly scheduleSettle?: SettleScheduler | undefined;
 }
 
+// Holds the session's queue, whose first turn is the handoff prompt, until the session-end report
+// or the settle timeout. Resuming an agent session while its old process is still shutting down
+// corrupts the handoff.
 export function runEjectHandoff(params: EjectHandoffParams): void {
-  const settled = Promise.withResolvers<void>();
   const scheduleSettle = params.scheduleSettle ?? systemClock.schedule;
-  const cancelSettle = scheduleSettle(settled.resolve, params.settleMs);
+  const runtime = params.runtime;
+  let state: 'waiting' | 'adopting' = 'waiting';
+  let cancelSettle: (() => void) | null = null;
 
-  params.runtime.pendingEject = settled.resolve;
+  const tryRelease = (): boolean => {
+    if (runtime.pendingEject !== pending) {
+      return false;
+    }
 
-  ignoreRejection(
-    (async () => {
-      // Resuming an agent session while its old process is still shutting down corrupts the handoff.
-      await settled.promise;
+    runtime.pendingEject = null;
+    cancelSettle?.();
 
-      cancelSettle();
+    return true;
+  };
 
-      params.runtime.pendingEject = null;
+  const stop = (): void => {
+    if (runtime.pendingEject === pending) {
+      params.endQueuedTurns(params.sessionID, STOPPED_END);
+    }
+  };
 
-      params.queueTurn(params.sessionID, params.prompt);
-    })(),
-    'the wait only resolves, and queueTurn logs a turn it cannot queue',
-  );
+  const pending = {
+    settle: () => {
+      if (state === 'waiting' && tryRelease()) {
+        params.runQueuedTurns(params.sessionID);
+      }
+    },
+
+    // The hold outlives a stop, because the ejected terminal's agent can still be shutting down
+    // when a later submit reopens the session.
+    stop,
+    cancel: () => {
+      tryRelease();
+    },
+
+    // A turn that started during the launch would resume the conversation beside the new terminal.
+    adopt: () => {
+      stop();
+
+      state = 'adopting';
+      cancelSettle?.();
+      cancelSettle = null;
+
+      return (isAdopted: boolean) => {
+        state = 'waiting';
+
+        if (isAdopted) {
+          stop();
+          tryRelease();
+        } else if (runtime.pendingEject === pending) {
+          cancelSettle = scheduleSettle(pending.settle, params.settleMs);
+        }
+      };
+    },
+  };
+
+  runtime.pendingEject = pending;
+  cancelSettle = scheduleSettle(pending.settle, params.settleMs);
 }

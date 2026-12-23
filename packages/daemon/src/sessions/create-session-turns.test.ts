@@ -5,7 +5,7 @@ import type { AdapterEvent } from '@atc/protocol';
 import type { TurnRecord } from '@atc/store';
 import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { toAgentSessionID } from '@atcx/contract';
-import type { SessionID } from '@atcx/contract';
+import type { SessionID, TurnEnd } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
@@ -462,7 +462,7 @@ test("it leaves a headless session's queued turns to the stop of its own run", a
 
   expect({ recorded: ctx.recordTurn.mock.calls, queued: runtime.queuedTurns }).toStrictEqual({
     recorded: [],
-    queued: [{ number: 1, prompt: 'first', isStored: true }],
+    queued: [{ number: 1, prompt: 'first', isHandoff: false, isStored: true }],
   });
 });
 
@@ -589,4 +589,152 @@ test("it gives a person's typed prompt its own number while a submitted line wai
     [session.id, null, { kind: 'ended', number: 2, end: { kind: 'done' } }],
     [session.id, null, { kind: 'started', number: 1, prompt: 'submitted line' }],
   ]);
+});
+
+test("it gives a terminal's typed prompt its own number when it matches a queued handoff prompt", async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  await ctx.turns.addHandoffTurn(session.id, 'finish the review');
+
+  ctx.turns.applyTerminalEvent(session.id, { kind: 'working', message: 'finish the review' });
+
+  expect({
+    recorded: ctx.recordTurn.mock.calls,
+    queued: ctx.runtimes.get(session.id)?.queuedTurns,
+  }).toStrictEqual({
+    recorded: [[session.id, null, { kind: 'started', number: 2, prompt: 'finish the review' }]],
+    queued: [{ number: 1, prompt: 'finish the review', isHandoff: true, isStored: true }],
+  });
+});
+
+test('it starts no headless turn while an eject waits, and runs the queue in order once asked', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  await ctx.turns.addHandoffTurn(session.id, 'finish the review');
+
+  ctx.manager.yankHeadless(session.id);
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+
+  runtime.pendingEject = {
+    settle: () => {},
+    stop: () => {},
+    cancel: () => {},
+    adopt: () => () => {},
+  };
+
+  await ctx.turns.addTurn(session.id, 'then run the tests', null);
+
+  const heldStarts = ctx.startTurn.mock.calls.length;
+
+  runtime.pendingEject = null;
+
+  ctx.turns.runQueuedTurns(session.id);
+
+  expect({
+    heldStarts,
+    started: ctx.startTurn.mock.calls.map(([, number, prompt]) => [number, prompt]),
+  }).toStrictEqual({
+    heldStarts: 0,
+    started: [
+      [1, 'finish the review'],
+      [2, 'then run the tests'],
+    ],
+  });
+});
+
+test('it ends every queued turn of a session with the end it is given', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  await ctx.turns.addHandoffTurn(session.id, 'finish the review');
+  await ctx.turns.addTurn(session.id, 'then run the tests', null);
+
+  const end: TurnEnd = {
+    kind: 'failed',
+    reason: 'stopped',
+    detail: 'the turn was stopped',
+    usage: null,
+  };
+
+  ctx.turns.endQueuedTurns(session.id, end);
+
+  expect({
+    recorded: ctx.recordTurn.mock.calls,
+    queued: ctx.runtimes.get(session.id)?.queuedTurns,
+  }).toStrictEqual({
+    recorded: [
+      [session.id, null, { kind: 'ended', number: 1, end }],
+      [session.id, null, { kind: 'ended', number: 2, end }],
+    ],
+    queued: [],
+  });
+});
+
+test('it ends a turn that the queue ends while the store still writes it, once the store holds it', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const addTurn = ctx.store.addTurn;
+  const stored = Promise.withResolvers<void>();
+
+  spyOn(ctx.store, 'addTurn').mockImplementationOnce(async (...args) => {
+    await stored.promise;
+    await addTurn(...args);
+  });
+
+  const added = ctx.turns.addHandoffTurn(session.id, 'finish the review');
+
+  const end: TurnEnd = {
+    kind: 'failed',
+    reason: 'stopped',
+    detail: 'the turn was stopped',
+    usage: null,
+  };
+
+  ctx.turns.endQueuedTurns(session.id, end);
+
+  const endedBeforeStore = ctx.recordTurn.mock.calls.length;
+
+  stored.resolve();
+
+  await added;
+
+  expect({ endedBeforeStore, recorded: ctx.recordTurn.mock.calls }).toStrictEqual({
+    endedBeforeStore: 0,
+    recorded: [[session.id, null, { kind: 'ended', number: 1, end }]],
+  });
 });

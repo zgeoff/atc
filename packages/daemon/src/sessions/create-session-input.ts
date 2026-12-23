@@ -48,10 +48,12 @@ export interface SessionInput {
   readonly writeSessionInput: (sessionID: SessionID, data: string) => 'ok' | 'missing' | 'dead';
 
   // Queues the line's turn under the effect ref of the keyed submit that sent it, if any.
+  // A line can wait for an eject's store write, during which the caller's access can change.
   readonly writeSessionLine: (
     sessionID: SessionID,
     text: string,
     effectRef: string | null,
+    canProceed: () => boolean,
   ) => Promise<SessionLineResult>;
 
   readonly readSessionScreen: (id: SessionID) => Promise<ScreenText | 'missing' | 'no_screen'>;
@@ -180,10 +182,19 @@ export function createSessionInput(deps: SessionInputDeps): SessionInput {
   return {
     writeSessionInput,
 
-    writeSessionLine: async (sessionID, text, effectRef) => {
+    writeSessionLine: async (sessionID, text, effectRef, canProceed) => {
+      // A second eject can start its store write while the line waits on the first.
+      for (
+        let ejecting = findRuntime(sessionID)?.ejecting;
+        ejecting !== undefined && ejecting !== null;
+        ejecting = findRuntime(sessionID)?.ejecting
+      ) {
+        await ejecting;
+      }
+
       const session = manager.sessions.find((x) => x.id === sessionID);
 
-      if (session === undefined) {
+      if (session === undefined || !canProceed()) {
         return 'missing';
       }
 

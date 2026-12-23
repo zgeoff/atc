@@ -301,12 +301,7 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     findRuntime,
     ejectSettleMs: opts.ejectSettleMs ?? 4000,
     scheduleEjectSettle: opts.scheduleEjectSettle ?? clock.schedule,
-    queueTurn: (sessionID, prompt) => {
-      turns.queueTurn(sessionID, prompt);
-    },
-    endOpenTurns: (sessionID, end) => {
-      turns.endOpenTurns(sessionID, end);
-    },
+    turns,
     scheduleResize: (sessionID) => {
       output.scheduleResize(sessionID);
     },

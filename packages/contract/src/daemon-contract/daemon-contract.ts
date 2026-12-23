@@ -175,7 +175,9 @@ export const DAEMON_CONTRACT = {
         partial: z.literal(true).optional(),
       }),
     ),
-    eject: base.input(PARAMS['session.eject']).output(EMPTY),
+
+    // An older daemon answers no turn.
+    eject: base.input(PARAMS['session.eject']).output(z.object({ turn: z.number().optional() })),
     adopt: base.input(PARAMS['session.adopt']).output(EMPTY),
     get: base
       .meta(READ)

@@ -311,11 +311,13 @@ export interface DaemonContext {
     sessionID: SessionID,
     text: string,
     keyed: KeyedRequest | null,
+    access: TargetAccess | null,
   ) => Promise<DaemonAnswer<'session.submit'> | 'missing' | 'dead' | 'permission_pending'>;
   readonly ejectSession: (
     id: SessionID,
     prompt: string,
-  ) => 'ok' | 'missing' | 'unsupported' | 'no_transcript';
+    access: TargetAccess | null,
+  ) => Promise<{ readonly turn: number } | 'missing' | 'unsupported' | 'no_transcript'>;
 
   readonly adoptSession: (
     id: SessionID,

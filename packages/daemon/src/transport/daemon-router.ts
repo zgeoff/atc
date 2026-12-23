@@ -4,6 +4,7 @@ import type { SessionID } from '@atcx/contract';
 import { DAEMON_CONTRACT } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { implement } from '@orpc/server';
+import { P, match } from 'ts-pattern';
 import type { DaemonContext } from '../types';
 import type { ProcedureContext } from './procedure-context';
 
@@ -318,28 +319,27 @@ async function applyScopeAdd(
   return { record };
 }
 
-function applyEject(
+async function applyEject(
   input: RequestParams<'session.eject'>,
   ctx: DaemonContext,
-): DaemonAnswer<'session.eject'> {
-  const result = ctx.ejectSession(input.session, input.prompt);
+): Promise<DaemonAnswer<'session.eject'>> {
+  const result = await ctx.ejectSession(input.session, input.prompt, null);
 
-  if (result === 'ok') {
-    return {};
-  }
-
-  if (result === 'unsupported') {
-    throw new AtcError('unsupported', "this session's agent has no headless handoff");
-  }
-
-  if (result === 'no_transcript') {
-    throw buildNoTranscriptError();
-  }
-
-  throw new AtcError(
-    'no_such_session',
-    `session '${input.session}' has no live terminal with a captured agent session id`,
-  );
+  return match(result)
+    .with('unsupported', () => {
+      throw new AtcError('unsupported', "this session's agent has no headless handoff");
+    })
+    .with('no_transcript', () => {
+      throw buildNoTranscriptError();
+    })
+    .with('missing', () => {
+      throw new AtcError(
+        'no_such_session',
+        `session '${input.session}' has no live terminal with a captured agent session id`,
+      );
+    })
+    .with({ turn: P.number }, (taken) => ({ turn: taken.turn }))
+    .exhaustive();
 }
 
 function buildNoTranscriptError(): AtcError {

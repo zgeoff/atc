@@ -99,8 +99,14 @@ test('it answers a resent keyed submit with the same turn, and queues no second 
 
   const keyed = { key: 'k-1', payloadHash: 'h-1' };
 
-  const first = await ctx.submits.submitSessionLine(session.id, 'run the tests', keyed);
-  const resent = await ctx.submits.submitSessionLine(session.id, 'run the tests', keyed);
+  const first = await ctx.submits.submitSessionLine(session.id, 'run the tests', keyed, () => true);
+
+  const resent = await ctx.submits.submitSessionLine(
+    session.id,
+    'run the tests',
+    keyed,
+    () => true,
+  );
 
   expect({ first, resent, started: ctx.startTurn.mock.calls.length }).toStrictEqual({
     first: { turn: 1 },
@@ -123,11 +129,16 @@ test('it refuses a replay-only submit under a key it never saw as idempotency_ke
 
   ctx.manager.yankHeadless(session.id);
 
-  const submitted = ctx.submits.submitSessionLine(session.id, 'run the tests', {
-    key: 'k-unseen',
-    payloadHash: 'h-1',
-    replayOnly: true,
-  });
+  const submitted = ctx.submits.submitSessionLine(
+    session.id,
+    'run the tests',
+    {
+      key: 'k-unseen',
+      payloadHash: 'h-1',
+      replayOnly: true,
+    },
+    () => true,
+  );
 
   await expect(submitted).rejects.toMatchObject({ code: 'idempotency_key_unknown' });
 });
@@ -137,7 +148,12 @@ test('it answers a keyed submit to a missing session with its refusal, and frees
 
   const keyed = { key: 'k-2', payloadHash: 'h-2' };
 
-  const refused = await ctx.submits.submitSessionLine(toSessionID('s-gone'), 'hello', keyed);
+  const refused = await ctx.submits.submitSessionLine(
+    toSessionID('s-gone'),
+    'hello',
+    keyed,
+    () => true,
+  );
 
   const session = await ctx.manager.spawn({
     cwd: ctx.directory,
@@ -150,7 +166,7 @@ test('it answers a keyed submit to a missing session with its refusal, and frees
 
   ctx.manager.yankHeadless(session.id);
 
-  const retried = await ctx.submits.submitSessionLine(session.id, 'hello', keyed);
+  const retried = await ctx.submits.submitSessionLine(session.id, 'hello', keyed, () => true);
 
   expect({ refused, retried }).toStrictEqual({ refused: 'missing', retried: { turn: 1 } });
 });

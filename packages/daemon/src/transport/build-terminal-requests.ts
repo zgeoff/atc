@@ -102,7 +102,12 @@ export function buildTerminalRequests(deps: RequestDeps): TerminalRequests {
         throw new AtcError('bad_args', 'replayOnly needs an idempotencyKey');
       }
 
-      const result = await ctx.writeSessionLine(data.session, data.text, buildKeyedRequest(data));
+      const result = await ctx.writeSessionLine(
+        data.session,
+        data.text,
+        buildKeyedRequest(data),
+        null,
+      );
 
       if (typeof result === 'string') {
         requireInputResult(data.session, result);

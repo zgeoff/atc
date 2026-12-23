@@ -50,8 +50,18 @@ export interface SessionTurns {
     effectRef: string | null,
   ) => Promise<number>;
 
+  // Numbers and stores an eject's handoff prompt like a submit, as a turn that only the headless
+  // run takes, so a prompt typed into the terminal before the kill cannot take it.
+  readonly addHandoffTurn: (sessionID: SessionID, prompt: string) => Promise<number>;
+
   // Queues a turn that no caller waits on, and logs a store write that fails.
   readonly queueTurn: (sessionID: SessionID, prompt: string) => void;
+
+  // Starts the session's queue once an eject's wait ends.
+  readonly runQueuedTurns: (sessionID: SessionID) => void;
+
+  // Ends every queued turn of the session, for a stop while no turn runs.
+  readonly endQueuedTurns: (sessionID: SessionID, end: TurnEnd) => void;
 
   // Ends a queued turn whose prompt never reached the terminal.
   readonly endQueuedTurn: (sessionID: SessionID, number: number, end: TurnEnd) => void;
@@ -86,10 +96,27 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
     recordTurn(sessionID, null, { kind: 'ended', number, end });
   };
 
+  const endQueued = (
+    sessionID: SessionID,
+    turn: SessionRuntime['queuedTurns'][number],
+    end: TurnEnd,
+  ): void => {
+    if (turn.isStored) {
+      endTurn(sessionID, turn.number, end);
+    } else {
+      turn.endOnStore = end;
+    }
+  };
+
   const runNextTurn = (sessionID: SessionID): void => {
     const runtime = findRuntime(sessionID);
 
     if (runtime === undefined) {
+      return;
+    }
+
+    // The terminal of an ejected session may still run its agent, which the next turn resumes.
+    if (runtime.pendingEject !== null) {
       return;
     }
 
@@ -108,16 +135,20 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
         });
       });
 
+      const session = manager.sessions.find((x) => x.id === sessionID);
+
+      if (isStarted && session?.unrunHandoffTurn === next.number) {
+        delete session.unrunHandoffTurn;
+      }
+
       if (!isStarted) {
         manager.log(`atc could not start turn ${next.number} of session ${sessionID}`);
 
         endTurn(sessionID, next.number, UNSTARTED_END);
 
-        const unstarted = manager.sessions.find((x) => x.id === sessionID);
-
-        if (unstarted !== undefined) {
+        if (session !== undefined) {
           ignoreRejection(
-            manager.sleepHeadlessHost(unstarted),
+            manager.sleepHeadlessHost(session),
             'sleepHeadlessHost logs a host that does not go to sleep',
           );
         }
@@ -145,6 +176,10 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
     const isCut = prompt.length >= PROMPT_PREVIEW_LENGTH;
 
     const index = runtime.queuedTurns.findIndex((turn) => {
+      if (turn.isHandoff) {
+        return false;
+      }
+
       const key = buildPromptKey(turn.prompt);
 
       return key === reported || (isCut && key.startsWith(reported));
@@ -184,7 +219,11 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
     }
   };
 
-  const reserveTurn = (sessionID: SessionID, prompt: string): TurnReservation => {
+  const reserveQueuedTurn = (
+    sessionID: SessionID,
+    prompt: string,
+    isHandoff: boolean,
+  ): TurnReservation => {
     const session = manager.sessions.find((x) => x.id === sessionID);
     const runtime = findRuntime(sessionID);
 
@@ -195,9 +234,19 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
     // The number and the queue place are taken before the store write, so two submits in flight
     // take two numbers in the order they arrived, and a terminal's prompt finds its turn queued.
     const number = (session.lastTurn ?? 0) + 1;
-    const queued = { number, prompt, isStored: false };
+
+    const queued: SessionRuntime['queuedTurns'][number] = {
+      number,
+      prompt,
+      isHandoff,
+      isStored: false,
+    };
 
     session.lastTurn = number;
+
+    if (isHandoff) {
+      session.unrunHandoffTurn = number;
+    }
 
     runtime.queuedTurns.push(queued);
 
@@ -228,6 +277,12 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
 
         queued.isStored = true;
 
+        if (queued.endOnStore !== undefined) {
+          endTurn(sessionID, number, queued.endOnStore);
+
+          return number;
+        }
+
         if (session.mode === 'headless') {
           tryRunNextTurn(sessionID);
         }
@@ -236,6 +291,9 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
       },
     };
   };
+
+  const reserveTurn = (sessionID: SessionID, prompt: string): TurnReservation =>
+    reserveQueuedTurn(sessionID, prompt, false);
 
   // Async, so a session with no runtime rejects as a write failure does.
   const addTurn = async (
@@ -252,21 +310,36 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
     reserveTurn,
     addTurn,
 
+    addHandoffTurn: async (sessionID, prompt) => {
+      const number = await reserveQueuedTurn(sessionID, prompt, true).write(null);
+
+      return number;
+    },
+
     queueTurn: (sessionID, prompt) => {
       manager.background.run(`turn event=unqueued session=${sessionID}`, () =>
         addTurn(sessionID, prompt, null),
       );
     },
 
+    runQueuedTurns: tryRunNextTurn,
+
+    endQueuedTurns: (sessionID, end) => {
+      for (const turn of findRuntime(sessionID)?.queuedTurns.splice(0) ?? []) {
+        endQueued(sessionID, turn, end);
+      }
+    },
+
     endQueuedTurn: (sessionID, number, end) => {
       const runtime = findRuntime(sessionID);
       const index = runtime?.queuedTurns.findIndex((turn) => turn.number === number) ?? -1;
+      const [turn] = index === -1 ? [] : (runtime?.queuedTurns.splice(index, 1) ?? []);
 
-      if (index !== -1) {
-        runtime?.queuedTurns.splice(index, 1);
+      if (turn === undefined) {
+        endTurn(sessionID, number, end);
+      } else {
+        endQueued(sessionID, turn, end);
       }
-
-      endTurn(sessionID, number, end);
     },
 
     applyTerminalEvent: (sessionID, ev) => {

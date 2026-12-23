@@ -1502,7 +1502,7 @@ test('it ends the queued turns of a stopped session as stopped', async () => {
 
   invariant(runtime);
 
-  runtime.queuedTurns.push({ number: 2, prompt: 'then this', isStored: true });
+  runtime.queuedTurns.push({ number: 2, prompt: 'then this', isHandoff: false, isStored: true });
 
   ignoreRejection(
     runtime.stopHeadlessRun('start'),
@@ -1585,12 +1585,14 @@ test("it keeps a turn queued while a stopped turn's process still runs, for a st
 
   const stopping = runtime.stopHeadlessRun('start');
 
-  runtime.queuedTurns.push({ number: 2, prompt: 'then this', isStored: true });
+  runtime.queuedTurns.push({ number: 2, prompt: 'then this', isHandoff: false, isStored: true });
   turn.exit(null);
 
   await stopping;
 
-  expect(runtime.queuedTurns).toStrictEqual([{ number: 2, prompt: 'then this', isStored: true }]);
+  expect(runtime.queuedTurns).toStrictEqual([
+    { number: 2, prompt: 'then this', isHandoff: false, isStored: true },
+  ]);
 });
 
 test('it keeps a turn queued after a stop when the run is stopped again', async () => {
@@ -1618,7 +1620,7 @@ test('it keeps a turn queued after a stop when the run is stopped again', async 
 
   const stopping = runtime.stopHeadlessRun('start');
 
-  runtime.queuedTurns.push({ number: 2, prompt: 'then this', isStored: true });
+  runtime.queuedTurns.push({ number: 2, prompt: 'then this', isHandoff: false, isStored: true });
 
   ignoreRejection(
     runtime.stopHeadlessRun('end'),
@@ -1629,7 +1631,9 @@ test('it keeps a turn queued after a stop when the run is stopped again', async 
 
   await stopping;
 
-  expect(runtime.queuedTurns).toStrictEqual([{ number: 2, prompt: 'then this', isStored: true }]);
+  expect(runtime.queuedTurns).toStrictEqual([
+    { number: 2, prompt: 'then this', isHandoff: false, isStored: true },
+  ]);
 });
 
 test("it ends a turn queued while a stopped turn's process still runs as stopped, for a stop a terminal follows", async () => {
@@ -1657,7 +1661,7 @@ test("it ends a turn queued while a stopped turn's process still runs as stopped
 
   const stopping = runtime.stopHeadlessRun('end');
 
-  runtime.queuedTurns.push({ number: 2, prompt: 'then this', isStored: true });
+  runtime.queuedTurns.push({ number: 2, prompt: 'then this', isHandoff: false, isStored: true });
   turn.exit(null);
 
   await stopping;
@@ -2774,7 +2778,7 @@ test('it keeps the host awake while another turn of the session is queued', asyn
 
   invariant(runtime);
 
-  runtime.queuedTurns.push({ number: 2, prompt: 'second', isStored: true });
+  runtime.queuedTurns.push({ number: 2, prompt: 'second', isHandoff: false, isStored: true });
 
   const turn = await ctx.headless.waitForTurn(0);
 

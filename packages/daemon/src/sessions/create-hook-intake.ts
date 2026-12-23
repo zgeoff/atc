@@ -277,7 +277,7 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
 
     for (const ev of events) {
       if (ev.kind === 'ended') {
-        runtime?.pendingEject?.();
+        runtime?.pendingEject?.settle();
       }
 
       if (ev.kind === 'started') {

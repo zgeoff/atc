@@ -1,4 +1,5 @@
 import type { ScreenMenu } from '@atc/plugin-api';
+import type { TurnEnd } from '@atcx/contract';
 import type { Dims } from './create-attach-registry';
 import type { ScreenModel } from './create-screen-model';
 import { createSessionInputQueue } from './create-session-input-queue';
@@ -21,8 +22,30 @@ interface QueuedTurn {
   readonly number: number;
   readonly prompt: string;
 
+  // An eject's handoff prompt, which only the headless run takes, so a prompt typed into the
+  // terminal before the kill cannot take its turn.
+  readonly isHandoff: boolean;
+
   // A turn runs only once the store holds it, so a resend under its key cannot run it twice.
   isStored: boolean;
+
+  // An end that came before the store held the turn, which has no row to end until then.
+  endOnStore?: TurnEnd;
+}
+
+interface PendingEject {
+  // Starts the queue.
+  readonly settle: () => void;
+
+  // Ends the handoff turn and every queued turn as stopped, and keeps the hold.
+  readonly stop: () => void;
+
+  // For a daemon that shuts down, whose restore ends the stored turns as lost.
+  readonly cancel: () => void;
+
+  // Ends the queued turns and holds the queue through a terminal launch, which neither the
+  // timeout nor the session-end report can end. The answer ends the launch.
+  readonly adopt: () => (isAdopted: boolean) => void;
 }
 
 export interface SessionRuntime {
@@ -54,7 +77,13 @@ export interface SessionRuntime {
   // the session's folders.
   headlessStarted: boolean;
 
-  pendingEject: (() => void) | null;
+  // Set from an eject until its terminal's process has ended, and no headless turn starts while
+  // it is set.
+  pendingEject: PendingEject | null;
+
+  // Set while an eject stores its handoff turn. A line submitted then waits for it, so the line
+  // never reaches the terminal the eject is about to kill.
+  ejecting: Promise<void> | null;
 
   bootWaiter: (() => void) | null;
 
@@ -125,6 +154,8 @@ export function createSessionRuntime(): SessionRuntime {
 
     pendingEject: null,
 
+    ejecting: null,
+
     bootWaiter: null,
 
     pendingLastUsed: false,
@@ -176,7 +207,9 @@ export function createSessionRuntime(): SessionRuntime {
       runtime.screen = null;
       runtime.headlessRun?.abandon();
       runtime.headlessRun = null;
-      runtime.pendingEject?.();
+
+      // A daemon restart leaves the stored handoff turn to the restore, which ends it lost.
+      runtime.pendingEject?.cancel();
       runtime.pendingEject = null;
       runtime.bootWaiter?.();
       runtime.bootWaiter = null;

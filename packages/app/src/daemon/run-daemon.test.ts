@@ -26,6 +26,7 @@ import type { AgentAdapter } from '@atc/plugin-api';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
 import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
+import type { AdapterEvent } from '@atc/protocol';
 import { openRawDaemonClient as openDaemonClient } from '@atc/protocol/test-utils/open-raw-daemon-client';
 import { spawnNamedSession } from '@atc/protocol/test-utils/spawn-named-session';
 import { subscribeToSocketLines } from '@atc/protocol/test-utils/subscribe-to-socket-lines';
@@ -44,6 +45,11 @@ import { startTestDaemon } from '../test-utils/start-test-daemon';
 
 interface NoticeDaemonConfig {
   readonly planSpawn?: () => { readonly bin: string; readonly args: string[] };
+  readonly restoreFleetOnRestart?: boolean;
+}
+
+interface HeadlessDaemonConfig {
+  readonly hooks?: Readonly<Record<string, readonly Readonly<AdapterEvent>[]>>;
   readonly restoreFleetOnRestart?: boolean;
 }
 
@@ -193,16 +199,21 @@ function setupTest() {
 
       return { daemon, sender, recipient, inside, noteIgnored };
     },
-    startHeadlessDaemon: async () => {
+    startHeadlessDaemon: async (config: HeadlessDaemonConfig = {}) => {
       const headless = buildStubHeadlessTurns();
       const scheduler = buildStubTimeoutScheduler();
+      const hooks = config.hooks ?? {};
 
       const daemon = await startTestDaemon({
         prefix: 'atc-headless-',
         options: () => ({
-          adapter: buildMockAgentAdapter({ headless: headless.headless }),
+          adapter: buildMockAgentAdapter({
+            headless: headless.headless,
+            planHookEvents: (hook) => ({ events: hooks[hook.event] ?? [{ kind: 'heartbeat' }] }),
+          }),
           startProcess: headless.startProcess,
           scheduleEjectSettle: scheduler.schedule,
+          restoreFleetOnRestart: config.restoreFleetOnRestart === true,
         }),
       });
 
@@ -3013,6 +3024,144 @@ test('it restores the stored sessions on fleet.restore when the option is unset'
   const listed = await daemon.client.sendRequest('session.list');
 
   expect(listed['sessions']).toMatchObject([{ id: 's-a', alive: true }]);
+});
+
+test("it runs a prompt submitted right after an eject after the eject's handoff prompt, and only once the eject settles", async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+
+  const ejected = await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'finish the review',
+  });
+
+  const submitted = await ctx.daemon.client.sendRequest('session.submit', {
+    session: sessionID,
+    text: 'then run the tests',
+  });
+
+  const heldTurns = ctx.turns.length;
+
+  ctx.scheduler.runTimer(4000);
+
+  const handoff = await ctx.waitForTurn(0);
+
+  handoff.writeReading({
+    kind: 'end',
+    end: { kind: 'result', result: 'reviewed', output: null, usage: buildMockTurnUsage() },
+  });
+
+  handoff.exit(0);
+
+  const next = await ctx.waitForTurn(1);
+
+  expect({
+    ejected,
+    submitted,
+    heldTurns,
+    prompts: [handoff.request.prompt, next.request.prompt],
+  }).toStrictEqual({
+    ejected: { turn: 1 },
+    submitted: { turn: 2 },
+    heldTurns: 0,
+    prompts: ['finish the review', 'then run the tests'],
+  });
+});
+
+test('it ends the handoff turn and a turn queued behind it as stopped when the session stops during the eject wait', async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'finish the review',
+  });
+
+  await ctx.daemon.client.sendRequest('session.submit', {
+    session: sessionID,
+    text: 'then run the tests',
+  });
+
+  await ctx.daemon.client.sendRequest('session.kill', { session: sessionID, stopOnly: true });
+
+  const [handoff, queued] = await Promise.all([
+    ctx.daemon.client.sendRequest('session.get', { session: sessionID, turn: 1 }),
+    ctx.daemon.client.sendRequest('session.get', { session: sessionID, turn: 2 }),
+  ]);
+
+  const stopped = {
+    kind: 'failed',
+    reason: 'stopped',
+    detail: 'the turn was stopped',
+    usage: null,
+  };
+
+  expect({
+    ends: [getRecord(handoff, 'turn')['end'], getRecord(queued, 'turn')['end']],
+    started: ctx.turns.length,
+  }).toStrictEqual({ ends: [stopped, stopped], started: 0 });
+});
+
+test("it starts the handoff turn when the ejected terminal's agent reports its session end", async () => {
+  const ctx = await setupTest().startHeadlessDaemon({ hooks: { SessionEnd: [{ kind: 'ended' }] } });
+  const sessionID = await ctx.spawnTerminal();
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'finish the review',
+  });
+
+  await ctx.daemon.sendHookLines({ atcId: sessionID, event: 'SessionEnd', payload: {} });
+
+  const handoff = await ctx.waitForTurn(0);
+
+  expect({
+    prompt: handoff.request.prompt,
+    timers: ctx.scheduler.collectPendingDelays(),
+  }).toStrictEqual({ prompt: 'finish the review', timers: [] });
+});
+
+test('it starts none of the turns of a session removed by a kill during the eject wait', async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'finish the review',
+  });
+
+  await ctx.daemon.client.sendRequest('session.submit', {
+    session: sessionID,
+    text: 'then run the tests',
+  });
+
+  await ctx.daemon.client.sendRequest('session.kill', { session: sessionID });
+
+  expect({
+    started: ctx.turns.length,
+    timers: ctx.scheduler.collectPendingDelays(),
+  }).toStrictEqual({ started: 0, timers: [] });
+});
+
+test('it closes the handoff turn as process_lost when the daemon restarts during the eject wait', async () => {
+  const ctx = await setupTest().startHeadlessDaemon({ restoreFleetOnRestart: true });
+  const sessionID = await ctx.spawnTerminal();
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'finish the review',
+  });
+
+  await ctx.daemon.restart();
+
+  await waitFor(async () => {
+    const read = await ctx.daemon.client.sendRequest('session.get', {
+      session: sessionID,
+      turn: 1,
+    });
+
+    expect(getRecord(read, 'turn')['end']).toMatchObject({ reason: 'process_lost' });
+  });
 });
 
 test("it records a headless turn's finish in the event trail", async () => {

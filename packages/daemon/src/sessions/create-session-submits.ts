@@ -21,6 +21,7 @@ export interface SessionSubmits {
     sessionID: SessionID,
     text: string,
     keyed: KeyedRequest | null,
+    canProceed: () => boolean,
   ) => Promise<DaemonAnswer<'session.submit'> | SubmitRefusal>;
 }
 
@@ -46,8 +47,9 @@ export function createSessionSubmits(deps: SessionSubmitsDeps): SessionSubmits {
     sessionID: SessionID,
     text: string,
     effectRef: string | null,
+    canProceed: () => boolean,
   ): Promise<DaemonAnswer<'session.submit'> | SubmitRefusal> => {
-    const written = await input.writeSessionLine(sessionID, text, effectRef);
+    const written = await input.writeSessionLine(sessionID, text, effectRef, canProceed);
 
     if (typeof written === 'string') {
       return written;
@@ -79,9 +81,9 @@ export function createSessionSubmits(deps: SessionSubmitsDeps): SessionSubmits {
   };
 
   return {
-    submitSessionLine: async (sessionID, text, keyed) => {
+    submitSessionLine: async (sessionID, text, keyed, canProceed) => {
       if (keyed === null) {
-        return writeLine(sessionID, text, null);
+        return writeLine(sessionID, text, null, canProceed);
       }
 
       const effectRef = `turn-${randomUUID()}`;
@@ -92,7 +94,7 @@ export function createSessionSubmits(deps: SessionSubmitsDeps): SessionSubmits {
           keyed,
           effectRef,
           start: async () => {
-            const written = await writeLine(sessionID, text, effectRef);
+            const written = await writeLine(sessionID, text, effectRef, canProceed);
 
             if (typeof written === 'string') {
               throw new SubmitRefusedError(written);

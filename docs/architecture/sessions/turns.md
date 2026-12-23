@@ -133,11 +133,23 @@ captured ID as evidence because the transcript lives on the execution host. If t
 daemon returns `session_dead`. See [transcripts](transcripts.md).
 
 `session.eject` requires a terminal handle, headless support, the target's kill and headless
-capabilities, and usable plugin folders. The daemon clears the terminal handle and switches mode
-before killing the terminal, so a late exit callback cannot mark the headless session exited. The
-daemon settles the running terminal turn as `stopped` and responds without waiting to queue the
-handoff prompt. The daemon releases that prompt when it gets a session-end report or the wait times
-out. Callers making ordinary submits can use the headless queue as soon as the mode changes.
+capabilities, and usable plugin folders. The daemon stores the handoff prompt as a turn while the
+terminal still runs, and answers with that turn's number. If the store write fails, the daemon
+refuses the eject and the terminal keeps running. A line submitted during the store write waits for
+it, and a prompt typed into the terminal before the kill never takes the handoff turn. The daemon
+then clears the terminal handle and switches mode before killing the terminal, so a late exit
+callback cannot mark the headless session exited. It settles the running terminal turn, and every
+submitted line the agent never reported, as `stopped`, so the handoff turn is first in the headless
+queue.
+
+The daemon starts no headless turn until it gets a session-end report or the wait times out, because
+resuming the conversation while the old process still shuts down corrupts the handoff. A submit
+during the wait queues behind the handoff turn. A stop or a kill during the wait ends the handoff
+turn and every queued turn `stopped`, and the wait goes on for a submit after the stop. An adopt
+during the wait ends the queued turns the same way. Neither the session-end report nor the timeout
+ends the wait while the adopt starts its terminal: the wait ends once the terminal runs, and starts
+over when the terminal fails to start. A daemon restart during the wait leaves the handoff turn to
+the restore, which closes it `process_lost`.
 
 `session.adopt` checks terminal support, target auth policy and plugin folders before stopping the
 headless run. When adoption initiates the stop, the daemon also settles prompts that arrive while

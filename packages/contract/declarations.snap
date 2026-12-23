@@ -1245,7 +1245,9 @@ export declare const DAEMON_CONTRACT: {
         eject: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             prompt: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
-        }, z.core.$strip>, z.ZodObject<{}, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
+        }, z.core.$strip>, z.ZodObject<{
+            turn: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
         adopt: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             cols: z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>;

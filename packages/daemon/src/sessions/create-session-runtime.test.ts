@@ -97,16 +97,22 @@ test('it abandons a live headless run on dispose, so the turn records no end', (
   expect(runtime.headlessRun).toBeNull();
 });
 
-test('it settles a pending eject waiter on dispose', () => {
+test('it cancels a pending eject on dispose, and neither starts nor ends its turns', () => {
   const runtime = createSessionRuntime();
-  const resolve = mock(() => {});
+  const settle = mock(() => {});
+  const stop = mock(() => {});
+  const cancel = mock(() => {});
 
-  runtime.pendingEject = resolve;
+  runtime.pendingEject = { settle, stop, cancel, adopt: () => () => {} };
 
   runtime.dispose();
 
-  expect(resolve).toHaveBeenCalledOnce();
-  expect(runtime.pendingEject).toBeNull();
+  expect({
+    settled: settle.mock.calls.length,
+    stopped: stop.mock.calls.length,
+    canceled: cancel.mock.calls.length,
+    isPending: runtime.pendingEject !== null,
+  }).toStrictEqual({ settled: 0, stopped: 0, canceled: 1, isPending: false });
 });
 
 test('it settles a pending boot waiter on dispose', () => {
@@ -136,7 +142,14 @@ test('it releases each resource only once when disposed twice', () => {
 
   runtime.screen = model;
   runtime.headlessRun = { stop: () => Promise.resolve(), abandon: abandonHeadless };
-  runtime.pendingEject = resolveEject;
+
+  runtime.pendingEject = {
+    settle: () => {},
+    stop: () => {},
+    cancel: resolveEject,
+    adopt: () => () => {},
+  };
+
   runtime.bootWaiter = resolveBoot;
 
   runtime.dispose();
