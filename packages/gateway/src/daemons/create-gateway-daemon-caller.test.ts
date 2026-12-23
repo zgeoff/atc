@@ -803,6 +803,50 @@ test('it serves a daemon on the contract version that lacks a feature and warns 
   ]);
 });
 
+test('it refuses a session read of a given turn as feature_missing on a daemon without headless sessions, and sends nothing', async () => {
+  const legacy = startStubLegacyDaemon(
+    { hostname: '127.0.0.1', port: 0 },
+    {
+      replies: {
+        'daemon.hello': {
+          daemon: `atc/${CONTRACT_VERSION}+lq2x9a`,
+          daemonID: 'd-legacy',
+          limits: { maxLine: 1_048_576, maxChunk: 65_536 },
+          lastUsedAgent: 'claude',
+          features: ['events.read.from-start', 'daemon.hello.viewer'],
+        },
+        'session.get': { session: {} },
+      },
+    },
+  );
+
+  invariant(legacy.port !== null, 'the stub daemon bound no TCP port');
+
+  const caller = createGatewayDaemonCaller({
+    daemon: buildMockRegistryDaemon({
+      name: 'cloud',
+      address: { host: '127.0.0.1', port: legacy.port },
+      daemonID: 'd-legacy',
+      token: 'a'.repeat(32),
+    }),
+    build: 'atc-gateway/test',
+    onWarning: () => {},
+    openChannel: (address) => createDaemonClient({ hostname: address.host, port: address.port }),
+  });
+
+  registerTestCleanup(() => caller.stop());
+
+  const read = caller.sendRequest(
+    'session.get',
+    { session: 's1', turn: 1 },
+    { id: 'gw', name: 'Lantern Notes' },
+  );
+
+  await expect(read).rejects.toMatchObject({ code: 'feature_missing' });
+
+  expect(legacy.requests.map((request) => request.method)).toStrictEqual(['daemon.hello']);
+});
+
 test('it warns once per connection about a daemon whose build names no version', async () => {
   const ctx = await setupTest();
 
