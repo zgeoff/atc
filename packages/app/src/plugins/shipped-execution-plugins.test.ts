@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import { parseConfig } from '@atc/config';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
 import { getRecord } from '@atc/core/test-utils/get-record';
+import { github } from '@atc/core/test-utils/github';
 import { createRuntimeAuthBinder } from '@atc/daemon';
 import { buildMockAuthBinding } from '@atc/daemon/test-utils/build-mock-auth-binding';
 import { buildStubBrokeredAgentAdapter } from '@atc/daemon/test-utils/build-stub-brokered-agent-adapter';
@@ -23,7 +24,6 @@ import { IMP_PLUGIN, createImpProvider } from '@atc/execution-imp';
 import { createStubImpPort } from '@atc/execution-imp/test-utils/create-stub-imp-port';
 import { getOnlyImpName } from '@atc/execution-imp/test-utils/get-only-imp-name';
 import { startStubCloneMirror } from '@atc/execution-imp/test-utils/start-stub-clone-mirror';
-import { startStubGitHub } from '@atc/execution-imp/test-utils/start-stub-github';
 import { createLocalPTYProvider } from '@atc/execution-local';
 import { buildRecordedClaudeStream } from '@atc/harness-claude/test-utils/build-recorded-claude-stream';
 import { createStubEchoClaude } from '@atc/harness-claude/test-utils/create-stub-echo-claude';
@@ -10074,8 +10074,10 @@ test.each([
   'it leaves the imp a binding readies holding a github-app grant scoped to %s',
   async (_label, repositories) => {
     const ctx = await setupTest();
-    const github = await startStubGitHub();
-    const impd = await startTestImpd({ env: { IMP_BROKER_TEST_UPSTREAMS: github.upstreamsPath } });
+
+    const app = github.apps.seed({ clientID: 'Iv1.stub' });
+
+    const impd = await startTestImpd();
 
     registerTestCleanup(impd.stop);
 
@@ -10084,7 +10086,7 @@ test.each([
     await impd.client.secrets.add({
       kind: 'github-app',
       name: 'gh-build',
-      value: github.privateKey,
+      value: app.privateKey,
       githubApp: { clientId: 'Iv1.stub' },
     });
 
@@ -10135,8 +10137,10 @@ test.each([
 
 test('it grants a github-app secret again on a rebind to the held scope when the held grant carries a filter, clearing the filter', async () => {
   const ctx = await setupTest();
-  const github = await startStubGitHub();
-  const impd = await startTestImpd({ env: { IMP_BROKER_TEST_UPSTREAMS: github.upstreamsPath } });
+
+  const app = github.apps.seed({ clientID: 'Iv1.stub' });
+
+  const impd = await startTestImpd();
 
   registerTestCleanup(impd.stop);
 
@@ -10145,7 +10149,7 @@ test('it grants a github-app secret again on a rebind to the held scope when the
   await impd.client.secrets.add({
     kind: 'github-app',
     name: 'gh-build',
-    value: github.privateKey,
+    value: app.privateKey,
     githubApp: { clientId: 'Iv1.stub' },
   });
 
@@ -10222,8 +10226,10 @@ test('it grants a github-app secret again on a rebind to the held scope when the
 
 test('it puts back the scope and filter the imp held when a rebind that granted a github-app secret again fails', async () => {
   const ctx = await setupTest();
-  const github = await startStubGitHub();
-  const impd = await startTestImpd({ env: { IMP_BROKER_TEST_UPSTREAMS: github.upstreamsPath } });
+
+  const app = github.apps.seed({ clientID: 'Iv1.stub' });
+
+  const impd = await startTestImpd();
 
   registerTestCleanup(impd.stop);
 
@@ -10232,7 +10238,7 @@ test('it puts back the scope and filter the imp held when a rebind that granted 
   await impd.client.secrets.add({
     kind: 'github-app',
     name: 'gh-build',
-    value: github.privateKey,
+    value: app.privateKey,
     githubApp: { clientId: 'Iv1.stub' },
   });
 
@@ -10332,8 +10338,10 @@ test.each([
   ['grants again on a rebind to another scope', 'all', 1],
 ] as const)('it %s through the imp target', async (_label, repositories, grantsAdded) => {
   const ctx = await setupTest();
-  const github = await startStubGitHub();
-  const impd = await startTestImpd({ env: { IMP_BROKER_TEST_UPSTREAMS: github.upstreamsPath } });
+
+  const app = github.apps.seed({ clientID: 'Iv1.stub' });
+
+  const impd = await startTestImpd();
 
   registerTestCleanup(impd.stop);
 
@@ -10342,7 +10350,7 @@ test.each([
   await impd.client.secrets.add({
     kind: 'github-app',
     name: 'gh-build',
-    value: github.privateKey,
+    value: app.privateKey,
     githubApp: { clientId: 'Iv1.stub' },
   });
 
