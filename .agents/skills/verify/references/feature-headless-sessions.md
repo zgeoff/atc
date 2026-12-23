@@ -45,7 +45,7 @@ bun verify terminal press ctrl+space
 bun verify terminal wait --text 'needs you: needs permission'
 ```
 
-With the spawn's `data.id` as `session`, read the terminal session with
+With the `spawn-session` action's `data.id` as `session`, read the terminal session with
 `bun verify mcp call atc_session_get --server atc --args '{"session":"<id>"}'`. Its `session` holds
 `mode`, `state`, `alive` and `lifecycle`, and `atc_sessions_list` lists the same fields per session.
 
@@ -67,7 +67,7 @@ To read the session during a turn, submit one with `atc_terminal_type` and a `te
 
 - The handoff turn starts only once the terminal's process has exited. The stand-in exits on the
   kill, so the turn starts about a second after Enter, then runs about 2 s.
-- A headless session reads `alive` false between turns and still takes prompts. Read its `state`
-  to tell whether it is open: `state` reads `exited` only once the session is killed, by `K` in the
+- A headless session reads `alive` false between turns and still takes prompts. Read its `state` to
+  tell whether it is open: `state` reads `exited` only once the session is killed, by `K` in the
   list or by the `stop-session` action.
 - `session-events` lists each event's `state` only. Read `alive` and `lifecycle` with the MCP tools.
