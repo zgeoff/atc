@@ -45,7 +45,7 @@ bun verify action spawn-headless-session --name wv-headless --prompt 'check the 
 bun verify db query "select session_id, number, state, turn_end from turns"
 ```
 
-With the spawn's `data.id` as `session`, read the turn with
+With the `spawn-headless-session` action's `data.id` as `session`, read the turn with
 `bun verify mcp call atc_session_get --server atc --args '{"session":"<id>"}'`, which returns
 `result` and `turn`. Call `atc_events_read` with the same `--args`, which returns a `turn.ended`
 event per turn. Submit the next turn with `atc_terminal_type` and a `text`.
