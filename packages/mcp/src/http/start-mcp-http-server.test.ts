@@ -26,6 +26,7 @@ import { runMCPTokenGrant } from '../test-utils/run-mcp-token-grant';
 import { runPasskeyEnrollment } from '../test-utils/run-passkey-enrollment';
 import { runPasskeySignIn } from '../test-utils/run-passkey-sign-in';
 import { seedDPoPBinding } from '../test-utils/seed-dpop-binding';
+import { seedOwnerClient } from '../test-utils/seed-owner-client';
 import { sendModernMCPRequest } from '../test-utils/send-modern-mcp-request';
 import { generateDPoPKey, signDPoPProof } from '../test-utils/sign-dpop-proof';
 import { createTransportCaller } from '../tools/create-transport-caller';
@@ -154,7 +155,7 @@ test('it advertises public clients with PKCE, issuer responses, and no registrat
     authorization_endpoint: `${ctx.origin}/oauth2/authorize`,
     token_endpoint: `${ctx.origin}/oauth2/token`,
     revocation_endpoint: `${ctx.origin}/oauth2/revoke`,
-    scopes_supported: ['read', 'message', 'spawn', 'kill', 'transcript', 'offline_access'],
+    scopes_supported: ['read', 'message', 'spawn', 'kill', 'transcript', 'widen', 'offline_access'],
     response_types_supported: ['code'],
     grant_types_supported: ['authorization_code', 'refresh_token'],
     code_challenge_methods_supported: ['S256'],
@@ -181,7 +182,7 @@ test.each([
   expect(metadata).toMatchObject({
     resource: `${ctx.origin}/mcp`,
     authorization_servers: [ctx.origin],
-    scopes_supported: ['read', 'message', 'spawn', 'kill', 'transcript'],
+    scopes_supported: ['read', 'message', 'spawn', 'kill', 'transcript', 'widen'],
   });
 
   expect(Object.keys(metadata)).toSatisfyAll((key: string) => !key.startsWith('dpop_'));
@@ -242,6 +243,23 @@ test('it issues an access and refresh token for an approved authorization code',
     refresh_token: expect.toBeString(),
     scope: 'read kill offline_access',
   });
+});
+
+test('it grants a client added under an older list of scopes only the newer scopes the owner ticks', async () => {
+  const ctx = await setupTest();
+
+  const client = seedOwnerClient(ctx.sqlite, { name: 'Claude' });
+
+  await ctx.restartServer();
+
+  const grant = await runMCPTokenGrant(ctx, {
+    clientID: client.clientID,
+    redirectURI: 'https://claude.ai/api/mcp/auth_callback',
+    scope: 'read transcript widen',
+    ticked: ['read', 'widen'],
+  });
+
+  expect(grant.scope).toBe('read widen offline_access');
 });
 
 test('it issues a Bearer token to a client that sends a DPoP proof, and binds it to no key', async () => {
@@ -678,12 +696,73 @@ test('it refuses a tool call for a scope the operator left unticked with insuffi
   expect(spawned.status).toBe(403);
 
   expect(spawned.headers.get('www-authenticate')).toBe(
-    `Bearer error="insufficient_scope", error_description="Insufficient scope", scope="spawn", resource_metadata="${ctx.origin}/.well-known/oauth-protected-resource/mcp"`,
+    `Bearer error="insufficient_scope", error_description="this token lacks the spawn scope; ask the owner to approve this connector again with spawn ticked", scope="spawn", resource_metadata="${ctx.origin}/.well-known/oauth-protected-resource/mcp"`,
   );
 
   expect(body).toStrictEqual({
     error: 'insufficient_scope',
-    error_description: 'Insufficient scope',
+    error_description:
+      'this token lacks the spawn scope; ask the owner to approve this connector again with spawn ticked',
+  });
+});
+
+test('it offers a token without widen no way to get the owner-only rebind tool', async () => {
+  const ctx = await setupTest();
+
+  const created = await ctx.admin.clients.add('Claude', [
+    'https://claude.ai/api/mcp/auth_callback',
+  ]);
+
+  const clientID = created.clientID;
+
+  const authorized = await runMCPAuthorization(ctx, {
+    clientID,
+    redirectURI: 'https://claude.ai/api/mcp/auth_callback',
+    scope: 'read spawn',
+    ticked: ['read'],
+  });
+
+  const exchanged = await fetch(`${ctx.url}/oauth2/token`, {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code: authorized.code,
+      redirect_uri: 'https://claude.ai/api/mcp/auth_callback',
+      client_id: clientID,
+      code_verifier: authorized.verifier,
+    }),
+  });
+
+  const tokens = await readJSONRecord(exchanged);
+
+  invariant(
+    tokens['scope'] === 'read offline_access',
+    'the grant holds more than the ticked scope',
+  );
+
+  const answered = await fetch(`${ctx.url}/mcp`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${String(tokens['access_token'])}`,
+      accept: 'application/json, text/event-stream',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: { name: 'atc_session_auth_rebind', arguments: { session: 's-1' } },
+    }),
+  });
+
+  const body: unknown = await answered.json();
+
+  expect(answered.status).toBe(403);
+
+  expect(body).toStrictEqual({
+    error: 'insufficient_scope',
+    error_description:
+      "this token lacks the widen scope; this tool is open to the daemon's owner only",
   });
 });
 

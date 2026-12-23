@@ -6,6 +6,7 @@ import type { GrantID, MCPAuth, SecuritySink, ServiceTokenFile } from '@zgeoff/m
 import type { Clock } from '@zgeoff/std';
 import { ATC_AUTH_PATHS, ATC_AUTH_TABLES, SERVICE_TOKEN_PREFIX } from './constants';
 import { runGrantMigration } from './run-grant-migration';
+import { writeClientScopes } from './write-client-scopes';
 
 export type ATCAuth = MCPAuth<GrantScope>;
 
@@ -20,10 +21,10 @@ interface ATCAuthOptions {
   readonly onGrantRevoked: (grantID: GrantID) => void;
 }
 
-export function openATCAuth(options: ATCAuthOptions): Promise<ATCAuth> {
+export async function openATCAuth(options: ATCAuthOptions): Promise<ATCAuth> {
   runGrantMigration(options.database, options.clock.now());
 
-  return openMCPAuth<GrantScope>({
+  const auth = await openMCPAuth<GrantScope>({
     database: options.database,
     origin: options.origin,
     productName: 'atc',
@@ -37,4 +38,8 @@ export function openATCAuth(options: ATCAuthOptions): Promise<ATCAuth> {
       ? {}
       : { serviceTokens: { prefix: SERVICE_TOKEN_PREFIX, file: options.serviceTokens } }),
   });
+
+  writeClientScopes(options.database);
+
+  return auth;
 }

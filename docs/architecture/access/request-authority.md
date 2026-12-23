@@ -119,10 +119,10 @@ traffic, the daemon checks the binding and refuses stale bindings and hooks that
 session. For daemon protocol calls on the bridge, the daemon requires a current binding and held
 grant at connection open and on calls after `daemon.hello`. The caller cannot act as a principal.
 Allow only explicitly listed methods on the bridge and check any scope each method requires. Use
-`read` for summary reads and the session event view. Use `transcript` for full reads and exports.
-Before returning a full read or export, the daemon checks the binding and grant again. If you open a
-bridge connection with `read`, you can see events for the session that holds the grant and its
-descendants.
+`read` for summary reads and the session event view. Use `transcript` for full reads and exports,
+and `widen` for `session.scope.add`. Before returning a full read or export, the daemon checks the
+binding and grant again. If you open a bridge connection with `read`, you can see events for the
+session that holds the grant and its descendants.
 
 Through the bridge, you can normally reach the session that holds the grant and its descendants
 through both parent and spawner links. A session spawned beside the holder can still be in reach

@@ -24,10 +24,10 @@ export const FLEET_PROCEDURE_SCOPES = {
   'session.menu': 'spawn',
   'session.choose': 'spawn',
   'session.adopt': 'spawn',
-  'session.scope.add': 'spawn',
-  'session.auth.rebind': 'spawn',
   'session.kill': 'kill',
   'session.forget': 'kill',
+  'session.scope.add': 'widen',
+  'session.auth.rebind': 'widen',
 } as const satisfies Readonly<Record<string, GrantScope>>;
 
 export type FleetProcedureName = keyof typeof FLEET_PROCEDURE_SCOPES;

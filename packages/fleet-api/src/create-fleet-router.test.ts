@@ -17,7 +17,7 @@ import type { FleetCaller } from './types';
 
 function setupTest() {
   const principal = { id: 'service:ci-runner', name: 'ci-runner' };
-  const all: GrantScope[] = ['read', 'message', 'spawn', 'kill'];
+  const all: GrantScope[] = ['read', 'message', 'spawn', 'kill', 'widen'];
 
   return {
     principal,
@@ -97,6 +97,36 @@ test('it refuses a kill procedure to a caller without the kill scope', async () 
   expect(caller.requests).toStrictEqual([]);
 });
 
+test('it refuses to add to a session scope for a caller that holds spawn and kill without widen', async () => {
+  const caller = buildStubFleetCaller();
+  const ctx = setupTest();
+
+  const call = ctx
+    .asGateway(caller, ['read', 'message', 'spawn', 'kill'])
+    .session.scope.add({ session: 'a.b.s1', scope: { branches: [{ name: 'main' }] } });
+
+  await expect(call).rejects.toMatchObject({
+    code: 'insufficient_scope',
+    message:
+      "this token lacks the widen scope; ask the owner to add widen to this client's scopes in the service token file",
+    data: { required: ['widen'] },
+  });
+
+  expect(caller.requests).toStrictEqual([]);
+});
+
+test('it offers no way to get the scope of an owner-only procedure to a caller without it', async () => {
+  const caller = buildStubFleetCaller();
+  const ctx = setupTest();
+  const call = ctx.asGateway(caller, ['spawn']).session.auth.rebind({ session: 'a.b.s1' });
+
+  await expect(call).rejects.toMatchObject({
+    code: 'insufficient_scope',
+    message:
+      "this token lacks the widen scope; session.auth.rebind is open to the daemon's owner only",
+  });
+});
+
 test('it refuses a menu read to a caller with only the read scope', async () => {
   const caller = buildStubFleetCaller();
   const ctx = setupTest();
@@ -171,13 +201,13 @@ test('it refuses a spawn that grants an atcAccess scope the caller lacks', async
 
   const call = ctx.asGateway(caller, ['spawn', 'read']).session.spawn({
     cwd: '/work',
-    atcAccess: ['read', 'kill', 'message'],
+    atcAccess: ['read', 'kill', 'message', 'widen'],
     idempotencyKey: 'job-1',
   });
 
   await expect(call).rejects.toMatchObject({
     code: 'insufficient_scope',
-    data: { required: ['kill', 'message'] },
+    data: { required: ['kill', 'message', 'widen'] },
   });
 
   expect(caller.requests).toStrictEqual([]);

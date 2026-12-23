@@ -1,4 +1,5 @@
 import { isRecord } from '@atc/core';
+import type { Principal } from '@atc/protocol';
 import { FLEET_ERROR_MAP, FLEET_PROCEDURE_META_SCHEMA } from '@atcx/contract';
 import type { FleetProcedureMeta, GrantScope } from '@atcx/contract';
 import { getAsyncIteratorObjectSchemasDetails } from '@orpc/contract';
@@ -13,6 +14,7 @@ import { buildCallerParams } from './build-caller-params';
 import { buildFleetError } from './build-fleet-error';
 import { buildLenientSchema } from './build-lenient-schema';
 import { isRouterOfContract } from './is-router-of-contract';
+import { formatScopeRemedy } from './refusals/format-scope-remedy';
 import { streamFleetEvents } from './stream-fleet-events';
 import { toFleetError } from './to-fleet-error';
 import type { FleetCaller, FleetContext } from './types';
@@ -120,12 +122,12 @@ export function createFleetRouter<TContract extends RouterContract>(
         if (method === 'session.spawn') {
           const requested = isRecord(call.input) ? call.input['atcAccess'] : undefined;
 
-          refuseUngrantedAccess(requested, context.scopes);
+          refuseUngrantedAccess(requested, context.scopes, context.principal);
 
           if (context.readCurrentScopes !== undefined) {
             const current = await context.readCurrentScopes();
 
-            refuseUngrantedAccess(requested, current ?? []);
+            refuseUngrantedAccess(requested, current ?? [], context.principal);
           }
         }
 
@@ -174,8 +176,13 @@ function findOnlySchema(schemas: readonly AnySchema[] | undefined): AnySchema | 
 
 function refuseCaller(method: string, meta: FleetProcedureMeta, context: FleetContext): void {
   if (!context.scopes.includes(meta.scope)) {
+    const remedy =
+      meta.access === 'owner'
+        ? `${method} is open to the daemon's owner only`
+        : formatScopeRemedy(context.principal, [meta.scope]);
+
     throw buildFleetError('insufficient_scope', {
-      message: `this token lacks the ${meta.scope} scope`,
+      message: `this token lacks the ${meta.scope} scope; ${remedy}`,
       data: { required: [meta.scope] },
     });
   }
@@ -196,7 +203,7 @@ async function refuseRevokedCaller(meta: FleetProcedureMeta, context: FleetConte
 
   if (current === null || !current.includes(meta.scope)) {
     throw buildFleetError('insufficient_scope', {
-      message: `this token lacks the ${meta.scope} scope`,
+      message: `this token lacks the ${meta.scope} scope; ${formatScopeRemedy(context.principal, [meta.scope])}`,
       data: { required: [meta.scope] },
     });
   }
@@ -229,7 +236,11 @@ function putProcedure(
   node[last] = procedure;
 }
 
-function refuseUngrantedAccess(requested: unknown, held: readonly GrantScope[]): void {
+function refuseUngrantedAccess(
+  requested: unknown,
+  held: readonly GrantScope[],
+  principal: Principal | null,
+): void {
   const missing = Array.isArray(requested)
     ? requested.filter(
         (scope): scope is GrantScope =>
@@ -239,7 +250,7 @@ function refuseUngrantedAccess(requested: unknown, held: readonly GrantScope[]):
 
   if (missing.length > 0) {
     throw buildFleetError('insufficient_scope', {
-      message: `atcAccess grants ${missing.join(', ')}, which this token does not hold`,
+      message: `atcAccess grants ${missing.join(', ')}, which this token does not hold; ${formatScopeRemedy(principal, missing)}`,
       data: { required: missing },
     });
   }

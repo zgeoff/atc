@@ -175,7 +175,7 @@ test('it adds no pull request to a scope, without reaching the daemon', async ()
     ctx,
     toSessionID('holder'),
     {
-      scopes: ['kill'],
+      scopes: ['widen'],
       grant: { target: 'box', targetIdentity: 'remote:a' },
       parent: null,
       spawner: null,
@@ -202,7 +202,7 @@ test('it adds branches to the scope of a session in reach', async () => {
     ctx,
     toSessionID('holder'),
     {
-      scopes: ['kill'],
+      scopes: ['widen'],
       grant: { target: 'box', targetIdentity: 'remote:a' },
       parent: null,
       spawner: null,

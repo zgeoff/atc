@@ -97,7 +97,8 @@ picks a daemon.
 
 1. Create a JSON file owned by the gateway user with mode `600`. Set `resource` to the gateway's
    public MCP URL for every client, including programs that use `/rpc`. Give each client the scopes
-   it needs. Grant `transcript` only when the client needs full session logs.
+   it needs. Grant `transcript` only when the client needs full session logs, and `widen` only when
+   it adds worktrees, branches or pull requests to the scope of a session.
 
    ```json
    {

@@ -198,7 +198,7 @@ test('it refuses a spawn that grants the new session a scope the caller does not
         content: [
           {
             type: 'text',
-            text: 'insufficient_scope: atcAccess grants kill, which this token does not hold',
+            text: 'insufficient_scope: atcAccess grants kill, which this token does not hold; ask the owner to approve this connector again with kill ticked',
           },
         ],
         structuredContent: { code: 'insufficient_scope' },
@@ -232,7 +232,7 @@ test('it refuses a spawn that grants an unheld scope twice as insufficient_scope
         content: [
           {
             type: 'text',
-            text: 'insufficient_scope: atcAccess grants kill, kill, which this token does not hold',
+            text: 'insufficient_scope: atcAccess grants kill, kill, which this token does not hold; ask the owner to approve this connector again with kill ticked',
           },
         ],
         structuredContent: { code: 'insufficient_scope' },

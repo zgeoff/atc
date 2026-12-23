@@ -253,7 +253,7 @@ export const REQUEST_PARAM_SCHEMAS = {
       atcAccess: z
         .array(
           z.enum(GRANT_SCOPES, {
-            error: 'session.spawn atcAccess takes read, message, spawn and kill',
+            error: 'session.spawn atcAccess takes read, message, spawn, kill, transcript and widen',
           }),
           {
             error: 'session.spawn atcAccess must be an array of scopes',
