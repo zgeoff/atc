@@ -12,6 +12,7 @@ import { CLAUDE_HOOKS } from './claude-hooks';
 
 const CLAUDE_HOOK_PAYLOAD_SCHEMA = z.object({
   session_id: buildOptionalString(),
+  source: buildOptionalString(),
   transcript_path: buildOptionalString(),
   message: buildOptionalString(),
   notification_type: buildOptionalString(),

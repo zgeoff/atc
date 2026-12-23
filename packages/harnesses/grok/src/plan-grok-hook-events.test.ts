@@ -336,3 +336,20 @@ test('it treats wrong-typed hook payload fields as absent instead of throwing', 
     ).events,
   ).toStrictEqual([{ kind: 'heartbeat' }]);
 });
+
+test.each([
+  ['marks a new conversation as new', 'new', true],
+  ['marks no reopened conversation as new', 'load', false],
+])('it %s', (_label, source, isMarked) => {
+  const plan = planGrokHookEvents(
+    {
+      atcId: toSessionID('s1'),
+      event: 'SessionStart',
+      payload: { sessionId: 'g1', source },
+    },
+    undefined,
+    '/home/u/.grok',
+  );
+
+  expect(plan.events[0].isNewConversation === true).toBe(isMarked);
+});

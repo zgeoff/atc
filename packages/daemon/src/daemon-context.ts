@@ -27,6 +27,7 @@ import type {
 } from '@atcx/contract';
 import type { TargetAccess, TargetGrant } from './auth/build-target-access-from-grants';
 import type { GrantedSpawn } from './auth/find-granted-spawn-refusal';
+import type { WantedResume } from './auth/is-resumable-by-principal';
 import type { AuthRebound } from './auth/types';
 import type { FleetEvent } from './fleet/build-fleet-events';
 import type { TargetEntry } from './fleet/build-target-list';
@@ -356,6 +357,9 @@ export interface DaemonContext {
 
   // Whether the session, or the session it descends from, was spawned by the principal.
   readonly isSpawnedByPrincipal: (id: SessionID, principal: string) => boolean;
+
+  // Whether the principal may resume the agent session on the target.
+  readonly isResumableByPrincipal: (wanted: WantedResume, principal: string) => boolean;
 
   readonly readEvents: (params: ReadEventsParams) => Promise<EventsPage>;
 

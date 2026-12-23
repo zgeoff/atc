@@ -13,6 +13,7 @@ import { FLEET_CONTRACT, GRANT_SCOPES } from '@atcx/contract';
 import { CONTRACT_VERSION } from '@atcx/contract/light';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
+import { z } from 'zod';
 import { createDaemonPool } from '../daemons/create-daemon-pool';
 import { buildBindingPayloadHash } from '../key-binding/build-binding-payload-hash';
 import { createGatewayStore } from '../key-binding/create-gateway-store';
@@ -131,7 +132,7 @@ test('it refuses a request that carries no verified client', async () => {
 test('it runs only one of two concurrent keyed spawns with one key on two daemons', async () => {
   const ctx = await setupTest();
 
-  const params = { cwd: ctx.directory, resume: `a-${randomUUID()}`, idempotencyKey: 'spawn-both' };
+  const params = { cwd: ctx.directory, idempotencyKey: 'spawn-both' };
 
   await Promise.allSettled([
     ctx.router.sendRequest(
@@ -157,7 +158,7 @@ test('it runs only one of two concurrent keyed spawns with one key on two daemon
 test('it refuses the other of two concurrent keyed spawns with one key on two daemons as idempotency_conflict', async () => {
   const ctx = await setupTest();
 
-  const params = { cwd: ctx.directory, resume: `a-${randomUUID()}`, idempotencyKey: 'spawn-both' };
+  const params = { cwd: ctx.directory, idempotencyKey: 'spawn-both' };
 
   const outcomes = await Promise.allSettled([
     ctx.router.sendRequest(
@@ -180,7 +181,7 @@ test('it refuses the other of two concurrent keyed spawns with one key on two da
 test('it answers two concurrent keyed spawns with one key on one daemon with the one session', async () => {
   const ctx = await setupTest();
 
-  const params = { cwd: ctx.directory, resume: `a-${randomUUID()}`, idempotencyKey: 'spawn-twice' };
+  const params = { cwd: ctx.directory, idempotencyKey: 'spawn-twice' };
 
   const answers = await Promise.all([
     ctx.router.sendRequest('session.spawn', params, { id: 'gw', name: 'Lantern Notes' }),
@@ -223,7 +224,6 @@ test('it runs only one keyed spawn when another gateway binds its key to another
 
   const params = {
     cwd: ctx.directory,
-    resume: `a-${randomUUID()}`,
     idempotencyKey: 'spawn-shared',
   };
 
@@ -275,7 +275,6 @@ test('it refuses a keyed spawn whose key another gateway bound to another daemon
 
   const params = {
     cwd: ctx.directory,
-    resume: `a-${randomUUID()}`,
     idempotencyKey: 'spawn-shared',
   };
 
@@ -337,7 +336,7 @@ test("it keeps another call's completed binding when a call that found none is r
     store: heldStore,
   });
 
-  const params = { cwd: ctx.directory, resume: `a-${randomUUID()}`, idempotencyKey: 'spawn-kept' };
+  const params = { cwd: ctx.directory, idempotencyKey: 'spawn-kept' };
   const held = heldRouter.sendRequest('session.spawn', params, { id: 'gw', name: 'Lantern Notes' });
 
   await heldOpener.waitForHeld();
@@ -398,7 +397,7 @@ test('it resends an uncertain keyed spawn replay-only, so a retry after the daem
     build: 'atc-gateway 1.0.0',
   });
 
-  const params = { cwd: ctx.directory, resume: `a-${randomUUID()}`, idempotencyKey: 'spawn-late' };
+  const params = { cwd: ctx.directory, idempotencyKey: 'spawn-late' };
 
   await Promise.allSettled([
     router.sendRequest('session.spawn', params, { id: 'gw', name: 'Lantern Notes' }),
@@ -468,7 +467,6 @@ test('it spawns nothing for a queued keyed resend that reaches the daemon after 
 
   const params = {
     cwd: ctx.directory,
-    resume: `a-${randomUUID()}`,
     idempotencyKey: 'spawn-queued',
   };
 
@@ -536,7 +534,6 @@ test('it spawns nothing for a keyed spawn whose first send never reached the dae
 
   const params = {
     cwd: ctx.directory,
-    resume: `a-${randomUUID()}`,
     idempotencyKey: 'spawn-dropped',
   };
 
@@ -597,7 +594,6 @@ test('it runs one of two concurrent keyed spawns with one key from two gateways 
 
   const params = {
     cwd: ctx.directory,
-    resume: `a-${randomUUID()}`,
     idempotencyKey: 'spawn-racing',
   };
 
@@ -618,7 +614,6 @@ test('it makes the first send of a binding a gateway restart left claimed but un
 
   const params = {
     cwd: ctx.directory,
-    resume: `a-${randomUUID()}`,
     idempotencyKey: 'spawn-unsent',
   };
 
@@ -657,7 +652,6 @@ test('it replays the first send of a binding a gateway restart left claimed but 
 
   const params = {
     cwd: ctx.directory,
-    resume: `a-${randomUUID()}`,
     idempotencyKey: 'spawn-unsent',
   };
 
@@ -694,7 +688,7 @@ test('it replays the first send of a binding a gateway restart left claimed but 
 test('it spawns nothing for a binding a gateway restart left sent but unanswered when the daemon holds no key, and returns its effectRef', async () => {
   const ctx = await setupTest();
 
-  const params = { cwd: ctx.directory, resume: `a-${randomUUID()}`, idempotencyKey: 'spawn-sent' };
+  const params = { cwd: ctx.directory, idempotencyKey: 'spawn-sent' };
 
   ctx.store.claimBinding(
     buildMockKeyBindingClaim({
@@ -737,7 +731,7 @@ test("it refuses a keyed message as idempotency_conflict when the key's first se
 
   const spawned = await ctx.router.sendRequest(
     'session.spawn',
-    { cwd: ctx.directory, resume: `a-${randomUUID()}` },
+    { cwd: ctx.directory },
     { id: 'gw', name: 'Lantern Notes' },
   );
 
@@ -812,7 +806,6 @@ test('it replays a keyed spawn sent before a gateway restart from the key the da
 
   const params = {
     cwd: ctx.directory,
-    resume: `a-${randomUUID()}`,
     idempotencyKey: 'spawn-restart',
   };
 
@@ -884,7 +877,7 @@ test('it answers outcome_unknown for a keyed spawn sent before a gateway restart
     build: 'atc-gateway 1.0.0',
   });
 
-  const params = { cwd: ctx.directory, resume: `a-${randomUUID()}`, idempotencyKey: 'spawn-swept' };
+  const params = { cwd: ctx.directory, idempotencyKey: 'spawn-swept' };
 
   await Promise.allSettled([
     before.sendRequest('session.spawn', params, { id: 'gw', name: 'Lantern Notes' }),
@@ -984,13 +977,16 @@ test('it starts a stopped session again through the gateway by the id it handed 
 
   const principal = { id: 'gw', name: 'Harbor Desk' };
 
-  const spawned = await ctx.router.sendRequest(
-    'session.spawn',
-    { cwd: ctx.directory, resume: `a-${randomUUID()}` },
-    principal,
-  );
+  await ctx.cloud.client.sendRequest('session.spawn', {
+    cwd: ctx.directory,
+    resume: `a-${randomUUID()}`,
+  });
 
-  const id = getRecord(spawned, 'session')['id'];
+  const listed = await ctx.router.sendRequest('session.list', { daemon: 'cloud' }, principal);
+
+  const sessionEntry = z.object({ id: z.string() });
+  const sessionList = z.object({ sessions: z.tuple([sessionEntry]) });
+  const id = sessionList.parse(listed).sessions[0].id;
 
   const fleet = createFleetClient(
     createFleetRouter({ caller: ctx.router, contract: FLEET_CONTRACT }),
@@ -1014,11 +1010,7 @@ test('it refuses session.auth.rebind through the gateway as unauthorized, since 
 
   const principal = { id: 'gw', name: 'Harbor Desk' };
 
-  const spawned = await ctx.router.sendRequest(
-    'session.spawn',
-    { cwd: ctx.directory, resume: `a-${randomUUID()}` },
-    principal,
-  );
+  const spawned = await ctx.router.sendRequest('session.spawn', { cwd: ctx.directory }, principal);
 
   const fleet = createFleetClient(
     createFleetRouter({ caller: ctx.router, contract: FLEET_CONTRACT }),

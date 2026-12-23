@@ -7,6 +7,7 @@ import { CODEX_HOOKS } from './codex-hooks';
 
 const CODEX_HOOK_PAYLOAD_SCHEMA = z.object({
   session_id: buildOptionalString(),
+  source: buildOptionalString(),
   transcript_path: buildOptionalString(),
   prompt: buildOptionalString(),
   last_assistant_message: buildOptionalString(),

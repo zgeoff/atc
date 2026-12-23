@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseConfig } from '@atc/config';
 import { getAgentEntry } from '@atc/config/test-utils/get-agent-entry';
@@ -8,6 +8,7 @@ import { getRecord } from '@atc/core/test-utils/get-record';
 import { readJSONRecord } from '@atc/core/test-utils/read-json-record';
 import { buildGuestSessionDirectory } from '@atc/daemon';
 import { buildStubBrokeredAgentAdapter } from '@atc/daemon/test-utils/build-stub-brokered-agent-adapter';
+import { buildStubGH } from '@atc/daemon/test-utils/build-stub-gh';
 import { buildReporterSocketBase, createImpProvider } from '@atc/execution-imp';
 import { createStubImpPort } from '@atc/execution-imp/test-utils/create-stub-imp-port';
 import { createLocalPTYProvider } from '@atc/execution-local';
@@ -18,6 +19,7 @@ import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-age
 import { buildMockHostServices } from '@atc/plugin-api/test-utils/build-mock-host-services';
 import { createDaemonClient } from '@atc/protocol/client';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
+import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { buildAgentAdapters } from '../agents/build-agent-adapters';
@@ -33,6 +35,15 @@ async function setupTest() {
   const clis = createStubGuestCLIs(join(temporaryDirectory.path, 'bin'));
   const guestDir = join(temporaryDirectory.path, 'g');
   const port = createStubImpPort();
+  const ghCalls = join(temporaryDirectory.path, 'gh-calls.log');
+  const tokenFile = join(temporaryDirectory.path, 'gateway-token');
+
+  writeFileSync(tokenFile, `${'a'.repeat(32)}\n`);
+
+  const gh = createStubBin(temporaryDirectory.path, 'gh', {
+    script: buildStubGH({ argvFile: ghCalls, replies: { api: { exitCode: 1 } } }),
+  });
+
   const config = parseConfig(SHIPPED_HARNESS_PLUGINS, { agents: { claude: { bin: clis.claude } } });
 
   const daemon = await startTestDaemon({
@@ -43,6 +54,9 @@ async function setupTest() {
         config,
         buildMockHostServices(),
       ),
+      ghBin: gh.path,
+      principals: new Map([['gw', ['box']]]),
+      listen: { host: '127.0.0.1', port: 0, tokenFile },
       targets: [
         {
           id: 'box',
@@ -75,7 +89,14 @@ async function setupTest() {
       callerSessionID: session,
     });
 
-  return { daemon, port, guestDir, buildBridgeSocket, openSessionMCP };
+  return {
+    daemon,
+    port,
+    guestDir,
+    buildBridgeSocket,
+    openSessionMCP,
+    readGHCalls: () => (existsSync(ghCalls) ? readFileSync(ghCalls, 'utf8') : ''),
+  };
 }
 
 test('it prints the new revision, the adopt command and the sessions pending a restart after a rebind', async () => {
@@ -969,6 +990,94 @@ test('it refuses a spawn from a session with atc access that names a workspace s
   });
 
   expect(sourced.text).toStartWith('unauthorized');
+});
+
+test('it refuses a spawn from a session with atc access that names a skill folder, whether or not the folder exists', async () => {
+  const ctx = await setupTest();
+
+  const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
+    cols: 80,
+    rows: 24,
+    atcAccess: ['spawn'],
+  });
+
+  const holder = String(getRecord(spawned, 'session')['id']);
+  const client = createDaemonClient(ctx.buildBridgeSocket(holder));
+
+  registerTestCleanup(() => {
+    client.stop();
+  });
+
+  await client.sendHello(ctx.daemon.build, {});
+
+  const folder = join(ctx.daemon.directory, 'runbook');
+
+  mkdirSync(folder);
+  writeFileSync(join(folder, 'SKILL.md'), '# Runbook');
+
+  const outcomes = await Promise.allSettled(
+    [folder, join(ctx.daemon.directory, 'absent')].map((skill) =>
+      client.sendRequest('session.spawn', { cwd: ctx.daemon.directory, skills: [skill] }),
+    ),
+  );
+
+  expect(outcomes).toMatchObject([
+    { status: 'rejected', reason: { code: 'unauthorized' } },
+    { status: 'rejected', reason: { code: 'unauthorized' } },
+  ]);
+});
+
+test('it refuses a message from a session that a TCP principal spawned to a session that the principal claimed but cannot reach', async () => {
+  const ctx = await setupTest();
+
+  const owned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
+    target: 'local',
+  });
+
+  const ownedID = String(getRecord(owned, 'session')['id']);
+
+  const remote = await ctx.daemon.openTCPClient();
+
+  await remote.sendHello('atc/test-gateway', { token: 'a'.repeat(32), session: ownedID });
+
+  const spawned = await remote.sendRequest(
+    'session.spawn',
+    { cwd: ctx.daemon.directory, target: 'box', atcAccess: ['message'] },
+    'gw',
+  );
+
+  const mcp = await ctx.openSessionMCP(String(getRecord(spawned, 'session')['id']));
+  const sent = await mcp.sendToolCall('atc_message_send', { session: ownedID, text: 'hello' });
+
+  expect(sent.text).toStartWith('no_such_session');
+});
+
+test('it looks up no pull request on the daemon machine for a session with atc access', async () => {
+  const ctx = await setupTest();
+
+  const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
+    cols: 80,
+    rows: 24,
+    atcAccess: ['spawn', 'kill'],
+  });
+
+  const holder = String(getRecord(spawned, 'session')['id']);
+
+  const mcp = await ctx.openSessionMCP(holder);
+  const worker = await mcp.spawnSession({ cwd: ctx.daemon.directory, name: 'worker' });
+
+  const scope = { pullRequests: [{ repo: 'acme/site', number: 12 }] };
+
+  const scoped = await mcp.sendToolCall('atc_session_spawn', { cwd: ctx.daemon.directory, scope });
+  const added = await mcp.sendToolCall('atc_session_scope_add', { session: worker, scope });
+
+  expect({
+    codes: [scoped, added].map((result) => result.text.split(':')[0]),
+    ghCalls: ctx.readGHCalls(),
+  }).toStrictEqual({ codes: ['unauthorized', 'unauthorized'], ghCalls: '' });
 });
 
 test('it refuses atc access on a target that runs the agent on the daemon machine', async () => {

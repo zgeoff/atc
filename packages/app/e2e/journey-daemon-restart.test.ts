@@ -669,7 +669,11 @@ test('it restarts through the unit when the daemon is the unit main process, han
     command: ctx.atc,
     args: ['daemon', 'restart'],
     home: ctx.home,
-    env: { PATH: ctx.path, ATC_PROC_ROOT: ctx.fake.procRoot },
+    env: {
+      PATH: ctx.path,
+      ATC_PROC_ROOT: ctx.fake.procRoot,
+      ATC_GIT_CLONE_TOKEN: 'made-up-value',
+    },
   });
 
   const replacement = await daemon.openClient();
@@ -707,6 +711,8 @@ test('it restarts through the unit when the daemon is the unit main process, han
   ]);
 
   expect(runs).toHaveLength(1);
-  expect(runs[0]).toInclude(`--setenv=HOME=${ctx.home}`);
+  expect(runs[0]).toInclude('--setenv=HOME ');
+  expect(runs[0]).toInclude('--setenv=ATC_GIT_CLONE_TOKEN ');
+  expect(runs[0]).not.toInclude('made-up-value');
   expect(runs[0]).toInclude('--unit atc-daemon-restart-');
 });

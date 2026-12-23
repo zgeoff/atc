@@ -79,7 +79,12 @@ test('it starts a session on a new thread whose transcript Codex could not look 
     ),
   ).toStrictEqual({
     events: [
-      { kind: 'started', agentSessionID: toAgentSessionID('thread-b'), nameSource: 'thread-b' },
+      {
+        kind: 'started',
+        isNewConversation: true,
+        agentSessionID: toAgentSessionID('thread-b'),
+        nameSource: 'thread-b',
+      },
     ],
     next: { thread: 'thread-b' },
   });

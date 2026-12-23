@@ -57,6 +57,7 @@ export function buildStubDaemonContext(overrides: Partial<DaemonContext> = {}): 
     loadFullTranscript: makeUnreached('loadFullTranscript'),
     exportSessionLog: makeUnreached('exportSessionLog'),
     isSpawnedByPrincipal: makeUnreached('isSpawnedByPrincipal'),
+    isResumableByPrincipal: makeUnreached('isResumableByPrincipal'),
     readEvents: makeUnreached('readEvents'),
     readNote: makeUnreached('readNote'),
     readAnswer: makeUnreached('readAnswer'),

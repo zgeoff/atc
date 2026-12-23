@@ -20,6 +20,7 @@ test('it starts the session with its id as the name source and its rollout as th
     agentSessionID: toAgentSessionID('c-1'),
     nameSource: 'c-1',
     transcriptSource: '/tmp/rollout-c-1.jsonl',
+    isNewConversation: true,
   });
 });
 
@@ -131,3 +132,26 @@ test('it treats wrong-typed hook payload fields as absent instead of throwing', 
     detail: 'waiting for approval',
   });
 });
+
+test.each(['startup', 'clear'])('it marks a conversation that a %s begins as new', (source) => {
+  const event = buildCodexHookEvent({
+    atcId: toSessionID('s1'),
+    event: 'SessionStart',
+    payload: { session_id: 'c-1', source },
+  });
+
+  expect(event.isNewConversation).toBeTrue();
+});
+
+test.each(['resume', 'fork', 'compact'])(
+  'it leaves a conversation that a %s continues unmarked',
+  (source) => {
+    const event = buildCodexHookEvent({
+      atcId: toSessionID('s1'),
+      event: 'SessionStart',
+      payload: { session_id: 'c-1', source },
+    });
+
+    expect(event.isNewConversation).toBeUndefined();
+  },
+);

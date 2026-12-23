@@ -6,6 +6,7 @@ import type { HookEvent } from '@atc/protocol/session';
 import type { FleetEntryUpdate, StateStore } from '@atc/store';
 import type { AgentSessionID, SessionID } from '@atcx/contract';
 import { match } from 'ts-pattern';
+import { isLogBindable } from '../auth/is-log-bindable';
 import type { SessionFleetWriter } from '../fleet/create-session-fleet-writer';
 import { applySessionState } from './apply-session-state';
 import type { SessionRegistry } from './create-session-registry';
@@ -29,11 +30,19 @@ interface SessionHookApplierDeps {
   readonly callbacks: Pick<SessionCallbacks, 'background' | 'onEvent' | 'findRecords' | 'log'>;
 }
 
+interface LogReport {
+  readonly agentSessionID: AgentSessionID;
+
+  // Where the report says the conversation came from: one that began empty, or one that existed
+  // before. Unknown when the report doesn't say.
+  readonly origin: 'new' | 'existing' | 'unknown';
+}
+
 export interface SessionHookApplier {
   readonly applyHook: (hookEvent: HookEvent, previous?: unknown) => HookPlan | null;
 
   // A headless turn's own stream reports its agent session as a hook does.
-  readonly takeReportedLogSession: (id: SessionID, agentSessionID: AgentSessionID) => void;
+  readonly takeReportedLogSession: (id: SessionID, report: LogReport) => void;
 }
 
 export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionHookApplier {
@@ -145,6 +154,40 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
     await fleet.tryUpdateFleetEntry(session.id, { logAgentSessionID: agentSessionID });
   };
 
+  const takeLogReport = (session: Session, report: LogReport): void => {
+    if (!isLogSessionOpen(session)) {
+      return;
+    }
+
+    const isBindable = isLogBindable(registry.sessions, session, {
+      agentSessionID: report.agentSessionID,
+      isNew: report.origin === 'new',
+    });
+
+    if (isBindable) {
+      callbacks.background.run('log-session event=untaken', () =>
+        takeLogSession(session, report.agentSessionID),
+      );
+
+      return;
+    }
+
+    // A later report can still say that this conversation began here.
+    if (report.origin === 'unknown') {
+      return;
+    }
+
+    session.logReportTaken = true;
+
+    callbacks.log(
+      `session ${session.id} first reported agent session ${report.agentSessionID}, which it did not start; atc reads no log for it`,
+    );
+
+    callbacks.background.run('log-session event=untaken', () =>
+      fleet.tryUpdateFleetEntry(session.id, { logReportTaken: true }),
+    );
+  };
+
   // A conversation on another host never resumes on this one, so sessions on different hosts
   // must not share an agent session id.
   const claimRemoteAgentSession = async (
@@ -240,10 +283,8 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
 
     const reportedID = ev.agentSessionID;
 
-    if (reportedID !== undefined && isLogSessionOpen(session)) {
-      callbacks.background.run('log-session event=untaken', () =>
-        takeLogSession(session, reportedID),
-      );
+    if (reportedID !== undefined) {
+      takeLogReport(session, { agentSessionID: reportedID, origin: pickReportOrigin(ev) });
     }
 
     if (reportedID !== undefined && session.agentSessionID !== reportedID) {
@@ -427,13 +468,11 @@ export function createSessionHookApplier(deps: SessionHookApplierDeps): SessionH
       return plan;
     },
 
-    takeReportedLogSession: (id, agentSessionID) => {
+    takeReportedLogSession: (id, report) => {
       const session = registry.sessions.find((x) => x.id === id);
 
-      if (session !== undefined && isLogSessionOpen(session)) {
-        callbacks.background.run('log-session event=untaken', () =>
-          takeLogSession(session, agentSessionID),
-        );
+      if (session !== undefined) {
+        takeLogReport(session, report);
       }
     },
   };
@@ -452,4 +491,12 @@ function buildSessionHost(session: Session, provider: ExecutionProvider | null):
         : buildHostFiles(provider.runCommand, session.hostKey),
     agentHome: session.agentHome ?? null,
   };
+}
+
+function pickReportOrigin(ev: Readonly<AdapterEvent>): LogReport['origin'] {
+  if (ev.kind !== 'started') {
+    return 'unknown';
+  }
+
+  return ev.isNewConversation === true ? 'new' : 'existing';
 }

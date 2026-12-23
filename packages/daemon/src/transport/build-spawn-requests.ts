@@ -10,7 +10,7 @@ import { buildTargetForbiddenError } from '../auth/build-target-forbidden-error'
 import { parseSpawnOverrides } from '../sessions/parse-spawn-overrides';
 import type { DaemonContext, SpawnParams } from '../types';
 import { buildKeyedRequest } from './build-keyed-request';
-import type { RequestDeps } from './request-deps';
+import type { ConnectionIdentity, RequestDeps } from './request-deps';
 
 interface SourceParams {
   readonly source: string;
@@ -80,7 +80,7 @@ export function buildSpawnRequests(deps: RequestDeps): SpawnRequests {
   };
 
   return {
-    applySpawn: (data, ctx) => applySpawn(data, ctx, deps.identity.callerSession),
+    applySpawn: (data, ctx) => applySpawn(data, ctx, deps.identity),
 
     applySourcesList: async (data, ctx) => {
       const resolved = resolveSourceRequest(data, ctx);
@@ -136,7 +136,7 @@ export function buildSpawnRequests(deps: RequestDeps): SpawnRequests {
 async function applySpawn(
   data: RequestParams<'session.spawn'>,
   ctx: DaemonContext,
-  spawner: SessionID | null,
+  identity: Pick<ConnectionIdentity, 'callerSession' | 'peerSession'>,
 ): Promise<DaemonAnswer<'session.spawn'>> {
   const cwd = data.cwd;
 
@@ -196,6 +196,19 @@ async function applySpawn(
       throw new AtcError(overrides.code, overrides.message, problem);
     }
 
+    const atcAccess = data.atcAccess ?? [];
+    const scope = requireDeclaredScope(data.scope);
+
+    // This check goes before anything that reads a path the caller names on the daemon's host, so a
+    // refused caller learns nothing about the files there.
+    ctx.requireGrantedSpawn({
+      atcAccess,
+      resume: data.resume,
+      hasWorkspace: data.workspace !== undefined,
+      hasSkills: data.skills !== undefined && data.skills.length > 0,
+      hasPullRequests: scope !== null && scope.pullRequests.length > 0,
+    });
+
     const pluginDirs = ctx.requirePluginDirs(
       target,
       adapter.profile?.pluginDirs ?? [],
@@ -246,14 +259,6 @@ async function applySpawn(
       parent = resolved;
     }
 
-    const atcAccess = data.atcAccess ?? [];
-
-    ctx.requireGrantedSpawn({
-      atcAccess,
-      resume: data.resume,
-      hasWorkspace: data.workspace !== undefined,
-    });
-
     return {
       cwd: directory,
       name: data.name === '' ? basename(directory) : data.name,
@@ -264,7 +269,7 @@ async function applySpawn(
       namedBy: data.name === '' ? 'auto' : 'user',
       agent,
       parent,
-      spawner,
+      spawner: findSpawner(ctx, identity),
       atcAccess: atcAccess.length === 0 ? null : atcAccess,
       overrides: {
         ...overrides.overrides,
@@ -277,7 +282,7 @@ async function applySpawn(
       target,
       workspace: data.workspace ?? null,
       autoDir: cwd === undefined,
-      scope: requireDeclaredScope(data.scope),
+      scope,
       mode: data.mode ?? 'pty',
       outputSchema: data.outputSchema ?? null,
     };
@@ -303,13 +308,6 @@ async function applySpawn(
   return spawned;
 }
 
-function isPlainWorkspaceDir(directory: string): boolean {
-  return (
-    !CONTROL_CHARACTER.test(directory) &&
-    !directory.split('/').some((part) => part === '.' || part === '..')
-  );
-}
-
 function requireDeclaredScope(raw: unknown): DeclaredScope | null {
   if (raw === undefined) {
     return null;
@@ -322,4 +320,26 @@ function requireDeclaredScope(raw: unknown): DeclaredScope | null {
   }
 
   return parsed.scope;
+}
+
+function isPlainWorkspaceDir(directory: string): boolean {
+  return (
+    !CONTROL_CHARACTER.test(directory) &&
+    !directory.split('/').some((part) => part === '.' || part === '..')
+  );
+}
+
+// A new session may message its spawner. The daemon takes a session that the client only claims in
+// its handshake, so the claim counts only when the caller reaches that session.
+function findSpawner(
+  ctx: DaemonContext,
+  identity: Pick<ConnectionIdentity, 'callerSession' | 'peerSession'>,
+): SessionID | null {
+  const caller = identity.callerSession;
+
+  if (caller === null || caller === identity.peerSession || ctx.isSessionVisible(caller)) {
+    return caller;
+  }
+
+  return null;
 }

@@ -1395,3 +1395,73 @@ test.each([
     await expect(spawned).rejects.toMatchObject(refusal);
   },
 );
+
+test("it binds no log when a session with atc access has its spawn resume the owner's conversation", async () => {
+  const provider = buildStubMemoryProvider({ kind: 'local-pty' });
+  const adapter = buildStubHarnessAdapter({ takesSessionID: true });
+
+  const ctx = await setupTest({
+    adapters: [adapter],
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+  });
+
+  ctx.registry.sessions.push(
+    buildMockSession({
+      id: toSessionID('s-owner'),
+      agentSessionID: toAgentSessionID('a-owner'),
+      logAgentSessionID: toAgentSessionID('a-owner'),
+    }),
+    buildMockSession({
+      id: toSessionID('s-holder'),
+      atcAccess: ['spawn', 'transcript'],
+      agentSessionID: toAgentSessionID('a-owner'),
+      logAgentSessionID: toAgentSessionID('a-holder'),
+    }),
+  );
+
+  const session = await ctx.spawner.spawn({
+    cwd: ctx.directory,
+    name: 'work',
+    prompt: '',
+    cols: 120,
+    rows: 40,
+    spawner: toSessionID('s-holder'),
+    resume: toAgentSessionID('a-owner'),
+  });
+
+  expect(session.agentSessionID).toBe(toAgentSessionID('a-owner'));
+  expect(session.logAgentSessionID).toBeUndefined();
+});
+
+test.each([
+  ['no log from the picker', true, undefined],
+  ['the log of the conversation it names', toAgentSessionID('a-old'), toAgentSessionID('a-old')],
+])('it binds to a session with atc access of its own %s', async (_label, resume, bound) => {
+  const directory = createTempDir('atc-session-spawner-guest-').path;
+
+  const provider = buildStubMemoryProvider({
+    kind: 'cloud',
+    remote: true,
+    guest: { directory, atc: null },
+  });
+
+  const ctx = await setupTest({
+    adapters: [{ ...buildStubHarnessAdapter({ takesSessionID: true }), takesAtcMCP: true }],
+    targets: [
+      buildMockExecutionTarget({ id: 'far', kind: 'cloud', identity: 'cloud:test', provider }),
+    ],
+  });
+
+  const session = await ctx.spawner.spawn({
+    cwd: ctx.directory,
+    name: 'work',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    target: 'far',
+    atcAccess: ['transcript'],
+    resume,
+  });
+
+  expect(session.logAgentSessionID).toBe(bound);
+});

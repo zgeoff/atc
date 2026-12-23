@@ -35,6 +35,18 @@ export function buildGrantedContext(
 
   return {
     ...scoped,
+
+    // The daemon looks a pull request up with its own host's GitHub sign-in. It checks worktrees
+    // and branches on the session's host, which the holder reaches already.
+    updateSessionScope: (id, scope) =>
+      scope.pullRequests.length === 0
+        ? scoped.updateSessionScope(id, scope)
+        : Promise.reject(
+            new AtcError(
+              'unauthorized',
+              `session '${holder}' holds atc access, so it adds no pull requests to a scope; name their branches, or ask the daemon's owner to add them`,
+            ),
+          ),
     requireGrantedSpawn: (spawn) => {
       const refusal = findGrantedSpawnRefusal(
         {

@@ -61,7 +61,9 @@ export async function runDaemonRestart(
       const started = await startWorkerInUnit(runID, logPath, invocation.argv, workerArgs);
 
       if (started !== 0) {
-        console.error(`atc daemon restart: systemd-run failed with exit code ${started}`);
+        console.error(
+          `atc daemon restart: systemd-run failed with exit code ${started}; the restart needs systemd 250 or later, and on an older one 'systemctl --user restart' of the daemon's unit does the job`,
+        );
 
         return 1;
       }
@@ -132,12 +134,14 @@ function startWorkerInUnit(
 ): Promise<number> {
   const env = collectRestartEnv(process.env);
 
-  const setenvs = Object.entries(env)
+  // Other users can read a command line, and a value can be a token, so each variable goes by name
+  // alone and systemd-run reads its value from its own environment.
+  const setenvs = Object.keys(env)
     .filter(
-      ([key]) =>
+      (key) =>
         key === 'HOME' || key === 'XDG_RUNTIME_DIR' || key === 'PATH' || key.startsWith('ATC_'),
     )
-    .map(([key, value]) => `--setenv=${key}=${value}`);
+    .map((key) => `--setenv=${key}`);
 
   const subprocess = Bun.spawn(
     [

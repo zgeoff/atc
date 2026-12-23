@@ -43,7 +43,7 @@ import { createSessionKiller } from './create-session-killer';
 import { createSessionRegistry } from './create-session-registry';
 import type { SessionRegistry, TargetBinding } from './create-session-registry';
 import { createSessionSpawner } from './create-session-spawner';
-import type { SessionSpawner, SpawnSessionOptions } from './create-session-spawner';
+import type { SessionSpawner } from './create-session-spawner';
 import { createSpawnRollback } from './create-spawn-rollback';
 import { planResumeCommand } from './plan-resume-command';
 import type { ResumeCommand } from './plan-resume-command';
@@ -53,6 +53,7 @@ import type { SessionCallbacks } from './session-callbacks';
 import type { SessionChanges } from './session-changes';
 import { setupTurnHost } from './setup-turn-host';
 import type { TurnHost } from './setup-turn-host';
+import type { SpawnSessionOptions } from './spawn-session-options';
 import type { AdoptOptions, StatusRecord } from './types';
 import { updateHeadlessLifecycle } from './update-headless-lifecycle';
 import type { HeadlessLifecycleChanges } from './update-headless-lifecycle';
@@ -172,7 +173,12 @@ export interface SessionManager extends Pick<SessionCallbacks, SessionEventName>
   // no process on it was lost without an exit.
   readonly sleepHeadlessHost: (session: Session) => Promise<void>;
 
-  readonly updateAgentSession: (id: SessionID, agentSessionID: AgentSessionID) => void;
+  // A turn that resumed no conversation reports one that began in it.
+  readonly updateAgentSession: (
+    id: SessionID,
+    agentSessionID: AgentSessionID,
+    origin: 'new' | 'existing',
+  ) => void;
 
   readonly updateScope: (
     id: SessionID,
@@ -546,8 +552,8 @@ export function createSessionManager(options: CreateSessionManagerOptions): Sess
       updateHeadlessLifecycle({ registry, fleet, callbacks, harnesses }, id, changes);
     },
 
-    updateAgentSession: (id, agentSessionID) => {
-      hooks.takeReportedLogSession(id, agentSessionID);
+    updateAgentSession: (id, agentSessionID, origin) => {
+      hooks.takeReportedLogSession(id, { agentSessionID, origin });
 
       updateSessionAgentSession({ registry, fleet, callbacks }, id, agentSessionID);
     },

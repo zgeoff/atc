@@ -16,6 +16,7 @@ export type ClaudeStyleHook =
 
 export interface ClaudeStyleHookPayload {
   readonly session_id?: string | undefined;
+  readonly source?: string | undefined;
   readonly prompt?: string | undefined;
   readonly last_assistant_message?: string | undefined;
   readonly error?: string | undefined;
@@ -32,6 +33,9 @@ export interface ClaudeStyleHookRules<P extends ClaudeStyleHookPayload> {
   readonly buildSources: (payload: P) => Pick<AdapterEvent, 'nameSource' | 'transcriptSource'>;
 }
 
+// The other sources, "resume", "fork" and "compact", start on turns that already exist.
+const NEW_CONVERSATION_SOURCES = new Set(['startup', 'clear']);
+
 export function buildClaudeStyleHookEvent<P extends ClaudeStyleHookPayload>(
   hookEvent: HookEvent,
   rules: ClaudeStyleHookRules<P>,
@@ -46,7 +50,13 @@ export function buildClaudeStyleHookEvent<P extends ClaudeStyleHookPayload>(
   }
 
   return match(hook)
-    .with('SessionStart', (): AdapterEvent => ({ ...named, kind: 'started' }))
+    .with('SessionStart', (): AdapterEvent => ({
+      ...named,
+      kind: 'started',
+      ...(NEW_CONVERSATION_SOURCES.has(payload.source ?? '')
+        ? { isNewConversation: true as const }
+        : {}),
+    }))
     .with('Notification', () => rules.buildNotification(base, payload))
     .with('Stop', () => buildDoneEvent(named, payload.last_assistant_message))
     .with('TurnFailed', () => buildErrorEvent(named, pickTurnFailureMessage(payload)))

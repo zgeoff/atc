@@ -96,13 +96,17 @@ empty grant to an unlisted principal on the Unix socket. For a principal to see 
 daemon requires the grants to cover the root and the sub-sessions in its tree, since an operation on
 a parent can affect its children. In `session.get`, a session outside that reach looks missing. When
 you spawn a session, the daemon returns `target_forbidden` for any target outside the grant,
-including a resolved default target.
+including a resolved default target. The daemon records a session declared in `daemon.hello` as the
+spawner only when the principal can see it, because a spawned session can message its spawner.
 
 To read or export a full transcript, a named principal must have spawned the session or a session it
 descends from through parent or spawner links. A shared target can give principals visibility into
 sessions on that target. To see the full logs, they must also meet the transcript rule. Apply that
-rule to the acting principal when a forwarder pools connections. For scoped calls, the daemon
-rechecks reach after capturing a watch replay or awaiting a full log read or export.
+rule to the acting principal when a forwarder pools connections. A named principal can resume a
+conversation by its ID only when the daemon bound the conversation's log, on that target, to a
+session that meets the same rule, because the resumed session gets the full log too. For scoped
+calls, the daemon rechecks reach after capturing a watch replay or awaiting a full log read or
+export.
 
 ## Remote session grants
 
@@ -126,5 +130,6 @@ through a spawner link. You can also send messages to the holder's parent. If th
 parent, you can send messages to the holder's spawner. You can kill or forget only descendants. When
 you spawn a session, the daemon can resolve the holder's parent for placement. The daemon uses the
 holder's target, and you can pass on only scopes the holder has. The daemon refuses workspace
-sources because they would use files or credentials from the daemon host. To resume, name an agent
-session within the bridge's reach.
+sources, skill folders and a scope's pull requests because they would use files or credentials from
+the daemon host. It refuses pull requests in `session.scope.add` for the same reason. To resume,
+name an agent session within the bridge's reach.

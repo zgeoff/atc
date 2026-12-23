@@ -5,6 +5,7 @@ import type { Clock } from '@zgeoff/std';
 import { createBackgroundWork } from '@zgeoff/std';
 import { buildTargetAccess } from './auth/build-target-access';
 import { collectSessionSubtree } from './auth/collect-session-subtree';
+import { isResumableByPrincipal } from './auth/is-resumable-by-principal';
 import { isSpawnedByPrincipal } from './auth/is-spawned-by-principal';
 import { isTreeInReach } from './auth/is-tree-in-reach';
 import type { ExecutionTarget } from './fleet/build-execution-targets';
@@ -185,6 +186,8 @@ export function buildDaemonContext(deps: DaemonContextDeps): DaemonContext {
     exportSessionLog: (id, caller, cursor) =>
       deps.services.logs.exportSessionLog(id, caller ?? OWNER_CALLER, cursor),
     isSpawnedByPrincipal: (id, principal) => isSpawnedByPrincipal(manager.sessions, id, principal),
+    isResumableByPrincipal: (wanted, principal) =>
+      isResumableByPrincipal(manager.sessions, wanted, principal),
     readEvents: trail.readEvents,
     readNote: (id, access) => trail.readNote(id, access),
     readAnswer: (id, access) => trail.readAnswer(id, access),

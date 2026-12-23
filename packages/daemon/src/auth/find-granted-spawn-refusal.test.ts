@@ -10,7 +10,13 @@ test('it allows a spawn that grants held scopes and resumes an agent session in 
       scopes: ['read', 'spawn'],
       isResumable: (agentSessionID) => agentSessionID === toAgentSessionID('conversation-own'),
     },
-    { atcAccess: ['read'], resume: toAgentSessionID('conversation-own'), hasWorkspace: false },
+    {
+      atcAccess: ['read'],
+      resume: toAgentSessionID('conversation-own'),
+      hasWorkspace: false,
+      hasSkills: false,
+      hasPullRequests: false,
+    },
   );
 
   expect(refusal).toBeNull();
@@ -19,7 +25,13 @@ test('it allows a spawn that grants held scopes and resumes an agent session in 
 test('it allows a spawn that grants nothing and resumes nothing', () => {
   const refusal = findGrantedSpawnRefusal(
     { id: toSessionID('holder'), scopes: ['spawn'], isResumable: () => false },
-    { atcAccess: [], resume: false, hasWorkspace: false },
+    {
+      atcAccess: [],
+      resume: false,
+      hasWorkspace: false,
+      hasSkills: false,
+      hasPullRequests: false,
+    },
   );
 
   expect(refusal).toBeNull();
@@ -30,6 +42,8 @@ test.each<{
   atcAccess: readonly GrantScope[];
   resume: boolean | AgentSessionID;
   hasWorkspace: boolean;
+  hasSkills?: boolean;
+  hasPullRequests?: boolean;
   message: RegExp;
 }>([
   {
@@ -52,6 +66,22 @@ test.each<{
     resume: false,
     hasWorkspace: true,
     message: /takes no workspace source/u,
+  },
+  {
+    label: 'skill folders',
+    atcAccess: [],
+    resume: false,
+    hasWorkspace: false,
+    hasSkills: true,
+    message: /takes no skills/u,
+  },
+  {
+    label: 'pull requests in its scope',
+    atcAccess: [],
+    resume: false,
+    hasWorkspace: false,
+    hasPullRequests: true,
+    message: /takes no pull requests/u,
   },
   {
     label: 'the latest agent session',
@@ -81,7 +111,13 @@ test.each<{
       scopes: ['spawn'],
       isResumable: (agentSessionID) => agentSessionID === toAgentSessionID('conversation-own'),
     },
-    { atcAccess: row.atcAccess, resume: row.resume, hasWorkspace: row.hasWorkspace },
+    {
+      atcAccess: row.atcAccess,
+      resume: row.resume,
+      hasWorkspace: row.hasWorkspace,
+      hasSkills: row.hasSkills ?? false,
+      hasPullRequests: row.hasPullRequests ?? false,
+    },
   );
 
   expect(refusal).toMatch(row.message);

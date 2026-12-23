@@ -29,22 +29,33 @@ test('it reads a notification hook as needing input', () => {
   ).toStrictEqual({ events: [{ kind: 'blocked' }] });
 });
 
-test.each(['UserPromptSubmit', 'Stop', 'SessionStart'])(
-  'it reads a %s hook as a submitted prompt',
-  (event) => {
-    expect(
-      buildStubAttentionAdapter().planHookEvents(
-        {
-          atcId: toSessionID('s-1'),
-          event,
-          payload: { session_id: 'c-1' },
-        },
-        undefined,
-        { files: buildHostFiles(runLocalCommand, 'host-1'), agentHome: null },
-      ),
-    ).toStrictEqual({ events: [{ kind: 'working' }] });
-  },
-);
+test.each(['UserPromptSubmit', 'Stop'])('it reads a %s hook as a submitted prompt', (event) => {
+  expect(
+    buildStubAttentionAdapter().planHookEvents(
+      {
+        atcId: toSessionID('s-1'),
+        event,
+        payload: { session_id: 'c-1' },
+      },
+      undefined,
+      { files: buildHostFiles(runLocalCommand, 'host-1'), agentHome: null },
+    ),
+  ).toStrictEqual({ events: [{ kind: 'working' }] });
+});
+
+test('it reads a SessionStart hook as a start on the conversation the hook names', () => {
+  expect(
+    buildStubAttentionAdapter().planHookEvents(
+      {
+        atcId: toSessionID('s-1'),
+        event: 'SessionStart',
+        payload: { session_id: 'c-1' },
+      },
+      undefined,
+      { files: buildHostFiles(runLocalCommand, 'host-1'), agentHome: null },
+    ),
+  ).toStrictEqual({ events: [{ kind: 'started', agentSessionID: toAgentSessionID('c-1') }] });
+});
 
 test('it applies overrides on top of the defaults', () => {
   expect(buildStubAttentionAdapter({ takesMessages: false }).takesMessages).toBeFalse();

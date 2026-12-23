@@ -167,8 +167,31 @@ export function buildScopedContext(
       return target;
     },
     spawnSession: async (plan, keyed) => {
-      const planned = (): SpawnParams =>
-        principal === null ? plan() : { ...plan(), spawnerPrincipal: principal };
+      const planned = (): SpawnParams => {
+        const params = plan();
+
+        if (principal === null) {
+          return params;
+        }
+
+        const targetIdentity = ctx.findTargetIdentity(params.target);
+
+        if (
+          typeof params.resume === 'string' &&
+          (targetIdentity === null ||
+            !ctx.isResumableByPrincipal(
+              { agentSessionID: params.resume, target: params.target, targetIdentity },
+              principal,
+            ))
+        ) {
+          throw new AtcError(
+            'unauthorized',
+            `principal '${principal}' resumes only an agent session that atc bound to a session it spawned on target '${params.target}'; ask the daemon's owner to resume any other`,
+          );
+        }
+
+        return { ...params, spawnerPrincipal: principal };
+      };
 
       try {
         return await ctx.spawnSession(planned, buildPrincipalKey(keyed), access);
