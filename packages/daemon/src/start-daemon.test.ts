@@ -4078,7 +4078,7 @@ test('it answers the replay of a held spawn key with its session while the grant
   expect(ctx.harnesses).toStrictEqual(['box']);
 });
 
-test("it gives a principal's spawn on a remote target the skills it names", async () => {
+test('it passes the skills a principal names to the agent of its spawn on a remote target', async () => {
   const skills: (readonly string[] | undefined)[] = [];
 
   const daemon = await startTestDaemon({

@@ -566,23 +566,3 @@ test('it refuses a spawn on a remote target that names a path workspace, as unau
     });
   }).toThrow(expect.objectContaining({ code: 'unauthorized' }));
 });
-
-test('it takes skills on a spawn on a remote target', () => {
-  const scoped = buildScopedContext(
-    buildStubDaemonContext(),
-    buildTargetAccessFromGrants([{ target: 'box', targetIdentity: 'test:box' }]),
-    'principal-a',
-  );
-
-  expect(() => {
-    scoped.requireGrantedSpawn({
-      atcAccess: [],
-      resume: false,
-      hasWorkspace: false,
-      hasSkills: true,
-      hasPullRequests: false,
-      remote: true,
-      hasPathWorkspace: false,
-    });
-  }).not.toThrow();
-});
