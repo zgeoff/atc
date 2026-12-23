@@ -16,10 +16,12 @@ import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-u
 import { createDaemonClient } from '@atc/protocol/client';
 import { buildMockSessionDescriptor } from '@atc/protocol/test-utils/build-mock-session-descriptor';
 import { spawnNamedSession } from '@atc/protocol/test-utils/spawn-named-session';
+import { startStubLegacyDaemon } from '@atc/protocol/test-utils/start-stub-legacy-daemon';
 import { buildMockFleetEntry } from '@atc/store/test-utils/build-mock-fleet-entry';
 import { toAgentSessionID, toSessionID } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
+import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { createTestFleetClient } from '../test-utils/create-test-fleet-client';
 import { createTransportCaller } from './create-transport-caller';
@@ -405,6 +407,52 @@ test('it forwards an events session filter to the daemon', async () => {
       params: { waitMs: 1000, session: 's1', limit: 50 },
     },
   ]);
+});
+
+test.each([
+  ['with no turn key when the call gives none', { session: 's1' }, { session: 's1' }],
+  ['with the turn the call gives', { session: 's1', turn: 3 }, { session: 's1', turn: 3 }],
+])('it sends a session read %s', async (_case, args, params) => {
+  const caller = buildStubFleetCaller({
+    answer: () => ({
+      session: buildMockSessionDescriptor({ id: toSessionID('s1') }),
+      prompt: null,
+      lastActivityAt: 1,
+      pending: null,
+      result: null,
+      sessionRecord: null,
+      turn: null,
+    }),
+  });
+
+  await runTool(createTestFleetClient(caller), 'atc_session_get', args, {
+    callerSessionID: null,
+  });
+
+  expect(caller.requests).toStrictEqual([{ method: 'session.get', params }]);
+});
+
+test('it refuses a session read of a given turn as feature_missing on a daemon too old for it, and sends nothing', async () => {
+  const temporaryDirectory = createTempDir('atc-run-tool-legacy-');
+  const socketPath = join(temporaryDirectory.path, 'daemon.sock');
+  const older = startStubLegacyDaemon(socketPath, { replies: { 'session.get': { session: {} } } });
+
+  const caller = createTransportCaller(socketPath, 'atc/test-build', (path) =>
+    createDaemonClient(path),
+  );
+
+  registerTestCleanup(() => caller.stop());
+
+  const read = runTool(
+    createTestFleetClient(caller),
+    'atc_session_get',
+    { session: 's1', turn: 1 },
+    { callerSessionID: null },
+  );
+
+  await expect(read).rejects.toMatchObject({ code: 'feature_missing' });
+
+  expect(older.requests.map((request) => request.method)).toStrictEqual(['daemon.hello']);
 });
 
 test('it reads the whole text of each note of an events page by default', async () => {

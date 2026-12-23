@@ -223,7 +223,10 @@ export function runTool(
       return buildObjectResult(ok);
     })
     .with('atc_session_get', async () => {
-      const ok = await client.session.get({ session: args['session'] });
+      const ok = await client.session.get({
+        session: args['session'],
+        ...(typeof args['turn'] === 'number' ? { turn: args['turn'] } : {}),
+      });
 
       return buildObjectResult(ok);
     })

@@ -1,9 +1,23 @@
 import { z } from 'zod';
 import { SESSION_ENTRY, SESSION_ENTRY_PROPERTIES, SESSION_RECORD } from './session-entry';
-import { SESSION_ID_BASE, SESSION_INPUT } from './session-input';
+import { SESSION_ID_BASE } from './session-input';
 import { TOOL_ANNOTATIONS } from './tool-annotations';
 import type { MCPToolDefinition } from './types';
 import { WAIT_MS } from './wait-ms';
+
+const SESSION_GET_INPUT: Readonly<Record<string, unknown>> = z.toJSONSchema(
+  SESSION_ID_BASE.extend({
+    turn: z
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe(
+        "The number of the turn to read, from 1, the session's first turn; omit to read the latest turn",
+      ),
+  }).strict(),
+  { io: 'input' },
+);
 
 const SESSION_READ_INPUT: Readonly<Record<string, unknown>> = z.toJSONSchema(
   SESSION_ID_BASE.extend({
@@ -236,12 +250,13 @@ const SESSION_GET_OUTPUT: Readonly<Record<string, unknown>> = {
     },
     result: {
       type: ['string', 'null'],
-      description: 'the final reply of the latest finished turn; null before one',
+      description:
+        'the final reply of the latest finished turn, whatever turn the call asks for; null before one',
     },
     turn: {
       type: ['object', 'null'],
       description:
-        "the session's latest turn: its number, state (running, queued or ended) and end, shaped as the end of an atc_events_read turn.ended event and null until the turn ends; null before the first turn and when the agent reports no turns",
+        "the turn the call asks for by number, else the session's latest turn: its number, state (running, queued or ended) and end, shaped as the end of an atc_events_read turn.ended event and null until the turn ends, so the asked turn's own reply is end.result when end.kind is result; null when the session holds no turn with that number, before the first turn and when the agent reports no turns",
     },
     sessionRecord: {
       ...SESSION_RECORD,
@@ -333,8 +348,8 @@ export const SESSION_READ_TOOLS: readonly MCPToolDefinition[] = [
     annotations: TOOL_ANNOTATIONS.readOnly,
     scope: 'read',
     description:
-      'Read one session: its entry as atc_sessions_list shows it (lifecycle.endConfirmed is false when the harness is exited and atc did not see the agent exit, so the agent may still run on its host), the prompt it was spawned with, when atc last recorded activity for it, pending (an object with the agent\'s notification text while it is blocked, such as "Claude needs your permission"; never a menu\'s options), result (the final reply of its latest finished turn), turn (its latest turn with its state and end, for an agent that reports turns) and sessionRecord (the scope atc recorded for it). atc_terminal_choose reads and answers the menu of a session, such as a permission prompt; a person answers a menu it cannot read in the TUI. An unknown session, or one a remote client cannot reach, is refused with no_such_session.',
-    inputSchema: SESSION_INPUT,
+      'Read one session: its entry as atc_sessions_list shows it (lifecycle.endConfirmed is false when the harness is exited and atc did not see the agent exit, so the agent may still run on its host), the prompt it was spawned with, when atc last recorded activity for it, pending (an object with the agent\'s notification text while it is blocked, such as "Claude needs your permission"; never a menu\'s options), result (the final reply of its latest finished turn), turn (its latest turn with its state and end, for an agent that reports turns) and sessionRecord (the scope atc recorded for it). Pass turn with the number of a turn, from 1, to read that turn instead of the latest; the latest turn can be one queued while an earlier turn still runs, so read an earlier turn by its number. result stays the reply of the latest finished turn whatever turn asks for: the reply of the asked turn is turn.end.result. A number the session holds no turn for returns turn null, not an error. atc_terminal_choose reads and answers the menu of a session, such as a permission prompt; a person answers a menu it cannot read in the TUI. An unknown session, or one a remote client cannot reach, is refused with no_such_session. A daemon too old to read a given turn refuses a call with turn as feature_missing, and the same call without turn still works.',
+    inputSchema: SESSION_GET_INPUT,
     outputSchema: SESSION_GET_OUTPUT,
   },
   {

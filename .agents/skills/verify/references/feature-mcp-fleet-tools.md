@@ -12,6 +12,9 @@ leaves the access checks to the daemon. Run from a session whose environment set
   id and its state.
 - List and get: `atc_sessions_list` gives every session, and `atc_session_get` one session by id,
   each with its state and whether it is alive.
+- Read a given turn: `atc_session_get` with `turn` returns the turn with that number, with its state
+  and end, and without `turn` it returns the latest turn. A number past the last turn returns `turn`
+  null. `result` stays the reply of the latest finished turn whatever `turn` asks for.
 - Type: `atc_terminal_type` writes a line to the session's terminal. While the session waits on a
   permission prompt, it refuses with the code `permission_pending`, since typed text would pick a
   menu option.
@@ -54,6 +57,13 @@ To see a typed line reach the agent, run `bun verify action set-stand-in-start -
 before the spawn: the session then waits at `done`, and the screen shows `GOT:` and the line. Once
 the screen shows `GOT:`, set it back with `--start permission`: the stand-in reads its start as it
 boots, after the spawn has answered.
+
+To read a given turn, spawn a headless session with
+`bun verify action spawn-headless-session --name wv-turns --prompt 'check the hangar'`, and submit a
+second turn with `atc_terminal_type` and its `data.id` as `session`. Then call `atc_session_get`
+with `turn: 1`, which returns turn 1 ended with `GOT:check the hangar` in `turn.end.result`, then
+without `turn`, which returns turn 2, then with `turn: 99`, which returns `turn` null. When the
+session holds only one turn, drive `turn: 1` and `turn: 99`, and say so in `done`.
 
 ## Gotchas
 
