@@ -1,5 +1,5 @@
 import { isRecord } from '@atc/core';
-import { findPluginDirProblem } from '@atc/plugin-api';
+import { findPluginDirProblem, normalizePluginDir } from '@atc/plugin-api';
 import { formatJSONKind } from '../config-file/format-json-kind';
 import { collectSpritePrefixOverlaps } from './collect-sprite-prefix-overlaps';
 import { LOCAL_TARGET } from './local-target';
@@ -141,7 +141,7 @@ function collectTargetEntries(raw: unknown): TargetEntries {
       errors.push({
         scope: 'target',
         target: id,
-        problem: `target ${JSON.stringify(id)} must give skillsRoots as an array of absolute paths or paths that start with ~/, each without a .. segment or control characters`,
+        problem: `target ${JSON.stringify(id)} must give skillsRoots as an array of absolute paths or paths that start with ~/, each at most 4096 characters, without a .. segment or control characters, and not ending in /*`,
       });
 
       continue;
@@ -161,10 +161,17 @@ function collectTargetEntries(raw: unknown): TargetEntries {
   return refuseOverlappingSpritePrefixes(targets, errors);
 }
 
+// A spawn that names a path ending in /* gets every skill of the folder before it, so a root with
+// that ending would open the folder above.
 function isFolderList(value: unknown): value is readonly string[] {
   return (
     Array.isArray(value) &&
-    value.every((folder) => typeof folder === 'string' && findPluginDirProblem(folder) === null)
+    value.every(
+      (folder) =>
+        typeof folder === 'string' &&
+        findPluginDirProblem(folder) === null &&
+        !normalizePluginDir(folder, '').endsWith('/*'),
+    )
   );
 }
 

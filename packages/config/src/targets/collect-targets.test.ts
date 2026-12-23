@@ -353,28 +353,35 @@ test('it takes skillsRoots out of a target entry and keeps it off the options', 
   });
 });
 
-test.each(['/srv/skills', [5], ['skills'], ['/srv/../etc'], [''], null])(
-  'it rejects the target skillsRoots %p',
-  (skillsRoots) => {
-    expect(
-      collectTargets(
-        { local: { provider: 'local-pty' }, box: { provider: 'remote-vm', skillsRoots } },
-        undefined,
-      ),
-    ).toStrictEqual({
-      targets: [{ id: 'local', provider: 'local-pty', options: {} }],
-      defaultTarget: 'local',
-      errors: [
-        {
-          scope: 'target',
-          target: 'box',
-          problem:
-            'target "box" must give skillsRoots as an array of absolute paths or paths that start with ~/, each without a .. segment or control characters',
-        },
-      ],
-    });
-  },
-);
+test.each([
+  { skillsRoots: '/srv/skills' },
+  { skillsRoots: null },
+  { skillsRoots: [5] },
+  { skillsRoots: [''] },
+  { skillsRoots: ['skills'] },
+  { skillsRoots: ['/srv/../etc'] },
+  { skillsRoots: ['/srv/skills/*'] },
+  { skillsRoots: ['/srv/skills/*/'] },
+  { skillsRoots: [`/${'a'.repeat(4096)}`] },
+])('it rejects a target with %j', (row) => {
+  expect(
+    collectTargets(
+      { local: { provider: 'local-pty' }, box: { provider: 'remote-vm', ...row } },
+      undefined,
+    ),
+  ).toStrictEqual({
+    targets: [{ id: 'local', provider: 'local-pty', options: {} }],
+    defaultTarget: 'local',
+    errors: [
+      {
+        scope: 'target',
+        target: 'box',
+        problem:
+          'target "box" must give skillsRoots as an array of absolute paths or paths that start with ~/, each at most 4096 characters, without a .. segment or control characters, and not ending in /*',
+      },
+    ],
+  });
+});
 
 test.each(['', 5, null, {}])('it rejects the target label %p', (label) => {
   expect(

@@ -69,12 +69,12 @@ target change or you need to check what a headless launch requires.
 
 ## Skills from clients
 
-A client that reaches the daemon under a grant, such as a service at the gateway, can name skill
+Let a client that reaches the daemon under a grant, such as a service at the gateway, name skill
 folders on the daemon's host when it starts a session on an imp target. atc refuses each folder you
 haven't listed for the target.
 
-1. Add the folders that hold the skills to the target. Use absolute paths or paths starting with
-   `~/`.
+1. In the target's entry, list the folders that hold the skills. Use absolute paths or paths
+   starting with `~/`.
 
    ```json
    "skillsRoots": ["/srv/shared-skills"]
@@ -87,6 +87,9 @@ haven't listed for the target.
 2. Restart the daemon. Start a session from the client with a skill below one of the folders, such
    as `/srv/shared-skills/review`. If atc answers `unauthorized`, compare the skill's path with the
    list.
+
+When you remove a folder from the list, forget each session that a client started with a skill from
+it. atc copies a session's skills again when the session wakes or starts a headless turn.
 
 You don't need `skillsRoots` for the skills in an [agent's `skills`](./agents.md), for your own
 sessions, or for a target on the daemon's machine.

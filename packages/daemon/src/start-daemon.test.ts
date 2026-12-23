@@ -2844,15 +2844,77 @@ test('it refuses a connection a spawn on a target only a wider principal than it
   expect(ctx.harnesses).toStrictEqual([]);
 });
 
-test("it gives a principal's spawn on a remote target the skills it names inside the target's skillsRoots", async () => {
-  const skills: (readonly string[] | undefined)[] = [];
+test.each([
+  { label: 'a skill inside', named: 'pinned/review' },
+  { label: 'every skill of', named: 'pinned/*' },
+  { label: 'a skill folder that is', named: 'pinned' },
+])(
+  "it gives a principal's spawn on a remote target $label the target's skillsRoots",
+  async (row) => {
+    const skills: (readonly string[] | undefined)[] = [];
 
-  const daemon = await startTestDaemon({
-    options: (paths) => {
-      mkdirSync(join(paths.directory, 'pinned/review'), { recursive: true });
-      writeFileSync(join(paths.directory, 'pinned/review/SKILL.md'), '# Review');
+    const daemon = await startTestDaemon({
+      options: (paths) => {
+        mkdirSync(join(paths.directory, 'pinned/review'), { recursive: true });
+        writeFileSync(join(paths.directory, 'pinned/review/SKILL.md'), '# Review');
+        writeFileSync(join(paths.directory, 'pinned/SKILL.md'), '# Pinned');
 
-      return {
+        return {
+          adapter: buildMockAgentAdapter({
+            profile: buildMockAgentProfile({
+              spawnOptions: {
+                skills: {
+                  supported: true,
+                  values: null,
+                  examples: [],
+                  default: null,
+                  backendEffect: null,
+                  note: null,
+                },
+              },
+            }),
+            planSpawn: (opts) => {
+              skills.push(opts.skills);
+
+              return { bin: 'sleep', args: ['30'] };
+            },
+          }),
+          targets: [
+            {
+              ...buildMockExecutionTarget({
+                id: 'box',
+                provider: buildStubMemoryProvider({
+                  kind: 'vm',
+                  remote: true,
+                  guest: { directory: '/guest/atc', atc: null },
+                }),
+              }),
+              skillsRoots: [join(paths.directory, 'pinned')],
+            },
+          ],
+          principals: collectPrincipals({ narrow: { targets: ['box'] } }).principals,
+        };
+      },
+    });
+
+    const client = await daemon.openClient({ principal: 'narrow' });
+
+    const skill = join(daemon.directory, row.named);
+
+    await client.sendRequest('session.spawn', { cwd: '/srv/work', target: 'box', skills: [skill] });
+
+    expect(skills).toStrictEqual([[skill]]);
+  },
+);
+
+test.each([
+  { label: 'outside its skillsRoots', target: { skillsRoots: ['/srv/pinned'] } },
+  { label: 'when it sets no skillsRoots', target: {} },
+])(
+  "it refuses a principal's spawn on a remote target a skill $label before it reads the folder",
+  async (row) => {
+    const daemon = await startTestDaemon({
+      options: () => ({
         adapter: buildMockAgentAdapter({
           profile: buildMockAgentProfile({
             spawnOptions: {
@@ -2866,79 +2928,31 @@ test("it gives a principal's spawn on a remote target the skills it names inside
               },
             },
           }),
-          planSpawn: (opts) => {
-            skills.push(opts.skills);
-
-            return { bin: 'sleep', args: ['30'] };
-          },
         }),
         targets: [
           {
             ...buildMockExecutionTarget({
               id: 'box',
-              provider: buildStubMemoryProvider({
-                kind: 'vm',
-                remote: true,
-                guest: { directory: '/guest/atc', atc: null },
-              }),
+              provider: buildStubMemoryProvider({ kind: 'vm', remote: true }),
             }),
-            skillsRoots: [join(paths.directory, 'pinned')],
+            ...row.target,
           },
         ],
         principals: collectPrincipals({ narrow: { targets: ['box'] } }).principals,
-      };
-    },
-  });
-
-  const client = await daemon.openClient({ principal: 'narrow' });
-
-  const skill = join(daemon.directory, 'pinned/review');
-
-  await client.sendRequest('session.spawn', { cwd: '/srv/work', target: 'box', skills: [skill] });
-
-  expect(skills).toStrictEqual([[skill]]);
-});
-
-test("it refuses a principal's spawn on a remote target a skill outside the target's skillsRoots before it reads the folder", async () => {
-  const daemon = await startTestDaemon({
-    options: () => ({
-      adapter: buildMockAgentAdapter({
-        profile: buildMockAgentProfile({
-          spawnOptions: {
-            skills: {
-              supported: true,
-              values: null,
-              examples: [],
-              default: null,
-              backendEffect: null,
-              note: null,
-            },
-          },
-        }),
       }),
-      targets: [
-        {
-          ...buildMockExecutionTarget({
-            id: 'box',
-            provider: buildStubMemoryProvider({ kind: 'vm', remote: true }),
-          }),
-          skillsRoots: ['/srv/pinned'],
-        },
-      ],
-      principals: collectPrincipals({ narrow: { targets: ['box'] } }).principals,
-    }),
-  });
+    });
 
-  const client = await daemon.openClient({ principal: 'narrow' });
+    const client = await daemon.openClient({ principal: 'narrow' });
 
-  await expect(
-    client.sendRequest('session.spawn', {
-      cwd: '/srv/work',
-      target: 'box',
-      skills: ['/srv/pinned-elsewhere/missing'],
-    }),
-  ).rejects.toMatchObject({ code: 'unauthorized' });
-});
+    await expect(
+      client.sendRequest('session.spawn', {
+        cwd: '/srv/work',
+        target: 'box',
+        skills: ['/srv/pinned-elsewhere/missing'],
+      }),
+    ).rejects.toMatchObject({ code: 'unauthorized' });
+  },
+);
 
 test.each(['daemon.quit', 'fleet.restore'])(
   'it refuses a principal connection %s',

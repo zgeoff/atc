@@ -11,8 +11,6 @@ export interface GrantedSpawnRequest {
 export interface GrantedSpawn extends GrantedSpawnRequest {
   // Whether the spawn's target runs the agent on another machine than the daemon's.
   readonly remote: boolean;
-
-  // Whether the spawn names a skill folder that is in none of the target's `skillsRoots`.
   readonly hasSkillsOutsideRoots: boolean;
   readonly hasPathWorkspace: boolean;
 }

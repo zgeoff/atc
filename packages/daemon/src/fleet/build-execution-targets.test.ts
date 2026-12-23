@@ -81,13 +81,24 @@ test.each([[undefined], ['remote-vm'], ['the other remote VM']])(
   },
 );
 
-test('it carries the skillsRoots of a target onto the built target', () => {
-  const built = buildExecutionTargets(
-    [{ id: 'box', provider: 'remote-vm', skillsRoots: ['/srv/skills'], options: {} }],
-    () => ({ provider: null, problem: null }),
+test('it carries the skillsRoots of a target onto the built target and leaves its identity alone', () => {
+  const collected = collectTargets(
+    { box: { provider: 'remote-vm', url: 'http://127.0.0.1:9', skillsRoots: ['/srv/skills'] } },
+    'box',
   );
 
-  expect(built.targets[0]).toMatchObject({ skillsRoots: ['/srv/skills'] });
+  const built = buildExecutionTargets(collected.targets, () => ({ provider: null, problem: null }));
+
+  expect(built.targets).toStrictEqual([
+    {
+      id: 'box',
+      kind: 'remote-vm',
+      options: { url: 'http://127.0.0.1:9' },
+      identity: buildTargetIdentity('remote-vm', { url: 'http://127.0.0.1:9' }),
+      skillsRoots: ['/srv/skills'],
+      provider: null,
+    },
+  ]);
 });
 
 test('it carries the label and the place parts of a target onto the built target', () => {
