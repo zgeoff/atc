@@ -1,7 +1,13 @@
-import { createImpClient, openExecSession, openReverseForward } from '@impz/client';
+import {
+  createImpClient,
+  openExecSession,
+  openReverseForward,
+  waitForOperation,
+} from '@impz/client';
 import type { ExecOutcome, ExecSessionOptions, ImpClient } from '@impz/client';
 import type { Clock } from '@zgeoff/std';
 import { systemClock } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { ImpdOutput } from '../impd/impd-procedure';
@@ -227,14 +233,21 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
     },
 
     createImp: async (spec) => {
-      const imp = await tryCall((impClient) =>
-        impClient.imps.create({
+      const imp = await tryCall(async (impClient) => {
+        const operation = await impClient.imps.create({
           name: spec.name,
           ...(spec.image === undefined ? {} : { image: spec.image }),
           ...(spec.memoryMib === undefined ? {} : { memoryMib: spec.memoryMib }),
           ...(spec.maxMemoryMib === undefined ? {} : { maxMemoryMib: spec.maxMemoryMib }),
-        }),
-      );
+        });
+
+        // impd answers before the imp runs, and a create that fails later throws impd's code here
+        const ended = await waitForOperation(impClient, operation.id);
+
+        invariant(ended.impId !== null, 'a create names its imp');
+
+        return impClient.imps.get({ name: ended.impId });
+      });
 
       return toImpView(imp);
     },

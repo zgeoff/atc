@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
-import { TEST_TOKEN } from '@impz/testing';
+import { TEST_TOKEN, createReadyImp } from '@impz/testing';
 import type { TestImpdOptions } from '@impz/testing';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -732,7 +732,7 @@ test('it reads an identity without a grantable list as one that grants nothing',
 test('it lists each secret with its kind, rules, and imps', async () => {
   const ctx = await setupTest();
 
-  await ctx.impd.client.imps.create({ name: 'atc-s1', image: 'ubuntu' });
+  await createReadyImp(ctx.impd.client, { name: 'atc-s1', image: 'ubuntu' });
 
   await ctx.impd.client.secrets.add({
     kind: 'static',
@@ -817,7 +817,7 @@ test('it lists an oauth secret with its sign-in status and ID token claims', asy
 test('it lists the secrets granted to the named imp', async () => {
   const ctx = await setupTest();
 
-  await ctx.impd.client.imps.create({ name: 'atc-s1', image: 'ubuntu' });
+  await createReadyImp(ctx.impd.client, { name: 'atc-s1', image: 'ubuntu' });
 
   await ctx.impd.client.secrets.add({
     kind: 'static',
@@ -845,7 +845,7 @@ test('it lists the secrets granted to the named imp', async () => {
 test('it grants a secret to the named imp', async () => {
   const ctx = await setupTest();
 
-  await ctx.impd.client.imps.create({ name: 'atc-s1', image: 'ubuntu' });
+  await createReadyImp(ctx.impd.client, { name: 'atc-s1', image: 'ubuntu' });
 
   await ctx.impd.client.secrets.add({
     kind: 'static',
@@ -960,7 +960,7 @@ test('it refuses grant scopes from an impd without the grantScopes feature, nami
 test('it reports a revoke of a grant impd held as done', async () => {
   const ctx = await setupTest();
 
-  await ctx.impd.client.imps.create({ name: 'atc-s1', image: 'ubuntu' });
+  await createReadyImp(ctx.impd.client, { name: 'atc-s1', image: 'ubuntu' });
 
   await ctx.impd.client.secrets.add({
     kind: 'static',
@@ -988,7 +988,7 @@ test('it reports a revoke of a grant impd held as done', async () => {
 test('it reports a revoke of a grant impd no longer holds as nothing removed', async () => {
   const ctx = await setupTest();
 
-  await ctx.impd.client.imps.create({ name: 'atc-s1', image: 'ubuntu' });
+  await createReadyImp(ctx.impd.client, { name: 'atc-s1', image: 'ubuntu' });
 
   await ctx.impd.client.secrets.add({
     kind: 'static',
@@ -1018,7 +1018,7 @@ test('it rejects a revoke on an imp impd does not hold', async () => {
 test('it rejects a revoke impd forbids with its reason', async () => {
   const ctx = await setupTest();
 
-  await ctx.impd.client.imps.create({ name: 'atc-s1', image: 'ubuntu' });
+  await createReadyImp(ctx.impd.client, { name: 'atc-s1', image: 'ubuntu' });
 
   await ctx.impd.client.secrets.add({
     kind: 'static',
@@ -1043,7 +1043,7 @@ test('it rejects a revoke impd forbids with its reason', async () => {
 
 test('it reads the id of the imp under a name', async () => {
   const ctx = await setupTest();
-  const created = await ctx.impd.client.imps.create({ name: 'atc-s1', image: 'ubuntu' });
+  const created = await createReadyImp(ctx.impd.client, { name: 'atc-s1', image: 'ubuntu' });
 
   const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
 
@@ -1109,6 +1109,42 @@ test('it reads the id of the imp it creates', async () => {
     state: held.state,
     leases: [],
     otherLeaseCount: 0,
+  });
+});
+
+test('it rejects a create whose imp does not come up with impd’s code', async () => {
+  const ctx = await setupTest();
+
+  const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
+
+  ctx.impd.fail('operations/wait', {
+    status: 200,
+    body: {
+      json: {
+        id: 'op-1',
+        kind: 'imp.create',
+        impId: null,
+        parentId: null,
+        principal: null,
+        retryKey: null,
+        state: 'failed',
+        currentStep: null,
+        steps: [],
+        result: null,
+        error: { code: 'RAM_BUDGET_EXCEEDED', message: 'not enough RAM' },
+        cancelRequested: false,
+        revision: 3,
+        createdAt: '2026-10-15T08:00:00.000Z',
+        startedAt: null,
+        endedAt: null,
+      },
+      meta: [['date', 'createdAt']],
+    },
+  });
+
+  await expect(port.createImp({ name: 'atc-s2' })).rejects.toMatchObject({
+    code: 'RAM_BUDGET_EXCEEDED',
+    message: 'not enough RAM',
   });
 });
 
