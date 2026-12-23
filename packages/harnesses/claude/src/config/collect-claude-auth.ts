@@ -20,7 +20,6 @@ const ANTHROPIC_API_HOST = 'api.anthropic.com';
 export function collectClaudeAuth(
   raw: unknown,
   authProfiles: ReadonlyMap<string, AuthProfile>,
-  field = 'claudeAuth',
 ): CollectedClaudeAuth {
   if (raw === undefined) {
     return { auth: null, errors: [] };
@@ -36,7 +35,7 @@ export function collectClaudeAuth(
   ) {
     return {
       auth: null,
-      errors: [`${field} must be an object with a non-empty profiles array`],
+      errors: ['auth must be an object with a non-empty profiles array'],
     };
   }
 
@@ -48,7 +47,7 @@ export function collectClaudeAuth(
     return {
       auth: null,
       errors: [
-        `${field}.${extra} cannot be set: atc fixes the endpoint and the placeholder of a Claude subscription session`,
+        `auth.${extra} cannot be set: atc fixes the endpoint and the placeholder of a Claude subscription session`,
       ],
     };
   }
@@ -57,7 +56,7 @@ export function collectClaudeAuth(
   const resolution = resolveAuthProfiles(authProfiles, selected);
 
   if ('problem' in resolution) {
-    return { auth: null, errors: [`${field}: ${resolution.problem.message}`] };
+    return { auth: null, errors: [`auth: ${resolution.problem.message}`] };
   }
 
   const rule = resolution.resolved.secrets
@@ -68,12 +67,12 @@ export function collectClaudeAuth(
     return {
       auth: null,
       errors: [
-        `${field} needs a profile that sets a bearer authorization header for ${ANTHROPIC_API_HOST}, where Claude Code sends its subscription token`,
+        `auth needs a profile that sets a bearer authorization header for ${ANTHROPIC_API_HOST}, where Claude Code sends its subscription token`,
       ],
     };
   }
 
-  const placeholders = parsePlaceholderEnv(raw['placeholderEnv'], field, selected, {
+  const placeholders = parsePlaceholderEnv(raw['placeholderEnv'], selected, {
     authProfiles,
     envOwners: resolution.resolved.envOwners,
   });
@@ -82,7 +81,7 @@ export function collectClaudeAuth(
     return { auth: null, errors: placeholders };
   }
 
-  const servers = collectMCPServers(raw['mcpServers'], field, selected, authProfiles);
+  const servers = collectMCPServers(raw['mcpServers'], selected, authProfiles);
 
   return {
     auth: { profiles: selected, placeholderEnv: placeholders, mcpServers: servers.servers },
@@ -97,7 +96,6 @@ interface PlaceholderContext {
 
 function parsePlaceholderEnv(
   raw: unknown,
-  field: string,
   selected: readonly string[],
   context: PlaceholderContext,
 ): Readonly<Record<string, string>> | string[] {
@@ -106,19 +104,19 @@ function parsePlaceholderEnv(
   }
 
   if (!isRecord(raw) || Array.isArray(raw)) {
-    return [`${field}.placeholderEnv must be an object of variable names`];
+    return ['auth.placeholderEnv must be an object of variable names'];
   }
 
   const env: Record<string, string> = {};
   const errors: string[] = [];
 
   for (const [key, entry] of Object.entries(raw)) {
-    const problem = findPlaceholderProblem({ key, entry, field, selected, context });
+    const problem = findPlaceholderProblem({ key, entry, selected, context });
 
     if (problem === null) {
       env[key] = BROKER_PLACEHOLDER;
     } else {
-      errors.push(`${field}.placeholderEnv.${key}: ${problem}`);
+      errors.push(`auth.placeholderEnv.${key}: ${problem}`);
     }
   }
 
@@ -130,7 +128,6 @@ const VARIABLE_NAME = /^[A-Z_a-z]\w*$/u;
 interface FindPlaceholderProblemOptions {
   readonly key: string;
   readonly entry: unknown;
-  readonly field: string;
   readonly selected: readonly string[];
   readonly context: PlaceholderContext;
 }
@@ -163,7 +160,7 @@ function findPlaceholderProblem(options: FindPlaceholderProblemOptions): string 
   const profileName = options.entry['profile'];
 
   if (typeof profileName !== 'string' || !options.selected.includes(profileName)) {
-    return `profile must be one of ${options.field}.profiles`;
+    return 'profile must be one of auth.profiles';
   }
 
   const profile = options.context.authProfiles.get(profileName);
@@ -208,7 +205,6 @@ interface CollectedMCPServers {
 
 function collectMCPServers(
   raw: unknown,
-  field: string,
   selected: readonly string[],
   authProfiles: ReadonlyMap<string, AuthProfile>,
 ): CollectedMCPServers {
@@ -217,17 +213,17 @@ function collectMCPServers(
   }
 
   if (!isRecord(raw) || Array.isArray(raw)) {
-    return { servers: [], errors: [`${field}.mcpServers must be an object of named servers`] };
+    return { servers: [], errors: ['auth.mcpServers must be an object of named servers'] };
   }
 
   const servers: ClaudeMCPServer[] = [];
   const errors: string[] = [];
 
   for (const [name, entry] of Object.entries(raw)) {
-    const parsed = parseMCPServer({ name, entry, field, selected, authProfiles });
+    const parsed = parseMCPServer({ name, entry, selected, authProfiles });
 
     if (typeof parsed === 'string') {
-      errors.push(`${field}.mcpServers.${name}: ${parsed}`);
+      errors.push(`auth.mcpServers.${name}: ${parsed}`);
     } else {
       servers.push(parsed);
     }
@@ -242,7 +238,6 @@ const MCP_SERVER_NAME = /^[\w-]{1,64}$/u;
 interface ParseMCPServerOptions {
   readonly name: string;
   readonly entry: unknown;
-  readonly field: string;
   readonly selected: readonly string[];
   readonly authProfiles: ReadonlyMap<string, AuthProfile>;
 }
@@ -266,7 +261,7 @@ function parseMCPServer(options: ParseMCPServerOptions): ClaudeMCPServer | strin
   const profileName = options.entry['profile'];
 
   if (typeof profileName !== 'string' || !options.selected.includes(profileName)) {
-    return `profile must be one of ${options.field}.profiles`;
+    return 'profile must be one of auth.profiles';
   }
 
   const profile = options.authProfiles.get(profileName);
