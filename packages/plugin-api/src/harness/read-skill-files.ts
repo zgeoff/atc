@@ -14,12 +14,16 @@ export function readSkillFiles(
 ): Record<string, GuestFile> {
   const files: Record<string, GuestFile> = {};
 
-  for (const copy of skills.flatMap((skill) => readSkillCopies(skill, warn))) {
-    for (const key of Object.keys(files).filter((path) => path.startsWith(`${copy.prefix}/`))) {
-      delete files[key];
-    }
+  // Reads one path at a time, so a caller that names a large skill again and again holds only one
+  // more copy of it in memory.
+  for (const skill of skills) {
+    for (const copy of readSkillCopies(skill, warn)) {
+      for (const key of Object.keys(files).filter((path) => path.startsWith(`${copy.prefix}/`))) {
+        delete files[key];
+      }
 
-    Object.assign(files, copy.files);
+      Object.assign(files, copy.files);
+    }
   }
 
   return files;
