@@ -96,8 +96,8 @@ empty grant to an unlisted principal on the Unix socket. For a principal to see 
 daemon requires the grants to cover the root and the sub-sessions in its tree, since an operation on
 a parent can affect its children. In `session.get`, a session outside that reach looks missing. When
 you spawn a session, the daemon returns `target_forbidden` for any target outside the grant,
-including a resolved default target. On a target that runs the agent on another machine, the daemon
-refuses the skill folders and path workspace of a spawn under a grant with `unauthorized`. The
+including a resolved default target. When a principal's spawn on a target that runs the agent on
+another machine names skill folders or a path workspace, the daemon returns `unauthorized`. The
 daemon would copy them from its own host, and a grant for that target does not reach that host. The
 daemon records a session declared in `daemon.hello` as the spawner only when the principal can see
 it, because a spawned session can message its spawner.
