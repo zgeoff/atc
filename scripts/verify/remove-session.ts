@@ -16,8 +16,10 @@ export async function removeSession(
   const named = collectNamedSessions(listed.sessions, name);
 
   for (const session of named) {
+    // A kill without stopOnly removes a session with no terminal, such as a headless one, and the
+    // forget after it then finds no session.
     if (session.alive) {
-      await client.procedures.session.kill({ session: session.id });
+      await client.procedures.session.kill({ session: session.id, stopOnly: true });
     }
 
     await client.procedures.session.forget({ session: session.id });
