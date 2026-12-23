@@ -4,6 +4,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -122,7 +123,7 @@ test('it updates a config with old setting names at start, keeps the old file, a
   });
 
   expect(daemon.readStderr()).toInclude(
-    `atc daemon: config: config.json is updated to the current setting names: claudeBin is now agents.claude.bin, dirs is now sources.dirs; the old file is kept at ${join(ctx.configDir, backup)}`,
+    `atc daemon: config: config.json is updated to the current setting names: claudeBin is now agents.claude.bin, dirs is now sources.dirs; the old file is kept at ${realpathSync(join(ctx.configDir, backup))}`,
   );
 
   // a dotfiles tool puts the old file back
