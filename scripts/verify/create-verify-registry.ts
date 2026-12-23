@@ -21,6 +21,7 @@ import {
   prodOriginEnv,
   prodReadTools,
   resourceMetadataPath,
+  standInTurns,
 } from './constants.ts';
 import { createDockerSession } from './create-docker-session.ts';
 import { createLocalMCPClient } from './create-local-mcp-client.ts';
@@ -36,6 +37,7 @@ import { parseRunEndpoints } from './run-endpoints.ts';
 import { stopSession } from './stop-session.ts';
 import { wakeDockerSession } from './wake-docker-session.ts';
 import { writeStandInStart } from './write-stand-in-start.ts';
+import { writeStandInTurn } from './write-stand-in-turn.ts';
 
 const sessionName = z.string().regex(/^wv-[a-z0-9-]+$/u, 'Name a verify session wv-<name>.');
 const nameInput = z.strictObject({ name: sessionName });
@@ -47,6 +49,8 @@ const sessionEvent = z.strictObject({ ev: z.string(), state: z.string() });
 const sessionEventsData = z.strictObject({ events: z.array(sessionEvent) });
 const standInStart = z.enum(['permission', 'turn-done']);
 const standInStartInput = z.strictObject({ start: standInStart });
+const standInTurnInput = z.strictObject({ turn: z.enum(standInTurns) });
+const headlessSpawnInput = z.strictObject({ name: sessionName, prompt: z.string().min(1) });
 const argvList = z.array(z.string()).min(1);
 const cliRunArgs = z.strictObject({ argv: argvList });
 
@@ -155,7 +159,17 @@ export function createVerifyRegistry(): Wringer {
         targets: ['local'],
         input: nameInput,
         data: spawnedData,
-        run: (input, ctx) => createSession(ctx.endpoints, input.name),
+        run: (input, ctx) => createSession(ctx.endpoints, input),
+      })
+      .action({
+        name: 'spawn-headless-session',
+        summary:
+          "Spawn a headless stand-in claude session with the name and its first turn's prompt, in the run home, over the socket, as a script's session.spawn does",
+        effect: 'write',
+        targets: ['local'],
+        input: headlessSpawnInput,
+        data: spawnedData,
+        run: (input, ctx) => createSession(ctx.endpoints, input),
       })
       .action({
         name: 'stop-session',
@@ -186,6 +200,17 @@ export function createVerifyRegistry(): Wringer {
         data: standInStartInput,
         run: (input, ctx) =>
           Promise.resolve(writeStandInStart(parseRunEndpoints(ctx.endpoints).home, input.start)),
+      })
+      .action({
+        name: 'set-stand-in-turn',
+        summary:
+          'Choose how each later headless turn of the stand-in claude ends: with a result, the default, an error, no result, or a second result after a background wake',
+        effect: 'write',
+        targets: ['local'],
+        input: standInTurnInput,
+        data: standInTurnInput,
+        run: (input, ctx) =>
+          Promise.resolve(writeStandInTurn(parseRunEndpoints(ctx.endpoints).home, input.turn)),
       })
       .action({
         name: 'spawn-docker-session',
@@ -310,6 +335,12 @@ export function createVerifyRegistry(): Wringer {
           name: 'events-stream',
           area: 'Scripts',
           summary: 'Follow the fleet with `atc events` while a session starts, changes and stops',
+        },
+        {
+          name: 'headless-turns',
+          area: 'Scripts',
+          summary:
+            "Spawn a headless session, submit turns to it, and read each turn's end and usage, a second result after a background wake included",
         },
         {
           name: 'cli-send',

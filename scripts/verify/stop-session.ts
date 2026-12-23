@@ -21,7 +21,8 @@ export async function stopSession(endpoints: Endpoints, name: string): Promise<{
     });
   }
 
-  await client.procedures.session.kill({ session: session.id });
+  // A kill without stopOnly removes a session with no terminal, such as a headless one.
+  await client.procedures.session.kill({ session: session.id, stopOnly: true });
 
   return { id: session.id };
 }

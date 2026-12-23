@@ -13,6 +13,8 @@
 
 - [events-stream](feature-events-stream.md): Follow the fleet with `atc events` while a session
   starts, changes and stops
+- [headless-turns](feature-headless-turns.md): Spawn a headless session, submit turns to it, and
+  read each turn's end and usage, a second result after a background wake included
 - [cli-send](feature-cli-send.md): Send a session a message with `atc send`, then read and wait on
   it with `atc message get`
 - [state-backup](feature-state-backup.md): Write a copy of the running daemon's state database with

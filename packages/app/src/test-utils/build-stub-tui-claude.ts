@@ -1,3 +1,8 @@
+export interface StubTUIClaudeOptions {
+  // the command that a run with `-p` first, a headless turn, execs with its arguments
+  readonly headless?: readonly [string, ...string[]];
+}
+
 // `shared` gives every stand-in the agent session id `fake-1` and a transcript path with no file,
 // which the tests assert. `reportGapSeconds` is the wait before each report after SessionStart. `per-session` gives each one its own id and writes its transcript, as real
 // Claude does, so atc never reads two stand-ins as one conversation, and a revive can resume one.
@@ -5,6 +10,7 @@ export function buildStubTUIClaude(
   cliEntry: string,
   agentSessionIDs: 'shared' | 'per-session' = 'shared',
   reportGapSeconds = 0.3,
+  options: StubTUIClaudeOptions = {},
 ): string {
   const shared = agentSessionIDs === 'shared';
   const sessionID = shared ? 'fake-1' : 'fake-$ATC_SESSION_ID';
@@ -13,8 +19,13 @@ export function buildStubTUIClaude(
   const report = `"${process.execPath}" "${cliEntry}" hook-report`;
   const tap = `"${process.execPath}" "${cliEntry}" tap --session "$ATC_SESSION_ID"`;
 
+  const headless =
+    options.headless === undefined
+      ? ''
+      : `if [ "$1" = "-p" ]; then exec ${options.headless.map(quoteShellWord).join(' ')} "$@"; fi\n`;
+
   return `#!/usr/bin/env bash
-ARGS="$*"
+${headless}ARGS="$*"
 SID="${sessionID}"
 TRANSCRIPT="${transcript}"
 ${writeTranscript}case "$ARGS" in *--resume*)
@@ -45,4 +56,8 @@ for ((tick = 0; tick < 300; tick++)); do
   if read -t 1 -r line; then echo "GOT:$line"; fi
 done
 `;
+}
+
+function quoteShellWord(word: string): string {
+  return `'${word.replaceAll("'", `'\\''`)}'`;
 }

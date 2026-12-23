@@ -384,3 +384,40 @@ test('it runs no message tap without the tap file', async () => {
     expect(called).toBe('hook-report\nhook-report\n');
   });
 });
+
+test('it hands a run with -p first to the headless command, with its arguments', async () => {
+  const ctx = setupTest();
+  const calls = join(ctx.directory, 'calls.txt');
+  const entry = join(ctx.directory, 'record-args.ts');
+
+  writeFileSync(
+    entry,
+    `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(calls)}, JSON.stringify(process.argv.slice(2)));\n`,
+  );
+
+  const bin = writeStubProgram(
+    ctx.directory,
+    'headless',
+    buildStubTUIClaude(readSourceEntry('atc'), 'per-session', 0.01, {
+      headless: [process.execPath, entry, "it's given"],
+    }),
+  );
+
+  const subprocess = Bun.spawn([bin, '-p', '--output-format', 'stream-json'], {
+    env: { HOME: ctx.directory, PATH: '/usr/bin:/bin', ATC_SESSION_ID: 's-headless' },
+    stdin: 'ignore',
+    stdout: 'ignore',
+    detached: true,
+  });
+
+  // pkill finds no process once the whole group has exited, where a kill of the group throws ESRCH.
+  registerTestCleanup(async () => {
+    await Bun.spawn(['pkill', '-KILL', '-g', String(subprocess.pid)]).exited;
+  });
+
+  await subprocess.exited;
+
+  const called: unknown = await Bun.file(calls).json();
+
+  expect(called).toStrictEqual(["it's given", '-p', '--output-format', 'stream-json']);
+});

@@ -17,6 +17,8 @@ import { readRunHome } from '../verify/read-run-home.ts';
 import type { RunHome } from '../verify/read-run-home.ts';
 import { runListeningServer } from '../verify/run-listening-server.ts';
 
+const headlessStandInEntry = join(import.meta.dir, '..', 'verify', 'run-headless-stand-in.ts');
+
 type Env = Readonly<Record<string, string | undefined>>;
 
 export async function runLocalDaemon(env: Env) {
@@ -27,7 +29,9 @@ export async function runLocalDaemon(env: Env) {
   const stub = writeStubProgram(
     home.home,
     'fake-claude',
-    buildStubTUIClaude(home.cli, 'per-session'),
+    buildStubTUIClaude(home.cli, 'per-session', undefined, {
+      headless: [process.execPath, headlessStandInEntry, home.cli],
+    }),
   );
 
   mkdirSync(join(home.home, '.config', 'atc'), { recursive: true });

@@ -21,3 +21,6 @@ export const prodOriginEnv = 'ATC_PROD_ORIGIN';
 export const resourceMetadataPath = '/.well-known/oauth-protected-resource/mcp';
 export const gatewayDaemonName = 'verify';
 export const dockerTokenValue = 'verify-not-a-real-token';
+export const standInTurnFile = 'fake-claude-turn';
+export const standInDelaysFile = 'fake-claude-turn-delays';
+export const standInTurns = ['result', 'error', 'no-result', 'background'] as const;
