@@ -6,7 +6,6 @@ import type { DaemonHandle } from '@atc/daemon';
 import { buildTestStoreOptions } from '@atc/daemon/test-utils/build-test-store-options';
 import { createFleetRouter } from '@atc/fleet-api';
 import { createTransportCaller, openATCAuthAdmin, startMCPHTTPServer } from '@atc/mcp';
-import { buildStubAuthenticator } from '@atc/mcp/test-utils/build-stub-authenticator';
 import { createMigratedAuthDB } from '@atc/mcp/test-utils/create-migrated-auth-db';
 import { openTestAuthDatabase } from '@atc/mcp/test-utils/open-test-auth-database';
 import { runPasskeyEnrollment } from '@atc/mcp/test-utils/run-passkey-enrollment';
@@ -14,6 +13,7 @@ import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-age
 import { createDaemonClient } from '@atc/protocol/client';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
 import { LOCAL_FLEET_CONTRACT } from '@atcx/contract';
+import { buildStubAuthenticator } from '@zgeoff/mcp-auth/testing';
 import { systemClock } from '@zgeoff/std';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';

@@ -1,9 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { github } from '@atc/core/test-utils/github';
 import { TEST_TOKEN, startTestImpd } from '@impz/testing';
 import { createImpClientPort } from '../client/create-imp-client-port';
 import { acquireSharedImpd } from '../test-utils/acquire-shared-impd';
 import { createStubImpPort } from '../test-utils/create-stub-imp-port';
-import { startStubGitHub } from '../test-utils/start-stub-github';
 import { buildImpCredentialBroker } from './build-imp-credential-broker';
 
 function setupTest() {
@@ -182,8 +182,9 @@ test.each([
 ] as const)(
   'it leaves an imp holding a github-app grant scoped to %s',
   async (_label, repositories) => {
-    const github = await startStubGitHub();
-    const impd = await startTestImpd({ env: { IMP_BROKER_TEST_UPSTREAMS: github.upstreamsPath } });
+    const app = github.apps.seed({ clientID: 'Iv1.stub' });
+
+    const impd = await startTestImpd();
 
     onTestFinished(impd.stop);
 
@@ -192,7 +193,7 @@ test.each([
     await impd.client.secrets.add({
       kind: 'github-app',
       name: 'gh-build',
-      value: github.privateKey,
+      value: app.privateKey,
       githubApp: { clientId: 'Iv1.stub' },
     });
 
@@ -227,8 +228,9 @@ test.each([
 );
 
 test('it replaces the scope and the filter of a github-app grant an imp holds when it grants it again', async () => {
-  const github = await startStubGitHub();
-  const impd = await startTestImpd({ env: { IMP_BROKER_TEST_UPSTREAMS: github.upstreamsPath } });
+  const app = github.apps.seed({ clientID: 'Iv1.stub' });
+
+  const impd = await startTestImpd();
 
   onTestFinished(impd.stop);
 
@@ -237,7 +239,7 @@ test('it replaces the scope and the filter of a github-app grant an imp holds wh
   await impd.client.secrets.add({
     kind: 'github-app',
     name: 'gh-build',
-    value: github.privateKey,
+    value: app.privateKey,
     githubApp: { clientId: 'Iv1.stub' },
   });
 
@@ -278,8 +280,9 @@ test('it replaces the scope and the filter of a github-app grant an imp holds wh
 });
 
 test('it leaves no scoped grant on an imp it destroyed, so an imp made again under the name holds none', async () => {
-  const github = await startStubGitHub();
-  const impd = await startTestImpd({ env: { IMP_BROKER_TEST_UPSTREAMS: github.upstreamsPath } });
+  const app = github.apps.seed({ clientID: 'Iv1.stub' });
+
+  const impd = await startTestImpd();
 
   onTestFinished(impd.stop);
 
@@ -288,7 +291,7 @@ test('it leaves no scoped grant on an imp it destroyed, so an imp made again und
   await impd.client.secrets.add({
     kind: 'github-app',
     name: 'gh-build',
-    value: github.privateKey,
+    value: app.privateKey,
     githubApp: { clientId: 'Iv1.stub' },
   });
 

@@ -13,7 +13,10 @@
   "devDependencies": {
     "@atcx/contract": "workspace:*",
     "@faker-js/faker": "catalog:",
+    "@mswjs/interceptors": "catalog:",
     "@zgeoff/testing": "catalog:",
+    "graphql": "catalog:",
+    "msw": "catalog:",
     "tiny-invariant": "catalog:",
     "zod": "catalog:"
   }

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { buildStubAuthenticator } from './build-stub-authenticator';
+import type { buildStubAuthenticator } from '@zgeoff/mcp-auth/testing';
 import { runPasskeySignIn } from './run-passkey-sign-in';
 
 interface MCPAuthorizationServer {

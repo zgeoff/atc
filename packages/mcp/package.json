@@ -34,7 +34,6 @@
     "@atc/plugin-api": "workspace:*",
     "@atc/store": "workspace:*",
     "@faker-js/faker": "catalog:",
-    "@simplewebauthn/server": "catalog:",
     "@zgeoff/testing": "catalog:"
   }
 }
