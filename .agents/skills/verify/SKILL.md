@@ -102,8 +102,9 @@ These hold for every feature, so keep them here and out of each map. The help ma
   It prints each line it reads back as `GOT:<line>`, prints each message atc hands it as one JSON
   line, and exits on its own after about 5 minutes. To spawn sessions that start with their turn
   done, marked `✓`, run `bun verify action set-stand-in-start --start turn-done` first, and set it
-  back with `--start permission`. Run with `-p` for a headless turn, it writes `stream-json` and
-  ends each turn with the result `GOT:<prompt>`; `set-stand-in-turn` picks how a turn ends.
+  back with `--start permission`. When atc runs it with `-p` for a headless turn, the stand-in
+  writes `stream-json` and ends the turn with the result `GOT:<prompt>`. To pick how a turn ends,
+  run `bun verify action set-stand-in-turn`.
 - Name each session `wv-` and then lowercase letters, digits or hyphens, such as `wv-spawn`, in an
   action and in an MCP spawn alike. Before you drive the next feature, run
   `bun verify action forget-session --name <name>` for each session you spawned: a session you leave

@@ -14,7 +14,7 @@ kinds.
 - A queued turn: a turn submitted while one runs waits, and starts when the running turn's process
   exits.
 - Turn ends: `result` with the result text, or `failed` with a reason: `agent_error`, `no_result` or
-  `stopped`. The stand-in plays each, as "How to drive it" says.
+  `stopped`. To play each end, see "How to drive it".
 - Usage: each turn's end carries its own tokens and cost, which the daemon works out from the agent
   session's running totals.
 - Stop: `stop-session` ends a running turn `failed` with `stopped`, and the session stays listed as
@@ -47,19 +47,21 @@ bun verify db query "select session_id, number, state, turn_end from turns"
 
 With the spawn's `data.id` as `session`, read the turn with
 `bun verify mcp call atc_session_get --server atc --args '{"session":"<id>"}'`, which returns
-`result` and `turn`, and with `atc_events_read`, which returns a `turn.ended` event per turn. Submit
-the next turn with `atc_terminal_type` and a `text`.
+`result` and `turn`. Call `atc_events_read` with the same `--args`, which returns a `turn.ended`
+event per turn. Submit the next turn with `atc_terminal_type` and a `text`.
 
-`set-stand-in-turn` takes `error`, `no-result` or `background` for the other ends. For a background
-wake, the daemon's log shows nothing of it, so read the turn's row before and after the process
-exits. For the eject, spawn a terminal session with `spawn-session`, open the list in the TUI, send
-`H` with `terminal type`, type the instruction at `eject: headless instruction`, and press `enter`.
+`set-stand-in-turn` takes `error`, `no-result` or `background` for the other ends. The daemon logs
+nothing of a background wake, so read the turn's row while the process runs, where it reads
+`running`, and again once it exits. For the eject, spawn a terminal session with `spawn-session`,
+open the list in the TUI, send `H` with `terminal type`, type the instruction at
+`eject: headless instruction`, and press `enter`.
 
 ## Gotchas
 
-- A turn takes about 2 s, and a `background` turn about 8 s: read `turns` after that.
-- The turn kind holds for every later headless run of every session, until you set it back with
-  `--turn result`.
+- A turn's row reads `running` for about 2 s, and a `background` turn's for about 8 s, until its
+  process exits.
+- The end you pick with `set-stand-in-turn` holds for every later headless run of every session,
+  until you set it back with `--turn result`.
 - `atc events` prints no `turn.ended`; read turn ends with `atc_events_read` or the `turns` table.
 - `atc_terminal_read` refuses a headless session with `session_dead`, since it has no screen.
 - An eject's handoff turn starts about 10 s after `enter`, because the terminal stand-in reports no
