@@ -51,6 +51,24 @@ test('it keeps only the later skill of two with the same folder name', () => {
   });
 });
 
+test('it reads a path named twice once, in its last place', () => {
+  const ctx = setupTest();
+  const team = join(ctx.directory, 'team');
+  const mine = join(ctx.directory, 'mine', 'lint-fix');
+
+  mkdirSync(join(team, 'lint-fix'), { recursive: true });
+  mkdirSync(join(team, 'no-skill'));
+  mkdirSync(mine, { recursive: true });
+  writeFileSync(join(team, 'lint-fix', 'SKILL.md'), 'Fix the team lint.\n');
+  writeFileSync(join(mine, 'SKILL.md'), 'Fix my lint.\n');
+
+  expect(readSkillFiles([join(team, '*'), mine, join(team, '*')], ctx.warn)).toStrictEqual({
+    'atc-skills/skills/lint-fix/SKILL.md': Buffer.from('Fix the team lint.\n'),
+  });
+
+  expect(ctx.warnings).toHaveLength(1);
+});
+
 test('it copies a folder that links back to one above it only once', () => {
   const ctx = setupTest();
   const skill = join(ctx.directory, 'release-notes');

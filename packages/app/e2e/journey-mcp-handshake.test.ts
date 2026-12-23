@@ -494,7 +494,7 @@ test('it lists the fleet tools', async () => {
                   "type": "object",
                 },
                 "skills": {
-                  "description": "Skill folders the session gets after its agent's own, at most 64, each holding a SKILL.md, an absolute path or one that starts with ~/ on the atc daemon's machine, without a .. segment, such as ['~/skills/review'] for the folder that holds ~/skills/review/SKILL.md. Omit it to keep the agent's own skills and add none. With the spawn scope, a remote client can name the same skill folders as the daemon's owner. A spawn that names skills is refused with unauthorized from inside a session that holds atc access. Refused for an agent whose spawnOptions.skills in atc_spawn_options_get is not available, and when a folder holds no SKILL.md.",
+                  "description": "Skill folders the session gets after its agent's own, at most 64, each an absolute path or one that starts with ~/ on the atc daemon's machine, without a .. segment. An entry names one folder that holds a SKILL.md, such as '~/skills/review', or every skill in a folder, such as '~/skills/*'. A path that ends in /* leaves out hidden folders and each skill the daemon can't copy, and the result doesn't say which; the daemon's log does. Omit it to keep the agent's own skills and add none. With the spawn scope, a remote client can name the same skill folders as the daemon's owner. A spawn that names skills is refused with unauthorized from inside a session that holds atc access. Refused for an agent whose spawnOptions.skills in atc_spawn_options_get is not available, and when a folder named without /* holds no SKILL.md.",
                   "items": {
                     "minLength": 1,
                     "type": "string",
