@@ -161,13 +161,13 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
     },
 
     readGrants: async (name) => {
-      const grants = await tryCall((impClient) => impClient.grants.list({ name }));
+      const grants = await tryCall((impClient) => impClient.grants.listNames({ name }));
 
       return [...grants];
     },
 
     readGrantDetails: async (name) => {
-      const grants = await tryCall((impClient) => impClient.grants.details({ name }));
+      const grants = await tryCall((impClient) => impClient.grants.list({ name }));
 
       return grants.map((grant) => toBrokerGrant(grant));
     },
@@ -200,7 +200,7 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
     // missing grant counts as already revoked.
     removeGrant: async (name, secret) => {
       try {
-        await tryCall((impClient) => impClient.grants.delete({ name, secret }));
+        await tryCall((impClient) => impClient.grants.remove({ name, secret }));
 
         return true;
       } catch (error) {
@@ -278,7 +278,7 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
     },
 
     destroyImp: async (name) => {
-      await tryCall((impClient) => impClient.imps.destroy({ name }));
+      await tryCall((impClient) => impClient.imps.remove({ name }));
     },
 
     // The exec WebSocket answers only after it opens, so nothing reaches the

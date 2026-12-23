@@ -35,9 +35,9 @@ export async function acquireSharedImpd(options: TestImpdOptions = {}): Promise<
   const secrets = await impd.client.secrets.list();
   const tokens = await impd.client.tokens.list();
 
-  await Promise.all(imps.map((imp) => impd.client.imps.destroy({ name: imp.name })));
-  await Promise.all(secrets.map((secret) => impd.client.secrets.delete({ name: secret.name })));
-  await Promise.all(tokens.map((token) => impd.client.tokens.delete({ name: token.name })));
+  await Promise.all(imps.map((imp) => impd.client.imps.remove({ name: imp.name })));
+  await Promise.all(secrets.map((secret) => impd.client.secrets.remove({ name: secret.name })));
+  await Promise.all(tokens.map((token) => impd.client.tokens.remove({ name: token.name })));
 
   return impd;
 }

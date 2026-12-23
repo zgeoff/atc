@@ -120,9 +120,9 @@ interface StubImpPort extends ImpPort {
   readonly countHeldCommands: () => number;
   readonly stopCommandHold: () => void;
   readonly setCommandFailure: (match: string | null) => void;
-  readonly setDestroyFailure: (code: ImpdBareRefusalCode<'imps.destroy'> | null) => void;
+  readonly setDestroyFailure: (code: ImpdBareRefusalCode<'imps.remove'> | null) => void;
   readonly setGrantRemovalFailure: (
-    code: ImpdBareRefusalCode<'grants.delete'> | 'UNREACHABLE' | null,
+    code: ImpdBareRefusalCode<'grants.remove'> | 'UNREACHABLE' | null,
   ) => void;
   readonly setVersionFailures: (count: number) => void;
 

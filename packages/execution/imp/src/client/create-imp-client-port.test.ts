@@ -839,7 +839,7 @@ test('it lists the secrets granted to the named imp', async () => {
     ctx.impd.calls
       .slice(arranged)
       .map((call) => ({ procedure: call.procedure, input: call.input })),
-  ).toStrictEqual([{ procedure: 'grants/list', input: { name: 'atc-s1' } }]);
+  ).toStrictEqual([{ procedure: 'grants/listNames', input: { name: 'atc-s1' } }]);
 });
 
 test('it grants a secret to the named imp', async () => {
@@ -865,7 +865,7 @@ test('it grants a secret to the named imp', async () => {
       .map((call) => ({ procedure: call.procedure, input: call.input })),
   ).toStrictEqual([{ procedure: 'grants/add', input: { name: 'atc-s1', secret: 'glm' } }]);
 
-  const granted = await ctx.impd.client.grants.list({ name: 'atc-s1' });
+  const granted = await ctx.impd.client.grants.listNames({ name: 'atc-s1' });
 
   expect(granted).toStrictEqual(['glm']);
 });
@@ -909,7 +909,7 @@ test.each([
 test("it reads each grant's scope and filter", async () => {
   const ctx = await setupTest();
 
-  ctx.impd.fail('grants/details', {
+  ctx.impd.fail('grants/list', {
     status: 200,
     body: {
       json: [
@@ -982,7 +982,7 @@ test('it reports a revoke of a grant impd held as done', async () => {
     ctx.impd.calls
       .slice(arranged)
       .map((call) => ({ procedure: call.procedure, input: call.input })),
-  ).toStrictEqual([{ procedure: 'grants/delete', input: { name: 'atc-s1', secret: 'glm' } }]);
+  ).toStrictEqual([{ procedure: 'grants/remove', input: { name: 'atc-s1', secret: 'glm' } }]);
 });
 
 test('it reports a revoke of a grant impd no longer holds as nothing removed', async () => {

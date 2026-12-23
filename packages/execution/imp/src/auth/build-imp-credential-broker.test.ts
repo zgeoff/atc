@@ -47,7 +47,7 @@ test('it names the broker imp, with the impz step that renews a secret and the i
   expect(ctx.broker.describe.name).toBe('imp');
 
   expect(ctx.broker.describe.renewSecret?.('codex-chatgpt', 'oauth')).toBe(
-    'run impz secret add codex-chatgpt --kind oauth ... --replace',
+    'run impz secrets add codex-chatgpt --kind oauth ... --replace',
   );
 
   expect(ctx.broker.describe.upgrade).toBe('upgrade impd to 2.2.0 or later');

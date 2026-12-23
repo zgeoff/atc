@@ -5827,7 +5827,7 @@ test('it provisions the host of a spawn before readying it and starts the harnes
     'secrets.list',
     `imps.get ${imp}`,
     `imps.create ${imp}`,
-    `grants.list ${imp}`,
+    `grants.listNames ${imp}`,
     `grants.add ${imp} glm`,
     'system.info',
     `imps.get ${imp}`,
@@ -6490,7 +6490,7 @@ test('it refuses a spawn whose broker is not ready, takes back its imp, and list
   const listed = await daemon.client.sendRequest('session.list');
 
   const lifecycle = ctx.port.calls.filter(
-    (call) => call.startsWith('imps.create ') || call.startsWith('imps.destroy '),
+    (call) => call.startsWith('imps.create ') || call.startsWith('imps.remove '),
   );
 
   const [created] = lifecycle;
@@ -6504,7 +6504,7 @@ test('it refuses a spawn whose broker is not ready, takes back its imp, and list
     data: { detail: 'the broker CA did not install' },
   });
 
-  expect(lifecycle).toStrictEqual([`imps.create ${imp}`, `imps.destroy ${imp}`]);
+  expect(lifecycle).toStrictEqual([`imps.create ${imp}`, `imps.remove ${imp}`]);
   expect(ctx.port.collectImpNames()).toStrictEqual([]);
   expect(bindings).toStrictEqual([]);
   expect(listed).toStrictEqual({ sessions: [] });
@@ -7124,7 +7124,7 @@ test('it puts a shared host back to sleep when a revoke refuses the sub-session 
   await expect(revoke).rejects.toMatchObject({ code: 'auth_revocation_pending' });
   await expect(child).rejects.toMatchObject({ code: 'auth_blocked' });
 
-  expect(ctx.port.calls.filter((call) => call.startsWith('imps.destroy'))).toStrictEqual([]);
+  expect(ctx.port.calls.filter((call) => call.startsWith('imps.remove'))).toStrictEqual([]);
   expect(grants).toStrictEqual(['glm']);
 });
 
@@ -7294,7 +7294,9 @@ test('it keeps a host awake for a sub-session that readies it while a refused re
   });
 
   await waitFor(() => {
-    expect(ctx.port.calls.filter((call) => call.startsWith(`grants.list ${imp}`))).toHaveLength(2);
+    expect(
+      ctx.port.calls.filter((call) => call.startsWith(`grants.listNames ${imp}`)),
+    ).toHaveLength(2);
   });
 
   stopReleaseHold();
@@ -7766,7 +7768,7 @@ test('it revives a slept session after verifying its binding, granting nothing a
     'tokens.whoami',
     'secrets.list',
     `imps.get ${imp}`,
-    `grants.list ${imp}`,
+    `grants.listNames ${imp}`,
     'system.info',
     `imps.get ${imp}`,
     expect.toStartWith(`leases.acquire ${imp} `),
@@ -8948,7 +8950,7 @@ test('it takes back, as it starts, a spawn a stopped daemon left provisioning', 
   expect(ctx.port.calls).toStrictEqual([
     'tokens.whoami',
     'imps.get atc-orphan',
-    'imps.destroy atc-orphan',
+    'imps.remove atc-orphan',
     'imps.get atc-orphan',
   ]);
 });
@@ -10121,7 +10123,7 @@ test.each([
       }),
     });
 
-    const grants = await impd.client.grants.details({
+    const grants = await impd.client.grants.list({
       name: broker.getHostName(toSessionID('s1')),
     });
 
@@ -10213,7 +10215,7 @@ test('it grants a github-app secret again on a rebind to the held scope when the
     }),
   );
 
-  const grants = await impd.client.grants.details({ name });
+  const grants = await impd.client.grants.list({ name });
 
   expect(grants).toStrictEqual([
     expect.objectContaining({
@@ -10326,7 +10328,7 @@ test('it puts back the scope and filter the imp held when a rebind that granted 
 
   const added = impd.calls.slice(before).filter((call) => call.procedure === 'grants/add');
 
-  const grants = await impd.client.grants.details({ name });
+  const grants = await impd.client.grants.list({ name });
 
   // the regrant, the grant that fails, then the one that puts the first back
   expect(added.map((call) => call.input)).toStrictEqual([
@@ -10423,7 +10425,7 @@ test.each([
     }),
   );
 
-  const grants = await impd.client.grants.details({ name });
+  const grants = await impd.client.grants.list({ name });
 
   expect({
     added: impd.calls.slice(before).filter((call) => call.procedure === 'grants/add').length,

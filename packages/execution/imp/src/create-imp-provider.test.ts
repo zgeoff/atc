@@ -199,7 +199,7 @@ test('it destroys the imp a failed prepare created, since no session holds it', 
     'imps.create atc-s1',
     'leases.acquire atc-s1 atc-d1',
     `exec.run atc-s1 sh -c ${READ_GUEST_ATC_SCRIPT} sh ${join(ctx.directory, 'g')} ${join(ctx.directory, 'missing-atc')} 1.0.0  `,
-    'imps.destroy atc-s1',
+    'imps.remove atc-s1',
   ]);
 
   expect(ctx.port.collectImpNames()).toStrictEqual([]);
