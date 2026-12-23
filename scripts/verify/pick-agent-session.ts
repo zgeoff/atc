@@ -17,7 +17,8 @@ export function pickAgentSession(args: readonly string[], atcSessionID: string):
 
   const resumed = parsed.values.resume;
 
-  if (typeof resumed !== 'string') {
+  // Without strict mode, parseArgs takes the flag after a bare `--resume` as its value.
+  if (typeof resumed !== 'string' || resumed.startsWith('-')) {
     return { agentSessionID: `fake-${atcSessionID}`, isResumed: false };
   }
 
