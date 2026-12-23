@@ -8,7 +8,9 @@ import { waitForCreatedImp } from './wait-for-created-imp';
 export async function sendToEitherImpd(request: Request): Promise<Response> {
   const response = await sendUnderEitherName(request);
 
-  if (parseProcedure(request.url) !== 'imps/create' || response.status !== 200) {
+  const isJSON = response.headers.get('content-type')?.startsWith('application/json') === true;
+
+  if (parseProcedure(request.url) !== 'imps/create' || response.status !== 200 || !isJSON) {
     return response;
   }
 

@@ -13,8 +13,6 @@ interface StubImpd {
 
 type StubAnswer = Response | Promise<Response>;
 
-// Gives each procedure's answers in order, and impd's answer to an unknown procedure once a
-// procedure has none left.
 export function startStubImpd(answers: Readonly<Record<string, readonly StubAnswer[]>>): StubImpd {
   const calls: StubImpdCall[] = [];
 
@@ -29,6 +27,7 @@ export function startStubImpd(answers: Readonly<Record<string, readonly StubAnsw
       authorization: request.headers.get('authorization'),
     });
 
+    // impd's own words for a name it doesn't know, which the sender compares
     return left.get(procedure)?.shift() ?? new Response('not found', { status: 404 });
   };
 

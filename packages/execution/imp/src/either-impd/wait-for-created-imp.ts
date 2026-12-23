@@ -12,12 +12,7 @@ export async function waitForCreatedImp(
   let operation = started;
 
   while (OPEN_STATES.has(operation.state)) {
-    const answer = await fetch(
-      buildImpdCall(create, 'operations/wait', {
-        id: operation.id,
-        revision: operation.revision,
-      }),
-    );
+    const answer = await fetch(buildImpdCall(create, 'operations/wait', { id: operation.id }));
 
     if (!answer.ok) {
       return answer;

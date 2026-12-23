@@ -7,7 +7,6 @@ const OPERATION_SCHEMA = z.object({
   kind: z.literal('imp.create'),
   impId: z.string().nullable(),
   state: z.string(),
-  revision: z.int(),
   error: OPERATION_ERROR_SCHEMA.nullable(),
 });
 

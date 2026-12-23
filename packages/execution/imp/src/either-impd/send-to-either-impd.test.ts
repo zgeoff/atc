@@ -5,7 +5,6 @@ import { sendToEitherImpd } from './send-to-either-impd';
 
 test.each([
   ['imps/destroy', 'imps/remove'],
-  ['secrets/delete', 'secrets/remove'],
   ['grants/delete', 'grants/remove'],
   ['grants/details', 'grants/list'],
 ])('it sends %s again as %s, whole, to an impd that no longer knows it', async (today, next) => {
@@ -37,8 +36,13 @@ test('it sends a renamed call once to an impd that still knows it', async () => 
     }),
   );
 
+  await expect(answer.json()).resolves.toStrictEqual({ json: {} });
+
   expect(answer.status).toBe(200);
-  expect(impd.calls.map((call) => call.procedure)).toStrictEqual(['imps/destroy']);
+
+  expect(impd.calls).toStrictEqual([
+    { procedure: 'imps/destroy', body: { json: { name: 'box' } }, authorization: null },
+  ]);
 });
 
 test('it passes on a NOT_FOUND refusal of a renamed call without a second call', async () => {
@@ -67,6 +71,38 @@ test('it passes on a NOT_FOUND refusal of a renamed call without a second call',
 
   expect(answer.status).toBe(404);
   expect(impd.calls.map((call) => call.procedure)).toStrictEqual(['imps/destroy']);
+});
+
+test("it passes on a proxy's 404 of a renamed call without a second call", async () => {
+  const impd = startStubImpd({
+    'imps/destroy': [new Response('<h1>Not found</h1>', { status: 404 })],
+    'imps/remove': [Response.json({ json: {} })],
+  });
+
+  const answer = await sendToEitherImpd(
+    new Request(`${impd.url}/rpc/imps/destroy`, {
+      method: 'POST',
+      body: JSON.stringify({ json: { name: 'box' } }),
+    }),
+  );
+
+  await expect(answer.text()).resolves.toBe('<h1>Not found</h1>');
+
+  expect(answer.status).toBe(404);
+  expect(impd.calls.map((call) => call.procedure)).toStrictEqual(['imps/destroy']);
+});
+
+test('it passes on an answer to a create that is no JSON', async () => {
+  const impd = startStubImpd({ 'imps/create': [new Response('<h1>Sign in</h1>')] });
+
+  const answer = await sendToEitherImpd(
+    new Request(`${impd.url}/rpc/imps/create`, {
+      method: 'POST',
+      body: JSON.stringify({ json: { name: 'box' } }),
+    }),
+  );
+
+  await expect(answer.text()).resolves.toBe('<h1>Sign in</h1>');
 });
 
 test('it passes on the unknown-procedure answer of a call that keeps its name', async () => {
@@ -129,10 +165,10 @@ test('it answers a create that impd goes on with after two waits with the imp it
   const operation = { id: 'op-1', kind: 'imp.create', impId: 'imp-1', error: null };
 
   const impd = startStubImpd({
-    'imps/create': [Response.json({ json: { ...operation, state: 'queued', revision: 0 } })],
+    'imps/create': [Response.json({ json: { ...operation, state: 'queued' } })],
     'operations/wait': [
-      Response.json({ json: { ...operation, state: 'running', revision: 3 } }),
-      Response.json({ json: { ...operation, state: 'succeeded', revision: 5 } }),
+      Response.json({ json: { ...operation, state: 'running' } }),
+      Response.json({ json: { ...operation, state: 'succeeded' } }),
     ],
     'imps/get': [Response.json(imp)],
   });
@@ -155,12 +191,12 @@ test('it answers a create that impd goes on with after two waits with the imp it
     },
     {
       procedure: 'operations/wait',
-      body: { json: { id: 'op-1', revision: 0 } },
+      body: { json: { id: 'op-1' } },
       authorization: 'Bearer stub-token',
     },
     {
       procedure: 'operations/wait',
-      body: { json: { id: 'op-1', revision: 3 } },
+      body: { json: { id: 'op-1' } },
       authorization: 'Bearer stub-token',
     },
     {
@@ -182,10 +218,8 @@ test.each([
   const operation = { id: 'op-1', kind: 'imp.create', impId: null };
 
   const impd = startStubImpd({
-    'imps/create': [
-      Response.json({ json: { ...operation, state: 'queued', revision: 0, error: null } }),
-    ],
-    'operations/wait': [Response.json({ json: { ...operation, state, revision: 4, error } })],
+    'imps/create': [Response.json({ json: { ...operation, state: 'queued', error: null } })],
+    'operations/wait': [Response.json({ json: { ...operation, state, error } })],
   });
 
   const answer = await sendToEitherImpd(
@@ -197,7 +231,7 @@ test.each([
 
   await expect(answer.json()).resolves.toStrictEqual({ json: { defined: false, ...refusal } });
 
-  expect(answer.ok).toBeFalse();
+  expect(answer.status).toBe(500);
 });
 
 test('it answers a create whose wait impd refuses with that refusal', async () => {
@@ -211,7 +245,6 @@ test('it answers a create whose wait impd refuses with that refusal', async () =
           kind: 'imp.create',
           impId: 'imp-1',
           state: 'queued',
-          revision: 0,
           error: null,
         },
       }),
@@ -242,7 +275,6 @@ test('it ends a create that waits for its imp when the caller aborts', async () 
           kind: 'imp.create',
           impId: 'imp-1',
           state: 'queued',
-          revision: 0,
           error: null,
         },
       }),
