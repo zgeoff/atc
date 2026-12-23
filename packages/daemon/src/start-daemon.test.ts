@@ -7,6 +7,7 @@ import { LOCAL_TARGET, collectPrincipals, collectTargets } from '@atc/config';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
+import { buildMockAgentProfile } from '@atc/plugin-api/test-utils/build-mock-agent-profile';
 import { encodeCursor } from '@atc/protocol';
 import { buildMockRestartResult } from '@atc/protocol/test-utils/build-mock-restart-result';
 import { openRawDaemonClient } from '@atc/protocol/test-utils/open-raw-daemon-client';
@@ -4075,6 +4076,58 @@ test('it answers the replay of a held spawn key with its session while the grant
 
   expect(getRecord(replayed, 'session')['id']).toBe(getRecord(first, 'session')['id']);
   expect(ctx.harnesses).toStrictEqual(['box']);
+});
+
+test("it gives a principal's spawn on a remote target the skills it names", async () => {
+  const skills: (readonly string[] | undefined)[] = [];
+
+  const daemon = await startTestDaemon({
+    options: (paths) => {
+      mkdirSync(join(paths.directory, 'review'));
+      writeFileSync(join(paths.directory, 'review/SKILL.md'), '# Review');
+
+      return {
+        adapter: buildMockAgentAdapter({
+          profile: buildMockAgentProfile({
+            spawnOptions: {
+              skills: {
+                supported: true,
+                values: null,
+                examples: [],
+                default: null,
+                backendEffect: null,
+                note: null,
+              },
+            },
+          }),
+          planSpawn: (opts) => {
+            skills.push(opts.skills);
+
+            return { bin: 'sleep', args: ['30'] };
+          },
+        }),
+        targets: [
+          buildMockExecutionTarget({
+            id: 'box',
+            provider: buildStubMemoryProvider({
+              kind: 'vm',
+              remote: true,
+              guest: { directory: '/guest/atc', atc: null },
+            }),
+          }),
+        ],
+        principals: collectPrincipals({ narrow: { targets: ['box'] } }).principals,
+      };
+    },
+  });
+
+  const client = await daemon.openClient({ principal: 'narrow' });
+
+  const skill = join(daemon.directory, 'review');
+
+  await client.sendRequest('session.spawn', { cwd: '/srv/work', target: 'box', skills: [skill] });
+
+  expect(skills).toStrictEqual([[skill]]);
 });
 
 test("it refuses a narrow connection a spawn on a wider principal's target, with no session and no replay", async () => {

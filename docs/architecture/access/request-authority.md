@@ -97,10 +97,12 @@ daemon requires the grants to cover the root and the sub-sessions in its tree, s
 a parent can affect its children. In `session.get`, a session outside that reach looks missing. When
 you spawn a session, the daemon returns `target_forbidden` for any target outside the grant,
 including a resolved default target. When a principal's spawn on a target that runs the agent on
-another machine names skill folders or a path workspace, the daemon returns `unauthorized`. The
-daemon would copy them from its own host, and a grant for that target does not reach that host. The
-daemon records a session declared in `daemon.hello` as the spawner only when the principal can see
-it, because a spawned session can message its spawner.
+another machine names a path workspace, the daemon returns `unauthorized`. The daemon would copy it
+from its own host, and a grant for that target does not cover that host. Skill folders are the
+exception: a principal that may start sessions can use any skill that the daemon can read, as the
+owner can, because the owner trusts each client they grant. The daemon records a session declared in
+`daemon.hello` as the spawner only when the principal can see it, because a spawned session can
+message its spawner.
 
 To read or export a full transcript, a named principal must have spawned the session or a session it
 descends from through parent or spawner links. A shared target can give principals visibility into
