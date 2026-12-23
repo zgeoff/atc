@@ -146,9 +146,9 @@ For same-machine testing, start the server with `--public-url http://localhost:8
    Use the new token on `/enroll` and check that you can sign in.
 
 3. If someone else could have used the lost passkey, run `atc auth grant list` to identify grants to
-   revoke. Run `atc auth grant remove -- <grant_id>` for each one. Keep the `--`, because a grant ID
-   can start with a dash. The client loses that grant on its next request. Anyone watching a
-   terminal under that grant loses access at the next access check.
+   revoke. Run `atc auth grant remove <grant_id>` for each one. Put `--` before an ID that starts
+   with two dashes. The client loses that grant on its next request. Anyone watching a terminal
+   under that grant loses access at the next access check.
 
 ## Connect a service client
 

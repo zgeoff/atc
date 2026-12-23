@@ -15,9 +15,8 @@ the clients and their grants with `atc auth client` and `atc auth grant`.
 - Clients: `atc auth client list` lists the OAuth clients,
   `atc auth client add <name> --redirect-uri <uri>` adds one and prints its id, and
   `atc auth client remove <client>` takes the id or the name, and removes the client and its grants.
-- Grants: `atc auth grant list` lists the grants that clients hold, and
-  `atc auth grant remove -- <id>` revokes one. Keep the `--`, because a grant ID can start with a
-  dash.
+- Grants: `atc auth grant list` lists the grants that clients hold, and `atc auth grant remove <id>`
+  revokes one. Put `--` before an ID that starts with two dashes.
 - Owner sign-in in a browser, with a passkey. Can't be driven: no command drives a browser or an
   authenticator.
 

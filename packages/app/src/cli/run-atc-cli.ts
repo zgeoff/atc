@@ -1,6 +1,7 @@
 import type { runNote } from '@atc/reporters';
 import { define, lazy } from 'gunshi';
 import pkg from '../../package.json';
+import { buildGrantRemoveArgv } from '../auth/build-grant-remove-argv';
 import { createClientCommand } from '../auth/create-client-command';
 import { createGrantCommand } from '../auth/create-grant-command';
 import { createPasskeyCommand } from '../auth/create-passkey-command';
@@ -325,7 +326,7 @@ export async function runATCCLI(argv: readonly string[], io: ATCCLIIO): Promise<
   );
 
   await runCommandLine(
-    argv,
+    buildGrantRemoveArgv(argv),
     entry,
     {
       name: 'atc',

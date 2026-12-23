@@ -156,6 +156,26 @@ test.each([
     run: 'runGrants',
     with: [{ kind: 'remove', id: '-a_b' }],
   },
+  {
+    args: ['auth', 'grant', 'remove', '--', '--a_b'],
+    run: 'runGrants',
+    with: [{ kind: 'remove', id: '--a_b' }],
+  },
+  {
+    args: ['auth', 'grant', 'remove', '-a_b'],
+    run: 'runGrants',
+    with: [{ kind: 'remove', id: '-a_b' }],
+  },
+  {
+    args: ['auth', 'grant', 'remove', '-wabv'],
+    run: 'runGrants',
+    with: [{ kind: 'remove', id: '-wabv' }],
+  },
+  {
+    args: ['auth', 'grant', 'remove', '-wabh'],
+    run: 'runGrants',
+    with: [{ kind: 'remove', id: '-wabh' }],
+  },
   { args: ['daemon'], run: 'runDaemon', with: [null, null] },
   {
     args: ['daemon', '--listen', '127.0.0.1:7000', '--token-file', 'tokens'],
@@ -356,7 +376,13 @@ test.each([
   },
   { args: ['backup'], reason: "Positional argument 'path' is required" },
   { args: ['tap'], reason: "Option '--session' is required" },
-  { args: ['auth', 'grant', 'remove', '-a_b'], reason: expect.toInclude('Unknown option: -a') },
+  { args: ['auth', 'grant', 'remove', '-a'], reason: 'Unknown option: -a' },
+  { args: ['auth', 'grant', 'remove', '--a_b'], reason: 'Unknown option: --a_b' },
+  { args: ['auth', 'grant', 'remove', '-wabv', '--a_b'], reason: 'Unknown option: --a_b' },
+  {
+    args: ['--daemon', 'box', 'auth', 'grant', 'remove', '-wabv'],
+    reason: 'Unknown option: --daemon',
+  },
   { args: ['auth', 'grant', 'list', '--revoke=grant-1'], reason: 'Unknown option: --revoke' },
   { args: ['clients', 'list'], reason: 'Command not found: clients' },
   { args: ['passkeys', 'list'], reason: 'Command not found: passkeys' },
@@ -425,6 +451,41 @@ test('it refuses to remove a grant with no ID and exits 1', async () => {
 });
 
 test.each([
+  { args: ['auth', 'grant', 'remove', 'grant-1', 'grant-2'], given: 'grant-1, grant-2' },
+  { args: ['auth', 'grant', 'remove', '--', 'grant-1', 'grant-2'], given: 'grant-1, grant-2' },
+  { args: ['auth', 'grant', 'remove', 'grant-1', '--', '--a_b'], given: 'grant-1, --a_b' },
+  { args: ['auth', 'grant', 'remove', '-wabv', '-wabh'], given: '-wabv, -wabh' },
+  { args: ['auth', 'grant', 'remove', 'grant-1', '-wabv'], given: 'grant-1, -wabv' },
+])('it removes no grant and exits 1 on $args, which gives two IDs', async (row) => {
+  const ctx = setupTest();
+
+  await runATCCLI(row.args, ctx.io);
+
+  expect(ctx.io.printError.mock.calls).toStrictEqual([
+    [expect.toInclude('atc auth grant remove [OPTIONS]')],
+    [`Give one grant ID, not 2: ${row.given}`],
+  ]);
+
+  expect(ctx.io.print).not.toHaveBeenCalled();
+  expect(ctx.io.exit).toHaveBeenCalledExactlyOnceWith(1);
+  expect(ctx.io.runGrants).not.toHaveBeenCalled();
+});
+
+test.each([
+  { args: ['auth', 'grant', 'remove', '-v'] },
+  { args: ['auth', 'grant', 'remove', '--version'] },
+])('it prints the version and removes no grant on $args', async (row) => {
+  const ctx = setupTest();
+
+  await runATCCLI(row.args, ctx.io);
+
+  expect(ctx.io.print).toHaveBeenCalledExactlyOnceWith(pkg.version);
+  expect(ctx.io.printError).not.toHaveBeenCalled();
+  expect(ctx.io.exit).toHaveBeenCalledExactlyOnceWith(0);
+  expect(ctx.io.runGrants).not.toHaveBeenCalled();
+});
+
+test.each([
   { args: ['session'], usage: 'atc session [COMMANDS]' },
   { args: ['auth'], usage: 'atc auth [COMMANDS]' },
   { args: ['auth', 'client'], usage: 'atc auth client [COMMANDS]' },
@@ -451,7 +512,13 @@ test.each([
   { args: ['auth', 'passkey', '--help'], usage: 'atc auth passkey [COMMANDS] [OPTIONS]' },
   { args: ['auth', 'passkey', 'enroll', '--help'], usage: 'atc auth passkey enroll [OPTIONS]' },
   { args: ['auth', 'grant', '--help'], usage: 'atc auth grant [COMMANDS] [OPTIONS]' },
-  { args: ['auth', 'grant', 'remove', '--help'], usage: 'atc auth grant remove [OPTIONS]' },
+  { args: ['auth', 'grant', '--help'], usage: 'remove <id> ' },
+  { args: ['auth', 'grant', 'remove', '--help'], usage: 'atc auth grant remove [OPTIONS] <id>\n' },
+  { args: ['auth', 'grant', 'remove', '-h'], usage: 'atc auth grant remove [OPTIONS] <id>\n' },
+  {
+    args: ['auth', 'grant', 'remove', '-wabv', '--help'],
+    usage: 'atc auth grant remove [OPTIONS] <id>\n',
+  },
 ])('it prints the usage of $args and exits 0', async (row) => {
   const ctx = setupTest();
 
