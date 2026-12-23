@@ -7,7 +7,7 @@ import { createStatusRecords } from './create-status-records';
 import type { StatusRecords } from './create-status-records';
 import { createStatusScanner } from './create-status-scanner';
 import type { StatusScanner } from './create-status-scanner';
-import type { LaterTurns } from './types';
+import type { LaterTurns, TerminalExitOutcome } from './types';
 
 interface HeadlessTurnRun {
   // Ends the turn and every queued turn as stopped, and resolves once the turn's process exits.
@@ -55,6 +55,10 @@ export interface SessionRuntime {
   headlessStarted: boolean;
 
   cancelEject: (() => void) | null;
+
+  // The wait for an ejected terminal's process to exit, which outlasts a cancelled handoff; no
+  // turn starts until it settles.
+  ejectedTerminalExit: Promise<TerminalExitOutcome> | null;
 
   bootWaiter: (() => void) | null;
 
@@ -124,6 +128,8 @@ export function createSessionRuntime(): SessionRuntime {
     headlessStarted: false,
 
     cancelEject: null,
+
+    ejectedTerminalExit: null,
 
     bootWaiter: null,
 

@@ -2,6 +2,9 @@ import type { HarnessHandle } from '@atc/plugin-api';
 import { ignoreRejection, toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { SessionRuntime } from './create-session-runtime';
+import { pickEjectOutcome } from './pick-eject-outcome';
+import { pickTerminalExitOutcome } from './pick-terminal-exit-outcome';
+import type { TerminalExitOutcome } from './types';
 import { waitForKilledExit } from './wait-for-killed-exit';
 
 interface EjectHandoffParams {
@@ -11,59 +14,72 @@ interface EjectHandoffParams {
 
   readonly onExited: () => void;
   readonly onAlive: () => void;
-  readonly onCancelled: () => void;
-}
 
-type EjectOutcome = 'exited' | 'alive' | 'cancelled';
+  // A cancel calls onCancelled before it returns; the handoff still waits for the terminal's
+  // exit, then calls onReleased.
+  readonly onCancelled: () => void;
+  readonly onReleased: (outcome: TerminalExitOutcome) => void;
+}
 
 export function runEjectHandoff(params: EjectHandoffParams): void {
   const runtime = params.runtime;
-  const cancelled = Promise.withResolvers<EjectOutcome>();
+  const cancelled = Promise.withResolvers<'cancelled'>();
+  const settled = Promise.withResolvers<TerminalExitOutcome>();
   let isCancelled = false;
 
+  // The cancel ends the queued turns at once, so a turn submitted after it stays.
   const cancel = (): void => {
+    if (runtime.cancelEject === cancel) {
+      runtime.cancelEject = null;
+    }
+
     isCancelled = true;
 
+    params.onCancelled();
     cancelled.resolve('cancelled');
   };
 
   runtime.cancelEject = cancel;
+  runtime.ejectedTerminalExit = settled.promise;
+
+  // Resuming an agent session while its old process is still shutting down corrupts the handoff,
+  // and the agent reports its session's end before its process exits.
+  const exit = toSettledResult(waitForKilledExit(params.terminal, params.exitWaitMs));
+
+  // The guard goes first, so a turn that the outcome stores can start.
+  const settle = (outcome: TerminalExitOutcome, dispatch: () => void): void => {
+    if (runtime.ejectedTerminalExit === settled.promise) {
+      runtime.ejectedTerminalExit = null;
+    }
+
+    dispatch();
+
+    settled.resolve(outcome);
+  };
 
   ignoreRejection(
     (async () => {
-      // Resuming an agent session while its old process is still shutting down corrupts the
-      // handoff, and the agent reports its session's end before its process exits.
-      const exit = (async (): Promise<EjectOutcome> => {
-        const exited = await toSettledResult(waitForKilledExit(params.terminal, params.exitWaitMs));
-
-        return match(exited)
-          .with({ status: 'fulfilled', value: true }, () => 'exited' as const)
-          .with(
-            { status: 'fulfilled', value: false },
-            { status: 'rejected' },
-            () => 'alive' as const,
-          )
-          .exhaustive();
-      })();
-
       const raced = await Promise.race([exit, cancelled.promise]);
 
       if (runtime.cancelEject === cancel) {
         runtime.cancelEject = null;
       }
 
-      // A cancel can land after the exit wins the race and before this line runs.
-      const outcome = isCancelled ? 'cancelled' : raced;
+      await match(pickEjectOutcome(raced, isCancelled))
+        .with('cancelled', async () => {
+          const exited = await exit;
 
-      match(outcome)
-        .with('exited', () => {
-          params.onExited();
+          const outcome = pickTerminalExitOutcome(exited);
+
+          settle(outcome, () => {
+            params.onReleased(outcome);
+          });
         })
-        .with('alive', () => {
-          params.onAlive();
+        .with('exited', (outcome) => {
+          settle(outcome, params.onExited);
         })
-        .with('cancelled', () => {
-          params.onCancelled();
+        .with('alive', (outcome) => {
+          settle(outcome, params.onAlive);
         })
         .exhaustive();
     })(),

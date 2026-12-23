@@ -147,14 +147,21 @@ sends it before its process exits.
 - When the process hasn't exited after the exit wait, the daemon force-kills it and waits again.
 - When it still hasn't exited, the daemon ends every queued turn as failed and sets the session to
   `error` with a message that the handoff failed because the old process didn't exit.
-- A stop of the session, or its removal, during the wait ends every queued turn as `stopped`.
+- When the store refuses the handoff prompt, the daemon ends every queued turn as failed and sets
+  the session to `error` the same way.
+- A stop of the session, or its removal, during the wait ends every queued turn as `stopped`, and
+  the daemon stores the handoff prompt with that end. A prompt submitted after the stop still waits
+  for the old process to exit, and fails the same way when it never does.
 
-`session.adopt` checks terminal support, target auth policy and plugin folders before stopping the
-headless run. When adoption initiates the stop, the daemon also settles prompts that arrive while
-the daemon still holds the stopped run, so the prompts cannot start when the daemon releases the
-run. If a stop is in progress, the daemon waits for it and keeps its original queue policy. Terminal
-setup can still fail after the stop, including if access changes while setup is pending. If launch
-succeeds, the agent resumes the conversation in a terminal under the same atc session ID.
+`session.adopt` of a session whose eject still waits drops the handoff prompt as `stopped`, then
+waits for the old terminal's process to exit. When it never exits, the adopt fails with
+`target_unavailable`, and the next adopt starts the terminal anyway. `session.adopt` checks terminal
+support, target auth policy and plugin folders before stopping the headless run. When adoption
+initiates the stop, the daemon also settles prompts that arrive while the daemon still holds the
+stopped run, so the prompts cannot start when the daemon releases the run. If a stop is in progress,
+the daemon waits for it and keeps its original queue policy. Terminal setup can still fail after the
+stop, including if access changes while setup is pending. If launch succeeds, the agent resumes the
+conversation in a terminal under the same atc session ID.
 
 ## Stored ends
 

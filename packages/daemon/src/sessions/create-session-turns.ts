@@ -53,6 +53,9 @@ export interface SessionTurns {
   // Queues a turn that no caller waits on, and logs a store write that fails.
   readonly queueTurn: (sessionID: SessionID, prompt: string) => void;
 
+  // Starts the queued turns of a headless session, which an ejected terminal held back.
+  readonly runQueuedTurns: (sessionID: SessionID) => void;
+
   // Ends a queued turn whose prompt never reached the terminal.
   readonly endQueuedTurn: (sessionID: SessionID, number: number, end: TurnEnd) => void;
 
@@ -95,7 +98,7 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
 
     // A turn queued at a terminal sits ahead of an eject's handoff turn, and resumes the agent
     // session too, so no turn starts while the ejected terminal's process may still run.
-    while (runtime.headlessRun === null && runtime.cancelEject === null) {
+    while (runtime.headlessRun === null && runtime.ejectedTerminalExit === null) {
       const [next] = runtime.queuedTurns;
 
       if (next === undefined || !next.isStored) {
@@ -258,6 +261,12 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
       manager.background.run(`turn event=unqueued session=${sessionID}`, () =>
         addTurn(sessionID, prompt, null),
       );
+    },
+
+    runQueuedTurns: (sessionID) => {
+      if (manager.sessions.find((x) => x.id === sessionID)?.mode === 'headless') {
+        tryRunNextTurn(sessionID);
+      }
     },
 
     endQueuedTurn: (sessionID, number, end) => {

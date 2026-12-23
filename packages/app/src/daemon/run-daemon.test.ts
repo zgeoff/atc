@@ -227,12 +227,15 @@ function setupTest() {
       };
     },
 
-    // Its terminals are stubs, so a test holds back a terminal's exit.
+    // Its terminals are stubs on a stub clock, so a test holds back a terminal's exit and runs
+    // out its exit waits. Its agent reports a session's end on SessionEnd.
     startStubTerminalDaemon: async () => {
       const headless = buildStubHeadlessTurns();
+      const clock = buildStubClock(0);
 
       const provider = buildStubMemoryProvider({
         kind: 'local-pty',
+        clock,
         startProcess: headless.startProcess,
         onStart: (harness) => {
           harnesses.push(harness);
@@ -246,28 +249,21 @@ function setupTest() {
       const daemon = await startTestDaemon({
         prefix: 'atc-stub-terminal-',
         options: () => ({
-          adapter: buildMockAgentAdapter({ headless: headless.headless }),
+          adapter: buildMockAgentAdapter({
+            headless: headless.headless,
+            reportsTurns: true,
+            planHookEvents: (hook) => ({
+              events: [{ kind: hook.event === 'SessionEnd' ? 'ended' : 'heartbeat' }],
+            }),
+          }),
           targets,
-          ejectExitWaitMs: 10,
         }),
       });
 
-      const spawned = await daemon.client.sendRequest('session.spawn', {
-        cwd: daemon.directory,
-        name: 'handoff',
-        resume: 'sess-123',
-        cols: 80,
-        rows: 24,
-      });
-
-      const [terminal] = harnesses;
-
-      invariant(terminal);
-
       return {
         daemon,
-        sessionID: toSessionID(String(getRecord(spawned, 'session')['id'])),
-        terminal,
+        clock,
+        harnesses,
         turns: headless.turns,
         waitForTurn: headless.waitForTurn,
       };
@@ -3561,21 +3557,126 @@ test('it refuses a Codex spawn that sets tools as an unsupported operation', asy
 test("it starts a turn submitted to an ejected session only once its terminal exits, after the eject's own turn", async () => {
   const ctx = await setupTest().startStubTerminalDaemon();
 
-  ctx.terminal.holdExit();
+  const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
+    name: 'handoff',
+    resume: 'sess-123',
+    cols: 80,
+    rows: 24,
+  });
+
+  const sessionID = String(getRecord(spawned, 'session')['id']);
+  const [terminal] = ctx.harnesses;
+
+  invariant(terminal);
+
+  terminal.holdExit();
 
   await ctx.daemon.client.sendRequest('session.eject', {
-    session: ctx.sessionID,
+    session: sessionID,
     prompt: 'keep going',
   });
 
-  await ctx.daemon.client.sendRequest('session.submit', {
-    session: ctx.sessionID,
-    text: 'then this',
-  });
+  await ctx.daemon.client.sendRequest('session.submit', { session: sessionID, text: 'then this' });
 
   const startedBeforeExit = ctx.turns.length;
 
-  ctx.terminal.emitExit({ exitCode: 0 });
+  terminal.emitExit({ exitCode: 0 });
+
+  const first = await ctx.waitForTurn(0);
+
+  first.writeReading({ kind: 'end', end: { kind: 'done' } });
+  first.exit(0);
+
+  const second = await ctx.waitForTurn(1);
+
+  expect({
+    startedBeforeExit,
+    prompts: [first.request.prompt, second.request.prompt],
+  }).toStrictEqual({ startedBeforeExit: 0, prompts: ['keep going', 'then this'] });
+});
+
+test("it runs a turn queued at the terminal before an eject first, once the terminal exits, then the eject's turn and a later submit", async () => {
+  const ctx = await setupTest().startStubTerminalDaemon();
+
+  const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
+    name: 'handoff',
+    resume: 'sess-123',
+    cols: 80,
+    rows: 24,
+  });
+
+  const sessionID = String(getRecord(spawned, 'session')['id']);
+  const [terminal] = ctx.harnesses;
+
+  invariant(terminal);
+
+  terminal.holdExit();
+
+  await ctx.daemon.client.sendRequest('session.submit', { session: sessionID, text: 'look first' });
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'keep going',
+  });
+
+  await ctx.daemon.client.sendRequest('session.submit', { session: sessionID, text: 'then this' });
+
+  const startedBeforeExit = ctx.turns.length;
+
+  terminal.emitExit({ exitCode: 0 });
+
+  const first = await ctx.waitForTurn(0);
+
+  first.writeReading({ kind: 'end', end: { kind: 'done' } });
+  first.exit(0);
+
+  const second = await ctx.waitForTurn(1);
+
+  second.writeReading({ kind: 'end', end: { kind: 'done' } });
+  second.exit(0);
+
+  const third = await ctx.waitForTurn(2);
+
+  expect({
+    startedBeforeExit,
+    prompts: [first.request.prompt, second.request.prompt, third.request.prompt],
+  }).toStrictEqual({
+    startedBeforeExit: 0,
+    prompts: ['look first', 'keep going', 'then this'],
+  });
+});
+
+test("it starts an ejected session's turn only once its terminal exits, though the agent reported the session's end first", async () => {
+  const ctx = await setupTest().startStubTerminalDaemon();
+
+  const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
+    name: 'handoff',
+    resume: 'sess-123',
+    cols: 80,
+    rows: 24,
+  });
+
+  const sessionID = String(getRecord(spawned, 'session')['id']);
+  const [terminal] = ctx.harnesses;
+
+  invariant(terminal);
+
+  terminal.holdExit();
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'keep going',
+  });
+
+  await ctx.daemon.sendHookLines({ atcId: sessionID, event: 'SessionEnd', payload: {} });
+  await ctx.daemon.client.sendRequest('session.list');
+
+  const startedBeforeExit = ctx.turns.length;
+
+  terminal.emitExit({ exitCode: 0 });
 
   const run = await ctx.waitForTurn(0);
 
@@ -3585,22 +3686,59 @@ test("it starts a turn submitted to an ejected session only once its terminal ex
   });
 });
 
-test('it keeps an ejected session stopped before its terminal exits as killed, with no turn', async () => {
+test('it keeps an ejected session stopped before its terminal exits as killed, and ends its queued turns as stopped', async () => {
   const ctx = await setupTest().startStubTerminalDaemon();
 
-  ctx.terminal.holdExit();
+  const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
+    name: 'handoff',
+    resume: 'sess-123',
+    cols: 80,
+    rows: 24,
+  });
+
+  const sessionID = String(getRecord(spawned, 'session')['id']);
+  const [terminal] = ctx.harnesses;
+
+  invariant(terminal);
+
+  terminal.holdExit();
+
+  const empty = await ctx.daemon.client.sendRequest('events.read', {});
 
   await ctx.daemon.client.sendRequest('session.eject', {
-    session: ctx.sessionID,
+    session: sessionID,
     prompt: 'keep going',
   });
 
-  await ctx.daemon.client.sendRequest('session.kill', { session: ctx.sessionID, stopOnly: true });
+  await ctx.daemon.client.sendRequest('session.submit', { session: sessionID, text: 'then this' });
+  await ctx.daemon.client.sendRequest('session.kill', { session: sessionID, stopOnly: true });
 
   // The terminal outlasts both exit waits, so an eject the stop left running would fail the
   // handoff over the stop once the second wait ends.
+  ctx.clock.advance(4000);
+
   await waitFor(() => {
-    expect(ctx.terminal.hasExitWaiters()).toBeFalse();
+    expect(ctx.clock.collectPending()).toStrictEqual([4000]);
+  });
+
+  ctx.clock.advance(4000);
+
+  await waitFor(() => {
+    expect(terminal.hasExitWaiters()).toBeFalse();
+  });
+
+  await waitFor(async () => {
+    const read = await ctx.daemon.client.sendRequest('events.read', { cursor: empty['cursor'] });
+
+    const ended = getRecords(read, 'events')
+      .filter((event) => event['kind'] === 'turn.ended')
+      .map((event) => [event['turn'], getRecord(event, 'end')['reason']]);
+
+    expect(ended).toStrictEqual([
+      [1, 'stopped'],
+      [2, 'stopped'],
+    ]);
   });
 
   const listed = await ctx.daemon.client.sendRequest('session.list');

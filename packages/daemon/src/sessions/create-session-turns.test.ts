@@ -140,11 +140,44 @@ test('it starts no stored headless turn while an eject waits for its terminal to
 
   ctx.manager.yankHeadless(session.id);
 
-  runtime.cancelEject = () => {};
+  runtime.ejectedTerminalExit = Promise.withResolvers<'exited'>().promise;
 
   await ctx.turns.addTurn(session.id, 'keep going', null);
 
   expect(ctx.startTurn.mock.calls).toStrictEqual([]);
+});
+
+test('#runQueuedTurns starts the stored turns that an ejected terminal held back, in order', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+
+  ctx.manager.yankHeadless(session.id);
+
+  runtime.ejectedTerminalExit = Promise.withResolvers<'exited'>().promise;
+
+  await ctx.turns.addTurn(session.id, 'first', null);
+  await ctx.turns.addTurn(session.id, 'second', null);
+
+  runtime.ejectedTerminalExit = null;
+
+  ctx.turns.runQueuedTurns(session.id);
+
+  expect(ctx.startTurn.mock.calls.map(([, number, prompt]) => [number, prompt])).toStrictEqual([
+    [1, 'first'],
+    [2, 'second'],
+  ]);
 });
 
 test('it starts a reserved headless turn once it is stored, ahead of a turn queued behind it', async () => {

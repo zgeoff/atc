@@ -300,24 +300,7 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     manager,
     findRuntime,
     ejectExitWaitMs: opts.ejectExitWaitMs ?? 4000,
-    reserveTurn: (sessionID, prompt) => {
-      const reservation = turns.reserveTurn(sessionID, prompt);
-
-      return {
-        number: reservation.number,
-        write: () => {
-          manager.background.run(`turn event=unqueued session=${sessionID}`, () =>
-            reservation.write(null),
-          );
-        },
-      };
-    },
-    endQueuedTurn: (sessionID, number, end) => {
-      turns.endQueuedTurn(sessionID, number, end);
-    },
-    endOpenTurns: (sessionID, end) => {
-      turns.endOpenTurns(sessionID, end);
-    },
+    turns,
     scheduleResize: (sessionID) => {
       output.scheduleResize(sessionID);
     },

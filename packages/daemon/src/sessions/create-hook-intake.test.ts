@@ -2103,22 +2103,3 @@ test('it logs a turn answer the store refuses to record and leaves the message d
 
   expect(stored).toMatchObject({ status: 'delivered' });
 });
-
-test('it leaves a pending eject waiting when the session reports its end', async () => {
-  const ctx = await setupTest({ hooks: { SessionEnd: [{ kind: 'ended' }] } });
-  const session = await ctx.seed.session('one');
-
-  const cancelEject = mock(() => {});
-  const runtime = ctx.runtimes.get(session.id);
-
-  invariant(runtime);
-
-  runtime.cancelEject = cancelEject;
-
-  await ctx.hooks.applyHookEvent({ atcId: session.id, event: 'SessionEnd', payload: {} });
-
-  expect({ calls: cancelEject.mock.calls, pending: runtime.cancelEject }).toStrictEqual({
-    calls: [],
-    pending: cancelEject,
-  });
-});
