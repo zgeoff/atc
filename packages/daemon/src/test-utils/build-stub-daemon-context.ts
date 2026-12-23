@@ -20,6 +20,7 @@ export function buildStubDaemonContext(overrides: Partial<DaemonContext> = {}): 
     hasListedPrincipal: makeUnreached('hasListedPrincipal'),
     findSessionGrant: () => ({ target: 'local', targetIdentity: 'local-pty' }),
     findTargetIdentity: makeUnreached('findTargetIdentity'),
+    isInTargetSkillsRoots: makeUnreached('isInTargetSkillsRoots'),
     findHeldAtcAccess: () => null,
     collectSubtree: () => new Set(),
     canSeeSession: () => true,

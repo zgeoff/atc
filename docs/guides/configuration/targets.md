@@ -67,6 +67,30 @@ target change or you need to check what a headless launch requires.
    running daemon reads the new token on its next request to impd. If requests fail after rotation,
    check the file and the token's imp pattern.
 
+## Skills from clients
+
+A client that reaches the daemon under a grant, such as a service at the gateway, can name skill
+folders on the daemon's host when it starts a session on an imp target. atc refuses each folder you
+haven't listed for the target.
+
+1. Add the folders that hold the skills to the target. Use absolute paths or paths starting with
+   `~/`.
+
+   ```json
+   "skillsRoots": ["/srv/shared-skills"]
+   ```
+
+   Every client with a grant for the target can copy any skill below these folders into its session,
+   so list only folders that hold skills you'd share with all of them. If a folder holds a link to a
+   skill somewhere else, atc follows the link.
+
+2. Restart the daemon. Start a session from the client with a skill below one of the folders, such
+   as `/srv/shared-skills/review`. If atc answers `unauthorized`, compare the skill's path with the
+   list.
+
+You don't need `skillsRoots` for the skills in an [agent's `skills`](./agents.md), for your own
+sessions, or for a target on the daemon's machine.
+
 ## Clone trust
 
 1. Decide whether you trust the repository's configuration and helpers. When you trust a clone for

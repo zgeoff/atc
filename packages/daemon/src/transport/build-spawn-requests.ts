@@ -208,6 +208,9 @@ async function applySpawn(
       hasSkills: data.skills !== undefined && data.skills.length > 0,
       hasPullRequests: scope !== null && scope.pullRequests.length > 0,
       remote,
+      hasSkillsOutsideRoots: (data.skills ?? []).some(
+        (skill) => !ctx.isInTargetSkillsRoots(target, skill),
+      ),
       hasPathWorkspace: data.workspace?.kind === 'path',
     });
 

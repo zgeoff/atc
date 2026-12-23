@@ -15,6 +15,9 @@ export interface ExecutionTarget {
   // what a client shows for the target's place; absent when the config sets no label
   readonly label?: string;
 
+  // the folders whose skills a client's spawn may name when the target is remote
+  readonly skillsRoots?: readonly string[];
+
   // absent for a provider with no place rule, which has daemon scope
   readonly placeParts?: PlaceParts;
 
@@ -56,6 +59,7 @@ export function buildExecutionTargets(
       identity: buildTargetIdentity(config.provider, config.options, built.identityRule),
       ...(built.identityRule === undefined ? {} : { identityRule: built.identityRule }),
       ...(config.label === undefined ? {} : { label: config.label }),
+      ...(config.skillsRoots === undefined ? {} : { skillsRoots: config.skillsRoots }),
       ...(built.placeParts === undefined ? {} : { placeParts: built.placeParts }),
       provider: built.provider,
     };

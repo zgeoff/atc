@@ -230,13 +230,17 @@ test('it checks what the caller may spawn before it reads a skill folder', async
     {
       ...ctx.daemon,
       requireSkills,
+      isInTargetSkillsRoots: () => false,
       requireGrantedSpawn: (spawn) => {
-        throw new AtcError('unauthorized', `skills: ${spawn.hasSkills}`);
+        throw new AtcError('unauthorized', `skills outside: ${spawn.hasSkillsOutsideRoots}`);
       },
     },
   );
 
-  await expect(spawned).rejects.toMatchObject({ code: 'unauthorized', message: 'skills: true' });
+  await expect(spawned).rejects.toMatchObject({
+    code: 'unauthorized',
+    message: 'skills outside: true',
+  });
 
   expect(requireSkills).not.toHaveBeenCalled();
 });

@@ -2,10 +2,15 @@ import { expect, test } from 'bun:test';
 import { findHostPathSpawnRefusal } from './find-host-path-spawn-refusal';
 
 test.each([
-  { label: 'skills', hasSkills: true, hasPathWorkspace: false, message: /takes no skills/u },
+  {
+    label: 'a skill outside its skillsRoots',
+    hasSkillsOutsideRoots: true,
+    hasPathWorkspace: false,
+    message: /takes only skills inside that target's skillsRoots/u,
+  },
   {
     label: 'a path workspace',
-    hasSkills: false,
+    hasSkillsOutsideRoots: false,
     hasPathWorkspace: true,
     message: /takes no path workspace/u,
   },
@@ -13,7 +18,7 @@ test.each([
   expect(
     findHostPathSpawnRefusal({
       remote: true,
-      hasSkills: row.hasSkills,
+      hasSkillsOutsideRoots: row.hasSkillsOutsideRoots,
       hasPathWorkspace: row.hasPathWorkspace,
     }),
   ).toMatch(row.message);
@@ -21,15 +26,15 @@ test.each([
 
 test.each([
   {
-    label: 'a remote target that names no host path',
+    label: 'a remote target that names no other host path',
     remote: true,
-    hasSkills: false,
+    hasSkillsOutsideRoots: false,
     hasPathWorkspace: false,
   },
   {
     label: 'a target on the daemon machine that names both',
     remote: false,
-    hasSkills: true,
+    hasSkillsOutsideRoots: true,
     hasPathWorkspace: true,
   },
 ])('it allows a spawn on $label', (row) => {

@@ -547,7 +547,7 @@ test('it answers missing when the caller loses the session while the log is read
   );
 });
 
-test('it refuses a spawn on a remote target that names skills, as unauthorized', () => {
+test('it refuses a spawn on a remote target that names a skill outside its skillsRoots, as unauthorized', () => {
   const scoped = buildScopedContext(
     buildStubDaemonContext(),
     buildTargetAccessFromGrants([{ target: 'box', targetIdentity: 'test:box' }]),
@@ -562,6 +562,7 @@ test('it refuses a spawn on a remote target that names skills, as unauthorized',
       hasSkills: true,
       hasPullRequests: false,
       remote: true,
+      hasSkillsOutsideRoots: true,
       hasPathWorkspace: false,
     });
   }).toThrow(expect.objectContaining({ code: 'unauthorized' }));
@@ -582,6 +583,7 @@ test('it takes skills on a spawn on a target on the daemon machine', () => {
       hasSkills: true,
       hasPullRequests: false,
       remote: false,
+      hasSkillsOutsideRoots: true,
       hasPathWorkspace: false,
     });
   }).not.toThrow();

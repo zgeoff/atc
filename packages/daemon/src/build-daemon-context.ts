@@ -1,10 +1,13 @@
+import { normalizePluginDir } from '@atc/plugin-api';
 import { PROTOCOL_V } from '@atc/protocol/wire';
 import type { EventMsg } from '@atc/protocol/wire';
 import type { StateStore } from '@atc/store';
+import { resolveHomeDir } from '@atcx/contract/light';
 import type { Clock } from '@zgeoff/std';
 import { createBackgroundWork } from '@zgeoff/std';
 import { buildTargetAccess } from './auth/build-target-access';
 import { collectSessionSubtree } from './auth/collect-session-subtree';
+import { isInSkillsRoots } from './auth/is-in-skills-roots';
 import { isResumableByPrincipal } from './auth/is-resumable-by-principal';
 import { isSpawnedByPrincipal } from './auth/is-spawned-by-principal';
 import { isTreeInReach } from './auth/is-tree-in-reach';
@@ -89,6 +92,15 @@ export function buildDaemonContext(deps: DaemonContextDeps): DaemonContext {
         : { target: session.target, targetIdentity: session.targetIdentity };
     },
     findTargetIdentity: (target) => targets.find((x) => x.id === target)?.identity ?? null,
+    isInTargetSkillsRoots: (target, skill) => {
+      const home = opts.homeDir ?? resolveHomeDir();
+      const roots = targetsByID.get(target)?.skillsRoots ?? [];
+
+      return isInSkillsRoots(
+        normalizePluginDir(skill, home),
+        roots.map((root) => normalizePluginDir(root, home)),
+      );
+    },
     findHeldAtcAccess: (id) => {
       const session = manager.sessions.find((x) => x.id === id);
 

@@ -16,6 +16,7 @@ export const CONTEXT_MEMBER_SCOPES = {
   buildTargetAccess: 'daemon-wide',
   hasListedPrincipal: 'daemon-wide',
   findTargetIdentity: 'daemon-wide',
+  isInTargetSkillsRoots: 'daemon-wide',
   requireWorkspaceTarget: 'daemon-wide',
   buildDefaultWorkspaceDir: 'daemon-wide',
   requireAgentTarget: 'daemon-wide',

@@ -38,6 +38,7 @@ test('it passes a spawn that grants held scopes and resumes an agent session in 
       hasSkills: false,
       hasPullRequests: false,
       remote: true,
+      hasSkillsOutsideRoots: false,
       hasPathWorkspace: false,
     });
   }).not.toThrow();
@@ -145,6 +146,7 @@ test.each<{
       hasSkills: false,
       hasPullRequests: false,
       remote: true,
+      hasSkillsOutsideRoots: false,
       hasPathWorkspace: false,
     });
   }).toThrow(expect.objectContaining({ code: 'unauthorized' }));

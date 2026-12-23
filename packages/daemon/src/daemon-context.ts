@@ -201,6 +201,9 @@ export interface DaemonContext {
 
   readonly findTargetIdentity: (target: string) => string | null;
 
+  // Whether the target's `skillsRoots` hold the skill folder. Reads nothing on the daemon's host.
+  readonly isInTargetSkillsRoots: (target: string, skill: string) => boolean;
+
   readonly findHeldAtcAccess: (id: SessionID) => HeldAtcAccess | null;
 
   readonly collectSubtree: (id: SessionID) => ReadonlySet<SessionID>;

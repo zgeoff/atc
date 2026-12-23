@@ -333,6 +333,49 @@ test('it takes the label out of a target entry and keeps it off the options', ()
   });
 });
 
+test('it takes skillsRoots out of a target entry and keeps it off the options', () => {
+  expect(
+    collectTargets(
+      { box: { provider: 'remote-vm', url: 'https://vm.example.dev', skillsRoots: ['~/skills'] } },
+      'box',
+    ),
+  ).toStrictEqual({
+    targets: [
+      {
+        id: 'box',
+        provider: 'remote-vm',
+        skillsRoots: ['~/skills'],
+        options: { url: 'https://vm.example.dev' },
+      },
+    ],
+    defaultTarget: 'box',
+    errors: [],
+  });
+});
+
+test.each(['/srv/skills', [5], ['skills'], ['/srv/../etc'], [''], null])(
+  'it rejects the target skillsRoots %p',
+  (skillsRoots) => {
+    expect(
+      collectTargets(
+        { local: { provider: 'local-pty' }, box: { provider: 'remote-vm', skillsRoots } },
+        undefined,
+      ),
+    ).toStrictEqual({
+      targets: [{ id: 'local', provider: 'local-pty', options: {} }],
+      defaultTarget: 'local',
+      errors: [
+        {
+          scope: 'target',
+          target: 'box',
+          problem:
+            'target "box" must give skillsRoots as an array of absolute paths or paths that start with ~/, each without a .. segment or control characters',
+        },
+      ],
+    });
+  },
+);
+
 test.each(['', 5, null, {}])('it rejects the target label %p', (label) => {
   expect(
     collectTargets(

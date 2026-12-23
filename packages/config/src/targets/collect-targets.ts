@@ -1,4 +1,5 @@
 import { isRecord } from '@atc/core';
+import { findPluginDirProblem } from '@atc/plugin-api';
 import { formatJSONKind } from '../config-file/format-json-kind';
 import { collectSpritePrefixOverlaps } from './collect-sprite-prefix-overlaps';
 import { LOCAL_TARGET } from './local-target';
@@ -9,6 +10,10 @@ export interface TargetConfig {
 
   // what a client shows for the target's place; never reaches the provider's options
   readonly label?: string;
+
+  // the folders on the daemon's machine whose skills a client's spawn on a remote target may name;
+  // absent when the config sets none, which refuses every one
+  readonly skillsRoots?: readonly string[];
   readonly options: Readonly<Record<string, unknown>>;
 }
 
@@ -130,12 +135,37 @@ function collectTargetEntries(raw: unknown): TargetEntries {
       continue;
     }
 
-    const { provider: _, label: __, ...options } = entry;
+    const skillsRoots = entry['skillsRoots'];
 
-    targets.push({ id, provider, ...(label === undefined ? {} : { label }), options });
+    if (skillsRoots !== undefined && !isFolderList(skillsRoots)) {
+      errors.push({
+        scope: 'target',
+        target: id,
+        problem: `target ${JSON.stringify(id)} must give skillsRoots as an array of absolute paths or paths that start with ~/, each without a .. segment or control characters`,
+      });
+
+      continue;
+    }
+
+    const { provider: _, label: __, skillsRoots: ___, ...options } = entry;
+
+    targets.push({
+      id,
+      provider,
+      ...(label === undefined ? {} : { label }),
+      ...(skillsRoots === undefined ? {} : { skillsRoots }),
+      options,
+    });
   }
 
   return refuseOverlappingSpritePrefixes(targets, errors);
+}
+
+function isFolderList(value: unknown): value is readonly string[] {
+  return (
+    Array.isArray(value) &&
+    value.every((folder) => typeof folder === 'string' && findPluginDirProblem(folder) === null)
+  );
 }
 
 // Neither target of an overlapping pair stays: each one's sprites would use the connectors of the
