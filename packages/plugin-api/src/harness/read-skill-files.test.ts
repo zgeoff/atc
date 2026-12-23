@@ -6,8 +6,15 @@ import { readSkillFiles, readSkillFolderProblem } from './read-skill-files';
 
 function setupTest() {
   const temporaryDirectory = createTempDir('atc-read-skill-files-');
+  const warnings: string[] = [];
 
-  return { directory: temporaryDirectory.path };
+  return {
+    directory: temporaryDirectory.path,
+    warnings,
+    warn: (line: string) => {
+      warnings.push(line);
+    },
+  };
 }
 
 test("it copies each skill folder's files under atc-skills/skills, keeping a script executable", () => {
@@ -94,7 +101,7 @@ test('it copies a skill whose own folder is a link to it', () => {
   });
 });
 
-test('it copies every skill of a folder whose path ends in /*, and leaves out what it cannot copy', () => {
+test('it copies every skill of a folder whose path ends in /*, and warns once of what it cannot copy', () => {
   const ctx = setupTest();
   const shared = join(ctx.directory, 'shared');
 
@@ -110,10 +117,18 @@ test('it copies every skill of a folder whose path ends in /*, and leaves out wh
   writeFileSync(join(shared, 'README.md'), 'The shared skills.\n');
   symlinkSync(shared, join(ctx.directory, 'current'));
 
-  expect(readSkillFiles([join(ctx.directory, 'current', '*')])).toStrictEqual({
+  expect(readSkillFiles([join(ctx.directory, 'current', '*')], ctx.warn)).toStrictEqual({
     'atc-skills/skills/changelog/SKILL.md': Buffer.from('Write the changelog.\n'),
     'atc-skills/skills/release-notes/SKILL.md': Buffer.from('Write the release-notes.\n'),
   });
+
+  expect(ctx.warnings).toStrictEqual([
+    [
+      `atc skills '${join(ctx.directory, 'current', '*')}' left out: '${join(shared, 'leaky')}' (skill folder '${join(shared, 'leaky')}' links notes.md to a path outside the skill folder)`,
+      `'${join(shared, 'long')}' (archive path does not fit a ustar header: atc-skills/skills/long/${'n'.repeat(101)})`,
+      `'${join(shared, 'no-skill')}' (skill folder '${join(shared, 'no-skill')}' holds no SKILL.md)`,
+    ].join('; '),
+  ]);
 });
 
 test('it copies the skills of the folder that a link before /* now points at', () => {
@@ -133,10 +148,24 @@ test('it copies the skills of the folder that a link before /* now points at', (
   });
 });
 
-test('it copies nothing for a path that ends in /* whose folder is missing', () => {
+test('it copies nothing for a path that ends in /* whose folder is missing, and warns with the path', () => {
   const ctx = setupTest();
 
-  expect(readSkillFiles([join(ctx.directory, 'absent', '*')])).toStrictEqual({});
+  expect(readSkillFiles([join(ctx.directory, 'absent', '*')], ctx.warn)).toStrictEqual({});
+
+  expect(ctx.warnings).toStrictEqual([
+    expect.stringMatching(/^atc skills '.*\/absent\/\*' left out: .*ENOENT/u),
+  ]);
+});
+
+test('it warns of a folder before /* that holds no skill folder', () => {
+  const ctx = setupTest();
+
+  expect(readSkillFiles([join(ctx.directory, '*')], ctx.warn)).toStrictEqual({});
+
+  expect(ctx.warnings).toStrictEqual([
+    `atc skills '${join(ctx.directory, '*')}' left out: '${ctx.directory}' holds no skill folder`,
+  ]);
 });
 
 test('#readSkillFolderProblem finds none in a path that ends in /*, even when its folder is missing', () => {

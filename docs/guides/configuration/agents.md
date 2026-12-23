@@ -43,8 +43,8 @@ Use `env` for variables specific to an entry. See
 a skill, add its folder to `skills`. Use absolute paths or paths starting with `~/` on the daemon's
 machine. Include a `SKILL.md` in each folder. To load every skill in a folder, end its path with
 `/*`, as in `~/skills/*`. atc reads that folder at each launch and leaves out each skill it can't
-copy. A headless or remote session keeps a skill you removed from the folder until you start a new
-session.
+copy, with a warning in the daemon's log that names the path and the reason. A headless or remote
+session keeps a skill you removed from the folder until you start a new session.
 
 ### Set the permission mode
 

@@ -8,10 +8,13 @@ import type { GuestFile } from '../agent-adapter';
 // Copies each skill folder on the daemon's machine, keyed by its path in the session's folder.
 // A later skill with the same folder name replaces an earlier one, so a spawn's skill wins over
 // the agent's.
-export function readSkillFiles(skills: readonly string[]): Record<string, GuestFile> {
+export function readSkillFiles(
+  skills: readonly string[],
+  warn: (line: string) => void = writeStderrLine,
+): Record<string, GuestFile> {
   const files: Record<string, GuestFile> = {};
 
-  for (const copy of skills.flatMap((skill) => readSkillCopies(skill))) {
+  for (const copy of skills.flatMap((skill) => readSkillCopies(skill, warn))) {
     for (const key of Object.keys(files).filter((path) => path.startsWith(`${copy.prefix}/`))) {
       delete files[key];
     }
@@ -22,31 +25,60 @@ export function readSkillFiles(skills: readonly string[]): Record<string, GuestF
   return files;
 }
 
+// The daemon's stderr is its log.
+function writeStderrLine(line: string): void {
+  console.error(line);
+}
+
 interface SkillCopy {
   readonly prefix: string;
   readonly files: Record<string, GuestFile>;
 }
 
 // The end of a path that names every skill in the folder before it. Such a path never refuses a
-// launch: it gives each skill that can be copied, and none when the folder is missing.
+// launch: it gives each skill that can be copied, and one warning names what it left out and why.
 const EVERY_SKILL = '/*';
 
-function readSkillCopies(skill: string): SkillCopy[] {
+function readSkillCopies(skill: string, warn: (line: string) => void): SkillCopy[] {
   if (!skill.endsWith(EVERY_SKILL)) {
     return [readSkillCopy(skill)];
   }
+
+  const copies: SkillCopy[] = [];
+  const problems: string[] = [];
 
   try {
     // The real path, so a link that moves during the read never mixes the skills of two folders.
     const folder = realpathSync(skill.slice(0, -1));
 
-    return readdirSync(folder)
+    const paths = readdirSync(folder)
       .filter((name) => !name.startsWith('.'))
       .toSorted()
-      .flatMap((name) => readUsableSkill(join(folder, name)));
-  } catch {
-    return [];
+      .map((name) => join(folder, name))
+      .filter((path) => readStats(path)?.isFile() !== true);
+
+    for (const path of paths) {
+      const copy = readUsableSkill(path);
+
+      if (typeof copy === 'string') {
+        problems.push(copy);
+      } else {
+        copies.push(copy);
+      }
+    }
+
+    if (paths.length === 0) {
+      problems.push(`'${folder}' holds no skill folder`);
+    }
+  } catch (error) {
+    problems.push(String(error));
   }
+
+  if (problems.length > 0) {
+    warn(`atc skills '${skill}' left out: ${problems.join('; ')}`);
+  }
+
+  return copies;
 }
 
 // The folder, inside a session's own folder, that holds a copy of each of the session's skills
@@ -149,15 +181,16 @@ function isInsideRoot(path: string, root: string): boolean {
   return path === root || path.startsWith(`${root}${sep}`);
 }
 
-function readUsableSkill(skill: string): SkillCopy[] {
+// The skill's copy, or why it has none.
+function readUsableSkill(skill: string): SkillCopy | string {
   try {
     const copy = readSkillCopy(skill);
 
     // A guest takes its files as an archive, and one path too long for that would refuse them all.
     buildTarArchive(Object.keys(copy.files).map((path) => ({ path, content: '' })));
 
-    return [copy];
-  } catch {
-    return [];
+    return copy;
+  } catch (error) {
+    return `'${skill}' (${error instanceof Error ? error.message : String(error)})`;
   }
 }
