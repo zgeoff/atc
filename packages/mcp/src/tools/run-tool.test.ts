@@ -1022,7 +1022,44 @@ test('it returns a terminal spawn as the session alone when the daemon answers i
   expect(result.structured).toStrictEqual(descriptor);
 });
 
-test('it spawns a headless session whose first turn ends with the structured output atc_session_get returns', async () => {
+test('it spawns a headless session as turn 1 and hands the agent its prompt and outputSchema', async () => {
+  const ctx = await setupTest();
+
+  const spawned = await runTool(
+    createTestFleetClient(ctx.caller),
+    'atc_session_spawn',
+    {
+      cwd: ctx.directory,
+      prompt: 'What is two plus two?',
+      mode: 'headless',
+      outputSchema: {
+        type: 'object',
+        properties: { answer: { type: 'number' } },
+        required: ['answer'],
+      },
+    },
+    { callerSessionID: null },
+  );
+
+  const run = await ctx.headless.waitForTurn(0);
+
+  expect({
+    turn: spawned.structured?.['turn'],
+    request: { prompt: run.request.prompt, outputSchema: run.request.outputSchema },
+  }).toStrictEqual({
+    turn: 1,
+    request: {
+      prompt: 'What is two plus two?',
+      outputSchema: {
+        type: 'object',
+        properties: { answer: { type: 'number' } },
+        required: ['answer'],
+      },
+    },
+  });
+});
+
+test("it returns the structured output of a headless session's ended first turn from atc_session_get", async () => {
   const ctx = await setupTest();
 
   const client = createTestFleetClient(ctx.caller);
@@ -1062,25 +1099,10 @@ test('it spawns a headless session whose first turn ends with the structured out
     return read;
   });
 
-  expect({
-    turn: spawned.structured?.['turn'],
-    request: { prompt: run.request.prompt, outputSchema: run.request.outputSchema },
-    read: got.structured?.['turn'],
-  }).toStrictEqual({
-    turn: 1,
-    request: {
-      prompt: 'What is two plus two?',
-      outputSchema: {
-        type: 'object',
-        properties: { answer: { type: 'number' } },
-        required: ['answer'],
-      },
-    },
-    read: {
-      number: 1,
-      state: 'ended',
-      end: expect.objectContaining({ kind: 'result', output: { answer: 4 } }),
-    },
+  expect(got.structured?.['turn']).toStrictEqual({
+    number: 1,
+    state: 'ended',
+    end: expect.objectContaining({ kind: 'result', output: { answer: 4 } }),
   });
 });
 

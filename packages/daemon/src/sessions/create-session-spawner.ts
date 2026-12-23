@@ -331,6 +331,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
       callbacks.background.run('fleet-write event=failed', () => fleet.tryWriteFleet(session.id));
       fleet.writeStatus();
       callbacks.onEvent('added', session);
+      spawn.listed?.(session);
 
       if (session.pty !== null) {
         callbacks.onBoot(session, spawn.cols, spawn.rows);
@@ -360,9 +361,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
     const answer = spawn.answer;
 
     if (answer !== null) {
-      await steps.run('answer', () => {
-        answer(session);
-      });
+      await steps.run('answer', () => answer(session));
     }
 
     harnesses.startingSpawns.delete(id);
@@ -522,6 +521,7 @@ export function createSessionSpawner(deps: SessionSpawnerDeps): SessionSpawner {
             parentTrustedRoot,
             timer,
             answer: options.answer ?? null,
+            listed: options.listed ?? null,
             mode,
             outputSchema: options.outputSchema ?? null,
           }),

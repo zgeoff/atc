@@ -438,7 +438,39 @@ test('it spawns a headless session for a gateway client, which follows its turn 
   });
 });
 
-test("it spawns a headless session through the gateway's MCP route and reads its structured output", async () => {
+test("it spawns a headless session as turn 1 through the gateway's MCP route and hands the agent its outputSchema", async () => {
+  const ctx = await setupTest();
+
+  const spawned = await sendMCPRequest(ctx.url, ctx.staticToken, 'tools/call', {
+    name: 'atc_session_spawn',
+    arguments: {
+      cwd: ctx.directory,
+      prompt: 'What is two plus two?',
+      mode: 'headless',
+      outputSchema: {
+        type: 'object',
+        properties: { answer: { type: 'number' } },
+        required: ['answer'],
+      },
+    },
+  });
+
+  const run = await ctx.headless.waitForTurn(0);
+
+  expect({
+    turn: getRecord(spawned, 'structuredContent')['turn'],
+    outputSchema: run.request.outputSchema,
+  }).toStrictEqual({
+    turn: 1,
+    outputSchema: {
+      type: 'object',
+      properties: { answer: { type: 'number' } },
+      required: ['answer'],
+    },
+  });
+});
+
+test("it reads the structured output of a headless session's ended first turn through the gateway's MCP route", async () => {
   const ctx = await setupTest();
 
   const spawned = await sendMCPRequest(ctx.url, ctx.staticToken, 'tools/call', {
@@ -477,22 +509,10 @@ test("it spawns a headless session through the gateway's MCP route and reads its
     return read;
   });
 
-  expect({
-    turn: getRecord(spawned, 'structuredContent')['turn'],
-    outputSchema: run.request.outputSchema,
-    read: getRecord(got, 'structuredContent')['turn'],
-  }).toStrictEqual({
-    turn: 1,
-    outputSchema: {
-      type: 'object',
-      properties: { answer: { type: 'number' } },
-      required: ['answer'],
-    },
-    read: {
-      number: 1,
-      state: 'ended',
-      end: expect.objectContaining({ kind: 'result', output: { answer: 4 } }),
-    },
+  expect(getRecord(got, 'structuredContent')['turn']).toStrictEqual({
+    number: 1,
+    state: 'ended',
+    end: expect.objectContaining({ kind: 'result', output: { answer: 4 } }),
   });
 });
 

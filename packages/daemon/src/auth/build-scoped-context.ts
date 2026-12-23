@@ -8,6 +8,7 @@ import { buildGrantFromFleetEntry } from './build-grant-from-fleet-entry';
 import type { TargetAccess, TargetGrant } from './build-target-access-from-grants';
 import { buildTargetForbiddenError } from './build-target-forbidden-error';
 import { CONTEXT_MEMBER_SCOPES } from './context-member-scopes';
+import { findHostPathSpawnRefusal } from './find-host-path-spawn-refusal';
 
 type ContextMemberScopes = typeof CONTEXT_MEMBER_SCOPES;
 
@@ -75,7 +76,13 @@ export function buildScopedContext(
   const narrowed: Pick<DaemonContext, NarrowedMember> = {
     // A principal's token scopes live in the MCP server that vouches for it,
     // which refuses a scope the token lacks before the request leaves it.
-    requireGrantedSpawn: () => {},
+    requireGrantedSpawn: (spawn) => {
+      const refusal = findHostPathSpawnRefusal(spawn);
+
+      if (refusal !== null) {
+        throw new AtcError('unauthorized', refusal);
+      }
+    },
     isSessionVisible: canSee,
     collectSessions: () => ctx.collectSessions().filter((session) => canSee(session.id)),
     collectAgents: () => {

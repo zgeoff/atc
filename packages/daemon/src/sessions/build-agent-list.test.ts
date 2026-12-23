@@ -879,3 +879,36 @@ test('it lists outputSchema as available for an agent with headless turns', () =
     available: true,
   });
 });
+
+test('it lists outputSchema as unavailable for an agent with headless turns whose only target runs none', () => {
+  const adapter = buildMockAgentAdapter({
+    id: 'claude',
+    profile: buildMockAgentProfile({ label: 'Claude', kind: 'claude', bin: 'claude' }),
+    headless: {
+      planTurn: () => ({ bin: 'claude', args: [], env: {}, stdin: '', files: {} }),
+      createTurnReader: () => ({ readLine: () => [], readExit: () => null }),
+    },
+  });
+
+  const [listed] = buildAgentList([adapter], () => true, [
+    { id: 'local', remote: false, headless: false, credentials: { kind: 'none' as const } },
+  ]);
+
+  expect({
+    spawn: listed?.capabilities.spawn,
+    headless: listed?.capabilities.headless,
+    outputSchema: listed?.spawnOptions.outputSchema,
+  }).toStrictEqual({
+    spawn: true,
+    headless: false,
+    outputSchema: {
+      supported: true,
+      values: null,
+      examples: [],
+      default: null,
+      backendEffect: 'applied',
+      note: expect.any(String),
+      available: false,
+    },
+  });
+});

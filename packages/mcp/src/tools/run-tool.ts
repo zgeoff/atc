@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { isRecord } from '@atc/core';
 import type { FleetClient } from '@atc/fleet-api';
 import { AtcError } from '@atcx/contract/light';
+import { toExactOptional } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { findCodedError } from '../errors/find-coded-error';
 import { parseIdempotencyKey } from './parse-idempotency-key';
@@ -41,29 +42,27 @@ export function runTool(
       const nested = args['detached'] !== true && ctx.callerSessionID !== null;
       const key = parseIdempotencyKey(args['idempotencyKey']);
 
-      const params = {
+      const params = toExactOptional({
         ...pickDaemon(client, args),
-        ...(args['cwd'] === undefined ? {} : { cwd: args['cwd'] }),
-        ...(typeof args['name'] === 'string' ? { name: args['name'] } : {}),
-        ...(typeof args['prompt'] === 'string' ? { prompt: args['prompt'] } : {}),
-        ...(rawAgent === undefined ? {} : { agent: rawAgent }),
-        ...(args['model'] === undefined ? {} : { model: args['model'] }),
-        ...(args['effort'] === undefined ? {} : { effort: args['effort'] }),
-        ...(args['pluginDirs'] === undefined ? {} : { pluginDirs: args['pluginDirs'] }),
+        cwd: args['cwd'],
+        name: typeof args['name'] === 'string' ? args['name'] : undefined,
+        prompt: typeof args['prompt'] === 'string' ? args['prompt'] : undefined,
+        agent: rawAgent,
+        model: args['model'],
+        effort: args['effort'],
+        pluginDirs: args['pluginDirs'],
         idempotencyKey: key ?? randomUUID(),
-        ...(args['target'] === undefined ? {} : { target: args['target'] }),
-        ...(args['workspace'] === undefined ? {} : { workspace: args['workspace'] }),
-        ...(args['trustClonedWorkspace'] === undefined
-          ? {}
-          : { trustClonedWorkspace: args['trustClonedWorkspace'] }),
-        ...(args['scope'] === undefined ? {} : { scope: args['scope'] }),
-        ...(args['atcAccess'] === undefined ? {} : { atcAccess: args['atcAccess'] }),
-        ...(args['mode'] === undefined ? {} : { mode: args['mode'] }),
-        ...(args['outputSchema'] === undefined ? {} : { outputSchema: args['outputSchema'] }),
-        ...(args['tools'] === undefined ? {} : { tools: args['tools'] }),
-        ...(args['skills'] === undefined ? {} : { skills: args['skills'] }),
-        ...(args['permissionMode'] === undefined ? {} : { permissionMode: args['permissionMode'] }),
-      };
+        target: args['target'],
+        workspace: args['workspace'],
+        trustClonedWorkspace: args['trustClonedWorkspace'],
+        scope: args['scope'],
+        atcAccess: args['atcAccess'],
+        mode: args['mode'],
+        outputSchema: args['outputSchema'],
+        tools: args['tools'],
+        skills: args['skills'],
+        permissionMode: args['permissionMode'],
+      });
 
       const ok =
         nested && ctx.callerSessionID !== null

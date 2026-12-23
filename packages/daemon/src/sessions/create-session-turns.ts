@@ -28,7 +28,20 @@ interface SessionTurnsDeps {
   ) => void;
 }
 
+// A turn that holds its number and its queue place, and that no later turn runs ahead of, until it
+// is stored.
+export interface TurnReservation {
+  readonly number: number;
+
+  // Stores the turn and answers its number; when the write fails, it throws and frees the queue
+  // place.
+  readonly write: (effectRef: string | null) => Promise<number>;
+}
+
 export interface SessionTurns {
+  // Numbers the turn and queues it at once, before any await.
+  readonly reserveTurn: (sessionID: SessionID, prompt: string) => TurnReservation;
+
   // Numbers the turn and queues it, and answers its number once the store holds it. A headless
   // session runs its queue in order; a terminal's next prompt takes the oldest queued turn.
   readonly addTurn: (
@@ -171,11 +184,7 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
     }
   };
 
-  const addTurn = async (
-    sessionID: SessionID,
-    prompt: string,
-    effectRef: string | null,
-  ): Promise<number> => {
+  const reserveTurn = (sessionID: SessionID, prompt: string): TurnReservation => {
     const session = manager.sessions.find((x) => x.id === sessionID);
     const runtime = findRuntime(sessionID);
 
@@ -192,38 +201,55 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
 
     runtime.queuedTurns.push(queued);
 
-    try {
-      await store.addTurn(sessionID, {
-        number,
-        prompt,
-        ...(effectRef === null ? {} : { effectRef }),
-      });
-    } catch (error) {
-      const index = runtime.queuedTurns.indexOf(queued);
+    return {
+      number,
+      write: async (effectRef) => {
+        try {
+          await store.addTurn(sessionID, {
+            number,
+            prompt,
+            ...(effectRef === null ? {} : { effectRef }),
+          });
+        } catch (error) {
+          const index = runtime.queuedTurns.indexOf(queued);
 
-      if (index !== -1) {
-        runtime.queuedTurns.splice(index, 1);
-      }
+          if (index !== -1) {
+            runtime.queuedTurns.splice(index, 1);
+          }
 
-      // A turn that ended while this write ran left its host awake for the queued entry.
-      ignoreRejection(
-        manager.sleepHeadlessHost(session),
-        'sleepHeadlessHost logs a host that does not go to sleep',
-      );
+          // A turn that ended while this write ran left its host awake for the queued entry.
+          ignoreRejection(
+            manager.sleepHeadlessHost(session),
+            'sleepHeadlessHost logs a host that does not go to sleep',
+          );
 
-      throw error;
-    }
+          throw error;
+        }
 
-    queued.isStored = true;
+        queued.isStored = true;
 
-    if (session.mode === 'headless') {
-      tryRunNextTurn(sessionID);
-    }
+        if (session.mode === 'headless') {
+          tryRunNextTurn(sessionID);
+        }
+
+        return number;
+      },
+    };
+  };
+
+  // Async, so a session with no runtime rejects as a write failure does.
+  const addTurn = async (
+    sessionID: SessionID,
+    prompt: string,
+    effectRef: string | null,
+  ): Promise<number> => {
+    const number = await reserveTurn(sessionID, prompt).write(effectRef);
 
     return number;
   };
 
   return {
+    reserveTurn,
     addTurn,
 
     queueTurn: (sessionID, prompt) => {

@@ -1,5 +1,5 @@
 import { Database } from 'bun:sqlite';
-import { expect, mock, test } from 'bun:test';
+import { expect, mock, spyOn, test } from 'bun:test';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createGitFixture } from '@atc/core/test-utils/create-git-fixture';
@@ -117,6 +117,7 @@ async function setupTest(config: SetupTestConfig) {
     lines: recorder.lines,
     runtimes,
     startTurn,
+    turns,
     spawns,
   };
 }
@@ -216,6 +217,106 @@ test('it spawns a headless session with no terminal and starts its prompt as tur
     'review the diff',
     expect.any(Function),
   );
+});
+
+test('it removes a headless session whose first turn the store cannot save, and refuses its spawn', async () => {
+  const provider = buildStubMemoryProvider({
+    kind: 'local-pty',
+    startProcess: buildStubHeadlessTurns().startProcess,
+  });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+    defaultTarget: 'local',
+  });
+
+  spyOn(ctx.store, 'addTurn').mockRejectedValue(new Error('the disk is full'));
+
+  const spawned = ctx.spawns.spawnSession(
+    () => ({
+      cwd: ctx.directory,
+      name: 'reviewer',
+      prompt: 'review the diff',
+      cols: 100,
+      rows: 30,
+      resume: false,
+      namedBy: 'user',
+      agent: 'codex',
+      parent: null,
+      spawner: null,
+      atcAccess: null,
+      overrides: {},
+      target: 'local',
+      workspace: null,
+      scope: null,
+      autoDir: false,
+      mode: 'headless',
+      outputSchema: null,
+    }),
+    null,
+    null,
+  );
+
+  await expect(spawned).rejects.toThrow('the disk is full');
+
+  expect({ sessions: ctx.manager.sessions, started: ctx.startTurn.mock.calls }).toStrictEqual({
+    sessions: [],
+    started: [],
+  });
+});
+
+test("it gives a headless spawn's prompt turn 1 when another prompt arrives while the spawn finishes", async () => {
+  const provider = buildStubMemoryProvider({
+    kind: 'local-pty',
+    startProcess: buildStubHeadlessTurns().startProcess,
+  });
+
+  const ctx = await setupTest({
+    targets: [buildMockExecutionTarget({ id: 'local', identity: 'local-pty:test', provider })],
+    defaultTarget: 'local',
+  });
+
+  const findAdapter = ctx.manager.findSessionAdapter.bind(ctx.manager);
+  const later: Promise<number>[] = [];
+
+  // The spawn's answer reads the session's adapter after the session is listed, so a prompt sent
+  // here arrives while the spawn finishes.
+  spyOn(ctx.manager, 'findSessionAdapter').mockImplementationOnce((session) => {
+    later.push(ctx.turns.addTurn(session.id, 'run the tests', null));
+
+    return findAdapter(session);
+  });
+
+  const answer = await ctx.spawns.spawnSession(
+    () => ({
+      cwd: ctx.directory,
+      name: 'reviewer',
+      prompt: 'review the diff',
+      cols: 100,
+      rows: 30,
+      resume: false,
+      namedBy: 'user',
+      agent: 'codex',
+      parent: null,
+      spawner: null,
+      atcAccess: null,
+      overrides: {},
+      target: 'local',
+      workspace: null,
+      scope: null,
+      autoDir: false,
+      mode: 'headless',
+      outputSchema: null,
+    }),
+    null,
+    null,
+  );
+
+  expect({
+    spawned: answer.turn,
+    later: await Promise.all(later),
+    first: ctx.startTurn.mock.calls[0]?.slice(1, 3),
+  }).toStrictEqual({ spawned: 1, later: [2], first: [1, 'review the diff'] });
 });
 
 test('it refuses a headless spawn of an agent with no headless capability', async () => {

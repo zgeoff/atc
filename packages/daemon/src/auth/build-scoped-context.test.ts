@@ -261,6 +261,72 @@ test('it lists an agent as not headless when the access holds only its targets t
   });
 });
 
+test('it lists an agent as headless when the access holds one of its targets that runs headless turns', () => {
+  const ctx = buildStubDaemonContext({
+    findTargetIdentity: (target) => `test:${target}`,
+    collectAgents: () =>
+      buildMockAgentList({
+        agents: [
+          buildMockAgentEntry({
+            spawnTargets: ['terminal', 'box'],
+            capabilities: {
+              spawn: true,
+              headless: true,
+              readTranscript: true,
+              message: true,
+              attach: true,
+              screen: true,
+              input: true,
+            },
+          }),
+        ],
+        targets: [
+          buildMockTargetEntry({
+            id: 'terminal',
+            capabilities: {
+              spawn: true,
+              attach: true,
+              input: true,
+              resize: true,
+              kill: true,
+              transfer: true,
+              run: true,
+              headless: false,
+              suspend: false,
+              destroy: false,
+              relay: false,
+            },
+          }),
+          buildMockTargetEntry({ id: 'box' }),
+        ],
+      }),
+  });
+
+  const scoped = buildScopedContext(
+    ctx,
+    buildTargetAccessFromGrants([{ target: 'box', targetIdentity: 'test:box' }]),
+    'principal-a',
+  );
+
+  const [agent] = scoped.collectAgents().agents;
+
+  expect({
+    capabilities: agent?.capabilities,
+    outputSchema: agent?.spawnOptions.outputSchema.available,
+  }).toStrictEqual({
+    capabilities: {
+      spawn: true,
+      headless: true,
+      readTranscript: true,
+      message: true,
+      attach: true,
+      screen: true,
+      input: true,
+    },
+    outputSchema: true,
+  });
+});
+
 test('it lists an agent as spawnable without plugin folders when the access holds only a remote target', () => {
   const ctx = buildStubDaemonContext({
     findTargetIdentity: (target) => `test:${target}`,
@@ -479,4 +545,44 @@ test('it answers missing when the caller loses the session while the log is read
   await expect(scoped.loadFullTranscript(toSessionID('s-1'), null, null, 50)).resolves.toBe(
     'missing',
   );
+});
+
+test('it refuses a spawn on a remote target that names skills, as unauthorized', () => {
+  const scoped = buildScopedContext(
+    buildStubDaemonContext(),
+    buildTargetAccessFromGrants([{ target: 'box', targetIdentity: 'test:box' }]),
+    'principal-a',
+  );
+
+  expect(() => {
+    scoped.requireGrantedSpawn({
+      atcAccess: [],
+      resume: false,
+      hasWorkspace: false,
+      hasSkills: true,
+      hasPullRequests: false,
+      remote: true,
+      hasPathWorkspace: false,
+    });
+  }).toThrow(expect.objectContaining({ code: 'unauthorized' }));
+});
+
+test('it takes skills on a spawn on a target on the daemon machine', () => {
+  const scoped = buildScopedContext(
+    buildStubDaemonContext(),
+    buildTargetAccessFromGrants([{ target: 'local', targetIdentity: 'test:local' }]),
+    'principal-a',
+  );
+
+  expect(() => {
+    scoped.requireGrantedSpawn({
+      atcAccess: [],
+      resume: false,
+      hasWorkspace: false,
+      hasSkills: true,
+      hasPullRequests: false,
+      remote: false,
+      hasPathWorkspace: false,
+    });
+  }).not.toThrow();
 });
