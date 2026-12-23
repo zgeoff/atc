@@ -5,7 +5,7 @@ import { buildPagedFleetCaller } from '@atc/fleet-api/test-utils/build-paged-fle
 import { buildStubFleetCaller } from '@atc/fleet-api/test-utils/build-stub-fleet-caller';
 import { FLEET_CONTRACT, GRANT_SCOPES } from '@atcx/contract';
 import type { GrantScope } from '@atcx/contract';
-import { AtcError, CONTRACT_MAJOR } from '@atcx/contract/light';
+import { AtcError, CONTRACT_MAJOR, CONTRACT_VERSION } from '@atcx/contract/light';
 import { parseServiceTokenFile } from '@zgeoff/mcp-auth';
 import type { SecurityEvent } from '@zgeoff/mcp-auth';
 import { createTestDatabase } from '@zgeoff/mcp-auth/testing';
@@ -259,6 +259,31 @@ test('it accepts an allowed origin', async () => {
   );
 
   expect(response.status).toBe(200);
+});
+
+test('it answers protocol_mismatch to a client on another major that calls a procedure the gateway lacks', async () => {
+  const ctx = setupTest();
+  const route = ctx.createRoute({ caller: buildStubFleetCaller() });
+
+  const response = await route(
+    buildRPCRequest('dirs/retired', {}, 'good', {
+      headers: { 'x-atc-major': String(CONTRACT_MAJOR - 1) },
+    }),
+  );
+
+  const body: unknown = await response.json();
+
+  expect([response.status, body]).toStrictEqual([
+    500,
+    {
+      json: {
+        defined: true,
+        code: 'protocol_mismatch',
+        message: `this gateway speaks contract major ${CONTRACT_MAJOR}; call it with a client that speaks it, such as @atcx/client ${CONTRACT_VERSION}, which sends the number as x-atc-major`,
+        data: { gatewayMajor: CONTRACT_MAJOR },
+      },
+    },
+  ]);
 });
 
 test.each([

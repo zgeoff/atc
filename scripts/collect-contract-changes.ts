@@ -187,7 +187,7 @@ function compareValues(
     return;
   }
 
-  for (const key of ['pattern', 'format']) {
+  for (const key of ['pattern', 'format', 'multipleOf']) {
     if (before[key] !== after[key] && after[key] !== undefined) {
       addBreaking(walk, path, `the ${key} changed or narrowed`);
     }

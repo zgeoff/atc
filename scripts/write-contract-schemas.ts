@@ -122,8 +122,34 @@ function getExport(module: unknown, name: string): unknown {
 
 function toJSONSchema(schema: unknown, io: 'input' | 'output'): unknown {
   if (!(schema instanceof z.ZodType)) {
-    return null;
+    const item = findStreamItemSchema(schema);
+
+    return item === null ? null : toJSONSchema(item, io);
   }
 
   return z.toJSONSchema(schema, { io, unrepresentable: 'any' });
+}
+
+// oRPC keeps the item schema of a stream under a symbol: oRPC 2 names the item `yieldSchema`, and
+// oRPC 1 names it `yields`.
+function findStreamItemSchema(schema: unknown): unknown {
+  const standard: unknown = isObject(schema) ? Reflect.get(schema, '~standard') : null;
+
+  if (!isObject(standard)) {
+    return null;
+  }
+
+  for (const key of Object.getOwnPropertySymbols(standard)) {
+    const details: unknown = Reflect.get(standard, key);
+
+    if (isObject(details)) {
+      return Reflect.get(details, 'yieldSchema') ?? Reflect.get(details, 'yields') ?? null;
+    }
+  }
+
+  return null;
+}
+
+function isObject(value: unknown): value is object {
+  return typeof value === 'object' && value !== null;
 }

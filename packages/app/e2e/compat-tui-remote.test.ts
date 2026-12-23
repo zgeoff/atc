@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { startStubLegacyDaemon } from '@atc/protocol/test-utils/start-stub-legacy-daemon';
 import { PROTOCOL_V } from '@atc/protocol/wire';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import invariant from 'tiny-invariant';
 import { startTUIHarness } from '../src/test-utils/start-tui-harness';
 
 function setupTest() {
@@ -20,10 +21,7 @@ test('it exits with both builds and versions when the remote daemon speaks anoth
     { protocol: PROTOCOL_V + 1 },
   );
 
-  if (legacy.port === null) {
-    throw new Error('the stub daemon bound no TCP port');
-  }
-
+  invariant(legacy.port !== null, 'the stub daemon bound no TCP port');
   writeFileSync(ctx.tokenFile, `${'a'.repeat(32)}\n`);
 
   ctx.tui.writeConfig({

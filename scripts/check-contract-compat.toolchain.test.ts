@@ -49,14 +49,17 @@ async function setupTest() {
 
   await writeORPCPin(installed['@orpc/contract']);
 
-  await Bun.write(
-    join(directory, 'packages/contract/package.json'),
-    JSON.stringify({
-      version: '1.0.0',
-      exports: { '.': './src/index.ts' },
-      dependencies: { '@orpc/contract': 'catalog:', zod: 'catalog:' },
-    }),
-  );
+  const writeVersion = (version: string) =>
+    Bun.write(
+      join(directory, 'packages/contract/package.json'),
+      JSON.stringify({
+        version,
+        exports: { '.': './src/index.ts' },
+        dependencies: { '@orpc/contract': 'catalog:', zod: 'catalog:' },
+      }),
+    );
+
+  await writeVersion('1.0.0');
 
   const writeContractMajor = (major: number) =>
     Bun.write(
@@ -106,6 +109,7 @@ async function setupTest() {
     );
 
   return {
+    writeVersion,
     writeContract,
     writeContractMajor,
     writeORPC1Contract,
@@ -148,12 +152,15 @@ test('it passes a contract that did not change since the release', async () => {
 test('it passes a breaking release that leaves the contract alone under an unchanged contract major', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeContract('cwd: z.string(), name: z.string().optional()');
+  await ctx.writeVersion('2.0.0');
   await ctx.commit('feat(config)!: rename a setting');
 
   const checked = await ctx.check();
 
-  expect(checked).toMatchObject({ exitCode: 0 });
+  expect(checked).toMatchObject({
+    exitCode: 0,
+    stdout: 'check-contract-compat: against @zgeoff/atc@1.0.0, 0 failures\n',
+  });
 });
 
 test('it checks against the newest full release when a release candidate of it exists', async () => {
@@ -213,7 +220,11 @@ test('it fails a removed field that a commit marks under an unchanged contract m
 
   const checked = await ctx.check();
 
-  expect(checked).toMatchObject({ exitCode: 1 });
+  expect(checked).toMatchObject({
+    exitCode: 1,
+    stderr:
+      'session.spawn name: input: the field is removed or renamed; keep the old shape, or raise CONTRACT_MAJOR by one in packages/contract/src/light/contract-major.ts\n',
+  });
 });
 
 test('it passes a removed field under a raised contract major', async () => {
@@ -225,7 +236,10 @@ test('it passes a removed field under a raised contract major', async () => {
 
   const checked = await ctx.check();
 
-  expect(checked).toMatchObject({ exitCode: 0 });
+  expect(checked).toMatchObject({
+    exitCode: 0,
+    stdout: 'check-contract-compat: against @zgeoff/atc@1.0.0, 0 failures\n',
+  });
 });
 
 test('it passes a clone mirror break that PR_TITLE marks', async () => {
@@ -239,7 +253,10 @@ test('it passes a clone mirror break that PR_TITLE marks', async () => {
 
   const checked = await ctx.check({ PR_TITLE: 'feat(contract)!: require the sha' });
 
-  expect(checked).toMatchObject({ exitCode: 0 });
+  expect(checked).toMatchObject({
+    exitCode: 0,
+    stdout: 'check-contract-compat: against @zgeoff/atc@1.1.0, 0 failures\n',
+  });
 });
 
 test('it passes a clone mirror break that the pull request title marks in the event payload', async () => {
@@ -254,7 +271,10 @@ test('it passes a clone mirror break that the pull request title marks in the ev
   const eventPath = await ctx.writeEvent('feat(contract)!: require the sha');
   const checked = await ctx.check({ GITHUB_EVENT_PATH: eventPath });
 
-  expect(checked).toMatchObject({ exitCode: 0 });
+  expect(checked).toMatchObject({
+    exitCode: 0,
+    stdout: 'check-contract-compat: against @zgeoff/atc@1.1.0, 0 failures\n',
+  });
 });
 
 test('it fails a removed event kind', async () => {
@@ -284,7 +304,10 @@ test('it passes a clone mirror entry that the release did not have', async () =>
 
   const checked = await ctx.check();
 
-  expect(checked).toMatchObject({ exitCode: 0 });
+  expect(checked).toMatchObject({
+    exitCode: 0,
+    stdout: 'check-contract-compat: against @zgeoff/atc@1.0.0, 0 failures\n',
+  });
 });
 
 test('it fails a clone mirror input field that became required', async () => {

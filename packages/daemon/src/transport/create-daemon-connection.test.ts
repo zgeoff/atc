@@ -664,7 +664,9 @@ test('it tells a peer client on a later contract major to update the daemon', as
     client.sendRequest('daemon.hello', { client: 'atc/new', major: CONTRACT_MAJOR + 1 }),
   ).rejects.toMatchObject({
     code: 'protocol_mismatch',
-    message: expect.stringContaining("update the daemon to the client's release"),
+    message: expect.stringContaining(
+      'update the daemon to an atc release that speaks contract major',
+    ),
     data: { daemonProtocol: PROTOCOL_V, daemonMajor: CONTRACT_MAJOR },
   });
 });
@@ -3960,7 +3962,7 @@ test('it refuses a peer handshake of a later contract major that sends the curre
   expect(refused).toMatchObject({
     body: {
       code: 'protocol_mismatch',
-      message: `atc/newer-build speaks contract major ${CONTRACT_MAJOR + 1}, daemon atc/test speaks contract major ${CONTRACT_MAJOR}; update the daemon to the client's release and restart it`,
+      message: `atc/newer-build speaks contract major ${CONTRACT_MAJOR + 1}, daemon atc/test speaks contract major ${CONTRACT_MAJOR}; update the daemon to an atc release that speaks contract major ${CONTRACT_MAJOR + 1}, such as the client's, and restart it`,
       data: { daemonProtocol: PROTOCOL_V, daemonMajor: CONTRACT_MAJOR },
     },
   });
@@ -3986,7 +3988,7 @@ test('it refuses a peer handshake of a later contract major that sends no protoc
   expect(refused).toMatchObject({
     body: {
       code: 'protocol_mismatch',
-      message: `atc/newer-build speaks contract major ${CONTRACT_MAJOR + 1}, daemon atc/test speaks contract major ${CONTRACT_MAJOR}; update the daemon to the client's release and restart it`,
+      message: `atc/newer-build speaks contract major ${CONTRACT_MAJOR + 1}, daemon atc/test speaks contract major ${CONTRACT_MAJOR}; update the daemon to an atc release that speaks contract major ${CONTRACT_MAJOR + 1}, such as the client's, and restart it`,
       data: { daemonProtocol: PROTOCOL_V, daemonMajor: CONTRACT_MAJOR },
     },
   });

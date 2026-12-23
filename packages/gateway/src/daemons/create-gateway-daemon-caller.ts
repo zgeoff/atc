@@ -105,7 +105,7 @@ export function createGatewayDaemonCaller(opts: GatewayDaemonCallerOptions): Gat
       if (error instanceof AtcError && error.code === 'protocol_mismatch') {
         throw new GatewayError(
           'daemon_unavailable',
-          `daemon '${daemon.name}' speaks another protocol version than this gateway; upgrade the older of the two`,
+          `daemon '${daemon.name}' refused this gateway's protocol version: ${error.message}`,
           { daemon: daemon.name, reason: 'daemon_mismatched' },
         );
       }

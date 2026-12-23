@@ -676,7 +676,7 @@ test('it serves a daemon on a later release major that speaks the same contract 
   expect(listed).toStrictEqual({ sessions: [] });
 });
 
-test('it refuses a daemon that refuses its protocol version as daemon_mismatched', async () => {
+test('it refuses a daemon that refuses its protocol version as daemon_mismatched, in the words of the daemon', async () => {
   const legacy = startStubLegacyDaemon(
     { hostname: '127.0.0.1', port: 0 },
     { protocol: PROTOCOL_V + 1 },
@@ -700,6 +700,7 @@ test('it refuses a daemon that refuses its protocol version as daemon_mismatched
 
   await expect(caller.readHello()).rejects.toMatchObject({
     code: 'daemon_unavailable',
+    message: `daemon 'cloud' refused this gateway's protocol version: atc-gateway/test speaks protocol v${PROTOCOL_V}, daemon atc/legacy-build speaks v${PROTOCOL_V + 1}; restart the daemon so both run the same build`,
     data: { daemon: 'cloud', reason: 'daemon_mismatched' },
   });
 });

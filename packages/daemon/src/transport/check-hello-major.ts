@@ -26,7 +26,7 @@ export function checkHelloMajor(
 
   return {
     code: 'protocol_mismatch',
-    message: `${client} speaks contract major ${clientMajor ?? 'unknown'}, daemon ${build} speaks contract major ${CONTRACT_MAJOR}; ${isClientOlder ? "update the client to the daemon's release and reopen it" : "update the daemon to the client's release and restart it"}`,
+    message: `${client} speaks contract major ${clientMajor ?? 'unknown'}, daemon ${build} speaks contract major ${CONTRACT_MAJOR}; ${isClientOlder ? "update the client to the daemon's release and reopen it" : `update the daemon to an atc release that speaks contract major ${clientMajor}, such as the client's, and restart it`}`,
     data: { daemonProtocol: PROTOCOL_V, daemonMajor: CONTRACT_MAJOR },
   };
 }
