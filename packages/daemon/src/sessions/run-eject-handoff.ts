@@ -1,36 +1,59 @@
+import type { HarnessHandle } from '@atc/plugin-api';
 import type { SessionID } from '@atcx/contract';
-import { ignoreRejection, systemClock } from '@zgeoff/std';
+import { ignoreRejection, toSettledResult } from '@zgeoff/std';
+import { match } from 'ts-pattern';
 import type { SessionRuntime } from './create-session-runtime';
-
-export type SettleScheduler = (onTimeout: () => void, delayMs: number) => () => void;
+import { waitForKilledExit } from './wait-for-killed-exit';
 
 interface EjectHandoffParams {
   readonly sessionID: SessionID;
   readonly prompt: string;
-  readonly settleMs: number;
+  readonly terminal: Pick<HarnessHandle, 'waitForExit' | 'killForced'>;
+  readonly exitWaitMs: number;
   readonly runtime: SessionRuntime;
   readonly queueTurn: (sessionID: SessionID, prompt: string) => void;
-
-  readonly scheduleSettle?: SettleScheduler | undefined;
+  readonly failHandoff: (sessionID: SessionID, message: string) => void;
 }
 
-export function runEjectHandoff(params: EjectHandoffParams): void {
-  const settled = Promise.withResolvers<void>();
-  const scheduleSettle = params.scheduleSettle ?? systemClock.schedule;
-  const cancelSettle = scheduleSettle(settled.resolve, params.settleMs);
+type EjectOutcome = 'exited' | 'alive' | 'disposed';
 
-  params.runtime.pendingEject = settled.resolve;
+const EJECT_ALIVE_MESSAGE =
+  'eject failed: the terminal process did not exit, so the session was not resumed';
+
+export function runEjectHandoff(params: EjectHandoffParams): void {
+  const disposed = Promise.withResolvers<EjectOutcome>();
+
+  const release = (): void => {
+    disposed.resolve('disposed');
+  };
+
+  params.runtime.pendingEject = release;
 
   ignoreRejection(
     (async () => {
-      // Resuming an agent session while its old process is still shutting down corrupts the handoff.
-      await settled.promise;
+      // Resuming an agent session while its old process is still shutting down corrupts the
+      // handoff, and a session-end report or a timer proves no exit.
+      const exit = (async (): Promise<EjectOutcome> => {
+        const exited = await toSettledResult(waitForKilledExit(params.terminal, params.exitWaitMs));
 
-      cancelSettle();
+        return exited.status === 'fulfilled' && exited.value ? 'exited' : 'alive';
+      })();
 
-      params.runtime.pendingEject = null;
+      const outcome = await Promise.race([exit, disposed.promise]);
 
-      params.queueTurn(params.sessionID, params.prompt);
+      if (params.runtime.pendingEject === release) {
+        params.runtime.pendingEject = null;
+      }
+
+      match(outcome)
+        .with('exited', () => {
+          params.queueTurn(params.sessionID, params.prompt);
+        })
+        .with('alive', () => {
+          params.failHandoff(params.sessionID, EJECT_ALIVE_MESSAGE);
+        })
+        .with('disposed', () => {})
+        .exhaustive();
     })(),
     'the wait only resolves, and queueTurn logs a turn it cannot queue',
   );

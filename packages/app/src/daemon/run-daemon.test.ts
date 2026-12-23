@@ -4,7 +4,6 @@ import { dirname, join } from 'node:path';
 import { LOCAL_TARGET, buildDaemonStatePaths } from '@atc/config';
 import { buildMockAgentEntry } from '@atc/config/test-utils/build-mock-agent-entry';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
-import { buildStubTimeoutScheduler } from '@atc/core/test-utils/build-stub-timeout-scheduler';
 import { getRecord } from '@atc/core/test-utils/get-record';
 import { getString } from '@atc/core/test-utils/get-string';
 import type { RestoreSettled } from '@atc/daemon';
@@ -195,14 +194,12 @@ function setupTest() {
     },
     startHeadlessDaemon: async () => {
       const headless = buildStubHeadlessTurns();
-      const scheduler = buildStubTimeoutScheduler();
 
       const daemon = await startTestDaemon({
         prefix: 'atc-headless-',
         options: () => ({
           adapter: buildMockAgentAdapter({ headless: headless.headless }),
           startProcess: headless.startProcess,
-          scheduleEjectSettle: scheduler.schedule,
         }),
       });
 
@@ -222,7 +219,6 @@ function setupTest() {
         daemon,
         turns: headless.turns,
         waitForTurn: headless.waitForTurn,
-        scheduler,
         spawnTerminal,
       };
     },
@@ -3025,8 +3021,6 @@ test("it records a headless turn's finish in the event trail", async () => {
     prompt: 'keep going',
   });
 
-  ctx.scheduler.runTimer(4000);
-
   const started = await ctx.daemon.client.sendRequest('events.read', {
     cursor: empty['cursor'],
     waitMs: 5000,
@@ -3071,8 +3065,6 @@ test('it ends the running turn of a killed headless session as stopped, and keep
     session: sessionID,
     prompt: 'keep going',
   });
-
-  ctx.scheduler.runTimer(4000);
 
   const started = await ctx.daemon.client.sendRequest('events.read', {
     cursor: empty['cursor'],
@@ -3119,8 +3111,6 @@ test('it ends the running turn of a headless session that a kill removes as stop
     session: sessionID,
     prompt: 'keep going',
   });
-
-  ctx.scheduler.runTimer(4000);
 
   const started = await ctx.daemon.client.sendRequest('events.read', {
     cursor: empty['cursor'],

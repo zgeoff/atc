@@ -6,7 +6,6 @@ import type { SessionRuntime } from './create-session-runtime';
 import { hasResumableTranscript } from './has-resumable-transcript';
 import { requireSessionPluginDirs } from './require-session-plugin-dirs';
 import { runEjectHandoff } from './run-eject-handoff';
-import type { SettleScheduler } from './run-eject-handoff';
 
 interface SessionHandoffDeps {
   readonly manager: Pick<
@@ -19,11 +18,12 @@ interface SessionHandoffDeps {
     | 'requireAgentTarget'
     | 'yankHeadless'
     | 'adoptTerminal'
+    | 'updateSurfaceState'
   >;
   readonly findRuntime: (sessionID: SessionID) => SessionRuntime | undefined;
 
-  readonly ejectSettleMs: number;
-  readonly scheduleEjectSettle: SettleScheduler;
+  // How long an eject waits for the terminal's process to exit, before and after a forced kill.
+  readonly ejectExitWaitMs: number;
 
   readonly queueTurn: (sessionID: SessionID, prompt: string) => void;
 
@@ -57,8 +57,7 @@ const EJECTED_END: TurnEnd = {
 export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
   const manager = deps.manager;
   const findRuntime = deps.findRuntime;
-  const ejectSettleMs = deps.ejectSettleMs;
-  const scheduleEjectSettle = deps.scheduleEjectSettle;
+  const ejectExitWaitMs = deps.ejectExitWaitMs;
   const queueTurn = deps.queueTurn;
   const endOpenTurns = deps.endOpenTurns;
   const scheduleResize = deps.scheduleResize;
@@ -86,9 +85,10 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
 
       requireSessionPluginDirs(manager, session, adapter);
 
+      const terminal = session.pty;
       const yanked = manager.yankHeadless(id);
 
-      if (yanked === null) {
+      if (yanked === null || terminal === null) {
         return 'missing';
       }
 
@@ -103,10 +103,13 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
       runEjectHandoff({
         sessionID: id,
         prompt,
-        settleMs: ejectSettleMs,
-        scheduleSettle: scheduleEjectSettle,
+        terminal,
+        exitWaitMs: ejectExitWaitMs,
         runtime,
         queueTurn,
+        failHandoff: (sessionID, message) => {
+          manager.updateSurfaceState(sessionID, 'error', message);
+        },
       });
 
       return 'ok';

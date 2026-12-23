@@ -299,8 +299,7 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
   const handoff = createSessionHandoff({
     manager,
     findRuntime,
-    ejectSettleMs: opts.ejectSettleMs ?? 4000,
-    scheduleEjectSettle: opts.scheduleEjectSettle ?? clock.schedule,
+    ejectExitWaitMs: opts.ejectExitWaitMs ?? 4000,
     queueTurn: (sessionID, prompt) => {
       turns.queueTurn(sessionID, prompt);
     },
