@@ -64,6 +64,6 @@ open the list in the TUI, send `H` with `terminal type`, type the instruction at
   until you set it back with `--turn result`.
 - `atc events` prints no `turn.ended`; read turn ends with `atc_events_read` or the `turns` table.
 - `atc_terminal_read` refuses a headless session with `session_dead`, since it has no screen.
-- An eject's handoff turn starts about 4 s after `enter`, when the daemon's eject settle runs out,
-  because the terminal stand-in reports no session end.
+- An eject's handoff turn starts about 4 s after `enter`, because the terminal stand-in reports no
+  session end and the daemon waits that long for one.
 - After an eject, the session list stays open: `ctrl+space` closes it, so send `P` straight away.
