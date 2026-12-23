@@ -251,7 +251,7 @@ const SESSION_GET_OUTPUT: Readonly<Record<string, unknown>> = {
     result: {
       type: ['string', 'null'],
       description:
-        'the final reply of the latest finished turn, whatever turn the call asks for; null before one',
+        'the final reply of the latest turn that ended with a reply, whatever turn the call asks for; a later turn that failed leaves it as it was; null before one',
     },
     turn: {
       type: ['object', 'null'],
@@ -348,7 +348,7 @@ export const SESSION_READ_TOOLS: readonly MCPToolDefinition[] = [
     annotations: TOOL_ANNOTATIONS.readOnly,
     scope: 'read',
     description:
-      'Read one session: its entry as atc_sessions_list shows it (lifecycle.endConfirmed is false when the harness is exited and atc did not see the agent exit, so the agent may still run on its host), the prompt it was spawned with, when atc last recorded activity for it, pending (an object with the agent\'s notification text while it is blocked, such as "Claude needs your permission"; never a menu\'s options), result (the final reply of its latest finished turn), turn (its latest turn with its state and end, for an agent that reports turns) and sessionRecord (the scope atc recorded for it). Pass turn with the number of a turn, from 1, to read that turn instead of the latest; the latest turn can be one queued while an earlier turn still runs, so read an earlier turn by its number. result stays the reply of the latest finished turn whatever turn asks for: the reply of the asked turn is turn.end.result. A number the session holds no turn for returns turn null, not an error. atc_terminal_choose reads and answers the menu of a session, such as a permission prompt; a person answers a menu it cannot read in the TUI. An unknown session, or one a remote client cannot reach, is refused with no_such_session. A daemon too old to read a given turn refuses a call with turn as feature_missing, and the same call without turn still works.',
+      'Read one session: its entry as atc_sessions_list shows it (lifecycle.endConfirmed is false when the harness is exited and atc did not see the agent exit, so the agent may still run on its host), the prompt it was spawned with, when atc last recorded activity for it, pending (an object with the agent\'s notification text while it is blocked, such as "Claude needs your permission"; never a menu\'s options), result, turn and sessionRecord (the scope atc recorded for it). Pass turn with the number of a turn, from 1, to read that turn; without it the call reads the latest turn, which can be one queued while an earlier turn still runs, so read an earlier turn by its number. turn is null for an agent that reports no turns. atc_terminal_choose reads and answers the menu of a session, such as a permission prompt; a person answers a menu it cannot read in the TUI. result is the final reply of the latest turn that ended with a reply, whatever turn the call asks for. The reply of the asked turn is turn.end.result, present only once that turn ended with end.kind result; a running or queued turn has end null, and a failed turn has end.kind failed with its reason. A number the session holds no turn for returns turn null, not an error. An unknown session, or one a remote client cannot reach, is refused with no_such_session. A daemon too old to read a given turn refuses a call with turn as feature_missing, and the same call without turn still works.',
     inputSchema: SESSION_GET_INPUT,
     outputSchema: SESSION_GET_OUTPUT,
   },
