@@ -1120,6 +1120,7 @@ test('it rejects a create that fails after impd took it with impd’s code', asy
   await expect(port.createImp({ name: 'atc-s2', memoryMib: 512 })).rejects.toMatchObject({
     name: 'ImpPortError',
     code: 'RAM_BUDGET_EXCEEDED',
+    message: expect.stringContaining('RAM budget'),
   });
 
   expect(ctx.calls().map((call) => call.procedure)).toContain('operations/wait');
