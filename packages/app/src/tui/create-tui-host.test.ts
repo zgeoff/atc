@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { configFile } from '@atc/config';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
@@ -80,13 +80,13 @@ async function setupTest() {
 }
 
 test("it hands the client lifecycle's client event log, so the client writes no log file itself", () => {
-  const host = createTUIHost(buildMockLifecycleHost(), buildStubListingCache);
+  const host = createTUIHost(buildMockLifecycleHost(), buildStubListingCache, () => {});
 
   expect(host.logEvent).toBe(logClientEvent);
 });
 
 test('it hands the client the local daemon as its primary, with no daemon name', () => {
-  const host = createTUIHost(buildMockLifecycleHost(), buildStubListingCache);
+  const host = createTUIHost(buildMockLifecycleHost(), buildStubListingCache, () => {});
 
   expect(host.daemons.map((daemon) => daemon.name)).toStrictEqual([null]);
 });
@@ -108,9 +108,34 @@ test('it follows the local daemon with each daemon of the config in config order
     }),
   );
 
-  const host = createTUIHost(buildMockLifecycleHost(), buildStubListingCache);
+  const host = createTUIHost(buildMockLifecycleHost(), buildStubListingCache, () => {});
 
   expect(host.daemons.map((daemon) => daemon.name)).toStrictEqual([null, 'lab', 'box']);
+});
+
+test('it updates a config with old setting names and reports each change', () => {
+  mkdirSync(dirname(configFile), { recursive: true });
+
+  onTestFinished(() => {
+    rmSync(dirname(configFile), { recursive: true, force: true });
+  });
+
+  writeFileSync(configFile, '{"claudeBin":"/opt/claude"}');
+
+  const lines: string[] = [];
+
+  createTUIHost(buildMockLifecycleHost(), buildStubListingCache, (line) => {
+    lines.push(line);
+  });
+
+  expect({ lines, text: readFileSync(configFile, 'utf8') }).toStrictEqual({
+    lines: [
+      expect.stringContaining(
+        'atc: config: config.json is updated to the current setting names: claudeBin is now agents.claude.bin; the old file is kept at ',
+      ),
+    ],
+    text: `${JSON.stringify({ agents: { claude: { bin: '/opt/claude' }, grok: {}, codex: {} } }, null, 2)}\n`,
+  });
 });
 
 test('it brings a remote daemon up with its sessions in the mirror, and the primary stays up', async () => {

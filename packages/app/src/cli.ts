@@ -24,7 +24,9 @@ const ATC_CLI_IO: ATCCLIIO = {
       const host = await import('./tui/create-tui-host');
       const cache = await import('./tui/open-listing-cache');
 
-      await tui.runTUI(host.createTUIHost(lifecycleHost, cache.openListingCache));
+      await tui.runTUI(
+        host.createTUIHost(lifecycleHost, cache.openListingCache, PROCESS_IO.printError),
+      );
     } else {
       const host = await import('./tui/create-remote-tui-host');
       const cache = await import('./tui/open-listing-cache');
@@ -56,6 +58,8 @@ const ATC_CLI_IO: ATCCLIIO = {
       const server = await import('@atc/mcp/stdio');
 
       if (named === null) {
+        await reportConfigMigration();
+
         await server.runMCPServer(build, {
           kind: 'local',
           boot: () => boot.bootDaemonClient(host),
@@ -89,6 +93,8 @@ const ATC_CLI_IO: ATCCLIIO = {
 
     if (named === null) {
       const connection = await import('./daemon-connection/create-local-daemon-connection');
+
+      await reportConfigMigration();
 
       await http.runMCPHTTPServer(build, httpFlags, {
         bootDaemon: (options) => boot.bootDaemonClient(host, options),
@@ -174,6 +180,10 @@ const ATC_CLI_IO: ATCCLIIO = {
     const hostServices = await resolveHostServices();
 
     const host = lifecycle.buildLifecycleHost(process.env, hostServices);
+
+    if (!flags.dryRun) {
+      await reportConfigMigration();
+    }
 
     const code = await restart.runDaemonRestart(host, { ...options, dryRun: flags.dryRun });
 
@@ -359,11 +369,19 @@ function parseRestartFlags(args: RestartArgs): RestartFlags {
   return { listen, tokenFile, timeoutSeconds: timeout };
 }
 
+async function reportConfigMigration(): Promise<void> {
+  const reported = await import('./config/load-reported-config');
+
+  reported.loadReportedConfig(PROCESS_IO.printError);
+}
+
 async function runWorkspacesPruneCommand(remove: boolean): Promise<number> {
   const boot = await import('@atc/lifecycle');
   const lifecycle = await import('./daemon/build-lifecycle-host');
   const prune = await import('./workspaces/run-workspaces-prune');
   const hostServices = await resolveHostServices();
+
+  await reportConfigMigration();
 
   const booted = await boot.bootDaemonClient(
     lifecycle.buildLifecycleHost(process.env, hostServices),
@@ -381,6 +399,8 @@ async function runSessionCommand(action: 'rebind' | 'adopt', id: string): Promis
   const lifecycle = await import('./daemon/build-lifecycle-host');
   const sessionAction = await import('./cli/run-session-action');
   const hostServices = await resolveHostServices();
+
+  await reportConfigMigration();
 
   const booted = await boot.bootDaemonClient(
     lifecycle.buildLifecycleHost(process.env, hostServices),

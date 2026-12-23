@@ -6,8 +6,7 @@ profile with different defaults. Reload the daemon and start a session with the 
 
 ## Add an agent profile
 
-1. Open the config and find `agents`. If you still use the old agent keys, follow
-   [Migrating from the old keys](#migrating-from-the-old-keys) first.
+1. Open the config and find `agents`.
 2. Add the profiles you want to use under `agents`. Keep the existing entries you still use. You can
    omit `kind` if it matches the entry ID, as in `"codex": {}`. Give a second profile its own ID and
    set its `kind` explicitly.
@@ -139,15 +138,3 @@ Codex terminal session without App Server messaging. See
    keeps its active config. See
    [reloaded settings](../../architecture/execution/config-reload.md#reloaded-settings) and
    [which settings a session uses](../../architecture/execution/config-reload.md#session-adapters).
-
-## Migrating from the old keys
-
-1. Run `atc config migrate` to preview the converted config. Check stderr for entries the command
-   skips. If you use `agents` alongside old agent keys, move the old entries into `agents` by hand
-   and remove the old keys.
-2. To apply the previewed migration, run `atc config migrate --write`. The command backs up the
-   original next to the config file before it rewrites the file. Use `--file <path>` with either
-   command to work on a different file.
-3. If you migrated sources, [restart the daemon](../using-atc.md#restarting-the-daemon). If you
-   migrated only agents, [reload](#reloading-without-a-restart). Start a session with a migrated
-   agent to check the migration.

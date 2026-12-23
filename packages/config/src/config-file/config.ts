@@ -5,23 +5,22 @@ import { isRecord } from '@atc/core';
 import type { AuthProfile } from '@atc/plugin-api';
 import { CONFIG_FILE_SCHEMA } from '@atcx/contract';
 import { resolveHomeDir } from '@atcx/contract/light';
+import { match } from 'ts-pattern';
 import type { AgentConfigPlugin, AgentEntry } from '../agents/agent-entry';
 import { collectAgents } from '../agents/collect-agents';
-import { formatLegacyAgentKeys } from '../agents/format-legacy-agent-keys';
-import { formatMixedAgentKeys } from '../agents/format-mixed-agent-keys';
-import { LEGACY_AGENT_KEYS } from '../agents/legacy-agent-keys';
 import { pickDefaultAgent } from '../agents/pick-default-agent';
 import { collectAuthProfiles } from '../auth/collect-auth-profiles';
 import { collectPrincipals } from '../auth/collect-principals';
 import { collectHooks } from '../hooks/collect-hooks';
 import type { HooksConfig } from '../hooks/collect-hooks';
 import { configFile, stateDir } from '../host/constants';
-import { buildLegacySources } from '../sources/build-legacy-sources';
+import { migrateConfig } from '../migrations/migrate-config';
+import type { ConfigMigrationContext, ConfigRename } from '../migrations/types';
+import { writeMigratedConfig } from '../migrations/write-migrated-config';
+import type { ConfigWrite } from '../migrations/write-migrated-config';
 import { collectSources } from '../sources/collect-sources';
 import type { SourceEntry } from '../sources/collect-sources';
 import { DEFAULT_GIT_TRANSPORTS } from '../sources/default-git-transports';
-import { formatLegacySourceKeys } from '../sources/format-legacy-source-keys';
-import { formatMixedSourceKeys } from '../sources/format-mixed-source-keys';
 import { collectRemoteDaemons } from '../targets/collect-remote-daemons';
 import type { RemoteDaemon } from '../targets/collect-remote-daemons';
 import { collectTargets } from '../targets/collect-targets';
@@ -29,9 +28,7 @@ import type { TargetConfig, TargetConfigError } from '../targets/collect-targets
 import { LOCAL_TARGET } from '../targets/local-target';
 import { collectWorkspacesConfig } from '../workspaces/collect-workspaces-config';
 import type { WorkspacesConfig } from '../workspaces/collect-workspaces-config';
-import { buildCurrentPlaceholderConfig } from './build-current-placeholder-config';
 import { formatJSONKind } from './format-json-kind';
-import { REMOVED_CONFIG_KEYS } from './removed-config-keys';
 
 export interface Config {
   agents: readonly AgentEntry[];
@@ -75,11 +72,16 @@ export interface Config {
   // where the session list's `g` key starts
   list: { readonly grouping: 'flat' | 'repo' | 'place' };
 
-  // The keys the file sets that atc no longer reads, in the order the file
-  // holds them. Values are never recorded.
-  removedKeys: readonly string[];
+  // null when the file already holds every setting under its current name
+  migration: ConfigMigrationReport | null;
+}
 
-  deprecations: readonly string[];
+export interface ConfigMigrationReport {
+  readonly renames: readonly ConfigRename[];
+  readonly leftOut: readonly string[];
+
+  // null when the caller did not ask the loader to write the file
+  readonly write: ConfigWrite | null;
 }
 
 export type Keymap = 'vim' | 'standard';
@@ -117,14 +119,15 @@ const DEFAULTS: Omit<
   keymap: 'vim',
   keymapErrors: [],
   list: { grouping: 'flat' },
-  removedKeys: [],
-  deprecations: [],
+  migration: null,
 };
 
-interface ConfigContext {
+interface ConfigContext extends ConfigMigrationContext {
   readonly home?: string;
   readonly state?: string;
-  readonly legacyBrokerPlaceholders: readonly string[];
+
+  // Only a caller that reports `migration` asks for this, so no file changes unannounced.
+  readonly writeMigration?: boolean;
 }
 
 export function loadConfig(
@@ -169,7 +172,23 @@ export function loadConfig(
     return buildUnusableConfig(plugins, 'config_malformed', file, 'the file is not valid JSON');
   }
 
-  return parseConfig(plugins, raw, file, context);
+  const parsed = parseMigratedConfig(plugins, raw, file, context);
+
+  if (
+    parsed.migrated === null ||
+    parsed.config.migration === null ||
+    context.writeMigration !== true
+  ) {
+    return parsed.config;
+  }
+
+  return {
+    ...parsed.config,
+    migration: {
+      ...parsed.config.migration,
+      write: writeMigratedConfig(file, text, parsed.migrated),
+    },
+  };
 }
 
 const FIRST_RUN_AGENTS = { claude: {} };
@@ -235,8 +254,7 @@ export function renderDefaultConfig(): string {
     daemons: _daemons,
     daemonErrors: _daemonErrors,
     keymapErrors: _keymapErrors,
-    removedKeys: _removedKeys,
-    deprecations: _deprecations,
+    migration: _migration,
     workspaces,
     ...written
   } = DEFAULTS;
@@ -263,20 +281,64 @@ export function parseConfig(
   file: string = configFile,
   context: Partial<Pick<ConfigContext, 'home' | 'legacyBrokerPlaceholders'>> = {},
 ): Config {
+  return parseMigratedConfig(plugins, raw, file, context).config;
+}
+
+interface ParsedConfig {
+  readonly config: Config;
+
+  // the file's own JSON under the current names, or null when nothing in it moved
+  readonly migrated: Readonly<Record<string, unknown>> | null;
+}
+
+function parseMigratedConfig(
+  plugins: readonly AgentConfigPlugin[],
+  raw: unknown,
+  file: string,
+  context: Partial<Pick<ConfigContext, 'home' | 'legacyBrokerPlaceholders'>>,
+): ParsedConfig {
+  const refuse = (detail: string): ParsedConfig => ({
+    config: buildUnusableConfig(plugins, 'config_malformed', file, detail),
+    migrated: null,
+  });
+
+  if (!isRecord(raw) || Array.isArray(raw)) {
+    return refuse(`the root is ${formatJSONKind(raw)}, not an object`);
+  }
+
   const home = context.home ?? resolveHomeDir();
   const legacyBrokerPlaceholders = context.legacyBrokerPlaceholders ?? [];
 
-  if (!isRecord(raw) || Array.isArray(raw)) {
-    return buildUnusableConfig(
-      plugins,
-      'config_malformed',
-      file,
-      `the root is ${formatJSONKind(raw)}, not an object`,
-    );
-  }
+  return match(migrateConfig(raw, { legacyBrokerPlaceholders }))
+    .with({ kind: 'conflict' }, (conflict) => refuse(conflict.detail))
+    .with({ kind: 'migrated' }, (result) => {
+      const config = parseCurrentConfig(plugins, result.config, file, home);
 
-  const replacement = buildCurrentPlaceholderConfig(raw, legacyBrokerPlaceholders);
-  const parsed = CONFIG_FILE_SCHEMA.safeParse(replacement.config);
+      if (result.renames.length === 0) {
+        return { config, migrated: null };
+      }
+
+      return {
+        config: {
+          ...config,
+          migration: { renames: result.renames, leftOut: result.leftOut, write: null },
+        },
+        migrated: result.config,
+      };
+    })
+    .exhaustive();
+}
+
+// The sources a file that sets none gets.
+const DEFAULT_SOURCES = { dirs: {}, github: {}, git: {} };
+
+function parseCurrentConfig(
+  plugins: readonly AgentConfigPlugin[],
+  current: Readonly<Record<string, unknown>>,
+  file: string,
+  home: string,
+): Config {
+  const parsed = CONFIG_FILE_SCHEMA.safeParse(current);
 
   if (!parsed.success) {
     return buildUnusableConfig(
@@ -287,36 +349,12 @@ export function parseConfig(
     );
   }
 
-  const present = Object.keys(raw).filter((key) => LEGACY_AGENT_KEYS.includes(key));
-
-  if (Object.hasOwn(raw, 'agents') && present.length > 0) {
-    return buildUnusableConfig(plugins, 'config_malformed', file, formatMixedAgentKeys(present));
-  }
-
-  if (present.length > 0) {
-    return buildUnusableConfig(plugins, 'config_malformed', file, formatLegacyAgentKeys(present));
-  }
-
-  const legacy = buildLegacySources(raw);
-  const [firstLegacyKey] = legacy.keys;
-  const hasSources = Object.hasOwn(raw, 'sources');
-
-  // no rule picks between a value in sources and one in an old key
-  if (hasSources && firstLegacyKey !== undefined) {
-    return buildUnusableConfig(
-      plugins,
-      'config_malformed',
-      file,
-      formatMixedSourceKeys(firstLegacyKey),
-    );
-  }
-
-  const sourceMap = hasSources ? parsed.data.sources : legacy.sources;
+  const sourceMap = Object.hasOwn(current, 'sources') ? parsed.data.sources : DEFAULT_SOURCES;
   const sources = collectSources(sourceMap, home);
   const workspaces = collectWorkspacesConfig(parsed.data.workspaces);
   const authProfiles = collectAuthProfiles(parsed.data.authProfiles);
 
-  const agentMap = Object.hasOwn(raw, 'agents')
+  const agentMap = Object.hasOwn(current, 'agents')
     ? parsed.data.agents
     : Object.fromEntries(plugins.map((plugin) => [plugin.id, { kind: plugin.id }]));
 
@@ -334,7 +372,7 @@ export function parseConfig(
     agentErrors: registry.errors,
     defaultAgent: pickDefaultAgent(registry.agents),
     sources: sources.sources,
-    sourceErrors: [...legacy.problems, ...sources.errors],
+    sourceErrors: sources.errors,
     workspaces: workspaces.workspaces,
     authProfiles: authProfiles.profiles,
     authProfileErrors: authProfiles.errors,
@@ -350,13 +388,9 @@ export function parseConfig(
     daemonErrors: daemons.errors,
     restoreFleetOnRestart: parsed.data.restoreFleetOnRestart ?? DEFAULTS.restoreFleetOnRestart,
     animations: parsed.data.animations ?? DEFAULTS.animations,
-    ...collectKeymap(raw['keymap']),
+    ...collectKeymap(current['keymap']),
     list: { grouping: pickListGrouping(parsed.data.list) },
-    removedKeys: REMOVED_CONFIG_KEYS.filter((key) => Object.hasOwn(raw, key)),
-    deprecations: [
-      ...(replacement.warning === null ? [] : [replacement.warning]),
-      ...(legacy.keys.length === 0 ? [] : [formatLegacySourceKeys(legacy.keys)]),
-    ],
+    migration: null,
   };
 }
 

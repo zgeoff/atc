@@ -42,6 +42,27 @@ keeps the previous default while applying the other reloadable settings. If the 
 default and no `defaultTarget` error, the daemon clears its default. If you try to spawn a session
 using the cleared default, the daemon returns `target_config_invalid`.
 
+## Renamed settings
+
+Every process that loads `config.json` moves each old setting to its current name before it
+validates the file, so no later code reads an old name. No old name is also a current name, so the
+file needs no version number. The moves run in a fixed order, and each may read what an earlier one
+wrote, so a new move goes last. A dotfiles tool can put the old file back at any time, so every load
+runs every move, and each move leaves its own result unchanged.
+
+Only the daemon and the commands that can boot it write the moved settings back to the file, because
+each has somewhere to report the change: the daemon its log, and a command the terminal it runs in.
+A daemon that a command boots has no log, so the command writes before it boots one. Every other
+command moves the settings in memory and leaves the file alone.
+
+The writer first stores the old text beside the file under a name made from that text, so the same
+old file never gets a second backup. It then replaces the file in one rename, so another atc never
+reads half a file. It skips the rename when the file no longer holds the text it read. An edit saved
+between that last check and the rename is lost.
+
+A file that sets both an old name and its current one is refused, because no rule says which value
+the user meant.
+
 ## Session adapters
 
 While the session holds its spawn adapter, use that adapter for lookups, including during later

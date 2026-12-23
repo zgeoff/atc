@@ -5,16 +5,26 @@ it tries to create the file with starter settings. After your first run, add or 
 you need. For a remote setup, edit session settings on the daemon host and connection settings on
 the client host.
 
-## Reload, restart, or migrate
+## Reload or restart
 
 Check [which settings reload](../architecture/execution/config-reload.md#reloaded-settings) before
 you [send `SIGHUP`](./configuration/agents.md#reloading-without-a-restart) or
 [restart the daemon](./using-atc.md#restarting-the-daemon). Reopen the terminal client to apply
 client settings.
 
-If your config uses old agent or source keys, run `atc config migrate` to preview the conversion.
-Follow [the migration steps](./configuration/agents.md#migrating-from-the-old-keys) to save the
-converted config.
+## When an upgrade renames a setting
+
+Start the new version with your old config. atc reads each old setting under its new name, and
+updates the file for you when you start the terminal client, the MCP server or the daemon. Look in
+your terminal, or in the daemon log, for the settings atc changed and the path of the copy it kept
+of your old file. The terminal client shows these lines after you quit it.
+
+If atc cannot write the file, it leaves the file alone and lists the old and new names in the same
+place at each start. Use the list to update the file at its source, such as your dotfiles repo or
+your Nix config.
+
+If you set a setting under both its old and its new name, atc refuses the whole file. Copy any value
+you still need to the new name, then delete the old one that the error names.
 
 ## Agents and credentials
 
