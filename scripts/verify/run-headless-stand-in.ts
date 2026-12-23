@@ -2,11 +2,21 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isOneOf, readOptionalText } from '@zgeoff/std';
 import { buildHeadlessStream } from './build-headless-stream.ts';
-import type { StandInTurn } from './build-headless-stream.ts';
 import { standInTurnFile, standInTurns } from './constants.ts';
 import { pickAgentSession } from './pick-agent-session.ts';
+import type { StandInTurn } from './types.ts';
 
 type Env = Readonly<Record<string, string | undefined>>;
+
+export interface HeadlessStandInRun {
+  // The atc CLI entry, which the stand-in runs to report its session start.
+  readonly cliEntry: string;
+  readonly args: readonly string[];
+  readonly env: Env;
+  readonly prompt: string;
+  readonly write: (text: string) => void;
+  readonly sleep: (delayMs: number) => Promise<void>;
+}
 
 // The pause before each result, so a check can read the turn while it runs.
 const RESULT_DELAY_MS = 2000;
@@ -15,18 +25,11 @@ const RESULT_DELAY_MS = 2000;
 const WAKE_DELAY_MS = 6000;
 
 // The stand-in claude of `bun verify` runs this in place of its terminal loop when atc runs it with
-// `-p`, for a headless turn. Its arguments are the atc CLI entry, then claude's own arguments.
-export async function runHeadlessStandIn(
-  cliEntry: string,
-  args: readonly string[],
-  env: Env,
-): Promise<void> {
-  const home = env['HOME'] ?? '';
-  const session = pickAgentSession(args, env['ATC_SESSION_ID'] ?? '');
+// `-p`, for a headless turn.
+export async function runHeadlessStandIn(run: HeadlessStandInRun): Promise<void> {
+  const home = run.env['HOME'] ?? '';
+  const session = pickAgentSession(run.args, run.env['ATC_SESSION_ID'] ?? '');
   const agentSessionID = session.agentSessionID;
-
-  const prompt = await Bun.stdin.text();
-
   const unitsFile = join(home, `fake-claude-units-${agentSessionID}`);
   const transcript = join(home, `fake-transcript-${agentSessionID}.jsonl`);
 
@@ -36,32 +39,32 @@ export async function runHeadlessStandIn(
   const stream = buildHeadlessStream({
     turn: pickStandInTurn(turnText),
     agentSessionID,
-    prompt,
+    prompt: run.prompt,
     unitsBefore: session.isResumed ? pickUnits(unitsText) : 0,
   });
 
   writeFileSync(transcript, '', { flag: 'a' });
 
-  await runHookReport(cliEntry, env, {
+  await runHookReport(run, {
     hook_event_name: 'SessionStart',
     session_id: agentSessionID,
     transcript_path: transcript,
   });
 
-  writeLines(stream.lines);
+  writeLines(run, stream.lines);
 
   if (stream.result !== null) {
-    await Bun.sleep(RESULT_DELAY_MS);
+    await run.sleep(RESULT_DELAY_MS);
 
     writeFileSync(unitsFile, String(stream.unitsAfterResult));
-    writeLines([stream.result]);
+    writeLines(run, [stream.result]);
   }
 
   if (stream.wakeLines.length > 0) {
-    await Bun.sleep(WAKE_DELAY_MS);
+    await run.sleep(WAKE_DELAY_MS);
 
     writeFileSync(unitsFile, String(stream.unitsAfter));
-    writeLines(stream.wakeLines);
+    writeLines(run, stream.wakeLines);
   }
 }
 
@@ -78,12 +81,11 @@ function pickUnits(text: string | undefined): number {
 }
 
 async function runHookReport(
-  cliEntry: string,
-  env: Env,
+  run: HeadlessStandInRun,
   payload: Readonly<Record<string, string>>,
 ): Promise<void> {
-  const report = Bun.spawn([process.execPath, cliEntry, 'hook-report'], {
-    env: { ...env },
+  const report = Bun.spawn([process.execPath, run.cliEntry, 'hook-report'], {
+    env: { ...run.env },
     stdin: new TextEncoder().encode(JSON.stringify(payload)),
     stdout: 'ignore',
     stderr: 'ignore',
@@ -92,10 +94,22 @@ async function runHookReport(
   await report.exited;
 }
 
-function writeLines(lines: readonly string[]): void {
-  process.stdout.write(lines.map((line) => `${line}\n`).join(''));
+function writeLines(run: HeadlessStandInRun, lines: readonly string[]): void {
+  run.write(lines.map((line) => `${line}\n`).join(''));
 }
 
+// Its arguments are the atc CLI entry, then claude's own arguments.
 if (import.meta.main) {
-  await runHeadlessStandIn(process.argv[2] ?? '', process.argv.slice(3), process.env);
+  const prompt = await Bun.stdin.text();
+
+  await runHeadlessStandIn({
+    cliEntry: process.argv[2] ?? '',
+    args: process.argv.slice(3),
+    env: process.env,
+    prompt,
+    write: (text) => {
+      process.stdout.write(text);
+    },
+    sleep: (delayMs) => Bun.sleep(delayMs),
+  });
 }

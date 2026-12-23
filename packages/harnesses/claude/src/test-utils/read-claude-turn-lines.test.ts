@@ -37,3 +37,27 @@ test('it reads the usage of a resumed turn as its totals minus the prior totals'
     totals: expect.objectContaining({ inputTokens: 1000 }),
   });
 });
+
+test('it reads a result after a reset line as a whole conversation, with one reader for both lines', () => {
+  const prior = readClaudeTurnLines([JSON.stringify(buildMockClaudeResultLine())]).at(-1);
+
+  invariant(prior?.kind === 'end');
+
+  const readings = readClaudeTurnLines(
+    [JSON.stringify({ type: 'conversation_reset' }), JSON.stringify(buildMockClaudeResultLine())],
+    prior.totals,
+  );
+
+  expect(readings).toStrictEqual([
+    { kind: 'reset' },
+    expect.objectContaining({ kind: 'output' }),
+    {
+      kind: 'end',
+      end: expect.objectContaining({
+        kind: 'result',
+        usage: expect.objectContaining({ inputTokens: 1000 }),
+      }),
+      totals: expect.objectContaining({ inputTokens: 1000 }),
+    },
+  ]);
+});

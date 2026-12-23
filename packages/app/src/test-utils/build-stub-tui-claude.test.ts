@@ -407,9 +407,14 @@ test('it hands a run with -p first to the headless command, with its arguments',
     env: { HOME: ctx.directory, PATH: '/usr/bin:/bin', ATC_SESSION_ID: 's-headless' },
     stdin: 'ignore',
     stdout: 'ignore',
+    detached: true,
   });
 
-  // The script execs the headless command, which starts no process of its own, so it leaves none.
+  // pkill finds no process once the whole group has exited, where a kill of the group throws ESRCH.
+  registerTestCleanup(async () => {
+    await Bun.spawn(['pkill', '-KILL', '-g', String(subprocess.pid)]).exited;
+  });
+
   await subprocess.exited;
 
   const called: unknown = await Bun.file(calls).json();
