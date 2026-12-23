@@ -17,7 +17,7 @@ import type { FleetCaller } from './types';
 
 function setupTest() {
   const principal = { id: 'service:ci-runner', name: 'ci-runner' };
-  const all: GrantScope[] = ['read', 'message', 'spawn', 'kill'];
+  const all: GrantScope[] = ['read', 'message', 'spawn', 'kill', 'widen'];
 
   return {
     principal,
@@ -92,6 +92,22 @@ test('it refuses a kill procedure to a caller without the kill scope', async () 
   await expect(call).rejects.toMatchObject({
     code: 'insufficient_scope',
     data: { required: ['kill'] },
+  });
+
+  expect(caller.requests).toStrictEqual([]);
+});
+
+test('it refuses to add to a session scope for a caller that holds spawn and kill without widen', async () => {
+  const caller = buildStubFleetCaller();
+  const ctx = setupTest();
+
+  const call = ctx
+    .asGateway(caller, ['read', 'message', 'spawn', 'kill'])
+    .session.scope.add({ session: 'a.b.s1', scope: { branches: [{ name: 'main' }] } });
+
+  await expect(call).rejects.toMatchObject({
+    code: 'insufficient_scope',
+    data: { required: ['widen'] },
   });
 
   expect(caller.requests).toStrictEqual([]);

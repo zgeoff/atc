@@ -27,6 +27,7 @@ import { runMCPTokenGrant } from '../test-utils/run-mcp-token-grant';
 import { runPasskeyEnrollment } from '../test-utils/run-passkey-enrollment';
 import { runPasskeySignIn } from '../test-utils/run-passkey-sign-in';
 import { seedDPoPBinding } from '../test-utils/seed-dpop-binding';
+import { seedOwnerClient } from '../test-utils/seed-owner-client';
 import { sendModernMCPRequest } from '../test-utils/send-modern-mcp-request';
 import { generateDPoPKey, signDPoPProof } from '../test-utils/sign-dpop-proof';
 import { createTransportCaller } from '../tools/create-transport-caller';
@@ -155,7 +156,7 @@ test('it advertises public clients with PKCE, issuer responses, and no registrat
     authorization_endpoint: `${ctx.origin}/oauth2/authorize`,
     token_endpoint: `${ctx.origin}/oauth2/token`,
     revocation_endpoint: `${ctx.origin}/oauth2/revoke`,
-    scopes_supported: ['read', 'message', 'spawn', 'kill', 'transcript', 'offline_access'],
+    scopes_supported: ['read', 'message', 'spawn', 'kill', 'transcript', 'widen', 'offline_access'],
     response_types_supported: ['code'],
     grant_types_supported: ['authorization_code', 'refresh_token'],
     code_challenge_methods_supported: ['S256'],
@@ -182,7 +183,7 @@ test.each([
   expect(metadata).toMatchObject({
     resource: `${ctx.origin}/mcp`,
     authorization_servers: [ctx.origin],
-    scopes_supported: ['read', 'message', 'spawn', 'kill', 'transcript'],
+    scopes_supported: ['read', 'message', 'spawn', 'kill', 'transcript', 'widen'],
   });
 
   expect(Object.keys(metadata)).toSatisfyAll((key: string) => !key.startsWith('dpop_'));
@@ -243,6 +244,23 @@ test('it issues an access and refresh token for an approved authorization code',
     refresh_token: expect.toBeString(),
     scope: 'read kill offline_access',
   });
+});
+
+test('it lets a client added under an older list of scopes approve a scope atc added since', async () => {
+  const ctx = await setupTest();
+
+  const client = seedOwnerClient(ctx.sqlite, { name: 'Claude' });
+
+  await ctx.restartServer();
+
+  const authorized = await runMCPAuthorization(ctx, {
+    clientID: client.clientID,
+    redirectURI: 'https://claude.ai/api/mcp/auth_callback',
+    scope: 'read widen',
+    ticked: ['read', 'widen'],
+  });
+
+  expect(authorized.callback.searchParams.get('code')).toBe(authorized.code);
 });
 
 test('it issues a Bearer token to a client that sends a DPoP proof, and binds it to no key', async () => {

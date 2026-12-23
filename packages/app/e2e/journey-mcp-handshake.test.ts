@@ -312,7 +312,7 @@ test('it lists the fleet tools', async () => {
                   "type": "string",
                 },
                 "atcAccess": {
-                  "description": "Give the new session atc tools of its own, which reach only the session itself, its sub-sessions and the sessions they spawn, plus its parent for messages alone. Each scope opens the tools of that scope: read lists and reads those sessions, their terminals, transcripts, notes and answers; message sends them messages, renames, pins, detaches and marks them read, and sends the parent messages; spawn starts sub-sessions, always on the new session's own target, and types into or answers menus in the sessions it reaches; kill stops or forgets its sub-sessions, never itself. The new session's own spawns take no workspace, so it checks its work out itself. Omit it for a session with no atc tools. It takes a target that runs the agent on another machine and a Claude Code agent; any other spawn with it is refused with bad_args, since a session on the atc daemon's machine reaches atc as the daemon's owner. A session grants only scopes it holds: a spawn from a session with atc access that names a scope that session lacks is refused with unauthorized, and so is a sub-session that would share a host whose session lacks the scope. A remote client gets insufficient_scope for a scope its token lacks. The access stays across daemon restarts and while the session's host sleeps, and no call changes it while the session lives.",
+                  "description": "Give the new session atc tools of its own, which reach only the session itself, its sub-sessions and the sessions they spawn, plus its parent for messages alone. Each scope opens the tools of that scope: read lists and reads those sessions, their terminals, transcripts, notes and answers; message sends them messages, renames, pins, detaches and marks them read, and sends the parent messages; spawn starts sub-sessions, always on the new session's own target, and types into or answers menus in the sessions it reaches; kill stops or forgets its sub-sessions, never itself; transcript reads those sessions' full transcripts and exports their logs; widen adds worktrees and branches to the scopes of its sub-sessions and the sessions they spawn, never to its own. The new session's own spawns take no workspace, so it checks its work out itself. Omit it for a session with no atc tools. It takes a target that runs the agent on another machine and a Claude Code agent; any other spawn with it is refused with bad_args, since a session on the atc daemon's machine reaches atc as the daemon's owner. A session grants only scopes it holds: a spawn from a session with atc access that names a scope that session lacks is refused with unauthorized, and so is a sub-session that would share a host whose session lacks the scope. A remote client gets insufficient_scope for a scope its token lacks. The access stays across daemon restarts and while the session's host sleeps, and no call changes it while the session lives.",
                   "items": {
                     "enum": [
                       "read",
@@ -320,10 +320,11 @@ test('it lists the fleet tools', async () => {
                       "spawn",
                       "kill",
                       "transcript",
+                      "widen",
                     ],
                     "type": "string",
                   },
-                  "maxItems": 5,
+                  "maxItems": 6,
                   "type": "array",
                 },
                 "cwd": {
@@ -981,7 +982,7 @@ test('it lists the fleet tools', async () => {
               "openWorldHint": false,
               "readOnlyHint": false,
             },
-            "description": "Stop a session's agent process. The session stays in the list as exited; atc_session_forget removes it. Returns { stopped: true } when the call stopped or suspended a live process, and { stopped: false } when the session had already exited, which changes nothing. A live session's live sub-sessions stop with it; stopping an exited session leaves its sub-sessions running. On a target that suspends its hosts (capabilities.suspend in atc_spawn_options_get) the host is suspended, not destroyed: a session that owns its host puts the host to sleep with every session on it, their processes kept for a later atc_session_adopt, and the call fails with host_leased or host_unavailable while the host cannot sleep. A sub-session that shares its parent's host is killed instead, and so is a sub-session on a host of its own when its parent stops and that host fails to suspend. An unknown id is refused with no_such_session.",
+            "description": "Stop a session's agent process. The session stays in the list as exited; atc_session_forget removes it. Returns { stopped: true } when the call stopped or suspended a live process, and { stopped: false } when the session had already exited, which changes nothing. A live session's live sub-sessions stop with it; stopping an exited session leaves its sub-sessions running. On a target that suspends its hosts (capabilities.suspend in atc_spawn_options_get) the host is suspended, not destroyed: a session that owns its host puts the host to sleep with every session on it, their processes kept for a later atc_session_adopt, and the call fails with host_leased or host_unavailable while the host cannot sleep. A sub-session that shares its parent's host is killed instead, and so is a sub-session on a host of its own when its parent stops and that host fails to suspend. A headless session keeps no process in its host, so its stop ends its turn and then puts the host to sleep once the turn's process has exited and no other turn runs on that host; a sleep the host refuses is logged, leaves the host awake, and the call still returns { stopped: true }. An unknown id is refused with no_such_session.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,

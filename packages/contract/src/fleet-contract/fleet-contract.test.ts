@@ -161,16 +161,9 @@ test.each<{ scope: string; methods: string[] }>([
   },
   {
     scope: 'spawn',
-    methods: [
-      'session.spawn',
-      'session.submit',
-      'session.menu',
-      'session.choose',
-      'session.adopt',
-      'session.scope.add',
-      'session.auth.rebind',
-    ],
+    methods: ['session.spawn', 'session.submit', 'session.menu', 'session.choose', 'session.adopt'],
   },
+  { scope: 'widen', methods: ['session.scope.add', 'session.auth.rebind'] },
   { scope: 'kill', methods: ['session.kill', 'session.forget'] },
   { scope: 'transcript', methods: ['session.readFull', 'session.export'] },
 ])('it gives the $scope scope to its procedures in the scope table and in each meta', (row) => {

@@ -722,7 +722,7 @@ test('it lets a session with kill stop its sub-session but never itself', async 
   expect(sub.isError).toBeUndefined();
 });
 
-test('it refuses a session without kill each tool that stops, forgets, rebinds or widens its sub-session', async () => {
+test('it refuses a session without kill or widen each tool that stops, forgets, rebinds or widens its sub-session', async () => {
   const ctx = await setupTest();
 
   const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
@@ -759,7 +759,7 @@ test('it refuses a session without kill each tool that stops, forgets, rebinds o
   expect(listed['sessions']).toPartiallyContain({ id: worker, state: 'working' });
 });
 
-test("it lets a session with kill add to its sub-session's scope", async () => {
+test("it refuses a session with kill but no widen an addition to its sub-session's scope", async () => {
   const ctx = await setupTest();
 
   const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
@@ -767,6 +767,55 @@ test("it lets a session with kill add to its sub-session's scope", async () => {
     cols: 80,
     rows: 24,
     atcAccess: ['spawn', 'kill'],
+  });
+
+  const holder = String(getRecord(spawned, 'session')['id']);
+
+  const mcp = await ctx.openSessionMCP(holder);
+  const worker = await mcp.spawnSession({ cwd: ctx.daemon.directory, name: 'worker' });
+
+  const added = await mcp.sendToolCall('atc_session_scope_add', {
+    session: worker,
+    scope: { branches: [{ name: 'main' }] },
+  });
+
+  expect(added.text).toBe(
+    `unauthorized: session.scope.add needs atc scope widen, which session '${holder}' does not hold`,
+  );
+});
+
+test('it refuses a session with widen an addition to its own scope', async () => {
+  const ctx = await setupTest();
+
+  const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
+    cols: 80,
+    rows: 24,
+    atcAccess: ['widen'],
+  });
+
+  const holder = String(getRecord(spawned, 'session')['id']);
+
+  const mcp = await ctx.openSessionMCP(holder);
+
+  const added = await mcp.sendToolCall('atc_session_scope_add', {
+    session: holder,
+    scope: { branches: [{ name: 'main' }] },
+  });
+
+  expect(added.text).toBe(
+    `unauthorized: session '${holder}' cannot add to the scope of session '${holder}': a session never widens its own scope or that of a session above it`,
+  );
+});
+
+test("it lets a session with widen add to its sub-session's scope", async () => {
+  const ctx = await setupTest();
+
+  const spawned = await ctx.daemon.client.sendRequest('session.spawn', {
+    cwd: ctx.daemon.directory,
+    cols: 80,
+    rows: 24,
+    atcAccess: ['spawn', 'widen'],
   });
 
   const holder = String(getRecord(spawned, 'session')['id']);
@@ -1061,7 +1110,7 @@ test('it looks up no pull request on the daemon machine for a session with atc a
     cwd: ctx.daemon.directory,
     cols: 80,
     rows: 24,
-    atcAccess: ['spawn', 'kill'],
+    atcAccess: ['spawn', 'widen'],
   });
 
   const holder = String(getRecord(spawned, 'session')['id']);
