@@ -45,23 +45,29 @@ bun verify terminal press ctrl+space
 bun verify terminal wait --text 'needs you: needs permission'
 ```
 
-Send `H` with `terminal type --text H`, wait for `eject: headless instruction`, and press `enter`.
-With the spawn's `data.id` as `session`, read the session before and after the eject with
-`bun verify mcp call atc_session_get --server atc --args '{"session":"<id>"}'`, whose `session`
-holds `mode`, `state`, `alive` and `lifecycle`, and whose `turn` holds the handoff turn's end.
-`atc_sessions_list` lists the same fields per session. Read the session's `SessionState` events:
+With the spawn's `data.id` as `session`, read the terminal session with
+`bun verify mcp call atc_session_get --server atc --args '{"session":"<id>"}'`. Its `session` holds
+`mode`, `state`, `alive` and `lifecycle`, and `atc_sessions_list` lists the same fields per session.
+
+Send `H` with `terminal type --text H`, wait for `eject: headless instruction`, and press `enter`
+with the box empty. Wait for the handoff turn's result in the row, then read the session again with
+`atc_session_get`, whose `turn` now holds the handoff turn's end. Read its `SessionState` events
+too:
 
 ```wringer
+bun verify terminal wait --text 'GOT:Continue the task'
 bun verify session-events --name wv-headless-eject
 ```
 
-To read the session during a turn, submit one with `atc_terminal_type` and a `text`, and read the
-list straight away. Then kill it from the list with `terminal type --text K` and `terminal press y`.
+To read the session during a turn, submit one with `atc_terminal_type` and a `text`, and call
+`atc_sessions_list` at once. Then kill the session from the list with `terminal type --text K` and
+`terminal press y`, and read it again.
 
 ## Gotchas
 
 - The handoff turn starts only once the terminal's process has exited. The stand-in exits on the
   kill, so the turn starts about a second after Enter, then runs about 2 s.
-- A headless row shows `alive` false between turns and still takes prompts. Ask whether the session
-  is open by its `state`, which reads `exited` only after a kill.
+- A headless session reads `alive` false between turns and still takes prompts. Its `state` says
+  whether it is open: `state` reads `exited` only once the session is killed, by `K` in the list or
+  by the `stop-session` action.
 - `session-events` lists each event's `state` only. Read `alive` and `lifecycle` with the MCP tools.
