@@ -9,13 +9,35 @@ function setupTest() {
   return { directory: temporaryDirectory.path };
 }
 
-test('it runs atc from the checkout with the given config minus its remote daemons', async () => {
+test('it runs atc from the checkout with the given config', async () => {
+  const ctx = setupTest();
+  const configPath = join(ctx.directory, 'config.json');
+
+  await Bun.write(configPath, JSON.stringify({ dirs: { roots: ['/srv/repos'] } }));
+
+  const ran = await run([
+    process.execPath,
+    join(import.meta.dir, 'run-trial.ts'),
+    '--config',
+    configPath,
+    '--',
+    'workspaces',
+    'prune',
+  ]);
+
+  expect({ exitCode: ran.exitCode, stderr: ran.stderr }).toStrictEqual({
+    exitCode: 0,
+    stderr: expect.stringContaining('dirs is now sources.dirs'),
+  });
+});
+
+test('it runs atc without the remote daemons of the given config', async () => {
   const ctx = setupTest();
   const configPath = join(ctx.directory, 'config.json');
 
   await Bun.write(
     configPath,
-    JSON.stringify({ leader: 'ctrl-g', daemons: { far: { url: 'wss://far.example:7070' } } }),
+    JSON.stringify({ daemons: { far: { url: 'wss://far.example:7070' } } }),
   );
 
   const ran = await run([
@@ -24,15 +46,14 @@ test('it runs atc from the checkout with the given config minus its remote daemo
     '--config',
     configPath,
     '--',
-    'config',
-    'migrate',
+    'mcp',
+    '--daemon',
+    'far',
   ]);
 
-  const config: unknown = JSON.parse(ran.stdout);
-
-  expect({ exitCode: ran.exitCode, config }).toStrictEqual({
-    exitCode: 0,
-    config: { leader: 'ctrl-g', agents: { claude: {}, grok: {}, codex: {} } },
+  expect({ exitCode: ran.exitCode, stderr: ran.stderr }).toStrictEqual({
+    exitCode: 1,
+    stderr: expect.stringContaining("holds no daemon 'far'; it holds none"),
   });
 });
 
@@ -41,19 +62,17 @@ test('it runs atc with the config file of the home when no config is given', asy
 
   await Bun.write(
     join(ctx.directory, '.config', 'atc', 'config.json'),
-    JSON.stringify({ leader: 'ctrl-g' }),
+    JSON.stringify({ dirs: { roots: ['/srv/repos'] } }),
   );
 
   const ran = await run(
-    [process.execPath, join(import.meta.dir, 'run-trial.ts'), '--', 'config', 'migrate'],
+    [process.execPath, join(import.meta.dir, 'run-trial.ts'), '--', 'workspaces', 'prune'],
     { env: { HOME: ctx.directory } },
   );
 
-  const config: unknown = JSON.parse(ran.stdout);
-
-  expect({ exitCode: ran.exitCode, config }).toStrictEqual({
+  expect({ exitCode: ran.exitCode, stderr: ran.stderr }).toStrictEqual({
     exitCode: 0,
-    config: { leader: 'ctrl-g', agents: { claude: {}, grok: {}, codex: {} } },
+    stderr: expect.stringContaining('dirs is now sources.dirs'),
   });
 });
 
@@ -61,15 +80,14 @@ test('it runs atc with an empty config when the home has no config file', async 
   const ctx = setupTest();
 
   const ran = await run(
-    [process.execPath, join(import.meta.dir, 'run-trial.ts'), '--', 'config', 'migrate'],
+    [process.execPath, join(import.meta.dir, 'run-trial.ts'), '--', 'workspaces', 'prune'],
     { env: { HOME: ctx.directory } },
   );
 
-  const config: unknown = JSON.parse(ran.stdout);
-
-  expect({ exitCode: ran.exitCode, config }).toStrictEqual({
+  expect({ exitCode: ran.exitCode, stdout: ran.stdout, stderr: ran.stderr }).toStrictEqual({
     exitCode: 0,
-    config: { agents: { claude: {}, grok: {}, codex: {} } },
+    stdout: 'nothing to remove\n',
+    stderr: '',
   });
 });
 

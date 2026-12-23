@@ -30,7 +30,7 @@ test('it formats a config file atc cannot read as a refusal of every spawn', () 
   ]);
 });
 
-test('it formats each config problem in order, removed keys and the sources this host leaves out last', () => {
+test('it formats each config problem in order, the migration and the sources this host leaves out last', () => {
   const config = parseConfig(buildStubHarnessPlugins(), {}, '/c.json');
 
   expect(
@@ -42,8 +42,11 @@ test('it formats each config problem in order, removed keys and the sources this
         authProfileErrors: ['authProfiles.work has no helper'],
         agentErrors: ['agents.kiwi names no harness'],
         sourceErrors: ['sources.forge: kind must be dirs, git, or github'],
-        deprecations: ['dirs.roots moves to workspaces'],
-        removedKeys: ['resumeInterruptedTurns'],
+        migration: {
+          renames: [{ from: 'dirs', to: 'sources.dirs' }],
+          leftOut: [],
+          write: { kind: 'failed', cause: 'EROFS' },
+        },
       },
       [{ scope: 'target', target: 'lab', problem: "target 'lab' names no provider" }],
       ["sources.github: gh is not on the daemon's PATH; left out"],
@@ -55,8 +58,7 @@ test('it formats each config problem in order, removed keys and the sources this
     'atc daemon: config: authProfiles.work has no helper',
     'atc daemon: config: agents.kiwi names no harness',
     'atc daemon: config: sources.forge: kind must be dirs, git, or github',
-    'atc daemon: config: dirs.roots moves to workspaces',
-    "atc daemon: config: config.json sets resumeInterruptedTurns, which atc no longer reads; run 'atc config migrate' to drop it",
+    'atc daemon: config: config.json uses old setting names, and atc reads them as the current ones because it cannot update the file (EROFS): dirs is now sources.dirs',
     "atc daemon: config: sources.github: gh is not on the daemon's PATH; left out",
   ]);
 });

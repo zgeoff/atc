@@ -47,7 +47,7 @@ export function readClaudeEntry(args: ClaudeEntryArgs): AgentEntryRead {
     return problems.length > 0 ? { problems } : { entry, warnings: [] };
   }
 
-  const collected = collectClaudeAuth(raw, args.authProfiles, 'auth');
+  const collected = collectClaudeAuth(raw, args.authProfiles);
 
   problems.push(...collectSubscriptionProblems(entry));
 
