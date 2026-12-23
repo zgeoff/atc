@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite';
 import { expect, mock, spyOn, test } from 'bun:test';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -76,8 +77,9 @@ async function setupTest(config: SetupTestConfig) {
     (sessionID: SessionID, number: number, prompt: string, onEnded: () => void) => boolean
   >(() => true);
 
-  const recordTurn =
-    mock<(sessionID: SessionID, ev: Readonly<AdapterEvent> | null, turn: TurnRecord) => void>();
+  const recordTurn = mock<
+    (sessionID: SessionID, ev: Readonly<AdapterEvent> | null, turn: TurnRecord) => Promise<void>
+  >(() => Promise.resolve());
 
   const turns = createSessionTurns({
     manager,
@@ -337,11 +339,26 @@ test('it holds a line submitted during a first eject that fails while a second e
 
   await expect(first).rejects.toThrow('the disk is full');
 
+  const queuedWhileHeld = ctx.runtimes.get(session.id)?.queuedTurns.map((turn) => turn.number);
+
   stored.resolve();
 
   await Promise.all([second, submitted]);
 
-  expect(ctx.provider.harnesses[0]?.written).toStrictEqual([]);
+  ctx.clock.advance(4000);
+
+  expect({
+    queuedWhileHeld,
+    written: ctx.provider.harnesses[0]?.written,
+    started: ctx.startQueuedTurn.mock.calls.map(([, number, prompt]) => [number, prompt]),
+  }).toStrictEqual({
+    queuedWhileHeld: [2],
+    written: [],
+    started: [
+      [2, 'finish the review'],
+      [3, 'then run the tests'],
+    ],
+  });
 });
 
 test('it holds a turn submitted while an adopt starts its terminal, and ends it once the terminal runs', async () => {
@@ -379,7 +396,7 @@ test('it holds a turn submitted while an adopt starts its terminal, and ends it 
   }).toStrictEqual({ ended: [1, 2], started: [] });
 });
 
-test("it starts a turn submitted during an adopt whose terminal fails to start only once the eject's wait settles again", async () => {
+test("it keeps an eject's queue through an adopt whose terminal fails to start, and runs it once the wait settles again", async () => {
   const ctx = await setupTest({
     adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
   });
@@ -416,7 +433,66 @@ test("it starts a turn submitted during an adopt whose terminal fails to start o
   }).toStrictEqual({
     adopted: 'missing',
     startsAfterAdopt: 0,
-    started: [[2, 'then run the tests']],
+    started: [
+      [1, 'finish the review'],
+      [2, 'then run the tests'],
+    ],
+  });
+});
+
+test("it keeps an eject's queue held while one adopt launches and another adopt is refused", async () => {
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  await ctx.handoff.yankSession(session.id, 'finish the review', () => true);
+
+  const adoptTerminal = ctx.manager.adoptTerminal;
+  const launched = Promise.withResolvers<void>();
+
+  spyOn(ctx.manager, 'adoptTerminal')
+    .mockImplementationOnce(async (...args) => {
+      await launched.promise;
+
+      return adoptTerminal(...args);
+    })
+    .mockImplementationOnce(() => Promise.resolve(null));
+
+  const first = ctx.handoff.adoptSession(session.id, 80, 24, null);
+
+  const second = await ctx.handoff.adoptSession(session.id, 80, 24, null);
+
+  const timersDuringLaunch = ctx.clock.collectPending();
+
+  ctx.clock.advance(4000);
+  ctx.runtimes.get(session.id)?.pendingEject?.settle();
+  const startsDuringLaunch = ctx.startQueuedTurn.mock.calls.length;
+
+  launched.resolve();
+
+  expect({
+    second,
+    first: await first,
+    timersDuringLaunch,
+    startsDuringLaunch,
+    ended: ctx.recordTurn.mock.calls.map((call) => call[2].number),
+    started: ctx.startQueuedTurn.mock.calls,
+  }).toStrictEqual({
+    second: 'missing',
+    first: 'ok',
+    timersDuringLaunch: [],
+    startsDuringLaunch: 0,
+    ended: [1],
+    started: [],
   });
 });
 
@@ -566,7 +642,7 @@ test("it ends an eject's queued turns as stopped when the session is adopted dur
   });
 });
 
-test("it ends an eject's handoff turn before an adopt starts the session's terminal", async () => {
+test("it ends an eject's handoff turn only once an adopt's terminal runs", async () => {
   const ctx = await setupTest({
     adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
   });
@@ -593,7 +669,10 @@ test("it ends an eject's handoff turn before an adopt starts the session's termi
 
   await ctx.handoff.adoptSession(session.id, 80, 24, null);
 
-  expect(endedAtLaunch).toStrictEqual([1]);
+  expect({
+    endedAtLaunch,
+    ended: ctx.recordTurn.mock.calls.map((call) => call[2].number),
+  }).toStrictEqual({ endedAtLaunch: [], ended: [1] });
 });
 
 test("it keeps an eject's queue when an adopt outside the access is refused", async () => {
@@ -760,7 +839,41 @@ test('it refuses a line whose session leaves the access while an eject holds it'
   }).toStrictEqual({ submitted: 'missing', started: [[1, 'finish the review']] });
 });
 
-test("it refuses an eject whose handoff turn the store cannot hold, and keeps the session's terminal", async () => {
+test("it refuses an eject whose handoff turn SQLite rejects with the store's error, and keeps the session's terminal", async () => {
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  const db = new Database(ctx.dbPath);
+
+  db.run(
+    "CREATE TRIGGER refuse BEFORE INSERT ON turns BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END",
+  );
+
+  db.close();
+
+  const ejected = ctx.handoff.yankSession(session.id, 'finish the review', () => true);
+
+  await expect(ejected).rejects.toThrow('database or disk is full');
+
+  expect({
+    mode: session.mode,
+    alive: session.pty !== null,
+    exit: ctx.provider.harnesses[0]?.readExit(),
+    timers: ctx.clock.collectPending(),
+  }).toStrictEqual({ mode: 'pty', alive: true, exit: null, timers: [] });
+});
+
+test('it refuses with stale_epoch an eject whose session another daemon took over, and keeps the terminal', async () => {
   const ctx = await setupTest({
     adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
   });

@@ -138,12 +138,16 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
         // the turn is stored.
         const lateRefusal = pickRefusal(id, pty, canProceed);
 
-        if (lateRefusal !== null || manager.yankHeadless(id) === null) {
+        if (lateRefusal !== null) {
           if (runtime.queuedTurns.some((queued) => queued.number === turn)) {
             turns.endQueuedTurn(id, turn, UNEJECTED_END);
           }
 
-          return lateRefusal ?? 'missing';
+          return lateRefusal;
+        }
+
+        if (manager.yankHeadless(id) === null) {
+          throw new Error(`session ${id} kept its terminal after the eject's checks`);
         }
 
         endTerminalTurns(id, runtime, turn);
@@ -195,9 +199,9 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
         return 'missing';
       }
 
-      // An eject's wait would start its queued turns beside the terminal, so they end here. The
-      // wait holds a submit sent while the terminal starts, and ends only once the terminal runs.
-      // An eject of the new terminal can start while it launches, and a replaced wait does nothing.
+      // The wait holds an eject's queued turns while the terminal starts, and ends them once it
+      // runs, since a terminal that runs takes the conversation whatever the access is by then.
+      // An eject of the new terminal can start while it launches; a replaced wait does nothing.
       const endLaunch = findRuntime(id)?.pendingEject?.adopt();
       let isAdopted = false;
 

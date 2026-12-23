@@ -43,8 +43,8 @@ interface PendingEject {
   // For a daemon that shuts down, whose restore ends the stored turns as lost.
   readonly cancel: () => void;
 
-  // Ends the queued turns and holds the queue through a terminal launch, which neither the
-  // timeout nor the session-end report can end. The answer ends the launch.
+  // Holds the queue through a terminal launch, which neither the timeout nor the session-end report
+  // can end. The answer ends the launch, and ends the queued turns when the terminal runs.
   readonly adopt: () => (isAdopted: boolean) => void;
 }
 
@@ -69,6 +69,10 @@ export interface SessionRuntime {
 
   // The turns submitted while a turn runs, in the order they run.
   readonly queuedTurns: QueuedTurn[];
+
+  // The ends of queued turns that left the queue but whose row the store failed to end, which the
+  // next touch of the queue writes again.
+  readonly unwrittenEnds: { readonly number: number; readonly end: TurnEnd }[];
 
   // The number of the turn a terminal runs, from its prompt to its end; null between turns.
   typedTurn: number | null;
@@ -147,6 +151,8 @@ export function createSessionRuntime(): SessionRuntime {
     headlessRun: null,
 
     queuedTurns: [],
+
+    unwrittenEnds: [],
 
     typedTurn: null,
 

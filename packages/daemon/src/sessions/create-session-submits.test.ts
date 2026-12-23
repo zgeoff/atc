@@ -63,7 +63,7 @@ async function setupTest() {
     store,
     findRuntime: (id) => runtimes.get(id),
     startTurn,
-    recordTurn: () => {},
+    recordTurn: () => Promise.resolve(),
   });
 
   const input = createSessionInput({

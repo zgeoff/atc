@@ -2,7 +2,7 @@ import { PROMPT_PREVIEW_LENGTH, buildUnmarkedText } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
 import type { StateStore, TurnRecord } from '@atc/store';
 import type { SessionID, TurnEnd } from '@atcx/contract';
-import { ignoreRejection } from '@zgeoff/std';
+import { ignoreRejection, toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
@@ -21,11 +21,12 @@ interface SessionTurnsDeps {
     onEnded: () => void,
   ) => boolean;
 
+  // Settles once the turn's row holds the record.
   readonly recordTurn: (
     sessionID: SessionID,
     ev: Readonly<AdapterEvent> | null,
     turn: TurnRecord,
-  ) => void;
+  ) => Promise<void>;
 }
 
 // A turn that holds its number and its queue place, and that no later turn runs ahead of, until it
@@ -93,7 +94,28 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
   const recordTurn = deps.recordTurn;
 
   const endTurn = (sessionID: SessionID, number: number, end: TurnEnd): void => {
-    recordTurn(sessionID, null, { kind: 'ended', number, end });
+    ignoreRejection(
+      recordTurn(sessionID, null, { kind: 'ended', number, end }),
+      'recordTurnEvent logs a turn it could not record',
+    );
+  };
+
+  // A queued turn has left the queue by now, so its end is kept until the row holds it, or a
+  // session read reports the turn queued with nothing left to end it.
+  const writeQueuedEnd = async (sessionID: SessionID, number: number, end: TurnEnd) => {
+    const written = await toSettledResult(
+      recordTurn(sessionID, null, { kind: 'ended', number, end }),
+    );
+
+    if (written.status === 'rejected') {
+      findRuntime(sessionID)?.unwrittenEnds.push({ number, end });
+    }
+  };
+
+  const startQueuedEnd = (sessionID: SessionID, number: number, end: TurnEnd): void => {
+    manager.background.run(`turn ${number} event=unended session=${sessionID}`, () =>
+      writeQueuedEnd(sessionID, number, end),
+    );
   };
 
   const endQueued = (
@@ -102,9 +124,15 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
     end: TurnEnd,
   ): void => {
     if (turn.isStored) {
-      endTurn(sessionID, turn.number, end);
+      startQueuedEnd(sessionID, turn.number, end);
     } else {
       turn.endOnStore = end;
+    }
+  };
+
+  const retryUnwrittenEnds = (sessionID: SessionID): void => {
+    for (const unwritten of findRuntime(sessionID)?.unwrittenEnds.splice(0) ?? []) {
+      startQueuedEnd(sessionID, unwritten.number, unwritten.end);
     }
   };
 
@@ -137,8 +165,8 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
 
       const session = manager.sessions.find((x) => x.id === sessionID);
 
-      if (isStarted && session?.unrunHandoffTurn === next.number) {
-        delete session.unrunHandoffTurn;
+      if (isStarted && session !== undefined) {
+        delete session.unrunTurnsFrom;
       }
 
       if (!isStarted) {
@@ -190,8 +218,12 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
 
     session.lastTurn = Math.max(session.lastTurn ?? 0, number);
     runtime.typedTurn = number;
+    delete session.unrunTurnsFrom;
 
-    recordTurn(sessionID, null, { kind: 'started', number, prompt: queued?.prompt ?? prompt });
+    ignoreRejection(
+      recordTurn(sessionID, null, { kind: 'started', number, prompt: queued?.prompt ?? prompt }),
+      'recordTurnEvent logs a turn it could not record',
+    );
   };
 
   const endTypedTurn = (sessionID: SessionID, end: TurnEnd): void => {
@@ -245,7 +277,7 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
     session.lastTurn = number;
 
     if (isHandoff) {
-      session.unrunHandoffTurn = number;
+      session.unrunTurnsFrom ??= number;
     }
 
     runtime.queuedTurns.push(queued);
@@ -277,8 +309,10 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
 
         queued.isStored = true;
 
+        retryUnwrittenEnds(sessionID);
+
         if (queued.endOnStore !== undefined) {
-          endTurn(sessionID, number, queued.endOnStore);
+          startQueuedEnd(sessionID, number, queued.endOnStore);
 
           return number;
         }
@@ -322,9 +356,14 @@ export function createSessionTurns(deps: SessionTurnsDeps): SessionTurns {
       );
     },
 
-    runQueuedTurns: tryRunNextTurn,
+    runQueuedTurns: (sessionID) => {
+      retryUnwrittenEnds(sessionID);
+      tryRunNextTurn(sessionID);
+    },
 
     endQueuedTurns: (sessionID, end) => {
+      retryUnwrittenEnds(sessionID);
+
       for (const turn of findRuntime(sessionID)?.queuedTurns.splice(0) ?? []) {
         endQueued(sessionID, turn, end);
       }

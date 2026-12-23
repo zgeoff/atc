@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite';
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -3102,6 +3103,53 @@ test('it ends the handoff turn and a turn queued behind it as stopped when the s
   }).toStrictEqual({ ends: [stopped, stopped], started: 0 });
 });
 
+test('it ends the stopped turns of an eject wait whose end the store refused, once a later submit touches the queue', async () => {
+  const ctx = await setupTest().startHeadlessDaemon();
+  const sessionID = await ctx.spawnTerminal();
+
+  await ctx.daemon.client.sendRequest('session.eject', {
+    session: sessionID,
+    prompt: 'finish the review',
+  });
+
+  const db = new Database(ctx.daemon.dbPath);
+
+  onTestFinished(() => {
+    db.close();
+  });
+
+  db.run(
+    "CREATE TRIGGER refuse BEFORE UPDATE ON turns WHEN NEW.state = 'ended' BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END",
+  );
+
+  await ctx.daemon.client.sendRequest('session.kill', { session: sessionID, stopOnly: true });
+
+  await waitFor(() => {
+    expect(ctx.daemon.logs.some((line) => line.includes('turn 1 event=unrecorded'))).toBeTrue();
+  });
+
+  db.run('DROP TRIGGER refuse');
+
+  await ctx.daemon.client.sendRequest('session.submit', {
+    session: sessionID,
+    text: 'then run the tests',
+  });
+
+  await waitFor(async () => {
+    const read = await ctx.daemon.client.sendRequest('session.get', {
+      session: sessionID,
+      turn: 1,
+    });
+
+    expect(getRecord(read, 'turn')['end']).toStrictEqual({
+      kind: 'failed',
+      reason: 'stopped',
+      detail: 'the turn was stopped',
+      usage: null,
+    });
+  });
+});
+
 test("it starts the handoff turn when the ejected terminal's agent reports its session end", async () => {
   const ctx = await setupTest().startHeadlessDaemon({ hooks: { SessionEnd: [{ kind: 'ended' }] } });
   const sessionID = await ctx.spawnTerminal();
@@ -3121,9 +3169,10 @@ test("it starts the handoff turn when the ejected terminal's agent reports its s
   }).toStrictEqual({ prompt: 'finish the review', timers: [] });
 });
 
-test('it starts none of the turns of a session removed by a kill during the eject wait', async () => {
+test('it ends both turns of a session removed by a kill during the eject wait as stopped in the event trail, and starts neither', async () => {
   const ctx = await setupTest().startHeadlessDaemon();
   const sessionID = await ctx.spawnTerminal();
+  const empty = await ctx.daemon.client.sendRequest('events.read', {});
 
   await ctx.daemon.client.sendRequest('session.eject', {
     session: sessionID,
@@ -3137,31 +3186,52 @@ test('it starts none of the turns of a session removed by a kill during the ejec
 
   await ctx.daemon.client.sendRequest('session.kill', { session: sessionID });
 
+  const stopped = {
+    kind: 'failed',
+    reason: 'stopped',
+    detail: 'the turn was stopped',
+    usage: null,
+  };
+
+  await waitFor(async () => {
+    const read = await ctx.daemon.client.sendRequest('events.read', { cursor: empty['cursor'] });
+
+    expect(read['events']).toIncludeAllPartialMembers([
+      { session: sessionID, kind: 'turn.ended', turn: 1, end: stopped },
+      { session: sessionID, kind: 'turn.ended', turn: 2, end: stopped },
+    ]);
+  });
+
   expect({
     started: ctx.turns.length,
     timers: ctx.scheduler.collectPendingDelays(),
   }).toStrictEqual({ started: 0, timers: [] });
 });
 
-test('it closes the handoff turn as process_lost when the daemon restarts during the eject wait', async () => {
+test('it closes the handoff turn as process_lost and launches no handoff when the daemon restarts during the eject wait', async () => {
   const ctx = await setupTest().startHeadlessDaemon({ restoreFleetOnRestart: true });
   const sessionID = await ctx.spawnTerminal();
 
-  await ctx.daemon.client.sendRequest('session.eject', {
+  const ejected = await ctx.daemon.client.sendRequest('session.eject', {
     session: sessionID,
     prompt: 'finish the review',
   });
 
+  const turn = Number(ejected['turn']);
+
   await ctx.daemon.restart();
 
   await waitFor(async () => {
-    const read = await ctx.daemon.client.sendRequest('session.get', {
-      session: sessionID,
-      turn: 1,
-    });
+    const read = await ctx.daemon.client.sendRequest('session.get', { session: sessionID, turn });
 
     expect(getRecord(read, 'turn')['end']).toMatchObject({ reason: 'process_lost' });
   });
+
+  expect({
+    turn,
+    started: ctx.turns.length,
+    timers: ctx.scheduler.collectPendingDelays(),
+  }).toStrictEqual({ turn: 1, started: 0, timers: [] });
 });
 
 test("it records a headless turn's finish in the event trail", async () => {

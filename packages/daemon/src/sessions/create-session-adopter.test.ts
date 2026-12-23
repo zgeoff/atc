@@ -387,7 +387,7 @@ test('it only resumes a session that took a prompt in its terminal', async () =>
   expect(adapter.spawns[0]?.opts).toStrictEqual({ prompt: '', resume: toAgentSessionID('q-1') });
 });
 
-test('it gives the launch id to the revive of a session whose only turn is an eject handoff that never ran', async () => {
+test('it gives the launch id to the revive of a session whose turns, from an eject handoff on, never ran', async () => {
   const adapter = buildStubHarnessAdapter({ takesSessionID: true });
   const provider = buildStubMemoryProvider({ kind: 'local-pty' });
 
@@ -405,8 +405,8 @@ test('it gives the launch id to the revive of a session whose only turn is an ej
     lastMsg: 'waiting to restore',
     agentSessionID: toAgentSessionID('q-1'),
     logAgentSessionID: toAgentSessionID('q-1'),
-    lastTurn: 1,
-    unrunHandoffTurn: 1,
+    lastTurn: 2,
+    unrunTurnsFrom: 1,
     agent: 'claude',
     target: 'local',
     targetIdentity: 'local-pty:test',

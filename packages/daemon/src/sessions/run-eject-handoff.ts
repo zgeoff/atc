@@ -15,13 +15,15 @@ interface EjectHandoffParams {
   readonly scheduleSettle?: SettleScheduler | undefined;
 }
 
-// Holds the session's queue, whose first turn is the handoff prompt, until the session-end report
-// or the settle timeout. Resuming an agent session while its old process is still shutting down
-// corrupts the handoff.
+// Holds the session's queue until the session-end report or the settle timeout. Resuming an agent
+// session while its old process is still shutting down corrupts the handoff.
 export function runEjectHandoff(params: EjectHandoffParams): void {
   const scheduleSettle = params.scheduleSettle ?? systemClock.schedule;
   const runtime = params.runtime;
-  let state: 'waiting' | 'adopting' = 'waiting';
+
+  // The adopts that start a terminal for the session, each of which holds the queue until its
+  // launch ends.
+  let adoptingCount = 0;
   let cancelSettle: (() => void) | null = null;
 
   const tryRelease = (): boolean => {
@@ -43,7 +45,7 @@ export function runEjectHandoff(params: EjectHandoffParams): void {
 
   const pending = {
     settle: () => {
-      if (state === 'waiting' && tryRelease()) {
+      if (adoptingCount === 0 && tryRelease()) {
         params.runQueuedTurns(params.sessionID);
       }
     },
@@ -56,20 +58,26 @@ export function runEjectHandoff(params: EjectHandoffParams): void {
     },
 
     // A turn that started during the launch would resume the conversation beside the new terminal.
+    // The queued turns end only once a terminal runs, since the adopter can still refuse.
     adopt: () => {
-      stop();
-
-      state = 'adopting';
+      adoptingCount += 1;
       cancelSettle?.();
       cancelSettle = null;
 
+      let isEnded = false;
+
       return (isAdopted: boolean) => {
-        state = 'waiting';
+        if (isEnded) {
+          return;
+        }
+
+        isEnded = true;
+        adoptingCount -= 1;
 
         if (isAdopted) {
           stop();
           tryRelease();
-        } else if (runtime.pendingEject === pending) {
+        } else if (adoptingCount === 0 && runtime.pendingEject === pending) {
           cancelSettle = scheduleSettle(pending.settle, params.settleMs);
         }
       };

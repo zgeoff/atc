@@ -78,8 +78,9 @@ async function setupTest(config: SetupTestConfig) {
     (sessionID: SessionID, number: number, prompt: string, onEnded: () => void) => boolean
   >(() => true);
 
-  const recordTurn =
-    mock<(sessionID: SessionID, ev: Readonly<AdapterEvent> | null, turn: TurnRecord) => void>();
+  const recordTurn = mock<
+    (sessionID: SessionID, ev: Readonly<AdapterEvent> | null, turn: TurnRecord) => Promise<void>
+  >(() => Promise.resolve());
 
   const turns = createSessionTurns({
     manager,

@@ -275,15 +275,16 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
         number,
         prompt,
         recordTurnEvent: (turnSessionID, ev, turn) => {
-          hooks.recordTurnEvent(turnSessionID, ev, turn);
+          ignoreRejection(
+            hooks.recordTurnEvent(turnSessionID, ev, turn),
+            'recordTurnEvent logs a turn it could not record',
+          );
         },
         reporterSocket: opts.reporterSocketPath,
         stateDir,
         onEnded,
       }),
-    recordTurn: (sessionID, ev, turn) => {
-      hooks.recordTurnEvent(sessionID, ev, turn);
-    },
+    recordTurn: (sessionID, ev, turn) => hooks.recordTurnEvent(sessionID, ev, turn),
   });
 
   const input = createSessionInput({
@@ -401,7 +402,10 @@ export function startSessionServices(deps: SessionServicesDeps): SessionServices
     clock,
     findRuntime,
     recordTurnEvent: (turnSessionID, ev, turn) => {
-      hooks.recordTurnEvent(turnSessionID, ev, turn);
+      ignoreRejection(
+        hooks.recordTurnEvent(turnSessionID, ev, turn),
+        'recordTurnEvent logs a turn it could not record',
+      );
     },
     capMs: opts.restoreBootTimeoutMs ?? parseRestoreBootTimeoutMs(process.env),
     retryDelaysMs: opts.restoreRetryDelaysMs,

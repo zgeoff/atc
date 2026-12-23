@@ -138,9 +138,9 @@ export interface Session {
   // The number of the session's latest turn; unset before its first.
   lastTurn?: number;
 
-  // The turn an eject stored for its handoff prompt, until a headless run starts it. The agent
-  // never got that prompt, so it doesn't make the session prompted.
-  unrunHandoffTurn?: number;
+  // The first turn of the ones since an eject stored its handoff prompt, until any turn starts. The
+  // agent got none of those prompts, so they don't make the session prompted.
+  unrunTurnsFrom?: number;
 
   // Set on a session spawned headless or ejected to headless, which a restore brings back headless
   // with no terminal. A restored session waits as headless before its revive, so the mode alone

@@ -146,10 +146,10 @@ The daemon starts no headless turn until it gets a session-end report or the wai
 resuming the conversation while the old process still shuts down corrupts the handoff. A submit
 during the wait queues behind the handoff turn. A stop or a kill during the wait ends the handoff
 turn and every queued turn `stopped`, and the wait goes on for a submit after the stop. An adopt
-during the wait ends the queued turns the same way. Neither the session-end report nor the timeout
-ends the wait while the adopt starts its terminal: the wait ends once the terminal runs, and starts
-over when the terminal fails to start. A daemon restart during the wait leaves the handoff turn to
-the restore, which closes it `process_lost`.
+during the wait holds the queue while it starts its terminal, and neither the session-end report nor
+the timeout ends the wait then. Once the terminal runs, the adopt ends the queued turns the same way
+and ends the wait. A refused adopt leaves the queue and the wait as they were. A daemon restart
+during the wait leaves the handoff turn to the restore, which closes it `process_lost`.
 
 `session.adopt` checks terminal support, target auth policy and plugin folders before stopping the
 headless run. When adoption initiates the stop, the daemon also settles prompts that arrive while

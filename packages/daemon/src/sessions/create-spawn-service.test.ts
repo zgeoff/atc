@@ -92,7 +92,7 @@ async function setupTest(config: SetupTestConfig) {
     store,
     findRuntime: (id) => runtimes.get(id),
     startTurn,
-    recordTurn: () => {},
+    recordTurn: () => Promise.resolve(),
   });
 
   const spawns = createSpawnService({

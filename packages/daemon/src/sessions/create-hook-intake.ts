@@ -73,11 +73,12 @@ export interface HookIntake {
 
   readonly applyNote: (hookEvent: HookEvent, noteID?: string) => Promise<void>;
 
+  // Starts the row write before it returns, and settles with it.
   readonly recordTurnEvent: (
     sessionID: SessionID,
     ev: Readonly<AdapterEvent> | null,
     turn: TurnRecord,
-  ) => void;
+  ) => Promise<void>;
   readonly recordScreenNeedsInput: (sessionID: SessionID, message: string) => Promise<boolean>;
 
   readonly startRelay: (binding: BridgeBinding, relay: HarnessRelay) => void;
@@ -322,10 +323,14 @@ export function createHookIntake(deps: HookIntakeDeps): HookIntake {
 
       // The store call starts before this returns, so it lands before any fleet write that the
       // caller starts after it.
+      const written = recordTurnRow(hookEvent, ev, turn);
+
       background.run(
         `turn ${turn.number} event=unrecorded session=${formatLogField(sessionID)}`,
-        () => recordTurnRow(hookEvent, ev, turn),
+        () => written,
       );
+
+      return written;
     },
 
     recordScreenNeedsInput: async (sessionID, message) => {

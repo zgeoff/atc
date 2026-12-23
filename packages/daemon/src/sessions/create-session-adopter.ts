@@ -276,7 +276,7 @@ export function createSessionAdopter(deps: SessionAdopterDeps): SessionAdopter {
     const isUnprompted =
       session.logAgentSessionID === resume &&
       session.prompt === undefined &&
-      (session.lastTurn === undefined || session.lastTurn === session.unrunHandoffTurn);
+      (session.lastTurn === undefined || session.unrunTurnsFrom === 1);
 
     // The record is placed again while the host still counts as readying,
     // so a host that lost its copy, such as one that booted cold, has it
