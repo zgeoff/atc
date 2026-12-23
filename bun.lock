@@ -555,7 +555,7 @@
     "@zgeoff/chex": "0.10.10",
     "@zgeoff/diet": "0.3.15",
     "@zgeoff/format-codemod": "0.4.2",
-    "@zgeoff/kysely-bun-sqlite": "0.5.5",
+    "@zgeoff/kysely-bun-sqlite": "0.5.7",
     "@zgeoff/mcp-auth": "0.5.7",
     "@zgeoff/oxlint-config": "0.16.17",
     "@zgeoff/rig": "0.3.21",
@@ -1125,7 +1125,7 @@
 
     "@zgeoff/gunshi-schema": ["@zgeoff/gunshi-schema@0.2.0", "", { "dependencies": { "@zgeoff/std": "0.8.2", "ts-pattern": "5.9.2" }, "peerDependencies": { "gunshi": "1.0.0-rc.13" } }, "sha512-hp5RwBTGAOWRbxo9UUciontsfgeh+tnMpEhsttUagMsilPeKCVPD4pJsEQ1r6DPGOwuFB5p+mJD5FTZTtAKUJQ=="],
 
-    "@zgeoff/kysely-bun-sqlite": ["@zgeoff/kysely-bun-sqlite@0.5.5", "", { "dependencies": { "@zgeoff/std": "0.8.3" }, "peerDependencies": { "kysely": ">=0.29.5 <0.30.0" } }, "sha512-iqyEjpzSIYQj1vyP63o/LStMHznlRhZrJNr8GpmlFLsVlbPcvKJ+IKqIZnGBksVj+I4hP1XKh+EIi8YaSWNNSA=="],
+    "@zgeoff/kysely-bun-sqlite": ["@zgeoff/kysely-bun-sqlite@0.5.7", "", { "dependencies": { "@zgeoff/std": "0.8.5" }, "peerDependencies": { "kysely": ">=0.29.5 <0.30.0" } }, "sha512-sdr97rvhOxE/+1hwibltn25KiAQ6AaM0V/F6QsiGfsPdKzUva+2WPSW2Fb10IqHQe72ReqEU16510uuvtBp6jA=="],
 
     "@zgeoff/mcp-auth": ["@zgeoff/mcp-auth@0.5.7", "", { "dependencies": { "@better-auth/mcp": "1.7.30", "@better-auth/oauth-provider": "1.7.30", "@simplewebauthn/server": "14.2.0", "@zgeoff/kysely-bun-sqlite": "0.5.6", "@zgeoff/std": "0.8.4", "better-auth": "1.7.30", "reflect-metadata": "0.2.2", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "type-fest": "6.0.3", "zod": "4.6.7" }, "peerDependencies": { "elysia": ">=2.0.0-rc.3 <3.0.0", "kysely": ">=0.29.5 <0.30.0" }, "optionalPeers": ["elysia"] }, "sha512-ia3sN0n/HM5dKlU3T574hqYM2iCopNaejphVS1DjJ/d4m2sxEHNRZimZsGx+uveQ+hrj1rJFcPG1pBb8ju+qYA=="],
 
@@ -1555,7 +1555,7 @@
 
     "@zgeoff/gunshi-schema/@zgeoff/std": ["@zgeoff/std@0.8.2", "", {}, "sha512-3GwQndxinmtbsNq8VWFFYSgtcYgBtg5PjPUNw9XyZXFqpyulndaxYaGrHr36VCN92l0NtbxDDzcnCTpflDYKFQ=="],
 
-    "@zgeoff/kysely-bun-sqlite/@zgeoff/std": ["@zgeoff/std@0.8.3", "", {}, "sha512-8qCneUgLNCZ3SvEFglo/paai18nbc8KsdD2hjLWxbkBDsuS29YYDEt3egMql96QaQ92pxcARFB6kMf/ZG5/xVw=="],
+    "@zgeoff/kysely-bun-sqlite/@zgeoff/std": ["@zgeoff/std@0.8.5", "", {}, "sha512-neBJvzBWDlvOgajtOhZAkYQDJlYT3UmNdvHQ7sOkR95uuXFgCsxcgKg3xkJPuyM9Asksmm9rSfCSbS2U2meEYA=="],
 
     "@zgeoff/mcp-auth/@simplewebauthn/server": ["@simplewebauthn/server@14.2.0", "", { "dependencies": { "@hexagon/base64": "^1.1.27", "@levischuck/tiny-cbor": "^0.2.2", "@peculiar/asn1-android": "^2.6.0", "@peculiar/asn1-ecc": "^2.6.1", "@peculiar/asn1-rsa": "^2.6.1", "@peculiar/asn1-schema": "^2.6.0", "@peculiar/asn1-x509": "^2.6.1", "@peculiar/asn1-x509-post-quantum": "^2.9.4", "@peculiar/x509": "^2.1.0", "reflect-metadata": "^0.2.2" } }, "sha512-PxdSgEtVECr8UVuPMuH5h8dfbywrd8uw+daU/q8mx/Aoxr2dLmd/PIIuXmf9t4gKBKlDn6hX4DfsBTsVF03AjQ=="],
 
