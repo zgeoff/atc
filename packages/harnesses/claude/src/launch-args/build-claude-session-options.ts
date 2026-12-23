@@ -14,7 +14,7 @@ export function buildClaudeSessionOptions(
       examples: [],
       default: null,
       backendEffect: 'applied',
-      note: "Skill folders on the daemon's machine, each holding a SKILL.md. atc copies them into a plugin folder of the session's own, after the agent's own skills, and passes it as --plugin-dir.",
+      note: "Skill folders on the daemon's machine, each holding a SKILL.md. A path that ends in /* names every skill in that folder. atc copies them into a plugin folder of the session's own, after the agent's own skills, and passes it as --plugin-dir.",
     },
     permissionMode: {
       supported: true,
