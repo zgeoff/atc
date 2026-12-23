@@ -98,6 +98,64 @@ test('it numbers the turns of a session from 1 in the order they arrive', async 
   expect(numbers).toStrictEqual([1, 2]);
 });
 
+test('it starts no headless turn queued behind a reserved turn that is not stored yet', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+
+  const reserved = ctx.turns.reserveTurn(session.id, 'first');
+
+  const later = await ctx.turns.addTurn(session.id, 'second', null);
+
+  expect({
+    numbers: [reserved.number, later],
+    started: ctx.startTurn.mock.calls,
+  }).toStrictEqual({ numbers: [1, 2], started: [] });
+});
+
+test('it starts a reserved headless turn once it is stored, ahead of a turn queued behind it', async () => {
+  const ctx = await setupTest();
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.manager.yankHeadless(session.id);
+
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(runtime);
+
+  ctx.startTurn.mockImplementation(() => {
+    runtime.headlessRun = { stop: () => Promise.resolve(), abandon: () => {} };
+
+    return true;
+  });
+
+  const reserved = ctx.turns.reserveTurn(session.id, 'first');
+
+  await ctx.turns.addTurn(session.id, 'second', null);
+  await reserved.write(null);
+
+  expect(ctx.startTurn.mock.calls.map(([, number, prompt]) => [number, prompt])).toStrictEqual([
+    [1, 'first'],
+  ]);
+});
+
 test('it stores a turn with the effect ref of the submit that queued it', async () => {
   const ctx = await setupTest();
 

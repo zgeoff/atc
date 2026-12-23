@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CACHED_EFFECT_REF_MARK } from '@atc/core';
+import { getRecord } from '@atc/core/test-utils/get-record';
 import { readJSONRecord } from '@atc/core/test-utils/read-json-record';
 import { buildStubHeadlessTurns } from '@atc/daemon/test-utils/build-stub-headless-turns';
 import { createFleetRouter } from '@atc/fleet-api';
@@ -17,6 +18,7 @@ import { readEventStream } from '@atc/mcp/test-utils/read-event-stream';
 import { readSecurityEvent } from '@atc/mcp/test-utils/read-security-event';
 import { runMCPTokenGrant } from '@atc/mcp/test-utils/run-mcp-token-grant';
 import { runPasskeyEnrollment } from '@atc/mcp/test-utils/run-passkey-enrollment';
+import { sendMCPRequest } from '@atc/mcp/test-utils/send-mcp-request';
 import { buildMockAgentAdapter } from '@atc/plugin-api/test-utils/build-mock-agent-adapter';
 import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-usage';
 import { createDaemonClient } from '@atc/protocol/client';
@@ -433,6 +435,84 @@ test('it spawns a headless session for a gateway client, which follows its turn 
         end: expect.objectContaining({ kind: 'result', result: 'the diff looks right' }),
       }),
     ],
+  });
+});
+
+test("it spawns a headless session as turn 1 through the gateway's MCP route and hands the agent its outputSchema", async () => {
+  const ctx = await setupTest();
+
+  const spawned = await sendMCPRequest(ctx.url, ctx.staticToken, 'tools/call', {
+    name: 'atc_session_spawn',
+    arguments: {
+      cwd: ctx.directory,
+      prompt: 'What is two plus two?',
+      mode: 'headless',
+      outputSchema: {
+        type: 'object',
+        properties: { answer: { type: 'number' } },
+        required: ['answer'],
+      },
+    },
+  });
+
+  const run = await ctx.headless.waitForTurn(0);
+
+  expect({
+    turn: getRecord(spawned, 'structuredContent')['turn'],
+    outputSchema: run.request.outputSchema,
+  }).toStrictEqual({
+    turn: 1,
+    outputSchema: {
+      type: 'object',
+      properties: { answer: { type: 'number' } },
+      required: ['answer'],
+    },
+  });
+});
+
+test("it reads the structured output of a headless session's ended first turn through the gateway's MCP route", async () => {
+  const ctx = await setupTest();
+
+  const spawned = await sendMCPRequest(ctx.url, ctx.staticToken, 'tools/call', {
+    name: 'atc_session_spawn',
+    arguments: {
+      cwd: ctx.directory,
+      prompt: 'What is two plus two?',
+      mode: 'headless',
+      outputSchema: {
+        type: 'object',
+        properties: { answer: { type: 'number' } },
+        required: ['answer'],
+      },
+    },
+  });
+
+  const run = await ctx.headless.waitForTurn(0);
+
+  run.writeReading({
+    kind: 'end',
+    end: { kind: 'result', result: '4', output: { answer: 4 }, usage: buildMockTurnUsage() },
+  });
+
+  run.exit(0);
+
+  const session = getRecord(spawned, 'structuredContent')['id'];
+
+  const got = await waitFor(async () => {
+    const read = await sendMCPRequest(ctx.url, ctx.staticToken, 'tools/call', {
+      name: 'atc_session_get',
+      arguments: { session },
+    });
+
+    expect(read).toMatchObject({ structuredContent: { turn: { state: 'ended' } } });
+
+    return read;
+  });
+
+  expect(getRecord(got, 'structuredContent')['turn']).toStrictEqual({
+    number: 1,
+    state: 'ended',
+    end: expect.objectContaining({ kind: 'result', output: { answer: 4 } }),
   });
 });
 

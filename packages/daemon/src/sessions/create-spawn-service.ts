@@ -19,7 +19,7 @@ import { readSourceRepo } from '../workspace/read-source-repo';
 import { requireGitCredential } from '../workspace/require-git-credential';
 import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
-import type { SessionTurns } from './create-session-turns';
+import type { SessionTurns, TurnReservation } from './create-session-turns';
 import { createSpawnReplay } from './create-spawn-replay';
 import { mintSessionID } from './mint-session-id';
 import { requirePluginDirsOnTarget } from './require-plugin-dirs-on-target';
@@ -39,7 +39,7 @@ interface SpawnServiceDeps {
     | 'findSessionAdapter'
     | 'log'
   >;
-  readonly turns: Pick<SessionTurns, 'addTurn'>;
+  readonly turns: Pick<SessionTurns, 'reserveTurn'>;
   readonly store: Pick<StateStore, 'loadFleet' | 'readTurn' | 'recordSpawnDir'> &
     Parameters<typeof materializeWorkspace>[1]['store'];
   readonly clock: Pick<Clock, 'now' | 'schedule'>;
@@ -195,10 +195,12 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
     workspace: SpawnedWorkspace,
     requireInReach: () => void,
   ): Promise<SpawnedSession> => {
-    const answered: { descriptor: SessionDescriptor | null; reportsTurns: boolean } = {
-      descriptor: null,
-      reportsTurns: false,
-    };
+    const answered: {
+      descriptor: SessionDescriptor | null;
+      reportsTurns: boolean;
+      reservation: TurnReservation | null;
+      turn: number | null;
+    } = { descriptor: null, reportsTurns: false, reservation: null, turn: null };
 
     await manager.spawn({
       cwd: params.cwd,
@@ -223,7 +225,16 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
       scope: params.scope,
       mode: params.mode,
       outputSchema: params.outputSchema,
-      answer: (session) => {
+
+      // A headless session's first turn takes number 1 and the head of its queue as the session is
+      // listed, so a prompt another caller sends while the spawn finishes runs after it.
+      listed:
+        params.mode === 'headless'
+          ? (session) => {
+              answered.reservation = turns.reserveTurn(session.id, params.prompt);
+            }
+          : null,
+      answer: async (session) => {
         const runtime = findRuntime(session.id);
 
         if (runtime !== undefined) {
@@ -242,6 +253,12 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
 
         answered.descriptor = getDescriptor(session.id);
         answered.reportsTurns = manager.findSessionAdapter(session)?.reportsTurns === true;
+
+        // The answer is the spawn's last step, so a first turn the store cannot hold unwinds the
+        // spawn, and a retry with the same key finds no session left behind.
+        if (answered.reservation !== null) {
+          answered.turn = await answered.reservation.write(null);
+        }
       },
     });
 
@@ -252,10 +269,7 @@ export function createSpawnService(deps: SpawnServiceDeps): SpawnService {
     // A headless session starts its first turn as soon as it exists. A terminal's first prompt is
     // its first turn, which its agent reports as it starts.
     if (params.mode === 'headless') {
-      return {
-        descriptor: answered.descriptor,
-        turn: await turns.addTurn(id, params.prompt, null),
-      };
+      return { descriptor: answered.descriptor, turn: answered.turn };
     }
 
     return {
