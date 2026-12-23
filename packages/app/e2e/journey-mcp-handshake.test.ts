@@ -301,7 +301,7 @@ test('it lists the fleet tools', async () => {
               "openWorldHint": true,
               "readOnlyHint": false,
             },
-            "description": "Start a new agent session in a directory and return its entry. prompt goes to the agent CLI as its first message at launch; the result does not show that the agent took it, so follow with atc_events_read. agent defaults to claude when it is registered, else the first registered agent. When this tool list was built, the host registered: claude, grok, codex (not installed). atc_spawn_options_get lists the agents, targets, models and effort levels this daemon takes, and which agents take tools, skills, permissionMode and outputSchema (spawnOptions). mode 'headless' starts a session with no terminal that runs each prompt as one turn, and its result's turn holds the number of the turn prompt started, 1. It runs only for an agent with capabilities.headless true, on a target whose capabilities.headless is true, both in atc_spawn_options_get. Follow a headless session with atc_events_read, where each turn ends with one turn.ended event, or with atc_session_get, whose turn is the latest turn with its end; with outputSchema, the end's output holds the structured output. outputSchema takes only a JSON Schema draft-07 object, with type 'object' at the top and no top-level anyOf or oneOf, and only with mode 'headless'. Send each later prompt with atc_terminal_type, which answers with its turn's number; a headless session has no terminal, so atc_terminal_read refuses it. An unknown agent, an agent whose binary is missing on a target that runs it on the daemon's host, an unknown target, an effort outside the agent's values, or a missing or relative cwd is refused before anything starts; a model name goes to the agent CLI unchecked when the agent lists no model values. A workspace or scope refusal can come after atc readied the host, and atc then rolls the spawn back. Called through atc mcp from inside an atc session, the new session is a sub-session unless detached is true: of the caller, or of the caller's parent when the caller is a sub-session itself. It is listed under that parent, pinned and stopped with it, forgettable while it is pinned only by a call from inside it, and reached by a remote client only when the client reaches it. A spawn through atc mcp --http or the gateway, or from a caller atc no longer lists, starts a top-level session. atc_session_update with parent null detaches a sub-session later. A directory the agent has not trusted opens its folder-trust dialog, which atc_terminal_choose answers for Claude Code and a person answers in the TUI for any agent; trustClonedWorkspace trusts a fresh workspace clone. The entry holds warnings when the workspace left changes behind. A retry with the same idempotencyKey and arguments starts no second session: while atc lists the session, it returns the session's current entry without the first call's warnings.",
+            "description": "Start a new agent session in a directory and return its entry. prompt goes to the agent CLI as its first message at launch; the result does not show that the agent took it, so follow with atc_events_read. agent defaults to claude when it is registered, else the first registered agent. When this tool list was built, the host registered: claude, grok, codex (not installed). atc_spawn_options_get lists the agents, targets, models and effort levels this daemon takes, and which agents take tools, skills, permissionMode and outputSchema (spawnOptions). mode 'headless' starts a session with no terminal that runs each prompt as one turn, and its result's turn holds the number of the turn prompt started, 1. It runs only for an agent with capabilities.headless true, on a target whose capabilities.headless is true, both in atc_spawn_options_get. Follow a headless session with atc_events_read, where each turn ends with one turn.ended event, or with atc_session_get, whose turn is the latest turn with its end, so read a turn's end there before you send a later prompt. With outputSchema, an end of kind result holds the structured output in output, and an end of kind failed gives reason and detail, such as an agent that returned no value matching the schema. outputSchema takes only a JSON Schema draft-07 object, with type 'object' at the top and no top-level anyOf or oneOf, and only with mode 'headless'. Send each later prompt with atc_terminal_type, which answers with its turn's number; a headless session has no terminal, so atc_terminal_read refuses it. An unknown agent, an agent whose binary is missing on a target that runs it on the daemon's host, an unknown target, an effort outside the agent's values, or a missing or relative cwd is refused before anything starts; a model name goes to the agent CLI unchecked when the agent lists no model values. A workspace or scope refusal can come after atc readied the host, and atc then rolls the spawn back. Called through atc mcp from inside an atc session, the new session is a sub-session unless detached is true: of the caller, or of the caller's parent when the caller is a sub-session itself. It is listed under that parent, pinned and stopped with it, forgettable while it is pinned only by a call from inside it, and reached by a remote client only when the client reaches it. A spawn through atc mcp --http or the gateway, or from a caller atc no longer lists, starts a top-level session. atc_session_update with parent null detaches a sub-session later. In a terminal spawn, a directory the agent has not trusted opens its folder-trust dialog, which atc_terminal_choose answers for Claude Code and a person answers in the TUI for any agent; trustClonedWorkspace trusts a fresh workspace clone. The entry holds warnings when the workspace left changes behind. A retry with the same idempotencyKey and arguments starts no second session: while atc lists the session, it returns the session's current entry without the first call's warnings.",
             "inputSchema": {
               "$defs": {
                 "__schema0": {
@@ -494,7 +494,7 @@ test('it lists the fleet tools', async () => {
                   "type": "object",
                 },
                 "skills": {
-                  "description": "Skill folders the session gets after its agent's own, at most 64, each holding a SKILL.md, an absolute path or one that starts with ~/ on the atc daemon's machine, without a .. segment. Refused for an agent whose spawnOptions.skills in atc_spawn_options_get is not available, and when a folder holds no SKILL.md.",
+                  "description": "Skill folders the session gets after its agent's own, at most 64, each holding a SKILL.md, an absolute path or one that starts with ~/ on the atc daemon's machine, without a .. segment. A spawn from inside a session that holds atc access is refused with unauthorized when it names skills. Refused for an agent whose spawnOptions.skills in atc_spawn_options_get is not available, and when a folder holds no SKILL.md.",
                   "items": {
                     "minLength": 1,
                     "type": "string",
@@ -691,7 +691,7 @@ test('it lists the fleet tools', async () => {
                   "type": "string",
                 },
                 "turn": {
-                  "description": "the number of the turn the spawn's prompt started, 1 for a headless spawn; read its end in atc_session_get or in its turn.ended event in atc_events_read; absent when the spawn started no turn the agent reports",
+                  "description": "on a headless spawn, the number of the turn its prompt started, 1; read its end in atc_session_get or in its turn.ended event in atc_events_read; absent on a terminal spawn",
                   "type": "number",
                 },
                 "warnings": {
@@ -1312,7 +1312,7 @@ test('it lists the fleet tools', async () => {
               "openWorldHint": false,
               "readOnlyHint": true,
             },
-            "description": "Read what atc_session_spawn accepts on this daemon: each agent (pass its id as agent) with whether it is installed, its capabilities, the model and effort values it takes, and whether it takes plugin folders, tools, skills, a permissionMode (with the modes it honours) and an outputSchema (spawnOptions); each execution target (pass its id as target) with whether it is available and its capabilities; and spawnDefaults. capabilities.headless of an agent is true when the agent runs headless turns and at least one of its spawnTargets runs them; a headless spawn needs a target whose own capabilities.headless is true. A spawn that would fail says so in advance: an agent with capabilities.spawn false, a target missing from the spawnTargets of the agent, a target with available false, or an entry in targetErrors, with their meanings in the output schema. available true does not show that the host of the target is up. A remote client sees only the targets it reaches, and no config-wide targetErrors. Under the gateway it returns daemons, an object keyed by daemon name that holds the state of each daemon and, for a daemon that is up, the object a single daemon returns. It never holds credentials, environment values or endpoints.",
+            "description": "Read what atc_session_spawn accepts on this daemon: each agent (pass its id as agent) with whether it is installed, its capabilities, the model and effort values it takes, and whether it takes plugin folders, tools, skills, a permissionMode (with the modes it honours; atc_session_spawn never takes bypassPermissions) and an outputSchema (spawnOptions); each execution target (pass its id as target) with whether it is available and its capabilities; and spawnDefaults. capabilities.headless of an agent is true when the agent runs headless turns and at least one of its spawnTargets runs them; a headless spawn needs a target whose own capabilities.headless is true. A spawn that would fail says so in advance: an agent with capabilities.spawn false, a target missing from the spawnTargets of the agent, a target with available false, or an entry in targetErrors, with their meanings in the output schema. available true does not show that the host of the target is up. A remote client sees only the targets it reaches, and no config-wide targetErrors. Under the gateway it returns daemons, an object keyed by daemon name that holds the state of each daemon and, for a daemon that is up, the object a single daemon returns. It never holds credentials, environment values or endpoints.",
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
@@ -1462,7 +1462,7 @@ test('it lists the fleet tools', async () => {
                                 "type": "boolean",
                               },
                               "values": {
-                                "description": "the accepted set; null for any alias or model name",
+                                "description": "the accepted set; null when the option takes any value of its kind, such as any alias or model name, tool name or folder",
                                 "items": {
                                   "type": "string",
                                 },
@@ -1539,7 +1539,7 @@ test('it lists the fleet tools', async () => {
                                 "type": "boolean",
                               },
                               "values": {
-                                "description": "the accepted set; null for any alias or model name",
+                                "description": "the accepted set; null when the option takes any value of its kind, such as any alias or model name, tool name or folder",
                                 "items": {
                                   "type": "string",
                                 },
@@ -1617,7 +1617,7 @@ test('it lists the fleet tools', async () => {
                                 "type": "boolean",
                               },
                               "values": {
-                                "description": "the accepted set; null for any alias or model name",
+                                "description": "the accepted set; null when the option takes any value of its kind, such as any alias or model name, tool name or folder",
                                 "items": {
                                   "type": "string",
                                 },
@@ -1639,7 +1639,7 @@ test('it lists the fleet tools', async () => {
                             "type": "object",
                           },
                           "permissionMode": {
-                            "description": "the permission mode a spawn can run the session under; values holds the modes the agent honours, and default the agent's configured mode",
+                            "description": "the permission mode a spawn can run the session under; values holds the modes the agent honours, of which atc_session_spawn takes every one but bypassPermissions, and default the agent's configured mode",
                             "properties": {
                               "available": {
                                 "description": "whether a spawn on this host can pass the option now",
@@ -1695,7 +1695,7 @@ test('it lists the fleet tools', async () => {
                                 "type": "boolean",
                               },
                               "values": {
-                                "description": "the accepted set; null for any alias or model name",
+                                "description": "the accepted set; null when the option takes any value of its kind, such as any alias or model name, tool name or folder",
                                 "items": {
                                   "type": "string",
                                 },
@@ -1773,7 +1773,7 @@ test('it lists the fleet tools', async () => {
                                 "type": "boolean",
                               },
                               "values": {
-                                "description": "the accepted set; null for any alias or model name",
+                                "description": "the accepted set; null when the option takes any value of its kind, such as any alias or model name, tool name or folder",
                                 "items": {
                                   "type": "string",
                                 },
@@ -1851,7 +1851,7 @@ test('it lists the fleet tools', async () => {
                                 "type": "boolean",
                               },
                               "values": {
-                                "description": "the accepted set; null for any alias or model name",
+                                "description": "the accepted set; null when the option takes any value of its kind, such as any alias or model name, tool name or folder",
                                 "items": {
                                   "type": "string",
                                 },
@@ -1929,7 +1929,7 @@ test('it lists the fleet tools', async () => {
                                 "type": "boolean",
                               },
                               "values": {
-                                "description": "the accepted set; null for any alias or model name",
+                                "description": "the accepted set; null when the option takes any value of its kind, such as any alias or model name, tool name or folder",
                                 "items": {
                                   "type": "string",
                                 },

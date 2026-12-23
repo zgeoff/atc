@@ -195,6 +195,64 @@ test('it lists an agent as unable to spawn when the access holds none of its spa
   ]);
 });
 
+test('it lists an agent as not headless when the access holds only its targets that run no headless turn', () => {
+  const ctx = buildStubDaemonContext({
+    findTargetIdentity: (target) => `test:${target}`,
+    collectAgents: () =>
+      buildMockAgentList({
+        agents: [
+          buildMockAgentEntry({
+            spawnTargets: ['terminal', 'box'],
+            capabilities: {
+              spawn: true,
+              headless: true,
+              readTranscript: true,
+              message: true,
+              attach: true,
+              screen: true,
+              input: true,
+            },
+          }),
+        ],
+        targets: [
+          buildMockTargetEntry({
+            id: 'terminal',
+            capabilities: {
+              spawn: true,
+              attach: true,
+              input: true,
+              resize: true,
+              kill: true,
+              transfer: true,
+              run: true,
+              headless: false,
+              suspend: false,
+              destroy: false,
+              relay: false,
+            },
+          }),
+          buildMockTargetEntry({ id: 'box' }),
+        ],
+      }),
+  });
+
+  const scoped = buildScopedContext(
+    ctx,
+    buildTargetAccessFromGrants([{ target: 'terminal', targetIdentity: 'test:terminal' }]),
+    'principal-a',
+  );
+
+  expect(scoped.collectAgents().agents[0]?.capabilities).toStrictEqual({
+    spawn: true,
+    headless: false,
+    readTranscript: true,
+    message: true,
+    attach: true,
+    screen: true,
+    input: true,
+  });
+});
+
 test('it lists an agent as spawnable without plugin folders when the access holds only a remote target', () => {
   const ctx = buildStubDaemonContext({
     findTargetIdentity: (target) => `test:${target}`,

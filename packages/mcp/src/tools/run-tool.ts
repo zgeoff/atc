@@ -70,11 +70,11 @@ export function runTool(
           ? await sendNestedSpawn(client, params, ctx.callerSessionID)
           : await client.session.spawn(params);
 
-      // The daemon puts the warnings a workspace left behind and the turn the prompt started
-      // outside the session object in its spawn reply, so they are copied into the session the
-      // caller gets.
+      // The daemon puts the warnings and the turn outside the session object in its spawn reply,
+      // so they are copied into the session the caller gets; a terminal spawn keeps the result
+      // it had before headless spawns, without its turn.
       const warnings = ok['warnings'];
-      const turn = ok['turn'];
+      const turn = args['mode'] === 'headless' ? ok['turn'] : undefined;
 
       const session =
         (warnings === undefined && turn === undefined) || !isRecord(ok['session'])

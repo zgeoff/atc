@@ -1008,9 +1008,9 @@ test('it returns the warnings a workspace spawn left with the session', async ()
   expect(result.structured).toStrictEqual({ ...descriptor, warnings: ['changes stay behind'] });
 });
 
-test('it returns a terminal spawn as the session alone when the daemon answers no turn', async () => {
+test('it returns a terminal spawn as the session alone when the daemon answers its turn', async () => {
   const descriptor = buildMockSessionDescriptor({ id: toSessionID('s-1') });
-  const caller = buildStubFleetCaller({ answer: () => ({ session: descriptor }) });
+  const caller = buildStubFleetCaller({ answer: () => ({ session: descriptor, turn: 1 }) });
 
   const result = await runTool(
     createTestFleetClient(caller),

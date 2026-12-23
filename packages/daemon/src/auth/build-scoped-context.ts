@@ -94,12 +94,18 @@ export function buildScopedContext(
             (target) => !target.remote && usableTargets.includes(target.id),
           );
 
+          const headless =
+            agent.capabilities.headless &&
+            list.targets.some(
+              (target) => target.capabilities.headless && usableTargets.includes(target.id),
+            );
+
           const pluginDirs = agent.spawnOptions.pluginDirs;
 
           return {
             ...agent,
             spawnTargets: usableTargets,
-            capabilities: { ...agent.capabilities, spawn },
+            capabilities: { ...agent.capabilities, spawn, headless },
             spawnOptions: {
               model: {
                 ...agent.spawnOptions.model,

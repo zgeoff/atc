@@ -65,7 +65,7 @@ const SPAWN_INPUT: Readonly<Record<string, unknown>> = z.toJSONSchema(
       "The whole set of built-in tools the session may use, at most 128, in the agent CLI's own tool names, such as Read or Grep for Claude Code; each name has no comma and does not start with '-'. Omit it to keep the agent's own set. Refused for an agent whose spawnOptions.tools in atc_spawn_options_get is not available.",
     ),
     skills: SPAWN_SCHEMA.shape.skills.describe(
-      "Skill folders the session gets after its agent's own, at most 64, each holding a SKILL.md, an absolute path or one that starts with ~/ on the atc daemon's machine, without a .. segment. Refused for an agent whose spawnOptions.skills in atc_spawn_options_get is not available, and when a folder holds no SKILL.md.",
+      "Skill folders the session gets after its agent's own, at most 64, each holding a SKILL.md, an absolute path or one that starts with ~/ on the atc daemon's machine, without a .. segment. A spawn from inside a session that holds atc access is refused with unauthorized when it names skills. Refused for an agent whose spawnOptions.skills in atc_spawn_options_get is not available, and when a folder holds no SKILL.md.",
     ),
     permissionMode: AGENT_PERMISSION_MODES.optional().describe(
       "The permission mode the session runs under, in place of the agent's own: default, acceptEdits, plan, auto or dontAsk. A headless session has no terminal on which a person grants a permission, so pick a mode that allows the tools its turns need. This tool never takes bypassPermissions. Refused when the agent does not honour the mode; spawnOptions.permissionMode.values in atc_spawn_options_get lists the modes it honours.",
@@ -116,7 +116,7 @@ const SPAWN_OUTPUT: Readonly<Record<string, unknown>> = {
     turn: {
       type: 'number',
       description:
-        "the number of the turn the spawn's prompt started, 1 for a headless spawn; read its end in atc_session_get or in its turn.ended event in atc_events_read; absent when the spawn started no turn the agent reports",
+        'on a headless spawn, the number of the turn its prompt started, 1; read its end in atc_session_get or in its turn.ended event in atc_events_read; absent on a terminal spawn',
     },
   },
 };

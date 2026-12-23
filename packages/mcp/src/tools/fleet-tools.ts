@@ -23,7 +23,8 @@ const SPAWN_OPTION_OUTPUT: Readonly<Record<string, unknown>> = {
     values: {
       type: ['array', 'null'],
       items: { type: 'string' },
-      description: 'the accepted set; null for any alias or model name',
+      description:
+        'the accepted set; null when the option takes any value of its kind, such as any alias or model name, tool name or folder',
     },
     examples: {
       type: 'array',
@@ -167,7 +168,7 @@ const AGENTS_OUTPUT: Readonly<Record<string, unknown>> = {
               permissionMode: {
                 ...SPAWN_OPTION_OUTPUT,
                 description:
-                  "the permission mode a spawn can run the session under; values holds the modes the agent honours, and default the agent's configured mode",
+                  "the permission mode a spawn can run the session under; values holds the modes the agent honours, of which atc_session_spawn takes every one but bypassPermissions, and default the agent's configured mode",
               },
               outputSchema: {
                 ...SPAWN_OPTION_OUTPUT,
@@ -369,7 +370,7 @@ export const FLEET_TOOLS: readonly MCPToolDefinition[] = [
     annotations: TOOL_ANNOTATIONS.readOnly,
     scope: 'read',
     description:
-      'Read what atc_session_spawn accepts on this daemon: each agent (pass its id as agent) with whether it is installed, its capabilities, the model and effort values it takes, and whether it takes plugin folders, tools, skills, a permissionMode (with the modes it honours) and an outputSchema (spawnOptions); each execution target (pass its id as target) with whether it is available and its capabilities; and spawnDefaults. capabilities.headless of an agent is true when the agent runs headless turns and at least one of its spawnTargets runs them; a headless spawn needs a target whose own capabilities.headless is true. A spawn that would fail says so in advance: an agent with capabilities.spawn false, a target missing from the spawnTargets of the agent, a target with available false, or an entry in targetErrors, with their meanings in the output schema. available true does not show that the host of the target is up. A remote client sees only the targets it reaches, and no config-wide targetErrors. Under the gateway it returns daemons, an object keyed by daemon name that holds the state of each daemon and, for a daemon that is up, the object a single daemon returns. It never holds credentials, environment values or endpoints.',
+      'Read what atc_session_spawn accepts on this daemon: each agent (pass its id as agent) with whether it is installed, its capabilities, the model and effort values it takes, and whether it takes plugin folders, tools, skills, a permissionMode (with the modes it honours; atc_session_spawn never takes bypassPermissions) and an outputSchema (spawnOptions); each execution target (pass its id as target) with whether it is available and its capabilities; and spawnDefaults. capabilities.headless of an agent is true when the agent runs headless turns and at least one of its spawnTargets runs them; a headless spawn needs a target whose own capabilities.headless is true. A spawn that would fail says so in advance: an agent with capabilities.spawn false, a target missing from the spawnTargets of the agent, a target with available false, or an entry in targetErrors, with their meanings in the output schema. available true does not show that the host of the target is up. A remote client sees only the targets it reaches, and no config-wide targetErrors. Under the gateway it returns daemons, an object keyed by daemon name that holds the state of each daemon and, for a daemon that is up, the object a single daemon returns. It never holds credentials, environment values or endpoints.',
     inputSchema: NO_INPUT,
     outputSchema: AGENTS_OUTPUT,
     requires: { outputUnless: 'fleet.daemons' },

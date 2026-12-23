@@ -433,9 +433,8 @@ test('it withholds the data of a full transcript read whose caller lost the tran
 });
 
 test('it passes the mode, outputSchema, tools, skills and permissionMode of a spawn to the daemon', async () => {
-  const caller = buildStubFleetCaller({
-    answer: () => ({ session: buildMockSessionDescriptor({ id: toSessionID('s-3') }), turn: 1 }),
-  });
+  const descriptor = buildMockSessionDescriptor({ id: toSessionID('s-3') });
+  const caller = buildStubFleetCaller({ answer: () => ({ session: descriptor, turn: 1 }) });
 
   const ctx = await setupTest(caller);
 
@@ -465,11 +464,17 @@ test('it passes the mode, outputSchema, tools, skills and permissionMode of a sp
     expect(ctx.answers).toPartiallyContain({ id: 1 });
   });
 
-  expect({ requests: caller.requests, answer: ctx.answers.at(-1) }).toMatchObject({
+  expect({ requests: caller.requests, answer: ctx.answers.at(-1) }).toStrictEqual({
     requests: [
       {
         method: 'session.spawn',
         params: {
+          cwd: '/work/repo',
+          name: '',
+          prompt: 'What is two plus two?',
+          idempotencyKey: expect.toBeString(),
+          cols: 100,
+          rows: 30,
           mode: 'headless',
           outputSchema: {
             type: 'object',
@@ -482,7 +487,14 @@ test('it passes the mode, outputSchema, tools, skills and permissionMode of a sp
         },
       },
     ],
-    answer: { id: 1, result: { structuredContent: { id: 's-3', turn: 1 } } },
+    answer: {
+      jsonrpc: '2.0',
+      id: 1,
+      result: {
+        content: [{ type: 'text', text: expect.toBeString() }],
+        structuredContent: { ...descriptor, turn: 1 },
+      },
+    },
   });
 });
 
