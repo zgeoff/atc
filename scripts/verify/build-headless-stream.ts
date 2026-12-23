@@ -1,8 +1,6 @@
 import { buildMockClaudeResultLine } from '@atc/harness-claude/test-utils/build-mock-claude-result-line';
 import { match } from 'ts-pattern';
-import type { standInTurns } from './constants.ts';
-
-export type StandInTurn = (typeof standInTurns)[number];
+import type { StandInTurn } from './types.ts';
 
 export interface HeadlessStreamInput {
   readonly turn: StandInTurn;

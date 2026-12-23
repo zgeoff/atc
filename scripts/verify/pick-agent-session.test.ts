@@ -11,6 +11,10 @@ test.each([
     picked: { agentSessionID: 'fake-s-0', isResumed: true },
   },
   {
+    args: ['-p', '--resume=fake-s-0'],
+    picked: { agentSessionID: 'fake-s-0', isResumed: true },
+  },
+  {
     args: ['-p', '--resume'],
     picked: { agentSessionID: 'fake-s-1', isResumed: false },
   },

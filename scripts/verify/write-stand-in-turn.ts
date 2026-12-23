@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { match } from 'ts-pattern';
-import type { StandInTurn } from './build-headless-stream.ts';
 import { standInTurnFile } from './constants.ts';
+import type { StandInTurn } from './types.ts';
 
 // A headless stand-in that finds no file ends its turn with a result.
 export function writeStandInTurn(home: string, turn: StandInTurn): { turn: StandInTurn } {

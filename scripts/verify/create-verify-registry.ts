@@ -24,7 +24,6 @@ import {
   standInTurns,
 } from './constants.ts';
 import { createDockerSession } from './create-docker-session.ts';
-import { createHeadlessSession } from './create-headless-session.ts';
 import { createLocalMCPClient } from './create-local-mcp-client.ts';
 import { createSession } from './create-session.ts';
 import { parseDockerRunEndpoints } from './docker-run-endpoints.ts';
@@ -160,7 +159,7 @@ export function createVerifyRegistry(): Wringer {
         targets: ['local'],
         input: nameInput,
         data: spawnedData,
-        run: (input, ctx) => createSession(ctx.endpoints, input.name),
+        run: (input, ctx) => createSession(ctx.endpoints, input),
       })
       .action({
         name: 'spawn-headless-session',
@@ -170,7 +169,7 @@ export function createVerifyRegistry(): Wringer {
         targets: ['local'],
         input: headlessSpawnInput,
         data: spawnedData,
-        run: (input, ctx) => createHeadlessSession(ctx.endpoints, input),
+        run: (input, ctx) => createSession(ctx.endpoints, input),
       })
       .action({
         name: 'stop-session',
