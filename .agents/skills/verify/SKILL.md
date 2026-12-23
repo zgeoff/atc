@@ -103,8 +103,8 @@ These hold for every feature, so keep them here and out of each map. The help ma
   line, and exits on its own after about 5 minutes. To spawn sessions that start with their turn
   done, marked `✓`, run `bun verify action set-stand-in-start --start turn-done` first, and set it
   back with `--start permission`. When atc runs it with `-p` for a headless turn, the stand-in
-  writes `stream-json` and ends the turn with the result `GOT:<prompt>`. To pick how a turn ends,
-  run `bun verify action set-stand-in-turn --turn <kind>` first, and set it back with
+  writes `stream-json` and by default ends the turn with the result `GOT:<prompt>`. To pick how a
+  turn ends, run `bun verify action set-stand-in-turn --turn <kind>` first, and set it back with
   `--turn result` once the scenario is done.
 - Name each session `wv-` and then lowercase letters, digits or hyphens, such as `wv-spawn`, in an
   action and in an MCP spawn alike. Before you drive the next feature, run

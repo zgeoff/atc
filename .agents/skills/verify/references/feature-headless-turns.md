@@ -15,8 +15,8 @@ kinds.
   exits.
 - Turn ends: `result` with the result text, or `failed` with a reason: `agent_error`, `no_result` or
   `stopped`. To play each end, see "How to drive it".
-- Usage: each turn's end carries its own tokens and cost, which the daemon works out from the agent
-  session's running totals. A `no_result` end carries null usage.
+- Usage: a `result` or `agent_error` end carries the turn's own tokens and cost, which the daemon
+  works out from the agent session's running totals. A `no_result` end carries null usage.
 - Stop: `stop-session` ends a running turn with the last end the daemon read from it, or `failed`
   with `stopped` before one, and the session stays listed as exited.
 - A background wake: a process that writes a second result after its first keeps its turn `running`
