@@ -10330,7 +10330,10 @@ test('it puts back the scope and filter the imp held when a rebind that granted 
 
   // the regrant, the grant that fails, then the one that puts the first back
   expect(added.map((call) => call.input)).toStrictEqual([
-    expect.objectContaining({ secret: 'gh-build' }),
+    expect.objectContaining({
+      secret: 'gh-build',
+      scope: { kind: 'github-app', owner: 'acme', repositories: ['gadgets'] },
+    }),
     expect.objectContaining({ secret: 'glm' }),
     expect.objectContaining({ secret: 'gh-build' }),
   ]);
