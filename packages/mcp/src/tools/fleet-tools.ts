@@ -144,7 +144,8 @@ const AGENTS_OUTPUT: Readonly<Record<string, unknown>> = {
           },
           spawnOptions: {
             type: 'object',
-            description: 'the model, effort and plugin folder options a spawn takes',
+            description:
+              'the model, effort, plugin folder, tools, skills, permission mode and output schema options a spawn takes',
             properties: {
               model: SPAWN_OPTION_OUTPUT,
               effort: SPAWN_OPTION_OUTPUT,
@@ -152,6 +153,26 @@ const AGENTS_OUTPUT: Readonly<Record<string, unknown>> = {
                 ...SPAWN_OPTION_OUTPUT,
                 description:
                   "the plugin folders a spawn can add for its session alone; available true when the agent can start on a target on the daemon's machine",
+              },
+              tools: {
+                ...SPAWN_OPTION_OUTPUT,
+                description:
+                  'the set of built-in tools a spawn can give the session in place of its own; supported false for an agent with no tool inventory',
+              },
+              skills: {
+                ...SPAWN_OPTION_OUTPUT,
+                description:
+                  "the skill folders on the daemon's machine a spawn can add after the agent's own skills",
+              },
+              permissionMode: {
+                ...SPAWN_OPTION_OUTPUT,
+                description:
+                  "the permission mode a spawn can run the session under; values holds the modes the agent honours, and default the agent's configured mode",
+              },
+              outputSchema: {
+                ...SPAWN_OPTION_OUTPUT,
+                description:
+                  "the JSON Schema a headless spawn's turns must match; supported only for an agent with headless turns",
               },
             },
             required: ['model', 'effort', 'pluginDirs'],
@@ -348,7 +369,7 @@ export const FLEET_TOOLS: readonly MCPToolDefinition[] = [
     annotations: TOOL_ANNOTATIONS.readOnly,
     scope: 'read',
     description:
-      'Read what atc_session_spawn accepts on this daemon: each agent (pass its id as agent) with whether it is installed, its capabilities, the model and effort values it takes, and whether it takes plugin folders; each execution target (pass its id as target) with whether it is available; and spawnDefaults. A spawn that would fail says so in advance: an agent with capabilities.spawn false, a target missing from the spawnTargets of the agent, a target with available false, or an entry in targetErrors, with their meanings in the output schema. available true does not show that the host of the target is up. A remote client sees only the targets it reaches, and no config-wide targetErrors. Under the gateway it returns daemons, an object keyed by daemon name that holds the state of each daemon and, for a daemon that is up, the object a single daemon returns. It never holds credentials, environment values or endpoints.',
+      'Read what atc_session_spawn accepts on this daemon: each agent (pass its id as agent) with whether it is installed, its capabilities, the model and effort values it takes, and whether it takes plugin folders, tools, skills, a permissionMode (with the modes it honours) and an outputSchema (spawnOptions); each execution target (pass its id as target) with whether it is available and its capabilities; and spawnDefaults. capabilities.headless of an agent is true when the agent runs headless turns and at least one of its spawnTargets runs them; a headless spawn needs a target whose own capabilities.headless is true. A spawn that would fail says so in advance: an agent with capabilities.spawn false, a target missing from the spawnTargets of the agent, a target with available false, or an entry in targetErrors, with their meanings in the output schema. available true does not show that the host of the target is up. A remote client sees only the targets it reaches, and no config-wide targetErrors. Under the gateway it returns daemons, an object keyed by daemon name that holds the state of each daemon and, for a daemon that is up, the object a single daemon returns. It never holds credentials, environment values or endpoints.',
     inputSchema: NO_INPUT,
     outputSchema: AGENTS_OUTPUT,
     requires: { outputUnless: 'fleet.daemons' },

@@ -58,6 +58,11 @@ export function runTool(
           : { trustClonedWorkspace: args['trustClonedWorkspace'] }),
         ...(args['scope'] === undefined ? {} : { scope: args['scope'] }),
         ...(args['atcAccess'] === undefined ? {} : { atcAccess: args['atcAccess'] }),
+        ...(args['mode'] === undefined ? {} : { mode: args['mode'] }),
+        ...(args['outputSchema'] === undefined ? {} : { outputSchema: args['outputSchema'] }),
+        ...(args['tools'] === undefined ? {} : { tools: args['tools'] }),
+        ...(args['skills'] === undefined ? {} : { skills: args['skills'] }),
+        ...(args['permissionMode'] === undefined ? {} : { permissionMode: args['permissionMode'] }),
       };
 
       const ok =
@@ -65,14 +70,20 @@ export function runTool(
           ? await sendNestedSpawn(client, params, ctx.callerSessionID)
           : await client.session.spawn(params);
 
-      // The daemon puts warnings about changes a workspace left behind outside the session
-      // object in its spawn reply, so they are copied into the session the caller gets.
+      // The daemon puts the warnings a workspace left behind and the turn the prompt started
+      // outside the session object in its spawn reply, so they are copied into the session the
+      // caller gets.
       const warnings = ok['warnings'];
+      const turn = ok['turn'];
 
       const session =
-        warnings === undefined || !isRecord(ok['session'])
+        (warnings === undefined && turn === undefined) || !isRecord(ok['session'])
           ? ok['session']
-          : { ...ok['session'], warnings };
+          : {
+              ...ok['session'],
+              ...(warnings === undefined ? {} : { warnings }),
+              ...(turn === undefined ? {} : { turn }),
+            };
 
       return buildObjectResult(session);
     })
