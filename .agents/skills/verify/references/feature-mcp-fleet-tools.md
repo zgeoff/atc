@@ -13,8 +13,9 @@ leaves the access checks to the daemon. Run from a session whose environment set
 - List and get: `atc_sessions_list` gives every session, and `atc_session_get` one session by id,
   each with its state and whether it is alive.
 - Read a given turn: `atc_session_get` with `turn` returns the turn with that number, with its state
-  and end, and without `turn` it returns the latest turn. A number past the last turn returns `turn`
-  null. `result` stays the reply of the latest finished turn whatever `turn` asks for.
+  and end, and without `turn` it returns the latest turn. A number the session holds no turn for
+  returns `turn` null. `result` stays the reply of the latest finished turn, whatever `turn` you
+  pass.
 - Type: `atc_terminal_type` writes a line to the session's terminal. While the session waits on a
   permission prompt, it refuses with the code `permission_pending`, since typed text would pick a
   menu option.
@@ -62,11 +63,12 @@ To read a given turn, spawn a headless session with
 `bun verify action spawn-headless-session --name wv-turns --prompt 'check the hangar'`. An action
 returns the session id in `data.id`, where an MCP spawn returns it in `structuredContent.id`. On a
 headless session, `atc_terminal_type` submits its `text` as the next turn and answers with the
-turn's number, as [headless-turns](feature-headless-turns.md) says, so call it once with that id to
-make turn 2. Then call `atc_session_get` with `turn: 1`, which returns turn 1 ended with
-`GOT:check the hangar` in `turn.end.result`, then without `turn`, which returns turn 2, then with
-`turn: 99`, which returns `turn` null. When `atc_terminal_type` answers with no `turn`, the session
-holds only turn 1: drive `turn: 1` and `turn: 99`, and say so in `done`.
+turn's number, as [headless-turns](feature-headless-turns.md) says. Call it once with that id to
+make turn 2. Then call `atc_session_get` with `turn: 1`, and check that it returns turn 1 ended with
+`GOT:check the hangar` in `turn.end.result`. Call it without `turn`, and check that it returns
+turn 2. Call it with `turn: 99`, and check that it returns `turn` null. When `atc_terminal_type`
+answers with no `turn`, the session holds only turn 1: drive `turn: 1` and `turn: 99`, and say so in
+`done`.
 
 ## Gotchas
 
