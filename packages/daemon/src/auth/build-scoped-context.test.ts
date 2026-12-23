@@ -242,14 +242,22 @@ test('it lists an agent as not headless when the access holds only its targets t
     'principal-a',
   );
 
-  expect(scoped.collectAgents().agents[0]?.capabilities).toStrictEqual({
-    spawn: true,
-    headless: false,
-    readTranscript: true,
-    message: true,
-    attach: true,
-    screen: true,
-    input: true,
+  const [agent] = scoped.collectAgents().agents;
+
+  expect({
+    capabilities: agent?.capabilities,
+    outputSchema: agent?.spawnOptions.outputSchema.available,
+  }).toStrictEqual({
+    capabilities: {
+      spawn: true,
+      headless: false,
+      readTranscript: true,
+      message: true,
+      attach: true,
+      screen: true,
+      input: true,
+    },
+    outputSchema: false,
   });
 });
 

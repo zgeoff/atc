@@ -24,7 +24,7 @@ const SPAWN_OPTION_OUTPUT: Readonly<Record<string, unknown>> = {
       type: ['array', 'null'],
       items: { type: 'string' },
       description:
-        'the accepted set; null when the option takes any value of its kind, such as any alias or model name, tool name or folder',
+        'the accepted set; null for a supported option that takes any value of its kind, such as any alias or model name, tool name or folder, and for an option with supported false',
     },
     examples: {
       type: 'array',

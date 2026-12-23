@@ -133,7 +133,7 @@ export function buildScopedContext(
               },
               outputSchema: {
                 ...agent.spawnOptions.outputSchema,
-                available: spawn && agent.spawnOptions.outputSchema.supported,
+                available: headless && agent.spawnOptions.outputSchema.supported,
               },
             },
           };

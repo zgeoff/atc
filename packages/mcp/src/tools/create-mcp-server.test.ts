@@ -491,7 +491,7 @@ test('it passes the mode, outputSchema, tools, skills and permissionMode of a sp
       jsonrpc: '2.0',
       id: 1,
       result: {
-        content: [{ type: 'text', text: expect.toBeString() }],
+        content: [{ type: 'text', text: JSON.stringify({ ...descriptor, turn: 1 }, null, 2) }],
         structuredContent: { ...descriptor, turn: 1 },
       },
     },

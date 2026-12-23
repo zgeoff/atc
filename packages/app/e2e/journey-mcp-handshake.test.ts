@@ -1462,7 +1462,7 @@ test('it lists the fleet tools', async () => {
                                 "type": "boolean",
                               },
                               "values": {
-                                "description": "the accepted set; null when the option takes any value of its kind, such as any alias or model name, tool name or folder",
+                                "description": "the accepted set; null for a supported option that takes any value of its kind, such as any alias or model name, tool name or folder, and for an option with supported false",
                                 "items": {
                                   "type": "string",
                                 },
@@ -1539,7 +1539,7 @@ test('it lists the fleet tools', async () => {
                                 "type": "boolean",
                               },
                               "values": {
-                                "description": "the accepted set; null when the option takes any value of its kind, such as any alias or model name, tool name or folder",
+                                "description": "the accepted set; null for a supported option that takes any value of its kind, such as any alias or model name, tool name or folder, and for an option with supported false",
                                 "items": {
                                   "type": "string",
                                 },
@@ -1617,7 +1617,7 @@ test('it lists the fleet tools', async () => {
                                 "type": "boolean",
                               },
                               "values": {
-                                "description": "the accepted set; null when the option takes any value of its kind, such as any alias or model name, tool name or folder",
+                                "description": "the accepted set; null for a supported option that takes any value of its kind, such as any alias or model name, tool name or folder, and for an option with supported false",
                                 "items": {
                                   "type": "string",
                                 },
@@ -1695,7 +1695,7 @@ test('it lists the fleet tools', async () => {
                                 "type": "boolean",
                               },
                               "values": {
-                                "description": "the accepted set; null when the option takes any value of its kind, such as any alias or model name, tool name or folder",
+                                "description": "the accepted set; null for a supported option that takes any value of its kind, such as any alias or model name, tool name or folder, and for an option with supported false",
                                 "items": {
                                   "type": "string",
                                 },
@@ -1773,7 +1773,7 @@ test('it lists the fleet tools', async () => {
                                 "type": "boolean",
                               },
                               "values": {
-                                "description": "the accepted set; null when the option takes any value of its kind, such as any alias or model name, tool name or folder",
+                                "description": "the accepted set; null for a supported option that takes any value of its kind, such as any alias or model name, tool name or folder, and for an option with supported false",
                                 "items": {
                                   "type": "string",
                                 },
@@ -1851,7 +1851,7 @@ test('it lists the fleet tools', async () => {
                                 "type": "boolean",
                               },
                               "values": {
-                                "description": "the accepted set; null when the option takes any value of its kind, such as any alias or model name, tool name or folder",
+                                "description": "the accepted set; null for a supported option that takes any value of its kind, such as any alias or model name, tool name or folder, and for an option with supported false",
                                 "items": {
                                   "type": "string",
                                 },
@@ -1929,7 +1929,7 @@ test('it lists the fleet tools', async () => {
                                 "type": "boolean",
                               },
                               "values": {
-                                "description": "the accepted set; null when the option takes any value of its kind, such as any alias or model name, tool name or folder",
+                                "description": "the accepted set; null for a supported option that takes any value of its kind, such as any alias or model name, tool name or folder, and for an option with supported false",
                                 "items": {
                                   "type": "string",
                                 },
