@@ -2,30 +2,42 @@
 
 ## [10.0.0-rc.5](https://github.com/zgeoff/atc/compare/@zgeoff/atc@10.0.0-rc.4...@zgeoff/atc@10.0.0-rc.5) (2026-12-23)
 
-
 ### ⚠ BREAKING CHANGES
 
-* **contract:** session.scope.add and session.auth.rebind need the widen scope in place of spawn or kill.
+- **contract:** session.scope.add and session.auth.rebind need the widen scope in place of spawn or
+  kill.
 
 ### Features
 
-* **contract:** add a widen scope for scope adds and rebinds ([#1679](https://github.com/zgeoff/atc/issues/1679)) ([a961042](https://github.com/zgeoff/atc/commit/a9610429feace8609574915fc609f1ea3b58649a))
-
+- **contract:** add a widen scope for scope adds and rebinds
+  ([#1679](https://github.com/zgeoff/atc/issues/1679))
+  ([a961042](https://github.com/zgeoff/atc/commit/a9610429feace8609574915fc609f1ea3b58649a))
 
 ### Bug Fixes
 
-* **daemon:** end a headless turn with its process's last result ([72055af](https://github.com/zgeoff/atc/commit/72055af3abc84dbad727f73bac5de3b9ef9826ad))
-* **daemon:** hold remote callers to their grant on a spawn ([#1674](https://github.com/zgeoff/atc/issues/1674)) ([cc1e572](https://github.com/zgeoff/atc/commit/cc1e57263e1951a36d521e6143960fc0cd2da4b1))
-* **daemon:** keep session state across restarts and shared paths ([#1673](https://github.com/zgeoff/atc/issues/1673)) ([36eb302](https://github.com/zgeoff/atc/commit/36eb3026cf8c8b3d7af370aab115a65f90c7147f))
-* **daemon:** report headless sessions' real harness and host ([4229809](https://github.com/zgeoff/atc/commit/4229809c2012514ca86f13af00cfe7f51b74fe0b))
-* **daemon:** sleep a headless imp host after its turn or stop ([#1653](https://github.com/zgeoff/atc/issues/1653)) ([0f323f0](https://github.com/zgeoff/atc/commit/0f323f04457d3f3505dd5ff83df436aa8f98daa6))
-* **daemon:** survive a store write that fails ([#1657](https://github.com/zgeoff/atc/issues/1657)) ([b8fd688](https://github.com/zgeoff/atc/commit/b8fd6889c172309eaceb1cc6d2f664b4fa25274c))
-* **deps:** update @zgeoff/mcp-auth to v0.5.7 ([#1677](https://github.com/zgeoff/atc/issues/1677)) ([a3f665c](https://github.com/zgeoff/atc/commit/a3f665c8df56b8ace42a77e5dd2d6748a7610c69))
-
+- **daemon:** end a headless turn with its process's last result
+  ([72055af](https://github.com/zgeoff/atc/commit/72055af3abc84dbad727f73bac5de3b9ef9826ad))
+- **daemon:** hold remote callers to their grant on a spawn
+  ([#1674](https://github.com/zgeoff/atc/issues/1674))
+  ([cc1e572](https://github.com/zgeoff/atc/commit/cc1e57263e1951a36d521e6143960fc0cd2da4b1))
+- **daemon:** keep session state across restarts and shared paths
+  ([#1673](https://github.com/zgeoff/atc/issues/1673))
+  ([36eb302](https://github.com/zgeoff/atc/commit/36eb3026cf8c8b3d7af370aab115a65f90c7147f))
+- **daemon:** report headless sessions' real harness and host
+  ([4229809](https://github.com/zgeoff/atc/commit/4229809c2012514ca86f13af00cfe7f51b74fe0b))
+- **daemon:** sleep a headless imp host after its turn or stop
+  ([#1653](https://github.com/zgeoff/atc/issues/1653))
+  ([0f323f0](https://github.com/zgeoff/atc/commit/0f323f04457d3f3505dd5ff83df436aa8f98daa6))
+- **daemon:** survive a store write that fails ([#1657](https://github.com/zgeoff/atc/issues/1657))
+  ([b8fd688](https://github.com/zgeoff/atc/commit/b8fd6889c172309eaceb1cc6d2f664b4fa25274c))
+- **deps:** update @zgeoff/mcp-auth to v0.5.7 ([#1677](https://github.com/zgeoff/atc/issues/1677))
+  ([a3f665c](https://github.com/zgeoff/atc/commit/a3f665c8df56b8ace42a77e5dd2d6748a7610c69))
 
 ### Performance Improvements
 
-* cut unit test cost and fail closed on git url checks ([#1654](https://github.com/zgeoff/atc/issues/1654)) ([d6e25c6](https://github.com/zgeoff/atc/commit/d6e25c6490911411d519908f87764499fb80509a))
+- cut unit test cost and fail closed on git url checks
+  ([#1654](https://github.com/zgeoff/atc/issues/1654))
+  ([d6e25c6](https://github.com/zgeoff/atc/commit/d6e25c6490911411d519908f87764499fb80509a))
 
 ## [10.0.0-rc.4](https://github.com/zgeoff/atc/compare/@zgeoff/atc@10.0.0-rc.3...@zgeoff/atc@10.0.0-rc.4) (2026-12-20)
 
