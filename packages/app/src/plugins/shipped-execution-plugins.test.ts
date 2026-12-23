@@ -10292,6 +10292,8 @@ test('it puts back the scope and filter the imp held when a rebind that granted 
     { methods: ['GET'] },
   );
 
+  const before = impd.calls.length;
+
   impd.fail(
     'grants/add',
     { status: 500, body: { message: 'impd unavailable' } },
@@ -10322,7 +10324,16 @@ test('it puts back the scope and filter the imp held when a rebind that granted 
     )
     .catch(() => null);
 
+  const added = impd.calls.slice(before).filter((call) => call.procedure === 'grants/add');
+
   const grants = await impd.client.grants.details({ name });
+
+  // the regrant, the grant that fails, then the one that puts the first back
+  expect(added.map((call) => call.input)).toStrictEqual([
+    expect.objectContaining({ secret: 'gh-build' }),
+    expect.objectContaining({ secret: 'glm' }),
+    expect.objectContaining({ secret: 'gh-build' }),
+  ]);
 
   expect(grants).toStrictEqual([
     expect.objectContaining({
