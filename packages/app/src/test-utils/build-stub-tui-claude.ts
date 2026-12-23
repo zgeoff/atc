@@ -28,16 +28,41 @@ export function buildStubTUIClaude(
 ${headless}ARGS="$*"
 SID="${sessionID}"
 TRANSCRIPT="${transcript}"
-${writeTranscript}case "$ARGS" in *--resume*)
+# A value that goes into JSON has its quotes and backslashes escaped.
+json() { printf '%s' "$1" | sed 's/[\\\\"]/\\\\&/g'; }
+TRANSCRIPT_JSON=$(json "$TRANSCRIPT")
+SID_JSON=$(json "$SID")
+${writeTranscript}# Real Claude reports SessionEnd when it is killed, and an eject waits for that report. The kill
+# closes the terminal, which can send SIGHUP to the reporter too, so the reporter ignores SIGHUP.
+# The payload is built before the trap can run, so the trap runs no command substitution.
+END_JSON='{"hook_event_name":"SessionEnd","session_id":"'"$SID_JSON"'","reason":"other"}'
+end() {
+  trap '' HUP TERM
+  printf '%s' "$END_JSON" | ${report}
+  exit 0
+}
+trap end HUP TERM
+case "$ARGS" in *--resume*)
   if [ -f "$HOME/fake-claude-hold-resume" ]; then
+    # Killed while held, a run ends the conversation it was asked to resume, when it names one.
+    RESUME_ID=
+    while [ $# -gt 1 ]; do
+      if [ "$1" = --resume ]; then RESUME_ID="$2"; fi
+      shift
+    done
+    RUN_END_JSON="$END_JSON"
+    if [ -n "$RESUME_ID" ]; then
+      END_JSON='{"hook_event_name":"SessionEnd","session_id":"'"$(json "$RESUME_ID")"'","reason":"other"}'
+    fi
     touch "$HOME/fake-claude-resume-held"
     while [ -f "$HOME/fake-claude-hold-resume" ]; do sleep 0.05; done
+    END_JSON="$RUN_END_JSON"
   fi ;;
 esac
 paint() { echo "FAKE_CLAUDE_UP args: $ARGS"; }
 trap paint WINCH
 paint
-printf '{"hook_event_name":"SessionStart","session_id":"'"$SID"'","transcript_path":"'"$TRANSCRIPT"'"}' | ${report}
+printf '%s' '{"hook_event_name":"SessionStart","session_id":"'"$SID_JSON"'","transcript_path":"'"$TRANSCRIPT_JSON"'"}' | ${report}
 # The tap prints each message the session gets to the terminal, as one JSON line.
 if [ -f "$HOME/fake-claude-tap" ]; then ${tap} & fi
 if [ -f "$HOME/fake-claude-events.jsonl" ]; then
