@@ -7,14 +7,15 @@ import type { GuestFile } from '../agent-adapter';
 
 // Copies each skill folder on the daemon's machine, keyed by its path in the session's folder.
 // A later skill with the same folder name replaces an earlier one, so a spawn's skill wins over
-// the agent's.
+// the agent's. A path named more than once is read once, in its last place.
 export function readSkillFiles(
   skills: readonly string[],
   warn: (line: string) => void = writeStderrLine,
 ): Record<string, GuestFile> {
   const files: Record<string, GuestFile> = {};
+  const named = skills.filter((skill, index) => skills.lastIndexOf(skill) === index);
 
-  for (const copy of skills.flatMap((skill) => readSkillCopies(skill, warn))) {
+  for (const copy of named.flatMap((skill) => readSkillCopies(skill, warn))) {
     for (const key of Object.keys(files).filter((path) => path.startsWith(`${copy.prefix}/`))) {
       delete files[key];
     }
