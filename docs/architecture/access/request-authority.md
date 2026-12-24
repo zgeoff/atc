@@ -56,10 +56,11 @@ refuses a missing operation scope as `insufficient_scope` and excludes named pri
 owner-only operations. When you spawn a session, you can pass on only the `atcAccess` scopes your
 bearer holds. For a call that returns one answer and supplies a check of the current scopes, the
 router runs the check before dispatch and again after a successful daemon reply. If someone revokes
-the grant, the router can withhold the reply after the daemon has acted. The router checks the
-bearer from the call, so another grant for the same client cannot keep that call authorized. The
-gateway periodically checks for the same principal and the `read` scope on an open event stream. The
-gateway can cut off access even while the stream is idle.
+the grant, the router can withhold the reply after the daemon has acted. For a call that acts, that
+refusal carries the problem `revoked_after_call`, so the caller knows the action took effect and
+does not retry it. The router checks the bearer from the call, so another grant for the same client
+cannot keep that call authorized. The gateway periodically checks for the same principal and the
+`read` scope on an open event stream. The gateway can cut off access even while the stream is idle.
 
 The gateway opens its shared connection to a daemon with the registry's listener token and checks
 the daemon's pinned state identity. It refuses to route an operation without a verified principal.
