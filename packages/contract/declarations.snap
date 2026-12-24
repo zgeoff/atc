@@ -1243,7 +1243,7 @@ export declare const DAEMON_CONTRACT: {
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
         eject: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
-            prompt: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
+            prompt: z.ZodDefault<z.ZodString>;
         }, z.core.$strip>, z.ZodObject<{
             turn: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
@@ -2651,7 +2651,7 @@ export declare const REQUEST_PARAM_SCHEMAS: {
     }, z.core.$strip>;
     readonly 'session.eject': z.ZodObject<{
         session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
-        prompt: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
+        prompt: z.ZodDefault<z.ZodString>;
     }, z.core.$strip>;
     readonly 'session.adopt': z.ZodObject<{
         session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
@@ -7848,6 +7848,12 @@ export declare const ANSWER_VIEW_SCHEMA: z.ZodObject<{
     message: z.ZodString;
     text: z.ZodString;
     complete: z.ZodBoolean;
+}, z.core.$strip>;
+
+// messages/eject-answer-schema.d.ts
+import { z } from 'zod';
+export declare const EJECT_ANSWER_SCHEMA: z.ZodObject<{
+    turn: z.ZodOptional<z.ZodNumber>;
 }, z.core.$strip>;
 
 // messages/menu-view.d.ts

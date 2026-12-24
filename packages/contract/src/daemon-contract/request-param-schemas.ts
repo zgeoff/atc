@@ -385,7 +385,12 @@ export const REQUEST_PARAM_SCHEMAS = {
     { error: "session.choose takes an option with its label, or key 'escape', not both" },
   ),
   'session.eject': SESSION_DEFAULTED.extend({
-    prompt: buildDefaultedNonEmptyString(EJECT_DEFAULT_PROMPT),
+    // An absent prompt takes the default; an empty one is refused, so a caller never ejects with
+    // an instruction it did not send.
+    prompt: z
+      .string({ error: 'session.eject prompt must be a string' })
+      .min(1, 'session.eject prompt must not be empty')
+      .default(EJECT_DEFAULT_PROMPT),
   }),
   'session.adopt': SESSION_DEFAULTED.extend({
     cols: buildTerminalSize(80),
@@ -513,13 +518,6 @@ function buildDefaultedBooleanOrString(fallback: boolean | string) {
   return z.preprocess(
     (input) => (typeof input === 'boolean' || typeof input === 'string' ? input : undefined),
     z.union([z.boolean(), z.string()]).default(fallback),
-  );
-}
-
-function buildDefaultedNonEmptyString(fallback: string) {
-  return z.preprocess(
-    (input) => (typeof input === 'string' && input !== '' ? input : undefined),
-    z.string().default(fallback),
   );
 }
 

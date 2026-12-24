@@ -218,17 +218,10 @@ test('it defaults the eject prompt to the standalone-continue instruction', () =
   });
 });
 
-test('it falls back to the default eject prompt when the prompt is an empty string', () => {
+test('it rejects session.eject with an empty prompt, in place of sending the default instruction', () => {
   const parsed = parseRequestParams('session.eject', { session: 's1', prompt: '' });
 
-  expect(parsed).toStrictEqual({
-    ok: true,
-    data: {
-      session: toSessionID('s1'),
-      prompt:
-        'Continue the task autonomously. Verify your work as you go and stop when it is complete.',
-    },
-  });
+  expect(parsed).toStrictEqual({ ok: false, message: 'session.eject prompt must not be empty' });
 });
 
 test('it leaves session.update name and pinned undefined when omitted', () => {

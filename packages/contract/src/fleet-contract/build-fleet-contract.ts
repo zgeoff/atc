@@ -7,6 +7,7 @@ import { EXPORT_CHUNK_SCHEMA } from '../daemon-events/export-chunk-schema';
 import { FULL_TRANSCRIPT_ROW_SCHEMA } from '../daemon-events/full-transcript-row';
 import { TRANSCRIPT_ROW_SCHEMA } from '../daemon-events/transcript-row';
 import { ANSWER_VIEW_SCHEMA } from '../messages/answer-view-schema';
+import { EJECT_ANSWER_SCHEMA } from '../messages/eject-answer-schema';
 import { MENU_VIEW_SCHEMA } from '../messages/menu-view';
 import { MESSAGE_ANSWER_SCHEMA } from '../messages/message-answer-schema';
 import { MESSAGE_VIEW_SCHEMA } from '../messages/message-view-schema';
@@ -171,15 +172,11 @@ export function buildFleetContract<
             ...daemon,
             session: PARAMS['session.eject'].shape.session,
 
-            // The daemon fills in its default instruction for an empty prompt, so the fleet refuses
-            // one: a caller never ejects with an instruction it did not send.
-            prompt: z
-              .string({ error: 'session.eject prompt must be a string' })
-              .min(1, 'session.eject prompt must not be empty')
-              .optional(),
+            // The daemon's own prompt rule, with the daemon left to fill in its default.
+            prompt: PARAMS['session.eject'].shape.prompt.unwrap().optional(),
           }),
         )
-        .output(z.object({ turn: z.number().optional() })),
+        .output(EJECT_ANSWER_SCHEMA),
       adopt: FLEET_BASE.meta(buildFleetMeta(DAEMON.session.adopt, 'session.adopt'))
         .input(z.object({ ...daemon, session: SESSION.session }))
         .output(EMPTY),
