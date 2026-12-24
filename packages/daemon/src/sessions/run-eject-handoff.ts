@@ -14,7 +14,8 @@ interface EjectHandoffParams {
   readonly runtime: SessionRuntime;
 
   // Stores the handoff turn. The handoff starts the write once the exit guard is set, so the
-  // stored turn waits for the exit, and keeps the guard and the cancel until the write settles.
+  // stored turn waits for the exit. Until a cancel, the guard and the cancel stay until the write
+  // settles, stored or refused, since only then is the turn's fate known.
   readonly writeTurn: () => Promise<number>;
 
   readonly onExited: () => void;
@@ -24,7 +25,7 @@ interface EjectHandoffParams {
   readonly onUnstored: () => void;
 
   // A cancel calls onCancelled before it returns; the handoff still waits for the terminal's
-  // exit and the turn's write, then calls onReleased.
+  // exit, not the turn's write, then calls onReleased.
   readonly onCancelled: () => void;
   readonly onReleased: (outcome: TerminalExitOutcome) => void;
 
@@ -61,7 +62,7 @@ export function runEjectHandoff(params: EjectHandoffParams): Promise<number> {
   runtime.ejectedTerminalExit = settled.promise;
 
   const write = params.writeTurn();
-  const written = toSettledResult(write);
+  const handoffWriteSettled = toSettledResult(write);
 
   // Resuming an agent session while its old process is still shutting down corrupts the handoff,
   // and the agent reports its session's end before its process exits.
@@ -131,11 +132,21 @@ export function runEjectHandoff(params: EjectHandoffParams): Promise<number> {
 
       const outcome = pickTerminalExitOutcome(exited);
 
-      const stored = await written;
+      // A cancel took the turns back, so the handoff settles on the exit alone, and an adopt
+      // answers at once, even while the write stalls.
+      if (isCancelled) {
+        settle(outcome, () => {
+          params.onReleased(outcome);
+        });
+
+        return;
+      }
+
+      const handoffWriteResult = await handoffWriteSettled;
 
       dropCancel();
 
-      match(pickHandoffSettlement(isCancelled, stored.status === 'fulfilled'))
+      match(pickHandoffSettlement(isCancelled, handoffWriteResult.status === 'fulfilled'))
         .with('released', () => {
           settle(outcome, () => {
             params.onReleased(outcome);

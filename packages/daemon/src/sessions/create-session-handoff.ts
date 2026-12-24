@@ -187,12 +187,12 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
         },
       });
 
-      const stored = await toSettledResult(write);
+      const handoffWriteResult = await toSettledResult(write);
 
-      isHandoffStored.resolve(stored.status === 'fulfilled');
+      isHandoffStored.resolve(handoffWriteResult.status === 'fulfilled');
 
       // The handoff settles the session's state; the eject only answers the write.
-      return match(stored)
+      return match(handoffWriteResult)
         .with({ status: 'fulfilled' }, (fulfilled) => ({ turn: fulfilled.value }))
         .with({ status: 'rejected' }, (rejected) => {
           manager.log(
