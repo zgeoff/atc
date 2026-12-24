@@ -19,10 +19,10 @@ exactly that name, `Enter` takes the branch or tag.
    where to run the session if the picker asks for a target. For a repository, pick the ref and
    confirm where to create the workspace. When you can't find a repository in the list, type its Git
    URL. For a repository on the daemon host, use a `file://` URL and enable the `file` transport.
-   See [Sources and workspaces](./configuration/workspaces.md#sources). `Enter` on typed text opens
-   it as a repository when a Git source can read it. To take a row from the filtered list instead,
-   press an arrow key to choose the row, then press `Enter`. Do this even when the row you want is
-   already highlighted.
+   See [Sources and workspaces](./configuration/workspaces.md#sources). When a Git source can read
+   the text you typed, press `Enter` to open it as a repository. To take a row from the filtered
+   list instead, press an arrow key to choose the row, then press `Enter`. Do this even when the row
+   you want is already highlighted.
 3. Enter a name and an optional first prompt. When the session starts, atc attaches you to its
    terminal. If you see warnings first, read them and press `Enter` to attach.
 
