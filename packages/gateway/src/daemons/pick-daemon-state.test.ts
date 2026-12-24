@@ -28,7 +28,7 @@ test.each<[string, DaemonState, CallOutcome<unknown>]>([
     },
   ],
   [
-    'another major version',
+    'another contract major',
     'mismatched',
     {
       kind: 'failed',

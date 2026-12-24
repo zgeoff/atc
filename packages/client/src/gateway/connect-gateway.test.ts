@@ -5,7 +5,7 @@ import { buildStubGatewayError } from '../test-utils/build-stub-gateway-error';
 import { startStubGatewayServer } from '../test-utils/start-stub-gateway-server';
 import { connectGateway } from './connect-gateway';
 
-test('it calls the rpc path under the url with the bearer and the major version', async () => {
+test('it calls the rpc path under the url with the bearer and the contract major', async () => {
   const stub = startStubGatewayServer([() => Response.json({ json: { dirs: ['/work'] } })]);
 
   onTestFinished(async () => {

@@ -1,4 +1,4 @@
-import { CONTRACT_VERSION } from '../light/contract-version';
+import { CONTRACT_MAJOR } from '../light/contract-major';
 import { DAEMON_FEATURES } from './daemon-features';
 import type { DaemonFeature } from './daemon-features';
 import type { HelloResult } from './hello-result';
@@ -17,15 +17,10 @@ export type DaemonCheck =
   | { readonly verdict: 'unreadable'; readonly daemon: string };
 
 export function checkDaemon(
-  hello: Pick<HelloResult, 'daemon' | 'features'>,
-  contractVersion: string = CONTRACT_VERSION,
+  hello: Pick<HelloResult, 'daemon' | 'features' | 'major'>,
+  contractMajor: number = CONTRACT_MAJOR,
 ): DaemonCheck {
-  const daemonMajor = parseMajor(hello.daemon.replace(/^atc\//u, ''));
-  const contractMajor = parseMajor(contractVersion);
-
-  if (contractMajor === null) {
-    throw new Error(`the contract's version ${contractVersion} names no major version`);
-  }
+  const daemonMajor = hello.major ?? parseMajor(hello.daemon.replace(/^atc\//u, ''));
 
   if (daemonMajor === null) {
     return { verdict: 'unreadable', daemon: hello.daemon };

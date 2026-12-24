@@ -360,7 +360,7 @@ export const FLEET_TOOLS: readonly MCPToolDefinition[] = [
     annotations: TOOL_ANNOTATIONS.readOnly,
     scope: 'read',
     description:
-      "List the daemons this gateway routes to: name, state (up, down, unauthorized, changed or mismatched), build, and daemonID, plus defaultDaemon, where a spawn without daemon goes. It reads each daemon's handshake only; a daemon that is not up has build null. A mismatched daemon runs another major atc version or another protocol version than the gateway, and every call to it fails with daemon_unavailable until the older of the two is upgraded. Session and message ids start with the daemon's name and incarnation, so an id shows which daemon holds it.",
+      "List the daemons this gateway routes to: name, state (up, down, unauthorized, changed or mismatched), build, and daemonID, plus defaultDaemon, where a spawn without daemon goes. It reads each daemon's handshake only; a daemon that is not up has build null. A mismatched daemon speaks another version of the atc protocol than the gateway, and every call to it fails with daemon_unavailable until the older of the two is upgraded. Session and message ids start with the daemon's name and incarnation, so an id shows which daemon holds it.",
     inputSchema: NO_INPUT,
     outputSchema: DAEMONS_OUTPUT,
     requires: { tool: 'fleet.daemons' },

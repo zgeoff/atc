@@ -63,4 +63,4 @@ milliseconds.
 2. Start reading JSON lines as soon as you connect. You get a `SessionAdded` record for each current
    session, followed by live events. Test your reader when you upgrade atc. For the daemon request
    contract, see the
-   [major-version compatibility decision](../decisions/0002-clients-and-daemons-talk-across-minor-versions.md).
+   [compatibility decision](../decisions/0002-clients-and-daemons-talk-across-minor-versions.md).

@@ -693,7 +693,7 @@ test('it refuses a peer request before the handshake and ends the connection', a
   });
 });
 
-test('it refuses a peer handshake with no major version and ends the connection', async () => {
+test('it refuses a peer handshake with no contract major and ends the connection', async () => {
   const ctx = setupTest();
 
   startConnectionListener(ctx.socketPath, buildStubDaemonContext());
@@ -712,7 +712,7 @@ test('it refuses a peer handshake with no major version and ends the connection'
 
   await expect(refused).rejects.toMatchObject({
     code: 'protocol_mismatch',
-    message: expect.stringContaining('update or reopen the client'),
+    message: expect.stringContaining("update the client to the daemon's release"),
     data: { daemonProtocol: PROTOCOL_V, daemonMajor: CONTRACT_MAJOR },
   });
 
@@ -721,7 +721,7 @@ test('it refuses a peer handshake with no major version and ends the connection'
   });
 });
 
-test('it tells a peer client on a later major version to restart the daemon', async () => {
+test('it tells a peer client on a later contract major to update the daemon', async () => {
   const ctx = setupTest();
 
   startConnectionListener(ctx.socketPath, buildStubDaemonContext());
@@ -736,12 +736,14 @@ test('it tells a peer client on a later major version to restart the daemon', as
     client.sendRequest('daemon.hello', { client: 'atc/new', major: CONTRACT_MAJOR + 1 }),
   ).rejects.toMatchObject({
     code: 'protocol_mismatch',
-    message: expect.stringContaining('restart the daemon'),
+    message: expect.stringContaining(
+      'update the daemon to an atc release that speaks contract major',
+    ),
     data: { daemonProtocol: PROTOCOL_V, daemonMajor: CONTRACT_MAJOR },
   });
 });
 
-test('it refuses a peer handshake of another major version with protocol_mismatch though it holds a field the schema lacks', async () => {
+test('it refuses a peer handshake of another contract major with protocol_mismatch though it holds a field the schema lacks', async () => {
   const ctx = setupTest();
 
   startConnectionListener(ctx.socketPath, buildStubDaemonContext());
@@ -1577,7 +1579,7 @@ test.each([
   });
 });
 
-test('it refuses a TCP peer handshake with a bad token and another major version with the token refusal and no daemon major', async () => {
+test('it refuses a TCP peer handshake with a bad token and another contract major with the token refusal and no daemon major', async () => {
   const ctx = setupTest();
 
   startConnectionListener(ctx.socketPath, buildStubDaemonContext(), {
@@ -1599,8 +1601,8 @@ test('it refuses a TCP peer handshake with a bad token and another major version
 });
 
 test.each([
-  ['another major version', { major: CONTRACT_MAJOR + 1 }],
-  ['no major version', { major: undefined }],
+  ['another contract major', { major: CONTRACT_MAJOR + 1 }],
+  ['no contract major', { major: undefined }],
 ])(
   'it refuses a TCP peer handshake with a good token and %s with protocol_mismatch and the daemon major',
   async (_label, hello) => {
@@ -3306,6 +3308,7 @@ test('it answers a peer handshake with the session the kernel names as its peer 
       body: {
         daemon: 'atc/test',
         daemonID: 'd-1',
+        major: CONTRACT_MAJOR,
         limits: { maxLine: MAX_LINE, maxChunk: 65_536 },
         idempotency: { completedRetentionMs: 86_400_000 },
         lastUsedAgent: 'claude',
@@ -4014,7 +4017,7 @@ test('it leaves out of fleet.list a session that leaves the view during the read
   expect(answered).toMatchObject({ body: { fleet: [] } });
 });
 
-test('it refuses a peer handshake of a later major version that sends the current protocol, naming both builds, and ends the connection', async () => {
+test('it refuses a peer handshake of a later contract major that sends the current protocol, naming both builds, and ends the connection', async () => {
   const peer = buildStubPeerSocket();
   const conn = createDaemonConnection(peer.socket, buildStubDaemonContext());
 
@@ -4031,7 +4034,7 @@ test('it refuses a peer handshake of a later major version that sends the curren
   expect(refused).toMatchObject({
     body: {
       code: 'protocol_mismatch',
-      message: `atc/newer-build is on major version ${CONTRACT_MAJOR + 1} and protocol v${PROTOCOL_V}, daemon atc/test speaks v${PROTOCOL_V} on major version ${CONTRACT_MAJOR}; restart the daemon so both run the same major version`,
+      message: `atc/newer-build speaks contract major ${CONTRACT_MAJOR + 1}, daemon atc/test speaks contract major ${CONTRACT_MAJOR}; update the daemon to an atc release that speaks contract major ${CONTRACT_MAJOR + 1}, such as the client's, and restart it`,
       data: { daemonProtocol: PROTOCOL_V, daemonMajor: CONTRACT_MAJOR },
     },
   });
@@ -4041,7 +4044,7 @@ test('it refuses a peer handshake of a later major version that sends the curren
   });
 });
 
-test('it refuses a peer handshake of a later major version that sends no protocol, naming both builds as vunknown, and ends the connection', async () => {
+test('it refuses a peer handshake of a later contract major that sends no protocol, naming both builds, and ends the connection', async () => {
   const peer = buildStubPeerSocket();
   const conn = createDaemonConnection(peer.socket, buildStubDaemonContext());
 
@@ -4057,7 +4060,7 @@ test('it refuses a peer handshake of a later major version that sends no protoco
   expect(refused).toMatchObject({
     body: {
       code: 'protocol_mismatch',
-      message: `atc/newer-build is on major version ${CONTRACT_MAJOR + 1} and protocol vunknown, daemon atc/test speaks v${PROTOCOL_V} on major version ${CONTRACT_MAJOR}; restart the daemon so both run the same major version`,
+      message: `atc/newer-build speaks contract major ${CONTRACT_MAJOR + 1}, daemon atc/test speaks contract major ${CONTRACT_MAJOR}; update the daemon to an atc release that speaks contract major ${CONTRACT_MAJOR + 1}, such as the client's, and restart it`,
       data: { daemonProtocol: PROTOCOL_V, daemonMajor: CONTRACT_MAJOR },
     },
   });

@@ -9,7 +9,7 @@ import { createDaemonClient } from '@atc/protocol/client';
 import { startStubLegacyDaemon } from '@atc/protocol/test-utils/start-stub-legacy-daemon';
 import { PROTOCOL_V } from '@atc/protocol/wire';
 import { seedSweptIdempotencyKeys } from '@atc/store/test-utils/seed-swept-idempotency-keys';
-import { CONTRACT_VERSION } from '@atcx/contract';
+import { CONTRACT_MAJOR, CONTRACT_VERSION, DAEMON_FEATURES } from '@atcx/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildMockRegistryDaemon } from '../test-utils/build-mock-registry-daemon';
@@ -635,13 +635,10 @@ test('it serves a daemon on the contract version without a warning', async () =>
   expect(warnings).toStrictEqual([]);
 });
 
-test.each([
-  ['an older', 'atc/6.9.0+lq2x9a'],
-  ['a newer', 'atc/99.0.0+lq2x9a'],
-])('it refuses %s daemon as daemon_mismatched and sends it nothing', async (_label, build) => {
+test('it serves a daemon on a later release major that speaks the same contract major', async () => {
   const daemon = await startTestDaemon({
     prefix: 'atc-daemon-caller-',
-    build,
+    build: 'atc/99.0.0+lq2x9a',
     options: (paths) => {
       writeFileSync(join(paths.directory, 'token'), `${'a'.repeat(32)}\n`);
 
@@ -674,21 +671,12 @@ test.each([
 
   registerTestCleanup(() => caller.stop());
 
-  const spawned = caller.sendRequest(
-    'session.spawn',
-    { cwd: daemon.directory },
-    { id: 'gw', name: 'Lantern Notes' },
-  );
+  const listed = await caller.sendRequest('session.list', {}, { id: 'gw', name: 'Lantern Notes' });
 
-  await expect(spawned).rejects.toMatchObject({
-    code: 'daemon_unavailable',
-    data: { daemon: 'cloud', reason: 'daemon_mismatched' },
-  });
-
-  await expect(daemon.client.sendRequest('session.list')).resolves.toStrictEqual({ sessions: [] });
+  expect(listed).toStrictEqual({ sessions: [] });
 });
 
-test('it refuses a daemon that refuses its protocol version as daemon_mismatched', async () => {
+test('it refuses a daemon that refuses its protocol version as daemon_mismatched, in the words of the daemon', async () => {
   const legacy = startStubLegacyDaemon(
     { hostname: '127.0.0.1', port: 0 },
     { protocol: PROTOCOL_V + 1 },
@@ -712,6 +700,7 @@ test('it refuses a daemon that refuses its protocol version as daemon_mismatched
 
   await expect(caller.readHello()).rejects.toMatchObject({
     code: 'daemon_unavailable',
+    message: `daemon 'cloud' refused this gateway's protocol version: atc-gateway/test speaks protocol v${PROTOCOL_V}, daemon atc/legacy-build speaks v${PROTOCOL_V + 1}; restart the daemon so both run the same build`,
     data: { daemon: 'cloud', reason: 'daemon_mismatched' },
   });
 });
@@ -753,6 +742,55 @@ test('it refuses a daemon whose handshake lists a feature that is not a string a
     data: { daemon: 'cloud', reason: 'daemon_mismatched' },
   });
 });
+
+test.each([
+  ['an older', CONTRACT_MAJOR - 1, 'upgrade the daemon'],
+  ['a newer', CONTRACT_MAJOR + 1, 'upgrade the gateway'],
+])(
+  'it refuses a daemon that answers with %s contract major, saying what to upgrade, and sends it nothing more',
+  async (_label, major, remedy) => {
+    const stub = startStubLegacyDaemon(
+      { hostname: '127.0.0.1', port: 0 },
+      {
+        replies: {
+          'daemon.hello': {
+            daemon: `atc/${CONTRACT_VERSION}+lq2x9a`,
+            daemonID: 'd-legacy',
+            major,
+            limits: { maxLine: 1_048_576, maxChunk: 65_536 },
+            lastUsedAgent: 'claude',
+            features: DAEMON_FEATURES,
+          },
+          'session.list': { sessions: [] },
+        },
+      },
+    );
+
+    invariant(stub.port !== null, 'the stub daemon bound no TCP port');
+
+    const caller = createGatewayDaemonCaller({
+      daemon: buildMockRegistryDaemon({
+        name: 'cloud',
+        address: { host: '127.0.0.1', port: stub.port },
+        daemonID: 'd-legacy',
+        token: 'a'.repeat(32),
+      }),
+      build: 'atc-gateway/test',
+      onWarning: () => {},
+      openChannel: (address) => createDaemonClient({ hostname: address.host, port: address.port }),
+    });
+
+    registerTestCleanup(() => caller.stop());
+
+    await expect(caller.readHello()).rejects.toMatchObject({
+      code: 'daemon_unavailable',
+      message: expect.stringContaining(remedy),
+      data: { daemon: 'cloud', reason: 'daemon_mismatched' },
+    });
+
+    expect(stub.requests.map((request) => request.method)).toStrictEqual(['daemon.hello']);
+  },
+);
 
 test('it serves a daemon on the contract version that lacks a feature and warns once per connection', async () => {
   const legacy = startStubLegacyDaemon(
@@ -847,16 +885,32 @@ test('it refuses a session read of a given turn as feature_missing on a daemon w
   expect(legacy.requests.map((request) => request.method)).toStrictEqual(['daemon.hello']);
 });
 
-test('it warns once per connection about a daemon whose build names no version', async () => {
-  const ctx = await setupTest();
+test('it warns once per connection about a daemon whose build names no version and that sends no major', async () => {
+  const stub = startStubLegacyDaemon(
+    { hostname: '127.0.0.1', port: 0 },
+    {
+      replies: {
+        'daemon.hello': {
+          daemon: 'atc/test-build',
+          daemonID: 'd-legacy',
+          limits: { maxLine: 1_048_576, maxChunk: 65_536 },
+          lastUsedAgent: 'claude',
+          features: DAEMON_FEATURES,
+        },
+        'session.list': { sessions: [] },
+      },
+    },
+  );
+
+  invariant(stub.port !== null, 'the stub daemon bound no TCP port');
 
   const warnings: string[] = [];
 
   const caller = createGatewayDaemonCaller({
     daemon: buildMockRegistryDaemon({
       name: 'cloud',
-      address: { host: '127.0.0.1', port: ctx.port },
-      daemonID: ctx.daemonID,
+      address: { host: '127.0.0.1', port: stub.port },
+      daemonID: 'd-legacy',
       token: 'a'.repeat(32),
     }),
     build: 'atc-gateway/test',

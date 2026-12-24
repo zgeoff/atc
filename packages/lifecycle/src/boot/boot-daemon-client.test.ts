@@ -55,7 +55,7 @@ test('it leaves a daemon on another protocol running and rejects with both build
   await expect(bootDaemonClient(host)).rejects.toMatchObject({
     code: 'protocol_mismatch',
     message: [
-      `the atc daemon (pid ${legacy.pid}, socket ${ctx.sockPath}) speaks another major version than this client, atc/test-build on major version ${CONTRACT_MAJOR}.`,
+      `the atc daemon (pid ${legacy.pid}, socket ${ctx.sockPath}) speaks another contract major than this client, atc/test-build on contract major ${CONTRACT_MAJOR}.`,
       `The daemon answered: atc/test-build speaks protocol v${PROTOCOL_V}, daemon atc/legacy-build speaks v${PROTOCOL_V + 1}; restart the daemon so both run the same build`,
       'It was left running, so the sessions it hosts keep running.',
       'To restart it, run `atc` from the build you want and confirm its restart prompt: every hosted session ends, and the fleet is restored on the new daemon.',
@@ -126,7 +126,7 @@ test('it never offers to restart a daemon on a later protocol, and tells the use
   await expect(booting).rejects.toMatchObject({
     code: 'protocol_mismatch',
     message: [
-      `this client, atc/test-build on major version ${CONTRACT_MAJOR}, is older than the atc daemon (pid ${newer.pid}, socket ${ctx.sockPath}), which runs major version ${CONTRACT_MAJOR + 1}.`,
+      `this client, atc/test-build on contract major ${CONTRACT_MAJOR}, is older than the atc daemon (pid ${newer.pid}, socket ${ctx.sockPath}), which speaks contract major ${CONTRACT_MAJOR + 1}.`,
       `The daemon answered: atc/test-build speaks protocol v${PROTOCOL_V}, daemon atc/legacy-build speaks v${PROTOCOL_V + 1}; restart the daemon so both run the same build`,
       'It was left running, so the sessions it hosts keep running.',
       'To reconnect, update atc if this build is out of date, then quit this client and run `atc` again. A daemon restart cannot help, because the daemon comes back on its own build.',
@@ -582,7 +582,7 @@ test('it reads the pid of a daemon on another protocol from the pid file at the 
   ).rejects.toMatchObject({
     code: 'protocol_mismatch',
     message: expect.toStartWith(
-      `the atc daemon (pid 4242, socket ${join(ctx.directory, 'given', 'atc-daemon.sock')}) speaks another major version than this client`,
+      `the atc daemon (pid 4242, socket ${join(ctx.directory, 'given', 'atc-daemon.sock')}) speaks another contract major than this client`,
     ),
   });
 });
@@ -618,7 +618,7 @@ test('it reads the pid of a daemon on another protocol from the record at the pa
   ).rejects.toMatchObject({
     code: 'protocol_mismatch',
     message: expect.toStartWith(
-      `the atc daemon (pid 4343, socket ${join(ctx.directory, 'given', 'atc-daemon.sock')}) speaks another major version than this client`,
+      `the atc daemon (pid 4343, socket ${join(ctx.directory, 'given', 'atc-daemon.sock')}) speaks another contract major than this client`,
     ),
   });
 });

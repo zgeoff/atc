@@ -1,6 +1,6 @@
 import type { FleetContext, FleetRouter } from '@atc/fleet-api';
 import { GATEWAY_MAJOR_HEADER, GATEWAY_PATHS } from '@atcx/contract';
-import { CONTRACT_MAJOR } from '@atcx/contract/light';
+import { CONTRACT_MAJOR, CONTRACT_VERSION } from '@atcx/contract/light';
 import { ORPCError } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
 import type { Requester, SecuritySink } from '@zgeoff/mcp-auth';
@@ -36,6 +36,12 @@ interface RPCContext extends FleetContext {
 // The idle timeout of the HTTP server is 60 seconds.
 export const RPC_KEEP_ALIVE_MS = 15_000;
 const MAX_STREAMS_PER_PRINCIPAL = 8;
+
+const MAJOR_REFUSAL = {
+  message: `this gateway speaks contract major ${CONTRACT_MAJOR}; call it with a client that speaks it, such as @atcx/client ${CONTRACT_VERSION}, which sends the number as ${GATEWAY_MAJOR_HEADER}`,
+  data: { gatewayMajor: CONTRACT_MAJOR },
+};
+
 const BEARER_PATTERN = /^Bearer (?<token>\S+)$/iu;
 
 // The fleet router over HTTP: the checks `/mcp` applies before it reads a bearer, the bearer from
@@ -51,10 +57,7 @@ export function createRPCRoute(opts: RPCRouteOptions): (request: Request) => Pro
     clientInterceptors: [
       async (call) => {
         if (!call.context.isMajorMatching) {
-          throw new ORPCError('protocol_mismatch', {
-            message: `this gateway serves contract major ${CONTRACT_MAJOR}; send it as ${GATEWAY_MAJOR_HEADER}`,
-            data: { gatewayMajor: CONTRACT_MAJOR },
-          });
+          throw new ORPCError('protocol_mismatch', MAJOR_REFUSAL);
         }
 
         const principalID = call.context.principal?.id ?? '';
@@ -133,6 +136,9 @@ export function createRPCRoute(opts: RPCRouteOptions): (request: Request) => Pro
 
     const major = request.headers.get(GATEWAY_MAJOR_HEADER);
 
+    const isMajorMatching =
+      major !== null && /^\d+$/u.test(major) && Number(major) === CONTRACT_MAJOR;
+
     const result = await handler.handle(request, {
       prefix: GATEWAY_PATHS.machine.rpc,
       context: {
@@ -144,11 +150,22 @@ export function createRPCRoute(opts: RPCRouteOptions): (request: Request) => Pro
           return current === null ? null : current.scopes;
         },
         bearer: token,
-        isMajorMatching: major !== null && /^\d+$/u.test(major) && Number(major) === CONTRACT_MAJOR,
+        isMajorMatching,
       },
     });
 
-    return result.matched ? result.response : new Response(null, { status: 404 });
+    if (result.matched) {
+      return result.response;
+    }
+
+    // A protocol break can remove a procedure, so an older client that calls it gets the refusal
+    // that says what to update, in the body oRPC gives an error.
+    return isMajorMatching
+      ? new Response(null, { status: 404 })
+      : Response.json(
+          { json: { defined: true, code: 'protocol_mismatch', ...MAJOR_REFUSAL } },
+          { status: 500 },
+        );
   };
 }
 

@@ -15,9 +15,9 @@ interface StubLegacyDaemonTCPAddress {
 interface StubLegacyDaemonOptions {
   readonly protocol?: number;
 
-  // The major version the stub daemon runs. A stub with one refuses a hello of another major
+  // The contract major the stub daemon speaks. A stub with one refuses a hello of another major
   // version and holds it in the refusal's data; one without behaves as a daemon released before
-  // the major version check, which compares the protocol number alone.
+  // the contract major check, which compares the protocol number alone.
   readonly major?: number;
 
   // Released daemons can omit the protocol version from their refusal's data.
