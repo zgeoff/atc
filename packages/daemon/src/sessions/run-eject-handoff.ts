@@ -69,9 +69,7 @@ export function runEjectHandoff(params: EjectHandoffParams): void {
     const waited = await toSettledResult(params.terminal.waitForExit(params.exitWaitMs));
 
     await match(waited)
-      .with({ status: 'fulfilled', value: true }, async () => {
-        await params.stored;
-
+      .with({ status: 'fulfilled', value: true }, () => {
         if (runtime.ejectedTerminalExit === settled.promise) {
           release();
 
