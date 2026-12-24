@@ -138,11 +138,11 @@ refusal comes before the kill, so a refused eject leaves the terminal running. T
 terminal handle and switches mode before killing the terminal, so a late exit callback cannot mark
 the headless session exited. The daemon settles the running terminal turn as `stopped`.
 
-The handoff prompt takes the first place in the headless queue at once, and the daemon stores it as
-a queued turn and answers its number once the store holds it, without waiting for the terminal's
-process to exit. An exit guard holds the stored turn back until that process exits, because resuming
-the conversation while the old process still runs corrupts the handoff. Until then no turn starts,
-so a prompt submitted during the wait queues behind the handoff prompt. A session-end report doesn't
+The handoff prompt takes the first place in the headless queue at once. The daemon stores it as a
+queued turn and answers with its number once stored, without waiting for the terminal's process to
+exit. An exit guard holds the stored turn back until that process exits, because resuming the
+conversation while the old process still runs corrupts the handoff. Until then no turn starts, so a
+prompt submitted during the wait queues behind the handoff prompt. A session-end report doesn't
 release the guard, since the agent sends it before its process exits. A daemon restart during the
 wait ends the stored handoff turn `process_lost`, as it ends every open turn.
 
