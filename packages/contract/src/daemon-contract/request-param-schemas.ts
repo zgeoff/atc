@@ -9,9 +9,7 @@ import { GRANT_SCOPES } from '../sessions/grant-scope';
 import { OUTPUT_SCHEMA_SCHEMA } from '../sessions/json-schema';
 import { PERMISSION_MODE_SCHEMA } from '../sessions/permission-mode';
 import { COMMIT_ID_PATTERN } from '../workspaces/commit-id-pattern';
-
-const EJECT_DEFAULT_PROMPT =
-  'Continue the task autonomously. Verify your work as you go and stop when it is complete.';
+import { EJECT_DEFAULT_PROMPT } from './eject-default-prompt';
 
 const SESSION_DEFAULTED = z.object({
   session: buildDefaultedString('').transform(toSessionID),

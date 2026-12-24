@@ -223,6 +223,12 @@ test('it gives each tool its scope and safety hints as the tool table lists them
       destructiveHint: true,
       openWorldHint: true,
     },
+    atc_session_eject: {
+      scope: 'spawn',
+      readOnlyHint: false,
+      destructiveHint: true,
+      openWorldHint: true,
+    },
     atc_session_auth_rebind: {
       scope: 'widen',
       readOnlyHint: false,

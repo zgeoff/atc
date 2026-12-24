@@ -170,6 +170,17 @@ export function runTool(
 
       return buildObjectResult({ stopped: ok['stopped'] === true });
     })
+    .with('atc_session_eject', async () => {
+      const ok = await client.session.eject({
+        session: args['session'],
+        ...(args['prompt'] === undefined ? {} : { prompt: args['prompt'] }),
+      });
+
+      return buildObjectResult({
+        ejected: true,
+        ...(typeof ok['turn'] === 'number' ? { turn: ok['turn'] } : {}),
+      });
+    })
     .with('atc_session_adopt', async () => {
       await client.session.adopt({ session: args['session'] });
 

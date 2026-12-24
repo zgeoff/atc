@@ -154,7 +154,7 @@ test("it ends the terminal's running turn as stopped when the session is ejected
 
   runtime.typedTurn = 3;
 
-  ctx.handoff.yankSession(session.id, 'finish the review');
+  await ctx.handoff.yankSession(session.id, 'finish the review');
 
   expect(ctx.readEnded()).toStrictEqual([
     [3, { kind: 'failed', reason: 'stopped', detail: 'the turn was stopped', usage: null }],
@@ -179,9 +179,9 @@ test('it ends the terminal of an ejected session and queues its turn once the te
 
   invariant(terminal);
 
-  const ejected = ctx.handoff.yankSession(session.id, 'finish the review');
+  const ejected = await ctx.handoff.yankSession(session.id, 'finish the review');
 
-  expect(ejected).toBe('ok');
+  expect(ejected).toStrictEqual({ turn: 1 });
   expect(session.mode).toBe('headless');
 
   await waitFor(
@@ -196,6 +196,64 @@ test('it ends the terminal of an ejected session and queues its turn once the te
   });
 });
 
+test('it answers the handoff turn once the store holds it, while the terminal has not exited', async () => {
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  const [terminal] = ctx.provider.harnesses;
+
+  invariant(terminal);
+
+  terminal.holdExit();
+
+  const ejected = await ctx.handoff.yankSession(session.id, 'finish the review');
+
+  expect({
+    ejected,
+    stored: await ctx.store.readTurn(session.id, 1),
+    started: ctx.readStarted(),
+  }).toStrictEqual({
+    ejected: { turn: 1 },
+    stored: { number: 1, state: 'queued', end: null },
+    started: [],
+  });
+});
+
+test('it refuses to eject a session with no runtime, and keeps its terminal', async () => {
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  ctx.runtimes.delete(session.id);
+
+  const ejected = await ctx.handoff.yankSession(session.id, 'finish the review');
+
+  expect({
+    ejected,
+    mode: session.mode,
+    exit: ctx.provider.harnesses[0]?.readExit(),
+  }).toStrictEqual({ ejected: 'missing', mode: 'pty', exit: null });
+});
+
 test('it refuses to eject a session whose agent runs no headless turns', async () => {
   const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
 
@@ -208,7 +266,9 @@ test('it refuses to eject a session whose agent runs no headless turns', async (
     resume: toAgentSessionID('a-1'),
   });
 
-  expect(ctx.handoff.yankSession(session.id, 'finish the review')).toBe('unsupported');
+  const ejected = await ctx.handoff.yankSession(session.id, 'finish the review');
+
+  expect(ejected).toBe('unsupported');
 });
 
 test('it refuses to eject a session whose conversation its agent cannot resume', async () => {
@@ -228,7 +288,7 @@ test('it refuses to eject a session whose conversation its agent cannot resume',
     rows: 24,
   });
 
-  const ejected = ctx.handoff.yankSession(session.id, 'finish the review');
+  const ejected = await ctx.handoff.yankSession(session.id, 'finish the review');
 
   expect(ejected).toBe('no_transcript');
   expect(session.mode).toBe('pty');
@@ -236,8 +296,9 @@ test('it refuses to eject a session whose conversation its agent cannot resume',
 
 test('it refuses to eject a session the manager does not hold', async () => {
   const ctx = await setupTest({ adapter: buildStubHarnessAdapter() });
+  const ejected = await ctx.handoff.yankSession(toSessionID('s-gone'), 'finish the review');
 
-  expect(ctx.handoff.yankSession(toSessionID('s-gone'), 'finish the review')).toBe('missing');
+  expect(ejected).toBe('missing');
 });
 
 test('it starts a terminal that resumes an ended session and sizes it for its clients', async () => {
@@ -427,7 +488,7 @@ test('it refuses to eject a session that never reported an agent session id', as
     rows: 24,
   });
 
-  const ejected = ctx.handoff.yankSession(session.id, 'finish the review');
+  const ejected = await ctx.handoff.yankSession(session.id, 'finish the review');
 
   expect(ejected).toBe('missing');
   expect(session.mode).toBe('pty');
@@ -445,7 +506,7 @@ test('it waits for no exit and queues no turn for a refused eject', async () => 
     resume: toAgentSessionID('a-1'),
   });
 
-  ctx.handoff.yankSession(session.id, 'finish the review');
+  await ctx.handoff.yankSession(session.id, 'finish the review');
 
   expect({
     pending: ctx.clock.collectPending(),
@@ -701,7 +762,7 @@ test('it keeps the terminal of a session whose eject is refused for a plugin fol
 
   rmSync(folder, { recursive: true });
 
-  expect(() => ctx.handoff.yankSession(session.id, 'keep going')).toThrow(
+  await expect(ctx.handoff.yankSession(session.id, 'keep going')).rejects.toThrow(
     expect.objectContaining({
       code: 'bad_args',
       message: `plugin folder '${folder}' does not exist`,
@@ -712,7 +773,7 @@ test('it keeps the terminal of a session whose eject is refused for a plugin fol
   expect(session.pty).not.toBeNull();
 });
 
-test('it stores the handoff turn only once the terminal exits, even after the exit wait has run past', async () => {
+test('it starts the handoff turn only once the terminal exits, even after the exit wait has run past', async () => {
   const ctx = await setupTest({
     adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
   });
@@ -731,7 +792,9 @@ test('it stores the handoff turn only once the terminal exits, even after the ex
   invariant(terminal);
 
   terminal.holdExit();
-  ctx.handoff.yankSession(session.id, 'finish the review');
+
+  await ctx.handoff.yankSession(session.id, 'finish the review');
+
   ctx.clock.advance(4000);
 
   await waitFor(() => {
@@ -752,7 +815,7 @@ test('it stores the handoff turn only once the terminal exits, even after the ex
   });
 });
 
-test('it force-kills an ejected terminal that outlasts the exit wait, and stores the handoff turn once it exits', async () => {
+test('it force-kills an ejected terminal that outlasts the exit wait, and starts the handoff turn once it exits', async () => {
   const ctx = await setupTest({
     adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
   });
@@ -773,7 +836,9 @@ test('it force-kills an ejected terminal that outlasts the exit wait, and stores
   const killForced = spyOn(terminal, 'killForced');
 
   terminal.holdExit();
-  ctx.handoff.yankSession(session.id, 'finish the review');
+
+  await ctx.handoff.yankSession(session.id, 'finish the review');
+
   ctx.clock.advance(4000);
 
   await waitFor(() => {
@@ -795,7 +860,7 @@ test('it force-kills an ejected terminal that outlasts the exit wait, and stores
   });
 });
 
-test('it fails the handoff of a session whose terminal survives the forced kill, and stores no turn', async () => {
+test('it fails the handoff of a session whose terminal survives the forced kill, and ends its stored turn', async () => {
   const ctx = await setupTest({
     adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
   });
@@ -814,8 +879,8 @@ test('it fails the handoff of a session whose terminal survives the forced kill,
   invariant(terminal);
 
   terminal.holdExit();
-  ctx.handoff.yankSession(session.id, 'finish the review');
 
+  await ctx.handoff.yankSession(session.id, 'finish the review');
   await ctx.turns.addTurn(session.id, 'then this', null);
 
   ctx.clock.advance(4000);
@@ -851,7 +916,7 @@ test('it fails the handoff of a session whose terminal survives the forced kill,
       [2, unresumed],
     ],
     started: [],
-    handoffTurn: null,
+    handoffTurn: { number: 1, state: 'queued', end: null },
   });
 });
 
@@ -874,7 +939,9 @@ test('it starts a turn submitted after a terminal survives its forced kill only 
   invariant(terminal);
 
   terminal.holdExit();
-  ctx.handoff.yankSession(session.id, 'finish the review');
+
+  await ctx.handoff.yankSession(session.id, 'finish the review');
+
   ctx.clock.advance(4000);
 
   await waitFor(() => {
@@ -903,7 +970,7 @@ test('it starts a turn submitted after a terminal survives its forced kill only 
   });
 });
 
-test('it fails every queued turn of a session whose handoff turn cannot be stored', async () => {
+test('it rejects the eject and fails the handoff of a session whose handoff turn cannot be stored', async () => {
   const ctx = await setupTest({
     adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
   });
@@ -921,41 +988,32 @@ test('it fails every queued turn of a session whose handoff turn cannot be store
 
   invariant(terminal);
 
-  terminal.holdExit();
-  ctx.handoff.yankSession(session.id, 'finish the review');
-
-  await ctx.turns.addTurn(session.id, 'then this', null);
-
   ctx.db.run(
     "CREATE TRIGGER refuse BEFORE INSERT ON turns BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END",
   );
 
+  const ejected = ctx.handoff.yankSession(session.id, 'finish the review');
+
+  await expect(ejected).rejects.toThrow('database or disk is full');
+
   terminal.emitExit({ exitCode: 0 });
 
   await waitFor(() => {
-    expect(ctx.readEnded()).toHaveLength(1);
+    expect(terminal.readExit()).not.toBeNull();
   });
 
   expect({
+    mode: session.mode,
     state: session.state,
     message: session.lastMsg,
     ended: ctx.readEnded(),
     started: ctx.readStarted(),
     queued: ctx.runtimes.get(session.id)?.queuedTurns,
   }).toStrictEqual({
+    mode: 'headless',
     state: 'error',
     message: 'eject failed: the eject could not store its turn, so the session was not resumed',
-    ended: [
-      [
-        2,
-        {
-          kind: 'failed',
-          reason: 'process_lost',
-          detail: 'the eject could not store its turn, so the session was not resumed',
-          usage: null,
-        },
-      ],
-    ],
+    ended: [],
     started: [],
     queued: [],
   });
@@ -982,7 +1040,9 @@ test('it ends the handoff turn as stopped and starts none for a session disposed
   invariant(runtime);
 
   terminal.holdExit();
-  ctx.handoff.yankSession(session.id, 'finish the review');
+
+  await ctx.handoff.yankSession(session.id, 'finish the review');
+
   runtime.dispose();
   terminal.emitExit({ exitCode: 0 });
 
@@ -1019,7 +1079,9 @@ test('it starts a turn submitted after an ejected session is stopped only once i
   invariant(runtime);
 
   terminal.holdExit();
-  ctx.handoff.yankSession(session.id, 'finish the review');
+
+  await ctx.handoff.yankSession(session.id, 'finish the review');
+
   runtime.cancelEject?.();
 
   await ctx.turns.addTurn(session.id, 'start over', null);
@@ -1064,7 +1126,8 @@ test('it adopts an ejecting session only once its terminal exits, and drops the 
   invariant(terminal);
 
   terminal.holdExit();
-  ctx.handoff.yankSession(session.id, 'finish the review');
+
+  await ctx.handoff.yankSession(session.id, 'finish the review');
 
   const adopted = ctx.handoff.adoptSession(session.id, 100, 30, null);
 
@@ -1112,7 +1175,8 @@ test('it refuses to adopt an ejecting session whose terminal survives the forced
   invariant(terminal);
 
   terminal.holdExit();
-  ctx.handoff.yankSession(session.id, 'finish the review');
+
+  await ctx.handoff.yankSession(session.id, 'finish the review');
 
   const adopted = ctx.handoff.adoptSession(session.id, 100, 30, null);
 

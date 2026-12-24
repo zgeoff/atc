@@ -1546,6 +1546,65 @@ test('it forwards a session adopt with the terminal size the router sets', async
   expect(result.structured).toStrictEqual({ adopted: true });
 });
 
+test('it forwards a session eject with its prompt and returns the handoff turn', async () => {
+  const caller = buildStubFleetCaller({ answer: () => ({ turn: 4 }) });
+
+  const result = await runTool(
+    createTestFleetClient(caller),
+    'atc_session_eject',
+    { session: 's1', prompt: 'Finish the migration.' },
+    { callerSessionID: null },
+  );
+
+  expect({ requests: caller.requests, structured: result.structured }).toStrictEqual({
+    requests: [
+      { method: 'session.eject', params: { session: 's1', prompt: 'Finish the migration.' } },
+    ],
+    structured: { ejected: true, turn: 4 },
+  });
+});
+
+test('it forwards a session eject with no prompt, so the daemon sends its default instruction', async () => {
+  const caller = buildStubFleetCaller({ answer: () => ({ turn: 2 }) });
+
+  await runTool(
+    createTestFleetClient(caller),
+    'atc_session_eject',
+    { session: 's1' },
+    { callerSessionID: null },
+  );
+
+  expect(caller.requests).toStrictEqual([{ method: 'session.eject', params: { session: 's1' } }]);
+});
+
+test('it returns an eject without a turn when an older daemon answers with an empty reply', async () => {
+  const caller = buildStubFleetCaller({ answer: () => ({}) });
+
+  const result = await runTool(
+    createTestFleetClient(caller),
+    'atc_session_eject',
+    { session: 's1' },
+    { callerSessionID: null },
+  );
+
+  expect(result.structured).toStrictEqual({ ejected: true });
+});
+
+test('it refuses a session eject with an empty prompt and sends nothing', async () => {
+  const caller = buildStubFleetCaller({ answer: () => ({ turn: 2 }) });
+
+  const ejected = runTool(
+    createTestFleetClient(caller),
+    'atc_session_eject',
+    { session: 's1', prompt: '' },
+    { callerSessionID: null },
+  );
+
+  await expect(ejected).rejects.toMatchObject({ code: 'bad_args' });
+
+  expect(caller.requests).toStrictEqual([]);
+});
+
 test('it forwards an auth rebind and returns the new revision with the sessions pending a restart', async () => {
   const caller = buildStubFleetCaller({
     answer: () => ({ revision: 2, restartPending: ['s1'] }),

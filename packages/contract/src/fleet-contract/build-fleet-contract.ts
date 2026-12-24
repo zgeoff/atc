@@ -165,6 +165,21 @@ export function buildFleetContract<
           }),
         )
         .output(z.union([FORGET_CONFIRM, FORGET_DONE])),
+      eject: FLEET_BASE.meta(buildFleetMeta(DAEMON.session.eject, 'session.eject'))
+        .input(
+          z.object({
+            ...daemon,
+            session: PARAMS['session.eject'].shape.session,
+
+            // The daemon fills in its default instruction for an empty prompt, so the fleet refuses
+            // one: a caller never ejects with an instruction it did not send.
+            prompt: z
+              .string({ error: 'session.eject prompt must be a string' })
+              .min(1, 'session.eject prompt must not be empty')
+              .optional(),
+          }),
+        )
+        .output(z.object({ turn: z.number().optional() })),
       adopt: FLEET_BASE.meta(buildFleetMeta(DAEMON.session.adopt, 'session.adopt'))
         .input(z.object({ ...daemon, session: SESSION.session }))
         .output(EMPTY),

@@ -34,6 +34,7 @@ export * from './daemon-contract/procedure-meta';
 export type * from './sessions/published-record';
 export * from './sessions/published-record-schema';
 export * from './daemon-contract/request-param-schemas';
+export * from './daemon-contract/eject-default-prompt';
 export * from './hello/restart-result';
 export * from './sessions/session-descriptor';
 export type * from './ids/session-id';

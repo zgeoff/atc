@@ -46,6 +46,7 @@ export interface FleetClient {
     readonly ack: FleetProcedure;
     readonly kill: FleetProcedure;
     readonly forget: FleetProcedure;
+    readonly eject: FleetProcedure;
     readonly adopt: FleetProcedure;
     readonly submit: FleetProcedure;
     readonly screen: FleetProcedure;

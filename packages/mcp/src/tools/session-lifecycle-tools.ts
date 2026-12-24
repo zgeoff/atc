@@ -1,3 +1,4 @@
+import { EJECT_DEFAULT_PROMPT } from '@atcx/contract';
 import { z } from 'zod';
 import { SCOPE_FIELD } from './scope-field';
 import { SESSION_RECORD } from './session-entry';
@@ -20,6 +21,36 @@ const SESSION_ADOPT_OUTPUT: Readonly<Record<string, unknown>> = {
     },
   },
   required: ['adopted'],
+};
+
+const SESSION_EJECT_INPUT: Readonly<Record<string, unknown>> = z.toJSONSchema(
+  SESSION_ID_BASE.extend({
+    // The fleet refuses an empty prompt as bad_args, the refusal the description names.
+    prompt: z
+      .string()
+      .optional()
+      .describe(
+        `The instruction the headless run takes as its next turn, not empty; omit it to send "${EJECT_DEFAULT_PROMPT}"`,
+      ),
+  }).strict(),
+  { io: 'input' },
+);
+
+const SESSION_EJECT_OUTPUT: Readonly<Record<string, unknown>> = {
+  type: 'object',
+  properties: {
+    ejected: {
+      type: 'boolean',
+      description:
+        "true once atc took the session's terminal down and stored the handoff turn; it does not show the agent resumed",
+    },
+    turn: {
+      type: 'number',
+      description:
+        'the number of the handoff turn that holds the prompt; read it with atc_session_get and turn. Absent only from a daemon older than this tool',
+    },
+  },
+  required: ['ejected'],
 };
 
 const SESSION_AUTH_REBIND_OUTPUT: Readonly<Record<string, unknown>> = {
@@ -176,6 +207,15 @@ export const SESSION_LIFECYCLE_TOOLS: readonly MCPToolDefinition[] = [
       "Start a terminal for a session that has none, resuming its agent session, as the TUI's P key does: a session a restore left without a terminal, an exited session such as one atc_session_stop stopped, or one that runs headless. A headless turn still running stops before the terminal is set up, and it stays stopped when that setup is then refused, such as with auth_rebind_required: the session is left with neither the turn nor a terminal, so adopt a session that runs a headless turn only when you mean to end that turn. On a target that suspends its hosts the host wakes first, every other session asleep on it revives, and a harness still running there is attached instead of started again, unless it launched under an older auth revision than its host holds, which ends it and starts a new one that resumes the agent session; the call returns after those revives. Use it after atc_session_auth_rebind for a session whose restore was refused with auth_rebind_required. Returns { adopted: true } once the terminal starts; that does not show the agent booted, so check with atc_session_get or atc_terminal_read. Refused with session_dead when atc finds nothing to resume, an unknown session id included, which leaves the session as it was. A pin never refuses an adopt. A remote client is refused with no_such_session for a session whose tree runs on a target outside its reach, as atc_session_stop and atc_session_forget refuse it. Refused with no_such_session when the session already has a terminal or another adopt of it runs; that refusal, and a refusal of the session's target, can come after a running headless turn stopped. A retry once the terminal runs is refused and starts nothing.",
     inputSchema: SESSION_INPUT,
     outputSchema: SESSION_ADOPT_OUTPUT,
+  },
+  {
+    name: 'atc_session_eject',
+    annotations: TOOL_ANNOTATIONS.agentFacingDestructive,
+    scope: 'spawn',
+    description:
+      "Hand a live terminal session to a headless run that resumes the same agent conversation with prompt as its next turn, as the TUI's H key does. atc kills the terminal's process: its running turn ends failed with reason stopped, and a person attached to the terminal loses it. Ejecting the session you run in ends your own terminal, so the answer never reaches you, and your conversation continues headless with prompt. atc_session_adopt is the reverse move, and atc_terminal_type submits a later turn. Returns { ejected: true, turn } once atc took the terminal down (its process may still be exiting) and stored the handoff turn; that does not show the agent resumed. Follow the turn with atc_session_get and turn, which needs the read scope: it reads queued until the old terminal's process has exited, then running, then ended; a stop or an atc_session_adopt takes it from queued straight to ended, and so does an old process that will not exit. Read turn.end: a result end carries the reply; a failed end gives the reason, such as process_lost when the old process would not exit (the session then reads error), stopped when a stop or atc_session_adopt ended the handoff, or an agent error. Refused, with the terminal left running: bad_args for an empty prompt; unsupported when the agent has no headless mode; session_dead when there is no saved transcript to resume yet; no_such_session for an unknown id, a session with no live terminal (a headless or exited one), one not yet reporting its agent session id, or one outside your reach; and the target's own refusal when it cannot kill a process or run headless. When the answer is lost or holds no turn, the outcome stays unconfirmed: the session's mode in atc_session_get shows only its state now, and its latest turn may be another caller's. Do not retry blindly, since a retry ejects a terminal someone adopted since. A prompt submitted with atc_terminal_type while the handoff waits runs after it.",
+    inputSchema: SESSION_EJECT_INPUT,
+    outputSchema: SESSION_EJECT_OUTPUT,
   },
   {
     name: 'atc_session_auth_rebind',

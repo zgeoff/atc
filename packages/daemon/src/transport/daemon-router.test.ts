@@ -219,8 +219,8 @@ test('#session.message keys a send by its payload alone, leaving out the sender 
   expect(written.mock.calls[0]?.[0].keyed).toStrictEqual(written.mock.calls[1]?.[0].keyed);
 });
 
-test('#session.eject answers an eject the session takes with an empty reply', async () => {
-  const ejectSession = mock<DaemonContext['ejectSession']>(() => 'ok');
+test('#session.eject answers an eject the session takes with its handoff turn', async () => {
+  const ejectSession = mock<DaemonContext['ejectSession']>(() => Promise.resolve({ turn: 4 }));
   const ctx = buildStubDaemonContext({ ejectSession });
 
   const answer = await call(
@@ -229,7 +229,7 @@ test('#session.eject answers an eject the session takes with an empty reply', as
     { context: buildMockProcedureContext({ ctx }) },
   );
 
-  expect(answer).toStrictEqual({});
+  expect(answer).toStrictEqual({ turn: 4 });
   expect(ejectSession).toHaveBeenCalledExactlyOnceWith(toSessionID('s-8'), 'keep going');
 });
 
@@ -242,7 +242,7 @@ test.each([
     "session 's-9' has no live terminal with a captured agent session id",
   ],
 ] as const)('#session.eject refuses a %s eject as %s', async (result, code, message) => {
-  const ctx = buildStubDaemonContext({ ejectSession: () => result });
+  const ctx = buildStubDaemonContext({ ejectSession: () => Promise.resolve(result) });
 
   await expect(
     call(

@@ -45,6 +45,7 @@ import type { TranscriptPage, TranscriptPosition } from './sessions/load-transcr
 import type { MessageCaller } from './sessions/message-caller';
 import type { ResumeCommand } from './sessions/plan-resume-command';
 import type { SessionChanges } from './sessions/session-changes';
+import type { EjectedTurn } from './sessions/types';
 import type { KeyedRequest } from './transport/create-idempotency-ledger';
 import type { checkRepositoryAccess } from './workspace/check-repository-access';
 
@@ -312,10 +313,12 @@ export interface DaemonContext {
     text: string,
     keyed: KeyedRequest | null,
   ) => Promise<DaemonAnswer<'session.submit'> | 'missing' | 'dead' | 'permission_pending'>;
+
+  // Resolves once the store holds the handoff turn, without waiting for the terminal's exit.
   readonly ejectSession: (
     id: SessionID,
     prompt: string,
-  ) => 'ok' | 'missing' | 'unsupported' | 'no_transcript';
+  ) => Promise<EjectedTurn | 'missing' | 'unsupported' | 'no_transcript'>;
 
   readonly adoptSession: (
     id: SessionID,

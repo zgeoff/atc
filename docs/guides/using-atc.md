@@ -148,6 +148,9 @@ To restart an agent in the same conversation, use `atc_session_stop` followed by
 `atc session rebind <session_id>` as the daemon owner and retry `atc_session_adopt`. See
 [Runtime credentials](../architecture/access/runtime-credentials.md).
 
+To hand a terminal session to a headless run in the same conversation, use `atc_session_eject`, and
+follow the turn it returns with `atc_session_get` and that `turn`.
+
 ## Sending a session a message from a script
 
 1. With the daemon running, send a message to a session by ID or exact, unique name. Choose a key
