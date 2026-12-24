@@ -6,13 +6,13 @@ import type { DaemonName, SessionKey } from '../fleet/session-key';
 
 export interface FleetRestorerDeps {
   readonly primaryName: DaemonName;
-  readonly mirror: Pick<FleetMirror, 'sessions'>;
+  readonly mirror: Pick<FleetMirror, 'sessions' | 'refresh'>;
   readonly readSize: () => { readonly cols: number; readonly rows: number };
   readonly sendRequest: (
     daemon: DaemonName,
     method: string,
     params?: Readonly<Record<string, unknown>>,
-  ) => Promise<unknown>;
+  ) => Promise<Readonly<Record<string, unknown>>>;
   readonly attach: (key: SessionKey) => Promise<void>;
   readonly showHomeNotice: (text: string) => void;
 }
@@ -28,6 +28,16 @@ export function createFleetRestorer(deps: FleetRestorerDeps): () => Promise<void
 
       return;
     }
+
+    // The daemon answers once the first session has its terminal, but the event that marks the
+    // session live can reach this client after the answer, so the list is read again first. A
+    // failed read leaves the mirror as it was and only skips the attach.
+    const primary = {
+      sendRequest: (method: string, params?: Readonly<Record<string, unknown>>) =>
+        deps.sendRequest(deps.primaryName, method, params),
+    };
+
+    await deps.mirror.refresh(deps.primaryName, primary).catch(() => {});
 
     const first = sortSessionViews(
       deps.mirror.sessions.filter((session) => session.daemon === deps.primaryName),
