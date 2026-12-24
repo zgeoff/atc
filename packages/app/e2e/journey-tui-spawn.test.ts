@@ -6,6 +6,7 @@ import { KEYS } from '@atc/core/test-utils/keys';
 import { buildHookSettingsPath } from '@atc/harness-claude';
 import { createDaemonClient } from '@atc/protocol/client';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { $ } from 'bun';
 import { openAgentStep } from '../src/test-utils/open-agent-step';
@@ -68,18 +69,16 @@ test('it spawns the agent that typing filters the agent step to', async () => {
 
   await ctx.waitFor('FAKE_GROK_UP');
 
-  const daemon = createDaemonClient(ctx.paths.daemonSocketPath);
+  const store = await openTestStateStore(ctx.paths.dbFile);
 
-  registerTestCleanup(() => {
-    daemon.stop();
+  registerTestCleanup(() => store.stop());
+
+  await waitFor(async () => {
+    const fleet = await store.loadFleet();
+
+    expect(fleet).toStrictEqual([expect.objectContaining({ name: 'filtered', agent: 'grok' })]);
   });
-
-  await daemon.sendHello('atc/test');
-
-  const listed = await daemon.sendRequest('session.list');
-
-  expect(listed['sessions']).toMatchObject([{ name: 'filtered', agent: 'grok' }]);
-}, 15_000);
+});
 
 test('it shows a refused spawn in the picker and keeps the entered prompt', async () => {
   const ctx = setupTest();
