@@ -4,6 +4,7 @@ import { applySpawnOutcome } from './apply-prompt-submit';
 import { applyRefreshProbe, applyResolveProbe } from './apply-ref-submit';
 import type { RequestOutcome } from './create-picker-actors';
 import { applyAgentList } from './open-agent-menu';
+import { renderFlow } from './open-list';
 import type { PickerFlow } from './picker-flow';
 
 export function applyRequestOutcome(flow: PickerFlow, outcome: RequestOutcome) {
@@ -48,5 +49,12 @@ function applyAgentOutcome(
   // With one agent the list opens in place of the menu, so what was typed meanwhile goes to it.
   if (flow.ctx.step === 'list' && typed.value !== '') {
     applyListText(flow, typed);
+
+    // The list opened with a draw of an empty field, so one draw of the carried text replaces both.
+    const rest = flow.effects.filter((effect) => effect.kind !== 'render');
+
+    flow.effects.splice(0, flow.effects.length, ...rest);
+
+    renderFlow(flow, true);
   }
 }

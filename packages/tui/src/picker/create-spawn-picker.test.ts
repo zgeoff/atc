@@ -8707,6 +8707,11 @@ test.each([
   picker.applyKey(Buffer.from(keys));
   ctx.clock.advance(120);
 
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from('widgets'));
+
+  expect(stripVTControlCharacters(ctx.terminal.getTextSince(mark))).toInclude('> widgets');
   expect(ctx.daemon.collectSent('sources.complete')).toStrictEqual([]);
 });
 
@@ -8743,4 +8748,40 @@ test('it keeps text typed with a move after the enter that picks a daemon', asyn
   });
 
   expect(stripVTControlCharacters(ctx.terminal.getTextSince(mark))).toInclude('> codex');
+});
+
+test('it draws the workspace list once with the text typed while the one agent loaded', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+  picker.applyKey(Buffer.from('widgets'));
+
+  const mark = ctx.terminal.countChunks();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  const shown = stripVTControlCharacters(ctx.terminal.getTextSince(mark));
+
+  expect(shown.match(/spawn: workspace/gu)).toHaveLength(1);
+  expect(shown).toInclude('> widgets');
 });
