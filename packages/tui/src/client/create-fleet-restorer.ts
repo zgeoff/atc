@@ -14,10 +14,12 @@ export interface FleetRestorerDeps {
     params?: Readonly<Record<string, unknown>>,
   ) => Promise<Readonly<Record<string, unknown>>>;
   readonly attach: (key: SessionKey) => Promise<void>;
+  readonly findFocusedKey: () => SessionKey | null;
   readonly showHomeNotice: (text: string) => void;
 }
 
-// Restores the primary daemon's stored fleet, then attaches the first session that lives.
+// Restores the primary daemon's stored fleet, then attaches the first session that lives, unless
+// the operator attached a session meanwhile.
 export function createFleetRestorer(deps: FleetRestorerDeps): () => Promise<void> {
   return async () => {
     try {
@@ -30,8 +32,7 @@ export function createFleetRestorer(deps: FleetRestorerDeps): () => Promise<void
     }
 
     // The daemon answers once the first session has its terminal, but the event that marks the
-    // session live can reach this client after the answer, so the list is read again first. The
-    // restore has already succeeded, so a failed read shows no notice.
+    // session live can reach this client after the answer, so the list is read again first.
     const primary = {
       sendRequest: (method: string, params?: Readonly<Record<string, unknown>>) =>
         deps.sendRequest(deps.primaryName, method, params),
@@ -43,7 +44,8 @@ export function createFleetRestorer(deps: FleetRestorerDeps): () => Promise<void
       deps.mirror.sessions.filter((session) => session.daemon === deps.primaryName),
     ).find((session) => session.alive);
 
-    if (first !== undefined) {
+    // R is pressed on home, so a focused session is one the operator attached while it waited.
+    if (first !== undefined && deps.findFocusedKey() === null) {
       await deps.attach({ daemon: deps.primaryName, id: first.id });
     }
   };
