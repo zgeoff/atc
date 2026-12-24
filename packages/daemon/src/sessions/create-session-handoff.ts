@@ -9,6 +9,7 @@ import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
 import type { SessionTurns } from './create-session-turns';
 import { hasResumableTranscript } from './has-resumable-transcript';
+import { pickEjectRefusal } from './pick-eject-refusal';
 import { requireSessionPluginDirs } from './require-session-plugin-dirs';
 import { runEjectHandoff } from './run-eject-handoff';
 
@@ -25,6 +26,7 @@ interface SessionHandoffDeps {
     | 'adoptTerminal'
     | 'updateSurfaceState'
     | 'background'
+    | 'log'
   >;
   readonly findRuntime: (sessionID: SessionID) => SessionRuntime | undefined;
 
@@ -93,27 +95,25 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
       }
 
       const adapter = manager.findSessionAdapter(session);
+      const runtime = findRuntime(id);
+      const terminal = session.pty;
 
-      if (adapter === null || adapter.headless === null) {
-        return 'unsupported';
-      }
+      // Every refusal comes before the kill, so a refused eject leaves the terminal running.
+      const refusal = pickEjectRefusal({
+        hasHeadless: adapter !== null && adapter.headless !== null,
+        hasResumableTranscript: hasResumableTranscript(manager, id, manager.findSessionAdapter),
+        hasRuntime: runtime !== undefined,
+        hasTerminal: terminal !== null,
+      });
 
-      if (!hasResumableTranscript(manager, id, manager.findSessionAdapter)) {
-        return 'no_transcript';
+      if (refusal !== null || adapter === null || runtime === undefined || terminal === null) {
+        return refusal ?? 'missing';
       }
 
       manager.requireExecution(session, 'kill');
       manager.requireExecution(session, 'headless');
 
       requireSessionPluginDirs(manager, session, adapter);
-
-      // Every refusal comes before the kill, so a refused eject leaves the terminal running.
-      const runtime = findRuntime(id);
-      const terminal = session.pty;
-
-      if (runtime === undefined || terminal === null) {
-        return 'missing';
-      }
 
       const yanked = manager.yankHeadless(id);
 
@@ -127,7 +127,7 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
       // ahead of it.
       const writeHandoffTurn = turns.reserveTurn(id, prompt);
       const handoffTurn = runtime.queuedTurns.at(-1);
-      const written = Promise.withResolvers<boolean>();
+      const isHandoffStored = Promise.withResolvers<boolean>();
 
       // Every queued turn would resume the agent session, so none outlives a failed handoff. Each
       // end waits for the handoff turn's write, so no end reaches a turn the store does not hold.
@@ -135,10 +135,10 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
         const ended = runtime.queuedTurns.splice(0);
 
         manager.background.run(`turn event=unended session=${id}`, async () => {
-          const isHandoffStored = await written.promise;
+          const isStored = await isHandoffStored.promise;
 
           for (const queued of ended) {
-            if (queued !== handoffTurn || isHandoffStored) {
+            if (queued !== handoffTurn || isStored) {
               turns.endQueuedTurn(id, queued.number, end);
             }
           }
@@ -151,17 +151,20 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
         manager.updateSurfaceState(id, 'error', `eject failed: ${end.detail}`);
       };
 
-      runEjectHandoff({
+      const write = runEjectHandoff({
         terminal,
         exitWaitMs: ejectExitWaitMs,
         runtime,
-        stored: written.promise,
+        writeTurn: () => writeHandoffTurn(null),
 
         onExited: () => {
           turns.runQueuedTurns(id);
         },
         onAlive: () => {
           failHandoff(UNRESUMED_END);
+        },
+        onUnstored: () => {
+          failHandoff(UNSTORED_END);
         },
         onCancelled: () => {
           endQueuedTurns(EJECTED_END);
@@ -184,15 +187,18 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
         },
       });
 
-      // The write starts once the exit guard is set, so the stored turn waits for the exit.
-      const stored = await toSettledResult(writeHandoffTurn(null));
+      const stored = await toSettledResult(write);
 
-      written.resolve(stored.status === 'fulfilled');
+      isHandoffStored.resolve(stored.status === 'fulfilled');
 
+      // The handoff settles the session's state; the eject only answers the write.
       return match(stored)
         .with({ status: 'fulfilled' }, (fulfilled) => ({ turn: fulfilled.value }))
         .with({ status: 'rejected' }, (rejected) => {
-          failHandoff(UNSTORED_END);
+          manager.log(
+            `atc could not store the handoff turn of session ${id}: ${rejected.reason instanceof Error ? rejected.reason.message : String(rejected.reason)}`,
+          );
+
           throw rejected.reason;
         })
         .exhaustive();
