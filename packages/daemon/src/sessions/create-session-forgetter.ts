@@ -1,6 +1,7 @@
 import type { SessionID, WorkspaceCleanup } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { ignoreRejection, toSettledResult } from '@zgeoff/std';
+import { collectSessionSubtree } from '../auth/collect-session-subtree';
 import type { ForgetRefusals, ForgetResult, KillOutcome } from '../types';
 import type { ConfirmTokens } from './create-confirm-tokens';
 import type { ForgetCleanup } from './create-forget-cleanup';
@@ -17,7 +18,6 @@ interface SessionForgetterDeps {
     | 'requireExecution'
     | 'pickKillCapability'
     | 'kill'
-    | 'isCallerTree'
     | 'findProvider'
     | 'forget'
     | 'probeHarnessEnded'
@@ -185,7 +185,7 @@ export function createSessionForgetter(deps: SessionForgetterDeps): SessionForge
         return 'missing';
       }
 
-      const owned = caller !== null && caller !== id && manager.isCallerTree(caller, id);
+      const owned = caller !== null && collectSessionSubtree(manager.sessions, caller).has(id);
 
       const inheritsPin =
         !owned && manager.sessions.some((x) => x.id === session.parent && x.pinned);
@@ -193,7 +193,7 @@ export function createSessionForgetter(deps: SessionForgetterDeps): SessionForge
       if (refuse.pinned && (session.pinned || inheritsPin)) {
         throw new AtcError(
           'session_pinned',
-          `session ${id} is pinned, or is a sub-session of a pinned session and the caller is not its parent; unpin it before forgetting it`,
+          `session ${id} is pinned, or is a sub-session of a pinned session and the caller neither is its parent nor spawned it; unpin it before forgetting it`,
           { session: id },
         );
       }
