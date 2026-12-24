@@ -60,6 +60,7 @@ test.each<{
   { method: 'session.menu', fields: ['session'] },
   { method: 'session.ack', fields: ['session'] },
   { method: 'session.adopt', fields: ['session'] },
+  { method: 'session.eject', fields: ['session', 'prompt'] },
   { method: 'session.auth.rebind', fields: ['session'] },
   { method: 'dirs.list', fields: [] },
   { method: 'agents.list', fields: [], fanOut: true },
@@ -119,6 +120,7 @@ test('it holds no procedure beyond the design list in either contract', () => {
       'session.adopt',
       'session.auth.rebind',
       'session.choose',
+      'session.eject',
       'session.export',
       'session.forget',
       'session.get',
@@ -161,7 +163,14 @@ test.each<{ scope: string; methods: string[] }>([
   },
   {
     scope: 'spawn',
-    methods: ['session.spawn', 'session.submit', 'session.menu', 'session.choose', 'session.adopt'],
+    methods: [
+      'session.spawn',
+      'session.submit',
+      'session.menu',
+      'session.choose',
+      'session.eject',
+      'session.adopt',
+    ],
   },
   { scope: 'widen', methods: ['session.scope.add', 'session.auth.rebind'] },
   { scope: 'kill', methods: ['session.kill', 'session.forget'] },
@@ -247,6 +256,7 @@ test.each([
   'session.menu',
   'session.ack',
   'session.adopt',
+  'session.eject',
   'session.auth.rebind',
   'session.kill',
   'session.submit',
@@ -275,6 +285,17 @@ test.each([
 
   expect(result?.success).toBe(true);
 });
+
+test.each([[''], [42]])(
+  'it refuses the session.eject prompt %j, so no daemon default replaces it',
+  (prompt) => {
+    const procedure = collectContractProcedures(FLEET_CONTRACT).find(
+      (entry) => entry.method === 'session.eject',
+    );
+
+    expect(procedure?.inputSchema.safeParse({ session: 's1', prompt }).success).toBe(false);
+  },
+);
 
 test('it drops a key outside the allowlist from the input of every procedure in both contracts', () => {
   const sample = {

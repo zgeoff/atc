@@ -22,3 +22,7 @@ export interface LiveDefaults {
   defaultTarget: string | null;
   defaultAgent?: AgentID;
 }
+
+export interface EjectedTurn {
+  readonly turn: number;
+}

@@ -24,7 +24,7 @@ import { buildMockTurnUsage } from '@atc/plugin-api/test-utils/build-mock-turn-u
 import { createDaemonClient } from '@atc/protocol/client';
 import { startStubLegacyDaemon } from '@atc/protocol/test-utils/start-stub-legacy-daemon';
 import { connectGateway } from '@atcx/client/gateway';
-import { FLEET_CONTRACT, GRANT_SCOPES } from '@atcx/contract';
+import { EJECT_DEFAULT_PROMPT, FLEET_CONTRACT, GRANT_SCOPES } from '@atcx/contract';
 import { AtcError, CONTRACT_MAJOR, CONTRACT_VERSION } from '@atcx/contract/light';
 import { buildStubAuthenticator } from '@zgeoff/mcp-auth/testing';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
@@ -231,6 +231,29 @@ async function setupTest() {
     headless,
     older,
     cloudID: String(hello['daemonID']),
+
+    // A live terminal session that has reported its agent session id, as the gateway names it.
+    spawnTerminal: async () => {
+      const gatewayClient = connectGateway({ url: server.url, token: staticToken });
+
+      const before = await gatewayClient.session.list({});
+
+      await cloud.client.sendRequest('session.spawn', {
+        cwd: temporaryDirectory.path,
+        target: 'local',
+        resume: `a-${randomBytes(8).toString('hex')}`,
+      });
+
+      const after = await gatewayClient.session.list({});
+
+      const known = new Set(before.sessions.map((session) => session.id));
+
+      const added = after.sessions.find((session) => !known.has(session.id));
+
+      invariant(added);
+
+      return added.id;
+    },
     call: (procedure: string, input: unknown, headers: Record<string, string>) =>
       fetch(`${server.url}/rpc/${procedure}`, {
         method: 'POST',
@@ -576,6 +599,153 @@ test("it refuses a read of a given turn on a daemon without headless sessions as
       structuredContent: { code: 'feature_missing' },
     }),
     sent: [],
+  });
+});
+
+test("it ejects a terminal session through the gateway's MCP route, which runs the prompt headless as the answered turn", async () => {
+  const ctx = await setupTest();
+  const session = await ctx.spawnTerminal();
+
+  const ejected = await sendMCPRequest(ctx.url, ctx.staticToken, 'tools/call', {
+    name: 'atc_session_eject',
+    arguments: { session, prompt: 'Finish the migration.' },
+  });
+
+  const answered = await sendMCPRequest(ctx.url, ctx.staticToken, 'tools/call', {
+    name: 'atc_session_get',
+    arguments: { session, turn: 1 },
+  });
+
+  const run = await ctx.headless.waitForTurn(0);
+
+  run.writeReading({
+    kind: 'end',
+    end: { kind: 'result', result: 'migrated', output: null, usage: buildMockTurnUsage() },
+  });
+
+  run.exit(0);
+
+  const ended = await waitFor(async () => {
+    const read = await sendMCPRequest(ctx.url, ctx.staticToken, 'tools/call', {
+      name: 'atc_session_get',
+      arguments: { session, turn: 1 },
+    });
+
+    expect(read).toMatchObject({ structuredContent: { turn: { state: 'ended' } } });
+
+    return read;
+  });
+
+  expect({
+    ejected: getRecord(ejected, 'structuredContent'),
+    answeredTurn: getRecord(getRecord(answered, 'structuredContent'), 'turn')['number'],
+    prompt: run.request.prompt,
+    mode: getRecord(getRecord(ended, 'structuredContent'), 'session')['mode'],
+    turn: getRecord(ended, 'structuredContent')['turn'],
+  }).toStrictEqual({
+    ejected: { ejected: true, turn: 1 },
+    answeredTurn: 1,
+    prompt: 'Finish the migration.',
+    mode: 'headless',
+    turn: {
+      number: 1,
+      state: 'ended',
+      end: expect.objectContaining({ kind: 'result', result: 'migrated' }),
+    },
+  });
+});
+
+test("it ejects a terminal session through the gateway's typed client, which answers the turn that runs the daemon's default instruction", async () => {
+  const ctx = await setupTest();
+  const session = await ctx.spawnTerminal();
+
+  const atc = connectGateway({ url: ctx.url, token: ctx.staticToken });
+
+  const ejected = await atc.session.eject({ session });
+  const run = await ctx.headless.waitForTurn(0);
+
+  expect({ ejected, prompt: run.request.prompt }).toStrictEqual({
+    ejected: { turn: 1 },
+    prompt: EJECT_DEFAULT_PROMPT,
+  });
+});
+
+test("it refuses an eject through the gateway's /rpc route from a caller without the spawn scope, and keeps the terminal", async () => {
+  const ctx = await setupTest();
+  const session = await ctx.spawnTerminal();
+
+  const refused = await ctx.call(
+    'session/eject',
+    { session },
+    { authorization: `Bearer ${ctx.readerToken}` },
+  );
+
+  const body = await readJSONRecord(refused);
+
+  const read = await sendMCPRequest(ctx.url, ctx.staticToken, 'tools/call', {
+    name: 'atc_session_get',
+    arguments: { session },
+  });
+
+  expect({
+    refused: body['json'],
+    mode: getRecord(getRecord(read, 'structuredContent'), 'session')['mode'],
+    runs: ctx.headless.turns.length,
+  }).toStrictEqual({
+    refused: expect.objectContaining({
+      code: 'insufficient_scope',
+      data: { required: ['spawn'] },
+    }),
+    mode: 'pty',
+    runs: 0,
+  });
+});
+
+test("it refuses an eject with an empty prompt through the gateway's MCP route, and keeps the terminal", async () => {
+  const ctx = await setupTest();
+  const session = await ctx.spawnTerminal();
+
+  const refused = await sendMCPRequest(ctx.url, ctx.staticToken, 'tools/call', {
+    name: 'atc_session_eject',
+    arguments: { session, prompt: '' },
+  });
+
+  const read = await sendMCPRequest(ctx.url, ctx.staticToken, 'tools/call', {
+    name: 'atc_session_get',
+    arguments: { session },
+  });
+
+  expect({
+    refused,
+    mode: getRecord(getRecord(read, 'structuredContent'), 'session')['mode'],
+  }).toStrictEqual({
+    refused: expect.objectContaining({
+      isError: true,
+      content: [
+        {
+          type: 'text',
+          text: 'Input validation error: Invalid arguments for tool atc_session_eject: data/prompt must NOT have fewer than 1 characters',
+        },
+      ],
+    }),
+    mode: 'pty',
+  });
+});
+
+test("it refuses an eject with an empty prompt through the gateway's /rpc route, and keeps the terminal", async () => {
+  const ctx = await setupTest();
+  const session = await ctx.spawnTerminal();
+
+  const atc = connectGateway({ url: ctx.url, token: ctx.staticToken });
+  const refused = atc.session.eject({ session, prompt: '' });
+
+  await expect(refused).rejects.toMatchObject({ code: 'bad_args' });
+
+  const read = await atc.session.get({ session });
+
+  expect({ mode: read.session.mode, runs: ctx.headless.turns.length }).toStrictEqual({
+    mode: 'pty',
+    runs: 0,
   });
 });
 

@@ -22,8 +22,9 @@ kinds.
 - A background wake: a process that writes a second result after its first keeps its turn `running`
   until it exits. The turn then ends with the last result, and its usage covers both.
 - Eject and adopt: in the TUI's session list, `H` on a live terminal session asks for an
-  instruction, and hands the session to a headless turn that runs it. `P` on the ejected session
-  starts its terminal again with `--resume`.
+  instruction, and hands the session to a headless turn that runs it. `atc_session_eject` does the
+  same with a `prompt`, and answers `{ ejected: true, turn }`, the handoff turn's number. `P` on the
+  ejected session starts its terminal again with `--resume`.
 - Can't be driven: a `process_lost` end and a usage-limit end. The stand-in exits cleanly and
   reports no rate limit.
 
@@ -32,7 +33,7 @@ kinds.
 - A script calls `session.spawn` with `mode: 'headless'` and a prompt, through `@atcx/client`.
   `atc_session_spawn` takes no mode.
 - An agent calls `atc_terminal_type` to submit a turn, and `atc_session_get` or `atc_events_read` to
-  read it.
+  read it. It calls `atc_session_eject` to hand a terminal session to a headless run.
 - In the TUI, `ctrl+space` opens the session list, where `H` ejects and `P` adopts.
 
 ## How to drive it
@@ -55,6 +56,13 @@ nothing of a background wake, so read the turn's row while the process runs, whe
 `running`, and again once it exits. For the eject, spawn a terminal session with `spawn-session`,
 open the list in the TUI, send `H` with `terminal type`, type the instruction at
 `eject: headless instruction`, and press `enter`.
+
+To eject through MCP, spawn a terminal session with the `spawn-session` action, and wait until it
+lists as `blocked`: the stand-in has reported its agent session id by then. Call
+`bun verify mcp call atc_session_eject --server atc --args '{"session":"<id>","prompt":"check the hangar"}'`.
+Make the same call with `--server gateway` on a second terminal session, under the id that
+`atc_sessions_list --server gateway` gives it. Read the answer's `turn` with `atc_session_get` and
+that `turn` until it reads `ended`.
 
 ## Gotchas
 

@@ -48,6 +48,7 @@ import { buildHookSettings } from '../hooks/build-hook-settings';
 import { buildClaudeArgs } from '../launch-args/build-claude-args';
 import { buildRestoreModeArgs } from '../launch-args/build-restore-mode-args';
 import { buildSpawnModeArgs } from '../launch-args/build-spawn-mode-args';
+import { parseClaudeDisallowedToolsFlag } from '../launch-args/parse-claude-disallowed-tools-flag';
 import { parseClaudeToolsFlag } from '../launch-args/parse-claude-tools-flag';
 import { resolveReviveOptions } from '../launch-args/resolve-revive-options';
 import { resolveClaudeGlobalConfigPath } from '../local-trust/resolve-claude-global-config-path';
@@ -395,6 +396,7 @@ export function createGatewayAdapter(
             guestTurn: {
               permissionMode: resolveClaudePermissionMode(gateway.auth.args, gateway.settings),
               tools: parseClaudeToolsFlag(gateway.auth.args),
+              disallowedTools: parseClaudeDisallowedToolsFlag(gateway.auth.args),
               model: findFlagValue(gateway.auth.args, ['--model']),
               effort: findFlagValue(gateway.auth.args, ['--effort']),
             },

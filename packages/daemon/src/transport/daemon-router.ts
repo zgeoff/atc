@@ -318,14 +318,14 @@ async function applyScopeAdd(
   return { record };
 }
 
-function applyEject(
+async function applyEject(
   input: RequestParams<'session.eject'>,
   ctx: DaemonContext,
-): DaemonAnswer<'session.eject'> {
-  const result = ctx.ejectSession(input.session, input.prompt);
+): Promise<DaemonAnswer<'session.eject'>> {
+  const result = await ctx.ejectSession(input.session, input.prompt);
 
-  if (result === 'ok') {
-    return {};
+  if (typeof result === 'object') {
+    return { turn: result.turn };
   }
 
   if (result === 'unsupported') {

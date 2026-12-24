@@ -148,7 +148,7 @@ export function createFleetRouter<TContract extends RouterContract>(
             throw toFleetError(error);
           });
 
-        await refuseRevokedCaller(meta, context);
+        await refuseCallerRevokedAfterCall(method, meta, context);
 
         const checked = lenient.safeParse(answer);
 
@@ -254,4 +254,34 @@ function refuseUngrantedAccess(
       data: { required: missing },
     });
   }
+}
+
+// The daemon has already acted, so the refusal says so: a caller that took it for a refusal before
+// the call would retry an action that happened, such as an eject of a terminal adopted since.
+async function refuseCallerRevokedAfterCall(
+  method: string,
+  meta: FleetProcedureMeta,
+  context: FleetContext,
+): Promise<void> {
+  if (context.readCurrentScopes === undefined) {
+    return;
+  }
+
+  const current = await context.readCurrentScopes();
+
+  if (current !== null && current.includes(meta.scope)) {
+    return;
+  }
+
+  if (meta.readOnly) {
+    throw buildFleetError('insufficient_scope', {
+      message: `this token lacks the ${meta.scope} scope; ${formatScopeRemedy(context.principal, [meta.scope])}`,
+      data: { required: [meta.scope] },
+    });
+  }
+
+  throw buildFleetError('insufficient_scope', {
+    message: `the daemon carried out ${method} before this token lost the ${meta.scope} scope, so the call took effect and atc withholds its answer; read the session with a token that holds the read scope before any retry`,
+    data: { required: [meta.scope], problem: 'revoked_after_call' },
+  });
 }

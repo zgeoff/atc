@@ -56,6 +56,7 @@ test('it lists an output schema for every tool whose result is data', () => {
     'atc_session_stop',
     'atc_session_forget',
     'atc_session_adopt',
+    'atc_session_eject',
     'atc_session_auth_rebind',
     'atc_recent_dirs_list',
     'atc_spawn_options_get',

@@ -8,6 +8,7 @@ import { FULL_TRANSCRIPT_ROW_SCHEMA } from '../daemon-events/full-transcript-row
 import { TRANSCRIPT_ROW_SCHEMA } from '../daemon-events/transcript-row';
 import { HELLO_RESULT_SCHEMA } from '../hello/hello-result';
 import { ANSWER_VIEW_SCHEMA } from '../messages/answer-view-schema';
+import { EJECT_ANSWER_SCHEMA } from '../messages/eject-answer-schema';
 import { MENU_VIEW_SCHEMA } from '../messages/menu-view';
 import { MESSAGE_ANSWER_SCHEMA } from '../messages/message-answer-schema';
 import { MESSAGE_VIEW_SCHEMA } from '../messages/message-view-schema';
@@ -175,7 +176,7 @@ export const DAEMON_CONTRACT = {
         partial: z.literal(true).optional(),
       }),
     ),
-    eject: base.input(PARAMS['session.eject']).output(EMPTY),
+    eject: base.input(PARAMS['session.eject']).output(EJECT_ANSWER_SCHEMA),
     adopt: base.input(PARAMS['session.adopt']).output(EMPTY),
     get: base
       .meta(READ)

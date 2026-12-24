@@ -807,6 +807,27 @@ test('it returns a summary read to a caller whose read scope still holds after t
   });
 });
 
+test('it refuses an eject whose caller loses the spawn scope after the daemon acted, as a refusal that says the eject took effect and withholds the turn', async () => {
+  const caller = buildStubFleetCaller({ answer: () => ({ turn: 1 }) });
+  const scopes: (readonly GrantScope[])[] = [['spawn'], ['read']];
+
+  const client = createRouterClient(createFleetRouter({ caller, contract: LOCAL_FLEET_CONTRACT }), {
+    context: {
+      principal: null,
+      scopes: ['spawn'],
+      readCurrentScopes: () => Promise.resolve(scopes.shift() ?? []),
+    },
+  });
+
+  const call = client.session.eject({ session: 's-1', prompt: 'finish the review' });
+
+  await expect(call).rejects.toMatchObject({
+    code: 'insufficient_scope',
+    message: expect.stringContaining('the daemon carried out session.eject before this token lost'),
+    data: { required: ['spawn'], problem: 'revoked_after_call' },
+  });
+});
+
 test('it refuses a kill from a caller whose access is gone, before it reaches a daemon', async () => {
   const caller = buildStubFleetCaller();
   const ctx = setupTest();

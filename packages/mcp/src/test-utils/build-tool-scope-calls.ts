@@ -119,6 +119,7 @@ const TOOL_CALLS: Readonly<Record<string, readonly ToolScopeCall[]>> = {
   atc_session_stop: [{ args: { session: 's1' }, served: GATEWAY, methods: ['session.kill'] }],
   atc_session_forget: [{ args: { session: 's1' }, served: GATEWAY, methods: ['session.forget'] }],
   atc_session_adopt: [{ args: { session: 's1' }, served: GATEWAY, methods: ['session.adopt'] }],
+  atc_session_eject: [{ args: { session: 's1' }, served: GATEWAY, methods: ['session.eject'] }],
   atc_session_auth_rebind: [
     {
       args: { session: 's1' },

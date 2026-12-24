@@ -3,6 +3,7 @@ import { ignoreRejection, toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { SessionRuntime } from './create-session-runtime';
 import { pickEjectOutcome } from './pick-eject-outcome';
+import { pickHandoffSettlement } from './pick-handoff-settlement';
 import { pickTerminalExitOutcome } from './pick-terminal-exit-outcome';
 import type { TerminalExitOutcome } from './types';
 import { waitForKilledExit } from './wait-for-killed-exit';
@@ -12,11 +13,19 @@ interface EjectHandoffParams {
   readonly exitWaitMs: number;
   readonly runtime: SessionRuntime;
 
+  // Stores the handoff turn. The handoff starts the write once the exit guard is set, so the
+  // stored turn waits for the exit. Until a cancel, the guard and the cancel stay until the write
+  // settles, stored or refused, since only then is the turn's fate known.
+  readonly writeTurn: () => Promise<number>;
+
   readonly onExited: () => void;
   readonly onAlive: () => void;
 
+  // The terminal exited, and the store refused the handoff turn.
+  readonly onUnstored: () => void;
+
   // A cancel calls onCancelled before it returns; the handoff still waits for the terminal's
-  // exit, then calls onReleased.
+  // exit, not the turn's write, then calls onReleased.
   readonly onCancelled: () => void;
   readonly onReleased: (outcome: TerminalExitOutcome) => void;
 
@@ -24,7 +33,8 @@ interface EjectHandoffParams {
   readonly onLateExit: () => void;
 }
 
-export function runEjectHandoff(params: EjectHandoffParams): void {
+// Settles the handoff once, from the terminal's exit and the turn's write, and answers that write.
+export function runEjectHandoff(params: EjectHandoffParams): Promise<number> {
   const runtime = params.runtime;
   const cancelled = Promise.withResolvers<'cancelled'>();
   const settled = Promise.withResolvers<TerminalExitOutcome>();
@@ -42,8 +52,17 @@ export function runEjectHandoff(params: EjectHandoffParams): void {
     cancelled.resolve('cancelled');
   };
 
+  const dropCancel = (): void => {
+    if (runtime.cancelEject === cancel) {
+      runtime.cancelEject = null;
+    }
+  };
+
   runtime.cancelEject = cancel;
   runtime.ejectedTerminalExit = settled.promise;
+
+  const write = params.writeTurn();
+  const handoffWriteSettled = toSettledResult(write);
 
   // Resuming an agent session while its old process is still shutting down corrupts the handoff,
   // and the agent reports its session's end before its process exits.
@@ -101,28 +120,43 @@ export function runEjectHandoff(params: EjectHandoffParams): void {
     (async () => {
       const raced = await Promise.race([exit, cancelled.promise]);
 
-      if (runtime.cancelEject === cancel) {
-        runtime.cancelEject = null;
+      // A terminal that outlives its forced kill fails the handoff at once, whatever the write.
+      if (pickEjectOutcome(raced, isCancelled) === 'alive') {
+        dropCancel();
+        settle('alive', params.onAlive);
+
+        return;
       }
 
-      await match(pickEjectOutcome(raced, isCancelled))
-        .with('cancelled', async () => {
-          const exited = await exit;
+      const exited = await exit;
 
-          const outcome = pickTerminalExitOutcome(exited);
+      const outcome = pickTerminalExitOutcome(exited);
 
+      // A cancel takes the turns back, so a cancel before or during the wait for the turn's write
+      // settles the handoff on the exit alone, and an adopt answers at once even while the write
+      // stalls.
+      const writeOrCancel = await Promise.race([handoffWriteSettled, cancelled.promise]);
+
+      const isStored = writeOrCancel !== 'cancelled' && writeOrCancel.status === 'fulfilled';
+
+      dropCancel();
+
+      match(pickHandoffSettlement(isCancelled, isStored))
+        .with('released', () => {
           settle(outcome, () => {
             params.onReleased(outcome);
           });
         })
-        .with('exited', (outcome) => {
+        .with('exited', () => {
           settle(outcome, params.onExited);
         })
-        .with('alive', (outcome) => {
-          settle(outcome, params.onAlive);
+        .with('unstored', () => {
+          settle(outcome, params.onUnstored);
         })
         .exhaustive();
     })(),
     'the wait only resolves, and each outcome logs what it cannot record',
   );
+
+  return write;
 }

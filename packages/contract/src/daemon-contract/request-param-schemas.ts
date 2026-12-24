@@ -9,9 +9,7 @@ import { GRANT_SCOPES } from '../sessions/grant-scope';
 import { OUTPUT_SCHEMA_SCHEMA } from '../sessions/json-schema';
 import { PERMISSION_MODE_SCHEMA } from '../sessions/permission-mode';
 import { COMMIT_ID_PATTERN } from '../workspaces/commit-id-pattern';
-
-const EJECT_DEFAULT_PROMPT =
-  'Continue the task autonomously. Verify your work as you go and stop when it is complete.';
+import { EJECT_DEFAULT_PROMPT } from './eject-default-prompt';
 
 const SESSION_DEFAULTED = z.object({
   session: buildDefaultedString('').transform(toSessionID),
@@ -387,7 +385,12 @@ export const REQUEST_PARAM_SCHEMAS = {
     { error: "session.choose takes an option with its label, or key 'escape', not both" },
   ),
   'session.eject': SESSION_DEFAULTED.extend({
-    prompt: buildDefaultedNonEmptyString(EJECT_DEFAULT_PROMPT),
+    // An absent prompt takes the default; an empty one is refused, so a caller never ejects with
+    // an instruction it did not send.
+    prompt: z
+      .string({ error: 'session.eject prompt must be a string' })
+      .min(1, 'session.eject prompt must not be empty')
+      .default(EJECT_DEFAULT_PROMPT),
   }),
   'session.adopt': SESSION_DEFAULTED.extend({
     cols: buildTerminalSize(80),
@@ -515,13 +518,6 @@ function buildDefaultedBooleanOrString(fallback: boolean | string) {
   return z.preprocess(
     (input) => (typeof input === 'boolean' || typeof input === 'string' ? input : undefined),
     z.union([z.boolean(), z.string()]).default(fallback),
-  );
-}
-
-function buildDefaultedNonEmptyString(fallback: string) {
-  return z.preprocess(
-    (input) => (typeof input === 'string' && input !== '' ? input : undefined),
-    z.string().default(fallback),
   );
 }
 

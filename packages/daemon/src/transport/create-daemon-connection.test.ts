@@ -239,6 +239,78 @@ test("it refuses a request through a session's bridge that needs a scope the ses
   });
 });
 
+test("it ejects a session it can see through a session's bridge that holds spawn, and answers the handoff turn", async () => {
+  const ctx = setupTest();
+
+  startConnectionListener(
+    ctx.socketPath,
+    buildStubDaemonContext({
+      canSeeSession: () => true,
+      collectSubtree: () => new Set([toSessionID('s-2')]),
+      ejectSession: () => Promise.resolve({ turn: 3 }),
+      findHeldAtcAccess: () => ({
+        scopes: ['spawn'],
+        grant: { target: 'box', targetIdentity: 'remote:a' },
+        parent: null,
+        spawner: null,
+      }),
+    }),
+    null,
+    { id: toSessionID('s-1'), isBridgeCurrent: () => true },
+  );
+
+  const client = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    client.stop();
+  });
+
+  await client.sendHello('atc/test');
+
+  await expect(
+    client.sendRequest('session.eject', { session: 's-2', prompt: 'carry on' }),
+  ).resolves.toStrictEqual({ turn: 3 });
+});
+
+test("it refuses an eject through a session's bridge that does not hold spawn, and ejects nothing", async () => {
+  const ctx = setupTest();
+  const ejectSession = mock<DaemonContext['ejectSession']>(() => Promise.resolve({ turn: 3 }));
+
+  startConnectionListener(
+    ctx.socketPath,
+    buildStubDaemonContext({
+      canSeeSession: () => true,
+      ejectSession,
+      findHeldAtcAccess: () => ({
+        scopes: ['read', 'message'],
+        grant: { target: 'box', targetIdentity: 'remote:a' },
+        parent: null,
+        spawner: null,
+      }),
+    }),
+    null,
+    { id: toSessionID('s-1'), isBridgeCurrent: () => true },
+  );
+
+  const client = await openDaemonClient(ctx.socketPath);
+
+  onTestFinished(() => {
+    client.stop();
+  });
+
+  await client.sendHello('atc/test');
+
+  const ejected = client.sendRequest('session.eject', { session: 's-2', prompt: 'carry on' });
+
+  await expect(ejected).rejects.toMatchObject({
+    code: 'unauthorized',
+    message:
+      "session.eject needs atc scope spawn, which session 's-1' does not hold; ask the owner to start a new session with spawn in its atcAccess",
+  });
+
+  expect(ejectSession).not.toHaveBeenCalled();
+});
+
 test("it refuses a full read through a session's bridge that holds read without transcript, for a session it can see", async () => {
   const ctx = setupTest();
 

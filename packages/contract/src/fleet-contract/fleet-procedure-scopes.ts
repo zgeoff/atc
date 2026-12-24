@@ -23,6 +23,7 @@ export const FLEET_PROCEDURE_SCOPES = {
   'session.submit': 'spawn',
   'session.menu': 'spawn',
   'session.choose': 'spawn',
+  'session.eject': 'spawn',
   'session.adopt': 'spawn',
   'session.kill': 'kill',
   'session.forget': 'kill',

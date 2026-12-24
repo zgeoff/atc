@@ -1243,8 +1243,10 @@ export declare const DAEMON_CONTRACT: {
         }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
         eject: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
-            prompt: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
-        }, z.core.$strip>, z.ZodObject<{}, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
+            prompt: z.ZodDefault<z.ZodString>;
+        }, z.core.$strip>, z.ZodObject<{
+            turn: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strip>, import("./daemon-error-map.js").DaemonErrorMap>;
         adopt: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<{
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             cols: z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>;
@@ -2399,6 +2401,9 @@ import type { RouterContractClient } from '@orpc/contract';
 import type { DAEMON_CONTRACT } from './daemon-contract.js';
 export type DaemonProcedures<TContext extends Record<PropertyKey, any> = Record<string, never>> = RouterContractClient<typeof DAEMON_CONTRACT, TContext>;
 
+// daemon-contract/eject-default-prompt.d.ts
+export declare const EJECT_DEFAULT_PROMPT = "Continue the task autonomously. Verify your work as you go and stop when it is complete.";
+
 // daemon-contract/procedure-meta.d.ts
 import { z } from 'zod';
 export declare const PROCEDURE_META_SCHEMA: z.ZodObject<{
@@ -2646,7 +2651,7 @@ export declare const REQUEST_PARAM_SCHEMAS: {
     }, z.core.$strip>;
     readonly 'session.eject': z.ZodObject<{
         session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
-        prompt: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
+        prompt: z.ZodDefault<z.ZodString>;
     }, z.core.$strip>;
     readonly 'session.adopt': z.ZodObject<{
         session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
@@ -3626,26 +3631,32 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
                 outcome: z.ZodLiteral<"none">;
             }, z.core.$strip>], "outcome">;
         }, z.core.$strip>]>, import("./fleet-error-map.js").FleetErrorMap>;
+        eject: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
+            session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
+            prompt: z.ZodOptional<z.ZodString>;
+        } extends infer T_6 ? { -readonly [P in keyof T_6]: T_6[P]; } : never, z.core.$strip>, z.ZodObject<{
+            turn: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
         adopt: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
-        } extends infer T_6 ? { -readonly [P in keyof T_6]: T_6[P]; } : never, z.core.$strip>, z.ZodObject<{}, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
+        } extends infer T_7 ? { -readonly [P in keyof T_7]: T_7[P]; } : never, z.core.$strip>, z.ZodObject<{}, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
         submit: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             text: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
             idempotencyKey: z.ZodOptional<z.ZodString>;
-        } extends infer T_7 ? { -readonly [P in keyof T_7]: T_7[P]; } : never, z.core.$strip>, z.ZodObject<{
+        } extends infer T_8 ? { -readonly [P in keyof T_8]: T_8[P]; } : never, z.core.$strip>, z.ZodObject<{
             turn: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
         screen: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
-        } extends infer T_8 ? { -readonly [P in keyof T_8]: T_8[P]; } : never, z.core.$strip>, z.ZodObject<{
+        } extends infer T_9 ? { -readonly [P in keyof T_9]: T_9[P]; } : never, z.core.$strip>, z.ZodObject<{
             text: z.ZodString;
             cols: z.ZodNumber;
             rows: z.ZodNumber;
         }, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
         menu: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
-        } extends infer T_9 ? { -readonly [P in keyof T_9]: T_9[P]; } : never, z.core.$strip>, z.ZodObject<{
+        } extends infer T_10 ? { -readonly [P in keyof T_10]: T_10[P]; } : never, z.core.$strip>, z.ZodObject<{
             menu: z.ZodNullable<z.ZodObject<{
                 text: z.ZodString;
                 options: z.ZodReadonly<z.ZodArray<z.ZodObject<{
@@ -3664,7 +3675,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
             option: z.ZodOptional<z.ZodNumber>;
             label: z.ZodOptional<z.ZodString>;
             key: z.ZodOptional<z.ZodLiteral<"escape">>;
-        } extends infer T_10 ? { -readonly [P in keyof T_10]: T_10[P]; } : never, z.core.$strip>, z.ZodObject<{
+        } extends infer T_11 ? { -readonly [P in keyof T_11]: T_11[P]; } : never, z.core.$strip>, z.ZodObject<{
             pressed: z.ZodString;
             menu: z.ZodNullable<z.ZodObject<{
                 text: z.ZodString;
@@ -3683,7 +3694,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             cursor: z.ZodPreprocess<z.ZodOptional<z.ZodString>, unknown>;
             limit: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>, z.ZodTransform<number, number>>;
-        } extends infer T_11 ? { -readonly [P in keyof T_11]: T_11[P]; } : never, z.core.$strip>, z.ZodObject<{
+        } extends infer T_12 ? { -readonly [P in keyof T_12]: T_12[P]; } : never, z.core.$strip>, z.ZodObject<{
             rows: z.ZodReadonly<z.ZodArray<z.ZodObject<{
                 role: z.ZodEnum<{
                     assistant: "assistant";
@@ -3703,7 +3714,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             cursor: z.ZodPreprocess<z.ZodOptional<z.ZodString>, unknown>;
             limit: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>, z.ZodTransform<number, number>>;
-        } extends infer T_12 ? { -readonly [P in keyof T_12]: T_12[P]; } : never, z.core.$strip>, z.ZodObject<{
+        } extends infer T_13 ? { -readonly [P in keyof T_13]: T_13[P]; } : never, z.core.$strip>, z.ZodObject<{
             rows: z.ZodReadonly<z.ZodArray<z.ZodObject<{
                 thread: z.ZodString;
                 role: z.ZodEnum<{
@@ -3740,7 +3751,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
         export: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             cursor: z.ZodPreprocess<z.ZodOptional<z.ZodString>, unknown>;
-        } extends infer T_13 ? { -readonly [P in keyof T_13]: T_13[P]; } : never, z.core.$strip>, z.ZodObject<{
+        } extends infer T_14 ? { -readonly [P in keyof T_14]: T_14[P]; } : never, z.core.$strip>, z.ZodObject<{
             data: z.ZodString;
             offset: z.ZodNumber;
             size: z.ZodNumber;
@@ -3750,7 +3761,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
             session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
             text: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
             idempotencyKey: z.ZodString;
-        } extends infer T_14 ? { -readonly [P in keyof T_14]: T_14[P]; } : never, z.core.$strip>, z.ZodObject<{
+        } extends infer T_15 ? { -readonly [P in keyof T_15]: T_15[P]; } : never, z.core.$strip>, z.ZodObject<{
             message: z.ZodString;
             status: z.ZodEnum<{
                 answered: "answered";
@@ -3763,14 +3774,14 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
             add: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
                 session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
                 scope: z.ZodUnknown;
-            } extends infer T_15 ? { -readonly [P in keyof T_15]: T_15[P]; } : never, z.core.$strip>, z.ZodObject<{
+            } extends infer T_16 ? { -readonly [P in keyof T_16]: T_16[P]; } : never, z.core.$strip>, z.ZodObject<{
                 record: z.ZodType<import("../index.js").PublishedRecord, import("../index.js").PublishedRecord, z.core.$ZodTypeInternals<import("../index.js").PublishedRecord, import("../index.js").PublishedRecord>>;
             }, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
         };
         auth: {
             rebind: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
                 session: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").SessionID, string>>;
-            } extends infer T_16 ? { -readonly [P in keyof T_16]: T_16[P]; } : never, z.core.$strip>, z.ZodObject<{
+            } extends infer T_17 ? { -readonly [P in keyof T_17]: T_17[P]; } : never, z.core.$strip>, z.ZodObject<{
                 revision: z.ZodNumber;
                 restartPending: z.ZodReadonly<z.ZodArray<z.ZodString>>;
             }, z.core.$strip>, import("./fleet-error-map.js").FleetErrorMap>;
@@ -3788,16 +3799,6 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
         }, z.core.$strip>, import("@orpc/contract").Schema<AsyncIteratorObject<(({
             kind: z.ZodLiteral<"event">;
             event: TStreamEvent;
-        } extends infer T_18 extends z.core.$ZodLooseShape ? { -readonly [k in keyof T_18 as {
-            kind: z.ZodLiteral<"event">;
-            event: TStreamEvent;
-        }[k] extends {
-            _zod: {
-                optin: "optional" | "defaulted";
-            };
-        } ? never : k]: T_18[k]["_zod"]["input"]; } : never) & ({
-            kind: z.ZodLiteral<"event">;
-            event: TStreamEvent;
         } extends infer T_19 extends z.core.$ZodLooseShape ? { -readonly [k in keyof T_19 as {
             kind: z.ZodLiteral<"event">;
             event: TStreamEvent;
@@ -3805,22 +3806,22 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
             _zod: {
                 optin: "optional" | "defaulted";
             };
-        } ? k : never]?: T_19[k]["_zod"]["input"]; } : never) extends infer T_17 ? { [K in keyof T_17]: T_17[K]; } : never) | {
+        } ? never : k]: T_19[k]["_zod"]["input"]; } : never) & ({
+            kind: z.ZodLiteral<"event">;
+            event: TStreamEvent;
+        } extends infer T_20 extends z.core.$ZodLooseShape ? { -readonly [k in keyof T_20 as {
+            kind: z.ZodLiteral<"event">;
+            event: TStreamEvent;
+        }[k] extends {
+            _zod: {
+                optin: "optional" | "defaulted";
+            };
+        } ? k : never]?: T_20[k]["_zod"]["input"]; } : never) extends infer T_18 ? { [K in keyof T_18]: T_18[K]; } : never) | {
             kind: "daemons";
             unavailable: readonly string[];
             started: readonly string[];
             truncated: readonly string[];
         }, unknown, void>, import("@orpc/contract").AsyncIteratorClass<(({
-            kind: z.ZodLiteral<"event">;
-            event: TStreamEvent;
-        } extends infer T_21 extends z.core.$ZodLooseShape ? { -readonly [k in keyof T_21 as {
-            kind: z.ZodLiteral<"event">;
-            event: TStreamEvent;
-        }[k] extends {
-            _zod: {
-                optout: "optional";
-            };
-        } ? never : k]: T_21[k]["_zod"]["output"]; } : never) & ({
             kind: z.ZodLiteral<"event">;
             event: TStreamEvent;
         } extends infer T_22 extends z.core.$ZodLooseShape ? { -readonly [k in keyof T_22 as {
@@ -3830,7 +3831,17 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
             _zod: {
                 optout: "optional";
             };
-        } ? k : never]?: T_22[k]["_zod"]["output"]; } : never) extends infer T_20 ? { [K in keyof T_20]: T_20[K]; } : never) | {
+        } ? never : k]: T_22[k]["_zod"]["output"]; } : never) & ({
+            kind: z.ZodLiteral<"event">;
+            event: TStreamEvent;
+        } extends infer T_23 extends z.core.$ZodLooseShape ? { -readonly [k in keyof T_23 as {
+            kind: z.ZodLiteral<"event">;
+            event: TStreamEvent;
+        }[k] extends {
+            _zod: {
+                optout: "optional";
+            };
+        } ? k : never]?: T_23[k]["_zod"]["output"]; } : never) extends infer T_21 ? { [K in keyof T_21]: T_21[K]; } : never) | {
             kind: "daemons";
             unavailable: readonly string[];
             started: readonly string[];
@@ -3841,7 +3852,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
         get: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             message: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>, z.ZodTransform<import("../index.js").MessageID, string>>;
             waitMs: z.ZodPipe<z.ZodPreprocess<z.ZodDefault<z.ZodNumber>, unknown>, z.ZodTransform<number, number>>;
-        } extends infer T_23 ? { -readonly [P in keyof T_23]: T_23[P]; } : never, z.core.$strip>, z.ZodObject<{
+        } extends infer T_24 ? { -readonly [P in keyof T_24]: T_24[P]; } : never, z.core.$strip>, z.ZodObject<{
             message: z.ZodString;
             session: z.ZodString;
             from: z.ZodString;
@@ -3880,7 +3891,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
     note: {
         get: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             note: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
-        } extends infer T_24 ? { -readonly [P in keyof T_24]: T_24[P]; } : never, z.core.$strip>, z.ZodObject<{
+        } extends infer T_25 ? { -readonly [P in keyof T_25]: T_25[P]; } : never, z.core.$strip>, z.ZodObject<{
             note: z.ZodString;
             at: z.ZodNumber;
             session: z.ZodString;
@@ -3893,7 +3904,7 @@ export declare function buildFleetContract<TDaemonInput extends z.ZodRawShape, T
     answer: {
         get: import("@orpc/contract").ContractBuilderWithInputOutput<z.ZodObject<TDaemonInput & {
             answer: z.ZodPreprocess<z.ZodDefault<z.ZodString>, unknown>;
-        } extends infer T_25 ? { -readonly [P in keyof T_25]: T_25[P]; } : never, z.core.$strip>, z.ZodObject<{
+        } extends infer T_26 ? { -readonly [P in keyof T_26]: T_26[P]; } : never, z.core.$strip>, z.ZodObject<{
             answer: z.ZodString;
             at: z.ZodNumber;
             session: z.ZodString;
@@ -5289,6 +5300,13 @@ export declare const FLEET_CONTRACT: {
                 outcome: import("zod").ZodLiteral<"none">;
             }, import("zod/v4/core").$strip>], "outcome">;
         }, import("zod/v4/core").$strip>]>, import("./fleet-error-map.js").FleetErrorMap>;
+        eject: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
+            session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
+            prompt: import("zod").ZodOptional<import("zod").ZodString>;
+            daemon: import("zod").ZodOptional<import("zod").ZodString>;
+        }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
+            turn: import("zod").ZodOptional<import("zod").ZodNumber>;
+        }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
         adopt: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
             daemon: import("zod").ZodOptional<import("zod").ZodString>;
@@ -6315,6 +6333,12 @@ export declare const LOCAL_FLEET_CONTRACT: {
                 outcome: import("zod").ZodLiteral<"none">;
             }, import("zod/v4/core").$strip>], "outcome">;
         }, import("zod/v4/core").$strip>]>, import("./fleet-error-map.js").FleetErrorMap>;
+        eject: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
+            session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
+            prompt: import("zod").ZodOptional<import("zod").ZodString>;
+        }, import("zod/v4/core").$strip>, import("zod").ZodObject<{
+            turn: import("zod").ZodOptional<import("zod").ZodNumber>;
+        }, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
         adopt: import("@orpc/contract").ContractBuilderWithInputOutput<import("zod").ZodObject<{
             session: import("zod").ZodPipe<import("zod").ZodPreprocess<import("zod").ZodDefault<import("zod").ZodString>, unknown>, import("zod").ZodTransform<import("../index.js").SessionID, string>>;
         }, import("zod/v4/core").$strip>, import("zod").ZodObject<{}, import("zod/v4/core").$strip>, import("./fleet-error-map.js").FleetErrorMap>;
@@ -6734,6 +6758,7 @@ export declare const FLEET_PROCEDURE_SCOPES: {
     readonly 'session.submit': 'spawn';
     readonly 'session.menu': 'spawn';
     readonly 'session.choose': 'spawn';
+    readonly 'session.eject': 'spawn';
     readonly 'session.adopt': 'spawn';
     readonly 'session.kill': 'kill';
     readonly 'session.forget': 'kill';
@@ -7655,6 +7680,7 @@ export * from './daemon-contract/procedure-meta.js';
 export type * from './sessions/published-record.js';
 export * from './sessions/published-record-schema.js';
 export * from './daemon-contract/request-param-schemas.js';
+export * from './daemon-contract/eject-default-prompt.js';
 export * from './hello/restart-result.js';
 export * from './sessions/session-descriptor.js';
 export type * from './ids/session-id.js';
@@ -7822,6 +7848,12 @@ export declare const ANSWER_VIEW_SCHEMA: z.ZodObject<{
     message: z.ZodString;
     text: z.ZodString;
     complete: z.ZodBoolean;
+}, z.core.$strip>;
+
+// messages/eject-answer-schema.d.ts
+import { z } from 'zod';
+export declare const EJECT_ANSWER_SCHEMA: z.ZodObject<{
+    turn: z.ZodOptional<z.ZodNumber>;
 }, z.core.$strip>;
 
 // messages/menu-view.d.ts

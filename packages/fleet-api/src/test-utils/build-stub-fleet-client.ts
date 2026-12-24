@@ -35,6 +35,7 @@ export function buildStubFleetClient(config: StubFleetClientConfig = {}): {
       ack: at('session.ack'),
       kill: at('session.kill'),
       forget: at('session.forget'),
+      eject: at('session.eject'),
       adopt: at('session.adopt'),
       submit: at('session.submit'),
       screen: at('session.screen'),

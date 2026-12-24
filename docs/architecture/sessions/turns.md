@@ -133,25 +133,31 @@ captured ID as evidence because the transcript lives on the execution host. If t
 daemon returns `session_dead`. See [transcripts](transcripts.md).
 
 `session.eject` requires a terminal handle, headless support, the target's kill and headless
-capabilities, and usable plugin folders. The daemon clears the terminal handle and switches mode
-before killing the terminal, so a late exit callback cannot mark the headless session exited. The
-daemon settles the running terminal turn as `stopped` and responds without waiting for the
-terminal's process to exit.
+capabilities, and usable plugin folders. Each refusal comes before the kill, so a refused eject
+leaves the terminal running. The daemon clears the terminal handle and switches mode before killing
+the terminal, so a late exit callback cannot mark the headless session exited. The daemon settles
+the running terminal turn as `stopped`.
 
-The handoff prompt takes the first place in the headless queue at once, and the daemon stores it
-only once the terminal's process has exited, because resuming the conversation while the old process
-still runs corrupts the handoff. Until then no turn starts, so a prompt submitted during the wait
-queues behind the handoff prompt. A session-end report doesn't release the prompt, since the agent
-sends it before its process exits.
+The handoff prompt takes its place in the headless queue at once, behind any turn queued at the
+terminal before the eject. The daemon stores it as a queued turn and answers with its number once
+stored, without waiting for the terminal's process to exit. An exit guard holds every queued turn
+back until that process exits and the handoff turn's write settles, because resuming the
+conversation while the old process still runs corrupts the handoff. An adopt waits for the same
+guard. Until then no turn starts, so a prompt submitted during the wait queues behind the handoff
+prompt. A session-end report doesn't release the guard, since the agent sends it before its process
+exits. A daemon restart during the wait ends the stored handoff turn `process_lost`, as it ends
+every open turn.
 
 - When the process hasn't exited after the exit wait, the daemon force-kills it and waits again.
-- When it still hasn't exited, the daemon ends every queued turn as failed, stores no handoff
-  prompt, and sets the session to `error` with a message that the handoff failed because the old
-  process didn't exit. A prompt submitted later queues and starts only once that process exits.
-- When the store can't write the handoff prompt, the daemon ends every queued turn as failed and
-  sets the session to `error` with that reason.
-- A stop during the wait ends every queued turn as `stopped`, and the daemon stores the handoff
-  prompt with that end. A removal ends them and stores nothing.
+- When it still hasn't exited, the daemon ends the handoff turn and every other queued turn as
+  failed with `process_lost`, and sets the session to `error` with a message that the handoff failed
+  because the old process didn't exit. A prompt submitted later queues and starts only once that
+  process exits.
+- When the store can't write the handoff prompt, the eject fails with the store's error after the
+  kill. Once the process has exited, the daemon ends every queued turn as failed and sets the
+  session to `error` with that reason, unless a stop or an adopt took the handoff back first.
+- A stop during the wait ends every queued turn as `stopped`. A removal ends them and stores nothing
+  more.
 - A prompt submitted after a stop still waits for the old process to exit. When the forced kill
   fails, the prompts queued by then end as failed, and later ones wait for the exit.
 
