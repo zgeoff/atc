@@ -154,8 +154,8 @@ every open turn.
   because the old process didn't exit. A prompt submitted later queues and starts only once that
   process exits.
 - When the store can't write the handoff prompt, the eject fails with the store's error after the
-  kill. The daemon ends every queued turn as failed and sets the session to `error` with that
-  reason.
+  kill. Once the process has exited, the daemon ends every queued turn as failed and sets the
+  session to `error` with that reason, unless a stop or an adopt took the handoff back first.
 - A stop during the wait ends every queued turn as `stopped`. A removal ends them and stores nothing
   more.
 - A prompt submitted after a stop still waits for the old process to exit. When the forced kill

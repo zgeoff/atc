@@ -1,4 +1,4 @@
-import { EJECT_DEFAULT_PROMPT } from '@atcx/contract';
+import { EJECT_DEFAULT_PROMPT, REQUEST_PARAM_SCHEMAS } from '@atcx/contract';
 import { z } from 'zod';
 import { SCOPE_FIELD } from './scope-field';
 import { SESSION_RECORD } from './session-entry';
@@ -25,13 +25,11 @@ const SESSION_ADOPT_OUTPUT: Readonly<Record<string, unknown>> = {
 
 const SESSION_EJECT_INPUT: Readonly<Record<string, unknown>> = z.toJSONSchema(
   SESSION_ID_BASE.extend({
-    // The fleet refuses an empty prompt as bad_args, the refusal the description names.
-    prompt: z
-      .string()
-      .optional()
+    prompt: REQUEST_PARAM_SCHEMAS['session.eject'].shape.prompt
       .describe(
-        `The instruction the headless run takes as its handoff turn, not empty; omit it to send "${EJECT_DEFAULT_PROMPT}"`,
-      ),
+        `The instruction the headless run takes as its handoff turn, at least one character; omit it to send "${EJECT_DEFAULT_PROMPT}"`,
+      )
+      .meta({ examples: ['Finish the migration and verify the result.'] }),
   }).strict(),
   { io: 'input' },
 );
@@ -213,7 +211,7 @@ export const SESSION_LIFECYCLE_TOOLS: readonly MCPToolDefinition[] = [
     annotations: TOOL_ANNOTATIONS.agentFacingDestructive,
     scope: 'spawn',
     description:
-      "Hand a live terminal session to a headless run that resumes the same agent conversation with prompt as its handoff turn, as the TUI's H key does. atc kills the terminal's process: its running turn ends failed with reason stopped, and a person attached to the terminal loses it. Ejecting the session you run in ends your own terminal, so the answer may never reach you, and your conversation continues headless with prompt. atc_session_adopt is the reverse move, and atc_terminal_type submits a later turn. Returns { ejected: true, turn } once atc took the terminal down (its process may still be exiting) and stored the handoff turn; that does not show the agent resumed. Follow the turn with atc_session_get and turn, which needs the read scope: it reads queued until the old terminal's process has exited, then running, then ended; a stop or an atc_session_adopt takes it from queued straight to ended, and so does an old process that will not exit. Read turn.end: a result end carries the reply; a failed end gives the reason, such as process_lost when the old process would not exit (the session then reads error), stopped when a stop or atc_session_adopt ended the handoff, or an agent error. Refused, with the terminal left running: bad_args for an empty prompt; unsupported when the agent has no headless mode; session_dead when there is no saved transcript to resume, such as for an exited session with none or a remote session not yet reporting its agent session id; no_such_session for an unknown id, a session with no live terminal (a headless or exited one), a local session not yet reporting its agent session id, or one outside your reach; and the target's own refusal when it cannot kill a process or run headless. When atc cannot store the handoff turn, the call fails with the store's error after the terminal is down, and the session reads error. When the answer is lost or holds no turn, the outcome stays unconfirmed: the session's mode in atc_session_get shows only its state now, and its latest turn may be another caller's. Do not retry blindly, since a retry ejects a terminal someone adopted since. A prompt queued at the terminal before the eject runs ahead of the handoff turn, and one submitted while the handoff waits runs after it.",
+      "Hand a live terminal session to a headless run that resumes the same agent conversation with prompt as its handoff turn, as the TUI's H key does. atc kills the terminal's process: its running turn ends failed with reason stopped, and a person attached to the terminal loses it. Ejecting the session you run in ends your own terminal, so the answer may never reach you, and your conversation continues headless with prompt. atc_session_adopt is the reverse move, and atc_terminal_type submits a later turn. Returns { ejected: true, turn } once atc took the terminal down (its process may still be exiting) and stored the handoff turn; that does not show the agent resumed. Follow the turn with atc_session_get and turn, which needs the read scope: it reads queued until the old terminal's process has exited, then running, then ended; a stop or an atc_session_adopt takes it from queued straight to ended, and so does an old process that will not exit. Read turn.end: a result end carries the reply; a failed end gives the reason, such as process_lost when the old process would not exit (the session then reads error), stopped when a stop or atc_session_adopt ended the handoff, or an agent error. Refused, with the terminal left running: an input validation error for an empty prompt; unsupported when the agent has no headless mode; session_dead when there is no saved transcript to resume, such as for an exited session with none or a remote session not yet reporting its agent session id; no_such_session for an unknown id, a session with no live terminal (a headless or exited one), a local session not yet reporting its agent session id, or one outside your reach; and the target's own refusal when it cannot kill a process or run headless. When atc cannot store the handoff turn, the call fails with the store's error after the terminal is down, and the session reads error. When the answer is lost or holds no turn, the outcome stays unconfirmed: the session's mode in atc_session_get shows only its state now, and its latest turn may be another caller's. Do not retry blindly, since a retry ejects a terminal someone adopted since. A prompt queued at the terminal before the eject runs ahead of the handoff turn, and one submitted while the handoff waits runs after it.",
     inputSchema: SESSION_EJECT_INPUT,
     outputSchema: SESSION_EJECT_OUTPUT,
   },

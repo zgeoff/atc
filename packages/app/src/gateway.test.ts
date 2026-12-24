@@ -234,13 +234,25 @@ async function setupTest() {
 
     // A live terminal session that has reported its agent session id, as the gateway names it.
     spawnTerminal: async () => {
-      const spawned = await cloud.client.sendRequest('session.spawn', {
+      const gatewayClient = connectGateway({ url: server.url, token: staticToken });
+
+      const before = await gatewayClient.session.list({});
+
+      await cloud.client.sendRequest('session.spawn', {
         cwd: temporaryDirectory.path,
         target: 'local',
         resume: `a-${randomBytes(8).toString('hex')}`,
       });
 
-      return `cloud.${cloudDaemon.incarnation}.${String(getRecord(spawned, 'session')['id'])}`;
+      const after = await gatewayClient.session.list({});
+
+      const known = new Set(before.sessions.map((session) => session.id));
+
+      const added = after.sessions.find((session) => !known.has(session.id));
+
+      invariant(added);
+
+      return added.id;
     },
     call: (procedure: string, input: unknown, headers: Record<string, string>) =>
       fetch(`${server.url}/rpc/${procedure}`, {
@@ -709,9 +721,31 @@ test("it refuses an eject with an empty prompt through the gateway's MCP route, 
   }).toStrictEqual({
     refused: expect.objectContaining({
       isError: true,
-      structuredContent: expect.objectContaining({ code: 'bad_args' }),
+      content: [
+        {
+          type: 'text',
+          text: 'Input validation error: Invalid arguments for tool atc_session_eject: data/prompt must NOT have fewer than 1 characters',
+        },
+      ],
     }),
     mode: 'pty',
+  });
+});
+
+test("it refuses an eject with an empty prompt through the gateway's /rpc route, and keeps the terminal", async () => {
+  const ctx = await setupTest();
+  const session = await ctx.spawnTerminal();
+
+  const atc = connectGateway({ url: ctx.url, token: ctx.staticToken });
+  const refused = atc.session.eject({ session, prompt: '' });
+
+  await expect(refused).rejects.toMatchObject({ code: 'bad_args' });
+
+  const read = await atc.session.get({ session });
+
+  expect({ mode: read.session.mode, runs: ctx.headless.turns.length }).toStrictEqual({
+    mode: 'pty',
+    runs: 0,
   });
 });
 
