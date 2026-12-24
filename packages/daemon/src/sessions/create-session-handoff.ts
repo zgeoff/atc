@@ -1,7 +1,6 @@
 import type { SessionID, TurnEnd } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { toSettledResult } from '@zgeoff/std';
-import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { TargetAccess } from '../auth/build-target-access-from-grants';
 import { isTreeInReach } from '../auth/is-tree-in-reach';
@@ -98,10 +97,10 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
       const runtime = target.runtime;
       const terminal = target.terminal;
 
-      // The target holds a terminal and an agent session id, so the yank always takes it down.
-      const yanked = manager.yankHeadless(id);
-
-      invariant(yanked !== null, 'an eject target always yanks');
+      // The target holds a terminal and an agent session id, so only a bug leaves it unyanked.
+      if (manager.yankHeadless(id) === null) {
+        throw new Error(`the eject target ${id} has no terminal to yank`);
+      }
 
       turns.endOpenTurns(id, EJECTED_END);
 
