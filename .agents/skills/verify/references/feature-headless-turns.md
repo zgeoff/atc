@@ -57,11 +57,12 @@ nothing of a background wake, so read the turn's row while the process runs, whe
 open the list in the TUI, send `H` with `terminal type`, type the instruction at
 `eject: headless instruction`, and press `enter`.
 
-To eject through MCP, spawn a terminal session with `spawn-session` and wait for it to read `idle`,
-so its agent session id is captured. Then call
-`bun verify mcp call atc_session_eject --server atc --args '{"session":"<id>","prompt":"check the hangar"}'`,
-and the same with `--server gateway` on another terminal session, under the id the gateway lists it
-by. Read the answer's `turn` with `atc_session_get` and that `turn` until it reads `ended`.
+To eject through MCP, spawn a terminal session with the `spawn-session` action, and wait until it
+lists as `blocked`: the stand-in has reported its agent session id by then. Call
+`bun verify mcp call atc_session_eject --server atc --args '{"session":"<id>","prompt":"check the hangar"}'`.
+Make the same call with `--server gateway` on a second terminal session, under the id that
+`atc_sessions_list --server gateway` gives it. Read the answer's `turn` with `atc_session_get` and
+that `turn` until it reads `ended`.
 
 ## Gotchas
 
