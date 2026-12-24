@@ -535,8 +535,8 @@ test('it serves MCP through the daemon it boots and says no client can connect a
 
   expect(printed).toStrictEqual([
     `atc mcp --http: serving http://127.0.0.1:${port}/mcp, listening on http://127.0.0.1:${port}`,
-    'No clients can connect yet. Add one with: atc clients add <name> --redirect-uri <uri>',
-    'No passkey is enrolled, so nobody can sign in yet. Enroll one with: atc passkeys enroll',
+    'No clients can connect yet. Add one with: atc auth client add <name> --redirect-uri <uri>',
+    'No passkey is enrolled, so nobody can sign in yet. Enroll one with: atc auth passkey enroll',
   ]);
 
   expect(served.status).toBe(401);
@@ -765,7 +765,7 @@ test('it prints no hint to add a client once one can connect', async () => {
   registerTestCleanup(stopServing);
 
   expect(printed.join('\n')).toMatch(
-    /^atc mcp --http: serving http:\/\/127\.0\.0\.1:\d+\/mcp, listening on http:\/\/127\.0\.0\.1:\d+\nNo passkey is enrolled, so nobody can sign in yet\. Enroll one with: atc passkeys enroll$/u,
+    /^atc mcp --http: serving http:\/\/127\.0\.0\.1:\d+\/mcp, listening on http:\/\/127\.0\.0\.1:\d+\nNo passkey is enrolled, so nobody can sign in yet\. Enroll one with: atc auth passkey enroll$/u,
   );
 });
 
@@ -827,7 +827,7 @@ test('it prints no hint to enroll a passkey once one is enrolled', async () => {
   registerTestCleanup(stopServing);
 
   expect(printed.join('\n')).toMatch(
-    /^atc mcp --http: serving http:\/\/127\.0\.0\.1:\d+\/mcp, listening on http:\/\/127\.0\.0\.1:\d+\nNo clients can connect yet\. Add one with: atc clients add <name> --redirect-uri <uri>$/u,
+    /^atc mcp --http: serving http:\/\/127\.0\.0\.1:\d+\/mcp, listening on http:\/\/127\.0\.0\.1:\d+\nNo clients can connect yet\. Add one with: atc auth client add <name> --redirect-uri <uri>$/u,
   );
 });
 
@@ -981,7 +981,7 @@ test('it registers its SIGINT and SIGTERM handlers before it prints the serving 
   expect(happened.slice(0, 2)).toStrictEqual(['SIGINT', 'SIGTERM']);
 
   expect(happened.slice(2).join('\n')).toMatch(
-    /^atc mcp --http: serving http:\/\/127\.0\.0\.1:\d+\/mcp, listening on http:\/\/127\.0\.0\.1:\d+\nNo clients can connect yet\. Add one with: atc clients add <name> --redirect-uri <uri>\nNo passkey is enrolled, so nobody can sign in yet\. Enroll one with: atc passkeys enroll$/u,
+    /^atc mcp --http: serving http:\/\/127\.0\.0\.1:\d+\/mcp, listening on http:\/\/127\.0\.0\.1:\d+\nNo clients can connect yet\. Add one with: atc auth client add <name> --redirect-uri <uri>\nNo passkey is enrolled, so nobody can sign in yet\. Enroll one with: atc auth passkey enroll$/u,
   );
 });
 

@@ -79,8 +79,8 @@ const GATEWAY_APP_MODULES: readonly string[] = [
   'mcp/with-mcp-auth-admin.ts',
   'auth/run-clients.ts',
   'auth/run-passkeys.ts',
-  'auth/create-clients-command.ts',
-  'auth/create-passkeys-command.ts',
+  'auth/create-client-command.ts',
+  'auth/create-passkey-command.ts',
   'cli/process-io.ts',
 ];
 

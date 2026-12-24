@@ -1,8 +1,11 @@
 import { define, lazy } from 'gunshi';
 import type { Args } from 'gunshi';
+import { makeMissingCommandRun } from '../cli/run-command-line';
+import type { CommandLineIO } from '../cli/run-command-line';
 import type { PasskeysAction } from './run-passkeys';
 
-interface PasskeysCommandSpec {
+interface PasskeyCommandSpec {
+  readonly io: CommandLineIO;
   readonly serverName: string;
   readonly sharedArgs: Args;
   readonly runPasskeys: (
@@ -11,9 +14,9 @@ interface PasskeysCommandSpec {
   ) => Promise<void>;
 }
 
-export function createPasskeysCommand(spec: PasskeysCommandSpec) {
+export function createPasskeyCommand(spec: PasskeyCommandSpec) {
   return define({
-    name: 'passkeys',
+    name: 'passkey',
     description: `List, enroll, or remove the passkeys the owner signs in to ${spec.serverName} with`,
     args: spec.sharedArgs,
     subCommands: {
@@ -24,7 +27,6 @@ export function createPasskeysCommand(spec: PasskeysCommandSpec) {
         {
           name: 'list',
           description: 'List the enrolled passkeys',
-          internal: true,
           args: spec.sharedArgs,
         },
       ),
@@ -56,8 +58,6 @@ export function createPasskeysCommand(spec: PasskeysCommandSpec) {
         },
       ),
     },
-    run: async (ctx) => {
-      await spec.runPasskeys({ kind: 'list' }, ctx.values);
-    },
+    run: makeMissingCommandRun(spec.io),
   });
 }

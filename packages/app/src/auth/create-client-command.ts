@@ -1,8 +1,11 @@
 import { define, lazy } from 'gunshi';
 import type { Args } from 'gunshi';
+import { makeMissingCommandRun } from '../cli/run-command-line';
+import type { CommandLineIO } from '../cli/run-command-line';
 import type { ClientsAction } from './run-clients';
 
-interface ClientsCommandSpec {
+interface ClientCommandSpec {
+  readonly io: CommandLineIO;
   readonly serverName: string;
   readonly sharedArgs: Args;
   readonly runClients: (
@@ -11,9 +14,9 @@ interface ClientsCommandSpec {
   ) => Promise<void>;
 }
 
-export function createClientsCommand(spec: ClientsCommandSpec) {
+export function createClientCommand(spec: ClientCommandSpec) {
   return define({
-    name: 'clients',
+    name: 'client',
     description: `List, add, or remove the clients that may connect to ${spec.serverName}`,
     args: spec.sharedArgs,
     subCommands: {
@@ -21,7 +24,7 @@ export function createClientsCommand(spec: ClientsCommandSpec) {
         () => async (ctx) => {
           await spec.runClients({ kind: 'list' }, ctx.values);
         },
-        { name: 'list', description: 'List the clients', internal: true, args: spec.sharedArgs },
+        { name: 'list', description: 'List the clients', args: spec.sharedArgs },
       ),
       add: lazy(
         () => async (ctx) => {
@@ -59,8 +62,6 @@ export function createClientsCommand(spec: ClientsCommandSpec) {
         },
       ),
     },
-    run: async (ctx) => {
-      await spec.runClients({ kind: 'list' }, ctx.values);
-    },
+    run: makeMissingCommandRun(spec.io),
   });
 }

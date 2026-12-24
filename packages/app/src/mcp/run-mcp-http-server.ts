@@ -208,13 +208,13 @@ export async function runMCPHTTPServer(
 
   if (clients.length === 0) {
     io.print(
-      'No clients can connect yet. Add one with: atc clients add <name> --redirect-uri <uri>',
+      'No clients can connect yet. Add one with: atc auth client add <name> --redirect-uri <uri>',
     );
   }
 
   if (passkeys.length === 0) {
     io.print(
-      'No passkey is enrolled, so nobody can sign in yet. Enroll one with: atc passkeys enroll',
+      'No passkey is enrolled, so nobody can sign in yet. Enroll one with: atc auth passkey enroll',
     );
   }
 }

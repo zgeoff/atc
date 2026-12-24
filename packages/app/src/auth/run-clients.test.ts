@@ -57,7 +57,7 @@ function setupTest() {
 
       await runClients(
         { kind: 'list' },
-        { dbPath, command: 'atc clients' },
+        { dbPath, command: 'atc auth client' },
         {
           print: (line) => {
             printed.push(line);
@@ -82,7 +82,7 @@ test('it adds a client and prints its client ID', async () => {
 
   await runClients(
     { kind: 'add', name: 'Claude', redirectURIs: ['https://claude.ai/api/mcp/auth_callback'] },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     {
       print: (line) => {
         printed.push(line);
@@ -116,7 +116,7 @@ test('it lists an added client with every redirect URI it was given', async () =
         'https://claude.com/api/mcp/auth_callback',
       ],
     },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     {
       print: (line) => {
         added.push(line);
@@ -135,7 +135,7 @@ test('it lists an added client with every redirect URI it was given', async () =
 
   await runClients(
     { kind: 'list' },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     {
       print: (line) => {
         printed.push(line);
@@ -157,7 +157,7 @@ test('it removes a client and says it revoked every grant the client held', asyn
 
   await runClients(
     { kind: 'add', name: 'Claude', redirectURIs: ['https://claude.ai/api/mcp/auth_callback'] },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     {
       print: (line) => {
         added.push(line);
@@ -176,7 +176,7 @@ test('it removes a client and says it revoked every grant the client held', asyn
 
   await runClients(
     { kind: 'remove', client: clientID },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     {
       print: (line) => {
         printed.push(line);
@@ -196,7 +196,7 @@ test('it lists no clients and how to add one once the last client is removed', a
 
   await runClients(
     { kind: 'add', name: 'Claude', redirectURIs: ['https://claude.ai/api/mcp/auth_callback'] },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     {
       print: (line) => {
         added.push(line);
@@ -213,7 +213,7 @@ test('it lists no clients and how to add one once the last client is removed', a
 
   await runClients(
     { kind: 'remove', client: clientID },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     { print: () => {}, printError: () => {}, setExitCode: () => {}, exit: () => {} },
   );
 
@@ -221,7 +221,7 @@ test('it lists no clients and how to add one once the last client is removed', a
 
   await runClients(
     { kind: 'list' },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     {
       print: (line) => {
         printed.push(line);
@@ -233,7 +233,7 @@ test('it lists no clients and how to add one once the last client is removed', a
   );
 
   expect(printed).toStrictEqual([
-    'No clients. Add one with: atc clients add <name> --redirect-uri <uri>',
+    'No clients. Add one with: atc auth client add <name> --redirect-uri <uri>',
   ]);
 });
 
@@ -245,7 +245,7 @@ test('it exits 1 when an add gives no redirect URI', async () => {
 
   await runClients(
     { kind: 'add', name: 'Claude', redirectURIs: [] },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     {
       print: () => {},
       printError: (line) => {
@@ -263,7 +263,7 @@ test('it exits 1 when an add gives no redirect URI', async () => {
   expect({ exits, codes, errors }).toStrictEqual({
     exits: [1],
     codes: [],
-    errors: ['atc clients add: give at least one --redirect-uri'],
+    errors: ['atc auth client add: give at least one --redirect-uri'],
   });
 });
 
@@ -275,7 +275,7 @@ test('it exits 1 for a redirect URI that is not https or loopback http', async (
 
   await runClients(
     { kind: 'add', name: 'dots', redirectURIs: ['http://dots.example/cb'] },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     {
       print: () => {},
       printError: (line) => {
@@ -294,7 +294,7 @@ test('it exits 1 for a redirect URI that is not https or loopback http', async (
     exits: [],
     codes: [1],
     errors: [
-      'atc clients add: a redirect URI is not one atc accepts; use https, or http on a loopback host, with no fragment',
+      'atc auth client add: a redirect URI is not one atc accepts; use https, or http on a loopback host, with no fragment',
     ],
   });
 });
@@ -306,13 +306,13 @@ test('it exits 1 when a client already has the name', async () => {
 
   await runClients(
     { kind: 'add', name: 'dots', redirectURIs: ['https://dots.example/cb'] },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     { print: () => {}, printError: () => {}, setExitCode: () => {}, exit: () => {} },
   );
 
   await runClients(
     { kind: 'add', name: 'dots', redirectURIs: ['https://dots.example/other'] },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     {
       print: () => {},
       printError: (line) => {
@@ -327,7 +327,7 @@ test('it exits 1 when a client already has the name', async () => {
 
   expect({ codes, errors }).toStrictEqual({
     codes: [1],
-    errors: ['atc clients add: a client already has that name'],
+    errors: ['atc auth client add: a client already has that name'],
   });
 });
 
@@ -339,7 +339,7 @@ test('it refuses to remove an unknown client', async () => {
 
   await runClients(
     { kind: 'remove', client: 'unknown' },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     {
       print: () => {},
       printError: (line) => {
@@ -357,7 +357,7 @@ test('it refuses to remove an unknown client', async () => {
   expect({ exits, codes, errors }).toStrictEqual({
     exits: [],
     codes: [1],
-    errors: ["atc clients remove: no client has the ID or name 'unknown'"],
+    errors: ["atc auth client remove: no client has the ID or name 'unknown'"],
   });
 });
 
@@ -374,7 +374,7 @@ test('it sets the process exit code to 1 when it refuses a remove by default', a
 
   await runClients(
     { kind: 'remove', client: 'unknown' },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
   );
 
   expect(process.exitCode).toBe(1);
@@ -389,7 +389,7 @@ test('it removes a client by a name only that client has', async () => {
 
   await runClients(
     { kind: 'remove', client: 'Claude' },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     removed.io,
   );
 
@@ -414,7 +414,7 @@ test('it refuses a name two clients clean to, then removes the one its ID names'
 
   await runClients(
     { kind: 'remove', client: 'Spaced Orchard' },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     refused.io,
   );
 
@@ -422,7 +422,7 @@ test('it refuses a name two clients clean to, then removes the one its ID names'
 
   await runClients(
     { kind: 'remove', client: spaced },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     removed.io,
   );
 
@@ -435,7 +435,7 @@ test('it refuses a name two clients clean to, then removes the one its ID names'
   }).toStrictEqual({
     refusedErrors: [
       expect.stringMatching(
-        /^atc clients remove: 2 clients have the name 'Spaced Orchard', so give the ID of the one to remove: \w+, \w+$/u,
+        /^atc auth client remove: 2 clients have the name 'Spaced Orchard', so give the ID of the one to remove: \w+, \w+$/u,
       ),
     ],
     refusedCodes: [1],
@@ -456,7 +456,7 @@ test('it removes by ID one of two clients stored under the same name, and keeps 
 
   await runClients(
     { kind: 'remove', client: second },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     removed.io,
   );
 
@@ -474,12 +474,12 @@ test('it refuses a name that cleans to nothing as naming no client', async () =>
 
   await runClients(
     { kind: 'remove', client: ' \t ' },
-    { dbPath: ctx.dbPath, command: 'atc clients' },
+    { dbPath: ctx.dbPath, command: 'atc auth client' },
     refused.io,
   );
 
   expect({ errors: refused.errors, codes: refused.codes }).toStrictEqual({
-    errors: ["atc clients remove: no client has the ID or name ' \t '"],
+    errors: ["atc auth client remove: no client has the ID or name ' \t '"],
     codes: [1],
   });
 });

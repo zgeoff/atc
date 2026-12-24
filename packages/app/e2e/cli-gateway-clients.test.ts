@@ -33,7 +33,8 @@ test('it adds a client in a state directory relative to where it runs over the e
       ...ctx.command,
       '--state-dir',
       'flagged',
-      'clients',
+      'auth',
+      'client',
       'add',
       'Claude',
       '--redirect-uri',
@@ -42,7 +43,16 @@ test('it adds a client in a state directory relative to where it runs over the e
     { cwd: ctx.directory, env: { ...ctx.env, ATC_GATEWAY_STATE_DIR: 'from-env' } },
   );
 
-  expect(added.stdout).toMatch(/^Added Claude\. Its client ID is \w+\n$/u);
+  expect({
+    exitCode: added.exitCode,
+    stdout: added.stdout,
+    stderr: added.stderr,
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout: expect.stringMatching(/^Added Claude\. Its client ID is \w+\n$/u),
+    stderr: '',
+  });
+
   expect(readdirSync(ctx.directory)).toStrictEqual(['flagged']);
 
   const statePaths = buildGatewayStatePaths(join(ctx.directory, 'flagged'));
@@ -58,7 +68,7 @@ test('it lists the clients of a state directory relative to where it runs', asyn
     { kind: 'add', name: 'Claude', redirectURIs: ['https://claude.ai/api/mcp/auth_callback'] },
     {
       dbPath: buildGatewayStatePaths(join(ctx.directory, 'flagged')).mcpAuthDBFile,
-      command: 'atc-gateway clients',
+      command: 'atc-gateway auth client',
     },
     {
       print: (line) => {
@@ -74,14 +84,19 @@ test('it lists the clients of a state directory relative to where it runs', asyn
 
   invariant(clientID !== undefined, `no client ID in: ${printed.join('\n')}`);
 
-  const listed = await run([...ctx.command, 'clients', 'list', '--state-dir=flagged'], {
+  const listed = await run([...ctx.command, 'auth', 'client', 'list', '--state-dir=flagged'], {
     cwd: ctx.directory,
     env: ctx.env,
   });
 
-  expect({ exitCode: listed.exitCode, stdout: listed.stdout }).toStrictEqual({
+  expect({
+    exitCode: listed.exitCode,
+    stdout: listed.stdout,
+    stderr: listed.stderr,
+  }).toStrictEqual({
     exitCode: 0,
     stdout: `${clientID}  Claude  https://claude.ai/api/mcp/auth_callback\n`,
+    stderr: '',
   });
 });
 
@@ -93,7 +108,7 @@ test('it removes a client from a state directory relative to where it runs', asy
     { kind: 'add', name: 'Claude', redirectURIs: ['https://claude.ai/api/mcp/auth_callback'] },
     {
       dbPath: buildGatewayStatePaths(join(ctx.directory, 'flagged')).mcpAuthDBFile,
-      command: 'atc-gateway clients',
+      command: 'atc-gateway auth client',
     },
     {
       print: (line) => {
@@ -110,24 +125,38 @@ test('it removes a client from a state directory relative to where it runs', asy
   invariant(clientID !== undefined, `no client ID in: ${printed.join('\n')}`);
 
   const removed = await run(
-    [...ctx.command, 'clients', 'remove', clientID, '--state-dir', 'flagged'],
+    [...ctx.command, 'auth', 'client', 'remove', clientID, '--state-dir', 'flagged'],
     { cwd: ctx.directory, env: ctx.env },
   );
 
-  expect(removed.stdout).toBe(`Removed client ${clientID} and revoked every grant it held\n`);
+  expect({
+    exitCode: removed.exitCode,
+    stdout: removed.stdout,
+    stderr: removed.stderr,
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout: `Removed client ${clientID} and revoked every grant it held\n`,
+    stderr: '',
+  });
 });
 
 test('it lists no clients and how to add one in a state directory with none', async () => {
   const ctx = setupTest();
 
-  const listed = await run([...ctx.command, 'clients', 'list', '--state-dir=flagged'], {
+  const listed = await run([...ctx.command, 'auth', 'client', 'list', '--state-dir=flagged'], {
     cwd: ctx.directory,
     env: ctx.env,
   });
 
-  expect(listed.stdout).toBe(
-    'No clients. Add one with: atc-gateway clients add <name> --redirect-uri <uri>\n',
-  );
+  expect({
+    exitCode: listed.exitCode,
+    stdout: listed.stdout,
+    stderr: listed.stderr,
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout: 'No clients. Add one with: atc-gateway auth client add <name> --redirect-uri <uri>\n',
+    stderr: '',
+  });
 });
 
 test('it exits 1 on two state directories that differ', async () => {
@@ -137,7 +166,8 @@ test('it exits 1 on two state directories that differ', async () => {
     [
       ...ctx.command,
       '--state-dir=first',
-      'clients',
+      'auth',
+      'client',
       'add',
       'Claude',
       '--redirect-uri',

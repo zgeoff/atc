@@ -46,7 +46,7 @@ test('it lists a grant whose id starts with a dash', async () => {
   const ctx = setupTest().writeMigratedGrant('-yZRPpyZlelRN38oFXCrOzyQv3VRUBE1m3h_yIrJvhc');
   const printed: string[] = [];
 
-  await runGrants(null, ctx.dbPath, {
+  await runGrants({ kind: 'list' }, ctx.dbPath, {
     print: (line) => {
       printed.push(line);
     },
@@ -64,15 +64,19 @@ test('it revokes a grant whose id starts with a dash', async () => {
   const printed: string[] = [];
   const listed: string[] = [];
 
-  await runGrants('-yZRPpyZlelRN38oFXCrOzyQv3VRUBE1m3h_yIrJvhc', ctx.dbPath, {
-    print: (line) => {
-      printed.push(line);
+  await runGrants(
+    { kind: 'remove', id: '-yZRPpyZlelRN38oFXCrOzyQv3VRUBE1m3h_yIrJvhc' },
+    ctx.dbPath,
+    {
+      print: (line) => {
+        printed.push(line);
+      },
+      printError: () => {},
+      setExitCode: () => {},
     },
-    printError: () => {},
-    setExitCode: () => {},
-  });
+  );
 
-  await runGrants(null, ctx.dbPath, {
+  await runGrants({ kind: 'list' }, ctx.dbPath, {
     print: (line) => {
       listed.push(line);
     },
@@ -118,7 +122,7 @@ test('it revokes a grant so its access token stops working and it lists no grant
   const errors: string[] = [];
   const codes: number[] = [];
 
-  await runGrants(grant?.grantID ?? '', ctx.server.dbPath, {
+  await runGrants({ kind: 'remove', id: grant?.grantID ?? '' }, ctx.server.dbPath, {
     print: (line) => {
       printed.push(line);
     },
@@ -138,7 +142,7 @@ test('it revokes a grant so its access token stops working and it lists no grant
 
   const listed: string[] = [];
 
-  await runGrants(null, ctx.server.dbPath, {
+  await runGrants({ kind: 'list' }, ctx.server.dbPath, {
     print: (line) => {
       listed.push(line);
     },
@@ -161,7 +165,7 @@ test('it refuses to revoke an unknown grant', async () => {
   const errors: string[] = [];
   const codes: number[] = [];
 
-  await runGrants('unknown', ctx.server.dbPath, {
+  await runGrants({ kind: 'remove', id: 'unknown' }, ctx.server.dbPath, {
     print: () => {},
     printError: (line) => {
       errors.push(line);
@@ -173,7 +177,7 @@ test('it refuses to revoke an unknown grant', async () => {
 
   expect({ codes, errors }).toStrictEqual({
     codes: [1],
-    errors: ["atc grants: no grant has the ID 'unknown'"],
+    errors: ["atc auth grant remove: no grant has the ID 'unknown'"],
   });
 });
 
@@ -188,7 +192,7 @@ test('it sets the process exit code to 1 when it refuses to revoke by default', 
     process.exitCode = exitCode;
   });
 
-  await runGrants('unknown', ctx.server.dbPath);
+  await runGrants({ kind: 'remove', id: 'unknown' }, ctx.server.dbPath);
 
   expect(process.exitCode).toBe(1);
 });
