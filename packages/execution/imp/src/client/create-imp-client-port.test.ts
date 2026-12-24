@@ -1126,6 +1126,23 @@ test('it rejects a create that fails after impd took it with impd’s code', asy
   expect(ctx.calls().map((call) => call.procedure)).toContain('operations/wait');
 });
 
+test('it rejects a create that impd answers with an imp in place of an operation as unreachable', async () => {
+  const ctx = await setupTest();
+
+  ctx.impd.fail('imps/create', {
+    status: 200,
+    body: { json: { id: 'imp-7', name: 'atc-s2', state: 'running' } },
+  });
+
+  const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
+
+  await expect(port.createImp({ name: 'atc-s2' })).rejects.toMatchObject({
+    name: 'ImpPortError',
+    code: 'UNREACHABLE',
+    message: 'impd answered the create of imp atc-s2 with no operation',
+  });
+});
+
 test("it sends impd the new imp's memory and memory max", async () => {
   const ctx = await setupTest();
 
