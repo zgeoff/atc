@@ -1146,7 +1146,7 @@ test('it refuses to ready an imp on an impd older than the oldest it supports, c
   await expect(provider.prepareHost({ host: 's1', daemonID: 'd1' })).rejects.toMatchObject({
     code: 'host_unavailable',
     message:
-      'imp atc-s1 cannot be used: impd 2.1.0 is older than 2.2.0, the oldest impd this atc supports; upgrade impd to 2.2.0 or later',
+      'imp atc-s1 cannot be used: impd 2.1.0 is older than 9.0.0-rc.9, the oldest impd this atc supports; upgrade impd to 9.0.0-rc.9 or later',
     data: { provider: 'imp', problem: 'impd_outdated' },
   });
 
@@ -1224,7 +1224,7 @@ test('it refuses to ready an imp on an impd that declares no scratch folder, cre
   await expect(provider.prepareHost({ host: 's1', daemonID: 'd1' })).rejects.toMatchObject({
     code: 'host_unavailable',
     message:
-      "imp atc-s1 cannot be used: impd 2.2.0 declares no guest scratch folder; upgrade impd, or set the target's guestDir",
+      "imp atc-s1 cannot be used: impd 9.0.0-rc.9 declares no guest scratch folder; upgrade impd, or set the target's guestDir",
     data: { provider: 'imp', problem: 'impd_outdated' },
   });
 
@@ -1264,7 +1264,7 @@ test("it refuses a guest layout read as the host's refusal on an impd that decla
   await expect(provider.readGuest('s1')).rejects.toMatchObject({
     code: 'host_unavailable',
     message:
-      "imp atc-s1 cannot be used: impd 2.2.0 declares no guest scratch folder; upgrade impd, or set the target's guestDir",
+      "imp atc-s1 cannot be used: impd 9.0.0-rc.9 declares no guest scratch folder; upgrade impd, or set the target's guestDir",
     data: { provider: 'imp', problem: 'impd_outdated' },
   });
 });

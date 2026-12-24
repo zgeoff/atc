@@ -6361,7 +6361,7 @@ test('it refuses a brokered spawn whose guest plan sets a proxy variable before 
   expect(listed).toStrictEqual({ sessions: [] });
 });
 
-test('it refuses a spawn on an impd older than 2.2.0 after reads alone', async () => {
+test('it refuses a spawn on an impd older than 9.0.0-rc.9 after reads alone', async () => {
   const ctx = await setupTest();
 
   const glm = buildStubBrokeredAgentAdapter({
@@ -6418,7 +6418,7 @@ test('it refuses a spawn on an impd older than 2.2.0 after reads alone', async (
   await expect(spawn).rejects.toMatchObject({
     code: 'host_unavailable',
     message:
-      'the imp broker refused a runtime auth call: impd 2.1.0 is older than 2.2.0, the oldest impd this atc supports; upgrade impd to 2.2.0 or later',
+      'the imp broker refused a runtime auth call: impd 2.1.0 is older than 9.0.0-rc.9, the oldest impd this atc supports; upgrade impd to 9.0.0-rc.9 or later',
     data: { provider: 'imp', problem: 'impd_outdated' },
   });
 
