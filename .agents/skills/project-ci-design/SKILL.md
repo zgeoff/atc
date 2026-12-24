@@ -20,7 +20,7 @@ metadata:
 ## Where CI work goes
 
 atc follows the `ci-design` skill: `pr.yml` is the shared small-repo file, and `main.yml` holds the
-slow test and the release jobs.
+slow tests and the release jobs.
 
 - Add a check as a package script, and list it under `scripts` in
   [`.github/ci.yml`](../../../.github/ci.yml). The shared `checks.yml` runs the list in order and
@@ -40,19 +40,22 @@ slow test and the release jobs.
   `bun x chex workflows` fails a release job without the push condition, and a `release` job that
   lacks a test job in its needs.
 
-## Running the binaries on a branch
+## Running a slow test on a branch
 
-A pull request that changes how the daemon starts or how the binaries are packaged runs the
-`binaries` job on its head before the merge, because no pull request run builds them:
+Before you merge a change to one of the paths below, run its job on the branch, because no pull
+request run starts it. A failure on `main` blocks every release until someone fixes it.
 
 ```bash
 gh workflow run main.yml --ref <branch> -f tests=binaries
 ```
 
+- Run `binaries` for `packages/daemon/`, `packages/lifecycle/`, the start-up files in
+  `packages/app/src/`, `scripts/build-binaries.sh`, `scripts/smoke/` and
+  `.github/workflows/binaries.yml`.
+- Run `test-e2e` for `packages/tui/` and `packages/app/e2e/`.
+
 Read the run's conclusion, and put the run's link in the pull request. The run never counts as a
-passed commit, and its release jobs never run. The changes that need it: `packages/daemon/`,
-`packages/lifecycle/`, `packages/app/src/` start-up files, `scripts/build-binaries.sh`,
-`scripts/smoke/`, and `.github/workflows/binaries.yml`.
+passed commit, and its release jobs never run.
 
 ## The required checks
 
