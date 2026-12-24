@@ -402,7 +402,7 @@ test('it refuses a sub-session of a pinned session that its sibling asks to forg
     reviewer.id,
   );
 
-  await expect(forgotten).rejects.toThrowWithMessage(AtcError, /is pinned/u);
+  await expect(forgotten).rejects.toMatchObject({ code: 'session_pinned' });
 });
 
 test('it refuses a session pinned on its own when the sub-session that spawned it asks', async () => {
@@ -446,7 +446,66 @@ test('it refuses a session pinned on its own when the sub-session that spawned i
     reviewer.id,
   );
 
-  await expect(forgotten).rejects.toThrowWithMessage(AtcError, /is pinned/u);
+  await expect(forgotten).rejects.toMatchObject({ code: 'session_pinned' });
+});
+
+test('it forgets a session spawned through another sub-session when the first in the chain asks', async () => {
+  const ctx = await setupTest({ destroy: false });
+
+  const lead = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'lead',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+  });
+
+  const reviewer = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'reviewer',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    parent: lead.id,
+    spawner: lead.id,
+  });
+
+  const helper = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'helper',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    parent: lead.id,
+    spawner: reviewer.id,
+  });
+
+  const runner = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'runner',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    parent: lead.id,
+    spawner: helper.id,
+  });
+
+  lead.pinned = true;
+
+  await ctx.forgetter.killSession(runner.id, true);
+
+  const forgotten = await ctx.forgetter.forgetSession(
+    runner.id,
+    undefined,
+    { pinned: true, live: true },
+    reviewer.id,
+  );
+
+  expect(forgotten).toStrictEqual({
+    forgotten: true,
+    destroyed: false,
+    workspace: { outcome: 'none' },
+  });
 });
 
 test('it refuses a sub-session of a pinned session that another caller asks to forget', async () => {
