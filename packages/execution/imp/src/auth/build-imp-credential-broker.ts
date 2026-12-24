@@ -19,7 +19,7 @@ export function buildImpCredentialBroker(port: ImpPort, hosts: ImpBrokerHosts): 
     getHostName: hosts.getImpName,
     describe: {
       name: 'imp',
-      renewSecret: (secret, kind) => `run impz secret add ${secret} --kind ${kind} ... --replace`,
+      renewSecret: (secret, kind) => `run impz secrets add ${secret} --kind ${kind} ... --replace`,
       upgrade: IMPD_UPGRADE,
     },
     verifyVersion: () => withBrokerErrors(() => port.verifyVersion()),

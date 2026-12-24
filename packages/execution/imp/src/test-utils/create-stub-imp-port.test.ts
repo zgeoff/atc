@@ -1808,7 +1808,7 @@ test('it records each grant call it receives in order', async () => {
   expect(ctx.port.calls).toStrictEqual([
     'imps.create atc-s1',
     'grants.add atc-s1 glm',
-    'grants.list atc-s1',
+    'grants.listNames atc-s1',
     'secrets.list',
   ]);
 });

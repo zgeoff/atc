@@ -5,9 +5,9 @@ type StubImpProcedure =
   | 'exec.ticket'
   | 'files.write'
   | 'grants.add'
-  | 'grants.details'
   | 'grants.list'
-  | 'imps.destroy'
+  | 'grants.listNames'
+  | 'imps.remove'
   | 'imps.sleep'
   | 'leases.acquire'
   | 'leases.release';

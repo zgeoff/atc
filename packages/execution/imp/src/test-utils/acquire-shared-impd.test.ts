@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createReadyImp } from '@impz/testing';
 import { acquireSharedImpd } from './acquire-shared-impd';
 
 test('it hands the same impd to each acquire with the same options', async () => {
@@ -20,7 +21,7 @@ test('it hands another impd to an acquire with other options', async () => {
 test('it seeds the ubuntu image', async () => {
   const impd = await acquireSharedImpd();
 
-  await impd.client.imps.create({ name: 'box', image: 'ubuntu' });
+  await createReadyImp(impd.client, { name: 'box', image: 'ubuntu' });
 
   const imps = await impd.client.imps.list();
 
@@ -30,7 +31,7 @@ test('it seeds the ubuntu image', async () => {
 test('it removes the imps, secrets and tokens an earlier test made', async () => {
   const first = await acquireSharedImpd();
 
-  await first.client.imps.create({ name: 'box', image: 'ubuntu' });
+  await createReadyImp(first.client, { name: 'box', image: 'ubuntu' });
 
   await first.client.secrets.add({
     kind: 'static',

@@ -21,7 +21,7 @@ import { buildMockSessionDescriptor } from '@atc/protocol/test-utils/build-mock-
 import { SESSION_DESCRIPTOR_SCHEMA } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { checkSessionImp } from '@impz/client/identity';
-import { TEST_TOKEN, startTestImpd } from '@impz/testing';
+import { TEST_TOKEN, createReadyImp, startTestImpd } from '@impz/testing';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -199,7 +199,7 @@ test('it destroys the imp a failed prepare created, since no session holds it', 
     'imps.create atc-s1',
     'leases.acquire atc-s1 atc-d1',
     `exec.run atc-s1 sh -c ${READ_GUEST_ATC_SCRIPT} sh ${join(ctx.directory, 'g')} ${join(ctx.directory, 'missing-atc')} 1.0.0  `,
-    'imps.destroy atc-s1',
+    'imps.remove atc-s1',
   ]);
 
   expect(ctx.port.collectImpNames()).toStrictEqual([]);
@@ -3383,7 +3383,7 @@ test("it releases atc's lease and sleeps the imp on impd when asked to sleep a h
     provider.dispose();
   });
 
-  await impd.client.imps.create({ name: 'atc-s1', image: 'base' });
+  await createReadyImp(impd.client, { name: 'atc-s1', image: 'base' });
 
   // The test impd runs no command, so the readying stops at the guest step, after it names
   // atc's lease; the lease a running turn holds is then taken directly.
@@ -3421,7 +3421,7 @@ test("it refuses a sleep on impd while another lease stands, and takes atc's lea
     provider.dispose();
   });
 
-  await impd.client.imps.create({ name: 'atc-s1', image: 'base' });
+  await createReadyImp(impd.client, { name: 'atc-s1', image: 'base' });
 
   // The test impd runs no command, so the readying stops at the guest step, after it names
   // atc's lease; the lease a running turn holds is then taken directly.
