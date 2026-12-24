@@ -56,6 +56,35 @@ test('#buildPickerView says that typing filters the refs', () => {
   expect(view.hint).toBe('type to filter, or a full commit id · ↑↓ move · ⏎ select · esc back');
 });
 
+test('#buildPickerView keeps esc back in the ref hint in vim normal mode on 80 columns', () => {
+  const ctx = setupTest();
+
+  const view = buildPickerView(
+    {
+      ...buildPickerContext(false, 'claude', null),
+      step: 'ref',
+      input: {
+        value: '',
+        caret: 0,
+        scroll: 0,
+        vim: {
+          mode: 'normal',
+          pending: [],
+          register: '',
+          undo: [],
+          redo: [],
+          visit: null,
+          lastFind: null,
+          lastChange: null,
+        },
+      },
+    },
+    ctx.deps,
+  );
+
+  expect(view.hint).toBe('type to filter, or a full commit id · ⏎ select · esc back');
+});
+
 test('#buildPickerView shows an agent id only when it differs from the label in more than case', () => {
   const ctx = setupTest();
 

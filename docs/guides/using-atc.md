@@ -21,7 +21,8 @@ exactly that name, `Enter` takes the branch or tag.
    URL. For a repository on the daemon host, use a `file://` URL and enable the `file` transport.
    See [Sources and workspaces](./configuration/workspaces.md#sources). `Enter` on typed text opens
    it as a repository when a Git source can read it. To take a row from the filtered list instead,
-   highlight the row with the arrow keys, then press `Enter`.
+   press an arrow key to choose the row, then press `Enter`. Do this even when the row you want is
+   already highlighted.
 3. Enter a name and an optional first prompt. When the session starts, atc attaches you to its
    terminal. If you see warnings first, read them and press `Enter` to attach.
 

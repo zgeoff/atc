@@ -8617,3 +8617,54 @@ test('it asks the git source again after a move made only on the target step', a
 
   expect(ctx.daemon.collectSent('sources.interpret')).toHaveLength(2);
 });
+
+test('it gives the text to the git source on enter after a refused probe replaced it', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'fake', label: 'fake repository', kind: 'git' }],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    candidates: [
+      { label: 'acme/gadgets', pick: { kind: 'git', url: 'git@example.test:acme/gadgets.git' } },
+      { label: 'acme/widgets', pick: { kind: 'git', url: 'git@example.test:acme/widgets.git' } },
+    ],
+  });
+
+  picker.applyKey(Buffer.from(KEYS.down));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  await ctx.daemon.refuse('git.probe', new AtcError('internal', 'the host is unreachable'));
+
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(ctx.daemon.collectSent('sources.interpret')).toStrictEqual([
+    { source: 'fake', input: 'acme/widgets', target: 'local' },
+  ]);
+});
