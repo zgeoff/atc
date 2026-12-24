@@ -67,6 +67,7 @@ test('it leaves shift+tab unbound in the workspace list', async () => {
   await ctx.waitFor('spawn: workspace');
 
   // An answer that comes after Down can take the row Down lands on, and the highlight with it.
+  await ctx.waitFor('listing…');
   await ctx.waitForGone('listing…');
 
   expect(ctx.read()).toInclude('\u001B[7m~');

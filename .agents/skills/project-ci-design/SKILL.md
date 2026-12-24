@@ -2,8 +2,8 @@
 name: project-ci-design
 description:
   "atc's test budget and required checks, where each of its CI scripts and slow tests lives, and
-  when a pull request runs the binaries job on its branch. Load it beside ci-design before you add
-  or change a workflow, a job or a step in atc."
+  when a pull request runs a slow test on its branch. Load it beside ci-design before you add or
+  change a workflow, a job or a step in atc."
 metadata:
   kind: rule-set
 ---
@@ -46,13 +46,16 @@ Before you merge a change to one of the paths below, run its job on the branch, 
 request run starts it. A failure on `main` blocks every release until someone fixes it.
 
 ```bash
-gh workflow run main.yml --ref <branch> -f tests=binaries
+gh workflow run main.yml --ref <branch> -f tests=<job>
 ```
 
 - Run `binaries` for `packages/daemon/`, `packages/lifecycle/`, the start-up files in
   `packages/app/src/`, `scripts/build-binaries.sh`, `scripts/smoke/` and
   `.github/workflows/binaries.yml`.
 - Run `test-e2e` for `packages/tui/` and `packages/app/e2e/`.
+- Run `test-toolchain` for `packages/contract/`, `packages/client/`, and a script that a
+  `*.toolchain.test.ts` file in `scripts/` runs.
+- Run `test-browser` for `scripts/storyboard/`.
 
 Read the run's conclusion, and put the run's link in the pull request. The run never counts as a
 passed commit, and its release jobs never run.
