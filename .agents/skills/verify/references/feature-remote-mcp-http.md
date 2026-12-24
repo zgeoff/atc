@@ -23,7 +23,7 @@ the clients and their grants with `atc auth client` and `atc auth grant`.
 ## How a user reaches it
 
 - An MCP client pointed at `<origin>/mcp`, such as a Claude session on another machine.
-- `atc auth client`, `atc auth grant` and `atc auth passkey` in a shell on the daemon's host.
+- `atc auth client`, `atc auth grant` and `atc auth passkey` in a shell on the HTTP server's host.
 
 ## How to drive it
 
