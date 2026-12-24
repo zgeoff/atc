@@ -325,3 +325,43 @@ test('#drawPicker starts the hint of a normal-mode field with the mode', () => {
 
   expect(terminal.getText()).toInclude('NORMAL · ⏎ next · esc back');
 });
+
+test.each<[string, number, string]>([
+  ['dims it after an unselected item', -1, `Grove${KEYS.esc}[90m  rv${KEYS.esc}[0m`],
+  ['keeps the selected row inverse throughout', 0, `${KEYS.esc}[7mGrove  rv `],
+])('#drawPicker draws the detail of a row and %s', (_case, selected, drawn) => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: agent',
+      items: ['Grove'],
+      details: new Map([[0, 'rv']]),
+      selected,
+      input: buildTextField(''),
+      hint: '⏎ select',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toInclude(drawn);
+});
+
+test('#drawPicker cuts a row and its detail to the width of the box', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: agent',
+      items: ['g'.repeat(70)],
+      details: new Map([[0, 'detail-that-runs-past-the-box']]),
+      selected: -1,
+      input: buildTextField(''),
+      hint: '⏎ select',
+    },
+    terminal.write,
+  );
+
+  // an 80-column terminal leaves a row 72 characters
+  expect(terminal.getText()).toInclude(`${'g'.repeat(70)}${KEYS.esc}[90m …${KEYS.esc}[0m`);
+});

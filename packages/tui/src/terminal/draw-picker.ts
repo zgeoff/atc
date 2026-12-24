@@ -30,6 +30,9 @@ export interface PickerView {
   hint: string;
 
   dimmed?: ReadonlySet<number>;
+
+  // text drawn dimmed after a row's item, keyed by row index
+  details?: ReadonlyMap<number, string>;
 }
 
 export function drawPicker(view: PickerView, write: (chunk: string) => void = writeOut) {
@@ -44,9 +47,18 @@ export function drawPicker(view: PickerView, write: (chunk: string) => void = wr
   for (const [offset, item] of view.items.slice(visible.start, visible.end).entries()) {
     const index = visible.start + offset;
     const sel = index === view.selected && view.highlighted !== false;
-    const truncated = truncate(item, width - 4);
+    const detail = view.details?.get(index);
+    const text = detail === undefined ? item : `${item}  ${detail}`;
+    const truncated = truncate(text, width - 4);
     const dim = view.dimmed?.has(index) === true;
-    const inverse = sel ? `${ESC}[7m${truncated.padEnd(width - 4)}${ESC}[0m` : truncated;
+    let inverse = truncated;
+
+    if (sel) {
+      inverse = `${ESC}[7m${truncated.padEnd(width - 4)}${ESC}[0m`;
+    } else if (detail !== undefined) {
+      inverse = dimDetail(truncated, truncate(item, width - 4).length);
+    }
+
     const styled = dim ? `${ESC}[90m${inverse}${ESC}[0m` : inverse;
     const plainLen = sel ? width - 4 : truncated.length;
 
@@ -118,6 +130,12 @@ function planPickerWindow(count: number, selected: number): PickerWindow {
   }
 
   return { start: selected - edgeItems + 2, end: selected + 1 };
+}
+
+function dimDetail(text: string, start: number): string {
+  return text.length <= start
+    ? text
+    : `${text.slice(0, start)}${ESC}[90m${text.slice(start)}${ESC}[0m`;
 }
 
 interface InputWindow {
