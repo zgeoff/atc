@@ -13,6 +13,9 @@ daemon.
   agent installed, the picker skips the agent step. Under the default `vim` keymap, the first Esc in
   a field enters normal mode and a second goes back a step; under the `standard` keymap, one Esc
   goes back.
+- Agent step: `spawn: agent` lists each agent by its label, with its config id dimmed beside it when
+  the two differ in more than letter case. Typed text filters the rows by label and by id, and Enter
+  takes the highlighted row. With no row left, Enter does nothing.
 - Workspace list: the TUI's own folder first, shown as `~`, then folders the daemon's sources offer.
   Typed text filters the list, and a typed path lists the folders it completes to. `Tab` on a row
   fills its path into the input, such as `~/`. `Shift+Tab` changes nothing. In insert mode `Ctrl-U`
@@ -79,6 +82,19 @@ To drive the `standard` keymap, add `"keymap": "standard"` to the file that
 the keymap as it starts. In the name step, expect `j` and `k` to type letters, no `NORMAL` in the
 hint, and one Esc to go back. Take `keymap` out of the file again when you are done, so the next
 feature runs under the default.
+
+To drive the agent step, add a second agent to the run. Read the stand-in's path with
+`bun verify status --get endpoints.stub`, and add
+`"work-lab": { "kind": "claude", "label": "Work Lab", "mark": "w", "bin": "<the stub path>" }` to
+`agents` in the file that `bun verify status --get endpoints.config` prints. The daemon reads the
+entry on a reload, so send SIGHUP to this run's daemon. Read its pid from `atc-daemon.pid` in the
+`runtime` folder under `bun verify status --get endpoints.root`, and check that the run's home is in
+the process's environment before you signal it, because another atc daemon on the machine can hold
+live sessions.
+
+Then start a new terminal, press `n`, type `lab` at `spawn: agent`, and expect one row. Press Enter
+through the steps, and read the `agent` column of the session's row. Take the entry out of the file
+and reload again when you are done, so the next feature runs with one agent.
 
 ## Gotchas
 

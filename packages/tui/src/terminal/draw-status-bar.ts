@@ -1,8 +1,9 @@
 import { ansi } from '@atc/core';
 import type { SessionViewState } from '@atc/protocol';
 import { cols } from './cols';
+import { fitText } from './fit-text';
+import { measureWidth } from './measure-width';
 import { rows } from './rows';
-import { truncate } from './truncate';
 import { writeOut } from './write-out';
 
 const ESC = '\u001B';
@@ -75,9 +76,9 @@ export function drawStatusBar(view: StatusView) {
 
   const joined = parts.join(' ▏');
   const right = ` ${joined === '' ? 'idle' : joined} ▏${view.leaderLabel} `;
-  const pad = Math.max(1, width - left.length - right.length);
+  const pad = Math.max(1, width - measureWidth(left) - measureWidth(right));
   const bg = counts.blocked > 0 ? `${ESC}[1;97;41m` : `${ESC}[30;47m`;
-  const text = truncate(left + ' '.repeat(pad) + right, width).padEnd(width);
+  const text = fitText(left + ' '.repeat(pad) + right, width, true);
 
   writeOut(ansi.saveCursor + ansi.moveTo(rows(), 1) + bg + text + ansi.reset + ansi.restoreCursor);
 }
