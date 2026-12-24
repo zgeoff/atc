@@ -83,16 +83,18 @@ the keymap as it starts. In the name step, expect `j` and `k` to type letters, n
 hint, and one Esc to go back. Take `keymap` out of the file again when you are done, so the next
 feature runs under the default.
 
-To drive the agent step, the run needs a second agent. Read the stand-in's path with
+To drive the agent step, add a second agent to the run. Read the stand-in's path with
 `bun verify status --get endpoints.stub`, and add
 `"work-lab": { "kind": "claude", "label": "Work Lab", "mark": "w", "bin": "<the stub path>" }` to
 `agents` in the file that `bun verify status --get endpoints.config` prints. The daemon reads the
 entry on a reload, so send SIGHUP to this run's daemon. Read its pid from `atc-daemon.pid` in the
-`runtime` folder under `bun verify status --get endpoints.root`, and check that the process's
-environment names the run's home before you signal it, because another atc daemon on the machine can
-hold live sessions. Then start a new terminal, press `n`, type `lab` at `spawn: agent`, and expect
-one row. Press Enter through the steps, and read the `agent` column of the session's row. Take the
-entry out of the file and reload again when you are done.
+`runtime` folder under `bun verify status --get endpoints.root`, and check that the run's home is in
+the process's environment before you signal it, because another atc daemon on the machine can hold
+live sessions.
+
+Then start a new terminal, press `n`, type `lab` at `spawn: agent`, and expect one row. Press Enter
+through the steps, and read the `agent` column of the session's row. Take the entry out of the file
+and reload again when you are done, so the next feature runs with one agent.
 
 ## Gotchas
 

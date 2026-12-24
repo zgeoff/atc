@@ -121,8 +121,9 @@ These hold for every feature, so keep them here and out of each map. The help ma
   `bun verify`'s own flags, such as `--brief` or `--get`, before the `--`: after it, atc reads them.
   Its envelope gives `ok: true` whatever atc exits with, so read `data.exitCode`, `data.stdout` and
   `data.stderr`.
-- In the TUI, `terminal press` sends one key, such as `n`, `enter`, `escape` or `ctrl+space`. Send a
-  capital letter or a shifted symbol, such as `K` or `?`, with `terminal type --text`.
+- In the TUI, `terminal press` sends named keys in order, such as `n`, `enter`, `escape` or
+  `ctrl+space`. Send a capital letter or a shifted symbol, such as `K` or `?`, with
+  `terminal type --text`.
 - `terminal start atc` names each terminal `atc-1`, `atc-2` and so on, and a terminal whose TUI quit
   stays listed. Run `terminal stop` before you start another, or pass `--session <name>` to each
   `terminal` command once more than one is listed.

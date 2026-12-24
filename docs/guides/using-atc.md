@@ -8,13 +8,9 @@ Install the matching CLI where you run Claude Code, Codex or Grok.
 
 ## Spawning a session
 
-Type to filter any list in the picker, such as the list of agents. Press `Enter` to take the
-highlighted row. In two steps, the text you type can come first:
-
-- On the workspace step, `Enter` can read typed text as a repository before it takes the highlighted
-  row.
-- On the ref step, `Enter` takes a full commit ID as typed and refuses an abbreviated one. A branch
-  or tag with exactly that name, when highlighted, comes before both.
+Type to filter any list in the picker, such as the list of agents. On the ref step, `Enter` takes a
+full commit ID as typed and refuses an abbreviated one. When you highlight a branch or tag with
+exactly that name, `Enter` takes the branch or tag.
 
 1. Press `n` on the home screen or in the session list to start a terminal session. Choose a daemon
    or terminal agent if prompted. If your terminal agent is missing, check its installation and the
