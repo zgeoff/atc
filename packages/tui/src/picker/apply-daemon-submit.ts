@@ -30,6 +30,8 @@ export function applyDaemonSubmit(flow: PickerFlow) {
   const row = buildDaemonList(ctx).picked;
 
   if (row === null) {
+    renderFlow(flow);
+
     return;
   }
 

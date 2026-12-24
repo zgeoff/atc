@@ -19,7 +19,7 @@ import { applyPromptCancel, applyPromptSubmit } from './apply-prompt-submit';
 import { applyRefCancel, applyRefSubmit } from './apply-ref-submit';
 import { applySpawnedKey } from './apply-spawned-key';
 import { applyTargetCancel, applyTargetSubmit } from './apply-target-submit';
-import { collectListItems, collectShownList, getSelectedIndex } from './collect-list-items';
+import { buildWorkspaceList, collectShownList, getSelectedIndex } from './collect-list-items';
 import { applyAgentSubmit } from './open-agent-menu';
 import { quitFlow, refreshListings, renderFlow } from './open-list';
 import type { PickerContext, PickerFlow } from './picker-flow';
@@ -306,7 +306,7 @@ function applyInput(flow: PickerFlow, field: TextField) {
 
   const held =
     textChanged && ctx.step === 'list' && isPathInput(value)
-      ? collectShownList(ctx, collectListItems(ctx))
+      ? collectShownList(ctx, buildWorkspaceList(ctx))
       : { rows: [], selected: -1 };
 
   ctx.input = field;
@@ -318,12 +318,11 @@ function applyInput(flow: PickerFlow, field: TextField) {
     return;
   }
 
-  // a changed filter starts again on its best match
-  ctx.selected = 0;
-
   if (ctx.step === 'list') {
     applyListInput(flow, value, held, 'after-pause');
   } else {
+    ctx.selected = 0;
+
     renderFlow(flow);
   }
 }

@@ -111,10 +111,7 @@ export function createPickerMachine<TMirror extends { readonly id: string }>(
                   deps.write(ansi.clear);
                 }
 
-                drawPicker(
-                  buildPickerView({ ...render.ctx, selected: getSelectedIndex(render.ctx) }, deps),
-                  deps.write,
-                );
+                drawPicker(buildPickerView(render.ctx, deps), deps.write);
 
                 deps.scheduleStatus();
               });

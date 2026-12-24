@@ -7812,3 +7812,152 @@ test.each<[string, string, string]>([
     `NORMAL · ${hint.replace('type to filter', 'i or / to type').replace('↑↓ move', 'j/k move')}`,
   );
 });
+
+test('it redraws the daemon step when pasted text and enter leave no daemon', () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    upDaemons: () => [null, 'box'],
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(`zzz${KEYS.enter}`));
+
+  const drawn = stripVTControlCharacters(ctx.terminal.getTextSince(mark));
+
+  expect([drawn.includes('> zzz'), drawn.includes('box')]).toStrictEqual([true, false]);
+});
+
+test('it redraws the agent step when pasted text and enter leave no agent', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok', installed: true, capabilities: { spawn: true } }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(`zzz${KEYS.enter}`));
+
+  const drawn = stripVTControlCharacters(ctx.terminal.getTextSince(mark));
+
+  expect([drawn.includes('> zzz'), drawn.includes('grok')]).toStrictEqual([true, false]);
+});
+
+test('it redraws the target step when pasted text and enter leave no target', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        installed: true,
+        spawnTargets: ['local', 'alt'],
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: ['local', 'alt'].map((id) => ({
+      id,
+      provider: 'local-pty',
+      available: true,
+      default: id === 'local',
+      capabilities: { transfer: true, run: true },
+    })),
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', { source: 'dirs', scope: null, candidates: [] });
+
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(`zzz${KEYS.enter}`));
+
+  const drawn = stripVTControlCharacters(ctx.terminal.getTextSince(mark));
+
+  expect([drawn.includes('> zzz'), drawn.includes('local-pty')]).toStrictEqual([true, false]);
+});
+
+test('it fits the target hint to the columns a path of wide characters takes', async () => {
+  const ctx = setupTest();
+  const directory = `/${'木'.repeat(10)}`;
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        installed: true,
+        spawnTargets: ['local', 'alt'],
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: ['local', 'alt'].map((id) => ({
+      id,
+      provider: 'local-pty',
+      available: true,
+      default: id === 'local',
+      capabilities: { transfer: true, run: true },
+    })),
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    source: 'dirs',
+    scope: null,
+    candidates: [{ label: directory, pick: { kind: 'path', directory } }],
+  });
+
+  picker.applyKey(Buffer.from(KEYS.down));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(stripVTControlCharacters(ctx.terminal.getTextSince(mark))).toInclude(
+    `where ${directory} runs · type to filter · ⏎ select · esc back`,
+  );
+});

@@ -3,6 +3,7 @@ import { KEYS } from '@atc/core/test-utils/keys';
 import { buildStubTerminal } from '../test-utils/build-stub-terminal';
 import { drawPicker } from './draw-picker';
 import { buildTextField } from './key';
+import { measureWidth } from './measure-width';
 import { buildVimState } from './text-field';
 
 test('#drawPicker scrolls to the selected row without highlighting it when highlighted is false', () => {
@@ -364,4 +365,46 @@ test('#drawPicker cuts a row and its detail to the width of the box', () => {
 
   // an 80-column terminal leaves a row 72 characters
   expect(terminal.getText()).toInclude(`${'g'.repeat(70)}${KEYS.esc}[90m …${KEYS.esc}[0m`);
+});
+
+test('#drawPicker leaves out an emoji that its detail would cut in half', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: agent',
+      items: [`${'g'.repeat(70)}🍎`],
+      details: new Map([[0, 'pear']]),
+      selected: -1,
+      input: buildTextField(''),
+      hint: '⏎ select',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toInclude(`${'g'.repeat(70)}… `);
+});
+
+test('#drawPicker keeps the right border in line under a hint of wide characters', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: target',
+      items: [],
+      selected: -1,
+      input: buildTextField(''),
+      hint: `where /${'木'.repeat(10)} runs`,
+    },
+    terminal.write,
+  );
+
+  const boxRows = terminal
+    .getText()
+    .replaceAll(KEYS.esc, '')
+    .split(/\[[0-9;]+H/u)
+    .map((row) => row.replaceAll(/\[[0-9;?]*[A-Za-z]/gu, ''))
+    .filter((row) => row.startsWith('│'));
+
+  expect(new Set(boxRows.map((row) => measureWidth(row))).size).toBe(1);
 });

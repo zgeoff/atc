@@ -8,6 +8,8 @@ export function applyTargetSubmit(flow: PickerFlow) {
   const pick = buildTargetList(ctx).picked?.value;
 
   if (pick === undefined) {
+    renderFlow(flow);
+
     return;
   }
 

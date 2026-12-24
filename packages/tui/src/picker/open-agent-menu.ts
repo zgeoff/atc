@@ -45,6 +45,8 @@ export function applyAgentSubmit(flow: PickerFlow) {
   const pick = buildAgentList(flow.ctx).picked?.value;
 
   if (pick === undefined) {
+    renderFlow(flow);
+
     return;
   }
 

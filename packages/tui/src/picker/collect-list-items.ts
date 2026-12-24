@@ -145,7 +145,6 @@ function collectWorkspaceRows(ctx: PickerContext): FilterRow<ListItem>[] {
   return [...byLabel].map(([label, item]) => buildFilterRow(item, label));
 }
 
-// A row is matched on its label, without the detail drawn beside it.
 function buildFilterRow(item: ListItem, label = item.shown): FilterRow<ListItem> {
   return { value: item, shown: item.shown, matchTexts: [label] };
 }
@@ -175,15 +174,17 @@ function formatRef(ref: GitRef, head: string | null): string {
 // no row highlighted, since enter and tab act only on rows that answer the typed text.
 export function collectShownList(
   ctx: PickerContext,
-  items: readonly ListItem[],
+  list: FilteredList<ListItem>,
 ): ShownList & { readonly highlighted: boolean } {
+  const items = list.rows.map((row) => row.value);
+
   if (items.length === 0 && ctx.completion !== null && isPathInput(ctx.input.value)) {
     return { ...ctx.held, highlighted: false };
   }
 
   return {
     rows: items.map((item) => item.shown),
-    selected: items.length === 0 ? -1 : ctx.selected,
+    selected: list.selected,
     highlighted: true,
   };
 }

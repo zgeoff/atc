@@ -14,7 +14,6 @@ export function applyRefSubmit(flow: PickerFlow) {
   const typed = ctx.input.value.trim();
   const item = buildRefList(ctx).picked?.value;
 
-  // A highlight moved off the ref the text names wins over the name.
   if (item?.name === typed) {
     applyRef(flow, { ref: item.name, sha: item.sha });
 

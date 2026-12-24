@@ -3,8 +3,6 @@ import { findFuzzyScore } from '../terminal/find-fuzzy-score';
 
 export interface FilterRow<TValue> {
   readonly value: TValue;
-
-  // the text the row is drawn as, which can carry notes the filter does not match
   readonly shown: string;
   readonly matchTexts: readonly string[];
 }
@@ -12,8 +10,6 @@ export interface FilterRow<TValue> {
 export interface FilteredList<TValue> {
   readonly rows: readonly FilterRow<TValue>[];
   readonly selected: number;
-
-  // the row Enter takes, always the row at `selected`
   readonly picked: FilterRow<TValue> | null;
 }
 
@@ -53,7 +49,6 @@ function rankRows<TValue>(
 const BASENAME_BONUS = 100;
 
 function findRowScore(matchTexts: readonly string[], filter: string): number | null {
-  // An exact match, case included, goes before every fuzzy score.
   if (matchTexts.includes(filter)) {
     return Number.MAX_SAFE_INTEGER;
   }

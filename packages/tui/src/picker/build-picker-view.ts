@@ -6,6 +6,7 @@ import type { PickerView } from '../terminal/draw-picker';
 import { formatDirName } from '../terminal/find-fuzzy-score';
 import { formatModeHint } from '../terminal/format-mode-hint';
 import { buildTextField } from '../terminal/key';
+import { measureWidth } from '../terminal/measure-width';
 import { splitToWidth } from '../terminal/split-to-width';
 import type { TextField } from '../terminal/text-field';
 import {
@@ -14,8 +15,8 @@ import {
   buildDestination,
   buildRefList,
   buildTargetList,
+  buildWorkspaceList,
   collectEligibleTargets,
-  collectListItems,
   collectShownList,
   findEffectiveTarget,
   findTabDirectory,
@@ -97,8 +98,6 @@ function buildAgentView(ctx: PickerContext, verb: string): PickerView {
   return {
     title: `${verb}: agent`,
     items: list.rows.map((row) => row.shown),
-
-    // the filter matches the config id too, so a row shows the id its label leaves out
     details: new Map(
       list.rows.flatMap((row, index) =>
         row.value.agent === row.value.label ? [] : [[index, row.value.agent] as const],
@@ -113,7 +112,8 @@ function buildAgentView(ctx: PickerContext, verb: string): PickerView {
 const HINT_WIDTH = 72;
 
 function buildListView(ctx: PickerContext, deps: PickerDeps, verb: string): PickerView {
-  const items = collectListItems(ctx);
+  const list = buildWorkspaceList(ctx);
+  const items = list.rows.map((row) => row.value);
   const git = [...ctx.listings].filter(([sourceID]) => isGitSource(ctx, sourceID));
   const marks = git.flatMap(([sourceID, listing]) => formatListingMark(sourceID, listing, deps));
 
@@ -131,13 +131,13 @@ function buildListView(ctx: PickerContext, deps: PickerDeps, verb: string): Pick
   const withTab = [...lead, 'tab complete', 'esc back'].join(' · ');
 
   const keys =
-    findTabDirectory(ctx.selected, items) !== null &&
-    !isTypedFolder(ctx.input.value, ctx.selected) &&
+    findTabDirectory(list.selected, items) !== null &&
+    !isTypedFolder(ctx.input.value, list.selected) &&
     withTab.length <= HINT_WIDTH
       ? withTab
       : [...lead, 'esc back'].join(' · ');
 
-  const shown = collectShownList(ctx, items);
+  const shown = collectShownList(ctx, list);
 
   return {
     title: [`${verb}: workspace`, ...marks].join(' · '),
@@ -227,8 +227,6 @@ function buildTargetView(ctx: PickerContext, home: string, verb: string): Picker
   };
 }
 
-// Where the whole hint does not fit, `↑↓ move` goes, and then what runs there. The length counts
-// the mode that a field in normal mode puts in front.
 function formatTargetHint(what: string, field: TextField): string {
   const where = `where ${what} runs`;
 
@@ -237,7 +235,7 @@ function formatTargetHint(what: string, field: TextField): string {
     [where, 'type to filter', '⏎ select', 'esc back'],
   ]
     .map((keys) => keys.join(' · '))
-    .find((hint) => formatModeHint(hint, field).length <= HINT_WIDTH);
+    .find((hint) => measureWidth(formatModeHint(hint, field)) <= HINT_WIDTH);
 
   return fitted ?? 'type to filter · ↑↓ move · ⏎ select · esc back';
 }

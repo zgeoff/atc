@@ -185,8 +185,9 @@ function scheduleCompletion(
 // row that is no directory, and the typed folder itself, leave the field as it is.
 export function applyListTab(flow: PickerFlow): boolean {
   const ctx = flow.ctx;
-  const items = collectListItems(ctx);
-  const directory = findTabDirectory(ctx.selected, items);
+  const list = buildWorkspaceList(ctx);
+  const items = list.rows.map((row) => row.value);
+  const directory = findTabDirectory(list.selected, items);
 
   if (directory === null) {
     flow.effects.push({ kind: 'log', line: 'ignored tab on a row that is not a directory' });
@@ -194,7 +195,7 @@ export function applyListTab(flow: PickerFlow): boolean {
     return false;
   }
 
-  if (isTypedFolder(ctx.input.value, ctx.selected)) {
+  if (isTypedFolder(ctx.input.value, list.selected)) {
     flow.effects.push({ kind: 'log', line: 'ignored tab on the folder that is typed' });
 
     return false;
@@ -207,7 +208,7 @@ export function applyListTab(flow: PickerFlow): boolean {
     return false;
   }
 
-  const held = collectShownList(ctx, items);
+  const held = collectShownList(ctx, list);
 
   ctx.input = replaceTextField(ctx.input, value);
 

@@ -30,8 +30,6 @@ export interface PickerView {
   hint: string;
 
   dimmed?: ReadonlySet<number>;
-
-  // text drawn dimmed after a row's item, keyed by row index
   details?: ReadonlyMap<number, string>;
 }
 

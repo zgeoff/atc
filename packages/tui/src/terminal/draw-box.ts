@@ -2,6 +2,7 @@ import { ansi } from '@atc/core';
 import { planVacatedRows } from '../overlay/plan-vacated-rows';
 import type { BoxExtent } from '../overlay/plan-vacated-rows';
 import { cols } from './cols';
+import { measureWidth } from './measure-width';
 import { rows } from './rows';
 import { truncate } from './truncate';
 import type { Row } from './types';
@@ -23,7 +24,7 @@ export function boxTop(width: number, title: string): Row {
 export function dimRow(width: number, text: string): Row {
   const truncated = truncate(text, width - 4);
 
-  return boxRow(width, `${ESC}[90m${truncated}${ESC}[0m`, truncated.length);
+  return boxRow(width, `${ESC}[90m${truncated}${ESC}[0m`, measureWidth(truncated));
 }
 
 export function boxRow(width: number, styledContent: string, contentPlainLen: number): Row {
