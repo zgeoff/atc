@@ -193,7 +193,7 @@ export function createSessionForgetter(deps: SessionForgetterDeps): SessionForge
       if (refuse.pinned && (session.pinned || inheritsPin)) {
         throw new AtcError(
           'session_pinned',
-          `session ${id} is pinned, or is a sub-session of a pinned session and the caller neither is its parent nor spawned it; remove the pin before forgetting it`,
+          `session ${id} is pinned, or is a sub-session of a pinned session and the caller neither is its parent nor spawned it, directly or through other sessions; remove the pin before forgetting it`,
           { session: id },
         );
       }

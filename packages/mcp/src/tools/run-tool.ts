@@ -345,7 +345,7 @@ function buildTopLevelParams(
 }
 
 const SESSION_PINNED_REFUSAL =
-  "session_pinned: the session is pinned, or is a sub-session of a pinned session and the call comes from inside neither its parent nor a session that spawned it. Before forgetting it, call atc_session_update to unpin the one that holds the pin, or to detach the sub-session with parent null, which is refused for one that shares its parent's host.";
+  "session_pinned: the session is pinned, or is a sub-session of a pinned session and the call comes from inside neither its parent nor a session that spawned it, directly or through sessions it spawned. Through atc_session_update, unpin a session with a pin of its own; for a pin its parent holds, unpin the parent, or detach the sub-session with parent null, which is refused for one that shares its parent's host.";
 
 const SESSION_LIVE_REFUSAL =
   'session_live: the session is live. Pass stop: true to stop and forget it.';

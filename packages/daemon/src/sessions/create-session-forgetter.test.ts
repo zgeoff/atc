@@ -537,7 +537,7 @@ test('it refuses a sub-session of a pinned session that another caller asks to f
     null,
   );
 
-  await expect(forgotten).rejects.toThrowWithMessage(AtcError, /is pinned/u);
+  await expect(forgotten).rejects.toMatchObject({ code: 'session_pinned' });
 });
 
 test('it refuses a live session when the caller asks it to', async () => {
