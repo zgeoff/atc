@@ -127,7 +127,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
         isPrompting: findRestartConsent() !== null,
       }),
     sendSessionReply: (key, bytes) => {
-      ignoreRejection(sendInput(key, bytes), 'sendInput shows a failure as a notice');
+      ignoreRejection(daemonSends.sendInput(key, bytes), 'sendInput shows a failure as a notice');
     },
     onStatusReports: () => {
       scheduleStatus();
@@ -198,7 +198,6 @@ export async function runTUI(host: TUIHost): Promise<void> {
 
   const reportFailure = daemonSends.reportFailure;
   const sendQuiet = daemonSends.sendQuiet;
-  const sendInput = daemonSends.sendInput;
 
   const attachment = createAttachment({
     links: {
@@ -251,6 +250,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     readSize: () => ({ cols: cols(), rows: ptyRows() }),
     sendRequest,
     attach,
+    findFocusedKey,
     showHomeNotice: notices.showHome,
   });
 
@@ -526,7 +526,7 @@ export async function runTUI(host: TUIHost): Promise<void> {
     isLeaderKey,
     showBase,
     attach,
-    sendInput,
+    sendInput: daemonSends.sendInput,
     restoreFleet,
     paste: { isOpen: false },
     restartDaemonOnce,
