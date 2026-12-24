@@ -1280,13 +1280,13 @@ test('it keeps the state an adopt left when a canceled handoff turn then fails t
   expect({
     adopted: await adopted,
     mode: session.mode,
-    message: session.lastMsg,
+    failedMessage: session.lastMsg.includes('eject failed'),
     ended: ctx.readEnded(),
     started: ctx.readStarted(),
   }).toStrictEqual({
     adopted: 'ok',
     mode: 'pty',
-    message: expect.not.stringContaining('eject failed'),
+    failedMessage: false,
     ended: [],
     started: [],
   });
