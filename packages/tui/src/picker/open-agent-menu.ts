@@ -1,3 +1,4 @@
+import { buildAgentList } from './collect-list-items';
 import type { AgentList } from './create-picker-actors';
 import { openList, renderFlow } from './open-list';
 import type { AgentPick, PickerFlow } from './picker-flow';
@@ -25,7 +26,7 @@ export function applyAgentList(flow: PickerFlow, list: AgentList | null, failure
     ctx.picks.findIndex((pick) => pick.agent === deps.getLastUsedAgent(ctx.daemon)),
   );
 
-  ctx.agent = ctx.picks[ctx.selected]?.agent ?? deps.getLastUsedAgent(ctx.daemon);
+  ctx.agent = buildAgentList(ctx).picked?.value.agent ?? deps.getLastUsedAgent(ctx.daemon);
 
   if (failure !== null) {
     flow.effects.push({ kind: 'log', line: `agent list failed: ${failure}` });
@@ -41,9 +42,11 @@ export function applyAgentList(flow: PickerFlow, list: AgentList | null, failure
 }
 
 export function applyAgentSubmit(flow: PickerFlow) {
-  const pick = flow.ctx.picks[flow.ctx.selected];
+  const pick = buildAgentList(flow.ctx).picked?.value;
 
   if (pick === undefined) {
+    renderFlow(flow);
+
     return;
   }
 

@@ -1,5 +1,5 @@
+import { fitText } from '../terminal/fit-text';
 import { measureWidth } from '../terminal/measure-width';
-import { fitText } from './fit-text';
 
 // The text broken at spaces into lines of at most `width` terminal columns. A word wider than
 // `width` is cut with `…`.

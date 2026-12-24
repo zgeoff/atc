@@ -2,26 +2,6 @@ import { basename } from 'node:path';
 import { formatHomePath } from '@atc/core';
 import { resolveHomeDir } from '@atcx/contract/light';
 
-export function pickMatches(items: readonly string[], filter: string): string[] {
-  if (filter === '') {
-    return [...items];
-  }
-
-  const scored: { item: string; score: number }[] = [];
-
-  for (const item of items) {
-    const baseScore = findFuzzyScore(basename(item), filter);
-    const pathScore = findFuzzyScore(item, filter);
-    const score = baseScore === null ? pathScore : baseScore + 100;
-
-    if (score !== null) {
-      scored.push({ item, score });
-    }
-  }
-
-  return scored.toSorted((left, right) => right.score - left.score).map((x) => x.item);
-}
-
 export function formatDir(directory: string): string {
   return formatHomePath(directory, resolveHomeDir());
 }

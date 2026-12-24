@@ -1,0 +1,65 @@
+import { expect, test } from 'bun:test';
+import { parseConfig } from '@atc/config';
+import { buildStubHarnessPlugins } from '@atc/config/test-utils/build-stub-harness-plugins';
+import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
+import { resolveHomeDir } from '@atcx/contract/light';
+import { buildPickerContext } from './build-picker-context';
+import { buildPickerView } from './build-picker-view';
+
+function setupTest() {
+  const deps = {
+    primaryDaemon: null,
+    upDaemons: () => [null],
+    sendRequest: () => Promise.resolve({}),
+    ptyRows: () => 24,
+    isLeaderKey: () => false,
+    getLastUsedAgent: () => 'claude' as const,
+    scheduleStatus: () => {},
+    showBase: () => {},
+    attach: () => Promise.resolve(),
+    write: () => {},
+    cwd: resolveHomeDir(),
+    home: resolveHomeDir(),
+    readConfig: () => parseConfig(buildStubHarnessPlugins(), {}),
+    keymap: 'standard' as const,
+    onDropAnswer: () => {},
+    clock: buildStubClock(1_000_000_000),
+  };
+
+  return { deps };
+}
+
+test('#buildPickerView highlights the last workspace row for a selection past the end', () => {
+  const ctx = setupTest();
+
+  const view = buildPickerView(
+    {
+      ...buildPickerContext(false, 'claude', null),
+      step: 'list',
+      alternateURL: 'git@example.com:orchard.git',
+      selected: 4,
+    },
+    ctx.deps,
+  );
+
+  expect(view.selected).toBe(0);
+});
+
+test('#buildPickerView shows an agent id only when it differs from the label in more than case', () => {
+  const ctx = setupTest();
+
+  const view = buildPickerView(
+    {
+      ...buildPickerContext(false, 'claude', null),
+      step: 'agent',
+      agentStepWait: null,
+      picks: [
+        { agent: 'claude', label: 'Claude' },
+        { agent: 'orchard', label: 'Fruit Gateway' },
+      ],
+    },
+    ctx.deps,
+  );
+
+  expect(view.details).toStrictEqual(new Map([[1, 'orchard']]));
+});

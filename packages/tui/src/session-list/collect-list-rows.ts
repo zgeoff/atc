@@ -5,7 +5,7 @@ import type { MirrorSession } from '../fleet/to-mirror-session';
 import { pickDistinctLabels } from '../places/pick-distinct-labels';
 import { pickPlaceLabels } from '../places/pick-place-labels';
 import { toDaemonLabel } from '../places/to-session-place';
-import { findFuzzyScore, formatDir } from '../terminal/pick-matches';
+import { findFuzzyScore, formatDir } from '../terminal/find-fuzzy-score';
 import type { Grouping, ListRow } from './types';
 
 export interface ListRowOptions {

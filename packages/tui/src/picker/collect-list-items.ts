@@ -1,9 +1,12 @@
 import { isPathInput } from '@atc/core';
 import type { GitRef, SourceEntry } from '@atcx/contract';
 import { match } from 'ts-pattern';
+import type { DaemonName } from '../fleet/session-key';
 import type { TargetPick } from '../overlay/collect-target-picks';
-import { pickMatches } from '../terminal/pick-matches';
+import { buildFilteredList } from './build-filtered-list';
+import type { FilterRow, FilteredList } from './build-filtered-list';
 import type {
+  AgentPick,
   ItemMark,
   ListedCandidate,
   PickerContext,
@@ -30,29 +33,100 @@ export function isGitFlow(ctx: PickerContext): boolean {
   return findSource(ctx)?.kind === 'git';
 }
 
+export function buildDaemonList(ctx: PickerContext): FilteredList<DaemonName> {
+  return buildFilteredList({
+    rows: ctx.daemons.map((daemon) => {
+      const name = daemon ?? 'local';
+
+      return { value: daemon, shown: name, matchTexts: [name] };
+    }),
+    filter: ctx.input.value,
+    selected: ctx.selected,
+  });
+}
+
+export function buildAgentList(ctx: PickerContext): FilteredList<AgentPick> {
+  return buildFilteredList({
+    rows: ctx.picks.map((pick) => ({
+      value: pick,
+      shown: pick.label,
+      matchTexts: [pick.label, pick.agent],
+    })),
+    filter: ctx.input.value,
+    selected: ctx.selected,
+  });
+}
+
+export function buildTargetList(ctx: PickerContext): FilteredList<TargetPick> {
+  return buildFilteredList({
+    rows: ctx.targets.map((target) => ({
+      value: target,
+      shown: formatTargetPick(target),
+      matchTexts: [target.id],
+    })),
+    filter: ctx.input.value,
+    selected: ctx.selected,
+  });
+}
+
+export function buildRefList(ctx: PickerContext): FilteredList<GitRef> {
+  const refs = ctx.repo?.refs ?? [];
+  const head = ctx.repo?.head ?? null;
+
+  const ordered = [
+    ...refs.filter((ref) => ref.kind === 'branch' && ref.name === head),
+    ...refs.filter((ref) => !(ref.kind === 'branch' && ref.name === head)),
+  ];
+
+  return buildFilteredList({
+    rows: ordered.map((ref) => ({
+      value: ref,
+      shown: formatRef(ref, head),
+      matchTexts: [ref.name],
+    })),
+    filter: ctx.input.value,
+    selected: ctx.selected,
+  });
+}
+
+// A typed path is what the daemon completes, so its rows are not filtered again here.
+export function buildWorkspaceList(ctx: PickerContext): FilteredList<ListItem> {
+  const matchedByDaemon = ctx.alternateURL !== null || isPathInput(ctx.input.value);
+
+  return buildFilteredList({
+    rows: collectWorkspaceRows(ctx),
+    filter: matchedByDaemon ? '' : ctx.input.value,
+    selected: ctx.selected,
+  });
+}
+
 export function collectListItems(ctx: PickerContext): ListItem[] {
+  return buildWorkspaceList(ctx).rows.map((row) => row.value);
+}
+
+function collectWorkspaceRows(ctx: PickerContext): FilterRow<ListItem>[] {
   if (ctx.alternateURL !== null) {
     return [
-      {
+      buildFilterRow({
         kind: 'alternate',
         sourceID: null,
         shown: `try ${ctx.alternateURL} instead`,
         url: ctx.alternateURL,
-      },
+      }),
     ];
   }
 
   if (isPathInput(ctx.input.value)) {
-    return collectCompletionItems(ctx);
+    return collectCompletionItems(ctx).map((item) => buildFilterRow(item));
   }
 
-  const filter = ctx.input.value.trim();
-
-  if (filter === '') {
+  if (ctx.input.value.trim() === '') {
     return ctx.sources.flatMap((source) => {
       const listing = ctx.listings.get(source.id);
 
-      return listing === undefined ? [] : collectGroupItems(source, listing);
+      return listing === undefined
+        ? []
+        : collectGroupItems(source, listing).map((item) => buildFilterRow(item));
     });
   }
 
@@ -68,26 +142,49 @@ export function collectListItems(ctx: PickerContext): ListItem[] {
     }
   }
 
-  return pickMatches([...byLabel.keys()], filter).flatMap((label) => {
-    const item = byLabel.get(label);
+  return [...byLabel].map(([label, item]) => buildFilterRow(item, label));
+}
 
-    return item === undefined ? [] : [item];
-  });
+function buildFilterRow(item: ListItem, label = item.shown): FilterRow<ListItem> {
+  return { value: item, shown: item.shown, matchTexts: [label] };
+}
+
+function formatTargetPick(pick: TargetPick): string {
+  const notes = [
+    pick.provider,
+    ...(pick.isDefault ? ['default'] : []),
+    ...(pick.available ? [] : ['unavailable']),
+    ...(pick.available && !pick.takesWorkspace ? ['no workspace'] : []),
+  ];
+
+  return `${pick.id}  ${notes.join(' · ')}`;
+}
+
+function formatRef(ref: GitRef, head: string | null): string {
+  const notes = [
+    ...(ref.kind === 'tag' ? ['tag'] : []),
+    ...(ref.kind === 'branch' && ref.name === head ? ['default'] : []),
+    ref.sha.slice(0, 7),
+  ];
+
+  return `${ref.name}  ${notes.join(' · ')}`;
 }
 
 // While the daemon completes a path, the list held from before the change stays on screen, with
 // no row highlighted, since enter and tab act only on rows that answer the typed text.
 export function collectShownList(
   ctx: PickerContext,
-  items: readonly ListItem[],
+  list: FilteredList<ListItem>,
 ): ShownList & { readonly highlighted: boolean } {
+  const items = list.rows.map((row) => row.value);
+
   if (items.length === 0 && ctx.completion !== null && isPathInput(ctx.input.value)) {
     return { ...ctx.held, highlighted: false };
   }
 
   return {
     rows: items.map((item) => item.shown),
-    selected: items.length === 0 ? -1 : ctx.selected,
+    selected: list.selected,
     highlighted: true,
   };
 }
@@ -202,27 +299,13 @@ export function pickListingTarget(targets: readonly TargetPick[]): TargetPick | 
   );
 }
 
-export function collectRefItems(ctx: PickerContext): GitRef[] {
-  const refs = ctx.repo?.refs ?? [];
-  const head = ctx.repo?.head ?? null;
-
-  const ordered = [
-    ...refs.filter((ref) => ref.kind === 'branch' && ref.name === head),
-    ...refs.filter((ref) => !(ref.kind === 'branch' && ref.name === head)),
-  ];
-
-  const names = pickMatches([...new Set(ordered.map((ref) => ref.name))], ctx.input.value.trim());
-
-  return names.flatMap((name) => ordered.filter((ref) => ref.name === name));
-}
-
 export function getSelectedIndex(ctx: PickerContext): number {
   return match(ctx.step)
-    .with('daemon', () => Math.min(ctx.selected, ctx.daemons.length - 1))
-    .with('agent', () => Math.min(ctx.selected, ctx.picks.length - 1))
-    .with('target', () => Math.min(ctx.selected, ctx.targets.length - 1))
-    .with('list', () => clampToItems(ctx.selected, collectListItems(ctx).length))
-    .with('ref', () => clampToItems(ctx.selected, collectRefItems(ctx).length))
+    .with('daemon', () => buildDaemonList(ctx).selected)
+    .with('agent', () => buildAgentList(ctx).selected)
+    .with('target', () => buildTargetList(ctx).selected)
+    .with('list', () => buildWorkspaceList(ctx).selected)
+    .with('ref', () => buildRefList(ctx).selected)
     .with('confirm', 'name', 'prompt', 'spawned', () => ctx.selected)
     .exhaustive();
 }
@@ -251,8 +334,4 @@ export function buildDestination(ctx: PickerContext): string {
   return ctx.destinationAttempt === 1
     ? ctx.destination
     : `${ctx.destination}-${ctx.destinationAttempt}`;
-}
-
-function clampToItems(selected: number, items: number): number {
-  return Math.min(selected, Math.max(0, items - 1));
 }

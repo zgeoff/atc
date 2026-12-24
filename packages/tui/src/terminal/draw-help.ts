@@ -1,7 +1,7 @@
 import { cols } from './cols';
 import { boxBottom, boxDivider, boxRow, boxTop, dimRow, drawBox } from './draw-box';
+import { fitText } from './fit-text';
 import { measureWidth } from './measure-width';
-import { truncate } from './truncate';
 import type { Row } from './types';
 
 export function drawHelp(write: (chunk: string) => void) {
@@ -30,7 +30,7 @@ export function drawHelp(write: (chunk: string) => void) {
 
   for (const line of lines) {
     // One row per key keeps the box on a short screen; a narrow one cuts each line with `…`.
-    const fitted = truncate(line, width - 4);
+    const fitted = fitText(line, width - 4);
 
     rowsList.push(boxRow(width, fitted, measureWidth(fitted)));
   }
