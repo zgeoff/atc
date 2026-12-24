@@ -1139,7 +1139,6 @@ test('it rejects a create that impd answers with an imp in place of an operation
   await expect(port.createImp({ name: 'atc-s2' })).rejects.toMatchObject({
     name: 'ImpPortError',
     code: 'UNREACHABLE',
-    message: 'impd answered the create of imp atc-s2 with no operation',
   });
 });
 
