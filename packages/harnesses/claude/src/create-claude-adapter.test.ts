@@ -99,6 +99,58 @@ test('it runs a headless turn through the configured claude binary under the aut
   });
 });
 
+test("it runs a headless turn with every tool the entry's --disallowedTools denies, as its terminal runs", () => {
+  const ctx = setupTest();
+
+  const config = parseConfig([CLAUDE_PLUGIN], {
+    agents: { claude: { args: ['--disallowedTools', 'Bash', 'WebFetch(domain:example.com)'] } },
+  });
+
+  const adapter = createClaudeAdapter(
+    getAgentEntry(config, 'claude'),
+    config,
+    buildMockHostServices(),
+    {
+      bridgeTarget: join(ctx.directory, 'atc-bridge'),
+      stateDir: join(ctx.directory, 'state'),
+      homeDir: join(ctx.directory, 'home'),
+    },
+  );
+
+  const plan = adapter.headless?.planTurn({
+    cwd: '/tmp',
+    directory: '/state/sessions/s1',
+    prompt: 'go',
+    resume: toAgentSessionID('c-1'),
+  });
+
+  expect(plan).toStrictEqual({
+    bin: 'claude',
+    args: [
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--resume',
+      'c-1',
+      '--permission-mode',
+      'auto',
+      '--disallowedTools',
+      'Bash',
+      'WebFetch(domain:example.com)',
+      '--settings',
+      join(ctx.directory, 'state', 'hook-settings-claude.json'),
+      '--tools',
+      'default',
+      '--plugin-dir',
+      join(ctx.directory, 'atc-bridge'),
+    ],
+    env: {},
+    stdin: 'go',
+    files: {},
+  });
+});
+
 test("it runs a headless turn with the entry's --tools when the spawn sets no tools", () => {
   const ctx = setupTest();
 

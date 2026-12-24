@@ -17,6 +17,9 @@ export interface ClaudeTurnTarget {
   // The entry's own tool inventory, which a spawn's tools replace.
   readonly tools?: readonly string[] | undefined;
 
+  // The tool rules the entry's own args deny, which a turn keeps as its terminal does.
+  readonly disallowedTools?: readonly string[];
+
   // The model and effort the entry's own args set, which a session's values replace.
   readonly model?: string | null;
   readonly effort?: string | null;
@@ -39,6 +42,7 @@ export function planClaudeTurn(request: TurnRequest, target: ClaudeTurnTarget): 
   const model = request.model ?? target.model ?? null;
   const effort = request.effort ?? target.effort ?? null;
   const skills = request.skills ?? [];
+  const disallowedTools = target.disallowedTools ?? [];
 
   // Claude has no flag that loads a skill folder, so the session's skills reach it as one plugin
   // folder of their own.
@@ -50,8 +54,8 @@ export function planClaudeTurn(request: TurnRequest, target: ClaudeTurnTarget): 
     ]),
   ];
 
-  // --mcp-config, --plugin-dir and --tools take every value up to the next flag, so each value
-  // list ends at a flag, and the prompt goes on stdin.
+  // --mcp-config, --plugin-dir, --tools and --disallowedTools take every value up to the next flag,
+  // so each value list ends at a flag, and the prompt goes on stdin.
   return {
     bin: target.claudeBin,
     args: [
@@ -67,6 +71,7 @@ export function planClaudeTurn(request: TurnRequest, target: ClaudeTurnTarget): 
       ...(effort === null ? [] : ['--effort', effort]),
       ...(PERMISSION_MODES.has(permissionMode) ? ['--permission-mode', permissionMode] : []),
       ...(target.mcpConfig === undefined ? [] : ['--mcp-config', target.mcpConfig]),
+      ...(disallowedTools.length === 0 ? [] : ['--disallowedTools', ...disallowedTools]),
       '--settings',
       target.settings,
       '--tools',
