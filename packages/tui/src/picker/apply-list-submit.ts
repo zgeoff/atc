@@ -1,14 +1,15 @@
 import { isPathInput } from '@atc/core';
 import { match } from 'ts-pattern';
 import { buildTextField, replaceTextField } from '../terminal/key';
+import type { TextField } from '../terminal/text-field';
 import { openAgentStep } from './apply-daemon-submit';
+import { applyItemMark } from './apply-item-mark';
 import { buildClientCwdParam, buildPathTargetParam } from './build-target-param';
 import {
   buildItemMark,
-  collectListItems,
+  buildWorkspaceList,
   collectShownList,
   findTabDirectory,
-  getListItemIndex,
   isTypedFolder,
 } from './collect-list-items';
 import type { CompletionOutcome, ListingOutcome, RequestOutcome } from './create-picker-actors';
@@ -39,7 +40,7 @@ import type {
 export function applyListSubmit(flow: PickerFlow) {
   const ctx = flow.ctx;
   const typed = ctx.input.value.trim();
-  const item = collectListItems(ctx)[ctx.selected];
+  const item = buildWorkspaceList(ctx).picked?.value;
 
   ctx.listMark = { input: ctx.input.value, ...buildItemMark(item) };
 
@@ -51,7 +52,7 @@ export function applyListSubmit(flow: PickerFlow) {
 
   const candidate = item?.kind === 'row' ? item.candidate : null;
 
-  if (typed === '' || (isPathInput(typed) && candidate !== null)) {
+  if (typed === '' || (candidate !== null && (ctx.highlightMoved || isPathInput(typed)))) {
     applyCandidate(flow, candidate);
 
     return;
@@ -83,7 +84,10 @@ export function applyListSubmit(flow: PickerFlow) {
 function applyCandidate(flow: PickerFlow, candidate: ListedCandidate | null) {
   const ctx = flow.ctx;
 
+  // Text can arrive in one read with enter, so a submit that takes no row still draws it.
   if (candidate === null) {
+    renderFlow(flow);
+
     return;
   }
 
@@ -131,16 +135,25 @@ export function applyListCancel(flow: PickerFlow) {
   openAgentStep(flow);
 }
 
+// Takes a changed field as the workspace text, typed there or while the agent list loaded.
+export function applyListText(flow: PickerFlow, field: TextField) {
+  const ctx = flow.ctx;
+
+  const held = isPathInput(field.value)
+    ? collectShownList(ctx, buildWorkspaceList(ctx))
+    : { rows: [], selected: -1 };
+
+  ctx.input = field;
+
+  applyListInput(flow, field.value, held, 'after-pause');
+}
+
 // It takes the list on screen before the text changed, to hold it while the daemon completes.
-export function applyListInput(
-  flow: PickerFlow,
-  value: string,
-  held: ShownList,
-  when: CompletionWhen,
-) {
+function applyListInput(flow: PickerFlow, value: string, held: ShownList, when: CompletionWhen) {
   const ctx = flow.ctx;
 
   ctx.alternateURL = null;
+  ctx.highlightMoved = false;
   ctx.selected = 0;
 
   if (isPathInput(value)) {
@@ -184,8 +197,9 @@ function scheduleCompletion(
 // row that is no directory, and the typed folder itself, leave the field as it is.
 export function applyListTab(flow: PickerFlow): boolean {
   const ctx = flow.ctx;
-  const items = collectListItems(ctx);
-  const directory = findTabDirectory(ctx.selected, items);
+  const list = buildWorkspaceList(ctx);
+  const items = list.rows.map((row) => row.value);
+  const directory = findTabDirectory(list.selected, items);
 
   if (directory === null) {
     flow.effects.push({ kind: 'log', line: 'ignored tab on a row that is not a directory' });
@@ -193,7 +207,7 @@ export function applyListTab(flow: PickerFlow): boolean {
     return false;
   }
 
-  if (isTypedFolder(ctx.input.value, ctx.selected)) {
+  if (isTypedFolder(ctx.input.value, list.selected)) {
     flow.effects.push({ kind: 'log', line: 'ignored tab on the folder that is typed' });
 
     return false;
@@ -206,7 +220,7 @@ export function applyListTab(flow: PickerFlow): boolean {
     return false;
   }
 
-  const held = collectShownList(ctx, items);
+  const held = collectShownList(ctx, list);
 
   ctx.input = replaceTextField(ctx.input, value);
 
@@ -226,7 +240,7 @@ export function applyListing(flow: PickerFlow, outcome: ListingOutcome) {
     return;
   }
 
-  const chosen = buildItemMark(collectListItems(ctx)[ctx.selected]);
+  const chosen = buildItemMark(buildWorkspaceList(ctx).picked?.value);
 
   replaceListing(ctx, request.sourceID, buildAnsweredListing(flow, outcome, listing));
 
@@ -236,8 +250,7 @@ export function applyListing(flow: PickerFlow, outcome: ListingOutcome) {
     return;
   }
 
-  ctx.selected = getListItemIndex(collectListItems(ctx), chosen);
-
+  applyItemMark(ctx, chosen);
   renderFlow(flow, true);
 }
 
@@ -371,6 +384,7 @@ export function applyAccessProbe(
   if (outcome.result === null) {
     ctx.step = 'list';
     ctx.alternateURL = findAlternateURL(outcome.error);
+    ctx.highlightMoved = false;
     ctx.selected = 0;
     ctx.refusal = `${formatPickerError(outcome.error)} · esc back`;
     ctx.input = buildTextField(label);

@@ -6,6 +6,7 @@ import { KEYS } from '@atc/core/test-utils/keys';
 import { buildHookSettingsPath } from '@atc/harness-claude';
 import { createDaemonClient } from '@atc/protocol/client';
 import { createMigratedStateDB } from '@atc/store/test-utils/create-migrated-state-db';
+import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { $ } from 'bun';
 import { openAgentStep } from '../src/test-utils/open-agent-step';
@@ -36,6 +37,48 @@ test('it leaves an agent with no installed binary out of the picker', async () =
   expect(menu).toInclude('Grok');
   expect(menu).not.toInclude('Codex');
 }, 15_000);
+
+test('it spawns the agent that typing filters the agent step to', async () => {
+  const ctx = setupTest();
+
+  ctx.boot();
+
+  await ctx.waitFor('n  new');
+
+  await openAgentStep(ctx);
+
+  ctx.write('grok');
+
+  await ctx.waitFor('> grok');
+  await ctx.waitForGone('Claude');
+
+  ctx.write(KEYS.enter);
+
+  await ctx.waitFor('spawn: workspace');
+
+  ctx.write(KEYS.enter);
+
+  await ctx.waitFor('spawn: name');
+
+  ctx.write(`filtered${KEYS.enter}`);
+
+  await ctx.waitFor('spawn: initial prompt');
+
+  ctx.reset();
+  ctx.write(KEYS.enter);
+
+  await ctx.waitFor('FAKE_GROK_UP');
+
+  const store = await openTestStateStore(ctx.paths.dbFile);
+
+  registerTestCleanup(() => store.stop());
+
+  await waitFor(async () => {
+    const fleet = await store.loadFleet();
+
+    expect(fleet).toStrictEqual([expect.objectContaining({ name: 'filtered', agent: 'grok' })]);
+  });
+});
 
 test('it shows a refused spawn in the picker and keeps the entered prompt', async () => {
   const ctx = setupTest();
@@ -114,21 +157,14 @@ test('it spawns on the target chosen in the target step, keeping the choice acro
   expect(menu).toInclude('\u001B[90mfar  nowhere · unavailable');
 
   ctx.reset();
-  ctx.write(KEYS.down);
+  ctx.write('alt');
 
+  await ctx.waitForGone('far  nowhere');
   await ctx.waitFor('\u001B[7malt  local-pty');
-
-  const mark = ctx.countClientLogLines();
-
-  ctx.write('x');
-
-  await ctx.waitForClientLog('ignored text on the target step', mark);
 
   ctx.write(KEYS.enter);
 
   await ctx.waitFor('spawn: name');
-
-  expect(ctx.read()).not.toInclude('> x');
 
   ctx.reset();
   ctx.write(KEYS.esc);

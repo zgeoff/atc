@@ -12,7 +12,7 @@ the secret.
    `codex -c 'cli_auth_credentials_store="file"' login` to save the sign-in in `~/.codex/auth.json`
    (or `auth.json` under your `CODEX_HOME`).
 2. Add the refresh token from the file to impd as the `oauth` secret `codex-chatgpt`. Use the
-   `impz secret add` command in the
+   `impz secrets add` command in the
    [impz Codex example](https://github.com/zgeoff/impz/blob/main/docs/guides/connectors.md#oauth-secrets)
    with the secret name `codex-chatgpt` and the client ID `app_EMoamEEZ73f0CkXaXp7hrann`. Wait until
    impd shows the secret as `ready`. If you use Codex locally, sign in again then.

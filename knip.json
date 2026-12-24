@@ -18,7 +18,7 @@
         "scripts/smoke/print-suite-rule.ts",
         "scripts/test-utils/run-local-daemon.ts",
         "scripts/test-utils/run-docker-daemon.ts",
-        "scripts/verify/run-headless-stand-in.ts"
+        "scripts/test-utils/run-headless-stand-in.ts"
       ],
       "project": ["scripts/**/*.ts", "scripts/**/*.tsx"]
     },

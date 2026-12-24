@@ -8,6 +8,10 @@ Install the matching CLI where you run Claude Code, Codex or Grok.
 
 ## Spawning a session
 
+Type to filter any list in the picker, such as the list of agents. On the ref step, `Enter` takes a
+full commit ID as typed and refuses an abbreviated one. When you highlight a branch or tag with
+exactly that name, `Enter` takes the branch or tag.
+
 1. Press `n` on the home screen or in the session list to start a terminal session. Choose a daemon
    or terminal agent if prompted. If your terminal agent is missing, check its installation and the
    daemon's [agent](./configuration/agents.md) and [target](./configuration/targets.md) settings.
@@ -15,7 +19,10 @@ Install the matching CLI where you run Claude Code, Codex or Grok.
    where to run the session if the picker asks for a target. For a repository, pick the ref and
    confirm where to create the workspace. When you can't find a repository in the list, type its Git
    URL. For a repository on the daemon host, use a `file://` URL and enable the `file` transport.
-   See [Sources and workspaces](./configuration/workspaces.md#sources).
+   See [Sources and workspaces](./configuration/workspaces.md#sources). When a Git source can read
+   the text you typed, press `Enter` to open it as a repository. To take a row from the filtered
+   list instead, press an arrow key to choose the row, then press `Enter`. Do this even when the row
+   you want is already highlighted.
 3. Enter a name and an optional first prompt. When the session starts, atc attaches you to its
    terminal. If you see warnings first, read them and press `Enter` to attach.
 

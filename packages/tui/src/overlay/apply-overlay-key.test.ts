@@ -378,6 +378,21 @@ test('it goes home with i', () => {
   expect(ctx.service.getSnapshot().value.mode).toBe('home');
 });
 
+test.each([
+  ['opens the eject picker', 'can eject', true, 'picker-eject'],
+  ['stays in the list', 'cannot eject', false, 'overlay'],
+] as const)('it %s with H on a live session that %s', (_outcome, _case, canEject, mode) => {
+  const ctx = setupTest();
+
+  ctx.mirror.upsert(
+    buildMockMirrorSession({ daemon: null, id: 's-1', mode: 'pty', alive: true, canEject }),
+  );
+
+  ctx.press('H');
+
+  expect(ctx.service.getSnapshot().value.mode).toBe(mode);
+});
+
 test('it closes the list on the leader key, and drops a question that was open', () => {
   const ctx = setupTest();
 

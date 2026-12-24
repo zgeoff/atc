@@ -33,7 +33,7 @@ export interface StubImpFleet {
   readonly countHeldDestroys: () => number;
 
   readonly stopDestroyHold: () => void;
-  readonly setDestroyFailure: (code: ImpdBareRefusalCode<'imps.destroy'> | null) => void;
+  readonly setDestroyFailure: (code: ImpdBareRefusalCode<'imps.remove'> | null) => void;
 
   readonly findState: (name: string) => ImpState | null;
 
@@ -71,7 +71,7 @@ export function createStubImpFleet(deps: StubImpFleetOptions): StubImpFleet {
   const now = deps.now;
   let destroyHold: PromiseWithResolvers<void> | null = null;
   let heldDestroys = 0;
-  let destroyFailure: ImpdBareRefusalCode<'imps.destroy'> | null = null;
+  let destroyFailure: ImpdBareRefusalCode<'imps.remove'> | null = null;
   const calls = deps.calls;
   const createSpecs = deps.createSpecs;
 
@@ -93,7 +93,7 @@ export function createStubImpFleet(deps: StubImpFleetOptions): StubImpFleet {
     const imp = imps.get(name);
 
     if (imp === undefined) {
-      return Promise.reject(buildNotFound('imps.destroy', name));
+      return Promise.reject(buildNotFound('imps.remove', name));
     }
 
     for (const subprocess of imp.sessions.values()) {
@@ -255,7 +255,7 @@ export function createStubImpFleet(deps: StubImpFleetOptions): StubImpFleet {
     },
 
     destroyImp: (name) => {
-      calls.push(`imps.destroy ${name}`);
+      calls.push(`imps.remove ${name}`);
 
       return destroyHold === null ? applyDestroy(name) : waitForDestroy(name);
     },

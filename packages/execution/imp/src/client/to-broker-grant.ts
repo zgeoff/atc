@@ -1,7 +1,7 @@
 import type { BrokerGrant, BrokerGrantScope } from '@atc/plugin-api';
 import type { ImpdOutput } from '../impd/impd-procedure';
 
-type ImpdGrant = ImpdOutput<'grants.details'>[number];
+type ImpdGrant = ImpdOutput<'grants.list'>[number];
 
 export function toBrokerGrant(grant: Pick<ImpdGrant, 'secret' | 'scope' | 'filter'>): BrokerGrant {
   const filter = grant.filter;

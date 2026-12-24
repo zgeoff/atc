@@ -1,10 +1,11 @@
 # Runs on each merge to main, each day and on dispatch: pick-tests chooses the slow tests, the
 # shared checks run beside it, and the binaries job builds the 4 binaries and the npm tarballs
-# that ship, then smoke-tests each binary on its own platform. On a push, the release jobs run
-# last, after every test job passed or was skipped, and ship what this run built.
+# that ship, then smoke-tests each binary on its own platform. The other slow tests run atc from
+# source. On a push, the release jobs run last, after every test job passed or was skipped, and
+# ship what this run built.
 #
-# An agent can run this workflow on its own branch before the merge, to get the binaries'
-# result on its pull request: `gh workflow run main.yml --ref <branch> -f tests=binaries`.
+# An agent can run a slow test on its own branch before the merge, to get the result on its pull
+# request: `gh workflow run main.yml --ref <branch> -f tests=<job>`.
 # The run never counts as a passed commit, and its release jobs never run.
 name: Main # repo sync and audit-fix find the workflow by this name
 
@@ -49,6 +50,88 @@ jobs:
     if: ${{ fromJSON(needs.pick-tests.outputs.runs)['binaries'] }}
     uses: ./.github/workflows/binaries.yml
 
+  # The end-to-end suites that run atc from source: the terminal client against a real daemon, with a
+  # stand-in agent. The binaries job runs the other end-to-end suites, against the compiled binaries.
+  test-e2e:
+    needs: [pick-tests, checks]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-e2e'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LEFTHOOK: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: E2E tests
+        run: bun run --silent ci:test-e2e
+
+  # A real install, type check and test run of a plugin workspace, and of a contract tarball.
+  test-toolchain:
+    needs: [pick-tests, checks]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-toolchain'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LEFTHOOK: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      # the oldest Node that @atcx/client supports, as node-version in .github/ci.yml says
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Toolchain tests
+        run: bun run --silent ci:test-toolchain
+
+  # The frames of the README's recording, in the Chrome that the ubuntu-latest image holds.
+  test-browser:
+    needs: [pick-tests, checks]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-browser'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LEFTHOOK: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Browser tests
+        run: bun run --silent ci:test-browser
+
   # A release takes two runs of the release job, through the shared release-please job in
   # zgeoff/tools:
   # - after a releasable commit lands on main, release-please opens or updates the release PR
@@ -64,7 +147,7 @@ jobs:
   # current. A tag can name an older commit than the one this run tested, when merges land
   # together; the tarballs are those of the tested commit, and that run attaches no binaries.
   release:
-    needs: [pick-tests, checks, binaries]
+    needs: [pick-tests, checks, binaries, test-e2e, test-toolchain, test-browser]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
       !contains(needs.*.result, 'cancelled') }}

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
-import { TEST_TOKEN } from '@impz/testing';
+import { TEST_TOKEN, createReadyImp } from '@impz/testing';
 import type { TestImpdOptions } from '@impz/testing';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -732,7 +732,7 @@ test('it reads an identity without a grantable list as one that grants nothing',
 test('it lists each secret with its kind, rules, and imps', async () => {
   const ctx = await setupTest();
 
-  await ctx.impd.client.imps.create({ name: 'atc-s1', image: 'ubuntu' });
+  await createReadyImp(ctx.impd.client, { name: 'atc-s1', image: 'ubuntu' });
 
   await ctx.impd.client.secrets.add({
     kind: 'static',
@@ -817,7 +817,7 @@ test('it lists an oauth secret with its sign-in status and ID token claims', asy
 test('it lists the secrets granted to the named imp', async () => {
   const ctx = await setupTest();
 
-  await ctx.impd.client.imps.create({ name: 'atc-s1', image: 'ubuntu' });
+  await createReadyImp(ctx.impd.client, { name: 'atc-s1', image: 'ubuntu' });
 
   await ctx.impd.client.secrets.add({
     kind: 'static',
@@ -839,13 +839,13 @@ test('it lists the secrets granted to the named imp', async () => {
     ctx.impd.calls
       .slice(arranged)
       .map((call) => ({ procedure: call.procedure, input: call.input })),
-  ).toStrictEqual([{ procedure: 'grants/list', input: { name: 'atc-s1' } }]);
+  ).toStrictEqual([{ procedure: 'grants/listNames', input: { name: 'atc-s1' } }]);
 });
 
 test('it grants a secret to the named imp', async () => {
   const ctx = await setupTest();
 
-  await ctx.impd.client.imps.create({ name: 'atc-s1', image: 'ubuntu' });
+  await createReadyImp(ctx.impd.client, { name: 'atc-s1', image: 'ubuntu' });
 
   await ctx.impd.client.secrets.add({
     kind: 'static',
@@ -865,7 +865,7 @@ test('it grants a secret to the named imp', async () => {
       .map((call) => ({ procedure: call.procedure, input: call.input })),
   ).toStrictEqual([{ procedure: 'grants/add', input: { name: 'atc-s1', secret: 'glm' } }]);
 
-  const granted = await ctx.impd.client.grants.list({ name: 'atc-s1' });
+  const granted = await ctx.impd.client.grants.listNames({ name: 'atc-s1' });
 
   expect(granted).toStrictEqual(['glm']);
 });
@@ -909,7 +909,7 @@ test.each([
 test("it reads each grant's scope and filter", async () => {
   const ctx = await setupTest();
 
-  ctx.impd.fail('grants/details', {
+  ctx.impd.fail('grants/list', {
     status: 200,
     body: {
       json: [
@@ -960,7 +960,7 @@ test('it refuses grant scopes from an impd without the grantScopes feature, nami
 test('it reports a revoke of a grant impd held as done', async () => {
   const ctx = await setupTest();
 
-  await ctx.impd.client.imps.create({ name: 'atc-s1', image: 'ubuntu' });
+  await createReadyImp(ctx.impd.client, { name: 'atc-s1', image: 'ubuntu' });
 
   await ctx.impd.client.secrets.add({
     kind: 'static',
@@ -982,13 +982,13 @@ test('it reports a revoke of a grant impd held as done', async () => {
     ctx.impd.calls
       .slice(arranged)
       .map((call) => ({ procedure: call.procedure, input: call.input })),
-  ).toStrictEqual([{ procedure: 'grants/delete', input: { name: 'atc-s1', secret: 'glm' } }]);
+  ).toStrictEqual([{ procedure: 'grants/remove', input: { name: 'atc-s1', secret: 'glm' } }]);
 });
 
 test('it reports a revoke of a grant impd no longer holds as nothing removed', async () => {
   const ctx = await setupTest();
 
-  await ctx.impd.client.imps.create({ name: 'atc-s1', image: 'ubuntu' });
+  await createReadyImp(ctx.impd.client, { name: 'atc-s1', image: 'ubuntu' });
 
   await ctx.impd.client.secrets.add({
     kind: 'static',
@@ -1018,7 +1018,7 @@ test('it rejects a revoke on an imp impd does not hold', async () => {
 test('it rejects a revoke impd forbids with its reason', async () => {
   const ctx = await setupTest();
 
-  await ctx.impd.client.imps.create({ name: 'atc-s1', image: 'ubuntu' });
+  await createReadyImp(ctx.impd.client, { name: 'atc-s1', image: 'ubuntu' });
 
   await ctx.impd.client.secrets.add({
     kind: 'static',
@@ -1043,7 +1043,7 @@ test('it rejects a revoke impd forbids with its reason', async () => {
 
 test('it reads the id of the imp under a name', async () => {
   const ctx = await setupTest();
-  const created = await ctx.impd.client.imps.create({ name: 'atc-s1', image: 'ubuntu' });
+  const created = await createReadyImp(ctx.impd.client, { name: 'atc-s1', image: 'ubuntu' });
 
   const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
 
@@ -1110,6 +1110,20 @@ test('it reads the id of the imp it creates', async () => {
     leases: [],
     otherLeaseCount: 0,
   });
+});
+
+test('it rejects a create that fails after impd took it with impd’s code', async () => {
+  const ctx = await setupTest({ env: { IMP_RAM_BUDGET_MIB: '256' } });
+
+  const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
+
+  await expect(port.createImp({ name: 'atc-s2', memoryMib: 512 })).rejects.toMatchObject({
+    name: 'ImpPortError',
+    code: 'RAM_BUDGET_EXCEEDED',
+    message: expect.stringContaining('RAM budget'),
+  });
+
+  expect(ctx.calls().map((call) => call.procedure)).toContain('operations/wait');
 });
 
 test("it sends impd the new imp's memory and memory max", async () => {
