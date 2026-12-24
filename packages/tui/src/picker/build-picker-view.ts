@@ -202,7 +202,8 @@ function formatRefHint(field: TextField): string {
   const what = 'type to filter, or a full commit id';
   const full = [what, '↑↓ move', '⏎ select', 'esc back'].join(' · ');
 
-  return measureWidth(formatModeHint(full, field)) <= HINT_WIDTH
+  // the box draws its hint inside a border and a space on each side
+  return measureWidth(formatModeHint(full, field)) <= getPickerWidth() - 4
     ? full
     : [what, '⏎ select', 'esc back'].join(' · ');
 }

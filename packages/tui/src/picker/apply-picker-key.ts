@@ -67,8 +67,11 @@ function isAloneKey(ctx: PickerContext, buf: Buffer): boolean {
     return ctx.input.vim?.mode === 'normal' || !isTypedCharacter(buf);
   }
 
-  // Enter stands alone while the agents load, so dropping it keeps the text on both sides.
-  return isUp(buf) || isDown(buf) || (isAwaitingAgents(ctx) && isEnter(buf));
+  // Enter stands alone on the daemon step, which opens the agent list, and while that list loads,
+  // so the text typed after it is kept.
+  return (
+    isUp(buf) || isDown(buf) || (isEnter(buf) && (ctx.step === 'daemon' || isAwaitingAgents(ctx)))
+  );
 }
 
 function isTypedCharacter(buf: Buffer): boolean {
@@ -77,12 +80,12 @@ function isTypedCharacter(buf: Buffer): boolean {
   return first !== undefined && first >= 0x20 && first !== 0x7f;
 }
 
-function isAwaitingAgents(ctx: PickerContext): boolean {
-  return ctx.step === 'agent' && ctx.agentStepWait !== null;
-}
-
 function isEnter(buf: Buffer): boolean {
   return buf.length === 1 && buf[0] === KEY.enter;
+}
+
+function isAwaitingAgents(ctx: PickerContext): boolean {
+  return ctx.step === 'agent' && ctx.agentStepWait !== null;
 }
 
 function applyPickerChunk(flow: PickerFlow, buf: Buffer) {

@@ -8668,3 +8668,79 @@ test('it gives the text to the git source on enter after a refused probe replace
     { source: 'fake', input: 'acme/widgets', target: 'local' },
   ]);
 });
+
+test.each([
+  ['a move and a clear', `${KEYS.tab}${KEYS.down}${String.fromCodePoint(KEY.ctrlU)}`],
+  ['a clear', `${KEYS.tab}${String.fromCodePoint(KEY.ctrlU)}`],
+])('it sends no completion for a tab followed by %s in one read', async (_name, keys) => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    candidates: [{ label: '/srv/widgets-a', pick: { kind: 'path', directory: '/srv/widgets-a' } }],
+  });
+
+  picker.applyKey(Buffer.from(KEYS.down));
+  picker.applyKey(Buffer.from(keys));
+  ctx.clock.advance(120);
+
+  expect(ctx.daemon.collectSent('sources.complete')).toStrictEqual([]);
+});
+
+test('it keeps text typed with a move after the enter that picks a daemon', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    upDaemons: () => [null, 'box'],
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+  picker.applyKey(Buffer.from(`${KEYS.enter}co${KEYS.down}dex`));
+
+  const mark = ctx.terminal.countChunks();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'codex', installed: true, capabilities: { spawn: true } }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  expect(stripVTControlCharacters(ctx.terminal.getTextSince(mark))).toInclude('> codex');
+});
