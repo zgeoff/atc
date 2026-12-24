@@ -1,7 +1,7 @@
+import { fitText } from '../terminal/fit-text';
 import { measureWidth } from '../terminal/measure-width';
 import { splitGraphemes } from '../terminal/split-graphemes';
 import { findMatchedGraphemes } from './find-matched-graphemes';
-import { fitText } from './fit-text';
 import type { NameJump } from './types';
 
 export interface FittedName {

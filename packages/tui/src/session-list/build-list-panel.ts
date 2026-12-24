@@ -1,5 +1,6 @@
 import { pickPlaceColour } from '../places/pick-place-colour';
 import { formatDir } from '../terminal/find-fuzzy-score';
+import { fitText } from '../terminal/fit-text';
 import { measureWidth } from '../terminal/measure-width';
 import { buildEdges, buildLastLines, buildPanelFrame } from './build-panel-frame';
 import { buildSessionLine, formatName, formatVia } from './build-session-line';
@@ -15,7 +16,6 @@ import {
   WIDE_PANEL_COLS,
 } from './constants';
 import { findNextAgeChangeAt } from './find-next-age-change-at';
-import { fitText } from './fit-text';
 import { planListColumns } from './plan-list-columns';
 import type { ColumnPlan } from './plan-list-columns';
 import { planListWindow } from './plan-list-window';

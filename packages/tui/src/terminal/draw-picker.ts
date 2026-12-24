@@ -1,10 +1,11 @@
 import { cols } from './cols';
 import { boxBottom, boxDivider, boxRow, boxTop, dimRow, drawBox } from './draw-box';
+import { fitText } from './fit-text';
 import { formatModeHint } from './format-mode-hint';
+import { measureWidth } from './measure-width';
 import { PICKER_WINDOW_ROWS } from './picker-window-rows';
 import { planInputScroll } from './plan-input-scroll';
 import type { TextField } from './text-field';
-import { truncate } from './truncate';
 import type { Row } from './types';
 import { writeOut } from './write-out';
 
@@ -47,20 +48,19 @@ export function drawPicker(view: PickerView, write: (chunk: string) => void = wr
     const sel = index === view.selected && view.highlighted !== false;
     const detail = view.details?.get(index);
     const text = detail === undefined ? item : `${item}  ${detail}`;
-    const truncated = truncate(text, width - 4);
+    const fitted = fitText(text, width - 4, sel);
     const dim = view.dimmed?.has(index) === true;
-    let inverse = truncated;
+    let inverse = fitted;
 
     if (sel) {
-      inverse = `${ESC}[7m${truncated.padEnd(width - 4)}${ESC}[0m`;
+      inverse = `${ESC}[7m${fitted}${ESC}[0m`;
     } else if (detail !== undefined) {
-      inverse = dimDetail(truncated, truncate(item, width - 4).length);
+      inverse = dimDetail(fitted, fitText(item, width - 4).length);
     }
 
     const styled = dim ? `${ESC}[90m${inverse}${ESC}[0m` : inverse;
-    const plainLen = sel ? width - 4 : truncated.length;
 
-    rowsList.push(boxRow(width, styled, plainLen));
+    rowsList.push(boxRow(width, styled, measureWidth(fitted)));
   }
 
   if (visible.end < view.items.length) {
@@ -73,13 +73,13 @@ export function drawPicker(view: PickerView, write: (chunk: string) => void = wr
   let inputLen: number;
 
   if (shown.text === '' && view.placeholder !== undefined && view.placeholder !== '') {
-    const ph = truncate(view.placeholder, width - 8);
+    const ph = fitText(view.placeholder, width - 8);
 
     inputStyled = `> ${ESC}[93m█${ESC}[0m${ESC}[90m ${ph}${ESC}[0m`;
-    inputLen = 2 + 1 + 1 + ph.length;
+    inputLen = 2 + 1 + 1 + measureWidth(ph);
   } else if (shown.caret >= shown.text.length) {
     inputStyled = `> ${shown.text}${ESC}[93m█${ESC}[0m`;
-    inputLen = 2 + shown.text.length + 1;
+    inputLen = 2 + measureWidth(shown.text) + 1;
   } else {
     const before = shown.text.slice(0, shown.caret);
 
@@ -92,7 +92,7 @@ export function drawPicker(view: PickerView, write: (chunk: string) => void = wr
     const caretStyle = field.vim?.mode === 'normal' ? `${ESC}[1;7;93m` : `${ESC}[7;93m`;
 
     inputStyled = `> ${before}${caretStyle}${under}${ESC}[0m${after}`;
-    inputLen = 2 + shown.text.length;
+    inputLen = 2 + measureWidth(shown.text);
   }
 
   rowsList.push(

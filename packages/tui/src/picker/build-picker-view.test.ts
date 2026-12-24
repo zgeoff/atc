@@ -44,3 +44,22 @@ test('#buildPickerView highlights the last workspace row for a selection past th
 
   expect(view.selected).toBe(0);
 });
+
+test('#buildPickerView shows an agent id only when it differs from the label in more than case', () => {
+  const ctx = setupTest();
+
+  const view = buildPickerView(
+    {
+      ...buildPickerContext(false, 'claude', null),
+      step: 'agent',
+      agentStepWait: null,
+      picks: [
+        { agent: 'claude', label: 'Claude' },
+        { agent: 'orchard', label: 'Fruit Gateway' },
+      ],
+    },
+    ctx.deps,
+  );
+
+  expect(view.details).toStrictEqual(new Map([[1, 'orchard']]));
+});

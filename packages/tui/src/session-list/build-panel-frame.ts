@@ -1,7 +1,7 @@
+import { fitText } from '../terminal/fit-text';
 import { measureWidth } from '../terminal/measure-width';
 import { KEY_BAR_GAP, buildKeyBar } from './build-key-bar';
 import { AMBER, BLUE, BORDER_COLOUR, CONTENT_COL, MUTED, TEXT } from './constants';
-import { fitText } from './fit-text';
 import { pickLastLine } from './pick-last-line';
 import type { LastLine } from './pick-last-line';
 import { span } from './span';

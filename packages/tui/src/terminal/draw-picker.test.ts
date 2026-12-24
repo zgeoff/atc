@@ -385,6 +385,61 @@ test('#drawPicker leaves out an emoji that its detail would cut in half', () => 
   expect(terminal.getText()).toInclude(`${'g'.repeat(70)}… `);
 });
 
+test('#drawPicker shows the whole hint when its decomposed accents fit the box', () => {
+  const terminal = buildStubTerminal();
+  const hint = `where /${'e\u{301}'.repeat(19)} runs · type to filter · esc back`;
+
+  drawPicker(
+    { title: 'spawn: target', items: [], selected: -1, input: buildTextField(''), hint },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toInclude(hint);
+});
+
+test.each([
+  {
+    place: 'an unselected row',
+    title: 'spawn: agent',
+    item: '木'.repeat(10),
+    typed: '',
+    selected: -1,
+  },
+  { place: 'a selected row', title: 'spawn: agent', item: '木'.repeat(10), typed: '', selected: 0 },
+  { place: 'a cut row', title: 'spawn: agent', item: '木'.repeat(60), typed: '', selected: -1 },
+  {
+    place: 'typed text',
+    title: 'spawn: agent',
+    item: 'Grove',
+    typed: '木'.repeat(10),
+    selected: -1,
+  },
+  { place: 'a title', title: '木'.repeat(10), item: 'Grove', typed: '', selected: -1 },
+  { place: 'a cut title', title: '木'.repeat(60), item: 'Grove', typed: '', selected: -1 },
+])('#drawPicker keeps every line as wide as the box with wide characters in $place', (row) => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: row.title,
+      items: [row.item],
+      selected: row.selected,
+      input: buildTextField(row.typed),
+      hint: '⏎ select',
+    },
+    terminal.write,
+  );
+
+  const boxRows = terminal
+    .getText()
+    .replaceAll(KEYS.esc, '')
+    .split(/\[[0-9;]+H/u)
+    .map((line) => line.replaceAll(/\[[0-9;?]*[A-Za-z]/gu, ''))
+    .filter((line) => /^[┌│├└]/u.test(line));
+
+  expect(new Set(boxRows.map((line) => measureWidth(line))).size).toBe(1);
+});
+
 test('#drawPicker keeps the right border in line under a hint of wide characters', () => {
   const terminal = buildStubTerminal();
 

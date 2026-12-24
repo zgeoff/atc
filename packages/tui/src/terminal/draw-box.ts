@@ -2,9 +2,9 @@ import { ansi } from '@atc/core';
 import { planVacatedRows } from '../overlay/plan-vacated-rows';
 import type { BoxExtent } from '../overlay/plan-vacated-rows';
 import { cols } from './cols';
+import { fitText } from './fit-text';
 import { measureWidth } from './measure-width';
 import { rows } from './rows';
-import { truncate } from './truncate';
 import type { Row } from './types';
 
 const ESC = '\u001B';
@@ -13,18 +13,18 @@ const ESC = '\u001B';
 let lastBoxExtent: BoxExtent | null = null;
 
 export function boxTop(width: number, title: string): Row {
-  const framedTitle = ` ${title} `;
+  const framedTitle = ` ${fitText(title, width - 4)} `;
 
   return {
-    styled: `┌${framedTitle}${'─'.repeat(Math.max(0, width - 2 - framedTitle.length))}┐`,
+    styled: `┌${framedTitle}${'─'.repeat(Math.max(0, width - 2 - measureWidth(framedTitle)))}┐`,
     width,
   };
 }
 
 export function dimRow(width: number, text: string): Row {
-  const truncated = truncate(text, width - 4);
+  const fitted = fitText(text, width - 4);
 
-  return boxRow(width, `${ESC}[90m${truncated}${ESC}[0m`, measureWidth(truncated));
+  return boxRow(width, `${ESC}[90m${fitted}${ESC}[0m`, measureWidth(fitted));
 }
 
 export function boxRow(width: number, styledContent: string, contentPlainLen: number): Row {

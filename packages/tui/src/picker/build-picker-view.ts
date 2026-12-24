@@ -100,7 +100,9 @@ function buildAgentView(ctx: PickerContext, verb: string): PickerView {
     items: list.rows.map((row) => row.shown),
     details: new Map(
       list.rows.flatMap((row, index) =>
-        row.value.agent === row.value.label ? [] : [[index, row.value.agent] as const],
+        row.value.agent.toLowerCase() === row.value.label.toLowerCase()
+          ? []
+          : [[index, row.value.agent] as const],
       ),
     ),
     selected: list.selected,
