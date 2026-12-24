@@ -59,7 +59,10 @@ test('it publishes a version npm does not hold with provenance', async () => {
   );
 });
 
-test('it publishes a release candidate under the next tag', async () => {
+test.each([
+  ['a publish', [], '--provenance'],
+  ['a dry run', ['--dry-run'], '--dry-run'],
+])('it puts a release candidate under the next tag in %s', async (_label, args, mode) => {
   const ctx = setupTest();
 
   await Bun.write(
@@ -74,14 +77,19 @@ test('it publishes a release candidate under the next tag', async () => {
   });
 
   const published = await run(
-    ['bash', join(import.meta.dir, 'publish-tarball.sh'), join(ctx.directory, 'contract.tgz')],
+    [
+      'bash',
+      join(import.meta.dir, 'publish-tarball.sh'),
+      ...args,
+      join(ctx.directory, 'contract.tgz'),
+    ],
     { env: { ...process.env, PATH: `${join(ctx.directory, 'bin')}:${process.env['PATH']}` } },
   );
 
   expect(published.exitCode).toBe(0);
 
   expect(readFileSync(join(ctx.directory, 'npm.log'), 'utf8')).toBe(
-    `view @atcx/contract@7.1.0-rc.2 version\npublish ${join(ctx.directory, 'contract.tgz')} --access public --provenance --tag next\n`,
+    `view @atcx/contract@7.1.0-rc.2 version\npublish ${join(ctx.directory, 'contract.tgz')} --access public ${mode} --tag next\n`,
   );
 });
 

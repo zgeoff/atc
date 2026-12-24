@@ -2,8 +2,8 @@
 name: project-ci-design
 description:
   "atc's test budget and required checks, where each of its CI scripts and slow tests lives, and
-  when a pull request runs a slow test on its branch. Load it beside ci-design before you add or
-  change a workflow, a job or a step in atc."
+  when to run a slow test on your branch before you merge. Load it beside ci-design before you add
+  or change a workflow, a job or a step in atc."
 metadata:
   kind: rule-set
 ---
