@@ -17,7 +17,7 @@ import { readRunHome } from '../verify/read-run-home.ts';
 import type { RunHome } from '../verify/read-run-home.ts';
 import { runListeningServer } from '../verify/run-listening-server.ts';
 
-const headlessStandInEntry = join(import.meta.dir, '..', 'verify', 'run-headless-stand-in.ts');
+const headlessStandInEntry = join(import.meta.dir, 'run-headless-stand-in.ts');
 
 type Env = Readonly<Record<string, string | undefined>>;
 

@@ -157,6 +157,10 @@ export interface PickerContext {
   readonly listingTarget: TargetPick | null;
   readonly listMark: ListMark | null;
 
+  // Whether the person moved the workspace highlight since that list's text last changed, so enter
+  // takes the row they moved to over a source that would read the text.
+  readonly highlightMoved: boolean;
+
   readonly completed: {
     readonly input: string;
     readonly sourceID: string;

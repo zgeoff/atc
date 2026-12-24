@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { parseConfig } from '@atc/config';
 import { buildStubHarnessPlugins } from '@atc/config/test-utils/build-stub-harness-plugins';
 import { buildStubClock } from '@atc/core/test-utils/build-stub-clock';
@@ -43,6 +43,96 @@ test('#buildPickerView highlights the last workspace row for a selection past th
   );
 
   expect(view.selected).toBe(0);
+});
+
+test('#buildPickerView says that typing filters the refs', () => {
+  const ctx = setupTest();
+  const columns = process.stdout.columns;
+
+  onTestFinished(() => {
+    process.stdout.columns = columns;
+  });
+
+  process.stdout.columns = 80;
+
+  const view = buildPickerView(
+    { ...buildPickerContext(false, 'claude', null), step: 'ref' },
+    ctx.deps,
+  );
+
+  expect(view.hint).toBe('type to filter, or a full commit id · ↑↓ move · ⏎ select · esc back');
+});
+
+test('#buildPickerView keeps esc back in the ref hint in vim normal mode on 80 columns', () => {
+  const ctx = setupTest();
+  const columns = process.stdout.columns;
+
+  onTestFinished(() => {
+    process.stdout.columns = columns;
+  });
+
+  process.stdout.columns = 80;
+
+  const view = buildPickerView(
+    {
+      ...buildPickerContext(false, 'claude', null),
+      step: 'ref',
+      input: {
+        value: '',
+        caret: 0,
+        scroll: 0,
+        vim: {
+          mode: 'normal',
+          pending: [],
+          register: '',
+          undo: [],
+          redo: [],
+          visit: null,
+          lastFind: null,
+          lastChange: null,
+        },
+      },
+    },
+    ctx.deps,
+  );
+
+  expect(view.hint).toBe('type to filter, or a full commit id · ⏎ select · esc back');
+});
+
+test('#buildPickerView keeps the move keys in the ref hint in vim normal mode on 100 columns', () => {
+  const ctx = setupTest();
+  const columns = process.stdout.columns;
+
+  onTestFinished(() => {
+    process.stdout.columns = columns;
+  });
+
+  process.stdout.columns = 100;
+
+  const view = buildPickerView(
+    {
+      ...buildPickerContext(false, 'claude', null),
+      step: 'ref',
+      input: {
+        value: '',
+        caret: 0,
+        scroll: 0,
+        vim: {
+          mode: 'normal',
+          pending: [],
+          register: '',
+          undo: [],
+          redo: [],
+          visit: null,
+          lastFind: null,
+          lastChange: null,
+        },
+      },
+    },
+    ctx.deps,
+  );
+
+  expect(view.hint).toBe('type to filter, or a full commit id · ↑↓ move · ⏎ select · esc back');
 });
 
 test('#buildPickerView shows an agent id only when it differs from the label in more than case', () => {

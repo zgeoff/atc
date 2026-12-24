@@ -102,8 +102,8 @@ rig finds no match and exits 1.
   needs is missing.
 - CI installs the Codex CLI at the version that
   [`run-bridge-checks.sh`](../../../scripts/run-bridge-checks.sh) pins, and runs the codex lane
-  there. The e2e source suites, the toolchain lane and the browser lane no longer run in CI: run
-  them yourself before you merge a change they cover.
+  there. The e2e source suites, the toolchain lane and the browser lane run on `main`. Load the
+  `project-ci-design` skill to check whether to run them on your branch first.
 - Never give a lane test a timeout of its own. Each lane's runner sets the limit in the table.
 - Run one e2e suite with `bun run test:e2e packages/app/e2e/<file>.test.ts`. Pass only e2e files and
   the options that [`with-e2e-paths.sh`](../../../scripts/with-e2e-paths.sh) accepts. The script

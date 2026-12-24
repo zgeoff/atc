@@ -2,10 +2,10 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isOneOf, readOptionalText } from '@zgeoff/std';
 import { z } from 'zod';
+import { standInDelaysFile, standInTurnFile, standInTurns } from '../verify/constants.ts';
+import { pickAgentSession } from '../verify/pick-agent-session.ts';
+import type { StandInTurn } from '../verify/types.ts';
 import { buildHeadlessStream } from './build-headless-stream.ts';
-import { standInDelaysFile, standInTurnFile, standInTurns } from './constants.ts';
-import { pickAgentSession } from './pick-agent-session.ts';
-import type { StandInTurn } from './types.ts';
 
 type Env = Readonly<Record<string, string | undefined>>;
 

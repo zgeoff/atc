@@ -4,6 +4,7 @@ import type { SourceEntry, SourceInterpretation } from '@atcx/contract';
 import { match } from 'ts-pattern';
 import { resolveWorkspaceRoot } from '../client/resolve-workspace-root';
 import { buildTextField } from '../terminal/key';
+import { applyItemMark } from './apply-item-mark';
 import {
   buildClientCwdParam,
   buildListingKey,
@@ -99,6 +100,7 @@ export function openList(flow: PickerFlow) {
   ctx.listings = new Map();
 
   ctx.listMark = null;
+  ctx.highlightMoved = false;
   ctx.sourceIndex = -1;
   ctx.alternateURL = null;
   ctx.input = buildTextField('');
@@ -278,8 +280,8 @@ export function openListAgain(flow: PickerFlow) {
   ctx.step = 'list';
   ctx.input = buildTextField(mark?.input ?? '');
   ctx.alternateURL = null;
-  ctx.selected = getListItemIndex(collectListItems(ctx), mark ?? { sourceID: null, label: null });
 
+  applyItemMark(ctx, mark ?? { sourceID: null, label: null });
   renderFlow(flow, true);
 }
 
@@ -411,6 +413,7 @@ export function applyReading(
       listSource(flow, index, browse.scope);
 
       ctx.input = buildTextField('');
+      ctx.highlightMoved = false;
       ctx.selected = getListItemIndex(collectListItems(ctx), { sourceID, label: null });
 
       renderFlow(flow, true);

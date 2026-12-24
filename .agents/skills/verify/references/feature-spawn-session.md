@@ -15,11 +15,16 @@ daemon.
   goes back.
 - Agent step: `spawn: agent` lists each agent by its label, with its config id dimmed beside it when
   the two differ in more than letter case. Typed text filters the rows by label and by id, and Enter
-  takes the highlighted row. With no row left, Enter does nothing.
+  takes the highlighted row. With no row left, Enter does nothing. While the list loads, you can
+  type: once the list arrives, the text filters it, and Enter does nothing until then. When the
+  daemon can start only one agent, the picker skips the step, and the text goes to the workspace
+  list.
 - Workspace list: the TUI's own folder first, shown as `~`, then folders the daemon's sources offer.
   Typed text filters the list, and a typed path lists the folders it completes to. `Tab` on a row
   fills its path into the input, such as `~/`. `Shift+Tab` changes nothing. In insert mode `Ctrl-U`
-  clears the input, and in normal mode it moves the selection up half a window.
+  clears the input, and in normal mode it moves the selection up half a window. `Enter` on typed
+  text that isn't a path goes to the Git sources first. After you move the highlight, `Enter` takes
+  that row instead, until you change the text or a refresh removes the row.
 - Vim keys: in normal mode the hint starts with `NORMAL ·`. Motions, operators, `.` and `u` edit the
   field's text, and on the workspace list `j`, `k`, `gg` and `G` move the selection.
 - Caret: in the workspace and name fields, the left and right arrows move the caret, so typed text

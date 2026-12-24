@@ -96,6 +96,13 @@ export function createPickerMachine<TMirror extends { readonly id: string }>(
             .with({ kind: 'cancel-listing' }, (cancel) => {
               enqueue.stopChild(toListingChildID(cancel.sourceID));
             })
+
+            // A later key in the same read can withdraw the completion an earlier one asked for.
+            .with(
+              { kind: 'complete' },
+              () => flow.ctx.completion === null,
+              () => {},
+            )
             .with({ kind: 'complete', when: 'after-pause' }, () => {
               enqueue.raise({ type: 'COMPLETE' });
             })
