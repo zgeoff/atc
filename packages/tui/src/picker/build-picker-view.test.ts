@@ -58,6 +58,13 @@ test('#buildPickerView says that typing filters the refs', () => {
 
 test('#buildPickerView keeps esc back in the ref hint in vim normal mode on 80 columns', () => {
   const ctx = setupTest();
+  const columns = process.stdout.columns;
+
+  onTestFinished(() => {
+    process.stdout.columns = columns;
+  });
+
+  process.stdout.columns = 80;
 
   const view = buildPickerView(
     {
