@@ -124,8 +124,8 @@ docs/
   `mods/atc-bridge/`.
 - lefthook fixes the staged files before a commit. Before a push, it runs the chex baseline, several
   `check:*` scripts and the related unit tests. Fix what it reports. To rerun an e2e or lane test
-  file you're working on, name it, such as `bun run test:e2e <file>`. CI runs only the
-  compiled-binary suites and the codex lane.
+  file you're working on, name it, such as `bun run test:e2e <file>`. CI runs the unit suite and the
+  codex lane on a pull request, and every other lane on `main` after the merge.
 
 ## Checks
 

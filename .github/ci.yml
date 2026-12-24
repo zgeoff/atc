@@ -32,5 +32,9 @@ node-version: 22
 timeout-minutes: 24
 
 slow-tests:
+  # the end-to-end suites that run atc from source, which any package can break
+  test-e2e: always
+  test-toolchain: always
+  test-browser: always
   # builds the 4 binaries and the npm tarballs that ship, so it never skips
   binaries: always

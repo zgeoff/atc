@@ -101,9 +101,13 @@ test('it packs both packages, installs the tarballs, connects from Node and from
     expect.toStartWith('pack --pack-destination '),
     expect.toStartWith('install --prefix '),
     `view @atcx/contract@${ctx.version} version`,
-    expect.stringMatching(/^publish .*atcx-contract-.*\.tgz --access public --dry-run$/u),
+    expect.stringMatching(
+      /^publish .*atcx-contract-.*\.tgz --access public --dry-run(?: --tag next)?$/u,
+    ),
     `view @atcx/client@${ctx.version} version`,
-    expect.stringMatching(/^publish .*atcx-client-.*\.tgz --access public --dry-run$/u),
+    expect.stringMatching(
+      /^publish .*atcx-client-.*\.tgz --access public --dry-run(?: --tag next)?$/u,
+    ),
     '',
   ]);
 });

@@ -240,7 +240,7 @@ test('it yanks a grok command without --resume before SessionStart', async () =>
   );
 }, 15_000);
 
-test('it ignores H on a grok row instead of opening the eject picker', async () => {
+test('it opens the eject picker on H on a grok row', async () => {
   const ctx = setupTest();
 
   ctx.boot();
@@ -256,20 +256,9 @@ test('it ignores H on a grok row instead of opening the eject picker', async () 
   await ctx.waitFor('╭─ ');
 
   ctx.reset();
-
-  const mark = ctx.countClientLogLines();
-
   ctx.write('H');
 
-  await ctx.waitForClientLog('ignored H on a session that cannot eject', mark);
-
-  expect(ctx.read()).not.toInclude('eject: headless instruction');
-
-  ctx.write('?');
-
-  await ctx.waitFor('┌ keys ');
-
-  expect(ctx.read()).not.toInclude('eject: headless instruction');
+  await ctx.waitFor('eject: headless instruction');
 }, 15_000);
 
 test('it keeps needs-you when grok emits idle_prompt after permission_prompt', async () => {

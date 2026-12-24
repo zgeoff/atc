@@ -6,7 +6,7 @@ import { writeStubProgram } from '@atc/core/test-utils/write-stub-program';
 import { readClaudeTurnLines } from '@atc/harness-claude/test-utils/read-claude-turn-lines';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
-import { writeStandInTurn } from './write-stand-in-turn.ts';
+import { writeStandInTurn } from '../verify/write-stand-in-turn.ts';
 
 // Installs the stand-in claude as `bun verify` does, with the headless entry behind its `-p` branch.
 function setupTest() {
