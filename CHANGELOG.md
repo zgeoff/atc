@@ -2,21 +2,25 @@
 
 ## [10.0.0-rc.8](https://github.com/zgeoff/atc/compare/@zgeoff/atc@10.0.0-rc.7...@zgeoff/atc@10.0.0-rc.8) (2026-12-24)
 
-
 ### ⚠ BREAKING CHANGES
 
-* **cli:** move the sign-in commands under atc auth ([#1704](https://github.com/zgeoff/atc/issues/1704))
-* **mcp:** let agents eject a terminal session to run headless
+- **cli:** move the sign-in commands under atc auth
+  ([#1704](https://github.com/zgeoff/atc/issues/1704))
+- **mcp:** let agents eject a terminal session to run headless
 
 ### Features
 
-* **cli:** move the sign-in commands under atc auth ([#1704](https://github.com/zgeoff/atc/issues/1704)) ([5a1eabc](https://github.com/zgeoff/atc/commit/5a1eabcc4bd3f1de54a1ca6522434c2d36a115d4))
-* **mcp:** let agents eject a terminal session to run headless ([c0af271](https://github.com/zgeoff/atc/commit/c0af2710f57870246ea38050c6fb10fe7d93fdec))
-
+- **cli:** move the sign-in commands under atc auth
+  ([#1704](https://github.com/zgeoff/atc/issues/1704))
+  ([5a1eabc](https://github.com/zgeoff/atc/commit/5a1eabcc4bd3f1de54a1ca6522434c2d36a115d4))
+- **mcp:** let agents eject a terminal session to run headless
+  ([c0af271](https://github.com/zgeoff/atc/commit/c0af2710f57870246ea38050c6fb10fe7d93fdec))
 
 ### Bug Fixes
 
-* **plugin-api:** read a skill named twice only once ([#1701](https://github.com/zgeoff/atc/issues/1701)) ([d7fd646](https://github.com/zgeoff/atc/commit/d7fd646c873abef95525ba4df7365e30a4759fa8))
+- **plugin-api:** read a skill named twice only once
+  ([#1701](https://github.com/zgeoff/atc/issues/1701))
+  ([d7fd646](https://github.com/zgeoff/atc/commit/d7fd646c873abef95525ba4df7365e30a4759fa8))
 
 ## [10.0.0-rc.7](https://github.com/zgeoff/atc/compare/@zgeoff/atc@10.0.0-rc.6...@zgeoff/atc@10.0.0-rc.7) (2026-12-24)
 
