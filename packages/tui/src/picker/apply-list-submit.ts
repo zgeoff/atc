@@ -1,6 +1,7 @@
 import { isPathInput } from '@atc/core';
 import { match } from 'ts-pattern';
 import { buildTextField, replaceTextField } from '../terminal/key';
+import type { TextField } from '../terminal/text-field';
 import { openAgentStep } from './apply-daemon-submit';
 import { buildClientCwdParam, buildPathTargetParam } from './build-target-param';
 import {
@@ -52,7 +53,7 @@ export function applyListSubmit(flow: PickerFlow) {
 
   const candidate = item?.kind === 'row' ? item.candidate : null;
 
-  if (typed === '' || (isPathInput(typed) && candidate !== null)) {
+  if (typed === '' || (candidate !== null && (ctx.highlightMoved || isPathInput(typed)))) {
     applyCandidate(flow, candidate);
 
     return;
@@ -84,7 +85,10 @@ export function applyListSubmit(flow: PickerFlow) {
 function applyCandidate(flow: PickerFlow, candidate: ListedCandidate | null) {
   const ctx = flow.ctx;
 
+  // Text can arrive in one read with enter, so a submit that takes no row still draws it.
   if (candidate === null) {
+    renderFlow(flow);
+
     return;
   }
 
@@ -132,16 +136,25 @@ export function applyListCancel(flow: PickerFlow) {
   openAgentStep(flow);
 }
 
+// Takes a changed field as the workspace text, typed there or while the agent list loaded.
+export function applyListText(flow: PickerFlow, field: TextField) {
+  const ctx = flow.ctx;
+
+  const held = isPathInput(field.value)
+    ? collectShownList(ctx, buildWorkspaceList(ctx))
+    : { rows: [], selected: -1 };
+
+  ctx.input = field;
+
+  applyListInput(flow, field.value, held, 'after-pause');
+}
+
 // It takes the list on screen before the text changed, to hold it while the daemon completes.
-export function applyListInput(
-  flow: PickerFlow,
-  value: string,
-  held: ShownList,
-  when: CompletionWhen,
-) {
+function applyListInput(flow: PickerFlow, value: string, held: ShownList, when: CompletionWhen) {
   const ctx = flow.ctx;
 
   ctx.alternateURL = null;
+  ctx.highlightMoved = false;
   ctx.selected = 0;
 
   if (isPathInput(value)) {
@@ -373,6 +386,7 @@ export function applyAccessProbe(
   if (outcome.result === null) {
     ctx.step = 'list';
     ctx.alternateURL = findAlternateURL(outcome.error);
+    ctx.highlightMoved = false;
     ctx.selected = 0;
     ctx.refusal = `${formatPickerError(outcome.error)} · esc back`;
     ctx.input = buildTextField(label);

@@ -21,12 +21,19 @@ export function applyAgentList(flow: PickerFlow, list: AgentList | null, failure
   ctx.sources = list?.sources ?? [];
   ctx.picks = collectAgentPicks(ctx.listedAgents, ctx.listedTargets, ctx.resume);
 
-  ctx.selected = Math.max(
-    0,
-    ctx.picks.findIndex((pick) => pick.agent === deps.getLastUsedAgent(ctx.daemon)),
-  );
+  // Text typed while the list loaded filters it, and the first match beats the last-used agent.
+  ctx.selected =
+    ctx.input.value.trim() === ''
+      ? Math.max(
+          0,
+          ctx.picks.findIndex((pick) => pick.agent === deps.getLastUsedAgent(ctx.daemon)),
+        )
+      : 0;
 
-  ctx.agent = buildAgentList(ctx).picked?.value.agent ?? deps.getLastUsedAgent(ctx.daemon);
+  // One agent is taken without the menu, so no typed text filters it out.
+  const pick = ctx.picks.length === 1 ? ctx.picks[0] : buildAgentList(ctx).picked?.value;
+
+  ctx.agent = pick?.agent ?? deps.getLastUsedAgent(ctx.daemon);
 
   if (failure !== null) {
     flow.effects.push({ kind: 'log', line: `agent list failed: ${failure}` });

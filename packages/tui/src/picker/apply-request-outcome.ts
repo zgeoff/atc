@@ -1,5 +1,5 @@
 import { match } from 'ts-pattern';
-import { applyAccessProbe, applyReadOutcome } from './apply-list-submit';
+import { applyAccessProbe, applyListText, applyReadOutcome } from './apply-list-submit';
 import { applySpawnOutcome } from './apply-prompt-submit';
 import { applyRefreshProbe, applyResolveProbe } from './apply-ref-submit';
 import type { RequestOutcome } from './create-picker-actors';
@@ -13,7 +13,7 @@ export function applyRequestOutcome(flow: PickerFlow, outcome: RequestOutcome) {
 
   match(outcome)
     .with({ kind: 'agents' }, (agents) => {
-      applyAgentList(flow, agents.list, agents.failure);
+      applyAgentOutcome(flow, agents);
     })
     .with({ kind: 'read' }, (read) => {
       applyReadOutcome(flow, read);
@@ -35,4 +35,18 @@ export function applyRequestOutcome(flow: PickerFlow, outcome: RequestOutcome) {
       applySpawnOutcome(flow, spawn);
     })
     .exhaustive();
+}
+
+function applyAgentOutcome(
+  flow: PickerFlow,
+  outcome: Extract<RequestOutcome, { readonly kind: 'agents' }>,
+) {
+  const typed = flow.ctx.input;
+
+  applyAgentList(flow, outcome.list, outcome.failure);
+
+  // With one agent the list opens in place of the menu, so what was typed meanwhile goes to it.
+  if (flow.ctx.step === 'list' && typed.value !== '') {
+    applyListText(flow, typed);
+  }
 }

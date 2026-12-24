@@ -197,7 +197,7 @@ function buildRefView(ctx: PickerContext): PickerView {
     hint:
       ctx.pending?.label ??
       ctx.refusal ??
-      'branch, tag, or full commit id · ↑↓ move · ⏎ select · esc back',
+      'type to filter, or a full commit id · ↑↓ move · ⏎ select · esc back',
   };
 }
 

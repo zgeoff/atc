@@ -45,6 +45,17 @@ test('#buildPickerView highlights the last workspace row for a selection past th
   expect(view.selected).toBe(0);
 });
 
+test('#buildPickerView says that typing filters the refs', () => {
+  const ctx = setupTest();
+
+  const view = buildPickerView(
+    { ...buildPickerContext(false, 'claude', null), step: 'ref' },
+    ctx.deps,
+  );
+
+  expect(view.hint).toBe('type to filter, or a full commit id · ↑↓ move · ⏎ select · esc back');
+});
+
 test('#buildPickerView shows an agent id only when it differs from the label in more than case', () => {
   const ctx = setupTest();
 

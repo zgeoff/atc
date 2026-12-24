@@ -99,6 +99,7 @@ export function openList(flow: PickerFlow) {
   ctx.listings = new Map();
 
   ctx.listMark = null;
+  ctx.highlightMoved = false;
   ctx.sourceIndex = -1;
   ctx.alternateURL = null;
   ctx.input = buildTextField('');
@@ -411,6 +412,7 @@ export function applyReading(
       listSource(flow, index, browse.scope);
 
       ctx.input = buildTextField('');
+      ctx.highlightMoved = false;
       ctx.selected = getListItemIndex(collectListItems(ctx), { sourceID, label: null });
 
       renderFlow(flow, true);
