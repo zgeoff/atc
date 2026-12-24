@@ -179,6 +179,12 @@ function applyEdit(flow: PickerFlow, edit: TextEdit) {
       quitFlow(flow);
     })
     .with({ kind: 'submit' }, (submit) => {
+      // Text and enter can arrive in one chunk, which changes the filter before it picks.
+      if (ctx.input.value !== submit.value) {
+        ctx.selected = 0;
+        ctx.alternateURL = null;
+      }
+
       ctx.input =
         ctx.input.vim !== undefined && ctx.input.value === submit.value
           ? ctx.input
@@ -296,22 +302,6 @@ function pickJumpTarget(
 function applyInput(flow: PickerFlow, field: TextField) {
   const ctx = flow.ctx;
   const value = field.value;
-
-  if (ctx.step === 'target') {
-    // The step takes no text, but the vim keymap still changes the field's mode on it.
-    if (value === ctx.input.value) {
-      ctx.input = field;
-
-      renderFlow(flow);
-
-      return;
-    }
-
-    flow.effects.push({ kind: 'log', line: 'ignored text on the target step' });
-
-    return;
-  }
-
   const textChanged = value !== ctx.input.value;
 
   const held =
@@ -327,6 +317,9 @@ function applyInput(flow: PickerFlow, field: TextField) {
 
     return;
   }
+
+  // a changed filter starts again on its best match
+  ctx.selected = 0;
 
   if (ctx.step === 'list') {
     applyListInput(flow, value, held, 'after-pause');

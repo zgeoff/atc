@@ -1,18 +1,21 @@
 import { LOCAL_TARGET } from '@atc/config';
 import { formatHomePath } from '@atc/core';
-import type { GitRef } from '@atcx/contract';
 import { match } from 'ts-pattern';
-import type { TargetPick } from '../overlay/collect-target-picks';
 import { getPickerWidth } from '../terminal/draw-picker';
 import type { PickerView } from '../terminal/draw-picker';
+import { formatDirName } from '../terminal/find-fuzzy-score';
+import { formatModeHint } from '../terminal/format-mode-hint';
 import { buildTextField } from '../terminal/key';
-import { formatDirName } from '../terminal/pick-matches';
 import { splitToWidth } from '../terminal/split-to-width';
+import type { TextField } from '../terminal/text-field';
 import {
+  buildAgentList,
+  buildDaemonList,
   buildDestination,
+  buildRefList,
+  buildTargetList,
   collectEligibleTargets,
   collectListItems,
-  collectRefItems,
   collectShownList,
   findEffectiveTarget,
   findTabDirectory,
@@ -64,18 +67,22 @@ export function buildPickerView(ctx: PickerContext, deps: PickerDeps): PickerVie
     .exhaustive();
 }
 
+const PICK_HINT = 'type to filter · ↑↓ move · ⏎ select · esc cancel';
+
 function buildDaemonView(ctx: PickerContext, verb: string): PickerView {
+  const list = buildDaemonList(ctx);
+
   return {
     title: `${verb}: daemon`,
-    items: ctx.daemons.map((daemon) => daemon ?? 'local'),
-    selected: ctx.selected,
+    items: list.rows.map((row) => row.shown),
+    selected: list.selected,
     input: ctx.input,
-    hint: ctx.refusal ?? '↑↓ move · ⏎ select · esc cancel',
+    hint: ctx.refusal ?? PICK_HINT,
   };
 }
 
 function buildAgentView(ctx: PickerContext, verb: string): PickerView {
-  let hint = '↑↓ move · ⏎ select · esc cancel';
+  let hint = PICK_HINT;
 
   if (ctx.agentStepWait !== null) {
     hint = `${ctx.agentStepWait} · esc cancel`;
@@ -85,10 +92,19 @@ function buildAgentView(ctx: PickerContext, verb: string): PickerView {
     hint = 'the daemon can start no agent — check agents and targets in config.json · esc cancel';
   }
 
+  const list = buildAgentList(ctx);
+
   return {
     title: `${verb}: agent`,
-    items: ctx.picks.map((pick) => pick.label),
-    selected: ctx.selected,
+    items: list.rows.map((row) => row.shown),
+
+    // the filter matches the config id too, so a row shows the id its label leaves out
+    details: new Map(
+      list.rows.flatMap((row, index) =>
+        row.value.agent === row.value.label ? [] : [[index, row.value.agent] as const],
+      ),
+    ),
+    selected: list.selected,
     input: ctx.input,
     hint: ctx.refusal ?? hint,
   };
@@ -169,12 +185,12 @@ function formatAge(ageMs: number): string {
 }
 
 function buildRefView(ctx: PickerContext): PickerView {
-  const items = collectRefItems(ctx);
+  const list = buildRefList(ctx);
 
   return {
     title: `spawn: ref · ${ctx.repo?.label ?? ''}`,
-    items: items.map((item) => formatRef(item, ctx.repo?.head ?? null)),
-    selected: items.length === 0 ? -1 : ctx.selected,
+    items: list.rows.map((row) => row.shown),
+    selected: list.selected,
     input: ctx.input,
     hint:
       ctx.pending?.label ??
@@ -183,20 +199,11 @@ function buildRefView(ctx: PickerContext): PickerView {
   };
 }
 
-function formatRef(ref: GitRef, head: string | null): string {
-  const notes = [
-    ...(ref.kind === 'tag' ? ['tag'] : []),
-    ...(ref.kind === 'branch' && ref.name === head ? ['default'] : []),
-    ref.sha.slice(0, 7),
-  ];
-
-  return `${ref.name}  ${notes.join(' · ')}`;
-}
-
 function buildTargetView(ctx: PickerContext, home: string, verb: string): PickerView {
   const git = isGitFlow(ctx);
   const what = git ? 'the repository' : formatHomePath(ctx.directory, home);
-  let hint = `where ${what} runs · ↑↓ move · ⏎ select · esc back`;
+  const list = buildTargetList(ctx);
+  let hint = formatTargetHint(what, ctx.input);
 
   if (collectEligibleTargets(ctx, git).length === 0) {
     const gap = ctx.targetGap ?? `none of these targets can run ${what}`;
@@ -206,27 +213,33 @@ function buildTargetView(ctx: PickerContext, home: string, verb: string): Picker
 
   return {
     title: `${verb}: target`,
-    items: ctx.targets.map((target) => formatTargetPick(target)),
-    selected: ctx.selected,
-    input: buildTextField(''),
+    items: list.rows.map((row) => row.shown),
+    selected: list.selected,
+    input: ctx.input,
     hint: ctx.refusal ?? hint,
     dimmed: new Set(
-      ctx.targets.flatMap((target, index) =>
-        target.takesWorkspace || (!git && target.available && target.inPlace) ? [] : [index],
+      list.rows.flatMap((row, index) =>
+        row.value.takesWorkspace || (!git && row.value.available && row.value.inPlace)
+          ? []
+          : [index],
       ),
     ),
   };
 }
 
-function formatTargetPick(pick: TargetPick): string {
-  const notes = [
-    pick.provider,
-    ...(pick.isDefault ? ['default'] : []),
-    ...(pick.available ? [] : ['unavailable']),
-    ...(pick.available && !pick.takesWorkspace ? ['no workspace'] : []),
-  ];
+// Where the whole hint does not fit, `↑↓ move` goes, and then what runs there. The length counts
+// the mode that a field in normal mode puts in front.
+function formatTargetHint(what: string, field: TextField): string {
+  const where = `where ${what} runs`;
 
-  return `${pick.id}  ${notes.join(' · ')}`;
+  const fitted = [
+    [where, 'type to filter', '↑↓ move', '⏎ select', 'esc back'],
+    [where, 'type to filter', '⏎ select', 'esc back'],
+  ]
+    .map((keys) => keys.join(' · '))
+    .find((hint) => formatModeHint(hint, field).length <= HINT_WIDTH);
+
+  return fitted ?? 'type to filter · ↑↓ move · ⏎ select · esc back';
 }
 
 function buildConfirmView(ctx: PickerContext): PickerView {

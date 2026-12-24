@@ -1,3 +1,4 @@
+import { buildAgentList } from './collect-list-items';
 import type { AgentList } from './create-picker-actors';
 import { openList, renderFlow } from './open-list';
 import type { AgentPick, PickerFlow } from './picker-flow';
@@ -41,7 +42,7 @@ export function applyAgentList(flow: PickerFlow, list: AgentList | null, failure
 }
 
 export function applyAgentSubmit(flow: PickerFlow) {
-  const pick = flow.ctx.picks[flow.ctx.selected];
+  const pick = buildAgentList(flow.ctx).picked?.value;
 
   if (pick === undefined) {
     return;

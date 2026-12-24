@@ -1,6 +1,6 @@
 import { pickPlaceColour } from '../places/pick-place-colour';
+import { formatDir } from '../terminal/find-fuzzy-score';
 import { measureWidth } from '../terminal/measure-width';
-import { formatDir } from '../terminal/pick-matches';
 import { buildEdges, buildLastLines, buildPanelFrame } from './build-panel-frame';
 import { buildSessionLine, formatName, formatVia } from './build-session-line';
 import {

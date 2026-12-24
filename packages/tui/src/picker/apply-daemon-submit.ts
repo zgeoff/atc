@@ -1,4 +1,5 @@
 import { buildTextField } from '../terminal/key';
+import { buildDaemonList } from './collect-list-items';
 import { openAgentMenu } from './open-agent-menu';
 import { quitFlow, renderFlow } from './open-list';
 import type { PickerFlow } from './picker-flow';
@@ -26,11 +27,13 @@ export function openFirstStep(flow: PickerFlow) {
 
 export function applyDaemonSubmit(flow: PickerFlow) {
   const ctx = flow.ctx;
-  const picked = ctx.daemons[ctx.selected];
+  const row = buildDaemonList(ctx).picked;
 
-  if (picked === undefined) {
+  if (row === null) {
     return;
   }
+
+  const picked = row.value;
 
   if (picked !== ctx.daemon) {
     ctx.target = null;
@@ -79,7 +82,7 @@ export function applyLinksChanged(flow: PickerFlow) {
     return;
   }
 
-  const chosen = ctx.daemons[ctx.selected];
+  const chosen = buildDaemonList(ctx).picked;
 
   ctx.daemons = flow.deps.upDaemons();
 
@@ -89,7 +92,13 @@ export function applyLinksChanged(flow: PickerFlow) {
     return;
   }
 
-  ctx.selected = Math.max(0, ctx.daemons.indexOf(chosen ?? ctx.daemon));
+  const rows = buildDaemonList(ctx).rows;
+
+  // The local daemon's name is null, so a missing row is told from it by the row itself.
+  ctx.selected = Math.max(
+    0,
+    rows.findIndex((row) => row.value === chosen?.value),
+  );
 
   renderFlow(flow);
 }

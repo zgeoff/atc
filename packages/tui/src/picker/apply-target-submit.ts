@@ -1,11 +1,11 @@
 import { buildTextField } from '../terminal/key';
-import { findTargetRefusal, isGitFlow } from './collect-list-items';
+import { buildTargetList, findTargetRefusal, isGitFlow } from './collect-list-items';
 import { checkRepoAccess, openListAgain, renderFlow } from './open-list';
 import type { PickerFlow } from './picker-flow';
 
 export function applyTargetSubmit(flow: PickerFlow) {
   const ctx = flow.ctx;
-  const pick = ctx.targets[ctx.selected];
+  const pick = buildTargetList(ctx).picked?.value;
 
   if (pick === undefined) {
     return;

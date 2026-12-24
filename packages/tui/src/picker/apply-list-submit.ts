@@ -5,6 +5,7 @@ import { openAgentStep } from './apply-daemon-submit';
 import { buildClientCwdParam, buildPathTargetParam } from './build-target-param';
 import {
   buildItemMark,
+  buildWorkspaceList,
   collectListItems,
   collectShownList,
   findTabDirectory,
@@ -39,7 +40,7 @@ import type {
 export function applyListSubmit(flow: PickerFlow) {
   const ctx = flow.ctx;
   const typed = ctx.input.value.trim();
-  const item = collectListItems(ctx)[ctx.selected];
+  const item = buildWorkspaceList(ctx).picked?.value;
 
   ctx.listMark = { input: ctx.input.value, ...buildItemMark(item) };
 
@@ -226,7 +227,7 @@ export function applyListing(flow: PickerFlow, outcome: ListingOutcome) {
     return;
   }
 
-  const chosen = buildItemMark(collectListItems(ctx)[ctx.selected]);
+  const chosen = buildItemMark(buildWorkspaceList(ctx).picked?.value);
 
   replaceListing(ctx, request.sourceID, buildAnsweredListing(flow, outcome, listing));
 
