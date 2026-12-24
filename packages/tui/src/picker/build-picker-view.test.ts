@@ -47,6 +47,13 @@ test('#buildPickerView highlights the last workspace row for a selection past th
 
 test('#buildPickerView says that typing filters the refs', () => {
   const ctx = setupTest();
+  const columns = process.stdout.columns;
+
+  onTestFinished(() => {
+    process.stdout.columns = columns;
+  });
+
+  process.stdout.columns = 80;
 
   const view = buildPickerView(
     { ...buildPickerContext(false, 'claude', null), step: 'ref' },

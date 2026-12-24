@@ -8171,6 +8171,160 @@ test('it takes the moved-to row again on enter after esc from the name step', as
   expect(ctx.daemon.collectSent('sources.interpret')).toStrictEqual([]);
 });
 
+test('it gives the typed text to the git source once a refresh removed the row the highlight moved to', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'fake', label: 'fake repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', { candidates: [] });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      {
+        label: 'orchard/widgets-a',
+        pick: { kind: 'git', url: 'https://example.com/orchard/widgets-a.git' },
+      },
+      {
+        label: 'orchard/widgets-b',
+        pick: { kind: 'git', url: 'https://example.com/orchard/widgets-b.git' },
+      },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('widgets'));
+  picker.applyKey(Buffer.from(KEYS.down));
+  picker.applyKey(Buffer.from(KEYS.ctrlR));
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      {
+        label: 'orchard/widgets-a',
+        pick: { kind: 'git', url: 'https://example.com/orchard/widgets-a.git' },
+      },
+    ],
+  });
+
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect({
+    interpreted: ctx.daemon.collectSent('sources.interpret').length,
+    probed: ctx.daemon.collectSent('git.probe').length,
+  }).toStrictEqual({ interpreted: 1, probed: 0 });
+});
+
+test('it gives the typed text to the git source after esc from the ref step when a refresh removed the moved-to row meanwhile', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+
+    // A listing answered on a later step is only logged, so the log counts as the reaction here.
+    log: ctx.deps.scheduleStatus,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'fake', label: 'fake repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', { candidates: [] });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      {
+        label: 'orchard/widgets-a',
+        pick: { kind: 'git', url: 'https://example.com/orchard/widgets-a.git' },
+      },
+      {
+        label: 'orchard/widgets-b',
+        pick: { kind: 'git', url: 'https://example.com/orchard/widgets-b.git' },
+      },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('widgets'));
+  picker.applyKey(Buffer.from(KEYS.down));
+  picker.applyKey(Buffer.from(KEYS.ctrlR));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  await ctx.daemon.answer('git.probe', {
+    url: 'https://example.com/orchard/widgets-b.git',
+    head: 'main',
+    refs: [{ name: 'main', kind: 'branch', sha: 'a'.repeat(40) }],
+    resolved: null,
+  });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      {
+        label: 'orchard/widgets-a',
+        pick: { kind: 'git', url: 'https://example.com/orchard/widgets-a.git' },
+      },
+    ],
+  });
+
+  picker.applyKey(Buffer.from(KEYS.esc));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect({
+    interpreted: ctx.daemon.collectSent('sources.interpret').length,
+    probed: ctx.daemon.collectSent('git.probe').length,
+  }).toStrictEqual({ interpreted: 1, probed: 1 });
+});
+
 test('it filters the agents by the text typed while they load', async () => {
   const ctx = setupTest();
 

@@ -4,6 +4,7 @@ import type { SourceEntry, SourceInterpretation } from '@atcx/contract';
 import { match } from 'ts-pattern';
 import { resolveWorkspaceRoot } from '../client/resolve-workspace-root';
 import { buildTextField } from '../terminal/key';
+import { applyItemMark } from './apply-item-mark';
 import {
   buildClientCwdParam,
   buildListingKey,
@@ -279,8 +280,8 @@ export function openListAgain(flow: PickerFlow) {
   ctx.step = 'list';
   ctx.input = buildTextField(mark?.input ?? '');
   ctx.alternateURL = null;
-  ctx.selected = getListItemIndex(collectListItems(ctx), mark ?? { sourceID: null, label: null });
 
+  applyItemMark(ctx, mark ?? { sourceID: null, label: null });
   renderFlow(flow, true);
 }
 

@@ -24,7 +24,7 @@ daemon.
   fills its path into the input, such as `~/`. `Shift+Tab` changes nothing. In insert mode `Ctrl-U`
   clears the input, and in normal mode it moves the selection up half a window. `Enter` on typed
   text that isn't a path goes to the Git sources first. After you move the highlight, it takes that
-  row instead, until you change the text.
+  row instead, until you change the text or a refresh removes the row.
 - Vim keys: in normal mode the hint starts with `NORMAL ·`. Motions, operators, `.` and `u` edit the
   field's text, and on the workspace list `j`, `k`, `gg` and `G` move the selection.
 - Caret: in the workspace and name fields, the left and right arrows move the caret, so typed text

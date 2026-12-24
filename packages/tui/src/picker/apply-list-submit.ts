@@ -3,14 +3,13 @@ import { match } from 'ts-pattern';
 import { buildTextField, replaceTextField } from '../terminal/key';
 import type { TextField } from '../terminal/text-field';
 import { openAgentStep } from './apply-daemon-submit';
+import { applyItemMark } from './apply-item-mark';
 import { buildClientCwdParam, buildPathTargetParam } from './build-target-param';
 import {
   buildItemMark,
   buildWorkspaceList,
-  collectListItems,
   collectShownList,
   findTabDirectory,
-  getListItemIndex,
   isTypedFolder,
 } from './collect-list-items';
 import type { CompletionOutcome, ListingOutcome, RequestOutcome } from './create-picker-actors';
@@ -251,8 +250,7 @@ export function applyListing(flow: PickerFlow, outcome: ListingOutcome) {
     return;
   }
 
-  ctx.selected = getListItemIndex(collectListItems(ctx), chosen);
-
+  applyItemMark(ctx, chosen);
   renderFlow(flow, true);
 }
 
