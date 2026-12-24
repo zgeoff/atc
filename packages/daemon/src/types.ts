@@ -22,3 +22,8 @@ export interface LiveDefaults {
   defaultTarget: string | null;
   defaultAgent?: AgentID;
 }
+
+// The handoff turn an eject answers once the store holds it.
+export interface EjectedTurn {
+  readonly turn: number;
+}

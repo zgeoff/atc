@@ -45,8 +45,8 @@ import type { TranscriptPage, TranscriptPosition } from './sessions/load-transcr
 import type { MessageCaller } from './sessions/message-caller';
 import type { ResumeCommand } from './sessions/plan-resume-command';
 import type { SessionChanges } from './sessions/session-changes';
-import type { EjectedTurn } from './sessions/types';
 import type { KeyedRequest } from './transport/create-idempotency-ledger';
+import type { EjectedTurn } from './types';
 import type { checkRepositoryAccess } from './workspace/check-repository-access';
 
 export interface SpawnParams {

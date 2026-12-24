@@ -4,13 +4,13 @@ import { toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { TargetAccess } from '../auth/build-target-access-from-grants';
 import { isTreeInReach } from '../auth/is-tree-in-reach';
+import type { EjectedTurn } from '../types';
 import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
 import type { SessionTurns } from './create-session-turns';
 import { hasResumableTranscript } from './has-resumable-transcript';
 import { requireSessionPluginDirs } from './require-session-plugin-dirs';
 import { runEjectHandoff } from './run-eject-handoff';
-import type { EjectedTurn } from './types';
 
 interface SessionHandoffDeps {
   readonly manager: Pick<
@@ -155,17 +155,14 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
         terminal,
         exitWaitMs: ejectExitWaitMs,
         runtime,
+        stored: written.promise,
 
-        // The exit guard alone holds the handoff turn back, and the turn's write runs it when the
-        // write ends after the exit.
         onExited: () => {
           turns.runQueuedTurns(id);
         },
         onAlive: () => {
           failHandoff(UNRESUMED_END);
         },
-
-        // The handoff turn is still queued when the cancel comes.
         onCancelled: () => {
           endQueuedTurns(EJECTED_END);
         },

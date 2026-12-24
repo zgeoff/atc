@@ -138,13 +138,15 @@ leaves the terminal running. The daemon clears the terminal handle and switches 
 the terminal, so a late exit callback cannot mark the headless session exited. The daemon settles
 the running terminal turn as `stopped`.
 
-The handoff prompt takes the first place in the headless queue at once. The daemon stores it as a
-queued turn and answers with its number once stored, without waiting for the terminal's process to
-exit. An exit guard holds the stored turn back until that process exits, because resuming the
-conversation while the old process still runs corrupts the handoff. Until then no turn starts, so a
-prompt submitted during the wait queues behind the handoff prompt. A session-end report doesn't
-release the guard, since the agent sends it before its process exits. A daemon restart during the
-wait ends the stored handoff turn `process_lost`, as it ends every open turn.
+The handoff prompt takes its place in the headless queue at once, behind any turn queued at the
+terminal before the eject. The daemon stores it as a queued turn and answers with its number once
+stored, without waiting for the terminal's process to exit. An exit guard holds every queued turn
+back until that process exits and the handoff turn's write settles, because resuming the
+conversation while the old process still runs corrupts the handoff. An adopt waits for the same
+guard. Until then no turn starts, so a prompt submitted during the wait queues behind the handoff
+prompt. A session-end report doesn't release the guard, since the agent sends it before its process
+exits. A daemon restart during the wait ends the stored handoff turn `process_lost`, as it ends
+every open turn.
 
 - When the process hasn't exited after the exit wait, the daemon force-kills it and waits again.
 - When it still hasn't exited, the daemon ends the handoff turn and every other queued turn as

@@ -12,6 +12,10 @@ interface EjectHandoffParams {
   readonly exitWaitMs: number;
   readonly runtime: SessionRuntime;
 
+  // An exit keeps the guard until the handoff turn's write settles, so neither an earlier queued
+  // turn nor an adopt's terminal starts while that write may still start the handoff turn.
+  readonly stored: Promise<unknown>;
+
   readonly onExited: () => void;
   readonly onAlive: () => void;
 
@@ -65,7 +69,9 @@ export function runEjectHandoff(params: EjectHandoffParams): void {
     const waited = await toSettledResult(params.terminal.waitForExit(params.exitWaitMs));
 
     await match(waited)
-      .with({ status: 'fulfilled', value: true }, () => {
+      .with({ status: 'fulfilled', value: true }, async () => {
+        await params.stored;
+
         if (runtime.ejectedTerminalExit === settled.promise) {
           release();
 
@@ -80,8 +86,10 @@ export function runEjectHandoff(params: EjectHandoffParams): void {
   };
 
   // On an exit the guard goes first, so a turn that the outcome stores can start.
-  const settle = (outcome: TerminalExitOutcome, dispatch: () => void): void => {
+  const settle = async (outcome: TerminalExitOutcome, dispatch: () => void): Promise<void> => {
     if (outcome === 'exited') {
+      await params.stored;
+
       release();
     }
 
@@ -111,16 +119,12 @@ export function runEjectHandoff(params: EjectHandoffParams): void {
 
           const outcome = pickTerminalExitOutcome(exited);
 
-          settle(outcome, () => {
+          await settle(outcome, () => {
             params.onReleased(outcome);
           });
         })
-        .with('exited', (outcome) => {
-          settle(outcome, params.onExited);
-        })
-        .with('alive', (outcome) => {
-          settle(outcome, params.onAlive);
-        })
+        .with('exited', (outcome) => settle(outcome, params.onExited))
+        .with('alive', (outcome) => settle(outcome, params.onAlive))
         .exhaustive();
     })(),
     'the wait only resolves, and each outcome logs what it cannot record',

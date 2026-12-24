@@ -24,11 +24,6 @@ export interface HarnessLaunch {
   readonly isRestore: boolean;
 }
 
-// The number of an eject's handoff turn, which the store already holds.
-export interface EjectedTurn {
-  readonly turn: number;
-}
-
 export interface AdoptOptions {
   readonly canProceed?: () => boolean;
 

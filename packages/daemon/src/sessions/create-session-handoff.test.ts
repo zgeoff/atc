@@ -1019,6 +1019,131 @@ test('it rejects the eject and fails the handoff of a session whose handoff turn
   });
 });
 
+test('it starts no turn queued at the terminal before an eject whose handoff turn fails to store after the terminal exits', async () => {
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  const [terminal] = ctx.provider.harnesses;
+
+  invariant(terminal);
+
+  await ctx.turns.addTurn(session.id, 'run the linter', null);
+
+  const handoffWrite = Promise.withResolvers<void>();
+  const addTurn = ctx.store.addTurn.bind(ctx.store);
+
+  spyOn(ctx.store, 'addTurn').mockImplementation(async (id, row) => {
+    await handoffWrite.promise;
+
+    return addTurn(id, row);
+  });
+
+  const ejected = ctx.handoff.yankSession(session.id, 'finish the review');
+
+  await waitFor(
+    () => {
+      expect(terminal.readExit()).not.toBeNull();
+    },
+    { timeoutMs: 2000 },
+  );
+
+  handoffWrite.reject(new Error('database or disk is full'));
+
+  await expect(ejected).rejects.toThrow('database or disk is full');
+
+  await waitFor(() => {
+    expect(ctx.readEnded()).toHaveLength(1);
+  });
+
+  expect({
+    started: ctx.readStarted(),
+    ended: ctx.readEnded(),
+    state: session.state,
+  }).toStrictEqual({
+    started: [],
+    ended: [
+      [
+        1,
+        {
+          kind: 'failed',
+          reason: 'process_lost',
+          detail: 'the eject could not store its turn, so the session was not resumed',
+          usage: null,
+        },
+      ],
+    ],
+    state: 'error',
+  });
+});
+
+test('it holds every turn and an adopt after the terminal of an ejected session exits, until the handoff turn is stored', async () => {
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  const [terminal] = ctx.provider.harnesses;
+  const runtime = ctx.runtimes.get(session.id);
+
+  invariant(terminal);
+  invariant(runtime);
+
+  const handoffWrite = Promise.withResolvers<void>();
+  const addTurn = ctx.store.addTurn.bind(ctx.store);
+
+  spyOn(ctx.store, 'addTurn').mockImplementation(async (id, row) => {
+    await handoffWrite.promise;
+
+    return addTurn(id, row);
+  });
+
+  const ejected = ctx.handoff.yankSession(session.id, 'finish the review');
+
+  await waitFor(
+    () => {
+      expect(terminal.readExit()).not.toBeNull();
+    },
+    { timeoutMs: 2000 },
+  );
+
+  const adopted = ctx.handoff.adoptSession(session.id, 100, 30, null);
+  const isHeldBeforeWrite = runtime.ejectedTerminalExit !== null;
+
+  handoffWrite.resolve();
+
+  expect({
+    ejected: await ejected,
+    adopted: await adopted,
+    isHeldBeforeWrite,
+    started: ctx.readStarted(),
+    mode: session.mode,
+  }).toStrictEqual({
+    ejected: { turn: 1 },
+    adopted: 'ok',
+    isHeldBeforeWrite: true,
+    started: [[1, 'finish the review']],
+    mode: 'pty',
+  });
+});
+
 test('it ends the handoff turn as stopped and starts none for a session disposed while it waits for the terminal', async () => {
   const ctx = await setupTest({
     adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
