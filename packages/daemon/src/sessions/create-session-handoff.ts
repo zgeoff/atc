@@ -1,6 +1,7 @@
 import type { SessionID, TurnEnd } from '@atcx/contract';
 import { AtcError } from '@atcx/contract/light';
 import { toSettledResult } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { TargetAccess } from '../auth/build-target-access-from-grants';
 import { isTreeInReach } from '../auth/is-tree-in-reach';
@@ -9,8 +10,8 @@ import type { SessionManager } from './create-session-manager';
 import type { SessionRuntime } from './create-session-runtime';
 import type { SessionTurns } from './create-session-turns';
 import { hasResumableTranscript } from './has-resumable-transcript';
-import { pickEjectRefusal } from './pick-eject-refusal';
 import { requireSessionPluginDirs } from './require-session-plugin-dirs';
+import { resolveEjectTarget } from './resolve-eject-target';
 import { runEjectHandoff } from './run-eject-handoff';
 
 interface SessionHandoffDeps {
@@ -88,38 +89,19 @@ export function createSessionHandoff(deps: SessionHandoffDeps): SessionHandoff {
 
   return {
     yankSession: async (id, prompt) => {
-      const session = manager.sessions.find((x) => x.id === id);
+      const target = resolveEjectTarget(manager, id, findRuntime);
 
-      if (session === undefined) {
-        return 'missing';
+      if (typeof target === 'string') {
+        return target;
       }
 
-      const adapter = manager.findSessionAdapter(session);
-      const runtime = findRuntime(id);
-      const terminal = session.pty;
+      const runtime = target.runtime;
+      const terminal = target.terminal;
 
-      // Every refusal comes before the kill, so a refused eject leaves the terminal running.
-      const refusal = pickEjectRefusal({
-        hasHeadless: adapter !== null && adapter.headless !== null,
-        hasResumableTranscript: hasResumableTranscript(manager, id, manager.findSessionAdapter),
-        hasRuntime: runtime !== undefined,
-        hasTerminal: terminal !== null,
-      });
-
-      if (refusal !== null || adapter === null || runtime === undefined || terminal === null) {
-        return refusal ?? 'missing';
-      }
-
-      manager.requireExecution(session, 'kill');
-      manager.requireExecution(session, 'headless');
-
-      requireSessionPluginDirs(manager, session, adapter);
-
+      // The target holds a terminal and an agent session id, so the yank always takes it down.
       const yanked = manager.yankHeadless(id);
 
-      if (yanked === null) {
-        return 'missing';
-      }
+      invariant(yanked !== null, 'an eject target always yanks');
 
       turns.endOpenTurns(id, EJECTED_END);
 

@@ -1313,6 +1313,55 @@ test('it ends the handoff turn as stopped once it is stored, for an adopt before
   });
 });
 
+test('it adopts a session whose ejected terminal has exited while the handoff turn is still not stored, without waiting for the write', async () => {
+  const ctx = await setupTest({
+    adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },
+  });
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+  });
+
+  const [terminal] = ctx.provider.harnesses;
+
+  invariant(terminal);
+
+  const stalledWrite = Promise.withResolvers<void>();
+  const addTurn = ctx.store.addTurn.bind(ctx.store);
+
+  spyOn(ctx.store, 'addTurn').mockImplementation(async (id, row) => {
+    await stalledWrite.promise;
+
+    return addTurn(id, row);
+  });
+
+  registerTestCleanup(() => {
+    stalledWrite.resolve();
+  });
+
+  ignoreRejection(ctx.handoff.yankSession(session.id, 'finish the review'), 'the write never ends');
+
+  await waitFor(
+    () => {
+      expect(terminal.readExit()).not.toBeNull();
+    },
+    { timeoutMs: 2000 },
+  );
+
+  const adopted = await ctx.handoff.adoptSession(session.id, 100, 30, null);
+
+  expect({ adopted, mode: session.mode, started: ctx.readStarted() }).toStrictEqual({
+    adopted: 'ok',
+    mode: 'pty',
+    started: [],
+  });
+});
+
 test('it refuses an adopt at once when the ejected terminal survives its forced kill, while the handoff turn is not stored yet', async () => {
   const ctx = await setupTest({
     adapter: { ...buildStubHarnessAdapter(), headless: buildStubHeadlessTurns().headless },

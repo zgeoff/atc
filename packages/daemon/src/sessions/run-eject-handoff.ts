@@ -132,21 +132,16 @@ export function runEjectHandoff(params: EjectHandoffParams): Promise<number> {
 
       const outcome = pickTerminalExitOutcome(exited);
 
-      // A cancel took the turns back, so the handoff settles on the exit alone, and an adopt
-      // answers at once, even while the write stalls.
-      if (isCancelled) {
-        settle(outcome, () => {
-          params.onReleased(outcome);
-        });
+      // A cancel takes the turns back, so a cancel before or during the wait for the turn's write
+      // settles the handoff on the exit alone, and an adopt answers at once even while the write
+      // stalls.
+      const writeOrCancel = await Promise.race([handoffWriteSettled, cancelled.promise]);
 
-        return;
-      }
-
-      const handoffWriteResult = await handoffWriteSettled;
+      const isStored = writeOrCancel !== 'cancelled' && writeOrCancel.status === 'fulfilled';
 
       dropCancel();
 
-      match(pickHandoffSettlement(isCancelled, handoffWriteResult.status === 'fulfilled'))
+      match(pickHandoffSettlement(isCancelled, isStored))
         .with('released', () => {
           settle(outcome, () => {
             params.onReleased(outcome);

@@ -8,7 +8,13 @@ test.each<{
 }>([
   {
     label: 'an eligible session',
-    facts: { hasHeadless: true, hasResumableTranscript: true, hasRuntime: true, hasTerminal: true },
+    facts: {
+      hasHeadless: true,
+      hasResumableTranscript: true,
+      hasRuntime: true,
+      hasTerminal: true,
+      hasAgentSession: true,
+    },
     refusal: null,
   },
   {
@@ -18,6 +24,7 @@ test.each<{
       hasResumableTranscript: false,
       hasRuntime: true,
       hasTerminal: true,
+      hasAgentSession: true,
     },
     refusal: 'unsupported',
   },
@@ -28,6 +35,7 @@ test.each<{
       hasResumableTranscript: false,
       hasRuntime: true,
       hasTerminal: false,
+      hasAgentSession: false,
     },
     refusal: 'no_transcript',
   },
@@ -38,6 +46,7 @@ test.each<{
       hasResumableTranscript: true,
       hasRuntime: false,
       hasTerminal: true,
+      hasAgentSession: true,
     },
     refusal: 'missing',
   },
@@ -48,6 +57,18 @@ test.each<{
       hasResumableTranscript: true,
       hasRuntime: true,
       hasTerminal: false,
+      hasAgentSession: true,
+    },
+    refusal: 'missing',
+  },
+  {
+    label: 'a session not yet reporting its agent session id',
+    facts: {
+      hasHeadless: true,
+      hasResumableTranscript: true,
+      hasRuntime: true,
+      hasTerminal: true,
+      hasAgentSession: false,
     },
     refusal: 'missing',
   },
