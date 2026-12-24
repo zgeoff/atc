@@ -50,7 +50,7 @@ test('it names the broker imp, with the impz step that renews a secret and the i
     'run impz secrets add codex-chatgpt --kind oauth ... --replace',
   );
 
-  expect(ctx.broker.describe.upgrade).toBe('upgrade impd to 2.2.0 or later');
+  expect(ctx.broker.describe.upgrade).toBe('upgrade impd to 9.0.0-rc.9 or later');
 });
 
 test('it reads an imp as a host with its id and name', async () => {

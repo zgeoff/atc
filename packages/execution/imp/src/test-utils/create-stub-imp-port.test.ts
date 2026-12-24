@@ -1667,7 +1667,7 @@ test('it reads the imp made last under a name', async () => {
   });
 });
 
-test('it passes the version check as impd 2.2.0 until the test sets a version', async () => {
+test('it passes the version check as impd 9.0.0-rc.9 until the test sets a version', async () => {
   const ctx = setupTest();
 
   await expect(ctx.port.verifyVersion()).toResolve();
@@ -1680,7 +1680,7 @@ test('it refuses the version check of the outdated version a test set', async ()
 
   await expect(ctx.port.verifyVersion()).rejects.toMatchObject({
     code: 'IMPD_OUTDATED',
-    message: 'impd 2.1.0 is older than 2.2.0, the oldest impd this atc supports',
+    message: 'impd 2.1.0 is older than 9.0.0-rc.9, the oldest impd this atc supports',
   });
 });
 
@@ -1710,7 +1710,7 @@ test('it refuses the guest scratch folder as outdated once the test sets none', 
   await expect(ctx.port.readGuestScratchDir()).rejects.toMatchObject({
     code: 'IMPD_OUTDATED',
     message:
-      "impd 2.2.0 declares no guest scratch folder; upgrade impd, or set the target's guestDir",
+      "impd 9.0.0-rc.9 declares no guest scratch folder; upgrade impd, or set the target's guestDir",
   });
 });
 

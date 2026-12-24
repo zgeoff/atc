@@ -44,6 +44,7 @@ interface ImpClientPortOptions {
 // Reading impd's status report is slow, so one read answers version, scratch folder and
 // issuer checks for this long. Those values change only when impd is replaced.
 const INFO_MAX_AGE_MS = 30_000;
+const OPERATION_SCHEMA = z.object({ id: z.string(), kind: z.string(), revision: z.number() });
 
 export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
   const url = options.url;
@@ -240,6 +241,12 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
           ...(spec.memoryMib === undefined ? {} : { memoryMib: spec.memoryMib }),
           ...(spec.maxMemoryMib === undefined ? {} : { maxMemoryMib: spec.maxMemoryMib }),
         });
+
+        // The impz client checks no answer. A plain error counts as no answer, so the caller keeps its
+        // record of an imp that impd may have made.
+        if (!OPERATION_SCHEMA.safeParse(operation).success) {
+          throw new Error(`impd answered the create of imp ${spec.name} with no operation`);
+        }
 
         const ended = await waitForOperation(impClient, operation.id);
 

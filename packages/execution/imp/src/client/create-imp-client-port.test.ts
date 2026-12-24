@@ -70,7 +70,7 @@ test('it calls impd with the new token on the next call after the token file cha
   ]);
 });
 
-test.each(['2.2.0', '2.7.0'])('it accepts impd %s', async (version) => {
+test.each(['9.0.0-rc.9', '9.0.0', '9.4.0'])('it accepts impd %s', async (version) => {
   const ctx = await setupTest({ version });
 
   const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
@@ -85,8 +85,8 @@ test('it refuses impd 2.1.0 as outdated, naming both versions', async () => {
 
   await expect(port.verifyVersion()).rejects.toMatchObject({
     code: 'IMPD_OUTDATED',
-    message: 'impd 2.1.0 is older than 2.2.0, the oldest impd this atc supports',
-    data: { version: '2.1.0', minimum: '2.2.0' },
+    message: 'impd 2.1.0 is older than 9.0.0-rc.9, the oldest impd this atc supports',
+    data: { version: '2.1.0', minimum: '9.0.0-rc.9' },
   });
 });
 
@@ -98,8 +98,8 @@ test('it refuses an impd whose version does not parse as outdated', async () => 
   await expect(port.verifyVersion()).rejects.toMatchObject({
     code: 'IMPD_OUTDATED',
     message:
-      "impd reports version 'nightly', which atc cannot compare with 2.2.0, the oldest impd this atc supports",
-    data: { version: 'nightly', minimum: '2.2.0' },
+      "impd reports version 'nightly', which atc cannot compare with 9.0.0-rc.9, the oldest impd this atc supports",
+    data: { version: 'nightly', minimum: '9.0.0-rc.9' },
   });
 });
 
@@ -1124,6 +1124,22 @@ test('it rejects a create that fails after impd took it with impd’s code', asy
   });
 
   expect(ctx.calls().map((call) => call.procedure)).toContain('operations/wait');
+});
+
+test('it rejects a create that impd answers with an imp in place of an operation as unreachable', async () => {
+  const ctx = await setupTest();
+
+  ctx.impd.fail('imps/create', {
+    status: 200,
+    body: { json: { id: 'imp-7', name: 'atc-s2', state: 'running' } },
+  });
+
+  const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
+
+  await expect(port.createImp({ name: 'atc-s2' })).rejects.toMatchObject({
+    name: 'ImpPortError',
+    code: 'UNREACHABLE',
+  });
 });
 
 test("it sends impd the new imp's memory and memory max", async () => {

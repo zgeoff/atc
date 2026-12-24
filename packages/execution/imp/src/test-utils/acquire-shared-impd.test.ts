@@ -3,14 +3,14 @@ import { createReadyImp } from '@impz/testing';
 import { acquireSharedImpd } from './acquire-shared-impd';
 
 test('it hands the same impd to each acquire with the same options', async () => {
-  const first = await acquireSharedImpd({ version: '2.2.0' });
-  const second = await acquireSharedImpd({ version: '2.2.0' });
+  const first = await acquireSharedImpd({ version: '9.0.0-rc.9' });
+  const second = await acquireSharedImpd({ version: '9.0.0-rc.9' });
 
   expect(second).toBe(first);
 });
 
 test('it hands another impd to an acquire with other options', async () => {
-  const first = await acquireSharedImpd({ version: '2.2.0' });
+  const first = await acquireSharedImpd({ version: '9.0.0-rc.9' });
   const second = await acquireSharedImpd({ version: '2.3.0' });
   const info = await second.client.system.info();
 
