@@ -31,7 +31,7 @@ export function createFleetRestorer(deps: FleetRestorerDeps): () => Promise<void
 
     // The daemon answers once the first session has its terminal, but the event that marks the
     // session live can reach this client after the answer, so the list is read again first. A
-    // failed read leaves the mirror as it was and only skips the attach.
+    // failed read leaves the mirror as it was, since the restore itself has already succeeded.
     const primary = {
       sendRequest: (method: string, params?: Readonly<Record<string, unknown>>) =>
         deps.sendRequest(deps.primaryName, method, params),

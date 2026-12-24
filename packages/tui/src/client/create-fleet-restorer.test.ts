@@ -79,5 +79,9 @@ test('it attaches nothing and shows no notice when the list cannot be read after
 
   await restoreFleet();
 
-  expect([ctx.attach.mock.calls, ctx.showHomeNotice.mock.calls]).toStrictEqual([[], []]);
+  expect([
+    ctx.sendRequest.mock.calls.map(([, method]) => method),
+    ctx.attach.mock.calls,
+    ctx.showHomeNotice.mock.calls,
+  ]).toStrictEqual([['fleet.restore', 'session.list'], [], []]);
 });
