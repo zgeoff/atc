@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
-import { findFuzzyScore, pickMatches } from './pick-matches';
+import { findFuzzyScore } from './find-fuzzy-score';
 
 test.each([
   ['vers', 'vrs'],
@@ -27,19 +27,4 @@ test('#findFuzzyScore scores word-start and consecutive hits above scattered one
   invariant(wordStart !== null && scattered !== null, 'both candidates should match');
 
   expect(wordStart).toBeGreaterThan(scattered);
-});
-
-test('#pickMatches ranks basename matches above path-only matches', () => {
-  const picked = pickMatches(
-    ['/home/me/projects/vers/packages/api', '/home/me/projects/vers'],
-    'vers',
-  );
-
-  expect(picked).toStrictEqual(['/home/me/projects/vers', '/home/me/projects/vers/packages/api']);
-});
-
-test('#pickMatches drops candidates the filter cannot fuzzy-match', () => {
-  expect(pickMatches(['/home/me/projects/atc', '/home/me/music'], 'atc')).toStrictEqual([
-    '/home/me/projects/atc',
-  ]);
 });

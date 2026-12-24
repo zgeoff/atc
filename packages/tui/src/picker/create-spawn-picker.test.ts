@@ -7008,14 +7008,14 @@ test('it keeps the selection one row from the end after G, j and k under the vim
 
   const lit = ctx.terminal.getTextSince(mark).split(`${KEYS.esc}[7m`).at(-1);
 
-  expect(lit?.split(KEYS.esc)[0]?.trim()).toBe('Alpha');
+  expect(lit?.split(KEYS.esc)[0]?.trim()).toBe('Alpha  claude');
 });
 
 test.each<[string, readonly string[], string]>([
-  ['one chunk', [`${KEYS.esc}Gk`], 'Alpha'],
-  ['keys sent one at a time', [KEYS.esc, 'G', 'k'], 'Alpha'],
-  ['one chunk', [`${KEYS.esc}G`], 'Beta'],
-  ['one chunk', [`${KEYS.esc}Gkj`], 'Beta'],
+  ['one chunk', [`${KEYS.esc}Gk`], 'Alpha  claude'],
+  ['keys sent one at a time', [KEYS.esc, 'G', 'k'], 'Alpha  claude'],
+  ['one chunk', [`${KEYS.esc}G`], 'Beta  grok'],
+  ['one chunk', [`${KEYS.esc}Gkj`], 'Beta  grok'],
 ])(
   'it moves the selection of a vim list the same with keys in %s: %j to %j',
   async (_how, chunks, row) => {
@@ -7153,3 +7153,1789 @@ test.each<[string, readonly string[]]>([
     );
   },
 );
+
+test('it spawns the agent the typed filter leaves on enter', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude Code',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({
+        id: 'codex',
+        label: 'Codex CLI',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({
+        id: 'work-lab',
+        label: 'Second Seat',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  picker.applyKey(Buffer.from('codex'));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  await ctx.daemon.answer('sources.list', { source: 'dirs', scope: null, candidates: [] });
+
+  picker.applyKey(Buffer.from(KEYS.enter));
+  picker.applyKey(Buffer.from(KEYS.enter));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(ctx.daemon.collectSent('session.spawn')).toStrictEqual([
+    expect.objectContaining({ agent: 'codex' }),
+  ]);
+});
+
+test('it filters the agents by config id, drawn beside a label that differs', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude Code',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({
+        id: 'codex',
+        label: 'Codex CLI',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({
+        id: 'work-lab',
+        label: 'Second Seat',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from('work-lab'));
+
+  const shown = stripVTControlCharacters(ctx.terminal.getTextSince(mark));
+
+  expect(shown).toInclude('Second Seat  work-lab');
+  expect(shown).not.toInclude('Codex CLI');
+});
+
+test('it does nothing on enter when no agent matches the filter', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude Code',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({
+        id: 'codex',
+        label: 'Codex CLI',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({
+        id: 'work-lab',
+        label: 'Second Seat',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  picker.applyKey(Buffer.from('zzz'));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(ctx.daemon.collectSent('sources.list')).toStrictEqual([]);
+});
+
+test('it picks the filtered agent when the text and enter arrive in one chunk after a move', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude Code',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({
+        id: 'codex',
+        label: 'Codex CLI',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({
+        id: 'work-lab',
+        label: 'Second Seat',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  picker.applyKey(Buffer.from(KEYS.down));
+  picker.applyKey(Buffer.from(KEYS.down));
+  picker.applyKey(Buffer.from(`codex${KEYS.enter}`));
+
+  await ctx.daemon.answer('sources.list', { source: 'dirs', scope: null, candidates: [] });
+
+  picker.applyKey(Buffer.from(KEYS.enter));
+  picker.applyKey(Buffer.from(KEYS.enter));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(ctx.daemon.collectSent('session.spawn')).toStrictEqual([
+    expect.objectContaining({ agent: 'codex' }),
+  ]);
+});
+
+test.each<[string, string]>([
+  ['G', 'Alpha Two'],
+  ['Gj', 'Alpha Two'],
+  ['Gk', 'Alpha One'],
+])('it moves through a filtered agent list in vim normal mode with %j to %j', async (keys, row) => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    keymap: 'vim' as const,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Alpha One',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({
+        id: 'grok',
+        label: 'Alpha Two',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({
+        id: 'codex',
+        label: 'Beta',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  picker.applyKey(Buffer.from('alpha'));
+  picker.applyKey(Buffer.from(KEYS.esc));
+
+  const mark = ctx.terminal.countChunks();
+
+  for (const key of keys) {
+    picker.applyKey(Buffer.from(key));
+  }
+
+  const lit = ctx.terminal.getTextSince(mark).split(`${KEYS.esc}[7m`).at(-1);
+
+  expect(lit?.split(KEYS.esc)[0]?.trim()).toStartWith(row);
+});
+
+test('it reads the agents of the daemon the typed filter leaves on enter', () => {
+  const ctx = setupTest();
+  const sentTo: DaemonName[] = [];
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    upDaemons: () => [null, 'box'],
+    sendRequest: (daemon: DaemonName, method: string) => {
+      sentTo.push(daemon);
+
+      return ctx.daemon.sendRequest(method);
+    },
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+  picker.applyKey(Buffer.from('box'));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(sentTo).toStrictEqual(['box']);
+});
+
+test('it does nothing on enter when no daemon matches the filter', () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    upDaemons: () => [null, 'box'],
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+  picker.applyKey(Buffer.from('zzz'));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(ctx.daemon.collectSent('agents.list')).toStrictEqual([]);
+});
+
+test.each<[string, readonly DaemonName[], DaemonName]>([
+  ['keeps the chosen daemon', [null, 'bay', 'box', 'bench'], 'bench'],
+  ['takes the first row once the chosen daemon is gone', [null, 'bay', 'box'], 'bay'],
+])('it keeps the daemon filter through a link change and %s', (_outcome, changed, picked) => {
+  const ctx = setupTest();
+  const sentTo: DaemonName[] = [];
+  let up: readonly DaemonName[] = [null, 'box', 'bench'];
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    upDaemons: () => up,
+    sendRequest: (daemon: DaemonName, method: string) => {
+      sentTo.push(daemon);
+
+      return ctx.daemon.sendRequest(method);
+    },
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+  picker.applyKey(Buffer.from('b'));
+  picker.applyKey(Buffer.from(KEYS.down));
+
+  up = changed;
+
+  picker.refreshDaemons();
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(sentTo).toStrictEqual([picked]);
+});
+
+test('it filters the targets by id, keeping the refusal of an unavailable one', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        installed: true,
+        spawnTargets: ['local', 'alt'],
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+      {
+        id: 'alt',
+        provider: 'local-pty',
+        available: true,
+        default: false,
+        capabilities: { transfer: true, run: true },
+      },
+      {
+        id: 'far',
+        provider: 'remote-vm',
+        available: false,
+        default: false,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', { source: 'dirs', scope: null, candidates: [] });
+
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from('far'));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  const drawn = ctx.terminal.getTextSince(mark);
+  const refused = stripVTControlCharacters(drawn);
+
+  picker.applyKey(Buffer.from(String.fromCodePoint(KEY.ctrlU)));
+  picker.applyKey(Buffer.from('alt'));
+  picker.applyKey(Buffer.from(KEYS.enter));
+  picker.applyKey(Buffer.from(KEYS.enter));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(refused).toInclude("target 'far' is unavailable on this daemon");
+  expect(drawn).toInclude(`${KEYS.esc}[90m${KEYS.esc}[7mfar  remote-vm · unavailable`);
+
+  expect(ctx.daemon.collectSent('session.spawn')).toStrictEqual([
+    expect.objectContaining({ target: 'alt' }),
+  ]);
+});
+
+test('it takes the highlighted ref after a move and then typed text', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+    ],
+    targets: [
+      {
+        id: 'box',
+        provider: 'remote-vm',
+        available: true,
+        default: false,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'fake', label: 'fake repository', kind: 'git' }],
+  });
+
+  await ctx.daemon.answer('sources.list', { source: 'fake', scope: null, candidates: [] });
+
+  picker.applyKey(Buffer.from('https://example.com/app.git'));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  await ctx.daemon.answer('sources.interpret', { kind: 'git', url: 'https://example.com/app.git' });
+
+  await ctx.daemon.answer('git.probe', {
+    url: 'https://example.com/app.git',
+    head: 'main',
+    refs: [
+      'main',
+      'dev',
+      'release-1',
+      'release-2',
+      'release-3',
+      'release-4',
+      'topic-a',
+      'topic-b',
+    ].map((name, index) => ({
+      name,
+      kind: 'branch',
+      sha: `${index + 1}`.padStart(40, '0'),
+    })),
+    resolved: null,
+  });
+
+  for (let press = 0; press < 5; press += 1) {
+    picker.applyKey(Buffer.from(KEYS.down));
+  }
+
+  picker.applyKey(Buffer.from('topic'));
+  picker.applyKey(Buffer.from(KEYS.enter));
+  picker.applyKey(Buffer.from(KEYS.enter));
+  picker.applyKey(Buffer.from(KEYS.enter));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(ctx.daemon.collectSent('session.spawn')).toStrictEqual([
+    expect.objectContaining({ workspace: expect.objectContaining({ ref: 'topic-a' }) }),
+  ]);
+});
+
+test('it takes the ref the highlight moved to from a ref the typed text names', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+    ],
+    targets: [
+      {
+        id: 'box',
+        provider: 'remote-vm',
+        available: true,
+        default: false,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'fake', label: 'fake repository', kind: 'git' }],
+  });
+
+  await ctx.daemon.answer('sources.list', { source: 'fake', scope: null, candidates: [] });
+
+  picker.applyKey(Buffer.from('https://example.com/app.git'));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  await ctx.daemon.answer('sources.interpret', { kind: 'git', url: 'https://example.com/app.git' });
+
+  await ctx.daemon.answer('git.probe', {
+    url: 'https://example.com/app.git',
+    head: 'main',
+    refs: ['main', 'main-next'].map((name, index) => ({
+      name,
+      kind: 'branch',
+      sha: `${index + 1}`.padStart(40, '0'),
+    })),
+    resolved: null,
+  });
+
+  picker.applyKey(Buffer.from('main'));
+  picker.applyKey(Buffer.from(KEYS.down));
+  picker.applyKey(Buffer.from(KEYS.enter));
+  picker.applyKey(Buffer.from(KEYS.enter));
+  picker.applyKey(Buffer.from(KEYS.enter));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(ctx.daemon.collectSent('session.spawn')).toStrictEqual([
+    expect.objectContaining({ workspace: expect.objectContaining({ ref: 'main-next' }) }),
+  ]);
+});
+
+test('it reads text typed in one chunk with enter over the offer of an alternate URL', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'fake', label: 'fake repository', kind: 'git' }],
+  });
+
+  await ctx.daemon.answer('sources.list', { source: 'fake', scope: null, candidates: [] });
+
+  picker.applyKey(Buffer.from('https://example.com/app.git'));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  await ctx.daemon.answer('sources.interpret', { kind: 'git', url: 'https://example.com/app.git' });
+
+  await ctx.daemon.refuse(
+    'git.probe',
+    new AtcError('auth_blocked', 'no access', { alternates: ['git@example.com:app.git'] }),
+  );
+
+  picker.applyKey(Buffer.from(`${String.fromCodePoint(KEY.ctrlU)}orchard${KEYS.enter}`));
+
+  expect(ctx.daemon.collectSent('git.probe')).toBeArrayOfSize(1);
+  expect(ctx.daemon.collectSent('sources.interpret').at(-1)).toMatchObject({ input: 'orchard' });
+});
+
+test.each<[string, string, string]>([
+  [
+    'names what runs where the hint fits',
+    '/srv/a',
+    'where /srv/a runs · type to filter · ⏎ select · esc back',
+  ],
+  [
+    'drops what runs where the hint does not fit',
+    '/srv/orchard-with-a-rather-long-name/and-a-longer-folder-below-it',
+    'type to filter · ↑↓ move · ⏎ select · esc back',
+  ],
+])('it %s on the target step in vim normal mode', async (_case, directory, hint) => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    keymap: 'vim' as const,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        installed: true,
+        spawnTargets: ['local', 'alt'],
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: ['local', 'alt'].map((id) => ({
+      id,
+      provider: 'local-pty',
+      available: true,
+      default: id === 'local',
+      capabilities: { transfer: true, run: true },
+    })),
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    source: 'dirs',
+    scope: null,
+    candidates: [{ label: directory, pick: { kind: 'path', directory } }],
+  });
+
+  picker.applyKey(Buffer.from(KEYS.down));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(KEYS.esc));
+
+  expect(stripVTControlCharacters(ctx.terminal.getTextSince(mark))).toInclude(
+    `NORMAL · ${hint.replace('type to filter', 'i or / to type').replace('↑↓ move', 'j/k move')}`,
+  );
+});
+
+test('it redraws the daemon step when pasted text and enter leave no daemon', () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    upDaemons: () => [null, 'box'],
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(`zzz${KEYS.enter}`));
+
+  const drawn = stripVTControlCharacters(ctx.terminal.getTextSince(mark));
+
+  expect([drawn.includes('> zzz'), drawn.includes('box')]).toStrictEqual([true, false]);
+});
+
+test('it redraws the agent step when pasted text and enter leave no agent', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'grok', installed: true, capabilities: { spawn: true } }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(`zzz${KEYS.enter}`));
+
+  const drawn = stripVTControlCharacters(ctx.terminal.getTextSince(mark));
+
+  expect([drawn.includes('> zzz'), drawn.includes('grok')]).toStrictEqual([true, false]);
+});
+
+test('it redraws the target step when pasted text and enter leave no target', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        installed: true,
+        spawnTargets: ['local', 'alt'],
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: ['local', 'alt'].map((id) => ({
+      id,
+      provider: 'local-pty',
+      available: true,
+      default: id === 'local',
+      capabilities: { transfer: true, run: true },
+    })),
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', { source: 'dirs', scope: null, candidates: [] });
+
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(`zzz${KEYS.enter}`));
+
+  const drawn = stripVTControlCharacters(ctx.terminal.getTextSince(mark));
+
+  expect([drawn.includes('> zzz'), drawn.includes('local-pty')]).toStrictEqual([true, false]);
+});
+
+test('it fits the target hint to the columns a path of wide characters takes', async () => {
+  const ctx = setupTest();
+  const directory = `/${'木'.repeat(10)}`;
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        installed: true,
+        spawnTargets: ['local', 'alt'],
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: ['local', 'alt'].map((id) => ({
+      id,
+      provider: 'local-pty',
+      available: true,
+      default: id === 'local',
+      capabilities: { transfer: true, run: true },
+    })),
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    source: 'dirs',
+    scope: null,
+    candidates: [{ label: directory, pick: { kind: 'path', directory } }],
+  });
+
+  picker.applyKey(Buffer.from(KEYS.down));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(stripVTControlCharacters(ctx.terminal.getTextSince(mark))).toInclude(
+    `where ${directory} runs · type to filter · ⏎ select · esc back`,
+  );
+});
+
+test('it takes the row the highlight moved to over a git source that reads the typed text', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'fake', label: 'fake repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      { label: '/srv/widgets-a', pick: { kind: 'path', directory: '/srv/widgets-a' } },
+      { label: '/srv/widgets-b', pick: { kind: 'path', directory: '/srv/widgets-b' } },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('widgets'));
+  picker.applyKey(Buffer.from(KEYS.down));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(ctx.terminal.getTextSince(mark)).toInclude('session name for /srv/widgets-b');
+  expect(ctx.daemon.collectSent('sources.interpret')).toStrictEqual([]);
+});
+
+test('it gives the typed text to the git source first when the text changed after a move', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'fake', label: 'fake repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      { label: '/srv/widgets-a', pick: { kind: 'path', directory: '/srv/widgets-a' } },
+      { label: '/srv/widgets-b', pick: { kind: 'path', directory: '/srv/widgets-b' } },
+    ],
+  });
+
+  picker.applyKey(Buffer.from(KEYS.down));
+  picker.applyKey(Buffer.from('widgets'));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(ctx.daemon.collectSent('sources.interpret')).toStrictEqual([
+    { source: 'fake', input: 'widgets', target: 'local' },
+  ]);
+});
+
+test('it gives text typed in one read with enter to the git source after a move', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'fake', label: 'fake repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      { label: '/srv/widgets-a', pick: { kind: 'path', directory: '/srv/widgets-a' } },
+      { label: '/srv/widgets-b', pick: { kind: 'path', directory: '/srv/widgets-b' } },
+    ],
+  });
+
+  picker.applyKey(Buffer.from(KEYS.down));
+  picker.applyKey(Buffer.from(`widgets${KEYS.enter}`));
+
+  expect(ctx.daemon.collectSent('sources.interpret')).toStrictEqual([
+    { source: 'fake', input: 'widgets', target: 'local' },
+  ]);
+});
+
+test('it takes the moved-to row again on enter after esc from the name step', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'fake', label: 'fake repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      { label: '/srv/widgets-a', pick: { kind: 'path', directory: '/srv/widgets-a' } },
+      { label: '/srv/widgets-b', pick: { kind: 'path', directory: '/srv/widgets-b' } },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('widgets'));
+  picker.applyKey(Buffer.from(KEYS.down));
+  picker.applyKey(Buffer.from(KEYS.enter));
+  picker.applyKey(Buffer.from(KEYS.esc));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(ctx.terminal.getTextSince(mark)).toInclude('session name for /srv/widgets-b');
+  expect(ctx.daemon.collectSent('sources.interpret')).toStrictEqual([]);
+});
+
+test('it gives the typed text to the git source once a refresh removed the row the highlight moved to', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'fake', label: 'fake repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', { candidates: [] });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      {
+        label: 'orchard/widgets-a',
+        pick: { kind: 'git', url: 'https://example.com/orchard/widgets-a.git' },
+      },
+      {
+        label: 'orchard/widgets-b',
+        pick: { kind: 'git', url: 'https://example.com/orchard/widgets-b.git' },
+      },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('widgets'));
+  picker.applyKey(Buffer.from(KEYS.down));
+  picker.applyKey(Buffer.from(KEYS.ctrlR));
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      {
+        label: 'orchard/widgets-a',
+        pick: { kind: 'git', url: 'https://example.com/orchard/widgets-a.git' },
+      },
+    ],
+  });
+
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect({
+    interpreted: ctx.daemon.collectSent('sources.interpret').length,
+    probed: ctx.daemon.collectSent('git.probe').length,
+  }).toStrictEqual({ interpreted: 1, probed: 0 });
+});
+
+test('it gives the typed text to the git source after esc from the ref step when a refresh removed the moved-to row meanwhile', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+
+    // A listing answered on a later step is only logged, so the log counts as the reaction here.
+    log: ctx.deps.scheduleStatus,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'fake', label: 'fake repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', { candidates: [] });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      {
+        label: 'orchard/widgets-a',
+        pick: { kind: 'git', url: 'https://example.com/orchard/widgets-a.git' },
+      },
+      {
+        label: 'orchard/widgets-b',
+        pick: { kind: 'git', url: 'https://example.com/orchard/widgets-b.git' },
+      },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('widgets'));
+  picker.applyKey(Buffer.from(KEYS.down));
+  picker.applyKey(Buffer.from(KEYS.ctrlR));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  await ctx.daemon.answer('git.probe', {
+    url: 'https://example.com/orchard/widgets-b.git',
+    head: 'main',
+    refs: [{ name: 'main', kind: 'branch', sha: 'a'.repeat(40) }],
+    resolved: null,
+  });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      {
+        label: 'orchard/widgets-a',
+        pick: { kind: 'git', url: 'https://example.com/orchard/widgets-a.git' },
+      },
+    ],
+  });
+
+  picker.applyKey(Buffer.from(KEYS.esc));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect({
+    interpreted: ctx.daemon.collectSent('sources.interpret').length,
+    probed: ctx.daemon.collectSent('git.probe').length,
+  }).toStrictEqual({ interpreted: 1, probed: 1 });
+});
+
+test('it filters the agents by the text typed while they load', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  const loading = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from('cod'));
+
+  expect(stripVTControlCharacters(ctx.terminal.getTextSince(loading))).toInclude('> cod');
+
+  const mark = ctx.terminal.countChunks();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({
+        id: 'codex',
+        label: 'Codex',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  const shown = ctx.terminal.getTextSince(mark);
+
+  expect(shown).toInclude(`${KEYS.esc}[7mCodex`);
+  expect(stripVTControlCharacters(shown)).not.toInclude('Claude');
+});
+
+test.each([
+  ['enter', KEYS.enter],
+  ['a move and enter', `${KEYS.down}${KEYS.enter}`],
+])('it keeps text typed with %s while the agents load, and picks none', async (_name, keys) => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+  picker.applyKey(Buffer.from(`co${keys}d`));
+
+  const mark = ctx.terminal.countChunks();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({
+        id: 'codex',
+        label: 'Codex',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  expect(stripVTControlCharacters(ctx.terminal.getTextSince(mark))).toInclude('> cod');
+  expect(ctx.daemon.collectSent('sources.list')).toStrictEqual([]);
+});
+
+test('it gives text typed while the agents load to the workspace list of the one agent', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+  picker.applyKey(Buffer.from('widgets-b'));
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  const mark = ctx.terminal.countChunks();
+
+  await ctx.daemon.answer('sources.list', {
+    candidates: [
+      { label: '/srv/widgets-a', pick: { kind: 'path', directory: '/srv/widgets-a' } },
+      { label: '/srv/widgets-b', pick: { kind: 'path', directory: '/srv/widgets-b' } },
+    ],
+  });
+
+  const shown = stripVTControlCharacters(ctx.terminal.getTextSince(mark));
+
+  expect(shown).toInclude('> widgets-b');
+  expect(shown).toInclude('/srv/widgets-b');
+  expect(shown).not.toInclude('/srv/widgets-a');
+});
+
+test('it completes a path typed while the agents load when the daemon can start one agent', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+  picker.applyKey(Buffer.from('/srv/wi'));
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  ctx.clock.advance(120);
+
+  expect(ctx.daemon.collectSent('sources.complete')).toStrictEqual([
+    { source: 'dirs', input: '/srv/wi', clientCwd: ctx.cwd },
+  ]);
+});
+
+test.each([
+  ['standard', 'standard' as const],
+  ['vim', 'vim' as const],
+])(
+  'it filters before it moves on text and down in one read under the %s keymap',
+  async (_name, keymap) => {
+    const ctx = setupTest();
+
+    const picker = createSpawnPicker({
+      ...ctx.deps,
+      keymap,
+      ptyRows: () => 24,
+      getLastUsedAgent: () => 'claude',
+    });
+
+    picker.open();
+
+    await ctx.daemon.answer('agents.list', {
+      agents: [
+        buildMockListedAgent({
+          id: 'claude',
+          label: 'Claude',
+          installed: true,
+          capabilities: { spawn: true },
+        }),
+      ],
+      targets: [
+        {
+          id: 'local',
+          provider: 'local-pty',
+          available: true,
+          default: true,
+          capabilities: { transfer: true, run: true },
+        },
+      ],
+      sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+    });
+
+    await ctx.daemon.answer('sources.list', {
+      candidates: [
+        { label: '/srv/widgets-a', pick: { kind: 'path', directory: '/srv/widgets-a' } },
+        { label: '/srv/widgets-b', pick: { kind: 'path', directory: '/srv/widgets-b' } },
+      ],
+    });
+
+    picker.applyKey(Buffer.from(`widgets${KEYS.down}`));
+
+    const mark = ctx.terminal.countChunks();
+
+    picker.applyKey(Buffer.from(KEYS.enter));
+
+    expect(ctx.terminal.getTextSince(mark)).toInclude('session name for /srv/widgets-b');
+  },
+);
+
+test('it draws nothing over the screen it left on esc and down in one read', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+      buildMockListedAgent({
+        id: 'codex',
+        label: 'Codex',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [],
+  });
+
+  const renders = ctx.counts.renders;
+
+  picker.applyKey(Buffer.from(`${KEYS.esc}${KEYS.down}`));
+
+  expect(ctx.counts.exits).toBe(1);
+  expect(ctx.counts.renders).toBe(renders);
+});
+
+test('it draws the emptied input when enter in the same read takes no row', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'fake', label: 'fake repository', kind: 'git' }],
+  });
+
+  picker.applyKey(Buffer.from('ab'));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from([KEY.backspace, KEY.backspace, KEY.enter]));
+
+  expect(stripVTControlCharacters(ctx.terminal.getTextSince(mark))).toInclude('fake: listing…');
+});
+
+test('it takes the row a jump in vim normal mode moved to over a git source', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    keymap: 'vim' as const,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'fake', label: 'fake repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      { label: '/srv/widgets-a', pick: { kind: 'path', directory: '/srv/widgets-a' } },
+      { label: '/srv/widgets-b', pick: { kind: 'path', directory: '/srv/widgets-b' } },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('widgets'));
+  picker.applyKey(Buffer.from(KEYS.esc));
+  picker.applyKey(Buffer.from('G'));
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(ctx.terminal.getTextSince(mark)).toInclude('session name for /srv/widgets-b');
+  expect(ctx.daemon.collectSent('sources.interpret')).toStrictEqual([]);
+});
+
+test('it asks the git source again after a move made only on the target step', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+      {
+        id: 'box',
+        provider: 'remote-vm',
+        available: true,
+        default: false,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [
+      { id: 'dirs', label: 'directory on the daemon host', kind: 'path' },
+      { id: 'fake', label: 'fake repository', kind: 'git' },
+    ],
+  });
+
+  await ctx.daemon.answerOldest('sources.list', {
+    candidates: [
+      { label: '/srv/widgets-a', pick: { kind: 'path', directory: '/srv/widgets-a' } },
+      { label: '/srv/widgets-b', pick: { kind: 'path', directory: '/srv/widgets-b' } },
+    ],
+  });
+
+  picker.applyKey(Buffer.from('widgets'));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  await ctx.daemon.answer('sources.interpret', { kind: 'none' });
+
+  picker.applyKey(Buffer.from(KEYS.down));
+  picker.applyKey(Buffer.from(KEYS.esc));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(ctx.daemon.collectSent('sources.interpret')).toHaveLength(2);
+});
+
+test('it gives the text to the git source on enter after a refused probe replaced it', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({
+        id: 'claude',
+        label: 'Claude',
+        installed: true,
+        capabilities: { spawn: true },
+      }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'fake', label: 'fake repository', kind: 'git' }],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    candidates: [
+      { label: 'acme/gadgets', pick: { kind: 'git', url: 'git@example.test:acme/gadgets.git' } },
+      { label: 'acme/widgets', pick: { kind: 'git', url: 'git@example.test:acme/widgets.git' } },
+    ],
+  });
+
+  picker.applyKey(Buffer.from(KEYS.down));
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  await ctx.daemon.refuse('git.probe', new AtcError('internal', 'the host is unreachable'));
+
+  picker.applyKey(Buffer.from(KEYS.enter));
+
+  expect(ctx.daemon.collectSent('sources.interpret')).toStrictEqual([
+    { source: 'fake', input: 'acme/widgets', target: 'local' },
+  ]);
+});
+
+test.each([
+  ['a move and a clear', `${KEYS.tab}${KEYS.down}${String.fromCodePoint(KEY.ctrlU)}`],
+  ['a clear', `${KEYS.tab}${String.fromCodePoint(KEY.ctrlU)}`],
+])('it sends no completion for a tab followed by %s in one read', async (_name, keys) => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  await ctx.daemon.answer('sources.list', {
+    candidates: [{ label: '/srv/widgets-a', pick: { kind: 'path', directory: '/srv/widgets-a' } }],
+  });
+
+  picker.applyKey(Buffer.from(KEYS.down));
+  picker.applyKey(Buffer.from(keys));
+  ctx.clock.advance(120);
+
+  const mark = ctx.terminal.countChunks();
+
+  picker.applyKey(Buffer.from('widgets'));
+
+  expect(stripVTControlCharacters(ctx.terminal.getTextSince(mark))).toInclude('> widgets');
+  expect(ctx.daemon.collectSent('sources.complete')).toStrictEqual([]);
+});
+
+test('it keeps text typed with a move after the enter that picks a daemon', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    upDaemons: () => [null, 'box'],
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+  picker.applyKey(Buffer.from(`${KEYS.enter}co${KEYS.down}dex`));
+
+  const mark = ctx.terminal.countChunks();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+      buildMockListedAgent({ id: 'codex', installed: true, capabilities: { spawn: true } }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  expect(stripVTControlCharacters(ctx.terminal.getTextSince(mark))).toInclude('> codex');
+});
+
+test('it draws the workspace list once with the text typed while the one agent loaded', async () => {
+  const ctx = setupTest();
+
+  const picker = createSpawnPicker({
+    ...ctx.deps,
+    ptyRows: () => 24,
+    getLastUsedAgent: () => 'claude',
+  });
+
+  picker.open();
+  picker.applyKey(Buffer.from('widgets'));
+
+  const mark = ctx.terminal.countChunks();
+
+  await ctx.daemon.answer('agents.list', {
+    agents: [
+      buildMockListedAgent({ id: 'claude', installed: true, capabilities: { spawn: true } }),
+    ],
+    targets: [
+      {
+        id: 'local',
+        provider: 'local-pty',
+        available: true,
+        default: true,
+        capabilities: { transfer: true, run: true },
+      },
+    ],
+    sources: [{ id: 'dirs', label: 'directory on the daemon host', kind: 'path' }],
+  });
+
+  const shown = stripVTControlCharacters(ctx.terminal.getTextSince(mark));
+
+  expect(shown.match(/spawn: workspace/gu)).toHaveLength(1);
+  expect(shown).toInclude('> widgets');
+});

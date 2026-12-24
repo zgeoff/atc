@@ -7,7 +7,7 @@ test('it builds an imp port error', () => {
 });
 
 test('it names the imp impd does not hold', () => {
-  expect(buildNotFound('grants.list', 'imp-a')).toMatchObject({
+  expect(buildNotFound('grants.listNames', 'imp-a')).toMatchObject({
     code: 'NOT_FOUND',
     data: { kind: 'imp', name: 'imp-a' },
     message: 'no imp imp-a',

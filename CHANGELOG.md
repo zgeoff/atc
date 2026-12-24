@@ -1,5 +1,25 @@
 # Changelog
 
+## [10.0.0-rc.7](https://github.com/zgeoff/atc/compare/@zgeoff/atc@10.0.0-rc.6...@zgeoff/atc@10.0.0-rc.7) (2026-12-24)
+
+### Features
+
+- **execution:** call impd by its renamed procedures
+  ([#1703](https://github.com/zgeoff/atc/issues/1703))
+  ([3dbd62d](https://github.com/zgeoff/atc/commit/3dbd62dae39049d098caed5e11435ab8f21339d5))
+
+### Bug Fixes
+
+- **daemon:** let a sub-session forget the sessions it spawned
+  ([#1707](https://github.com/zgeoff/atc/issues/1707))
+  ([3cd17b8](https://github.com/zgeoff/atc/commit/3cd17b8511b8904e660c01cf765e49b9196c4cfb))
+- **tui:** filter every list in the spawn picker as you type
+  ([#1709](https://github.com/zgeoff/atc/issues/1709))
+  ([274d792](https://github.com/zgeoff/atc/commit/274d7922ce7d2f02f02e0ab8ccb6f1ced78d84d0))
+- **tui:** keep what you type and pick in the spawn picker
+  ([#1713](https://github.com/zgeoff/atc/issues/1713))
+  ([e9df307](https://github.com/zgeoff/atc/commit/e9df3077fdf8b9a57dd6a69f5f681440db948363))
+
 ## [10.0.0-rc.6](https://github.com/zgeoff/atc/compare/@zgeoff/atc@10.0.0-rc.5...@zgeoff/atc@10.0.0-rc.6) (2026-12-23)
 
 ### ⚠ BREAKING CHANGES

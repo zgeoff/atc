@@ -236,6 +236,6 @@ test('it records each call it answers', async () => {
     'imps.create atc-one',
     'tokens.whoami',
     'grants.add atc-one token-a',
-    'grants.list atc-one',
+    'grants.listNames atc-one',
   ]);
 });

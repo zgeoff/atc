@@ -3,6 +3,7 @@ import { KEYS } from '@atc/core/test-utils/keys';
 import { buildStubTerminal } from '../test-utils/build-stub-terminal';
 import { drawPicker } from './draw-picker';
 import { buildTextField } from './key';
+import { measureWidth } from './measure-width';
 import { buildVimState } from './text-field';
 
 test('#drawPicker scrolls to the selected row without highlighting it when highlighted is false', () => {
@@ -324,4 +325,141 @@ test('#drawPicker starts the hint of a normal-mode field with the mode', () => {
   );
 
   expect(terminal.getText()).toInclude('NORMAL · ⏎ next · esc back');
+});
+
+test.each<[string, number, string]>([
+  ['dims it after an unselected item', -1, `Grove${KEYS.esc}[90m  rv${KEYS.esc}[0m`],
+  ['keeps the selected row inverse throughout', 0, `${KEYS.esc}[7mGrove  rv `],
+])('#drawPicker draws the detail of a row and %s', (_case, selected, drawn) => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: agent',
+      items: ['Grove'],
+      details: new Map([[0, 'rv']]),
+      selected,
+      input: buildTextField(''),
+      hint: '⏎ select',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toInclude(drawn);
+});
+
+test('#drawPicker cuts a row and its detail to the width of the box', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: agent',
+      items: ['g'.repeat(70)],
+      details: new Map([[0, 'detail-that-runs-past-the-box']]),
+      selected: -1,
+      input: buildTextField(''),
+      hint: '⏎ select',
+    },
+    terminal.write,
+  );
+
+  // an 80-column terminal leaves a row 72 characters
+  expect(terminal.getText()).toInclude(`${'g'.repeat(70)}${KEYS.esc}[90m …${KEYS.esc}[0m`);
+});
+
+test('#drawPicker leaves out an emoji that its detail would cut in half', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: agent',
+      items: [`${'g'.repeat(70)}🍎`],
+      details: new Map([[0, 'pear']]),
+      selected: -1,
+      input: buildTextField(''),
+      hint: '⏎ select',
+    },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toInclude(`${'g'.repeat(70)}… `);
+});
+
+test('#drawPicker shows the whole hint when its decomposed accents fit the box', () => {
+  const terminal = buildStubTerminal();
+  const hint = `where /${'e\u{301}'.repeat(19)} runs · type to filter · esc back`;
+
+  drawPicker(
+    { title: 'spawn: target', items: [], selected: -1, input: buildTextField(''), hint },
+    terminal.write,
+  );
+
+  expect(terminal.getText()).toInclude(hint);
+});
+
+test.each([
+  {
+    place: 'an unselected row',
+    title: 'spawn: agent',
+    item: '木'.repeat(10),
+    typed: '',
+    selected: -1,
+  },
+  { place: 'a selected row', title: 'spawn: agent', item: '木'.repeat(10), typed: '', selected: 0 },
+  { place: 'a cut row', title: 'spawn: agent', item: '木'.repeat(60), typed: '', selected: -1 },
+  {
+    place: 'typed text',
+    title: 'spawn: agent',
+    item: 'Grove',
+    typed: '木'.repeat(10),
+    selected: -1,
+  },
+  { place: 'a title', title: '木'.repeat(10), item: 'Grove', typed: '', selected: -1 },
+  { place: 'a cut title', title: '木'.repeat(60), item: 'Grove', typed: '', selected: -1 },
+])('#drawPicker keeps every line as wide as the box with wide characters in $place', (row) => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: row.title,
+      items: [row.item],
+      selected: row.selected,
+      input: buildTextField(row.typed),
+      hint: '⏎ select',
+    },
+    terminal.write,
+  );
+
+  const boxRows = terminal
+    .getText()
+    .replaceAll(KEYS.esc, '')
+    .split(/\[[0-9;]+H/u)
+    .map((line) => line.replaceAll(/\[[0-9;?]*[A-Za-z]/gu, ''))
+    .filter((line) => /^[┌│├└]/u.test(line));
+
+  expect(new Set(boxRows.map((line) => measureWidth(line))).size).toBe(1);
+});
+
+test('#drawPicker keeps the right border in line under a hint of wide characters', () => {
+  const terminal = buildStubTerminal();
+
+  drawPicker(
+    {
+      title: 'spawn: target',
+      items: [],
+      selected: -1,
+      input: buildTextField(''),
+      hint: `where /${'木'.repeat(10)} runs`,
+    },
+    terminal.write,
+  );
+
+  const boxRows = terminal
+    .getText()
+    .replaceAll(KEYS.esc, '')
+    .split(/\[[0-9;]+H/u)
+    .map((row) => row.replaceAll(/\[[0-9;?]*[A-Za-z]/gu, ''))
+    .filter((row) => row.startsWith('│'));
+
+  expect(new Set(boxRows.map((row) => measureWidth(row))).size).toBe(1);
 });

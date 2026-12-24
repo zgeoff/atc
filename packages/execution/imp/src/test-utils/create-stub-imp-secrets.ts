@@ -33,7 +33,7 @@ export interface StubImpSecrets {
 
   readonly removeSecret: (name: string) => void;
   readonly setGrantRemovalFailure: (
-    code: ImpdBareRefusalCode<'grants.delete'> | 'UNREACHABLE' | null,
+    code: ImpdBareRefusalCode<'grants.remove'> | 'UNREACHABLE' | null,
   ) => void;
 }
 
@@ -56,7 +56,7 @@ export function createStubImpSecrets(deps: StubImpSecretsOptions): StubImpSecret
   const staleGrantable = new Set<string>();
   const secrets = new Map<string, Omit<ImpSecret, 'imps'>>();
 
-  let grantRemovalFailure: ImpdBareRefusalCode<'grants.delete'> | 'UNREACHABLE' | null = null;
+  let grantRemovalFailure: ImpdBareRefusalCode<'grants.remove'> | 'UNREACHABLE' | null = null;
   const calls = deps.calls;
   const fleet = deps.fleet;
 
@@ -173,26 +173,26 @@ export function createStubImpSecrets(deps: StubImpSecretsOptions): StubImpSecret
     },
 
     readGrants: (name) => {
+      calls.push(`grants.listNames ${name}`);
+
+      const imp = fleet.imps.get(name);
+
+      if (imp === undefined) {
+        return Promise.reject(buildNotFound('grants.listNames', name));
+      }
+
+      const grants: ImpdOutput<'grants.listNames'> = [...imp.grants];
+
+      return Promise.resolve(grants);
+    },
+
+    readGrantDetails: (name) => {
       calls.push(`grants.list ${name}`);
 
       const imp = fleet.imps.get(name);
 
       if (imp === undefined) {
         return Promise.reject(buildNotFound('grants.list', name));
-      }
-
-      const grants: ImpdOutput<'grants.list'> = [...imp.grants];
-
-      return Promise.resolve(grants);
-    },
-
-    readGrantDetails: (name) => {
-      calls.push(`grants.details ${name}`);
-
-      const imp = fleet.imps.get(name);
-
-      if (imp === undefined) {
-        return Promise.reject(buildNotFound('grants.details', name));
       }
 
       return Promise.resolve(
@@ -240,7 +240,7 @@ export function createStubImpSecrets(deps: StubImpSecretsOptions): StubImpSecret
     },
 
     removeGrant: (name, secret) => {
-      calls.push(`grants.delete ${name} ${secret}`);
+      calls.push(`grants.remove ${name} ${secret}`);
 
       if (grantRemovalFailure !== null) {
         return Promise.reject(

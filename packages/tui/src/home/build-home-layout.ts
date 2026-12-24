@@ -1,4 +1,4 @@
-import { fitText } from '../session-list/fit-text';
+import { fitText } from '../terminal/fit-text';
 import { measureWidth } from '../terminal/measure-width';
 import type { HomeInput, HomeLayout, HomeRun, Wordmark } from './types';
 

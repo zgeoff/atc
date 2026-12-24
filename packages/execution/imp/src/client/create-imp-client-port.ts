@@ -1,7 +1,13 @@
-import { createImpClient, openExecSession, openReverseForward } from '@impz/client';
+import {
+  createImpClient,
+  openExecSession,
+  openReverseForward,
+  waitForOperation,
+} from '@impz/client';
 import type { ExecOutcome, ExecSessionOptions, ImpClient } from '@impz/client';
 import type { Clock } from '@zgeoff/std';
 import { systemClock } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { ImpdOutput } from '../impd/impd-procedure';
@@ -155,13 +161,13 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
     },
 
     readGrants: async (name) => {
-      const grants = await tryCall((impClient) => impClient.grants.list({ name }));
+      const grants = await tryCall((impClient) => impClient.grants.listNames({ name }));
 
       return [...grants];
     },
 
     readGrantDetails: async (name) => {
-      const grants = await tryCall((impClient) => impClient.grants.details({ name }));
+      const grants = await tryCall((impClient) => impClient.grants.list({ name }));
 
       return grants.map((grant) => toBrokerGrant(grant));
     },
@@ -194,7 +200,7 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
     // missing grant counts as already revoked.
     removeGrant: async (name, secret) => {
       try {
-        await tryCall((impClient) => impClient.grants.delete({ name, secret }));
+        await tryCall((impClient) => impClient.grants.remove({ name, secret }));
 
         return true;
       } catch (error) {
@@ -227,14 +233,20 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
     },
 
     createImp: async (spec) => {
-      const imp = await tryCall((impClient) =>
-        impClient.imps.create({
+      const imp = await tryCall(async (impClient) => {
+        const operation = await impClient.imps.create({
           name: spec.name,
           ...(spec.image === undefined ? {} : { image: spec.image }),
           ...(spec.memoryMib === undefined ? {} : { memoryMib: spec.memoryMib }),
           ...(spec.maxMemoryMib === undefined ? {} : { maxMemoryMib: spec.maxMemoryMib }),
-        }),
-      );
+        });
+
+        const ended = await waitForOperation(impClient, operation.id);
+
+        invariant(ended.impId !== null, 'a create names its imp');
+
+        return impClient.imps.get({ name: ended.impId });
+      });
 
       return toImpView(imp);
     },
@@ -266,7 +278,7 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
     },
 
     destroyImp: async (name) => {
-      await tryCall((impClient) => impClient.imps.destroy({ name }));
+      await tryCall((impClient) => impClient.imps.remove({ name }));
     },
 
     // The exec WebSocket answers only after it opens, so nothing reaches the

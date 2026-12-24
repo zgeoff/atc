@@ -1,8 +1,8 @@
 name: Binaries
 
 # Compiles the per-platform atc binaries, packs the npm tarballs, and proves
-# each binary on its own platform. The main workflow calls it as its one slow
-# test, so every passed run holds the binaries and tarballs it ships, stored
+# each binary on its own platform. The main workflow calls it as a slow test,
+# so every passed run holds the binaries and tarballs it ships, stored
 # under the commit's SHA. A release attaches those binaries and publishes
 # those tarballs, and builds neither again.
 on:

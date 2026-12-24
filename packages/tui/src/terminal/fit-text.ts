@@ -1,4 +1,4 @@
-import { splitGraphemes } from '../terminal/split-graphemes';
+import { splitGraphemes } from './split-graphemes';
 
 // The text cut to `width` terminal columns, with `…` in the last column of a cut text, and padded
 // with spaces to `width` when `isPadded` is set. A control character becomes a space.
