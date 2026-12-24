@@ -194,11 +194,18 @@ function buildRefView(ctx: PickerContext): PickerView {
     items: list.rows.map((row) => row.shown),
     selected: list.selected,
     input: ctx.input,
-    hint:
-      ctx.pending?.label ??
-      ctx.refusal ??
-      'branch, tag, or full commit id · ↑↓ move · ⏎ select · esc back',
+    hint: ctx.pending?.label ?? ctx.refusal ?? formatRefHint(ctx.input),
   };
+}
+
+function formatRefHint(field: TextField): string {
+  const what = 'type to filter, or a full commit id';
+  const full = [what, '↑↓ move', '⏎ select', 'esc back'].join(' · ');
+
+  // the box draws its hint inside a border and a space on each side
+  return measureWidth(formatModeHint(full, field)) <= getPickerWidth() - 4
+    ? full
+    : [what, '⏎ select', 'esc back'].join(' · ');
 }
 
 function buildTargetView(ctx: PickerContext, home: string, verb: string): PickerView {

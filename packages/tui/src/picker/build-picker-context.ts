@@ -40,6 +40,7 @@ export function buildPickerContext(
     listings: new Map(),
     listingTarget: null,
     listMark: null,
+    highlightMoved: false,
     completed: null,
     held: { rows: [], selected: -1 },
     completion: null,

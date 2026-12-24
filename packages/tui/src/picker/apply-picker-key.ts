@@ -1,32 +1,34 @@
-import { isPathInput } from '@atc/core';
 import { match } from 'ts-pattern';
 import { getPickerInputWidth } from '../terminal/draw-picker';
-import { KEY, buildTextField, planTextEdit, splitVimKeys, toTextField } from '../terminal/key';
+import {
+  KEY,
+  buildTextField,
+  isDown,
+  isUp,
+  planTextEdit,
+  splitVimKeys,
+  toTextField,
+} from '../terminal/key';
 import type { TextEdit } from '../terminal/key';
 import { PICKER_HALF_WINDOW_ROWS } from '../terminal/picker-window-rows';
 import { splitKeys } from '../terminal/split-keys';
 import type { TextField } from '../terminal/text-field';
 import { applyConfirmCancel, applyConfirmSubmit } from './apply-confirm-submit';
 import { applyAgentCancel, applyDaemonCancel, applyDaemonSubmit } from './apply-daemon-submit';
-import {
-  applyListCancel,
-  applyListInput,
-  applyListSubmit,
-  applyListTab,
-} from './apply-list-submit';
+import { applyListCancel, applyListSubmit, applyListTab, applyListText } from './apply-list-submit';
 import { applyNameCancel, applyNameSubmit } from './apply-name-submit';
 import { applyPromptCancel, applyPromptSubmit } from './apply-prompt-submit';
 import { applyRefCancel, applyRefSubmit } from './apply-ref-submit';
 import { applySpawnedKey } from './apply-spawned-key';
 import { applyTargetCancel, applyTargetSubmit } from './apply-target-submit';
-import { buildWorkspaceList, collectShownList, getSelectedIndex } from './collect-list-items';
+import { getSelectedIndex } from './collect-list-items';
 import { applyAgentSubmit } from './open-agent-menu';
 import { quitFlow, refreshListings, renderFlow } from './open-list';
 import type { PickerContext, PickerFlow } from './picker-flow';
 
-// Keys typed fast arrive as one chunk, and a tab inside it completes between its neighbours. Under
-// the vim keymap only characters typed in insert mode share a run, since any other key can move
-// the selection, change the mode or submit the step.
+// Keys typed fast arrive as one chunk, and a tab inside it completes between its neighbours. Any
+// other key that acts alone ends the run of typed characters, because the plan for a move, a
+// selection or a submit carries none of the text before it.
 export function applyPickerKey(flow: PickerFlow, buf: Buffer) {
   let run: Buffer[] = [];
   const keys = flow.ctx.keymap === 'vim' ? splitVimKeys(buf) : splitKeys(buf);
@@ -43,10 +45,15 @@ export function applyPickerKey(flow: PickerFlow, buf: Buffer) {
       run = [];
     }
 
+    // A key that left the picker ends the read, so a later key never draws over the screen it left.
+    if (hasLeft(flow)) {
+      return;
+    }
+
     applyPickerChunk(flow, key);
   }
 
-  if (run.length > 0) {
+  if (run.length > 0 && !hasLeft(flow)) {
     applyPickerChunk(flow, Buffer.concat(run));
   }
 }
@@ -56,13 +63,29 @@ function isTab(buf: Buffer): boolean {
 }
 
 function isAloneKey(ctx: PickerContext, buf: Buffer): boolean {
-  return ctx.keymap === 'vim' && (ctx.input.vim?.mode === 'normal' || !isTypedCharacter(buf));
+  if (ctx.keymap === 'vim') {
+    return ctx.input.vim?.mode === 'normal' || !isTypedCharacter(buf);
+  }
+
+  // Enter stands alone on the daemon step, which opens the agent list, and while that list loads,
+  // so the text typed after it is kept.
+  return (
+    isUp(buf) || isDown(buf) || (isEnter(buf) && (ctx.step === 'daemon' || isAwaitingAgents(ctx)))
+  );
 }
 
 function isTypedCharacter(buf: Buffer): boolean {
   const [first] = buf;
 
   return first !== undefined && first >= 0x20 && first !== 0x7f;
+}
+
+function isEnter(buf: Buffer): boolean {
+  return buf.length === 1 && buf[0] === KEY.enter;
+}
+
+function isAwaitingAgents(ctx: PickerContext): boolean {
+  return ctx.step === 'agent' && ctx.agentStepWait !== null;
 }
 
 function applyPickerChunk(flow: PickerFlow, buf: Buffer) {
@@ -111,12 +134,12 @@ function applyPickerChunk(flow: PickerFlow, buf: Buffer) {
     return;
   }
 
-  if (
-    ctx.step === 'agent' &&
-    ctx.agentStepWait !== null &&
-    edit.kind !== 'cancel' &&
-    edit.kind !== 'leader'
-  ) {
+  // The person has not seen the agents, so only their text is taken until the list arrives.
+  if (isAwaitingAgents(ctx) && edit.kind !== 'cancel' && edit.kind !== 'leader') {
+    if (edit.kind === 'input') {
+      applyInput(flow, toTextField(edit));
+    }
+
     return;
   }
 
@@ -144,7 +167,7 @@ function isEscape(buf: Buffer): boolean {
 }
 
 function isWaiting(ctx: PickerContext): boolean {
-  return ctx.pending !== null || (ctx.step === 'agent' && ctx.agentStepWait !== null);
+  return ctx.pending !== null || isAwaitingAgents(ctx);
 }
 
 // A spawn goes on on the daemon, which lists the session once it starts, so
@@ -167,6 +190,26 @@ function applyPendingCancel(flow: PickerFlow) {
   renderFlow(flow, true);
 }
 
+function applyInput(flow: PickerFlow, field: TextField) {
+  const ctx = flow.ctx;
+  const textChanged = field.value !== ctx.input.value;
+
+  if (textChanged && ctx.step === 'list') {
+    applyListText(flow, field);
+
+    return;
+  }
+
+  ctx.input = field;
+
+  // A caret move keeps the text, so the list keeps its filter and its selection.
+  if (textChanged) {
+    ctx.selected = 0;
+  }
+
+  renderFlow(flow);
+}
+
 function applyEdit(flow: PickerFlow, edit: TextEdit) {
   const ctx = flow.ctx;
 
@@ -183,6 +226,10 @@ function applyEdit(flow: PickerFlow, edit: TextEdit) {
       if (ctx.input.value !== submit.value) {
         ctx.selected = 0;
         ctx.alternateURL = null;
+
+        if (ctx.step === 'list') {
+          ctx.highlightMoved = false;
+        }
       }
 
       ctx.input =
@@ -195,12 +242,14 @@ function applyEdit(flow: PickerFlow, edit: TextEdit) {
     .with({ kind: 'move' }, (move) => {
       ctx.selected = pickMoveTarget(ctx, move.delta);
 
+      markHighlightMove(ctx);
       renderFlow(flow);
     })
     .with({ kind: 'jump' }, (jump) => {
       ctx.input = jump.field;
       ctx.selected = pickJumpTarget(ctx, jump.to);
 
+      markHighlightMove(ctx);
       renderFlow(flow);
     })
     .with({ kind: 'input' }, (input) => {
@@ -283,6 +332,13 @@ function pickMoveTarget(ctx: PickerContext, delta: number): number {
   return Math.max(0, Math.min(last, shown + delta));
 }
 
+// A move on a list with no row highlights nothing, so it does not count.
+function markHighlightMove(ctx: PickerFlow['ctx']) {
+  if (ctx.step === 'list' && getSelectedIndex(ctx) >= 0) {
+    ctx.highlightMoved = true;
+  }
+}
+
 // The row a vim jump lands on, kept inside the list so the next move starts from a shown row.
 function pickJumpTarget(
   ctx: PickerContext,
@@ -299,30 +355,8 @@ function pickJumpTarget(
     .exhaustive();
 }
 
-function applyInput(flow: PickerFlow, field: TextField) {
-  const ctx = flow.ctx;
-  const value = field.value;
-  const textChanged = value !== ctx.input.value;
-
-  const held =
-    textChanged && ctx.step === 'list' && isPathInput(value)
-      ? collectShownList(ctx, buildWorkspaceList(ctx))
-      : { rows: [], selected: -1 };
-
-  ctx.input = field;
-
-  // A caret move keeps the text, so the list keeps its filter and its selection.
-  if (!textChanged) {
-    renderFlow(flow);
-
-    return;
-  }
-
-  if (ctx.step === 'list') {
-    applyListInput(flow, value, held, 'after-pause');
-  } else {
-    ctx.selected = 0;
-
-    renderFlow(flow);
-  }
+function hasLeft(flow: PickerFlow): boolean {
+  return flow.effects.some(
+    (effect) => effect.kind === 'quit' || effect.kind === 'attach' || effect.kind === 'show-base',
+  );
 }
