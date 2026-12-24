@@ -133,10 +133,10 @@ captured ID as evidence because the transcript lives on the execution host. If t
 daemon returns `session_dead`. See [transcripts](transcripts.md).
 
 `session.eject` requires a terminal handle, headless support, the target's kill and headless
-capabilities, a live terminal with a captured agent session ID, and usable plugin folders. Each
-refusal comes before the kill, so a refused eject leaves the terminal running. The daemon clears the
-terminal handle and switches mode before killing the terminal, so a late exit callback cannot mark
-the headless session exited. The daemon settles the running terminal turn as `stopped`.
+capabilities, and usable plugin folders. Each refusal comes before the kill, so a refused eject
+leaves the terminal running. The daemon clears the terminal handle and switches mode before killing
+the terminal, so a late exit callback cannot mark the headless session exited. The daemon settles
+the running terminal turn as `stopped`.
 
 The handoff prompt takes the first place in the headless queue at once. The daemon stores it as a
 queued turn and answers with its number once stored, without waiting for the terminal's process to
@@ -154,8 +154,6 @@ wait ends the stored handoff turn `process_lost`, as it ends every open turn.
 - When the store can't write the handoff prompt, the eject fails with the store's error after the
   kill. The daemon ends every queued turn as failed and sets the session to `error` with that
   reason.
-- Each end of the handoff turn waits for its store write, so no end reaches a turn the store doesn't
-  hold yet.
 - A stop during the wait ends every queued turn as `stopped`. A removal ends them and stores nothing
   more.
 - A prompt submitted after a stop still waits for the old process to exit. When the forced kill
