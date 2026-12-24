@@ -8,6 +8,9 @@ Install the matching CLI where you run Claude Code, Codex or Grok.
 
 ## Spawning a session
 
+Type to filter any list in the picker, such as the list of agents. Press `Enter` to take the
+highlighted row.
+
 1. Press `n` on the home screen or in the session list to start a terminal session. Choose a daemon
    or terminal agent if prompted. If your terminal agent is missing, check its installation and the
    daemon's [agent](./configuration/agents.md) and [target](./configuration/targets.md) settings.
