@@ -48,7 +48,8 @@ test('it spawns the agent that typing filters the agent step to', async () => {
 
   ctx.write('grok');
 
-  await ctx.waitForGone('Claude Code');
+  await ctx.waitFor('> grok');
+  await ctx.waitForGone('Claude');
 
   ctx.write(KEYS.enter);
 

@@ -26,7 +26,7 @@ export function applyAgentList(flow: PickerFlow, list: AgentList | null, failure
     ctx.picks.findIndex((pick) => pick.agent === deps.getLastUsedAgent(ctx.daemon)),
   );
 
-  ctx.agent = ctx.picks[ctx.selected]?.agent ?? deps.getLastUsedAgent(ctx.daemon);
+  ctx.agent = buildAgentList(ctx).picked?.value.agent ?? deps.getLastUsedAgent(ctx.daemon);
 
   if (failure !== null) {
     flow.effects.push({ kind: 'log', line: `agent list failed: ${failure}` });

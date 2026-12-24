@@ -7565,7 +7565,8 @@ test('it filters the targets by id, keeping the refusal of an unavailable one', 
   picker.applyKey(Buffer.from('far'));
   picker.applyKey(Buffer.from(KEYS.enter));
 
-  const refused = stripVTControlCharacters(ctx.terminal.getTextSince(mark));
+  const drawn = ctx.terminal.getTextSince(mark);
+  const refused = stripVTControlCharacters(drawn);
 
   picker.applyKey(Buffer.from(String.fromCodePoint(KEY.ctrlU)));
   picker.applyKey(Buffer.from('alt'));
@@ -7574,6 +7575,7 @@ test('it filters the targets by id, keeping the refusal of an unavailable one', 
   picker.applyKey(Buffer.from(KEYS.enter));
 
   expect(refused).toInclude("target 'far' is unavailable on this daemon");
+  expect(drawn).toInclude(`${KEYS.esc}[90m${KEYS.esc}[7mfar  remote-vm · unavailable`);
 
   expect(ctx.daemon.collectSent('session.spawn')).toStrictEqual([
     expect.objectContaining({ target: 'alt' }),
