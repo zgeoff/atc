@@ -21,8 +21,8 @@
       "@commitlint/cli": "21.3.0",
       "@faker-js/faker": "10.6.0",
       "@fly/sprites": "0.2.5",
-      "@impz/client": "9.0.0-rc.9",
-      "@impz/testing": "9.0.0-rc.9",
+      "@impz/client": "9.0.0-rc.11",
+      "@impz/testing": "9.0.0-rc.11",
       "@logtape/logtape": "2.4.3",
       "@modelcontextprotocol/server": "2.4.0",
       "@mswjs/interceptors": "0.45.15",
@@ -49,15 +49,15 @@
       "@zgeoff/agent-hooks": "0.3.24",
       "@zgeoff/bun-test-extended": "0.2.5",
       "@zgeoff/chex": "0.10.10",
-      "@zgeoff/diet": "0.3.21",
+      "@zgeoff/diet": "0.3.23",
       "@zgeoff/format-codemod": "0.4.2",
       "@zgeoff/kysely-bun-sqlite": "0.5.7",
-      "@zgeoff/mcp-auth": "0.5.9",
-      "@zgeoff/oxlint-config": "0.16.24",
+      "@zgeoff/mcp-auth": "0.5.10",
+      "@zgeoff/oxlint-config": "0.16.26",
       "@zgeoff/rig": "0.3.21",
       "@zgeoff/std": "0.8.5",
-      "@zgeoff/storyboard": "0.2.26",
-      "@zgeoff/testing": "0.5.15",
+      "@zgeoff/storyboard": "0.2.28",
+      "@zgeoff/testing": "0.5.17",
       "bun-pty": "0.6.2",
       "elysia": "2.0.0-rc.7",
       "exact-mirror": "1.2.8",
@@ -194,7 +194,7 @@
     "zod": "catalog:"
   },
   "overrides": {
-    "@zgeoff/mcp-auth": "0.5.9"
+    "@zgeoff/mcp-auth": "0.5.10"
   },
   "packageManager": "bun@1.5.0"
 }
