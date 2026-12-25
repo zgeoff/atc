@@ -81,7 +81,9 @@ model call once, across a conversation reset. A later result with zeroed counter
 that earlier results reported. If the stream has no end, the reader can infer one from the output.
 If the reader cannot infer an end, the daemon records `no_result` for an exit code of zero and
 `process_lost` for any other exit result. If launch fails, the daemon settles the turn and lets the
-queue advance. Result text and reported usage belong to the turn. Conversation totals carry into a
+queue advance. It records `host_unavailable` when the turn's host or its credential broker could not
+take the launch, so a caller knows that no agent ran. For any other launch failure, it records
+`agent_error`. Result text and reported usage belong to the turn. Conversation totals carry into a
 resumed turn and survive a run that reports no totals, unless the reader reports that the
 conversation restarted or that the process moved to another agent session.
 

@@ -2664,7 +2664,7 @@ test('it lists the fleet tools', async () => {
                         ],
                       },
                       "end": {
-                        "description": "on a turn.ended event, how the turn ended: kind done (a terminal's agent stopped and waits), result (with result, the agent's final reply, output, the value its output schema asked for, and usage, its tokens, list price and duration) or failed (with reason, such as stopped or process_lost, detail and usage, or null)",
+                        "description": "on a turn.ended event, how the turn ended: kind done (a terminal's agent stopped and waits), result (with result, the agent's final reply, output, the value its output schema asked for, and usage, its tokens, list price and duration) or failed (with reason, such as stopped, process_lost or host_unavailable (its host could not start it, so no agent ran), detail and usage, or null)",
                         "type": "object",
                       },
                       "kind": {

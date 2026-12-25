@@ -2581,6 +2581,52 @@ test("it starts a turn on a host that takes its credential from the broker under
   });
 });
 
+test("it ends a turn as host_unavailable when its host's broker gives no answer", async () => {
+  const ctx = await setupTest();
+
+  ctx.broker.setIdentity({
+    name: 'atc-runtime',
+    scope: 'manage',
+    hosts: ['atc-*'],
+    grantable: ['glm'],
+  });
+
+  ctx.broker.createSecret('glm', 'custom', [
+    { host: 'api.z.ai', header: 'authorization', scheme: 'bearer' },
+  ]);
+
+  const session = await ctx.manager.spawn({
+    cwd: ctx.directory,
+    name: 'worker',
+    prompt: '',
+    cols: 80,
+    rows: 24,
+    resume: toAgentSessionID('a-1'),
+    agent: 'glm',
+    target: 'vault',
+  });
+
+  ctx.manager.yankHeadless(session.id);
+  ctx.broker.setVersionFailures(1);
+  ctx.startTurn(session.id, 'keep going');
+
+  await waitFor(() => {
+    expect(ctx.onEnded).toHaveBeenCalledOnce();
+  });
+
+  expect(ctx.recordTurnEvent.mock.lastCall?.[2]).toStrictEqual({
+    kind: 'ended',
+    number: 1,
+    end: {
+      kind: 'failed',
+      reason: 'host_unavailable',
+      detail:
+        'headless turn failed to start: the stub-remote broker refused a runtime auth call: the broker did not answer',
+      usage: null,
+    },
+  });
+});
+
 test("it hands a remote turn's relayed connections to the daemon under a binding that the turn's start made current", async () => {
   const ctx = await setupTest();
 

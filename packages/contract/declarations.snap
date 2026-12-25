@@ -8478,7 +8478,7 @@ export type SessionWorkspace = Readonly<z.output<typeof SESSION_WORKSPACE_SCHEMA
 
 // sessions/turn-end.d.ts
 import { z } from 'zod';
-export declare const TURN_FAILURES: readonly ['agent_error', 'usage_limit', 'no_result', 'stopped', 'process_lost'];
+export declare const TURN_FAILURES: readonly ['agent_error', 'usage_limit', 'no_result', 'stopped', 'process_lost', 'host_unavailable'];
 export type TurnFailure = (typeof TURN_FAILURES)[number];
 export interface TurnUsage {
     readonly inputTokens: number;

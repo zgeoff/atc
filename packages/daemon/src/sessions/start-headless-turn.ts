@@ -9,7 +9,8 @@ import type {
 } from '@atc/plugin-api';
 import type { AdapterEvent } from '@atc/protocol';
 import type { TurnRecord } from '@atc/store';
-import type { SessionID, TurnEnd, TurnUsage } from '@atcx/contract';
+import type { SessionID, TurnEnd, TurnFailure, TurnUsage } from '@atcx/contract';
+import { AtcError } from '@atcx/contract/light';
 import { ignoreRejection } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { buildHarnessEnv } from './build-harness-env';
@@ -279,7 +280,7 @@ export function startHeadlessTurn(options: StartHeadlessTurnOptions): boolean {
     endTurn(
       {
         kind: 'failed',
-        reason: 'agent_error',
+        reason: pickStartFailure(error),
         detail: `headless turn failed to start: ${message}`,
         usage: null,
       },
@@ -510,6 +511,13 @@ function buildTimedUsage(usage: TurnUsage, durationMs: number): TurnUsage {
       Object.entries(usage.models).map(([model, used]) => [model, { ...used, durationMs }]),
     ),
   };
+}
+
+function pickStartFailure(error: unknown): TurnFailure {
+  return error instanceof AtcError &&
+    (error.code === 'host_unavailable' || error.code === 'broker_not_ready')
+    ? 'host_unavailable'
+    : 'agent_error';
 }
 
 // A turn whose process exits with no end of its own: a clean exit wrote no result, and any other
