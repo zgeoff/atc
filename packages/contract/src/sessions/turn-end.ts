@@ -6,6 +6,7 @@ export const TURN_FAILURES = [
   'no_result',
   'stopped',
   'process_lost',
+  'host_unavailable',
 ] as const;
 
 export type TurnFailure = (typeof TURN_FAILURES)[number];

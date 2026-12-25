@@ -25,8 +25,9 @@ kinds.
   instruction, and hands the session to a headless turn that runs it. `atc_session_eject` does the
   same with a `prompt`, and answers `{ ejected: true, turn }`, the handoff turn's number. `P` on the
   ejected session starts its terminal again with `--resume`.
-- Can't be driven: a `process_lost` end and a usage-limit end. The stand-in exits cleanly and
-  reports no rate limit.
+- Can't be driven: a `process_lost` end, a `host_unavailable` end and a usage-limit end. The
+  stand-in exits cleanly and reports no rate limit, and it runs on the local machine, which is never
+  unavailable.
 
 ## How a user reaches it
 
