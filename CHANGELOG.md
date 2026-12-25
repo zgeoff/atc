@@ -2,20 +2,24 @@
 
 ## [10.0.0-rc.9](https://github.com/zgeoff/atc/compare/@zgeoff/atc@10.0.0-rc.8...@zgeoff/atc@10.0.0-rc.9) (2026-12-25)
 
-
 ### ⚠ BREAKING CHANGES
 
-* **contract:** a failed turn can end with the reason host_unavailable, which an older client cannot parse.
+- **contract:** a failed turn can end with the reason host_unavailable, which an older client cannot
+  parse.
 
 ### Features
 
-* **contract:** report a turn its host could not start ([#1721](https://github.com/zgeoff/atc/issues/1721)) ([dff0ed4](https://github.com/zgeoff/atc/commit/dff0ed446b307e7a1331cdf37a92253c5751a6f1))
-
+- **contract:** report a turn its host could not start
+  ([#1721](https://github.com/zgeoff/atc/issues/1721))
+  ([dff0ed4](https://github.com/zgeoff/atc/commit/dff0ed446b307e7a1331cdf37a92253c5751a6f1))
 
 ### Bug Fixes
 
-* **execution:** refuse a create answer with no operation ([#1716](https://github.com/zgeoff/atc/issues/1716)) ([c5d47a7](https://github.com/zgeoff/atc/commit/c5d47a7695b5a41b83ac0169d1f52683608ef970))
-* **tui:** attach a restored session whose live event lags ([992e264](https://github.com/zgeoff/atc/commit/992e264656d89c7cd1aa5674f34b50959f31071b))
+- **execution:** refuse a create answer with no operation
+  ([#1716](https://github.com/zgeoff/atc/issues/1716))
+  ([c5d47a7](https://github.com/zgeoff/atc/commit/c5d47a7695b5a41b83ac0169d1f52683608ef970))
+- **tui:** attach a restored session whose live event lags
+  ([992e264](https://github.com/zgeoff/atc/commit/992e264656d89c7cd1aa5674f34b50959f31071b))
 
 ## [10.0.0-rc.8](https://github.com/zgeoff/atc/compare/@zgeoff/atc@10.0.0-rc.7...@zgeoff/atc@10.0.0-rc.8) (2026-12-24)
 
