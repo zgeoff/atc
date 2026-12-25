@@ -34,9 +34,9 @@ function setupTest() {
     grok: createStubGrok(temporaryDirectory.path, { atc, composer }),
     codex: createStubCodex(temporaryDirectory.path, { atc, composer }),
 
-    // The stand-in codex and grok run the atc hook reporter before their composer draws its
-    // banner, and the SessionStart report waits for the daemon to close it. On a loaded macOS
-    // Intel runner that start has taken over waitFor's default 5 s.
+    // The stand-in codex and grok, and the stand-in claude in its composer-last mode, run the
+    // compiled atc hook reporter before their composer draws its banner. On a loaded macOS Intel
+    // runner that start has taken longer than the default 5 s wait.
     agentStartTimeoutMs: 10_000,
   };
 }
@@ -547,14 +547,11 @@ test('it submits a long line to a claude session as one submission', async () =>
   // A screen read waits for the daemon's parse, so once it shows the
   // banner, the paste mode the composer turned on just before it is in
   // force.
-  await waitFor(
-    async () => {
-      const read = await client.sendRequest('session.screen', { session: id });
+  await waitFor(async () => {
+    const read = await client.sendRequest('session.screen', { session: id });
 
-      expect(read['text']).toInclude('FAKE_COMPOSER_READY');
-    },
-    { timeoutMs: ctx.agentStartTimeoutMs },
-  );
+    expect(read['text']).toInclude('FAKE_COMPOSER_READY');
+  });
 
   await client.sendRequest('session.submit', { session: id, text: 'a'.repeat(1600) });
 
@@ -607,14 +604,11 @@ test('it types a slash command name to a claude session and pastes its long argu
   // A screen read waits for the daemon's parse, so once it shows the
   // banner, the paste mode the composer turned on just before it is in
   // force.
-  await waitFor(
-    async () => {
-      const read = await client.sendRequest('session.screen', { session: id });
+  await waitFor(async () => {
+    const read = await client.sendRequest('session.screen', { session: id });
 
-      expect(read['text']).toInclude('FAKE_COMPOSER_READY');
-    },
-    { timeoutMs: ctx.agentStartTimeoutMs },
-  );
+    expect(read['text']).toInclude('FAKE_COMPOSER_READY');
+  });
 
   await client.sendRequest('session.submit', {
     session: id,
@@ -967,14 +961,11 @@ test('it submits a claude composer draft on an empty line without adding a line 
 
   await client.sendRequest('session.attach', { session: id, cols: 80, rows: 24 });
 
-  await waitFor(
-    async () => {
-      const read = await client.sendRequest('session.screen', { session: id });
+  await waitFor(async () => {
+    const read = await client.sendRequest('session.screen', { session: id });
 
-      expect(read['text']).toInclude('FAKE_COMPOSER_READY');
-    },
-    { timeoutMs: ctx.agentStartTimeoutMs },
-  );
+    expect(read['text']).toInclude('FAKE_COMPOSER_READY');
+  });
 
   await client.sendRequest('session.input', { session: id, data: 'draft' });
 
