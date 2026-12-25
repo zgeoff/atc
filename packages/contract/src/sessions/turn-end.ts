@@ -6,8 +6,6 @@ export const TURN_FAILURES = [
   'no_result',
   'stopped',
   'process_lost',
-
-  // The turn's host could not start it, so no agent ran.
   'host_unavailable',
 ] as const;
 
