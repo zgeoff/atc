@@ -2,11 +2,9 @@ import { expect, test } from 'bun:test';
 import { readWorkerCount } from './read-worker-count.ts';
 import type { WorkerCount } from './read-worker-count.ts';
 
-// The host has 8 cores and 16 GiB with no cgroup cap, so the default is the 4-worker maximum.
-function setupTest(env: Readonly<Record<string, string | undefined>>) {
+function setupTest() {
   return {
-    sources: {
-      env,
+    host: {
       cores: 8,
       totalMemory: 16 * 1024 ** 3,
       procRoot: '/proc',
@@ -17,18 +15,26 @@ function setupTest(env: Readonly<Record<string, string | undefined>>) {
 }
 
 test.each<[string, Record<string, string>, WorkerCount]>([
-  ['no TEST_WORKERS', {}, { kind: 'count', count: 4 }],
-  ['an empty TEST_WORKERS', { TEST_WORKERS: '' }, { kind: 'count', count: 4 }],
-  ['a TEST_WORKERS of 2', { TEST_WORKERS: '2' }, { kind: 'count', count: 2 }],
+  ['picks the default of 4 workers when TEST_WORKERS is unset', {}, { kind: 'count', count: 4 }],
   [
-    'a TEST_WORKERS of 0',
+    'picks the default of 4 workers when TEST_WORKERS is empty',
+    { TEST_WORKERS: '' },
+    { kind: 'count', count: 4 },
+  ],
+  [
+    'runs the 2 workers that TEST_WORKERS asks for',
+    { TEST_WORKERS: '2' },
+    { kind: 'count', count: 2 },
+  ],
+  [
+    'refuses a TEST_WORKERS of 0 and says to set a whole number above 0',
     { TEST_WORKERS: '0' },
     { kind: 'invalid', message: 'TEST_WORKERS is 0; set it to a whole number above 0' },
   ],
-])('it reads the worker count from %s', async (_label, env, expected) => {
-  const ctx = setupTest(env);
+])('it %s', async (_title, env, expected) => {
+  const ctx = setupTest();
 
-  const workers = await readWorkerCount(ctx.sources);
+  const workers = await readWorkerCount({ ...ctx.host, env });
 
   expect(workers).toStrictEqual(expected);
 });
