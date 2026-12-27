@@ -21,8 +21,8 @@
       "@commitlint/cli": "21.3.0",
       "@faker-js/faker": "10.6.0",
       "@fly/sprites": "0.2.5",
-      "@impz/client": "9.0.0-rc.12",
-      "@impz/testing": "9.0.0-rc.12",
+      "@impz/client": "9.0.0-rc.15",
+      "@impz/testing": "9.0.0-rc.15",
       "@logtape/logtape": "2.4.3",
       "@modelcontextprotocol/server": "2.4.0",
       "@mswjs/interceptors": "0.45.15",
@@ -51,8 +51,8 @@
       "@zgeoff/chex": "0.10.10",
       "@zgeoff/diet": "0.3.23",
       "@zgeoff/format-codemod": "0.4.2",
-      "@zgeoff/kysely-bun-sqlite": "0.5.7",
-      "@zgeoff/mcp-auth": "0.5.10",
+      "@zgeoff/kysely-bun-sqlite": "0.5.9",
+      "@zgeoff/mcp-auth": "0.5.12",
       "@zgeoff/oxlint-config": "0.16.26",
       "@zgeoff/rig": "0.3.21",
       "@zgeoff/std": "0.8.5",
@@ -194,7 +194,7 @@
     "zod": "catalog:"
   },
   "overrides": {
-    "@zgeoff/mcp-auth": "0.5.10"
+    "@zgeoff/mcp-auth": "0.5.12"
   },
   "packageManager": "bun@1.5.0"
 }
