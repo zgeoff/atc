@@ -90,8 +90,12 @@ jobs:
             target: linux-arm64
           - runner: macos-15
             target: darwin-arm64
+          # On 4 workers, a slow Intel host ran the daemon tests up to 7 times slower than the
+          # last passing Intel run did, which pushed restore tests past their 15 s limit, so it
+          # runs 2.
           - runner: macos-15-intel
             target: darwin-x64
+            test-workers: 2
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     env:
@@ -145,6 +149,7 @@ jobs:
       - name: Smoke test the compiled binary
         env:
           ATC_BIN: ${{ github.workspace }}/dist/atc-${{ matrix.target }}
+          TEST_WORKERS: ${{ matrix.test-workers }}
         run: bun run --silent ci:daemon-suites
 
       # The first docker e2e test builds the stand-in image and starts its first containers

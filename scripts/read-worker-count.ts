@@ -22,7 +22,8 @@ const maxWorkers = 4;
 export async function readWorkerCount(sources: Readonly<WorkerCountSources>): Promise<WorkerCount> {
   const override = sources.env['TEST_WORKERS'];
 
-  if (override !== undefined) {
+  // A CI matrix entry without its own count passes the variable as an empty string.
+  if (override !== undefined && override !== '') {
     const count = Number(override);
 
     return /^[1-9]\d*$/u.test(override) && Number.isSafeInteger(count)
