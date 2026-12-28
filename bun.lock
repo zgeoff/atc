@@ -531,8 +531,8 @@
     "@commitlint/cli": "21.3.0",
     "@faker-js/faker": "10.6.0",
     "@fly/sprites": "0.2.5",
-    "@impz/client": "9.0.0-rc.15",
-    "@impz/testing": "9.0.0-rc.15",
+    "@impz/client": "9.0.0-rc.16",
+    "@impz/testing": "9.0.0-rc.16",
     "@logtape/logtape": "2.4.3",
     "@modelcontextprotocol/server": "2.4.0",
     "@mswjs/interceptors": "0.45.15",
@@ -753,9 +753,9 @@
 
     "@humanwhocodes/retry": ["@humanwhocodes/retry@0.4.3", "", {}, "sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ=="],
 
-    "@impz/client": ["@impz/client@9.0.0-rc.15", "", { "dependencies": { "@orpc/client": "2.0.0-beta.55", "@orpc/contract": "2.0.0-beta.55", "p-retry": "9.0.0", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "peerDependencies": { "@opentelemetry/api": ">=1.9.0" }, "optionalPeers": ["@opentelemetry/api"] }, "sha512-kT5FkxbE0XXb4qW/5tlEiYWbllxGNXg+unzcl50rSWQ2GpojBixvaMKAEYHuSWe+6kd2h7gY7DNqhj0xBGR2Hg=="],
+    "@impz/client": ["@impz/client@9.0.0-rc.16", "", { "dependencies": { "@orpc/client": "2.0.0-beta.55", "@orpc/contract": "2.0.0-beta.55", "p-retry": "9.0.0", "ts-pattern": "5.9.2", "zod": "4.6.7" }, "peerDependencies": { "@opentelemetry/api": ">=1.9.0" }, "optionalPeers": ["@opentelemetry/api"] }, "sha512-spP7fTPByM/6ZWubSIZu23hInIjNmN8QgO3j1WdowDNgVBlFxk64U6kvSee1jjWK2tG18Mcuu+zJwl6eaf7Mhw=="],
 
-    "@impz/testing": ["@impz/testing@9.0.0-rc.15", "", { "dependencies": { "@balena/dockerignore": "1.0.2", "@bufbuild/protobuf": "2.17.0", "@impz/client": "9.0.0-rc.15", "@logtape/logtape": "2.4.3", "@modelcontextprotocol/server": "2.6.0", "@opentelemetry/api": "1.10.0", "@orpc/client": "2.0.0-beta.55", "@orpc/contract": "2.0.0-beta.55", "@orpc/openapi": "2.0.0-beta.55", "@orpc/server": "2.0.0-beta.55", "@peculiar/x509": "2.2.0", "@zgeoff/kysely-bun-sqlite": "0.5.9", "@zgeoff/mcp-auth": "0.5.12", "@zgeoff/std": "0.8.5", "@zgeoff/testing": "0.5.17", "dns-packet": "5.6.1", "elysia": "2.0.0-rc.9", "ipaddr.js": "2.5.0", "jose": "6.3.1", "kysely": "0.29.10", "lru-cache": "11.6.0", "reflect-metadata": "0.2.2", "tar-stream": "3.3.0", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "xstate": "5.33.5", "zod": "4.6.7" }, "peerDependencies": { "@opentelemetry/exporter-metrics-otlp-proto": "^0.303.0", "@opentelemetry/exporter-trace-otlp-proto": "^0.303.0", "@opentelemetry/resources": "^3.2.0", "@opentelemetry/sdk-metrics": "^3.2.0", "@opentelemetry/sdk-trace-base": "^2.12.0", "acme-client": "^5.4.0" }, "optionalPeers": ["@opentelemetry/exporter-metrics-otlp-proto", "@opentelemetry/exporter-trace-otlp-proto", "@opentelemetry/resources", "@opentelemetry/sdk-metrics", "@opentelemetry/sdk-trace-base", "acme-client"] }, "sha512-oBczmqe8cL0zqwBzFfK0tX5TMGOTRAjsQSS4s5nFgnPBWVO9UYr83eFOXAbOrbSOlKtfFkTKoE534XVUMcVCXQ=="],
+    "@impz/testing": ["@impz/testing@9.0.0-rc.16", "", { "dependencies": { "@balena/dockerignore": "1.0.2", "@bufbuild/protobuf": "2.17.0", "@impz/client": "9.0.0-rc.16", "@logtape/logtape": "2.4.3", "@modelcontextprotocol/server": "2.6.0", "@opentelemetry/api": "1.10.0", "@orpc/client": "2.0.0-beta.55", "@orpc/contract": "2.0.0-beta.55", "@orpc/openapi": "2.0.0-beta.55", "@orpc/server": "2.0.0-beta.55", "@peculiar/x509": "2.2.0", "@zgeoff/kysely-bun-sqlite": "0.5.9", "@zgeoff/mcp-auth": "0.5.12", "@zgeoff/std": "0.8.5", "@zgeoff/testing": "0.5.17", "dns-packet": "5.6.1", "elysia": "2.0.0-rc.9", "ipaddr.js": "2.5.0", "jose": "6.3.1", "kysely": "0.29.10", "lru-cache": "11.6.0", "reflect-metadata": "0.2.2", "tar-stream": "3.3.0", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "xstate": "5.33.5", "zod": "4.6.7" }, "peerDependencies": { "@opentelemetry/exporter-metrics-otlp-proto": "^0.303.0", "@opentelemetry/exporter-trace-otlp-proto": "^0.303.0", "@opentelemetry/resources": "^3.2.0", "@opentelemetry/sdk-metrics": "^3.2.0", "@opentelemetry/sdk-trace-base": "^2.12.0", "acme-client": "^5.4.0" }, "optionalPeers": ["@opentelemetry/exporter-metrics-otlp-proto", "@opentelemetry/exporter-trace-otlp-proto", "@opentelemetry/resources", "@opentelemetry/sdk-metrics", "@opentelemetry/sdk-trace-base", "acme-client"] }, "sha512-PuEnlq+2SY96SC97H3TpTGLBKFNgOzFXpy4e7y+rdwHF4u9jCVK4fy4wcthCu6T7fuMQQKMC4edHLwUoTnwGIQ=="],
 
     "@inquirer/ansi": ["@inquirer/ansi@2.1.2", "", {}, "sha512-gs91nc/KlpNAEWKdSrxZ+Sqwv/IxWMXvGkORdr0gmAz1eDre1o9Y7RCusRMS78TvUyNGiy+nPjQpIsMk2FDZfg=="],
 
