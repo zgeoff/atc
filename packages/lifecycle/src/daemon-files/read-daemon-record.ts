@@ -11,7 +11,7 @@ export interface DaemonRecord {
 
   readonly protocol: number | null;
 
-  // null in a record from a release before the major version check
+  // null in a record from a release before the contract major check
   readonly major: number | null;
 }
 

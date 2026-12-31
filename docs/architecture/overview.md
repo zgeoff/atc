@@ -25,8 +25,8 @@ token during the handshake and requires a listed principal for TCP session reque
 [request authority](access/request-authority.md).
 
 Daemon peers exchange newline-delimited JSON and start with `daemon.hello`. The daemon returns
-`protocol_mismatch` during the handshake when the contract major versions differ. Within a major
-version, the daemon client checks for features that gated input fields require. See
+`protocol_mismatch` during the handshake when the contract majors differ. Within a contract major,
+the daemon client checks for features that gated input fields require. See
 [API compatibility](requests/api-compatibility.md).
 
 The gateway uses daemon-qualified IDs to preserve ownership across requests. If you specify a daemon

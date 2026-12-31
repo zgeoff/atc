@@ -5,7 +5,6 @@ import { FEATURE_INPUT_FIELDS } from '@atcx/contract/light';
 import { z } from 'zod';
 import { buildPublishedManifest } from './build-published-manifest';
 import { collectContractChanges } from './collect-contract-changes';
-import type { ContractSchemas } from './collect-contract-changes';
 import { HARMLESS_INPUT_FIELDS } from './harmless-input-fields';
 import { isBreakingMarked } from './is-breaking-marked';
 import { pickContractCompatFailures } from './pick-contract-compat-failures';
@@ -31,6 +30,7 @@ const EVENT_SCHEMA = z.looseObject({
 const SCHEMAS = z.object({
   procedures: z.record(z.string(), PROCEDURE_SCHEMAS),
   event: z.unknown(),
+  major: z.number().int(),
 });
 
 async function main(): Promise<void> {
@@ -66,7 +66,7 @@ async function main(): Promise<void> {
     const failures = pickContractCompatFailures(
       collectContractChanges(before, after),
       { features: FEATURE_INPUT_FIELDS, harmless: HARMLESS_INPUT_FIELDS },
-      isBreakingMarked(messages),
+      { isBreakingMarked: isBreakingMarked(messages), isMajorRaised: after.major > before.major },
     );
 
     for (const failure of failures) {
@@ -180,7 +180,7 @@ function linkContractSource(root: string, folder: string): void {
 
 // The entry and the schema writer sit in the folder and hold static imports, so both resolve the
 // contract and zod through the folder's own dependencies.
-async function readSchemas(root: string, folder: string): Promise<ContractSchemas> {
+async function readSchemas(root: string, folder: string): Promise<z.output<typeof SCHEMAS>> {
   const entry = join(folder, 'write-schemas.ts');
 
   await Bun.write(
@@ -196,11 +196,12 @@ async function readSchemas(root: string, folder: string): Promise<ContractSchema
     entry,
     [
       `import * as contract from './${SOURCE}/index.ts';`,
+      `import { CONTRACT_MAJOR } from './${SOURCE}/light/index.ts';`,
       ...(hasCloneMirror
         ? [`import * as cloneMirror from './${SOURCE}/clone-mirror/index.ts';`]
         : []),
       "import { writeContractSchemas } from './write-contract-schemas.ts';",
-      `writeContractSchemas(contract${hasCloneMirror ? ', cloneMirror' : ''});`,
+      `writeContractSchemas(contract, CONTRACT_MAJOR${hasCloneMirror ? ', cloneMirror' : ''});`,
       '',
     ].join('\n'),
   );

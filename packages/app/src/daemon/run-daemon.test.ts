@@ -38,6 +38,7 @@ import { openTestStateStore } from '@atc/store/test-utils/open-test-state-store'
 import { readOnlyEffectRef } from '@atc/store/test-utils/read-only-effect-ref';
 import { toAgentSessionID, toMessageID, toSessionID } from '@atcx/contract';
 import type { DaemonEvent } from '@atcx/contract';
+import { CONTRACT_MAJOR } from '@atcx/contract/light';
 import { registerTestCleanup, updateEnv, waitFor } from '@zgeoff/testing';
 import { createStubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -477,6 +478,7 @@ test('it answers daemon.hello with the build and the id of the daemon it started
   expect(ok).toStrictEqual({
     daemon: stubbed.daemon.build,
     daemonID: expect.stringMatching(/^[\da-f-]{36}$/u),
+    major: CONTRACT_MAJOR,
     limits: { maxLine: 1_048_576, maxChunk: 65_536 },
     idempotency: { completedRetentionMs: 86_400_000 },
     lastUsedAgent: 'claude',

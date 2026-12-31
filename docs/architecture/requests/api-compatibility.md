@@ -5,9 +5,13 @@ protocol number during the handshake, and the gateway checks the major on typed 
 daemon advertises features so clients can check support on calls that need them. Keep changes
 additive within a major to support independent updates.
 
-The contract major is the first number of the atc version published in `@atcx/contract`. Clients use
-the daemon feature names in the `daemon.hello` answer to see which behavior they can request on that
-connection.
+The contract major is a number of its own, separate from the atc version. Atc raises it by one only
+in a release that breaks the protocol. A breaking release that changes something else, such as a
+config key, raises the atc version and leaves the contract major alone, so clients and daemons on
+either side of that release keep talking. `@atcx/contract` exports it as `CONTRACT_MAJOR`.
+
+Clients use the daemon feature names in the `daemon.hello` answer to see which behavior they can
+request on that connection.
 
 See [request authority](../access/request-authority.md) for what an admitted caller can do,
 [daemon routing](./daemon-routing.md) for how the gateway picks a daemon, and
@@ -27,11 +31,11 @@ fields. If the daemon reaches the wire protocol check and finds the wrong number
 validation. Keep the hello input strict because the client learns the daemon's features from the
 answer and cannot check support before it sends the hello.
 
-When the daemon rejects a version, it sends its major and protocol number, then closes the
-connection. The client can also report `protocol_mismatch` when it receives an answer in an older
-wire format or an answer that fails the hello schema. The client may report this error without
-version details. Use any reported version to diagnose the mismatch. Sending the server's number does
-not change the client's contract.
+When the daemon rejects a version, it sends its major and protocol number, says whether to update
+the client or the daemon, then closes the connection. The client can also report `protocol_mismatch`
+when it receives an answer in an older wire format or an answer that fails the hello schema. The
+client may report this error without version details. Use any reported version to diagnose the
+mismatch. Sending the server's number does not change the client's contract.
 
 Outside a restart, the terminal client accepts a compatible local daemon with a different build. If
 the local daemon has a version mismatch, the terminal client must identify the daemon process before
@@ -48,10 +52,11 @@ and `gatewayMajor`. MCP clients use MCP's own `initialize` negotiation. The `/mc
 procedures share the fleet router, so their calls to a daemon use the same downstream compatibility
 checks.
 
-The gateway opens its own connection to the selected daemon. It checks the build in the daemon's
-hello answer. The gateway reports a handshake mismatch as `daemon_unavailable` and shows
-`mismatched` in daemon status results. If the build has no readable version or a matching daemon
-lacks known features, the gateway warns once per connection and keeps the daemon available.
+The gateway opens its own connection to the selected daemon. It checks the major in the daemon's
+hello answer. For a daemon that sends no major, the first number of its version is its contract
+major. The gateway reports a handshake mismatch as `daemon_unavailable` and shows `mismatched` in
+daemon status results. If a daemon sends neither a major nor a readable version, or a matching
+daemon lacks known features, the gateway warns once per connection and keeps the daemon available.
 
 ## Feature checks on calls
 
@@ -86,7 +91,9 @@ An optional input field is additive when servers can safely ignore it or clients
 before sending it. The client learns the server's features only after negotiating the strict daemon
 handshake, so adding a handshake input field breaks compatibility. Use schema checks to catch
 changes to the wire contract. Use declaration checks to catch changes to published TypeScript types
-even when the wire contract stays the same. Review behavior separately because schema checks cannot
-see what a call does with valid input.
+even when the wire contract stays the same. The schema check compares against the last full release,
+and fails a protocol break until the contract major is higher than that release's. The clone mirror
+takes no handshake, so a break of its contract needs only a breaking release. Review behavior
+separately because schema checks cannot see what a call does with valid input.
 
 See [how contributors check contract changes](../../../AGENTS.md#checks).

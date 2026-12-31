@@ -5,7 +5,7 @@ import type {
   HelloResult,
   SessionID,
 } from '@atcx/contract';
-import { AtcError, resolveAtcPaths } from '@atcx/contract/light';
+import { AtcError, CONTRACT_VERSION, resolveAtcPaths } from '@atcx/contract/light';
 import type { DaemonConnection, DaemonTarget } from './connection/daemon-connection';
 import { openDaemonConnection } from './connection/open-daemon-connection';
 import { readDaemonSocketPaths } from './read-daemon-socket-paths';
@@ -53,7 +53,7 @@ export type AtcClient = Omit<DaemonProcedures, 'events'> & {
   [Symbol.asyncDispose]: () => Promise<void>;
 };
 
-const DEFAULT_CLIENT = 'atcx-client';
+const DEFAULT_CLIENT = `atcx-client/${CONTRACT_VERSION}`;
 const DEFAULT_TIMEOUT_MS = 8000;
 
 // Finds the local daemon, opens its socket, sends the hello, and returns every daemon procedure.

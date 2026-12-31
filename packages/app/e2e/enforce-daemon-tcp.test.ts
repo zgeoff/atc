@@ -5,6 +5,7 @@ import { resolveATCCommand } from '@atc/core/test-utils/resolve-atc-command';
 import { readDaemonRecord } from '@atc/lifecycle';
 import { startDaemonProcess } from '@atc/lifecycle/test-utils/start-daemon-process';
 import { openRawDaemonClient as openDaemonClient } from '@atc/protocol/test-utils/open-raw-daemon-client';
+import { CONTRACT_MAJOR } from '@atcx/contract/light';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { z } from 'zod';
@@ -120,6 +121,7 @@ test('it accepts a TCP handshake with a token a SIGHUP reload kept', async () =>
     // The build string differs between this checkout and a compiled binary.
     daemon: expect.stringMatching(/^atc\//u),
     daemonID: expect.stringMatching(/^[\da-f-]{36}$/u),
+    major: CONTRACT_MAJOR,
     limits: { maxLine: 1_048_576, maxChunk: 65_536 },
     idempotency: { completedRetentionMs: 86_400_000 },
     lastUsedAgent: 'claude',

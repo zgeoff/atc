@@ -244,9 +244,9 @@ function toRemoteBootError(daemon: RemoteDaemon, build: string, error: unknown):
     return new AtcError(
       'protocol_mismatch',
       [
-        `daemon '${daemon.name}' at ${formatRemoteAddress(daemon)} speaks another major version than this client, ${build} on major version ${CONTRACT_MAJOR}.`,
+        `daemon '${daemon.name}' at ${formatRemoteAddress(daemon)} speaks another contract major than this client, ${build} on contract major ${CONTRACT_MAJOR}.`,
         `The daemon answered: ${error.message}`,
-        `${NO_FALLBACK} Run an atc build on the daemon's major version here, or update the daemon on its host.`,
+        `${NO_FALLBACK} Run the daemon's atc release here, or update the daemon on its host to this client's release.`,
       ].join('\n'),
     );
   }

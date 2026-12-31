@@ -23,11 +23,11 @@ export function pickDaemonAdmission(
     )
     .with({ verdict: 'older' }, (skew) => ({
       kind: 'refuse',
-      message: `daemon '${daemonName}' runs atc ${skew.daemonMajor}, older than the atc ${skew.contractMajor} protocol this gateway speaks; upgrade the daemon`,
+      message: `daemon '${daemonName}' speaks contract major ${skew.daemonMajor}, older than the ${skew.contractMajor} this gateway speaks; upgrade the daemon to the gateway's release`,
     }))
     .with({ verdict: 'newer' }, (skew) => ({
       kind: 'refuse',
-      message: `daemon '${daemonName}' runs atc ${skew.daemonMajor}, newer than the atc ${skew.contractMajor} protocol this gateway speaks; upgrade the gateway`,
+      message: `daemon '${daemonName}' speaks contract major ${skew.daemonMajor}, newer than the ${skew.contractMajor} this gateway speaks; upgrade the gateway to the daemon's release`,
     }))
     .with({ verdict: 'unreadable' }, (unreadable) => ({
       kind: 'warn',

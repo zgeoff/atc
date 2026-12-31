@@ -27,7 +27,7 @@ test.each<[string, string, DaemonCheck, DaemonAdmission]>([
     {
       kind: 'refuse',
       message:
-        "daemon 'harbor' runs atc 6, older than the atc 7 protocol this gateway speaks; upgrade the daemon",
+        "daemon 'harbor' speaks contract major 6, older than the 7 this gateway speaks; upgrade the daemon to the gateway's release",
     },
   ],
   [
@@ -37,7 +37,7 @@ test.each<[string, string, DaemonCheck, DaemonAdmission]>([
     {
       kind: 'refuse',
       message:
-        "daemon 'harbor' runs atc 8, newer than the atc 7 protocol this gateway speaks; upgrade the gateway",
+        "daemon 'harbor' speaks contract major 8, newer than the 7 this gateway speaks; upgrade the gateway to the daemon's release",
     },
   ],
   [

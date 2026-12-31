@@ -55,7 +55,7 @@ test('it reads a record without a protocol version as a daemon on the line proto
   expect(readDaemonRecord(ctx.recordPath)?.protocol).toBeNull();
 });
 
-test('it reads a record without a major version as one from an older release', () => {
+test('it reads a record without a contract major as one from an older release', () => {
   const ctx = setupTest();
 
   writeFileSync(

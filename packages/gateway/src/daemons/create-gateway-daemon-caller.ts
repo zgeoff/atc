@@ -53,7 +53,7 @@ export interface GatewayDaemonCaller {
   readonly stop: () => Promise<void>;
 }
 
-const HANDSHAKE_SCHEMA = HELLO_RESULT_SCHEMA.pick({ daemon: true, features: true });
+const HANDSHAKE_SCHEMA = HELLO_RESULT_SCHEMA.pick({ daemon: true, major: true, features: true });
 
 export function createGatewayDaemonCaller(opts: GatewayDaemonCallerOptions): GatewayDaemonCaller {
   const scheduleTimeout = (onTimeout: () => void, delayMs: number): (() => void) =>
@@ -105,7 +105,7 @@ export function createGatewayDaemonCaller(opts: GatewayDaemonCallerOptions): Gat
       if (error instanceof AtcError && error.code === 'protocol_mismatch') {
         throw new GatewayError(
           'daemon_unavailable',
-          `daemon '${daemon.name}' speaks another protocol version than this gateway; upgrade the older of the two`,
+          `daemon '${daemon.name}' refused this gateway's protocol version: ${error.message}`,
           { daemon: daemon.name, reason: 'daemon_mismatched' },
         );
       }

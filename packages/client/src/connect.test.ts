@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { CONTRACT_VERSION } from '@atcx/contract/light';
 import { connect } from './connect';
 import { startStubDaemon } from './test-utils/start-stub-daemon';
 import { waitUntil } from './test-utils/wait-until';
@@ -126,6 +127,18 @@ test.each([
     ).rejects.toMatchObject({ code: 'bad_args' });
   },
 );
+
+test('it names its release in the hello when the caller gives no client name', async () => {
+  const daemon = await startStubDaemon();
+
+  onTestFinished(daemon.stop);
+
+  const atc = await connect({ socketPath: daemon.path });
+
+  onTestFinished(atc.close);
+
+  expect(daemon.requests[0]?.params).toMatchObject({ client: `atcx-client/${CONTRACT_VERSION}` });
+});
 
 test('it throws the daemon refusal of the hello and leaves no open socket', async () => {
   const daemon = await startStubDaemon({

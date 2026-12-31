@@ -408,6 +408,7 @@ export declare const DAEMON_CONTRACT: {
         }, z.core.$strict>, z.ZodObject<{
             daemon: z.ZodString;
             daemonID: z.ZodString;
+            major: z.ZodOptional<z.ZodNumber>;
             limits: z.ZodObject<{
                 maxLine: z.ZodNumber;
                 maxChunk: z.ZodNumber;
@@ -7531,7 +7532,7 @@ export type DaemonCheck = {
     readonly verdict: 'unreadable';
     readonly daemon: string;
 };
-export declare function checkDaemon(hello: Pick<HelloResult, 'daemon' | 'features'>, contractVersion?: string): DaemonCheck;
+export declare function checkDaemon(hello: Pick<HelloResult, 'daemon' | 'features' | 'major'>, contractMajor?: number): DaemonCheck;
 
 // hello/daemon-features.d.ts
 export declare const DAEMON_FEATURES: readonly ['events.read.from-start', 'daemon.hello.viewer', 'session.forget.workspace', 'session.host', 'full-replay', 'session.headless'];
@@ -7548,6 +7549,7 @@ import { z } from 'zod';
 export declare const HELLO_RESULT_SCHEMA: z.ZodObject<{
     daemon: z.ZodString;
     daemonID: z.ZodString;
+    major: z.ZodOptional<z.ZodNumber>;
     limits: z.ZodObject<{
         maxLine: z.ZodNumber;
         maxChunk: z.ZodNumber;
@@ -7726,7 +7728,7 @@ export declare class AtcError extends Error {
 }
 
 // light/contract-major.d.ts
-export declare const CONTRACT_MAJOR: number;
+export declare const CONTRACT_MAJOR = 10;
 
 // light/contract-version.d.ts
 export declare const CONTRACT_VERSION: string;

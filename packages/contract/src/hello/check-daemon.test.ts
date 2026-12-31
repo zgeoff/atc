@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { CONTRACT_VERSION } from '../light/contract-version';
+import { CONTRACT_MAJOR } from '../light/contract-major';
 import { checkDaemon } from './check-daemon';
 import type { DaemonCheck } from './check-daemon';
 
@@ -61,14 +61,18 @@ test.each<[string, string, string[], DaemonCheck]>([
     { verdict: 'match', missing: [], added: ['session.watch'] },
   ],
   ['a daemon string with no version', 'atc/dev', [], { verdict: 'unreadable', daemon: 'atc/dev' }],
-])('it checks %s against a 7.1.0 contract', (_label, daemon, features, expected) => {
-  expect(checkDaemon({ daemon, features }, '7.1.0')).toStrictEqual(expected);
-});
+])(
+  'it checks %s that sends no major against contract major 7',
+  (_label, daemon, features, expected) => {
+    expect(checkDaemon({ daemon, features }, 7)).toStrictEqual(expected);
+  },
+);
 
-test('it matches a daemon of its own version that lists every feature', () => {
+test('it matches a daemon of a later release that sends the same major and lists every feature', () => {
   expect(
     checkDaemon({
-      daemon: `atc/${CONTRACT_VERSION}+lq2x9a`,
+      daemon: 'atc/99.0.0+lq2x9a',
+      major: CONTRACT_MAJOR,
       features: [
         'events.read.from-start',
         'daemon.hello.viewer',
@@ -81,9 +85,9 @@ test('it matches a daemon of its own version that lists every feature', () => {
   ).toStrictEqual({ verdict: 'match', missing: [], added: [] });
 });
 
-test('it throws on a contract version that names no major version', () => {
-  expect(() => checkDaemon({ daemon: 'atc/7.1.0', features: [] }, 'invalid')).toThrowWithMessage(
-    Error,
-    "the contract's version invalid names no major version",
-  );
+test.each<[string, number, DaemonCheck]>([
+  ['an older major', 6, { verdict: 'older', daemonMajor: 6, contractMajor: 7 }],
+  ['a newer major', 8, { verdict: 'newer', daemonMajor: 8, contractMajor: 7 }],
+])('it goes by the major a daemon sends over its version, for %s', (_label, major, expected) => {
+  expect(checkDaemon({ daemon: 'atc/7.4.2', major, features: [] }, 7)).toStrictEqual(expected);
 });

@@ -140,3 +140,31 @@ test.each([
 
   expect(collect).toThrowWithMessage(Error, new RegExp(`^session\\.spawn stacks 2 ${key}`, 'u'));
 });
+
+test.each([
+  ['oRPC 1', 'yields'],
+  ['oRPC 2', 'yieldSchema'],
+])('#collectContractSchemas records the item schema of a stream built on %s', (_label, key) => {
+  const stream = {
+    '~standard': { [Symbol('details')]: { [key]: z.object({ cursor: z.string() }) } },
+  };
+
+  const procedures = collectContractSchemas({
+    DAEMON_CONTRACT: { events: { stream: { '~orpc': { outputSchemas: [stream] } } } },
+    DAEMON_EVENT_SCHEMA,
+  }).procedures;
+
+  expect(procedures['events.stream']?.output).toMatchObject({
+    properties: { cursor: { type: 'string' } },
+  });
+});
+
+test('#collectContractSchemas records the item schema of the fleet event stream', () => {
+  const output = collectContractSchemas({
+    DAEMON_CONTRACT,
+    DAEMON_EVENT_SCHEMA,
+    FLEET_CONTRACT,
+  }).procedures['fleet:events.stream']?.output;
+
+  expect(output).toMatchObject({ anyOf: expect.any(Array) });
+});

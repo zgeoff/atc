@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { CONTRACT_MAJOR } from '@atcx/contract/light';
 import { buildRPCRequest } from './build-rpc-request';
 
-test('it builds a POST that carries the input, the bearer and the major version', async () => {
+test('it builds a POST that carries the input, the bearer and the contract major', async () => {
   const request = buildRPCRequest('session/list', { name: 'one' }, 'tok');
 
   expect({
@@ -24,7 +24,7 @@ test('it sends no Authorization header without a bearer', () => {
   expect(buildRPCRequest('session/list', {}, null).headers.get('authorization')).toBeNull();
 });
 
-test('it lets a header override replace the major version', () => {
+test('it lets a header override replace the contract major', () => {
   const request = buildRPCRequest('session/list', {}, 'tok', { headers: { 'x-atc-major': '1' } });
 
   expect(request.headers.get('x-atc-major')).toBe('1');
