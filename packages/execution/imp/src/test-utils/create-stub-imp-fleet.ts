@@ -152,10 +152,10 @@ export function createStubImpFleet(deps: StubImpFleetOptions): StubImpFleet {
     imp.previous.clear();
 
     imp.state = 'running';
-    imp.bootId = randomUUID();
+    imp.bootID = randomUUID();
 
     imp.coldBoots = [
-      { bootId: imp.bootId, cause, at: new Date(now()).toISOString() },
+      { bootID: imp.bootID, cause, at: new Date(now()).toISOString() },
       ...imp.coldBoots,
     ].slice(0, 4);
   };
@@ -200,7 +200,7 @@ export function createStubImpFleet(deps: StubImpFleetOptions): StubImpFleet {
         id: randomUUID(),
         name: spec.name,
         state: 'stopped',
-        bootId: '',
+        bootID: '',
         coldBoots: [],
         leases: new Map(),
         sessions: new Map(),
@@ -308,7 +308,7 @@ export function createStubImpFleet(deps: StubImpFleetOptions): StubImpFleet {
 
     collectImpNames: () => [...imps.keys()],
 
-    getBootID: (name) => getImp(name).bootId,
+    getBootID: (name) => getImp(name).bootID,
 
     getGeneration: (name, session) => {
       const subprocess = getImp(name).sessions.get(session);

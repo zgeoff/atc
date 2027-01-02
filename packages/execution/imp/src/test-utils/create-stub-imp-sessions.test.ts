@@ -334,5 +334,5 @@ test('it refuses a start that requires the broker while the broker fails, until 
     expect(recovered.started).toStrictEqual([true]);
   });
 
-  expect(failed).toMatchObject({ kind: 'failed', code: 'PRECONDITION_FAILED' });
+  expect(failed).toMatchObject({ kind: 'failed', code: 'BROKER_NOT_READY' });
 });

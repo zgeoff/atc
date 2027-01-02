@@ -6361,7 +6361,7 @@ test('it refuses a brokered spawn whose guest plan sets a proxy variable before 
   expect(listed).toStrictEqual({ sessions: [] });
 });
 
-test('it refuses a spawn on an impd older than 9.0.0-rc.9 after reads alone', async () => {
+test('it refuses a spawn on an impd older than 9.0.0-rc.17 after reads alone', async () => {
   const ctx = await setupTest();
 
   const glm = buildStubBrokeredAgentAdapter({
@@ -6418,7 +6418,7 @@ test('it refuses a spawn on an impd older than 9.0.0-rc.9 after reads alone', as
   await expect(spawn).rejects.toMatchObject({
     code: 'host_unavailable',
     message:
-      'the imp broker refused a runtime auth call: impd 2.1.0 is older than 9.0.0-rc.9, the oldest impd this atc supports; upgrade impd to 9.0.0-rc.9 or later',
+      'the imp broker refused a runtime auth call: impd 2.1.0 is older than 9.0.0-rc.17, the oldest impd this atc supports; upgrade impd to 9.0.0-rc.17 or later',
     data: { provider: 'imp', problem: 'impd_outdated' },
   });
 
@@ -10089,7 +10089,7 @@ test.each([
       kind: 'github-app',
       name: 'gh-build',
       value: app.privateKey,
-      githubApp: { clientId: 'Iv1.stub' },
+      githubApp: { clientID: 'Iv1.stub' },
     });
 
     const token = await impd.client.tokens.create({
@@ -10152,7 +10152,7 @@ test('it grants a github-app secret again on a rebind to the held scope when the
     kind: 'github-app',
     name: 'gh-build',
     value: app.privateKey,
-    githubApp: { clientId: 'Iv1.stub' },
+    githubApp: { clientID: 'Iv1.stub' },
   });
 
   const token = await impd.client.tokens.create({
@@ -10241,7 +10241,7 @@ test('it puts back the scope and filter the imp held when a rebind that granted 
     kind: 'github-app',
     name: 'gh-build',
     value: app.privateKey,
-    githubApp: { clientId: 'Iv1.stub' },
+    githubApp: { clientID: 'Iv1.stub' },
   });
 
   await impd.client.secrets.add({
@@ -10367,7 +10367,7 @@ test.each([
     kind: 'github-app',
     name: 'gh-build',
     value: app.privateKey,
-    githubApp: { clientId: 'Iv1.stub' },
+    githubApp: { clientID: 'Iv1.stub' },
   });
 
   const token = await impd.client.tokens.create({

@@ -70,5 +70,6 @@ export type ImpdExecRefusal =
   | { readonly code: 'NO_SESSION'; readonly data: NoSessionData }
   | { readonly code: 'INVALID_RESUME'; readonly data: InvalidResumeData }
   | { readonly code: 'INVALID_STATE'; readonly data: InvalidStateData }
+  | { readonly code: 'BROKER_NOT_READY'; readonly data?: undefined }
   | Exclude<ImpdRefusal<'exec.ticket'>, { readonly code: 'INVALID_STATE' | 'BAD_REQUEST' }>
   | { readonly code: null; readonly data?: null | undefined };

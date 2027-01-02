@@ -31,7 +31,7 @@ test('it creates an imp that runs after a cold boot at its start', async () => {
     name: 'imp-a',
     state: 'running',
     coldBoots: [
-      { bootId: ctx.fleet.getBootID('imp-a'), cause: 'start', at: new Date(ctx.now).toISOString() },
+      { bootID: ctx.fleet.getBootID('imp-a'), cause: 'start', at: new Date(ctx.now).toISOString() },
     ],
   });
 });

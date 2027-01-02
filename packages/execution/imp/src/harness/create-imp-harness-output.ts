@@ -11,7 +11,7 @@ export interface ImpHarnessOutput {
   // a repeat the daemon already has.
   readonly applyOutput: (data: Uint8Array) => void;
 
-  readonly findCursor: () => Readonly<{ bootId: string; generation: string }> | null;
+  readonly findCursor: () => Readonly<{ bootID: string; generation: string }> | null;
 
   readonly getHighWater: () => number;
 
@@ -26,7 +26,7 @@ const SCREEN_RESET = `${ansi.reset}${ansi.cursorHome}${ansi.eraseScreen}`;
 export function createImpHarnessOutput(emitData: (text: string) => void): ImpHarnessOutput {
   let decoder = new TextDecoder();
 
-  let cursor: { readonly bootId: string; readonly generation: string } | null = null;
+  let cursor: { readonly bootID: string; readonly generation: string } | null = null;
 
   // The daemon sends mode bytes before each connection's stream, and those bytes carry no
   // offset, so they pass through before offset counting starts.
@@ -49,7 +49,7 @@ export function createImpHarnessOutput(emitData: (text: string) => void): ImpHar
       cursor =
         offsets === null
           ? null
-          : { bootId: offsets.bootId, generation: offsets.executionGeneration };
+          : { bootID: offsets.bootID, generation: offsets.executionGeneration };
 
       nextOffset = offsets?.offset ?? 0;
       preludeLeft = offsets?.prelude ?? 0;

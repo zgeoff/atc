@@ -11,8 +11,8 @@ import type {
   ImpSessionStarted,
   PreviousGeneration,
 } from '../port/imp-port';
+import { buildBrokerRefusal } from './build-broker-refusal';
 import { buildLostExit } from './build-lost-exit';
-import { buildPreconditionRefusal } from './build-precondition-refusal';
 import { buildStateExit } from './build-state-exit';
 import { createImpHarnessEvents } from './create-imp-harness-events';
 import { createImpHarnessOutput } from './create-imp-harness-output';
@@ -251,16 +251,10 @@ export function createImpHarness(
     scheduleReconnect(outcome, delay);
   };
 
-  // impd refuses to start a session whose broker is not ready.
-  // impd's client and this harness both refuse an exec whose requirements impd would ignore.
-  const applyPreconditionRefusal = (
-    outcome: Extract<ImpSessionOutcome, { kind: 'failed' }>,
-  ): void => {
-    const refused = buildPreconditionRefusal(outcome, name);
+  const applyBrokerRefusal = (detail: string): void => {
+    const refused = buildBrokerRefusal(name, detail);
 
-    if (refused.refusal !== null) {
-      startRefusal = refused.refusal;
-    }
+    startRefusal = refused.refusal;
 
     emitExit(refused.exit);
   };
@@ -279,8 +273,8 @@ export function createImpHarness(
       .with('INVALID_STATE', () => {
         emitExit(buildStateExit(outcome.data));
       })
-      .with('PRECONDITION_FAILED', () => {
-        applyPreconditionRefusal(outcome);
+      .with('BROKER_NOT_READY', () => {
+        applyBrokerRefusal(outcome.message);
       })
       .otherwise(() => {
         emitExit({ exitCode: 1, reason: 'ended', detail: formatOutcome(outcome) });

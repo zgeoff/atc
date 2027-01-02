@@ -26,9 +26,8 @@ test('it refuses an exec open as a start whose broker is not ready', async () =>
 
   expect(answer).toStrictEqual({
     type: 'error',
-    code: 'PRECONDITION_FAILED',
-    message: 'the broker is not ready',
-    data: { reason: 'broker_not_ready', detail: 'the broker CA did not install' },
+    code: 'BROKER_NOT_READY',
+    message: 'the broker CA did not install',
   });
 
   expect(impd.execOpens).toStrictEqual([{ type: 'start', name: 'imp-a' }]);

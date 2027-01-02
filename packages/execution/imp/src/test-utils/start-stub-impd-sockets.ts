@@ -89,9 +89,8 @@ export function startStubImpdSockets(options: { readonly upstreamUrl?: string } 
             socket.send(
               JSON.stringify({
                 type: 'error',
-                code: 'PRECONDITION_FAILED',
-                message: 'the broker is not ready',
-                data: { reason: 'broker_not_ready', detail: 'the broker CA did not install' },
+                code: 'BROKER_NOT_READY',
+                message: 'the broker CA did not install',
               }),
             );
 

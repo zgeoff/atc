@@ -166,7 +166,7 @@ export type ColdBootCause =
   | 'unknown';
 
 export interface ColdBoot {
-  readonly bootId: string;
+  readonly bootID: string;
   readonly cause: ColdBootCause;
   readonly at: string;
 }
@@ -197,7 +197,7 @@ type SessionOutput =
   | { readonly continuity: 'none' }
   | {
       readonly continuity: 'offsets';
-      readonly bootId: string;
+      readonly bootID: string;
       readonly executionGeneration: string;
       readonly bufferStart: number;
       readonly end: number;
@@ -220,7 +220,7 @@ export type ImpSessionRequest =
       readonly rows: number;
       readonly resumeFrom?: ResumeFrom;
 
-      // impd refuses the start with `PRECONDITION_FAILED` and runs nothing
+      // impd refuses the start with `BROKER_NOT_READY` and runs nothing
       // when any of these is not ready.
       readonly require?: readonly ImpExecRequirement[];
 

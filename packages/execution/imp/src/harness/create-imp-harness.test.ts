@@ -613,7 +613,7 @@ test('it ends with the kept exit code of its own generation when impd no longer 
   ctx.port.setNextSessionFailure({
     code: 'NO_SESSION',
     data: {
-      bootId: ctx.port.getBootID('imp-a'),
+      bootID: ctx.port.getBootID('imp-a'),
       coldBoots: [],
       previous: {
         executionGeneration: ctx.port.getGeneration('imp-a', 's1'),
@@ -673,7 +673,7 @@ test('it ends with the kept exit code when the cold boots impd returns do not re
   });
 
   ctx.port.setNextMalformedSessionFailure('NO_SESSION', {
-    bootId: ctx.port.getBootID('imp-a'),
+    bootID: ctx.port.getBootID('imp-a'),
     coldBoots: 'not a list',
     previous: {
       executionGeneration: ctx.port.getGeneration('imp-a', 's1'),
