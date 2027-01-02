@@ -238,7 +238,7 @@ test('it issues an access and refresh token for an approved authorization code',
   expect(tokens).toStrictEqual({
     access_token: expect.toBeString(),
     token_type: 'Bearer',
-    expires_in: 900,
+    expires_in: 86_400,
     expires_at: expect.toBeNumber(),
     refresh_token: expect.toBeString(),
     scope: 'read kill offline_access',
@@ -1443,7 +1443,7 @@ test('it rotates a refresh token into a new one with the same scope', async () =
   expect(second['scope']).toBe('read offline_access');
 });
 
-test('it refuses a spent refresh token as invalid_grant', async () => {
+test('it refuses a spent refresh token as invalid_grant once its successor is used', async () => {
   const ctx = await setupTest();
 
   const created = await ctx.admin.clients.add('Claude', [
@@ -1481,7 +1481,21 @@ test('it refuses a spent refresh token as invalid_grant', async () => {
     }),
   });
 
-  await readJSONRecord(rotated);
+  const second = await readJSONRecord(rotated);
+
+  const succeeded = await fetch(`${ctx.url}/oauth2/token`, {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: String(second['refresh_token']),
+      client_id: clientID,
+    }),
+  });
+
+  await readJSONRecord(succeeded);
+
+  // past the minute in which a repeated refresh gets its first answer again
+  ctx.clock.advance(61_000);
 
   const replayed = await fetch(`${ctx.url}/oauth2/token`, {
     method: 'POST',
@@ -1502,7 +1516,7 @@ test('it refuses a spent refresh token as invalid_grant', async () => {
   });
 });
 
-test('it refuses the successor of a refresh token once the spent one is replayed', async () => {
+test('it accepts the successor of a refresh token after the spent one is replayed', async () => {
   const ctx = await setupTest();
 
   const created = await ctx.admin.clients.add('Claude', [
@@ -1553,6 +1567,8 @@ test('it refuses the successor of a refresh token once the spent one is replayed
 
   await readJSONRecord(replayed);
 
+  expect(replayed.status).toBe(200);
+
   const successor = await fetch(`${ctx.url}/oauth2/token`, {
     method: 'POST',
     body: new URLSearchParams({
@@ -1562,7 +1578,7 @@ test('it refuses the successor of a refresh token once the spent one is replayed
     }),
   });
 
-  expect(successor.status).toBe(400);
+  expect(successor.status).toBe(200);
 });
 
 test('it refuses a reused authorization code and revokes what the first use issued', async () => {

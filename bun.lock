@@ -525,7 +525,7 @@
     },
   },
   "overrides": {
-    "@zgeoff/mcp-auth": "0.5.12",
+    "@zgeoff/mcp-auth": "0.5.14",
   },
   "catalog": {
     "@commitlint/cli": "21.3.0",
@@ -562,7 +562,7 @@
     "@zgeoff/diet": "0.3.23",
     "@zgeoff/format-codemod": "0.4.2",
     "@zgeoff/kysely-bun-sqlite": "0.5.9",
-    "@zgeoff/mcp-auth": "0.5.12",
+    "@zgeoff/mcp-auth": "0.5.14",
     "@zgeoff/oxlint-config": "0.16.26",
     "@zgeoff/rig": "0.4.2",
     "@zgeoff/std": "0.8.5",
@@ -1157,7 +1157,7 @@
 
     "@zgeoff/kysely-bun-sqlite": ["@zgeoff/kysely-bun-sqlite@0.5.9", "", { "dependencies": { "@zgeoff/std": "0.8.5" }, "peerDependencies": { "kysely": ">=0.29.5 <0.30.0" } }, "sha512-6Ya8cYM0eNH/4+ysqKv9Fx/D0DUKJskDSkAmRX+47YIyV1m/HOAVnxajnW7SLRRqbk4MGySJGJZtLjFGrvl9XQ=="],
 
-    "@zgeoff/mcp-auth": ["@zgeoff/mcp-auth@0.5.12", "", { "dependencies": { "@better-auth/mcp": "1.7.30", "@better-auth/oauth-provider": "1.7.30", "@simplewebauthn/server": "14.2.0", "@zgeoff/kysely-bun-sqlite": "0.5.9", "@zgeoff/std": "0.8.5", "better-auth": "1.7.30", "reflect-metadata": "0.2.2", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "type-fest": "6.0.3", "zod": "4.6.7" }, "peerDependencies": { "elysia": ">=2.0.0-rc.3 <3.0.0", "kysely": ">=0.29.5 <0.30.0" }, "optionalPeers": ["elysia"] }, "sha512-E2/UlFHSC64bd2eW3GNKLjfFw2V5+XWzT+O0X/Y/TCibYSXWIwRNMJj71QZbyXTczm5ukloq33ygAELKObsXew=="],
+    "@zgeoff/mcp-auth": ["@zgeoff/mcp-auth@0.5.14", "", { "dependencies": { "@better-auth/mcp": "1.7.30", "@better-auth/oauth-provider": "1.7.30", "@simplewebauthn/server": "14.2.0", "@zgeoff/kysely-bun-sqlite": "0.5.9", "@zgeoff/std": "0.8.5", "better-auth": "1.7.30", "reflect-metadata": "0.2.2", "tiny-invariant": "1.3.3", "ts-pattern": "5.9.2", "type-fest": "6.0.3", "zod": "4.6.7" }, "peerDependencies": { "elysia": ">=2.0.0-rc.3 <3.0.0", "kysely": ">=0.29.5 <0.30.0" }, "optionalPeers": ["elysia"] }, "sha512-kL2QgwlhOLK3X5ivuR+e9RMjizQ+Hpxr66ZWTVdzH86Rs2KPKABLVEJ5/sHMSaG5j2PRsawxbX5N50nzFMAOCQ=="],
 
     "@zgeoff/oxlint-config": ["@zgeoff/oxlint-config@0.16.26", "", { "dependencies": { "@stylistic/eslint-plugin": "6.1.0", "oxc-parser": "0.163.0" }, "peerDependencies": { "oxlint": ">=1.78.0" } }, "sha512-guXhbLdGdqih8NrBY3lw+DbQhKKtWcQNnJOFItauRXUjYEWewMs7SEv0GEAGRaqHHF/ssznJfcnTkCInaGl1mA=="],
 
