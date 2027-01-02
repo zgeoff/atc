@@ -52,11 +52,11 @@
       "@zgeoff/diet": "0.3.23",
       "@zgeoff/format-codemod": "0.4.2",
       "@zgeoff/kysely-bun-sqlite": "0.5.9",
-      "@zgeoff/mcp-auth": "0.5.12",
-      "@zgeoff/oxlint-config": "0.16.26",
+      "@zgeoff/mcp-auth": "0.5.13",
+      "@zgeoff/oxlint-config": "0.16.27",
       "@zgeoff/rig": "0.4.2",
       "@zgeoff/std": "0.8.5",
-      "@zgeoff/storyboard": "0.2.28",
+      "@zgeoff/storyboard": "0.2.29",
       "@zgeoff/testing": "0.5.17",
       "bun-pty": "0.6.2",
       "elysia": "2.0.0-rc.7",
@@ -194,7 +194,7 @@
     "zod": "catalog:"
   },
   "overrides": {
-    "@zgeoff/mcp-auth": "0.5.12"
+    "@zgeoff/mcp-auth": "0.5.13"
   },
   "packageManager": "bun@1.5.0"
 }
