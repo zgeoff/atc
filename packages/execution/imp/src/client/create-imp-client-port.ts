@@ -1,10 +1,11 @@
 import {
+  OperationError,
   createImpClient,
   openExecSession,
   openReverseForward,
   waitForOperation,
 } from '@impz/client';
-import type { ExecOutcome, ExecSessionOptions, ImpClient } from '@impz/client';
+import type { Changed, ExecOutcome, ExecSessionOptions, ImpClient, Operation } from '@impz/client';
 import type { Clock } from '@zgeoff/std';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -44,7 +45,6 @@ interface ImpClientPortOptions {
 // Reading impd's status report is slow, so one read answers version, scratch folder and
 // issuer checks for this long. Those values change only when impd is replaced.
 const INFO_MAX_AGE_MS = 30_000;
-const OPERATION_SCHEMA = z.object({ id: z.string(), kind: z.string(), revision: z.number() });
 
 export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
   const url = options.url;
@@ -235,24 +235,18 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
 
     createImp: async (spec) => {
       const imp = await tryCall(async (impClient) => {
-        const operation = await impClient.imps.create({
+        const created = await impClient.imps.create({
           name: spec.name,
           ...(spec.image === undefined ? {} : { image: spec.image }),
           ...(spec.memoryMib === undefined ? {} : { memoryMib: spec.memoryMib }),
           ...(spec.maxMemoryMib === undefined ? {} : { maxMemoryMib: spec.maxMemoryMib }),
         });
 
-        // The impz client checks no answer. A plain error counts as no answer, so the caller keeps its
-        // record of an imp that impd may have made.
-        if (!OPERATION_SCHEMA.safeParse(operation).success) {
-          throw new Error(`impd answered the create of imp ${spec.name} with no operation`);
-        }
+        const ended = await waitForChange(impClient, created, `the create of imp ${spec.name}`);
 
-        const ended = await waitForOperation(impClient, operation.id);
+        invariant(ended !== null && ended.impID !== null, 'a create names its imp');
 
-        invariant(ended.impId !== null, 'a create names its imp');
-
-        return impClient.imps.get({ name: ended.impId });
+        return impClient.imps.get({ name: ended.impID });
       });
 
       return toImpView(imp);
@@ -281,11 +275,19 @@ export function createImpClientPort(options: ImpClientPortOptions): ImpPort {
     },
 
     suspendImp: async (name) => {
-      await tryCall((impClient) => impClient.imps.sleep({ name }));
+      await tryCall(async (impClient) => {
+        const changed = await impClient.imps.sleep({ name });
+
+        await waitForChange(impClient, changed, `the sleep of imp ${name}`);
+      });
     },
 
     destroyImp: async (name) => {
-      await tryCall((impClient) => impClient.imps.remove({ name }));
+      await tryCall(async (impClient) => {
+        const changed = await impClient.imps.remove({ name });
+
+        await waitForChange(impClient, changed, `the removal of imp ${name}`);
+      });
     },
 
     // The exec WebSocket answers only after it opens, so nothing reaches the
@@ -469,6 +471,45 @@ const MISSING_GRANT_SCHEMA = z.object({ kind: z.literal('grant') });
 
 function isMissingGrant(data: unknown): boolean {
   return MISSING_GRANT_SCHEMA.safeParse(data).success;
+}
+
+const CHANGED_SCHEMA = z.object({ operationID: z.string().nullable(), state: z.string() });
+
+// impd answers a change as soon as its work is stored, so the change is done only once its operation
+// has ended.
+async function waitForChange(
+  client: ImpClient,
+  changed: Changed<unknown>,
+  work: string,
+): Promise<Operation | null> {
+  // The impz client checks no answer. A plain error counts as no answer, so the caller keeps its
+  // record of an imp that impd may have changed.
+  if (!CHANGED_SCHEMA.safeParse(changed).success) {
+    throw new Error(`impd answered ${work} with no operation`);
+  }
+
+  if (changed.operationID === null) {
+    invariant(
+      changed.state === 'succeeded',
+      'impd names the operation of a change it goes on with',
+    );
+
+    return null;
+  }
+
+  try {
+    return await waitForOperation(client, changed.operationID);
+  } catch (error) {
+    if (error instanceof OperationError) {
+      throw error;
+    }
+
+    // impd took the work, so a refusal to say how it goes, such as a 404 for the operation, tells
+    // nothing about the imp. A plain error keeps that refusal's code from the caller.
+    const detail = error instanceof Error ? error.message : String(error);
+
+    throw new Error(`impd took ${work}, and did not say how it ended: ${detail}`, { cause: error });
+  }
 }
 
 function buildExecStart(request: ImpSessionRequest): ExecSessionOptions['start'] {

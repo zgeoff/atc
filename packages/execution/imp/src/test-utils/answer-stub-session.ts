@@ -123,9 +123,8 @@ export function answerStubSession(
   if (brokerProblem !== null) {
     connection.stop({
       kind: 'failed',
-      code: 'PRECONDITION_FAILED',
-      message: `the broker is not ready in imp ${imp.name}`,
-      data: { reason: 'broker_not_ready', detail: brokerProblem },
+      code: 'BROKER_NOT_READY',
+      message: brokerProblem,
     });
 
     return;
@@ -139,7 +138,7 @@ export function answerStubSession(
       code: 'NO_SESSION',
       message: `no session ${request.session}`,
       data: {
-        bootId: imp.bootId,
+        bootID: imp.bootID,
         coldBoots: imp.coldBoots,
         ...(previous === undefined ? {} : { previous }),
       },
@@ -186,7 +185,7 @@ function findBrokerProblem(
   const overridden = Object.keys(request.env).find((key) => isBrokerVariable(key));
 
   if (overridden !== undefined) {
-    return overridden;
+    return `your variable ${overridden} replaces one that the set-up gives; leave it out`;
   }
 
   return running !== undefined && !running.requireBroker
@@ -371,7 +370,7 @@ function attachProcess(settings: StubSessionSettings, attach: StubAttach): void 
         ? { continuity: 'none' }
         : {
             continuity: 'offsets',
-            bootId: imp.bootId,
+            bootID: imp.bootID,
             executionGeneration: subprocess.generation,
             bufferStart,
             end: subprocess.end,

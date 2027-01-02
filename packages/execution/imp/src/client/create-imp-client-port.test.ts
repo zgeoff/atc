@@ -70,7 +70,7 @@ test('it calls impd with the new token on the next call after the token file cha
   ]);
 });
 
-test.each(['9.0.0-rc.9', '9.0.0', '9.4.0'])('it accepts impd %s', async (version) => {
+test.each(['9.0.0-rc.17', '9.0.0', '9.4.0'])('it accepts impd %s', async (version) => {
   const ctx = await setupTest({ version });
 
   const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
@@ -85,8 +85,8 @@ test('it refuses impd 2.1.0 as outdated, naming both versions', async () => {
 
   await expect(port.verifyVersion()).rejects.toMatchObject({
     code: 'IMPD_OUTDATED',
-    message: 'impd 2.1.0 is older than 9.0.0-rc.9, the oldest impd this atc supports',
-    data: { version: '2.1.0', minimum: '9.0.0-rc.9' },
+    message: 'impd 2.1.0 is older than 9.0.0-rc.17, the oldest impd this atc supports',
+    data: { version: '2.1.0', minimum: '9.0.0-rc.17' },
   });
 });
 
@@ -98,8 +98,8 @@ test('it refuses an impd whose version does not parse as outdated', async () => 
   await expect(port.verifyVersion()).rejects.toMatchObject({
     code: 'IMPD_OUTDATED',
     message:
-      "impd reports version 'nightly', which atc cannot compare with 9.0.0-rc.9, the oldest impd this atc supports",
-    data: { version: 'nightly', minimum: '9.0.0-rc.9' },
+      "impd reports version 'nightly', which atc cannot compare with 9.0.0-rc.17, the oldest impd this atc supports",
+    data: { version: 'nightly', minimum: '9.0.0-rc.17' },
   });
 });
 
@@ -549,15 +549,14 @@ test('it rejects a command whose start impd refuses with the refusal', async () 
   const ctx = await setupTest();
 
   ctx.impd.refuseExec({
-    code: 'PRECONDITION_FAILED',
-    message: 'the broker is not ready',
-    data: { reason: 'broker_not_ready', detail: 'the broker CA did not install' },
+    code: 'BROKER_NOT_READY',
+    message: 'the broker CA did not install',
   });
 
   const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
 
   await expect(port.runCommand('imp-a', { argv: ['true'] })).rejects.toMatchObject({
-    code: 'PRECONDITION_FAILED',
+    code: 'BROKER_NOT_READY',
   });
 });
 
@@ -617,7 +616,7 @@ test("it sends a started command's env and requirements to impd, and ends it los
     },
   ]);
 
-  expect(ended).toMatchObject({ kind: 'lost', error: { code: 'PRECONDITION_FAILED' } });
+  expect(ended).toMatchObject({ kind: 'lost', error: { code: 'BROKER_NOT_READY' } });
 });
 
 test('it ends a started command killed before impd starts it with no exit code', async () => {
@@ -786,7 +785,7 @@ test('it lists an oauth secret with its sign-in status and ID token claims', asy
           createdAt: '2026-10-01T00:00:00.000Z',
           oauth: {
             tokenUrl: 'https://auth.example.com/oauth/token',
-            clientId: 'app_example',
+            clientID: 'app_example',
             tokenFormat: 'json',
             status: 'ready',
             expiresAt: '2026-10-11T00:00:00.000Z',
@@ -1095,6 +1094,83 @@ test("it refuses a sleep as leased while another holder's lease stands, and keep
   expect(imp?.state).toBe('running');
 });
 
+test('it rejects a sleep that fails after impd took it with impd’s code', async () => {
+  const ctx = await setupTest();
+
+  await createReadyImp(ctx.impd.client, { name: 'imp-a' });
+
+  ctx.impd.fail('imps/sleep', {
+    status: 200,
+    body: { json: { operationID: 'op-7', state: 'running', result: null, error: null } },
+  });
+
+  ctx.impd.fail('operations/wait', {
+    status: 200,
+    body: {
+      json: {
+        id: 'op-7',
+        revision: 2,
+        steps: [],
+        state: 'failed',
+        error: { code: 'DISK_FULL', message: 'no room for the memory of imp-a' },
+      },
+    },
+  });
+
+  const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
+
+  await expect(port.suspendImp('imp-a')).rejects.toMatchObject({
+    name: 'ImpPortError',
+    code: 'DISK_FULL',
+    message: 'no room for the memory of imp-a',
+  });
+});
+
+test('it takes a sleep of an imp that sleeps already as done', async () => {
+  const ctx = await setupTest();
+
+  await createReadyImp(ctx.impd.client, { name: 'imp-a' });
+
+  const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
+
+  await port.suspendImp('imp-a');
+
+  await expect(port.suspendImp('imp-a')).toResolve();
+});
+
+test('it rejects a destroy that fails after impd took it with impd’s code', async () => {
+  const ctx = await setupTest();
+
+  await createReadyImp(ctx.impd.client, { name: 'imp-a' });
+
+  ctx.impd.fail('imps/remove', {
+    status: 200,
+    body: { json: { operationID: 'op-7', state: 'running', result: null, error: null } },
+  });
+
+  ctx.impd.fail('operations/wait', {
+    status: 200,
+    body: {
+      json: {
+        id: 'op-7',
+        revision: 2,
+        steps: [],
+        state: 'parked',
+        parked: { why: 'its disk is still in use' },
+        error: { code: 'PARKED', message: 'its disk is still in use' },
+      },
+    },
+  });
+
+  const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
+
+  await expect(port.destroyImp('imp-a')).rejects.toMatchObject({
+    name: 'ImpPortError',
+    code: 'PARKED',
+    message: 'its disk is still in use',
+  });
+});
+
 test('it reads the id of the imp it creates', async () => {
   const ctx = await setupTest();
 
@@ -1109,6 +1185,39 @@ test('it reads the id of the imp it creates', async () => {
     state: held.state,
     leases: [],
     otherLeaseCount: 0,
+  });
+});
+
+test('it rejects a destroy as unanswered when impd loses sight of the work it took', async () => {
+  const ctx = await setupTest();
+
+  await createReadyImp(ctx.impd.client, { name: 'imp-a' });
+
+  ctx.impd.fail('imps/remove', {
+    status: 200,
+    body: { json: { operationID: 'op-7', state: 'running', result: null, error: null } },
+  });
+
+  const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
+
+  await expect(port.destroyImp('imp-a')).rejects.toMatchObject({
+    name: 'ImpPortError',
+    code: 'UNREACHABLE',
+    message: expect.stringContaining('the removal of imp imp-a'),
+  });
+});
+
+test('it rejects a create as unanswered when impd stops answering about the work it took', async () => {
+  const ctx = await setupTest();
+
+  ctx.impd.fail('operations/wait', { status: 503, body: 'unavailable' });
+
+  const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
+
+  await expect(port.createImp({ name: 'imp-a' })).rejects.toMatchObject({
+    name: 'ImpPortError',
+    code: 'UNREACHABLE',
+    message: expect.stringContaining('the create of imp imp-a'),
   });
 });
 
@@ -1182,9 +1291,8 @@ test('it sends the requirements of a start to impd and ends the connection with 
 
   expect(outcome).toStrictEqual({
     kind: 'failed',
-    code: 'PRECONDITION_FAILED',
-    message: 'the broker is not ready',
-    data: { reason: 'broker_not_ready', detail: 'the broker CA did not install' },
+    code: 'BROKER_NOT_READY',
+    message: 'the broker CA did not install',
   });
 });
 
@@ -1291,9 +1399,8 @@ test('it sends the request of a session connection whose gate stays open as it o
 
   expect(outcome).toStrictEqual({
     kind: 'failed',
-    code: 'PRECONDITION_FAILED',
-    message: 'the broker is not ready',
-    data: { reason: 'broker_not_ready', detail: 'the broker CA did not install' },
+    code: 'BROKER_NOT_READY',
+    message: 'the broker CA did not install',
   });
 
   expect(ctx.sockets.execOpens).toStrictEqual([

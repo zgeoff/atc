@@ -212,14 +212,14 @@ test('it streams a started session with offsets and delivers its exit with the e
       created: true,
       output: {
         continuity: 'offsets',
-        bootId: ctx.port.getBootID('imp-a'),
+        bootID: ctx.port.getBootID('imp-a'),
         executionGeneration: expect.toSatisfy((value: string) => /^[0-9a-f]{32}$/u.test(value)),
         bufferStart: 0,
         end: 0,
         offset: 0,
         prelude: 0,
         coldBoots: [
-          { bootId: ctx.port.getBootID('imp-a'), cause: 'start', at: expect.toBeString() },
+          { bootID: ctx.port.getBootID('imp-a'), cause: 'start', at: expect.toBeString() },
         ],
       },
     },
@@ -297,7 +297,7 @@ test('it resumes a running generation from the exact offset asked for', async ()
       created: false,
       output: {
         continuity: 'offsets',
-        bootId: output.bootId,
+        bootID: output.bootID,
         executionGeneration: output.executionGeneration,
         bufferStart: 0,
         end: 6,
@@ -375,7 +375,7 @@ test('it answers a resume below the ring with a gap and data from the ring start
       created: false,
       output: {
         continuity: 'offsets',
-        bootId: output.bootId,
+        bootID: output.bootID,
         executionGeneration: output.executionGeneration,
         bufferStart: 37_856,
         end: 300_000,
@@ -465,7 +465,7 @@ test('it answers an attach to a sleeping imp without wake with INVALID_STATE', a
     data: {
       state: 'sleeping',
       allowed: ['running'],
-      coldBoots: [{ bootId: ctx.port.getBootID('imp-a'), cause: 'start', at: expect.toBeString() }],
+      coldBoots: [{ bootID: ctx.port.getBootID('imp-a'), cause: 'start', at: expect.toBeString() }],
     },
   });
 
@@ -511,10 +511,10 @@ test('it answers an attach after a cold boot with NO_SESSION and the boot that e
     code: 'NO_SESSION',
     message: expect.toBeString(),
     data: {
-      bootId: ctx.port.getBootID('imp-a'),
+      bootID: ctx.port.getBootID('imp-a'),
       coldBoots: [
-        { bootId: ctx.port.getBootID('imp-a'), cause: 'wake_fallback', at: expect.toBeString() },
-        { bootId: startBoot, cause: 'start', at: expect.toBeString() },
+        { bootID: ctx.port.getBootID('imp-a'), cause: 'wake_fallback', at: expect.toBeString() },
+        { bootID: startBoot, cause: 'start', at: expect.toBeString() },
       ],
     },
   });
@@ -559,17 +559,17 @@ test('it keeps the last four cold boots, newest first', async () => {
       created: true,
       output: {
         continuity: 'offsets',
-        bootId: expect.toBeString(),
+        bootID: expect.toBeString(),
         executionGeneration: expect.toBeString(),
         bufferStart: 0,
         end: 0,
         offset: 0,
         prelude: 0,
         coldBoots: [
-          { bootId: expect.toBeString(), cause: 'wake_fallback', at: expect.toBeString() },
-          { bootId: expect.toBeString(), cause: 'recovery', at: expect.toBeString() },
-          { bootId: expect.toBeString(), cause: 'restore', at: expect.toBeString() },
-          { bootId: expect.toBeString(), cause: 'watchdog', at: expect.toBeString() },
+          { bootID: expect.toBeString(), cause: 'wake_fallback', at: expect.toBeString() },
+          { bootID: expect.toBeString(), cause: 'recovery', at: expect.toBeString() },
+          { bootID: expect.toBeString(), cause: 'restore', at: expect.toBeString() },
+          { bootID: expect.toBeString(), cause: 'watchdog', at: expect.toBeString() },
         ],
       },
     },
@@ -1667,7 +1667,7 @@ test('it reads the imp made last under a name', async () => {
   });
 });
 
-test('it passes the version check as impd 9.0.0-rc.9 until the test sets a version', async () => {
+test('it passes the version check as impd 9.0.0-rc.17 until the test sets a version', async () => {
   const ctx = setupTest();
 
   await expect(ctx.port.verifyVersion()).toResolve();
@@ -1680,7 +1680,7 @@ test('it refuses the version check of the outdated version a test set', async ()
 
   await expect(ctx.port.verifyVersion()).rejects.toMatchObject({
     code: 'IMPD_OUTDATED',
-    message: 'impd 2.1.0 is older than 9.0.0-rc.9, the oldest impd this atc supports',
+    message: 'impd 2.1.0 is older than 9.0.0-rc.17, the oldest impd this atc supports',
   });
 });
 
@@ -1710,7 +1710,7 @@ test('it refuses the guest scratch folder as outdated once the test sets none', 
   await expect(ctx.port.readGuestScratchDir()).rejects.toMatchObject({
     code: 'IMPD_OUTDATED',
     message:
-      "impd 9.0.0-rc.9 declares no guest scratch folder; upgrade impd, or set the target's guestDir",
+      "impd 9.0.0-rc.17 declares no guest scratch folder; upgrade impd, or set the target's guestDir",
   });
 });
 
@@ -2160,9 +2160,8 @@ test('it refuses a start that requires the broker on an imp without a grant and 
 
   expect(outcome).toStrictEqual({
     kind: 'failed',
-    code: 'PRECONDITION_FAILED',
-    message: 'the broker is not ready in imp atc-s1',
-    data: { reason: 'broker_not_ready', detail: 'the imp holds no grant' },
+    code: 'BROKER_NOT_READY',
+    message: 'the imp holds no grant',
   });
 
   expect(started).toStrictEqual([]);
@@ -2203,9 +2202,8 @@ test('it refuses a start that requires the broker while the broker fails, though
 
   expect(outcome).toStrictEqual({
     kind: 'failed',
-    code: 'PRECONDITION_FAILED',
-    message: 'the broker is not ready in imp atc-s1',
-    data: { reason: 'broker_not_ready', detail: 'the broker CA did not install' },
+    code: 'BROKER_NOT_READY',
+    message: 'the broker CA did not install',
   });
 
   expect(ran).toBe(false);
@@ -2314,9 +2312,8 @@ test('it refuses a start that requires the broker and sets a broker variable, wi
 
   expect(outcome).toStrictEqual({
     kind: 'failed',
-    code: 'PRECONDITION_FAILED',
-    message: 'the broker is not ready in imp atc-s1',
-    data: { reason: 'broker_not_ready', detail: 'HTTPS_PROXY' },
+    code: 'BROKER_NOT_READY',
+    message: 'your variable HTTPS_PROXY replaces one that the set-up gives; leave it out',
   });
 
   expect(ran).toBe(false);
@@ -2389,14 +2386,14 @@ test('it lets a start that requires the broker join a session that started with 
       created: false,
       output: {
         continuity: 'offsets',
-        bootId: ctx.port.getBootID('atc-s1'),
+        bootID: ctx.port.getBootID('atc-s1'),
         executionGeneration: ctx.port.getGeneration('atc-s1', 's1'),
         bufferStart: 0,
         end: 0,
         offset: 0,
         prelude: 0,
         coldBoots: [
-          { bootId: ctx.port.getBootID('atc-s1'), cause: 'start', at: expect.toBeString() },
+          { bootID: ctx.port.getBootID('atc-s1'), cause: 'start', at: expect.toBeString() },
         ],
       },
     },
@@ -2457,12 +2454,8 @@ test('it refuses a start that requires the broker and would join a session that 
 
   expect(outcome).toStrictEqual({
     kind: 'failed',
-    code: 'PRECONDITION_FAILED',
-    message: 'the broker is not ready in imp atc-s1',
-    data: {
-      reason: 'broker_not_ready',
-      detail: 'the session did not start with the broker required',
-    },
+    code: 'BROKER_NOT_READY',
+    message: 'the session did not start with the broker required',
   });
 });
 
@@ -3435,14 +3428,14 @@ test('it reads the generation and boot a started session runs under', async () =
       created: true,
       output: {
         continuity: 'offsets',
-        bootId: ctx.port.getBootID('imp-a'),
+        bootID: ctx.port.getBootID('imp-a'),
         executionGeneration: ctx.port.getGeneration('imp-a', 's1'),
         bufferStart: 0,
         end: 0,
         offset: 0,
         prelude: 0,
         coldBoots: [
-          { bootId: ctx.port.getBootID('imp-a'), cause: 'start', at: expect.toBeString() },
+          { bootID: ctx.port.getBootID('imp-a'), cause: 'start', at: expect.toBeString() },
         ],
       },
     },
@@ -3634,14 +3627,14 @@ test('it answers a resume from another generation with the running one and data 
       created: false,
       output: {
         continuity: 'offsets',
-        bootId: ctx.port.getBootID('imp-a'),
+        bootID: ctx.port.getBootID('imp-a'),
         executionGeneration: ctx.port.getGeneration('imp-a', 's1'),
         bufferStart: 0,
         end: 3,
         offset: 0,
         prelude: 0,
         coldBoots: [
-          { bootId: ctx.port.getBootID('imp-a'), cause: 'start', at: expect.toBeString() },
+          { bootID: ctx.port.getBootID('imp-a'), cause: 'start', at: expect.toBeString() },
         ],
         resume: {
           kind: 'generation_changed',
@@ -3706,14 +3699,14 @@ test('it starts a fresh attach on a wrapped ring at the next line, after the mod
       created: false,
       output: {
         continuity: 'offsets',
-        bootId: ctx.port.getBootID('imp-a'),
+        bootID: ctx.port.getBootID('imp-a'),
         executionGeneration: ctx.port.getGeneration('imp-a', 's1'),
         bufferStart: 300_006 - 262_144,
         end: 300_006,
         offset: 300_002,
         prelude: 4,
         coldBoots: [
-          { bootId: ctx.port.getBootID('imp-a'), cause: 'start', at: expect.toBeString() },
+          { bootID: ctx.port.getBootID('imp-a'), cause: 'start', at: expect.toBeString() },
         ],
       },
     },
@@ -3798,14 +3791,14 @@ test('it delivers an exit no connection received to the next attach, with the ge
       created: false,
       output: {
         continuity: 'offsets',
-        bootId: ctx.port.getBootID('imp-a'),
+        bootID: ctx.port.getBootID('imp-a'),
         executionGeneration: generation,
         bufferStart: 0,
         end: 0,
         offset: 0,
         prelude: 0,
         coldBoots: [
-          { bootId: ctx.port.getBootID('imp-a'), cause: 'start', at: expect.toBeString() },
+          { bootID: ctx.port.getBootID('imp-a'), cause: 'start', at: expect.toBeString() },
         ],
         previous: { executionGeneration: generation, end: 0, exitCode: 3 },
       },
@@ -3865,8 +3858,8 @@ test('it answers an attach after the exit was delivered with NO_SESSION and the 
     code: 'NO_SESSION',
     message: 'no session s1',
     data: {
-      bootId: ctx.port.getBootID('imp-a'),
-      coldBoots: [{ bootId: ctx.port.getBootID('imp-a'), cause: 'start', at: expect.toBeString() }],
+      bootID: ctx.port.getBootID('imp-a'),
+      coldBoots: [{ bootID: ctx.port.getBootID('imp-a'), cause: 'start', at: expect.toBeString() }],
       previous: { executionGeneration: generation, end: 0, exitCode: 3 },
     },
   });
@@ -3961,9 +3954,8 @@ test('it runs a start that requires the broker once a broker failure stops', asy
 
   expect(refusedOutcome).toStrictEqual({
     kind: 'failed',
-    code: 'PRECONDITION_FAILED',
-    message: 'the broker is not ready in imp atc-s1',
-    data: { reason: 'broker_not_ready', detail: 'the broker CA did not install' },
+    code: 'BROKER_NOT_READY',
+    message: 'the broker CA did not install',
   });
 
   expect(outcome).toStrictEqual({ kind: 'exit', code: 0, signal: null, offset: 3 });
@@ -4245,14 +4237,14 @@ test('it continues a stopped process under the same generation when the imp wake
       created: false,
       output: {
         continuity: 'offsets',
-        bootId: ctx.port.getBootID('imp-a'),
+        bootID: ctx.port.getBootID('imp-a'),
         executionGeneration: generation,
         bufferStart: 0,
         end: Buffer.concat(chunks).length,
         offset: 0,
         prelude: 0,
         coldBoots: [
-          { bootId: ctx.port.getBootID('imp-a'), cause: 'start', at: expect.toBeString() },
+          { bootID: ctx.port.getBootID('imp-a'), cause: 'start', at: expect.toBeString() },
         ],
       },
     },

@@ -50,7 +50,7 @@ test('it names the broker imp, with the impz step that renews a secret and the i
     'run impz secrets add codex-chatgpt --kind oauth ... --replace',
   );
 
-  expect(ctx.broker.describe.upgrade).toBe('upgrade impd to 9.0.0-rc.9 or later');
+  expect(ctx.broker.describe.upgrade).toBe('upgrade impd to 9.0.0-rc.17 or later');
 });
 
 test('it reads an imp as a host with its id and name', async () => {
@@ -194,7 +194,7 @@ test.each([
       kind: 'github-app',
       name: 'gh-build',
       value: app.privateKey,
-      githubApp: { clientId: 'Iv1.stub' },
+      githubApp: { clientID: 'Iv1.stub' },
     });
 
     const port = createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN });
@@ -240,7 +240,7 @@ test('it replaces the scope and the filter of a github-app grant an imp holds wh
     kind: 'github-app',
     name: 'gh-build',
     value: app.privateKey,
-    githubApp: { clientId: 'Iv1.stub' },
+    githubApp: { clientID: 'Iv1.stub' },
   });
 
   const port = createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN });
@@ -292,7 +292,7 @@ test('it leaves no scoped grant on an imp it destroyed, so an imp made again und
     kind: 'github-app',
     name: 'gh-build',
     value: app.privateKey,
-    githubApp: { clientId: 'Iv1.stub' },
+    githubApp: { clientID: 'Iv1.stub' },
   });
 
   const port = createImpClientPort({ url: impd.url, readToken: () => TEST_TOKEN });

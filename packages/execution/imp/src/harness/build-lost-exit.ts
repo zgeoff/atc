@@ -1,7 +1,7 @@
 import type { HarnessExit } from '@atc/plugin-api';
 import { z } from 'zod';
 
-const LOST_BOOT_SCHEMA = z.object({ bootId: z.string() });
+const LOST_BOOT_SCHEMA = z.object({ bootID: z.string() });
 const LOST_PREVIOUS_SCHEMA = z.object({ previous: z.unknown() });
 const LOST_COLD_BOOTS_SCHEMA = z.object({ coldBoots: z.array(z.unknown()) });
 const GENERATION_SCHEMA = z.object({ executionGeneration: z.string() });
@@ -11,12 +11,12 @@ const EXIT_CODE_SCHEMA = z.object({ exitCode: z.number() });
 // the reboot cause is then unknown.
 export function buildLostExit(
   data: unknown,
-  cursor: Readonly<{ bootId: string; generation: string }> | null,
+  cursor: Readonly<{ bootID: string; generation: string }> | null,
 ): HarnessExit {
-  const bootID = LOST_BOOT_SCHEMA.safeParse(data).data?.bootId;
+  const bootID = LOST_BOOT_SCHEMA.safeParse(data).data?.bootID;
   const previous = LOST_PREVIOUS_SCHEMA.safeParse(data).data?.previous;
 
-  if (cursor !== null && bootID === cursor.bootId) {
+  if (cursor !== null && bootID === cursor.bootID) {
     const generation = GENERATION_SCHEMA.safeParse(previous);
     const exitCode = EXIT_CODE_SCHEMA.safeParse(previous);
     const isOwn = generation.data?.executionGeneration === cursor.generation;
@@ -27,7 +27,7 @@ export function buildLostExit(
   }
 
   const boots = collectColdBoots(LOST_COLD_BOOTS_SCHEMA.safeParse(data).data?.coldBoots ?? []);
-  const own = cursor === null ? -1 : boots.findIndex((boot) => boot.bootId === cursor.bootId);
+  const own = cursor === null ? -1 : boots.findIndex((boot) => boot.bootID === cursor.bootID);
   const next = boots[own - 1];
 
   return next === undefined
@@ -36,18 +36,18 @@ export function buildLostExit(
 }
 
 // A boot whose id is not text still holds its place in the order.
-const COLD_BOOT_SCHEMA = z.object({ bootId: z.unknown().optional() });
+const COLD_BOOT_SCHEMA = z.object({ bootID: z.unknown().optional() });
 const CAUSE_SCHEMA = z.object({ cause: z.string() });
 
 function collectColdBoots(
   entries: readonly unknown[],
-): { readonly bootId: unknown; readonly cause: string }[] {
+): { readonly bootID: unknown; readonly cause: string }[] {
   return entries.flatMap((entry) => {
     const boot = COLD_BOOT_SCHEMA.safeParse(entry);
     const cause = CAUSE_SCHEMA.safeParse(entry);
 
     return boot.success
-      ? [{ bootId: boot.data.bootId, cause: cause.data?.cause ?? 'unknown' }]
+      ? [{ bootID: boot.data.bootID, cause: cause.data?.cause ?? 'unknown' }]
       : [];
   });
 }

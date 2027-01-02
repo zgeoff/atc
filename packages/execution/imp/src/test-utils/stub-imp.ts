@@ -12,7 +12,7 @@ export interface StubImp {
   readonly id: string;
   readonly name: string;
   state: ImpState;
-  bootId: string;
+  bootID: string;
   coldBoots: ColdBoot[];
   readonly leases: Map<string, StubLease>;
   readonly sessions: Map<string, StubProcess>;

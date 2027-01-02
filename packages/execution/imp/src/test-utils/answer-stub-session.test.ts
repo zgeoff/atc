@@ -269,7 +269,7 @@ test('it refuses an attach to a session the imp does not hold and says which boo
   const run = ctx.answer(ctx.buildAttach());
 
   expect(run.outcomes).toMatchObject([
-    { kind: 'failed', code: 'NO_SESSION', data: { bootId: ctx.fleet.getBootID('imp-a') } },
+    { kind: 'failed', code: 'NO_SESSION', data: { bootID: ctx.fleet.getBootID('imp-a') } },
   ]);
 });
 
@@ -349,11 +349,11 @@ test('it refuses a start that requires the broker on an imp with no grant', asyn
 
   const run = ctx.answer(ctx.buildStart({ require: ['broker'] }));
 
-  expect(run.outcomes).toMatchObject([
+  expect(run.outcomes).toStrictEqual([
     {
       kind: 'failed',
-      code: 'PRECONDITION_FAILED',
-      data: { reason: 'broker_not_ready', detail: 'the imp holds no grant' },
+      code: 'BROKER_NOT_READY',
+      message: 'the imp holds no grant',
     },
   ]);
 });
@@ -365,7 +365,9 @@ test('it refuses a start that requires the broker while the broker fails', async
 
   const run = ctx.answer(ctx.buildStart({ require: ['broker'] }));
 
-  expect(run.outcomes).toMatchObject([{ data: { detail: 'the broker CA did not install' } }]);
+  expect(run.outcomes).toStrictEqual([
+    { kind: 'failed', code: 'BROKER_NOT_READY', message: 'the broker CA did not install' },
+  ]);
 });
 
 test('it refuses a start that requires the broker and sets a broker variable itself', async () => {
@@ -377,7 +379,13 @@ test('it refuses a start that requires the broker and sets a broker variable its
     ctx.buildStart({ require: ['broker'], env: { HTTPS_PROXY: 'http://example.test' } }),
   );
 
-  expect(run.outcomes).toMatchObject([{ data: { detail: 'HTTPS_PROXY' } }]);
+  expect(run.outcomes).toStrictEqual([
+    {
+      kind: 'failed',
+      code: 'BROKER_NOT_READY',
+      message: 'your variable HTTPS_PROXY replaces one that the set-up gives; leave it out',
+    },
+  ]);
 });
 
 test('it starts a process that requires the broker on an imp with a grant', async () => {
