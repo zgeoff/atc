@@ -1,5 +1,13 @@
 # Changelog
 
+## [10.0.0-rc.10](https://github.com/zgeoff/atc/compare/@zgeoff/atc@10.0.0-rc.9...@zgeoff/atc@10.0.0-rc.10) (2027-01-02)
+
+
+### Bug Fixes
+
+* **deps:** keep a shared mcp sign-in alive ([#1747](https://github.com/zgeoff/atc/issues/1747)) ([213e365](https://github.com/zgeoff/atc/commit/213e3655159a900d764906e0611549ec854e6ed4))
+* **deps:** lock minimatch 11.0.31 for the glob dos advisory ([caa262b](https://github.com/zgeoff/atc/commit/caa262b834e0bad6b2df80ebb64b0c2cc2b2d980))
+
 ## [10.0.0-rc.9](https://github.com/zgeoff/atc/compare/@zgeoff/atc@10.0.0-rc.8...@zgeoff/atc@10.0.0-rc.9) (2026-12-25)
 
 ### ⚠ BREAKING CHANGES
