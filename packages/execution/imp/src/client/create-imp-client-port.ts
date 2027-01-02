@@ -1,4 +1,5 @@
 import {
+  OperationError,
   createImpClient,
   openExecSession,
   openReverseForward,
@@ -475,8 +476,7 @@ function isMissingGrant(data: unknown): boolean {
 const CHANGED_SCHEMA = z.object({ operationID: z.string().nullable(), state: z.string() });
 
 // impd answers a change as soon as its work is stored, so the change is done only once its operation
-// has ended. Returns null when impd had nothing left to do, and throws with impd's code when the work
-// failed.
+// has ended.
 async function waitForChange(
   client: ImpClient,
   changed: Changed<unknown>,
@@ -497,9 +497,19 @@ async function waitForChange(
     return null;
   }
 
-  const ended = await waitForOperation(client, changed.operationID);
+  try {
+    return await waitForOperation(client, changed.operationID);
+  } catch (error) {
+    if (error instanceof OperationError) {
+      throw error;
+    }
 
-  return ended;
+    // impd took the work, so a refusal to say how it goes, such as a 404 for the operation, tells
+    // nothing about the imp. A plain error keeps that refusal's code from the caller.
+    const detail = error instanceof Error ? error.message : String(error);
+
+    throw new Error(`impd took ${work}, and did not say how it ended: ${detail}`, { cause: error });
+  }
 }
 
 function buildExecStart(request: ImpSessionRequest): ExecSessionOptions['start'] {

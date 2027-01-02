@@ -316,23 +316,33 @@ test('it refuses the next session with a malformed refusal', async () => {
   expect(outcome).toMatchObject({ kind: 'failed', code: 'WEIRD', data: 7 });
 });
 
-test('it refuses a start that requires the broker while the broker fails, until it recovers', async () => {
+test('it refuses a start that requires the broker while the broker fails', async () => {
   const ctx = await setupTest();
 
   ctx.fleet.getImp('imp-a').grants.add('token-a');
   ctx.sessions.startBrokerFailure();
 
-  const failing = ctx.open(ctx.buildStart({ require: ['broker'] }));
+  const run = ctx.open(ctx.buildStart({ require: ['broker'] }));
 
-  const failed = await failing.connection.outcome;
+  const outcome = await run.connection.outcome;
 
+  expect(outcome).toStrictEqual({
+    kind: 'failed',
+    code: 'BROKER_NOT_READY',
+    message: 'the broker CA did not install',
+  });
+});
+
+test('it starts a session that requires the broker once the broker recovers', async () => {
+  const ctx = await setupTest();
+
+  ctx.fleet.getImp('imp-a').grants.add('token-a');
+  ctx.sessions.startBrokerFailure();
   ctx.sessions.stopBrokerFailure();
 
-  const recovered = ctx.open(ctx.buildStart({ require: ['broker'], session: 'again' }));
+  const run = ctx.open(ctx.buildStart({ require: ['broker'] }));
 
   await waitFor(() => {
-    expect(recovered.started).toStrictEqual([true]);
+    expect(run.started).toStrictEqual([true]);
   });
-
-  expect(failed).toMatchObject({ kind: 'failed', code: 'BROKER_NOT_READY' });
 });

@@ -785,7 +785,7 @@ test('it lists an oauth secret with its sign-in status and ID token claims', asy
           createdAt: '2026-10-01T00:00:00.000Z',
           oauth: {
             tokenUrl: 'https://auth.example.com/oauth/token',
-            clientId: 'app_example',
+            clientID: 'app_example',
             tokenFormat: 'json',
             status: 'ready',
             expiresAt: '2026-10-11T00:00:00.000Z',
@@ -1185,6 +1185,39 @@ test('it reads the id of the imp it creates', async () => {
     state: held.state,
     leases: [],
     otherLeaseCount: 0,
+  });
+});
+
+test('it rejects a destroy as unanswered when impd loses sight of the work it took', async () => {
+  const ctx = await setupTest();
+
+  await createReadyImp(ctx.impd.client, { name: 'imp-a' });
+
+  ctx.impd.fail('imps/remove', {
+    status: 200,
+    body: { json: { operationID: 'op-7', state: 'running', result: null, error: null } },
+  });
+
+  const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
+
+  await expect(port.destroyImp('imp-a')).rejects.toMatchObject({
+    name: 'ImpPortError',
+    code: 'UNREACHABLE',
+    message: expect.stringContaining('the removal of imp imp-a'),
+  });
+});
+
+test('it rejects a create as unanswered when impd stops answering about the work it took', async () => {
+  const ctx = await setupTest();
+
+  ctx.impd.fail('operations/wait', { status: 503, body: 'unavailable' });
+
+  const port = createImpClientPort({ url: ctx.impd.url, readToken: () => TEST_TOKEN });
+
+  await expect(port.createImp({ name: 'imp-a' })).rejects.toMatchObject({
+    name: 'ImpPortError',
+    code: 'UNREACHABLE',
+    message: expect.stringContaining('the create of imp imp-a'),
   });
 });
 

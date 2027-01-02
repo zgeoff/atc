@@ -349,7 +349,7 @@ test('it refuses a start that requires the broker on an imp with no grant', asyn
 
   const run = ctx.answer(ctx.buildStart({ require: ['broker'] }));
 
-  expect(run.outcomes).toMatchObject([
+  expect(run.outcomes).toStrictEqual([
     {
       kind: 'failed',
       code: 'BROKER_NOT_READY',
@@ -365,7 +365,7 @@ test('it refuses a start that requires the broker while the broker fails', async
 
   const run = ctx.answer(ctx.buildStart({ require: ['broker'] }));
 
-  expect(run.outcomes).toMatchObject([
+  expect(run.outcomes).toStrictEqual([
     { kind: 'failed', code: 'BROKER_NOT_READY', message: 'the broker CA did not install' },
   ]);
 });
@@ -379,8 +379,12 @@ test('it refuses a start that requires the broker and sets a broker variable its
     ctx.buildStart({ require: ['broker'], env: { HTTPS_PROXY: 'http://example.test' } }),
   );
 
-  expect(run.outcomes).toMatchObject([
-    { kind: 'failed', code: 'BROKER_NOT_READY', message: 'HTTPS_PROXY' },
+  expect(run.outcomes).toStrictEqual([
+    {
+      kind: 'failed',
+      code: 'BROKER_NOT_READY',
+      message: 'your variable HTTPS_PROXY replaces one that the set-up gives; leave it out',
+    },
   ]);
 });
 

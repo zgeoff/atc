@@ -185,7 +185,7 @@ function findBrokerProblem(
   const overridden = Object.keys(request.env).find((key) => isBrokerVariable(key));
 
   if (overridden !== undefined) {
-    return overridden;
+    return `your variable ${overridden} replaces one that the set-up gives; leave it out`;
   }
 
   return running !== undefined && !running.requireBroker

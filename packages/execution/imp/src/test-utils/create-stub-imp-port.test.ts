@@ -2313,7 +2313,7 @@ test('it refuses a start that requires the broker and sets a broker variable, wi
   expect(outcome).toStrictEqual({
     kind: 'failed',
     code: 'BROKER_NOT_READY',
-    message: 'HTTPS_PROXY',
+    message: 'your variable HTTPS_PROXY replaces one that the set-up gives; leave it out',
   });
 
   expect(ran).toBe(false);
